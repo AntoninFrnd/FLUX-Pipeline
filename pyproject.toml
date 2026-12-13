@@ -1,0 +1,44 @@
+# FLUX code style gate: tool settings only, this is not an installable package.
+# backend/tests/style/test_style_gate.py runs ruff and pyright on [tool.flux_style] paths;
+# a rewritten module joins that list and never leaves it (bricks split, step 7).
+
+[tool.flux_style]
+# Paths that already follow the FLUX code style (relative to the repo root). The list only grows.
+paths = [
+    "backend/brick_table.py",
+    "backend/dcc/api.py",
+    "backend/tests/style",
+    "bricks/flux_contracts",
+    "templates/brick",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle and pyflakes: the basics
+    "I",            # sorted imports
+    "N",            # PEP 8 names
+    "UP",           # modern syntax for the target Python
+    "B",            # likely bugs
+    "SIM",          # simpler forms
+    "ANN",          # types on every signature
+    "BLE",          # except Exception only at a process boundary, with a noqa saying why
+    "T20",          # no print, logging instead
+    "PLC0415",      # import inside a function only for a heavy optional dependency, with a noqa saying why
+    "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: unittest method names, and fakes stay short (no types required; pyright skips tests too).
+"**/tests/**" = ["N802", "ANN"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+exclude = ["**/tests", "**/node_modules", "**/__pycache__"]
+# Contracts check provider data at runtime (a provider may be untyped code): such isinstance checks are wanted.
+reportUnnecessaryIsInstance = false
+pythonVersion = "3.11"
+extraPaths = ["backend", "bricks/flux_contracts", "templates/brick/src"]

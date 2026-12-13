@@ -83,7 +83,9 @@ def _discover_bricks(loader: unittest.TestLoader) -> unittest.TestSuite:
         tests = os.path.join(bricks, name, "tests")
         if not os.path.isdir(tests):
             continue
-        sys.path.insert(0, os.path.join(bricks, name))
+        # A rewritten brick keeps its package under src/ (templates/brick); older ones at the brick root.
+        source = os.path.join(bricks, name, "src")
+        sys.path.insert(0, source if os.path.isdir(source) else os.path.join(bricks, name))
         suite.addTests(loader.discover(start_dir=tests, pattern="test_*.py", top_level_dir=tests))
     return suite
 
