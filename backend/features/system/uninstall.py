@@ -104,16 +104,16 @@ def plan() -> dict:
             log.warning("Uninstall plan: %s check failed: %s", label, exc)
 
     try:
-        from features.shelf_manager import shelf_core
-        for version in shelf_core.get_installed_versions("Maya"):
-            add(f"Maya {version} : shelf FLUX", shelf_core.find_flux_maya_traces(version))
+        from features.shelf_manager import api as shelf_api
+        for version in shelf_api.installed_dcc_versions("Maya"):
+            add(f"Maya {version} : shelf FLUX", shelf_api.find_flux_maya_traces(version))
     except Exception as exc:
         log.warning("Uninstall plan: Maya shelves check failed: %s", exc)
 
     try:
-        from features.shelf_manager import zbrush_ui
-        for version in zbrush_ui.get_versions():
-            if zbrush_ui.is_installed(version):
+        from features.shelf_manager import api as shelf_api
+        for version in shelf_api.zbrush_versions():
+            if shelf_api.zbrush_ui_is_installed(version):
                 add(f"ZBrush {version} : interface FLUX", [f"ZBrush {version}"])
     except Exception as exc:
         log.warning("Uninstall plan: ZBrush UI check failed: %s", exc)
@@ -150,18 +150,18 @@ def _remove_houdini() -> list[str]:
 
 
 def _remove_maya_shelves() -> list[str]:
-    from features.shelf_manager import shelf_core
+    from features.shelf_manager import api as shelf_api
     removed: list[str] = []
-    for version in shelf_core.get_installed_versions("Maya"):
-        removed += shelf_core.remove_flux_maya_traces(version)
+    for version in shelf_api.installed_dcc_versions("Maya"):
+        removed += shelf_api.remove_flux_maya_traces(version)
     return removed
 
 
 def _remove_zbrush_ui() -> list[str]:
-    from features.shelf_manager import zbrush_ui
+    from features.shelf_manager import api as shelf_api
     done: list[str] = []
-    for version in zbrush_ui.get_versions():
-        ok, msg = zbrush_ui.remove(version)
+    for version in shelf_api.zbrush_versions():
+        ok, msg = shelf_api.remove_zbrush_ui(version)
         if ok:
             done.append(msg)
     return done

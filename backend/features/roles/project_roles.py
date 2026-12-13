@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from core import config, paths, studio_config
 from core.constants import JSON_ROLES
@@ -90,7 +91,7 @@ def _current_names(table: dict) -> dict:
     return out
 
 
-def read_roles(project_name: str) -> dict:
+def read_roles(project_name: str) -> dict[str, Any]:
     """{created_by, members {NAME: role}, legacy}. Never raises.
 
     Names are the current ones: an artist renamed since keeps the role."""
@@ -119,7 +120,7 @@ def _write(project_name: str, doc: dict, actor: str | None) -> None:
         raise OSError(f"Ecriture de {JSON_ROLES} impossible")
 
 
-def role_of(project_name: str, user: str | None, roles: dict | None = None) -> str | None:
+def role_of(project_name: str, user: str | None, roles: dict[str, Any] | None = None) -> str | None:
     """Role of *user* on the project, None without a user."""
     user = _norm(user)
     if not user:
@@ -132,7 +133,7 @@ def _active(user: str | None) -> str:
     return _norm(user if user is not None else config.get_current_user())
 
 
-def can(project_name: str, action: str, user: str | None = None, roles: dict | None = None) -> bool:
+def can(project_name: str, action: str, user: str | None = None, roles: dict[str, Any] | None = None) -> bool:
     """True when *user* (default: the active user) may do *action* on the project."""
     if action not in ACTIONS:
         raise ValueError(f"action inconnue '{action}'")

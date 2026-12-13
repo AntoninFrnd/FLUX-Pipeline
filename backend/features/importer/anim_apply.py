@@ -13,13 +13,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 
 log = get_logger("importer.anim_apply")
 
 
-def list_anims(project_path: str | Path) -> list[dict]:
+def list_anims(project_path: str | Path) -> list[dict[str, Any]]:
     """Shot animations then asset clips, each with a unique ``key`` (its publish base,
     which holds the variant) and a menu ``label``."""
     from flux_naming.constants import DEFAULT_VARIANT
@@ -37,7 +38,7 @@ def list_anims(project_path: str | Path) -> list[dict]:
     return out
 
 
-def anim_file(item: dict, version: str = "last") -> str:
+def anim_file(item: dict[str, Any], version: str = "last") -> str:
     """Root file of *item* at *version*: "last" = its last/ pointer (else the newest vNNN)."""
     from flux_naming.constants import LAST_LABEL
 
@@ -80,7 +81,7 @@ def anim_info(file: str | Path) -> dict:
     }
 
 
-def build_anim_layer(out: str | Path, rows: list[dict], *, noise: dict | None = None) -> dict:
+def build_anim_layer(out: str | Path, rows: list[dict[str, Any]], *, noise: dict[str, Any] | None = None) -> dict[str, Any]:
     """Write the FLUX Anim layer to *out*.
 
     *rows*: [{"file", "target", "label"}] (target = prim of the character on the

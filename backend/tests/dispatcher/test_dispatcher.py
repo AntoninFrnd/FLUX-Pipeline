@@ -143,8 +143,8 @@ class TractorBackendTest(_Case):
 
     def test_simulated_submit_writes_the_job_and_spools_nothing(self) -> None:
         _write(self.pipe, {"backend": "tractor", "programs": {"py": {"local": sys.executable, "tractor": "python"}}})
-        with mock.patch("features.render.team_settings.effective_settings", return_value=dict(self.SETTINGS)), \
-                mock.patch("features.render.tractor_bridge.call") as call:
+        with mock.patch("features.render.api.effective_render_settings", return_value=dict(self.SETTINGS)), \
+                mock.patch("features.render.api.call_tractor_bridge") as call:
             res = api.submit(self._job(), None)
             st = api.status(res["job_id"], "DEMO", "ADAM")
         call.assert_not_called()
@@ -156,8 +156,8 @@ class TractorBackendTest(_Case):
     def test_status_maps_tractor_states(self) -> None:
         job = {"jid": 12, "numTasks": 4, "numDone": 4, "numError": 0, "numActive": 0}
         settings = {**self.SETTINGS, "dry_run": False}
-        with mock.patch("features.render.team_settings.effective_settings", return_value=settings), \
-                mock.patch("features.render.tractor_bridge.call", return_value={"jobs": [job]}):
+        with mock.patch("features.render.api.effective_render_settings", return_value=settings), \
+                mock.patch("features.render.api.call_tractor_bridge", return_value={"jobs": [job]}):
             st = api.status("tractor:12", "DEMO", "ADAM")
         self.assertEqual((st["state"], st["done"], st["total"]), ("done", 4, 4))
 
@@ -169,7 +169,7 @@ class RenderShotPlanTest(_Case):
         usd.parent.mkdir(parents=True)
         usd.write_text("#usda 1.0\n", encoding="utf-8")
         frozen = {"usd": str(folder / "v002" / "light_v002.usd"), "frozen": True, "warnings": []}
-        with mock.patch("features.render.freeze.freeze_usd", return_value=frozen), \
+        with mock.patch("features.render.api.freeze_usd", return_value=frozen), \
                 mock.patch.object(render_shot, "_usd_range", return_value=(1001, 1012)):
             job, info = render_shot.plan(project="PROJ", project_path=self.tmp / "PROJ", user="ADAM", usd=str(usd),
                                          renderer="karma", chunk_size=5, dry=True)

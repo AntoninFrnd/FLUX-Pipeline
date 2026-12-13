@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import time
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from core.paths import get_projects_dir
@@ -65,7 +66,7 @@ def _scan_projects() -> list[str]:
 
 # ── token query ───────────────────────────────────────────────────────────────
 
-def get_import_tokens(project_path: Path) -> dict:
+def get_import_tokens(project_path: Path) -> dict[str, Any]:
     """Return token sections needed to populate the HDA dropdowns."""
     key = f"tokens:{project_path}"
     return _bcached(key, lambda: _load_tokens(project_path))
@@ -97,7 +98,7 @@ def _cache_key(entity: dict) -> str:
     return ":".join(e[k] for k in ENTITY_KEYS)
 
 
-def entity_base(project_path: Path, entity: dict) -> str:
+def entity_base(project_path: Path, entity: dict[str, Any]) -> str:
     """Publish base of *entity*: project_..._step_task_variant (no version)."""
     e = _entity(entity)
     e["project"] = project_token(project_path)
@@ -116,7 +117,7 @@ def _resolve_folder(project_path: Path, entity: dict) -> Path | None:
 
 # ── variant scan ──────────────────────────────────────────────────────────────
 
-def get_available_variants(project_path: Path, entity: dict) -> list[str]:
+def get_available_variants(project_path: Path, entity: dict[str, Any]) -> list[str]:
     """Variant folders that exist on disk for *entity* (step + task), default first."""
     key = f"variants:{project_path}:{_cache_key(entity)}"
     return _bcached(key, lambda: _scan_variants(project_path, entity), ttl=15.0)
@@ -162,7 +163,7 @@ def _import_ext_rank(ext: str) -> int:
         return len(_IMPORT_EXT_ORDER) + (1 if ext in (".ma", ".mb", ".hip", ".hiplc") else 0)
 
 
-def get_available_versions(project_path: Path, entity: dict) -> list[str]:
+def get_available_versions(project_path: Path, entity: dict[str, Any]) -> list[str]:
     """Version labels of *entity*: 'last' first when present, then vNNN descending.
 
     Falls back to ['last'] when nothing is published.
@@ -189,7 +190,7 @@ def _not_found(error: str) -> dict:
     return {"ok": False, "path": None, "ext": "", "exists": False, "error": error}
 
 
-def resolve_import_path(project_path: Path, entity: dict, version: str = LAST_LABEL) -> dict:
+def resolve_import_path(project_path: Path, entity: dict[str, Any], version: str = LAST_LABEL) -> dict[str, Any]:
     """Find the file to load for *entity* at *version* ('last' or 'vNNN').
 
     Returns:
@@ -296,7 +297,7 @@ def _sequence_from_folder(seq_dir: Path, seq_stem: str) -> dict | None:
 
 # ── path → token reverse lookup ───────────────────────────────────────────────
 
-def path_to_tokens(project_path: Path, rel_parts: list[str]) -> dict:
+def path_to_tokens(project_path: Path, rel_parts: list[str]) -> dict[str, Any]:
     """Read the ADR 0097 template back from path segments relative to the project root.
 
     assets/{type}/{name}/{step}/{task}/{variant}/{version}/...

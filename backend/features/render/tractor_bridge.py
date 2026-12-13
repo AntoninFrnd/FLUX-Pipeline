@@ -13,7 +13,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from features.render import job_builder
 
@@ -54,7 +54,7 @@ def _is_int(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def call(verb: str, settings: dict, user: str, timeout: int = 30, **args) -> dict:
+def call(verb: str, settings: dict[str, Any], user: str, timeout: int = 30, **args: Any) -> dict[str, Any]:
     """Run one bridge verb and return its result dict. Raises BridgeError."""
     return _run(verb, settings, user, timeout, args)
 
@@ -143,14 +143,14 @@ def _metadata(raw) -> dict:
     return value if isinstance(value, dict) else {}
 
 
-def _int(value) -> int:
+def _int(value: object) -> int:
     try:
         return int(value or 0)
     except (TypeError, ValueError):
         return 0
 
 
-def job_state(job: dict) -> str:
+def job_state(job: dict[str, Any]) -> str:
     """One readable state per job, from Tractor's counters and timestamps."""
     if job.get("deletetime"):
         return "deleted"
@@ -252,7 +252,7 @@ def job_action(verb: str, settings: dict, user: str, jid: int) -> dict:
     return _action(verb, settings, user, jid)
 
 
-def kill(settings: dict, user: str, jid: int) -> dict:
+def kill(settings: dict[str, Any], user: str, jid: int) -> dict[str, Any]:
     return _action("kill", settings, user, jid)
 
 

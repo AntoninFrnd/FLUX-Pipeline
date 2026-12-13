@@ -20,13 +20,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 # FLUX uninstaller (scripts/installer.nsh, customUnInstall): remove what FLUX added to
 # the DCCs, then exit without starting the server. See features/system/uninstall.py.
 if "--uninstall-cleanup" in sys.argv:
-    from features.system.uninstall import run_cleanup_cli
+    from features.system.api import run_cleanup_cli
     sys.exit(run_cleanup_cli())
 
 # Headless Discord bot host (ADR 0076): started at Windows logon from the Startup
 # shortcut, no HTTP, no window. Exits before the port file and the app are set up.
 if "--discord-bot" in sys.argv:
-    from features.notify.bot_host import run_cli as run_discord_bot_cli
+    from features.notify.api import run_discord_bot_cli
     sys.exit(run_discord_bot_cli())
 
 from core import api_auth, config
@@ -84,7 +84,7 @@ async def lifespan(app: FastAPI):
         log.warning("[FLUX] Bootstrap self-heal skipped: %s", exc)
     # Publish switches saved in "Parametres avances" (N8, decision D1) -> env of this process.
     try:
-        from features.settings.advanced import apply_saved_switches
+        from features.settings.api import apply_saved_switches
         applied = apply_saved_switches()
         if applied:
             log.info("[FLUX] Advanced switches applied: %s", applied)
@@ -93,7 +93,7 @@ async def lifespan(app: FastAPI):
     # The manual ships with each FLUX version into FLUX_DOC (ADR 0049); the old copy in
     # FLUX_UPDATE (next to the installers) is removed.
     try:
-        from features.system.manual import ensure_manual_in_flux_root
+        from features.system.api import ensure_manual_in_flux_root
         ensure_manual_in_flux_root()
     except Exception as exc:  # never block startup on a manual copy hiccup
         log.warning("[FLUX] Manual copy skipped: %s", exc)
@@ -101,7 +101,7 @@ async def lifespan(app: FastAPI):
     # ever (re)built live from source (Shelf Manager or Houdini autostart): FLUX no
     # longer ships .hda files, whose old copies used to overwrite fresh builds.
     try:
-        from features.shelf_manager.shelf_core import reconcile_installed_dccs
+        from features.shelf_manager.api import reconcile_installed_dccs
         updated = reconcile_installed_dccs()
         if updated.get("maya") or updated.get("houdini"):
             log.info("[FLUX] DCC auto-update: %s", updated)
@@ -119,21 +119,21 @@ async def lifespan(app: FastAPI):
     # Phone notify (ADR 0062): resend what a previous run left in the local queue. The
     # worker thread only lives while the queue has items. FLUX_NOTIFY=0 turns it off.
     try:
-        from features.notify import dispatch as notify_dispatch, outbox as notify_outbox
-        if notify_outbox.load():
-            notify_dispatch.kick()
+        from features.notify.api import kick_dispatch, load_outbox
+        if load_outbox():
+            kick_dispatch()
     except Exception as exc:  # never block startup on notifications
         log.warning("[FLUX] Notify queue skipped: %s", exc)
     # Discord bot (ADR 0073): only for the projects whose token is on THIS PC.
     try:
-        from features.notify import discord_bot
-        discord_bot.start_all()
+        from features.notify.api import start_discord_bots
+        start_discord_bots()
     except Exception as exc:  # never block startup on the bot
         log.warning("[FLUX] Discord bot skipped: %s", exc)
     yield
     try:
-        from features.notify import discord_bot
-        discord_bot.stop_all()
+        from features.notify.api import stop_discord_bots
+        stop_discord_bots()
     except Exception as exc:  # noqa: BLE001
         log.debug("[FLUX] Discord bot stop skipped: %s", exc)
     try:

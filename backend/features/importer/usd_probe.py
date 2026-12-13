@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 
@@ -16,7 +17,7 @@ log = get_logger(__name__)
 USD_EXTS: frozenset[str] = frozenset({".usd", ".usda", ".usdc", ".usdz"})
 
 
-def probe_usd(path: str | Path) -> dict:
+def probe_usd(path: str | Path) -> dict[str, Any]:
     """Return {"ok", "default_prim", "kind", "has_skel", "has_mesh", "has_anim"}.
 
     Composes the stage (payloads loaded) so a component entry that only references
@@ -61,7 +62,7 @@ def probe_usd(path: str | Path) -> dict:
     return info
 
 
-def reference_prim_path(info: dict) -> str:
+def reference_prim_path(info: dict[str, Any]) -> str:
     """Where a Reference LOP puts the asset: /assets/<X> (component or character),
     /sets/<X> (assembly), else /<X>."""
     name = info.get("default_prim") or "asset"

@@ -6,6 +6,7 @@ import copy
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 from core import paths
 from core.json_manager import read_json, write_json
@@ -294,7 +295,7 @@ def write_settings(project_name: str, patch: dict, path=None) -> dict:
     return merged
 
 
-def effective_settings(project_name: str, path=None) -> dict:
+def effective_settings(project_name: str, path: str | Path | None = None) -> dict[str, Any]:
     """Settings the render code uses: render.json > studio environment > empty.
 
     Adds the environment-only values (blade_tractor_python, render_tag, default_share, denoise_tag,

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from features.importer.usd_probe import probe_usd
@@ -27,7 +28,7 @@ def _versions(versions) -> list[str]:
     return [LAST_LABEL] + sorted(versions or [], reverse=True)
 
 
-def library_items(project_path: str | Path) -> list[dict]:
+def library_items(project_path: str | Path) -> list[dict[str, Any]]:
     """[{"key": "component:<name>" | "assembly:<name>" | "shot:<seq>/<shot>", "label", "name",
     "kind": "asset" | "decor" | "shot", "type", "seq", "versions": ["last", "vNNN"...]}].
 
@@ -81,7 +82,7 @@ def _item_entity(project: Path, kind: str, name: str) -> dict | None:
     return {"project": project_token(project), "type": type_, "name": name}
 
 
-def resolve_library_item(project_path: str | Path, key: str, version: str = "last") -> dict:
+def resolve_library_item(project_path: str | Path, key: str, version: str = "last") -> dict[str, Any]:
     """Return {"ok", "path", "kind", "has_skel", "prim_path"} or {"ok": False, "error"}.
     *version*: "last" (the ADR 0017 pointer layer) or a frozen vNNN."""
     from flux_naming import layout
@@ -120,7 +121,7 @@ def product_of_file(project_path: str | Path, file: str | Path) -> dict | None:
     return parsed if expected.resolve() == target.resolve() else None
 
 
-def importer_source_for_file(project_path: str | Path, file: str | Path) -> dict:
+def importer_source_for_file(project_path: str | Path, file: str | Path) -> dict[str, Any]:
     """flux_importer HDA parms that point at *file* (2026-09-17: "Ouvrir dans
     Houdini" must give an importer whose asset can be changed).
 
@@ -155,7 +156,7 @@ def importer_source_for_file(project_path: str | Path, file: str | Path) -> dict
     return {"source_mode": "file", "free_path": str(file)}
 
 
-def probe_file(path: str | Path) -> dict:
+def probe_file(path: str | Path) -> dict[str, Any]:
     """Free path mode: expand a ``$FLUX/...`` token, check it exists, report skeleton."""
     from core.paths import from_flux_token
 

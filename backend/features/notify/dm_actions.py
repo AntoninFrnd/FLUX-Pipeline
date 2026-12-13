@@ -175,12 +175,12 @@ def _entity(production: dict, ent_id: str) -> tuple[dict, str]:
 def _task(project: str, user: str, op: str, ent_id: str, key: str, value: str) -> str:
     from features.notify import hooks
     from features.production import api as production_store
-    from features.roles import project_roles
+    from features.roles import api as roles_api
     from utils.user_utils import list_users
-    role = project_roles.role_of(project, user)
+    role = roles_api.role_of(project, user)
     if role is None:
         raise PermissionError("compte sans role dans ce projet")
-    if op in TASK_STATUS and role not in (project_roles.LEAD, project_roles.SUPERVISOR):
+    if op in TASK_STATUS and role not in (roles_api.LEAD, roles_api.SUPERVISOR):
         raise PermissionError("reserve au lead ou au superviseur du projet")
     production = production_store.load_production(project)
     previous = copy.deepcopy(production)

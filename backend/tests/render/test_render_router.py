@@ -39,7 +39,7 @@ class RenderRouter(unittest.TestCase):
             # Hermetic: never reach the machine's real Tractor client and engine.
             # Hermetic: no studio environment, and the active user may do everything (roles have their own tests).
             mock.patch.object(render.studio_env, "environment_file", return_value=write_env(self.tmp)),
-            mock.patch.object(render.project_roles, "require"),
+            mock.patch.object(render.roles_api, "require"),
             mock.patch.dict("os.environ", {"TRACTOR_ENGINE": ""}),
         ]
         for p in patches:

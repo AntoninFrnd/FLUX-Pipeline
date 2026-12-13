@@ -26,8 +26,8 @@ def _require_role(project: str | None, action: str) -> None:
     if not project:
         raise HTTPException(status_code=403, detail="Ouvre un projet : cette action dépend de ton rôle.")
     try:
-        from features.roles import project_roles
-        project_roles.require(project, action)
+        from features.roles import api as roles_api
+        roles_api.require(project, action)
     except ImportError:
         raise HTTPException(status_code=403, detail="Rôles indisponibles.")
     except PermissionError as exc:
@@ -50,11 +50,11 @@ async def list_users() -> dict:
 @router.get("/users/profiles")
 async def list_user_profiles() -> dict:
     """Every artist: first / last name, password set or not, opens freely here (Login, Settings)."""
-    from features.roles import sup_entry
+    from features.roles import api as roles_api
 
     def _profiles() -> list[dict]:
-        is_supervisor = sup_entry.identity_is_supervisor()
-        return [{**identity.read_profile(u), "free_entry": sup_entry.is_free_entry(u, is_supervisor)}
+        is_supervisor = roles_api.identity_is_supervisor()
+        return [{**identity.read_profile(u), "free_entry": roles_api.is_free_entry(u, is_supervisor)}
                 for u in user_utils.list_users()]
 
     loop = asyncio.get_running_loop()

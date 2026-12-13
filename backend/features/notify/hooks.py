@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import threading
+from typing import Any
 
 from core.logger import get_logger
 from features.notify import dispatch
@@ -51,7 +52,7 @@ def on_mentions(from_user: str, targets: list[str], project: str | None, kind: s
 
 # ── production (tasks / retakes) ──────────────────────────────────────────────
 
-def on_production(project: str, previous: dict, new: dict, author: str) -> None:
+def on_production(project: str, previous: dict[str, Any], new: dict[str, Any], author: str) -> None:
     def run() -> None:
         for event in production_changes(previous, new, project=project, author=author):
             dispatch.enqueue(event)

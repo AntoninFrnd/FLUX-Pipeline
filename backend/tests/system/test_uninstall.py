@@ -130,8 +130,8 @@ class StartupFilesAndSteps(unittest.TestCase):
         from features.system import uninstall
         with mock.patch("dcc.houdini.autostart.all_user_prefs_dirs", return_value=[]), \
              mock.patch.object(uninstall, "_AUTOSTART_LABELS", {}), \
-             mock.patch("features.shelf_manager.shelf_core.get_installed_versions", return_value=[]), \
-             mock.patch("features.shelf_manager.zbrush_ui.get_versions", return_value=[]), \
+             mock.patch("features.shelf_manager.api.installed_dcc_versions", return_value=[]), \
+             mock.patch("features.shelf_manager.api.zbrush_versions", return_value=[]), \
              mock.patch("dcc.substance_painter.presets.find_installed_presets", return_value=[]), \
              mock.patch.object(uninstall, "app_data_dirs", return_value=[]), \
              mock.patch.object(uninstall, "_temp_traces", return_value=[]):

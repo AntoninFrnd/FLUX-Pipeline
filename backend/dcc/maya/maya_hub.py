@@ -42,7 +42,7 @@ def import_into_maya(file_path: Path, *, port: int, project_name: str, rel_path:
     """Import *file_path* into the Maya on commandPort *port* (.obj .fbx .ma .mb .abc, USD
     flattened to ASCII, or a mayaUsdProxyShape in ``proxy`` mode). The import is tagged
     {project, source, stamp, mode} for the MAJ update. Returns {"ok": True, "file"}."""
-    from features.importer.import_tracking import source_stamp
+    from features.importer.api import source_stamp
 
     if send is None:
         from dcc.maya.maya_connection import send_command_direct as send
@@ -131,7 +131,7 @@ def update_imports(port: int, *, dry: bool = False, only: Optional[str] = None,
     plan only (nothing replaced). *only* = one Maya node (full path). Returns
     {"ok", "message", "items", "updated", "skipped"}."""
     from core.paths import get_project_path
-    from features.importer.import_tracking import plan_updates, summary
+    from features.importer.api import import_update_summary, plan_updates
 
     listed = call(port, "run_list")
     if listed is None:
@@ -164,7 +164,7 @@ def update_imports(port: int, *, dry: bool = False, only: Optional[str] = None,
         else:
             failed.append(entry["node"].rsplit("|", 1)[-1])
             log.warning("[Maya] MAJ import %s echouee : %s", entry["node"], (res or {}).get("error"))
-    message = summary(plan, done, failed)
+    message = import_update_summary(plan, done, failed)
     log.info("[Maya] %s", message)
     skipped = sum(1 for e in plan if e["status"] not in ("update", "updated"))
     return {"ok": not failed, "message": message, "items": plan, "updated": updated, "skipped": skipped}

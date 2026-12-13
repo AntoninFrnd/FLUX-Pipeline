@@ -89,7 +89,7 @@ def import_into_nuke(
     Returns {ok, node, path} on success, or {ok: False, error}.
     """
     from core.paths import get_project_path
-    from features.importer.importer_resolve import resolve_import_path
+    from features.importer.api import resolve_import_path
 
     resolved = resolve_import_path(get_project_path(project), entity, version)
     if not resolved.get("ok"):

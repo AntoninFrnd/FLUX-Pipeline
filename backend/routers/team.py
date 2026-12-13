@@ -41,10 +41,10 @@ def _store_error(exc: FlowStoreError) -> HTTPException:
 @router.get("/{project}/meta")
 async def get_meta(project: str, etag: Optional[str] = None) -> dict[str, Any]:
     _project_ok(project)
-    from features.roles import project_roles
+    from features.roles import api as roles_api
 
     result = await asyncio.to_thread(team_meta.read, project, etag)
-    lead = await asyncio.to_thread(project_roles.can, project, "team_channels")
+    lead = await asyncio.to_thread(roles_api.can, project, "team_channels")
     if result.get("records") is not None and not lead:
         # Channels this artist does not see are left out (their messages too, GET /activity/chat).
         user = config.get_current_user() or ""
@@ -82,12 +82,12 @@ class MetaBody(BaseModel):
 @router.post("/{project}/meta")
 async def post_meta(project: str, body: MetaBody) -> dict[str, Any]:
     _project_ok(project)
-    from features.roles import project_roles
+    from features.roles import api as roles_api
 
     user = config.get_current_user() or ""
 
     def work() -> dict[str, Any]:
-        return team_meta.write(project, body.ops, user=user, is_lead=project_roles.can(project, "team_channels"))
+        return team_meta.write(project, body.ops, user=user, is_lead=roles_api.can(project, "team_channels"))
 
     try:
         return await asyncio.to_thread(work)

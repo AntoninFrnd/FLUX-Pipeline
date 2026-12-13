@@ -66,11 +66,11 @@ def _ensure_project(project: str) -> None:
 
 def _require_role(project: str, action: str) -> None:
     """403 when the active user's project role is too low (ADR 0064)."""
-    from features.roles import project_roles
+    from features.roles import api as roles_api
 
     try:
-        project_roles.require(project, action)
-    except project_roles.RoleError as exc:
+        roles_api.require(project, action)
+    except roles_api.RoleError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
 
@@ -313,8 +313,8 @@ async def put_production(project: str, payload: ProductionPayload) -> dict:
     # Locked seq / shot records come back as stored (2026-09-30).
     locked_kept = prod_lock.keep_locked(payload.production, previous)
     # A junior changes task progress, not the seq / shot records (2026-10-24).
-    from features.roles import project_roles
-    if not project_roles.can(project, "edit_entity"):
+    from features.roles import api as roles_api
+    if not roles_api.can(project, "edit_entity"):
         locked_kept += prod_lock.keep_all_records(payload.production, previous)
     try:
         version = await loop.run_in_executor(
@@ -330,8 +330,8 @@ async def put_production(project: str, payload: ProductionPayload) -> dict:
         raise HTTPException(status_code=500, detail="Écriture production.json échouée")
     # Phone notify (ADR 0062): a new assignee or retake, seen as a diff of the saved doc.
     try:
-        from features.notify import hooks as notify_hooks
-        notify_hooks.on_production(project, previous, payload.production, config.get_current_user() or "")
+        from features.notify import api as notify_api
+        notify_api.on_production(project, previous, payload.production, config.get_current_user() or "")
     except Exception as e:  # noqa: BLE001 — the save already succeeded
         log.warning("Notify after Production save skipped for %r: %s", project, e)
 
@@ -422,8 +422,8 @@ async def add_shot_retake(project: str, payload: ShotRetake) -> dict:
         raise HTTPException(status_code=500, detail=str(e))
     # Same side effects as a retake typed in the task panel: phone notify, Activity event.
     try:
-        from features.notify import hooks as notify_hooks
-        notify_hooks.on_production(project, res["previous"], res["production"], user)
+        from features.notify import api as notify_api
+        notify_api.on_production(project, res["previous"], res["production"], user)
     except Exception as e:  # noqa: BLE001 — the retake is saved
         log.warning("Notify after board retake skipped for %r: %s", project, e)
     try:

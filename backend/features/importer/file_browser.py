@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.paths import is_subpath
 from core.publish_store.modif_log import get_logs_for_file, read_logs
@@ -46,7 +47,7 @@ def list_files_immediate(folder_path: Path) -> list[Path]:
         return []
 
 
-def get_file_info(file_path: Path, project_path: Path, logs_cache: dict[Path, list[dict]] | None = None) -> dict:
+def get_file_info(file_path: Path, project_path: Path, logs_cache: dict[Path, list[dict[str, Any]]] | None = None) -> dict[str, Any]:
     """Return the most recent modif_log entry for *file_path*, or empty dict.
 
     *logs_cache* (folder -> parsed modif_logs) lets a folder listing parse each log once.

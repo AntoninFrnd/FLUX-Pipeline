@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
+from typing import Any
 
 from core import config
 from core.logger import get_logger
@@ -775,7 +776,7 @@ result = {"home": hou.homeHoudiniDirectory(),
 '''
 
 
-def ensure_hdas_in_session() -> dict:
+def ensure_hdas_in_session() -> dict[str, Any]:
     """Build the FLUX HDAs in the connected Houdini when some node types are missing.
 
     The Shelf Manager install copies the shelf even with Houdini closed, but the HDAs
@@ -801,7 +802,7 @@ def ensure_hdas_in_session() -> dict:
     return {"built": ok, "missing": missing, "message": msg}
 
 
-def reconcile_installed_dccs() -> dict:
+def reconcile_installed_dccs() -> dict[str, Any]:
     """Refresh already-installed FLUX shelves/HDAs when the bundled copy is newer.
 
     Run at every FLUX launch (see main.lifespan). The rule is deliberately narrow:

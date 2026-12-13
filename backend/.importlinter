@@ -277,3 +277,103 @@ allowed_importers =
 ignore_imports =
     ** -> features.accounts.api
 unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:notify-door]
+name = features.notify is imported only through features.notify.api
+type = protected
+protected_modules =
+    features.notify
+allowed_importers =
+    routers.notify
+ignore_imports =
+    ** -> features.notify.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:roles-door]
+name = features.roles is imported only through features.roles.api
+type = protected
+protected_modules =
+    features.roles
+allowed_importers =
+    routers.roles
+ignore_imports =
+    ** -> features.roles.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:review-door]
+name = features.review is imported only through features.review.api
+type = protected
+protected_modules =
+    features.review
+allowed_importers =
+    routers.review
+ignore_imports =
+    ** -> features.review.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:settings-door]
+name = features.settings is imported only through features.settings.api
+type = protected
+protected_modules =
+    features.settings
+allowed_importers =
+    routers.settings
+ignore_imports =
+    ** -> features.settings.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:system-door]
+name = features.system is imported only through features.system.api
+type = protected
+protected_modules =
+    features.system
+allowed_importers =
+    routers.system
+ignore_imports =
+    ** -> features.system.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:shelf_manager-door]
+name = features.shelf_manager is imported only through features.shelf_manager.api
+type = protected
+protected_modules =
+    features.shelf_manager
+allowed_importers =
+    routers.shelf
+ignore_imports =
+    ** -> features.shelf_manager.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:houdini_work-door]
+name = features.houdini_work is imported only through features.houdini_work.api
+type = protected
+protected_modules =
+    features.houdini_work
+allowed_importers =
+    routers.houdini_work
+ignore_imports =
+    ** -> features.houdini_work.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:render-door]
+name = features.render is imported only through features.render.api
+type = protected
+protected_modules =
+    features.render
+allowed_importers =
+    routers.render
+ignore_imports =
+    ** -> features.render.api
+unmatched_ignore_imports_alerting = none
+
+# importer has no router of its own: routers.dcc and routers.files go through the door too.
+[importlinter:contract:importer-door]
+name = features.importer is imported only through features.importer.api
+type = protected
+protected_modules =
+    features.importer
+allowed_importers =
+    features.importer
+ignore_imports =
+    ** -> features.importer.api
+unmatched_ignore_imports_alerting = none

@@ -54,7 +54,7 @@ def _current(name: str) -> Any:
     from flux_actions import switch
     from flux_flows import events as flows_events
     from flux_flows import scheduler as flows_scheduler
-    from features.houdini_work import autosave, backup_cleaner
+    from features.houdini_work import api as houdini_work_api
 
     return {
         "conform_tx": switch.conform_tx_enabled,
@@ -66,8 +66,8 @@ def _current(name: str) -> Any:
         "publish_max_mbps": copy_limits.max_mbps,
         "flows_hooks": flows_events.hooks_enabled,
         "flows_scheduler": flows_scheduler.enabled,
-        "houdini_autosave_minutes": autosave.interval_minutes,
-        "houdini_backup_keep_days": backup_cleaner.keep_days,
+        "houdini_autosave_minutes": houdini_work_api.autosave_interval_minutes,
+        "houdini_backup_keep_days": houdini_work_api.backup_keep_days,
     }[name]()
 
 

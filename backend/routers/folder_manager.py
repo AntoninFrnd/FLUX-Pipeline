@@ -168,10 +168,10 @@ async def post_project(req: ProjectCreate) -> dict:
         raise HTTPException(status_code=400, detail=str(e))
     # The creator is the project's supervisor (ADR 0064).
     from core import config
-    from features.roles import project_roles
+    from features.roles import api as roles_api
     try:
         await loop.run_in_executor(
-            None, lambda: project_roles.init_project_roles(path.name, config.get_current_user()))
+            None, lambda: roles_api.init_project_roles(path.name, config.get_current_user()))
     except OSError as e:
         log.warning("roles.json not written for %s: %s", path.name, e)
     # The folder name is the formatted token (e.g. "my proj" -> "MY_PROJ").
@@ -180,11 +180,11 @@ async def post_project(req: ProjectCreate) -> dict:
 
 def _require_role(project: str, action: str) -> None:
     """403 when the active user's project role is too low (ADR 0064)."""
-    from features.roles import project_roles
+    from features.roles import api as roles_api
 
     try:
-        project_roles.require(project, action)
-    except project_roles.RoleError as exc:
+        roles_api.require(project, action)
+    except roles_api.RoleError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
 
@@ -789,16 +789,16 @@ class HoudiniBackupsApply(BaseModel):
 @router.get("/projects/{project_name}/cleanup/houdini-backups")
 async def get_houdini_backups(project_name: str) -> dict:
     """Houdini backups / autosave copies older than the setting (ADR 0092)."""
-    from features.houdini_work import backup_cleaner as bc
+    from features.houdini_work import api as houdini_work_api
 
     project_path = _require_project(project_name)
-    return await _cleanup_call(lambda: bc.scan(project_path, project_name))
+    return await _cleanup_call(lambda: houdini_work_api.scan_backups(project_path, project_name))
 
 
 @router.post("/projects/{project_name}/cleanup/houdini-backups")
 async def post_houdini_backups(project_name: str, req: HoudiniBackupsApply) -> dict:
     """Delete the validated backups that a fresh scan still lists, journal written."""
-    from features.houdini_work import backup_cleaner as bc
+    from features.houdini_work import api as houdini_work_api
 
     project_path = _require_project(project_name)
-    return await _cleanup_call(lambda: bc.apply(project_path, project_name, req.ids))
+    return await _cleanup_call(lambda: houdini_work_api.delete_backups(project_path, project_name, req.ids))

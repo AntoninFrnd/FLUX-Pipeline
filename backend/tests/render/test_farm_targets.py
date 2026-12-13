@@ -131,7 +131,7 @@ class RouterTargeting(unittest.TestCase):
             mock.patch.object(render.farm_paths, "_unc_of_drive", return_value=None),
             # Hermetic: no studio environment, and the active user may do everything (roles have their own tests).
             mock.patch.object(render.studio_env, "environment_file", return_value=write_env(self.tmp)),
-            mock.patch.object(render.project_roles, "require"),
+            mock.patch.object(render.roles_api, "require"),
             mock.patch.dict("os.environ", {"TRACTOR_ENGINE": ""}),
             mock.patch.object(render, "_farm_snapshot", return_value=SNAP),
         ]

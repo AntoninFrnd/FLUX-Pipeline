@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from flux_naming.naming import project_token
@@ -63,7 +64,7 @@ def _scan(step_dir: Path, toks: dict, accept) -> list[dict]:
     return items
 
 
-def list_shot_anims(project_path: str | Path) -> list[dict]:
+def list_shot_anims(project_path: str | Path) -> list[dict[str, Any]]:
     """Every published shot animation of the project.
 
     Returns [{"seq", "shot", "step", "character", "name", "base", "variant", "last",
@@ -101,7 +102,7 @@ def list_shot_anims(project_path: str | Path) -> list[dict]:
     return sorted(items, key=lambda i: (i["seq"], i["shot"], i["character"], i["variant"]))
 
 
-def list_asset_clips(project_path: str | Path) -> list[dict]:
+def list_asset_clips(project_path: str | Path) -> list[dict[str, Any]]:
     """Every published asset animation clip (asset step anim, ADR 0019 A6).
 
     Returns [{"kind": "clip", "type", "name", "character", "clip", "base", "variant",

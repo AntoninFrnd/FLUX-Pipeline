@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 
@@ -42,7 +43,7 @@ def new_item(event: dict, recipient: str, *, now: float, delay_s: float = 0.0) -
             "project": event.get("project", ""), "event": event}
 
 
-def load() -> list[dict]:
+def load() -> list[dict[str, Any]]:
     path = queue_path()
     with _lock:
         try:

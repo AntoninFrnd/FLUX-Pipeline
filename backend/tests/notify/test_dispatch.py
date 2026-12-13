@@ -14,6 +14,7 @@ from unittest import mock
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
+from features.notify import api as notify_api
 from features.notify import dispatch, hooks, outbox, store
 from features.notify.events import make_event
 from tests.notify._relay import FakeRelay, dead_url
@@ -152,7 +153,7 @@ class MentionHookTests(unittest.TestCase):
         with mock.patch.object(chat_manager, "get_user_list", return_value=["LEA", "ADAM"]), \
              mock.patch.object(chat_manager, "load_aliases", return_value={}), \
              mock.patch.object(chat_manager, "append_events", return_value=True),              mock.patch.object(chat_manager, "get_mentions_path", return_value=Path("unused.json")), \
-             mock.patch.object(hooks, "on_mentions") as on_mentions:
+             mock.patch.object(notify_api, "on_mentions") as on_mentions:
             chat_manager.record_mentions(*args, **kwargs)
         return on_mentions
 
@@ -216,8 +217,8 @@ class RouterTests(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def test_webhook_edit_needs_a_lead(self):
-        from features.roles import project_roles
-        with mock.patch.object(project_roles, "require", side_effect=project_roles.RoleError("lead requis")), \
+        from features.roles import api as roles_api
+        with mock.patch.object(roles_api, "require", side_effect=roles_api.RoleError("lead requis")), \
              mock.patch.object(store, "write_project") as write:
             res = self.client.put("/notify/project/P", json={"discord_webhook": "https://x"})
         self.assertEqual(res.status_code, 403)
@@ -226,7 +227,7 @@ class RouterTests(unittest.TestCase):
     def test_project_answer_masks_the_webhook(self):
         with mock.patch("utils.user_utils.list_users", return_value=["LEA"]), \
              mock.patch.object(store, "read_user", return_value=dict(store.USER_DEFAULTS)), \
-             mock.patch("features.roles.project_roles.can", return_value=False):
+             mock.patch("features.roles.api.can", return_value=False):
             res = self.client.get("/notify/project/P")
         self.assertEqual(res.status_code, 200)
         self.assertNotIn("SECRETabcd", res.text)

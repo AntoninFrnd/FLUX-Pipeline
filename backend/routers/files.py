@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from core.logger import get_logger
 from core.paths import get_project_path, get_projects_dir, is_subpath
 from core.project_setup import SETUP_FILES, is_setup_rel
-from features.importer.file_browser import get_file_info, list_files_immediate, list_folders
+from features.importer.api import get_file_info, list_files_immediate, list_folders
 
 log = get_logger(__name__)
 router = APIRouter()

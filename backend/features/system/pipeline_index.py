@@ -15,6 +15,7 @@ import os
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 from core.constants import SETUP_DIR
 from core.logger import get_logger
@@ -64,7 +65,7 @@ def write(project: str | Path, index: dict) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def load(project: str | Path) -> dict | None:
+def load(project: str | Path) -> dict[str, Any] | None:
     """The last index of *project*, None if missing, unreadable or malformed."""
     try:
         data = json.loads(index_path(project).read_text(encoding="utf-8"))

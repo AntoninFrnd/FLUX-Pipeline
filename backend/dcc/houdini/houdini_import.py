@@ -622,7 +622,7 @@ def create_usd_context_import(file_path: str, probe: dict, importer: dict | None
     the plain Reference LOP fallback replaced FLUX Import silently); the caller installs
     the HDAs and calls again.
     """
-    from features.importer.usd_probe import reference_prim_path
+    from features.importer.api import reference_prim_path
 
     file_str = str(file_path).replace("\\", "/")
     prim_path = reference_prim_path(probe)
@@ -761,7 +761,7 @@ def import_into_lop(file_path: str, mode: str = "auto", abs_path: str | None = N
     is_usd = ext in {".usd", ".usda", ".usdc", ".usdz"}
     prim_path = "/" + _node_name_from(file_path)
     if is_usd and abs_path:
-        from features.importer.usd_probe import probe_usd, reference_prim_path
+        from features.importer.api import probe_usd, reference_prim_path
         try:
             prim_path = reference_prim_path(probe_usd(abs_path))
         except Exception as exc:  # a probe failure must not block the import

@@ -111,7 +111,7 @@ class ProjectConfigRouteTests(unittest.TestCase):
 
     def setUp(self):
         # Role gates are tested in tests/roles; here the active user may edit the project.
-        p = mock.patch("features.roles.project_roles.require", return_value=None)
+        p = mock.patch("features.roles.api.require", return_value=None)
         p.start()
         self.addCleanup(p.stop)
 

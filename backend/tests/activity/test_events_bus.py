@@ -39,7 +39,7 @@ class EventsBus(unittest.TestCase):
 
     def test_publish_reaches_notify_and_flows_through_the_wiring(self) -> None:
         with mock.patch.object(activity_writer, "log_event", return_value=True), \
-                mock.patch("features.notify.hooks.on_publish") as notify, \
+                mock.patch("features.notify.api.on_publish") as notify, \
                 mock.patch("flux_flows.events.publish_done") as flows:
             self.assertTrue(activity_writer.log_publish("ADAM", "a_v001.ma", "PROJ", "/x", soft="maya"))
         notify.assert_called_once_with("ADAM", "a_v001.ma", "PROJ")
@@ -47,7 +47,7 @@ class EventsBus(unittest.TestCase):
 
     def test_notify_failing_never_fails_the_publish(self) -> None:
         with mock.patch.object(activity_writer, "log_event", return_value=True), \
-                mock.patch("features.notify.hooks.on_publish", side_effect=RuntimeError("down")):
+                mock.patch("features.notify.api.on_publish", side_effect=RuntimeError("down")):
             self.assertTrue(activity_writer.log_publish("ADAM", "a_v001.ma", "PROJ", "/x"))
 
 

@@ -207,7 +207,7 @@ def parse_access(value: Any, strict: bool = False) -> Optional[Access]:
 
 def hidden_channels(project: str, user: str, records: Optional[List[Dict[str, Any]]] = None) -> Set[str]:
     """Channels *user* does not see on *project* (empty for a lead or a supervisor)."""
-    from features.roles import project_roles
+    from features.roles import api as roles_api
 
     if records is None:
         try:
@@ -220,8 +220,8 @@ def hidden_channels(project: str, user: str, records: Optional[List[Dict[str, An
     restricted = {n: a for n, a in restricted.items() if a is not None}
     if not restricted:
         return set()
-    roles = project_roles.read_roles(project)
-    if project_roles.can(project, "team_channels", user=user, roles=roles):
+    roles = roles_api.read_roles(project)
+    if roles_api.can(project, "team_channels", user=user, roles=roles):
         return set()
-    role = project_roles.role_of(project, user, roles)
+    role = roles_api.role_of(project, user, roles)
     return {n for n, a in restricted.items() if not page_for(a, user, role)}

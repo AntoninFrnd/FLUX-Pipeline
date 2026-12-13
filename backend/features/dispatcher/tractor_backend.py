@@ -27,9 +27,9 @@ _STATE_MAP = {"active": "active", "error": "error", "done": "done", "waiting": "
 def _settings(project: str) -> Dict[str, Any]:
     if not project:
         raise DispatchError("Backend tractor : un projet est requis (reglages render.json du projet)")
-    from features.render import team_settings
+    from features.render import api as render_api
 
-    return team_settings.effective_settings(project)
+    return render_api.effective_render_settings(project)
 
 
 def _simulate(settings: Dict[str, Any]) -> bool:
@@ -38,7 +38,7 @@ def _simulate(settings: Dict[str, Any]) -> bool:
 
 def farm_path(path: Any, project: str) -> str:
     """The path as the farm sees it (UNC). In simulation a local path is kept as is."""
-    from features.render.farm_paths import to_farm_path
+    from features.render.api import to_farm_path
 
     text = str(path)
     found = to_farm_path(text)
@@ -50,11 +50,11 @@ def farm_path(path: Any, project: str) -> str:
 
 
 def _word(text: str, what: str, strict: bool) -> str:
-    from features.render import job_builder as jb
+    from features.render import api as render_api
 
     if _UNSAFE.search(text.replace("$F", "")):
         raise DispatchError(f"{what} : caractere non supporte dans `{text}` (accolades, crochets, antislash, $)")
-    if strict and jb.is_drive_letter_path(text):
+    if strict and render_api.is_drive_letter_path(text):
         raise DispatchError(f"{what} : `{text}` (lettre de lecteur) n'est pas vu par le compte de la farm, "
                             "utilise un chemin UNC")
     return text
@@ -65,32 +65,32 @@ _UNSAFE = re.compile(r"[{}\[\]$]")
 
 def to_alf(job: DispatchJob, argvs: List[List[str]], settings: Dict[str, Any], strict: bool) -> str:
     """Alfred script: Job attributes as in job_builder.to_alf, one Task per dispatcher task."""
-    from features.render import job_builder as jb
+    from features.render import api as render_api
 
     argvs = [[_word(a.replace("\\", "/"), "commande", strict) for a in argv] for argv in argvs]
     title = _word(job.title, "titre", False)
-    attrs = [f"-title {jb._tcl(title)}", f"-projects {jb._tcl(_word(settings['tractor_project'], 'projet', False))}",
+    attrs = [f"-title {render_api.tcl_word(title)}", f"-projects {render_api.tcl_word(_word(settings['tractor_project'], 'projet', False))}",
              f"-priority {int(job.priority)}"]
     if int(settings.get("maxactive") or 0) > 0:
         attrs.append(f"-maxactive {int(settings['maxactive'])}")
     if job.start_after:
         try:
-            attrs.append(f"-after {jb._tcl(jb.after_clause(job.start_after))}")
-        except jb.JobValidationError as exc:
+            attrs.append(f"-after {render_api.tcl_word(render_api.after_clause(job.start_after))}")
+        except render_api.JobValidationError as exc:
             raise DispatchError(str(exc)) from None
     if job.service:
-        attrs.append(f"-service {jb._tcl(_word(job.service, 'service', False))}")
+        attrs.append(f"-service {render_api.tcl_word(_word(job.service, 'service', False))}")
     envkeys = [_word(k, "envkey", False) for k in settings.get("envkeys") or []]
     if envkeys:
-        attrs.append(f"-envkey {jb._tcl(' '.join(envkeys))}")
+        attrs.append(f"-envkey {render_api.tcl_word(' '.join(envkeys))}")
     meta = {str(k): _word(str(v), "metadata", False) for k, v in job.metadata.items()}
     if meta:
-        attrs.append(f"-metadata {jb._tcl(json.dumps(meta, sort_keys=True))}")
+        attrs.append(f"-metadata {render_api.tcl_word(json.dumps(meta, sort_keys=True))}")
     lines = ["##AlfredToDo 3.0", "Job " + " ".join(attrs) + " -subtasks {"]
     for task, argv in zip(job.tasks, argvs):
-        service = f" -service {jb._tcl(job.service)}" if job.service else ""
-        lines.append(f"    Task -title {jb._tcl(_word(task.title, 'tache', False))} -cmds {{")
-        lines.append(f"        RemoteCmd {jb._tcl_cmd(argv)}{service}")
+        service = f" -service {render_api.tcl_word(job.service)}" if job.service else ""
+        lines.append(f"    Task -title {render_api.tcl_word(_word(task.title, 'tache', False))} -cmds {{")
+        lines.append(f"        RemoteCmd {render_api.tcl_command(argv)}{service}")
         lines.append("    }")
     lines.append("}")
     return "\n".join(lines) + "\n"
@@ -107,7 +107,7 @@ def _record_dir(job: DispatchJob) -> Path:
 
 
 def submit(job: DispatchJob, argvs: List[List[str]], cfg: Dict[str, Any]) -> Dict[str, Any]:
-    from features.render import tractor_bridge
+    from features.render import api as render_api
 
     settings = _settings(job.project)
     simulate = _simulate(settings)
@@ -125,8 +125,8 @@ def submit(job: DispatchJob, argvs: List[List[str]], cfg: Dict[str, Any]) -> Dic
     if simulate:
         return {"job_id": f"{NAME}:{SIMULATED_PREFIX}{stem}", "dry_run": True, "tasks": len(argvs), "files": files}
     try:
-        result = tractor_bridge.call("spool", settings, job.user, alf_path=str(alf_path))
-    except tractor_bridge.BridgeError as exc:
+        result = render_api.call_tractor_bridge("spool", settings, job.user, alf_path=str(alf_path))
+    except render_api.TractorBridgeError as exc:
         raise DispatchError(f"Tractor : {exc}") from None
     jid = result.get("jid")
     if jid is None:
@@ -137,19 +137,19 @@ def submit(job: DispatchJob, argvs: List[List[str]], cfg: Dict[str, Any]) -> Dic
 def status(raw: str, project: str, user: str) -> Dict[str, Any]:
     if raw.startswith(SIMULATED_PREFIX):
         return {"job_id": f"{NAME}:{raw}", "state": "simulated", "total": 0, "done": 0, "errors": 0, "tasks": []}
-    from features.render import tractor_bridge
+    from features.render import api as render_api
 
     settings = _settings(project)
     try:
-        found = [j for j in tractor_bridge.call("jobs", settings, user, jid=int(raw)).get("jobs") or []
+        found = [j for j in render_api.call_tractor_bridge("jobs", settings, user, jid=int(raw)).get("jobs") or []
                  if isinstance(j, dict) and j.get("jid") == int(raw)]
-    except (tractor_bridge.BridgeError, ValueError) as exc:
+    except (render_api.TractorBridgeError, ValueError) as exc:
         raise DispatchError(f"Tractor : {exc}") from None
     if not found:
         return {"job_id": f"{NAME}:{raw}", "state": "cancelled", "total": 0, "done": 0, "errors": 0, "tasks": []}
     job = found[0]
-    state = _STATE_MAP.get(tractor_bridge.job_state(job), "waiting")
-    num = tractor_bridge._int
+    state = _STATE_MAP.get(render_api.tractor_job_state(job), "waiting")
+    num = render_api.tractor_number
     return {"job_id": f"{NAME}:{raw}", "state": state, "total": num(job.get("numTasks")),
             "done": num(job.get("numDone")), "errors": num(job.get("numError")), "tasks": []}
 
@@ -157,10 +157,10 @@ def status(raw: str, project: str, user: str) -> Dict[str, Any]:
 def cancel(raw: str, project: str, user: str) -> Dict[str, Any]:
     if raw.startswith(SIMULATED_PREFIX):
         return {"job_id": f"{NAME}:{raw}", "cancelled": True, "dry_run": True}
-    from features.render import tractor_bridge
+    from features.render import api as render_api
 
     try:
-        tractor_bridge.kill(_settings(project), user, int(raw))
-    except (tractor_bridge.BridgeError, ValueError) as exc:
+        render_api.kill_tractor_job(_settings(project), user, int(raw))
+    except (render_api.TractorBridgeError, ValueError) as exc:
         raise DispatchError(f"Tractor : {exc}") from None
     return {"job_id": f"{NAME}:{raw}", "cancelled": True}

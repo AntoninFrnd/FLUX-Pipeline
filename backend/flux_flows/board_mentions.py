@@ -45,9 +45,9 @@ def notify_comments(ops: List[Dict[str, Any]], author: str, project: Optional[st
             targets = mention_targets(str(fields.get("text") or ""), author)
             if not targets:
                 continue
-            from features.notify import hooks as notify_hooks
+            from features.notify import api as notify_api
 
-            notify_hooks.on_mentions(author, targets, project, "mention", page_label, "board", str(fields.get("text") or ""))
+            notify_api.on_mentions(author, targets, project, "mention", page_label, "board", str(fields.get("text") or ""))
             sent += 1
         except Exception as exc:  # noqa: BLE001 - a phone notification never fails a board write
             log.warning("Notify for board comment skipped: %s", exc)

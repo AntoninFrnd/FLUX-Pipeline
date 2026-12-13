@@ -299,8 +299,8 @@ async def post_chat(req: ChatMessage) -> dict:
         if req.channel in await loop.run_in_executor(None, lambda: team.hidden_channels(req.project, user, records)):
             raise HTTPException(status_code=403, detail=f"Tu ne vois pas le canal #{req.channel}")
         # Read only / announcement channel: leads and supervisors post, the others read and react.
-        from features.roles import project_roles
-        if team.is_read_only(team.channel_record(records, req.channel)) and                 not await loop.run_in_executor(None, lambda: project_roles.can(req.project, "team_channels", user=user)):
+        from features.roles import api as roles_api
+        if team.is_read_only(team.channel_record(records, req.channel)) and                 not await loop.run_in_executor(None, lambda: roles_api.can(req.project, "team_channels", user=user)):
             raise HTTPException(status_code=403, detail=f"#{req.channel} est en lecture seule : seuls les leads y ecrivent")
         channel = req.channel
         audience = lambda who: channel not in team.hidden_channels(req.project, who, records)  # noqa: E731
@@ -351,10 +351,10 @@ async def delete_chat(msg_id: str, project: str) -> dict:
     """Delete one's own message, or any message for a lead / supervisor of the project."""
     _chat_project(project)
     user = config.get_current_user() or "unknown"
-    from features.roles import project_roles
+    from features.roles import api as roles_api
 
     def work() -> None:
-        delete_message(user, msg_id, project, is_lead=project_roles.can(project, "team_channels", user=user))
+        delete_message(user, msg_id, project, is_lead=roles_api.can(project, "team_channels", user=user))
 
     try:
         await asyncio.to_thread(work)

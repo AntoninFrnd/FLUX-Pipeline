@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 
@@ -51,7 +52,7 @@ def _component_version_for(project: Path, name: str, base: str, version: str) ->
     return None
 
 
-def load_targets(project_path: str | Path, file: str | Path) -> dict:
+def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
     """What to load for *file*.
 
     {"what": "asset" | "decor" | "shot" | "layer" | "file",

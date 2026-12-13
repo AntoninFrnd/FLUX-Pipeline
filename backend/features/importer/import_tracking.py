@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 _FROZEN_RE = re.compile(r"(^|[_/\\])v\d{3,}([_./\\]|$)")
 
@@ -26,7 +27,7 @@ def is_frozen(rel: str) -> bool:
     return bool(_FROZEN_RE.search(str(rel).replace("\\", "/")))
 
 
-def plan_updates(items: list[dict], project_paths: dict[str, Path]) -> list[dict]:
+def plan_updates(items: list[dict[str, Any]], project_paths: dict[str, Path]) -> list[dict[str, Any]]:
     """Status of every tagged import: {"node", "project", "source", "mode", "status", "stamp"}.
 
     status: "update" (the published file changed), "current", "frozen" (vNNN import),
@@ -51,7 +52,7 @@ def plan_updates(items: list[dict], project_paths: dict[str, Path]) -> list[dict
     return out
 
 
-def summary(plan: list[dict], done: int, failed: list[str]) -> str:
+def summary(plan: list[dict[str, Any]], done: int, failed: list[str]) -> str:
     """One line for the Maya view message (no em dash, the maintainer)."""
     if not plan:
         return "Aucun import FLUX dans la scene"

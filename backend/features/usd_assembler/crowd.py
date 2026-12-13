@@ -90,7 +90,7 @@ def list_clips(project_path: str | Path) -> list[dict]:
 
     [{"base", "asset", "clip", "last", "joints", "range", "fps"}]; "clip" is the task,
     "task/variant" when the variant is not the default one."""
-    from features.importer.shot_anim import list_asset_clips
+    from features.importer.api import list_asset_clips
     from core.publish_store.last_pointer import read_usd_root_info
 
     out = []

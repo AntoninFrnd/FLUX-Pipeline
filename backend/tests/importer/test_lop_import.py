@@ -63,7 +63,7 @@ class ImportIntoLop(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             usd = Path(tmp) / "DINGO.usda"
             usd.write_text("#usda 1.0\n", encoding="utf-8")
-            with mock.patch("features.importer.usd_probe.probe_usd",
+            with mock.patch("features.importer.api.probe_usd",
                             return_value={"default_prim": "DINGO", "kind": "component"}):
                 _, sent = _capture("$FLUX/p/DINGO.usda", "reference", str(usd))
         self.assertIn("'/assets/DINGO'", sent[0])

@@ -127,7 +127,7 @@ class TeamMeta(unittest.TestCase):
         with self.assertRaises(FlowStoreError):
             self._w([{"op": "put", "fields": {"kind": "channel", "name": "general", "access": rig}}], lead=True)
         roles = {"created_by": None, "members": {"LEA": "lead", "SUP": "supervisor"}, "legacy": False}
-        with mock.patch("features.roles.project_roles.read_roles", return_value=roles):
+        with mock.patch("features.roles.api.read_roles", return_value=roles):
             hidden = {u: team_meta.hidden_channels("ALPHA", u) for u in ("BOB", "EVA", "CLEO", "LEA", "SUP")}
         self.assertEqual(hidden["BOB"], {"leads"})            # named in #rig
         self.assertEqual(hidden["EVA"], {"rig", "leads"})
@@ -163,7 +163,7 @@ class TeamMeta(unittest.TestCase):
         self._w([{"op": "put", "fields": {"kind": "channel", "name": "synced", "group": grp}},
                  {"op": "put", "fields": {"kind": "channel", "name": "own", "group": grp, "access": json.dumps({"users": ["EVA"]})}},
                  {"op": "put", "fields": {"kind": "channel", "name": "open", "group": grp, "access": "{}"}}], lead=True)
-        with mock.patch("features.roles.project_roles.read_roles", return_value={"created_by": None, "members": {}, "legacy": False}):
+        with mock.patch("features.roles.api.read_roles", return_value={"created_by": None, "members": {}, "legacy": False}):
             self.assertEqual(team_meta.hidden_channels("ALPHA", "EVA"), {"synced"})
             self.assertEqual(team_meta.hidden_channels("ALPHA", "BOB"), {"synced", "own"})
             self._w([{"op": "put", "rid": grp, "fields": {"archived": True}}], lead=True)
@@ -205,7 +205,7 @@ class ChatFields(unittest.TestCase):
         for p in (mock.patch.object(cm, "get_project_chat_path", lambda name: self.tmp / name / "teamChat.json"),
                   mock.patch.object(cm, "get_mentions_path", lambda: self.mentions),
                   mock.patch.object(cm, "get_user_list", lambda: ["ADAM", "BOB", "CLEO"]),
-                  mock.patch("features.notify.hooks.on_mentions", side_effect=lambda *a: self.notified.append(a))):
+                  mock.patch("features.notify.api.on_mentions", side_effect=lambda *a: self.notified.append(a))):
             p.start()
             self.addCleanup(p.stop)
 
@@ -273,7 +273,7 @@ class Routes(unittest.TestCase):
                   mock.patch.object(team_meta, "folder", lambda project: self.tmp / "team"),
                   mock.patch.object(files, "files_dir", lambda project: self.tmp / "team_files"),
                   mock.patch("core.config.get_current_user", return_value="ADAM"),
-                  mock.patch("features.roles.project_roles.can", side_effect=lambda *a, **k: self.lead)):
+                  mock.patch("features.roles.api.can", side_effect=lambda *a, **k: self.lead)):
             p.start()
             self.addCleanup(p.stop)
 
@@ -306,8 +306,8 @@ class Routes(unittest.TestCase):
                   mock.patch.object(cm, "get_mentions_path", lambda: self.tmp / "chatMentions.json"),
                   mock.patch.object(cm, "get_user_list", lambda: ["ADAM", "BOB"]),
                   mock.patch.object(activity_router, "get_users_dir", lambda: self.tmp / "USER"),
-                  mock.patch("features.roles.project_roles.read_roles", return_value=roles),
-                  mock.patch("features.notify.hooks.on_mentions")):
+                  mock.patch("features.roles.api.read_roles", return_value=roles),
+                  mock.patch("features.notify.api.on_mentions")):
             p.start()
             self.addCleanup(p.stop)
         self.lead = True

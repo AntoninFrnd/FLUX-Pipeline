@@ -41,7 +41,7 @@ class ImportIntoNuke(unittest.TestCase):
     def test_resolves_then_creates_read(self):
         with mock.patch("core.paths.get_project_path", return_value=Path("/proj")), \
              mock.patch(
-                 "features.importer.importer_resolve.resolve_import_path",
+                 "features.importer.api.resolve_import_path",
                  return_value={"ok": True, "path": "/proj/x_last.exr", "ext": ".exr"},
              ), \
              mock.patch.object(nuke_import.nuke_client, "run",
@@ -53,7 +53,7 @@ class ImportIntoNuke(unittest.TestCase):
     def test_unresolved_path_does_not_call_nuke(self):
         with mock.patch("core.paths.get_project_path", return_value=Path("/proj")), \
              mock.patch(
-                 "features.importer.importer_resolve.resolve_import_path",
+                 "features.importer.api.resolve_import_path",
                  return_value={"ok": False, "error": "nope"},
              ), \
              mock.patch.object(nuke_import.nuke_client, "run") as run:

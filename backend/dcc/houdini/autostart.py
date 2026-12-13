@@ -391,7 +391,7 @@ def _install_importer_hda(houdini_exe_path: str | None) -> dict:
         log.info("HDA install skipped: could not resolve Houdini version")
         return {"success": False, "message": "version_unresolved"}
     try:
-        from features.shelf_manager.shelf_core import install_hdas
+        from features.shelf_manager.api import install_hdas
         ok, msg = install_hdas(version)
         if not ok:
             log.warning("HDA install (autostart) failed (non-fatal): %s", msg)
@@ -560,7 +560,7 @@ def uninstall(houdini_exe_path: str | None = None) -> dict:
     version = _resolve_version(houdini_exe_path)
     if version:
         try:
-            from features.shelf_manager.shelf_core import remove_hdas
+            from features.shelf_manager.api import remove_hdas
             ok_hda, msg_hda = remove_hdas(version)
             if not ok_hda:
                 log.warning("HDA removal (autostart) failed (non-fatal): %s", msg_hda)

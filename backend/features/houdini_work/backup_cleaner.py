@@ -28,10 +28,11 @@ import re
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from features.houdini_work import autosave, work_store
-from features.system import pipeline_index
+from features.system import api as system_api
 
 log = get_logger(__name__)
 
@@ -97,7 +98,7 @@ def _indexed_task_dirs(project: Path, dirs: list[str]):
 
 def _task_dirs(project: Path, use_index: bool):
     """FLUX Work task folders of the project (``.../work/houdini/<TASK>``)."""
-    index = pipeline_index.load(project) if use_index else None
+    index = system_api.load_pipeline_index(project) if use_index else None
     if index is not None:
         yield from _indexed_task_dirs(project, index["dirs"])
         return
@@ -189,7 +190,7 @@ def _resolve(project: Path, root: Path, fid: str) -> Path:
 
 
 def scan(project_path: str | Path, project_name: str, *, days: int | None = None,
-         now: float | None = None, root: str | Path | None = None, use_index: bool = True) -> dict:
+         now: float | None = None, root: str | Path | None = None, use_index: bool = True) -> dict[str, Any]:
     """What the cleaner would delete in the project and this machine's autosaves."""
     days = keep_days() if days is None else days
     if days <= 0:
@@ -202,7 +203,7 @@ def scan(project_path: str | Path, project_name: str, *, days: int | None = None
 
 
 def apply(project_path: str | Path, project_name: str, ids: list[str], *, days: int | None = None,
-          now: float | None = None, root: str | Path | None = None) -> dict:
+          now: float | None = None, root: str | Path | None = None) -> dict[str, Any]:
     """Delete the picked ids that a fresh scan still lists (final); write the journal."""
     project = Path(project_path)
     root_p = Path(root) if root is not None else autosave.autosave_root()

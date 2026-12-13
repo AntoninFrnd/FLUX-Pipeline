@@ -357,7 +357,7 @@ def collect(project_path: str | Path, seq: str, shot: str, production: dict) -> 
     "range", "fps", "units", "auto_cast": [(name, count)], "warnings"}
     """
     from core.tokens_store import load_tokens
-    from features.importer.shot_anim import list_shot_anims
+    from features.importer.api import list_shot_anims
     from flux_naming.tokens import type_of_name
 
     from . import shot_render

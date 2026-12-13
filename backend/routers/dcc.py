@@ -493,7 +493,7 @@ _houdini_hdas = {"checked": False, "running": False, "failed": False}
 
 
 def _ensure_houdini_hdas() -> None:
-    from features.shelf_manager.shelf_core import ensure_hdas_in_session
+    from features.shelf_manager.api import ensure_hdas_in_session
     try:
         res = ensure_hdas_in_session()
         log.info("Houdini connected, FLUX HDAs: %s", res.get("message"))
@@ -657,7 +657,7 @@ class HoudiniFluxImporterCreateRequest(BaseModel):
 
 def _entity_of(src) -> dict:
     """ENTITY_KEYS values of a request model or a query namespace."""
-    from features.importer.importer_resolve import ENTITY_KEYS
+    from features.importer.api import ENTITY_KEYS
     return {k: getattr(src, k) for k in ENTITY_KEYS}
 
 
@@ -666,7 +666,7 @@ async def dcc_load_targets(project: str, rel_path: str) -> dict:
     """What "Ouvrir dans..." loads for a file (asset / decor / shot first, the step
     layer second). See features/importer/load_target.py."""
     from core.paths import get_project_path, is_subpath
-    from features.importer.load_target import load_targets
+    from features.importer.api import load_targets
 
     project_path = get_project_path(project)
     target = (project_path / rel_path).resolve()
@@ -724,8 +724,8 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
         create_flux_importer_node, set_path_on_selected_if_match,
     )
     from core.paths import get_project_path
-    from features.importer.importer_resolve import resolve_import_path
-    from features.importer.usd_probe import USD_EXTS
+    from features.importer.api import resolve_import_path
+    from features.importer.api import USD_EXTS
 
     # Backend-side entity → absolute path (fallback for when the HDA is absent).
     entity = _entity_of(req)
@@ -793,8 +793,8 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
     # assembly, free path otherwise).
     if selected_file and _PLib(req.rel_path).suffix.lower() in USD_EXTS:
         from dcc.houdini.houdini_import import NEED_HDA, create_usd_context_import
-        from features.importer.library_import import importer_source_for_file
-        from features.importer.usd_probe import probe_usd
+        from features.importer.api import importer_source_for_file
+        from features.importer.api import probe_usd
 
         abs_file = str(get_project_path(req.project) / req.rel_path.replace("/", "\\"))
         probe = await loop.run_in_executor(None, lambda: probe_usd(abs_file))
@@ -810,7 +810,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
         if not resp.get("ok") and NEED_HDA in err:
             # FLUX Import HDA missing in this Houdini: build / install the FLUX HDAs,
             # then import again (a plain Reference only if the install failed).
-            from features.shelf_manager.shelf_core import install_hdas
+            from features.shelf_manager.api import install_hdas
 
             version = err.split(NEED_HDA, 1)[1].split()[0] if err.split(NEED_HDA, 1)[1].split() else ""
             ok, msg = await loop.run_in_executor(None, lambda: install_hdas(version))
@@ -2660,7 +2660,7 @@ async def houdini_importer_tokens(project: str = "") -> dict:
     Always returns the full list of known projects.
     """
     from core.paths import get_project_path
-    from features.importer.importer_resolve import get_import_tokens, get_project_list
+    from features.importer.api import get_import_tokens, get_project_list
 
     loop = asyncio.get_running_loop()
     projects = await loop.run_in_executor(None, get_project_list)
@@ -2698,7 +2698,7 @@ def _importer_project(project: str):
 async def houdini_importer_resolve(q: ImporterEntityQuery = Depends(), version: str = "last") -> dict:
     """Resolve an entity (type/name or [ep/]seq/shot + step/task/variant) and a
     version ('last' or vNNN) to an absolute file path on disk."""
-    from features.importer.importer_resolve import resolve_import_path
+    from features.importer.api import resolve_import_path
 
     project_path = _importer_project(q.project)
     loop = asyncio.get_running_loop()
@@ -2707,7 +2707,7 @@ async def houdini_importer_resolve(q: ImporterEntityQuery = Depends(), version: 
     # A USD publish with a skeleton (geo with skin, rig, anim) imports as a KineFX
     # character in the HDA (mesh + boneCapture, skeleton, animated skeleton).
     if result.get("ok") and result.get("path"):
-        from features.importer.library_import import probe_file
+        from features.importer.api import probe_file
         probed = await loop.run_in_executor(None, lambda: probe_file(result["path"]))
         result["has_skel"] = bool(probed.get("has_skel"))
         result["prim_path"] = probed.get("prim_path", "")
@@ -2725,7 +2725,7 @@ async def houdini_importer_resolve(q: ImporterEntityQuery = Depends(), version: 
 async def houdini_importer_library(project: str) -> dict:
     """USD library items (components / assemblies) for the importer HDA "Bibliotheque" mode."""
     from core.paths import get_project_path
-    from features.importer.library_import import library_items
+    from features.importer.api import library_items
 
     project_path = get_project_path(project)
     if not project_path.exists():
@@ -2743,7 +2743,7 @@ async def houdini_importer_library(project: str) -> dict:
 async def houdini_importer_library_resolve(project: str, key: str, version: str = "last") -> dict:
     """Library item + version -> file ($FLUX token when portable) + has_skel."""
     from core.paths import get_project_path
-    from features.importer.library_import import resolve_library_item
+    from features.importer.api import resolve_library_item
 
     project_path = get_project_path(project)
     if not project_path.exists():
@@ -2760,7 +2760,7 @@ async def houdini_importer_library_resolve(project: str, key: str, version: str 
 @router.get("/houdini/importer/probe")
 async def houdini_importer_probe(file: str) -> dict:
     """Free path mode of the importer HDA: file exists? skeleton inside (USD)?"""
-    from features.importer.library_import import probe_file
+    from features.importer.api import probe_file
 
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, lambda: probe_file(file))
@@ -2769,7 +2769,7 @@ async def houdini_importer_probe(file: str) -> dict:
 @router.get("/houdini/importer/variants")
 async def houdini_importer_variants(q: ImporterEntityQuery = Depends()) -> dict:
     """Variant folders that exist on disk for the entity's step + task, default first."""
-    from features.importer.importer_resolve import get_available_variants
+    from features.importer.api import get_available_variants
 
     project_path = _importer_project(q.project)
     loop = asyncio.get_running_loop()
@@ -2781,7 +2781,7 @@ async def houdini_importer_variants(q: ImporterEntityQuery = Depends()) -> dict:
 @router.get("/houdini/importer/versions")
 async def houdini_importer_versions(q: ImporterEntityQuery = Depends()) -> dict:
     """Version labels on disk for the entity: 'last' first, then vNNN descending."""
-    from features.importer.importer_resolve import get_available_versions
+    from features.importer.api import get_available_versions
 
     project_path = _importer_project(q.project)
     loop = asyncio.get_running_loop()
@@ -2834,7 +2834,7 @@ async def houdini_importer_path_to_tokens(project: str, rel_path: str) -> dict:
     Returns {type, name, ep, seq, shot, step, task, variant, version}, "" when absent.
     """
     from core.paths import get_project_path
-    from features.importer.importer_resolve import path_to_tokens as _path_to_tokens
+    from features.importer.api import path_to_tokens as _path_to_tokens
     project_path = get_project_path(project)
     rel_parts = [p for p in rel_path.replace("\\", "/").split("/") if p]
     return _path_to_tokens(project_path, rel_parts)
@@ -2880,7 +2880,7 @@ class HoudiniExporterEntity(BaseModel):
 
 def _exporter_base(q: HoudiniExporterEntity) -> str:
     """Publish base name of the entity (no version), 400 when a slot is missing or invalid."""
-    from features.importer.importer_resolve import ENTITY_KEYS, entity_base
+    from features.importer.api import ENTITY_KEYS, entity_base
     from flux_naming.naming import validate_token
 
     needed = ("seq", "shot") if q.seq else ("type", "name")
@@ -2948,7 +2948,7 @@ async def houdini_anim_publishes(project: str) -> dict:
     """Animations the FLUX Anim HDA can apply: shot animations (shot step anim, character
     in the task slot) and asset clips (asset step anim), each with a key and a menu label."""
     from core.paths import get_project_path
-    from features.importer.anim_apply import list_anims
+    from features.importer.api import list_anims
 
     project_path = get_project_path(project)
     if not project_path.exists():
@@ -2976,7 +2976,7 @@ async def houdini_anim_build(req: AnimBuildRequest) -> dict:
     """FLUX Anim (2026-09-26): one layer applying every chosen animation on its
     character's prim, with the optional rotation noise, frame range and fps."""
     from core.paths import get_project_path
-    from features.importer.anim_apply import anim_file, build_anim_layer, list_anims
+    from features.importer.api import anim_file, build_anim_layer, list_anims
 
     project_path = get_project_path(req.project)
     if not project_path.exists():

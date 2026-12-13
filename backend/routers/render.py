@@ -21,7 +21,7 @@ from core import config
 from core.logger import get_logger
 from features.render import (exit_codes, farm_limits, farm_paths, farm_targets, freeze, job_builder, studio_env,
                              team_settings, tractor_bridge)
-from features.roles import project_roles
+from features.roles import api as roles_api
 from utils import project_utils
 
 log = get_logger(__name__)
@@ -48,8 +48,8 @@ def _bridge_error(exc: Exception) -> HTTPException:
 def _require(project: str, action: str) -> None:
     """Project role check (lead / supervisor for these actions): HTTP 403 with the readable reason."""
     try:
-        project_roles.require(project, action)
-    except project_roles.RoleError as exc:
+        roles_api.require(project, action)
+    except roles_api.RoleError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
 

@@ -263,7 +263,7 @@ class AccountRouteTests(_TempWorkspace):
 
     def test_reset_and_manage_need_a_role(self):
         passwords.set_password("BOB", "abcd")
-        refuse = mock.patch("features.roles.project_roles.require",
+        refuse = mock.patch("features.roles.api.require",
                             side_effect=PermissionError("Réservé aux leads et superviseurs."))
         with refuse:
             res = self.client.post("/settings/users/BOB/reset-password", json={"project": "P"})
@@ -277,14 +277,14 @@ class AccountRouteTests(_TempWorkspace):
                                              json={"old": "ALICE", "new": "ALICIA"}).status_code, 200)
         self.assertTrue(passwords.has_password("BOB"))
         self.assertEqual(self.client.post("/settings/users/BOB/reset-password", json={}).status_code, 403)
-        with mock.patch("features.roles.project_roles.require", return_value=None):
+        with mock.patch("features.roles.api.require", return_value=None):
             res = self.client.post("/settings/users/BOB/reset-password", json={"project": "P"})
             self.assertEqual(res.status_code, 200, res.text)
         self.assertFalse(passwords.has_password("BOB"))
 
     def test_rename_by_first_and_last_name(self):
         # ADR 0079: a lead renames from first / last name, the id comes from the initials.
-        allow = mock.patch("features.roles.project_roles.require", return_value=None)
+        allow = mock.patch("features.roles.api.require", return_value=None)
         with allow:
             res = self.client.post("/settings/users/rename-preview",
                                    json={"old": "BOB", "first_name": "Bob", "last_name": "Le Gall"})
@@ -311,7 +311,7 @@ class AccountRouteTests(_TempWorkspace):
             res = self.client.post("/settings/users/rename-preview",
                                    json={"old": "BOB", "first_name": "Alice", "last_name": ""})
             self.assertEqual(res.json()["id"], "ALICE_1")
-        refuse = mock.patch("features.roles.project_roles.require", side_effect=PermissionError("Réservé aux leads."))
+        refuse = mock.patch("features.roles.api.require", side_effect=PermissionError("Réservé aux leads."))
         with refuse:
             res = self.client.put("/settings/users/rename-by-name",
                                   json={"old": "BOB", "first_name": "Robert", "last_name": "X", "project": "P"})

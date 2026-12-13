@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 import shutil
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from core.constants import LAST_LABEL
 from core.logger import get_logger
@@ -67,7 +67,7 @@ def _warnings(audit: Dict[str, List[str]]) -> List[str]:
     return out
 
 
-def freeze_usd(usd_path: Path, *, freeze: bool = True) -> Dict:
+def freeze_usd(usd_path: Path, *, freeze: bool = True) -> Dict[str, Any]:
     """Pick the vNNN behind a LAST pointer, then audit what the job will read."""
     usd_path = Path(usd_path)
     frozen = resolve_last(usd_path) if freeze else usd_path
@@ -78,7 +78,7 @@ def freeze_usd(usd_path: Path, *, freeze: bool = True) -> Dict:
             "audit": audit, "warnings": _warnings(audit)}
 
 
-def freeze_shot(project_path: Path, seq: str, shot: str, *, user: str = "", freeze: bool = True) -> Dict:
+def freeze_shot(project_path: Path, seq: str, shot: str, *, user: str = "", freeze: bool = True) -> Dict[str, Any]:
     """Shot stage to render: a frozen stage version (default) or the current LAST."""
     from features.usd import api as usd_api
 

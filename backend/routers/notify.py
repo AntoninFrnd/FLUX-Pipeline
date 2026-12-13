@@ -32,10 +32,10 @@ def _ensure_project(project: str) -> None:
 
 
 def _require_role(project: str) -> None:
-    from features.roles import project_roles
+    from features.roles import api as roles_api
     try:
-        project_roles.require(project, "project_settings")
-    except project_roles.RoleError as exc:
+        roles_api.require(project, "project_settings")
+    except roles_api.RoleError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
 
 
@@ -120,11 +120,11 @@ def _without_channel(cfg: dict) -> list[str]:
 @router.get("/project/{project}")
 async def get_project(project: str) -> dict:
     _ensure_project(project)
-    from features.roles import project_roles
+    from features.roles import api as roles_api
     cfg = await _io(lambda: store.read_project(project))
     missing = await _io(lambda: _without_channel(cfg))
     return {"settings": store.public_project(cfg), "without_channel": missing,
-            "can_edit": project_roles.can(project, "project_settings"),
+            "can_edit": roles_api.can(project, "project_settings"),
             "bot": await _io(lambda: _bot_status(project, cfg))}
 
 

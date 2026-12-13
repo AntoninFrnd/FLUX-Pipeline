@@ -190,7 +190,7 @@ class Routes(Base):
         for p in (mock.patch.object(render.project_utils, "project_exists", return_value=True),
                   mock.patch.object(render.project_utils, "get_project_path", return_value=str(self.tmp)),
                   mock.patch.object(render.config, "get_current_user", return_value="adam"),
-                  mock.patch.object(render.project_roles, "require", side_effect=require),
+                  mock.patch.object(render.roles_api, "require", side_effect=require),
                   mock.patch.object(studio_config, "studio_path", return_value=self.tmp / "CONFIG" / "studio.json"),
                   mock.patch.object(studio_config.paths, "get_flux_root", return_value=str(self.tmp))):
             p.start()

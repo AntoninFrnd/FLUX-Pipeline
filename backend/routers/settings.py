@@ -11,7 +11,7 @@ from pathlib import Path
 
 from core import config
 from core.constants import FLUX_MARKER_FILENAME, FLUX_ROOT_DIRS
-from features.system.manual import ensure_manual_in_root
+from features.system.api import ensure_manual_in_root
 from core.logger import get_logger
 from core.repository_factory import reset_repository, reset_storage
 from core.paths import (
@@ -55,11 +55,11 @@ def _check_can_enter(name: str, password: str | None, remember: bool) -> None:
     none: the local identity then stays his. Any other entry makes *name* that identity.
     """
     from features.accounts import api as accounts
-    from features.roles import sup_entry
+    from features.roles import api as roles_api
     if not user_utils.user_exists(name):
         accounts.set_local_identity(name)
         return
-    if sup_entry.enter_without_password(name):
+    if roles_api.enter_without_password(name):
         return
     if not accounts.can_enter(name, password):
         raise HTTPException(status_code=403, detail="Mot de passe incorrect.")

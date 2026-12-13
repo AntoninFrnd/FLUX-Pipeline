@@ -10,13 +10,13 @@ from core import events
 
 
 def _notify_publish(p: dict) -> None:
-    from features.notify import hooks
-    hooks.on_publish(p["user"], p["filename"], p["project"])
+    from features.notify import api as notify_api
+    notify_api.on_publish(p["user"], p["filename"], p["project"])
 
 
 def _notify_mentions(p: dict) -> None:
-    from features.notify import hooks
-    hooks.on_mentions(p["from_user"], p["targets"], p["project"], p["kind"], p["detail"], p["entity"], p["text"])
+    from features.notify import api as notify_api
+    notify_api.on_mentions(p["from_user"], p["targets"], p["project"], p["kind"], p["detail"], p["entity"], p["text"])
 
 
 def _flows_publish(p: dict) -> None:

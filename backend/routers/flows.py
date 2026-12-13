@@ -386,11 +386,11 @@ def _viewer(user: Optional[str], project: Optional[str]) -> Optional[str]:
     """Role of *user* on *project* (None without a project)."""
     if not user or not project:
         return None
-    from features.roles import project_roles
+    from features.roles import api as roles_api
     from utils import project_utils
     if not project_utils.project_exists(project):
         return None
-    return project_roles.role_of(project, user)
+    return roles_api.role_of(project, user)
 
 
 def _mark_for_me(listed: list[dict[str, Any]], user: Optional[str], role: Optional[str]) -> None:
