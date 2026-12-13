@@ -67,7 +67,7 @@ class PublishDesigner(unittest.TestCase):
 
         with mock.patch("core.paths.get_project_path", return_value=Path(__file__).parent), \
              mock.patch.object(sd_client.designer_client, "export", side_effect=_export) as ex, \
-             mock.patch("features.publisher.publish_core.publish_file", side_effect=_fake_publish_file) as pf:
+             mock.patch("features.publisher.api.publish_file", side_effect=_fake_publish_file) as pf:
             out = dx.publish_designer("proj", {"type": "env", "name": "rock", "step": "shading"}, "main",
                                       [{"package": "/p/rock.sbs", "graph": "Rock"}], sbsar=True)
         self.assertTrue(out["ok"], out)
@@ -87,7 +87,7 @@ class PublishDesigner(unittest.TestCase):
 
         with mock.patch("core.paths.get_project_path", return_value=Path(__file__).parent), \
              mock.patch.object(sd_client.designer_client, "export", side_effect=_export), \
-             mock.patch("features.publisher.publish_core.publish_file", side_effect=_fake_publish_file) as pf:
+             mock.patch("features.publisher.api.publish_file", side_effect=_fake_publish_file) as pf:
             out = dx.publish_designer("proj", {"type": "env", "name": "rock", "step": "shading"})
         self.assertTrue(out["ok"], out)
         self.assertEqual(sorted(c.args[5] for c in pf.call_args_list),
@@ -133,7 +133,7 @@ class PublishMarvelous(unittest.TestCase):
 
         with mock.patch("core.paths.get_project_path", return_value=Path(__file__).parent), \
              mock.patch.object(md_client.marvelous_client, "export", side_effect=_export), \
-             mock.patch("features.publisher.publish_core.publish_file", side_effect=_fake_publish_file) as pf:
+             mock.patch("features.publisher.api.publish_file", side_effect=_fake_publish_file) as pf:
             out = mx.publish_marvelous("PROJ", "SEQ010_SH020_CFX_null", "abc", with_zprj=True)
         self.assertTrue(out["ok"], out)
         self.assertEqual([Path(c.args[0]).suffix for c in pf.call_args_list], [".abc", ".zprj"])

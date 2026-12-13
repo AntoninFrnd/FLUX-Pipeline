@@ -18,7 +18,7 @@ from typing import Any, Dict
 
 from flux_core import CommandBase, register
 
-from features.publisher.texture_conform import (
+from features.publisher.api import (
     DEFAULT_COLOR_IN,
     DEFAULT_COLOR_OUT,
     conform_set,

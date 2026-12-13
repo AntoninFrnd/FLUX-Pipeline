@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core import config
 from features.accounts.aliases import follow_rename
 from utils import user_utils
@@ -48,7 +50,7 @@ def forget() -> None:
     config.set(ENTRY_KEY, None)
 
 
-def current_entry() -> dict | None:
+def current_entry() -> dict[str, Any] | None:
     """The running entry {project, user, by}, None when the active user is his own."""
     try:
         entry = config.get(ENTRY_KEY)

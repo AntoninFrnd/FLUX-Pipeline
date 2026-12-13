@@ -187,7 +187,7 @@ def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[
     """
     import tempfile
 
-    from features.publisher.texture_conform import is_texture_source
+    from features.publisher.api import is_texture_source
     from flux_actions.runner import run_conform_texture_action
     from flux_actions.switch import conform_tx_colorconvert
 
@@ -230,7 +230,7 @@ def publish_maps(files: list[Path], project_path: Path, project: str, asset: dic
     Returns (published paths, warnings). A plain map goes through publish_file; the
     tiles of a UDIM map become one version folder.
     """
-    from features.publisher.publish_core import publish_file
+    from features.publisher.api import publish_file
 
     published: list[str] = []
     warnings: list[str] = []

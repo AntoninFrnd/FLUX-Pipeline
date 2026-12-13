@@ -118,7 +118,7 @@ def _render_setup(project_path, project: str, seq: str, shot: str) -> dict:
     of ADR 0037): FLUX Sequence, shot blocks, each block's imports and FLUX Render,
     the project resolution."""
     from dcc.houdini.hda.flux_sequence_hda import MODULE_FUNCTIONS
-    from features.folder_manager import houdini_render_scene as rs
+    from features.folder_manager import api as rs
 
     from features.houdini_work import render_sync
     from features.production import api as production_store
@@ -129,7 +129,7 @@ def _render_setup(project_path, project: str, seq: str, shot: str) -> dict:
         rng = ranges.get(str(item.get("shot", "")).lower())
         item["range"] = list(rng) if rng else None
     return {"kind": "render_sequence", "project": project, "seq": seq.lower(), "shots": shots,
-            "blocks": max(rs.MIN_SHOT_BLOCKS, len(shots)), "resolution": rs._resolution(project_path),
+            "blocks": max(rs.MIN_SHOT_BLOCKS, len(shots)), "resolution": rs.render_resolution(project_path),
             "sequence_module": MODULE_FUNCTIONS}
 
 
@@ -176,7 +176,7 @@ async def work_shots(project: str) -> dict:
 @router.get("/assets")
 async def work_assets(project: str) -> dict:
     """Characters of the project, for the Asset menu of the FLUX Work ($ASSET)."""
-    from features.folder_manager.asset_creator import list_assets
+    from features.folder_manager.api import list_assets
 
     path = _project_path(project)
     assets = await asyncio.get_running_loop().run_in_executor(None, lambda: list_assets(path, "char"))

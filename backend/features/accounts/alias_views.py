@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import copy
+from typing import Any
 
 from features.accounts.aliases import load_aliases, resolve_user
 
@@ -26,7 +27,7 @@ def _resolve_field(obj, key: str, aliases: dict[str, str]) -> None:
         obj[key] = resolve_user(obj[key], aliases)
 
 
-def resolve_production_doc(doc, aliases: dict[str, str] | None = None):
+def resolve_production_doc(doc: Any, aliases: dict[str, str] | None = None) -> Any:  # noqa: ANN401 - a JSON doc
     """Deep copy of a production document with artist names resolved.
 
     Covers step_details[*].assignee, comments[].author, retakes[].author and
@@ -54,7 +55,7 @@ def resolve_production_doc(doc, aliases: dict[str, str] | None = None):
     return out
 
 
-def resolve_calendar_items(items, aliases: dict[str, str] | None = None) -> list:
+def resolve_calendar_items(items: list[Any], aliases: dict[str, str] | None = None) -> list[Any]:
     """Copy of calendar items with owner / created_by / history[].by resolved."""
     table = load_aliases() if aliases is None else aliases
     out = copy.deepcopy(items)

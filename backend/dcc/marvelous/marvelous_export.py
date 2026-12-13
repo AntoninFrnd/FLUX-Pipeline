@@ -73,7 +73,7 @@ def publish_marvelous(
     Returns {ok, published:[paths], warnings} or {ok: False, error}."""
     from core.paths import get_project_path
     from dcc.marvelous.client import marvelous_client
-    from features.publisher.publish_core import publish_file
+    from features.publisher.api import publish_file
 
     project_path = get_project_path(project)
     if not project_path.exists():

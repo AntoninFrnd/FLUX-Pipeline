@@ -105,7 +105,7 @@ def publish_designer(
         return {"ok": False, "error": result.get("error", "Designer export failed")}
 
     from dcc.texture_publish import convert_to_tx, publish_maps, texture_target
-    from features.publisher.publish_core import publish_file
+    from features.publisher.api import publish_file
 
     warnings: list[str] = list(result.get("warnings") or [])
     published: list[str] = []

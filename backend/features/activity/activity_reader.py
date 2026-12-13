@@ -11,7 +11,7 @@ from typing import Any
 from core.logger import get_logger
 from core.paths import get_activity_path, get_activity_read_path
 from core.repository_factory import get_repository
-from features.accounts.aliases import load_aliases, resolve_user, same_user
+from features.accounts.api import load_aliases, resolve_user, same_user
 from features.activity.read_state import is_read, load_read_ids, mark_read
 
 log = get_logger(__name__)

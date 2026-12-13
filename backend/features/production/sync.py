@@ -25,8 +25,8 @@ from core.paths import ensure_dir
 from flux_naming import layout
 from flux_naming.constants import RESERVED_DIRS, RESERVED_TASK_DIRS
 from flux_naming.naming import validate_token
-from features.folder_manager.asset_creator import create_asset
-from features.folder_manager.seq_shot_creator import update_sequence
+from features.folder_manager.api import create_asset
+from features.folder_manager.api import update_sequence
 
 log = get_logger(__name__)
 

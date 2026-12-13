@@ -116,7 +116,7 @@ def publish(
             return None
 
         # 5. Publish via publish_core
-        from features.publisher.publish_core import publish_file
+        from features.publisher.api import publish_file
         dest = publish_file(exported, project_path, description, user, project_path.name, soft="maya")
         if dest is None:
             _show_error("Publish failed. Check the Flux log for details.")

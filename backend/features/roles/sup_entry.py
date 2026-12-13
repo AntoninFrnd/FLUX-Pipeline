@@ -11,7 +11,7 @@ import json
 from datetime import datetime, timezone
 
 from core.logger import get_logger
-from features.accounts import local_identity as li
+from features.accounts import api as accounts
 from features.roles import project_roles
 from utils import project_utils
 
@@ -30,7 +30,7 @@ def _active_project() -> str | None:
 def identity_is_supervisor() -> bool:
     """True when the local identity supervises the active project (role read now)."""
     project = _active_project()
-    identity = li.local_identity()
+    identity = accounts.local_identity()
     if not project or not identity:
         return False
     try:
@@ -42,7 +42,7 @@ def identity_is_supervisor() -> bool:
 
 def is_free_entry(target: str, is_supervisor: bool | None = None) -> bool:
     """True when *target* opens without a password: his own account, or a supervisor's entry."""
-    if str(target or "").strip().upper() == li.local_identity():
+    if str(target or "").strip().upper() == accounts.local_identity():
         return True
     return identity_is_supervisor() if is_supervisor is None else is_supervisor
 
@@ -59,15 +59,15 @@ def _journal(project: str, action: str, by: str, user: str) -> None:
 def enter_without_password(target: str) -> bool:
     """Apply a free entry to *target*. False when its password must be checked instead."""
     target = str(target or "").strip().upper()
-    identity = li.local_identity()
+    identity = accounts.local_identity()
     if target == identity:
-        entry = li.current_entry()
+        entry = accounts.current_sup_entry()
         if entry is not None:
             try:
                 _journal(entry["project"], "leave", identity, entry["user"])
             except OSError as exc:
                 log.warning("sup access journal not written: %s", exc)
-        li.set_local_identity(identity)
+        accounts.set_local_identity(identity)
         return True
     if not identity_is_supervisor():
         return False
@@ -77,6 +77,6 @@ def enter_without_password(target: str) -> bool:
     except OSError as exc:
         log.error("sup access refused, journal not written: %s", exc)
         return False
-    li.open_entry(project, target, identity)
+    accounts.open_entry(project, target, identity)
     log.info("Supervisor %s entered the account of %s on %s", identity, target, project)
     return True

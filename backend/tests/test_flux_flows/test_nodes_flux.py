@@ -58,7 +58,7 @@ class DailyRenderExample(unittest.TestCase):
                        {"id": "2", "date": "2026-10-23", "time": "10-00-00", "user": "ADAM",
                         "file": "demo_char_hero_geo_modeling_main_v002.usd", "dest_folder": str(self.pub)}]
         self.patches = [mock.patch("core.paths.get_flux_root", return_value=self.root),
-                        mock.patch("features.calendar.publishes.publishes_between", return_value=self.events),
+                        mock.patch("features.calendar.api.publishes_between", return_value=self.events),
                         mock.patch("features.activity.api.log_event", return_value=True)]
         for p in self.patches:
             p.start()
@@ -169,7 +169,7 @@ class FluxNodesTest(unittest.TestCase):
 
     # -- find_publishes / publish_fields ----------------------------------------
     def find(self, **params):
-        with mock.patch("features.calendar.publishes.publishes_between", return_value=self.events) as pb:
+        with mock.patch("features.calendar.api.publishes_between", return_value=self.events) as pb:
             out = self.call("flux.find_publishes", {}, params)
         return out, pb
 
@@ -213,7 +213,7 @@ class FluxNodesTest(unittest.TestCase):
         with self.assertRaises(NodeError) as cm:
             self.find(date="hier soir")
         self.assertEqual(cm.exception.code, "E_PARAM_INVALID")
-        with mock.patch("features.calendar.publishes.publishes_between", side_effect=ValueError("Plage trop longue")):
+        with mock.patch("features.calendar.api.publishes_between", side_effect=ValueError("Plage trop longue")):
             with self.assertRaises(NodeError):
                 self.call("flux.find_publishes", {}, {"date": "2020-01-01"})
 

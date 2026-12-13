@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from features.accounts.aliases import load_aliases, resolve_user
+from features.accounts.api import load_aliases, resolve_user
 from features.production.api import parse_publish_event
 from flux_naming.naming import format_token
 

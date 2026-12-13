@@ -27,7 +27,7 @@ class RouterLayout(unittest.TestCase):
         self.addCleanup(p.stop)
         self.addCleanup(self._tmp.cleanup)
         # Render scene generation runs hython in a thread: not here.
-        r = mock.patch("features.folder_manager.seq_shot_creator.create_sequence_render_scene_async")
+        r = mock.patch("features.folder_manager.api.create_sequence_render_scene_async")
         r.start()
         self.addCleanup(r.stop)
 

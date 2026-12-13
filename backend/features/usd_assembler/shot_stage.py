@@ -289,7 +289,7 @@ def _time_range(path: Path) -> tuple[float, float] | None:
 
 
 def _project_units(project: Path) -> dict:
-    from features.folder_manager.project_config import read_project_config
+    from features.folder_manager.api import read_project_config
 
     cfg = read_project_config(project) or {}
     usd = cfg.get("usd") or {}

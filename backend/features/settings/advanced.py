@@ -177,7 +177,7 @@ PROJECT_KEYS = ("fps", "resolution", "usd", "ocio_config", "env", "storage")
 
 def read_project_settings(project_path: str | Path) -> dict:
     """The editable part of project.json + its id (read only) and the LAST modes."""
-    from features.folder_manager.project_config import ensure_project_config
+    from features.folder_manager.api import ensure_project_config
     from core.publish_store.last_pointer import DEFAULT_LINK_THRESHOLD_GB, MODES
 
     data, warnings = ensure_project_config(Path(project_path))
@@ -214,7 +214,7 @@ def write_project_settings(project_path: str | Path, patch: dict) -> dict:
     """Merge *patch* (only PROJECT_KEYS) into project.json after validation.
     Raises ValueError with every problem found; the file is untouched then."""
     from core.json_manager import write_json
-    from features.folder_manager.project_config import (
+    from features.folder_manager.api import (
         ensure_project_config, project_config_path, validate_project_config,
     )
     from core.publish_store.last_pointer import MODES

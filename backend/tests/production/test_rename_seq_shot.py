@@ -32,7 +32,7 @@ class RenameSeqShot(unittest.TestCase):
         save_tokens(self.project, build_default_tokens())
         self.patches = [mock.patch.object(ssc, "_write_shot_stage"),
                         mock.patch.object(ssc, "create_sequence_render_scene_async"),
-                        mock.patch("features.folder_manager.houdini_render_scene.create_sequence_render_scene_async")]
+                        mock.patch("features.folder_manager.api.create_sequence_render_scene_async")]
         for p in self.patches:
             p.start()
             self.addCleanup(p.stop)

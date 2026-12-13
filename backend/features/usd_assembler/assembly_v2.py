@@ -69,7 +69,7 @@ def ensure_asset(project_path: str | Path, name: str) -> Path:
     from core.tokens_store import add_token, load_tokens
     from flux_naming.tokens import type_of_name
 
-    from features.folder_manager.asset_creator import create_asset
+    from features.folder_manager.api import create_asset
 
     project = Path(project_path)
     tokens = load_tokens(project) or {}

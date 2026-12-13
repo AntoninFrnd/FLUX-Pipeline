@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from flux_naming.naming import get_base_name, is_version_label, parse_version, split_extension
 from core.publish_store.modif_log import read_logs
@@ -54,7 +55,7 @@ def _log_folder(target: Path) -> Path:
     return folder
 
 
-def publish_notes(project_path: str | Path, rel_path: str) -> dict:
+def publish_notes(project_path: str | Path, rel_path: str) -> dict[str, Any]:
     """{"base", "version", "latest": entry | None, "history": [entries newest first]}.
 
     Looks for modif_logs.json in the file's folder and up to two parents (the log lives
@@ -77,7 +78,7 @@ def publish_notes(project_path: str | Path, rel_path: str) -> dict:
     return {"base": base, "version": version, "latest": latest, "history": history}
 
 
-def file_log(project_path: str | Path, rel_path: str) -> dict:
+def file_log(project_path: str | Path, rel_path: str) -> dict[str, Any]:
     """Raw modif_logs.json entries touching *rel_path*, plus the folder's full log.
 
     Broader than publish_notes: even a file that is not a matching publish output

@@ -14,6 +14,7 @@ import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from core.constants import JSON_PROJECT
 from core.project_setup import setup_path
@@ -122,7 +123,7 @@ def validate_project_config(data: object) -> list[str]:
     ]
 
 
-def read_project_config(project_path: Path) -> dict | None:
+def read_project_config(project_path: Path) -> dict[str, Any] | None:
     """Return project.json content, or None when absent or unreadable."""
     path = project_config_path(project_path)
     if not path.is_file():
@@ -197,7 +198,7 @@ def write_project_settings(project_path: Path, settings: object) -> dict:
     return merged
 
 
-def ensure_project_config(project_path: Path) -> tuple[dict, list[str]]:
+def ensure_project_config(project_path: Path) -> tuple[dict[str, Any], list[str]]:
     """Create or heal <project>/project.json. Returns (config, warnings).
 
     Idempotent: never changes an existing project_id (except to adopt the oldest

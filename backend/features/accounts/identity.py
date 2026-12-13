@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Any
 
 from utils import user_utils
 
@@ -108,7 +109,7 @@ def read_profile(user: str) -> dict:
     }
 
 
-def write_profile(user: str, first_name: object, last_name: object) -> dict:
+def write_profile(user: str, first_name: object, last_name: object) -> dict[str, Any]:
     """Store the display first / last name of *user* (empty strings clear them)."""
     data = user_utils.read_user_data(user)
     data[FIRST_NAME_KEY] = clean_display_name(first_name)

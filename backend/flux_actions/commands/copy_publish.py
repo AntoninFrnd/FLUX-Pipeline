@@ -18,7 +18,7 @@ from typing import Any, Dict
 from flux_core import CommandBase, register
 
 # Alias the reused function so the class name and the module stay unambiguous.
-from features.publisher.publish_core import copy_publish as run_copy_publish
+from features.publisher.api import copy_publish as run_copy_publish
 
 
 @register("copy_publish")

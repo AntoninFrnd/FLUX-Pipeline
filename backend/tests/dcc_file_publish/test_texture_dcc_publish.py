@@ -104,7 +104,7 @@ class PublishPainter(unittest.TestCase):
 
         with mock.patch("core.paths.get_project_path", return_value=Path(__file__).parent), \
              mock.patch.object(sp_client.substance_client, "export", side_effect=_export), \
-             mock.patch("features.publisher.publish_core.publish_file",
+             mock.patch("features.publisher.api.publish_file",
                         side_effect=lambda src, *a, **k: Path("/proj/dest") / Path(src).name) as pf:
             out = se.publish_painter("proj", {"type": "char", "name": "hero", "step": "shading"})
         self.assertTrue(out["ok"], out)
@@ -136,7 +136,7 @@ class PublishMari(unittest.TestCase):
 
         with mock.patch("core.paths.get_project_path", return_value=Path(__file__).parent), \
              mock.patch.object(mari_client_mod.mari_client, "export", side_effect=_export), \
-             mock.patch("features.publisher.publish_core.publish_file",
+             mock.patch("features.publisher.api.publish_file",
                         side_effect=lambda src, *a, **k: Path("/proj/dest") / Path(src).name) as pf:
             out = me.publish_mari("proj", {"type": "char", "name": "hero", "step": "shading"}, "dirty")
         self.assertTrue(out["ok"], out)

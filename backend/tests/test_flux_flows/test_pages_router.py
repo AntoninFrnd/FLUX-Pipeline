@@ -120,7 +120,7 @@ class PagesRouter(unittest.TestCase):
         self.assertTrue(pages.page_for(access, "X", "lead"))
         self.assertFalse(pages.page_for(access, "X", "artist"))
         # A person picked before a rename keeps access under the new name (ADR 0079).
-        with mock.patch("features.accounts.aliases.load_aliases", return_value={"ADAM": "ADAM_FR"}):
+        with mock.patch("features.accounts.api.load_aliases", return_value={"ADAM": "ADAM_FR"}):
             self.assertTrue(pages.page_for(pages.Access(users=["ADAM"]), "ADAM_FR"))
             self.assertFalse(pages.page_for(pages.Access(users=["ADAM"]), "EVA"))
         self.boxes = {"flows_team_td": True}

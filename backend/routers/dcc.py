@@ -1654,7 +1654,7 @@ async def maya_publish(req: MayaPublishRequest) -> dict:
     from dcc.maya.maya_connection import send_command_direct
     from flux_naming.naming import format_version, get_base_name
     from core.publish_store.resolve import resolve_publish_path
-    from features.publisher.publish_core import publish_file
+    from features.publisher.api import publish_file
     from core.publish_store.publish_layout import next_publish_version
 
     user = req.user or config.get_current_user() or "unknown"
@@ -2258,7 +2258,7 @@ async def substance_presets(project: str = "") -> dict:
 async def put_substance_presets(req: PainterPresetsUpdate) -> dict:
     """Change the Painter export presets of a project."""
     from core.paths import get_project_path
-    from features.folder_manager.project_init import set_painter_presets
+    from features.folder_manager.api import set_painter_presets
 
     project_path = get_project_path(req.project)
     if not project_path.exists():
@@ -2375,7 +2375,7 @@ def _ingest_file(req: "FilePublishRequest", soft: str) -> dict:
     from pathlib import Path as _Path
     from core import config
     from core.paths import get_project_path
-    from features.publisher.publish_core import publish_file
+    from features.publisher.api import publish_file
 
     user = req.user or config.get_current_user() or "unknown"
     source = _Path(req.source_path)
@@ -3090,7 +3090,7 @@ async def houdini_sequence_render_scene(req: SequenceRenderSceneRequest) -> dict
     """Default render scene of a sequence (<SEQ>_render.hip): one FLUX Shot branch + one
     Karma ROP per shot, built by an isolated hython, never overwritten (ADR 0036)."""
     from core.paths import get_project_path
-    from features.folder_manager.houdini_render_scene import create_sequence_render_scene
+    from features.folder_manager.api import create_sequence_render_scene
 
     project_path = get_project_path(req.project)
     if not project_path.exists():
@@ -3142,7 +3142,7 @@ async def houdini_crowd_shots(project: str) -> dict:
     Shot folders made by hand have no shot token: they are healed from disk first,
     as the Folder Manager does when it opens a project."""
     from core.paths import get_project_path
-    from features.folder_manager.asset_creator import heal_tokens_from_disk
+    from features.folder_manager.api import heal_tokens_from_disk
     from core.tokens_store import shot_keys
 
     project_path = get_project_path(project)

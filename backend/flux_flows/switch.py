@@ -30,7 +30,7 @@ def publish_engine(project: Optional[str]) -> str:
         return DEFAULT_ENGINE
     try:
         from core.paths import get_project_path
-        from features.folder_manager.project_config import read_project_config
+        from features.folder_manager.api import read_project_config
 
         cfg = read_project_config(Path(get_project_path(name))) or {}
     except Exception as exc:  # noqa: BLE001 - a broken project.json never blocks a publish

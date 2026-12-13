@@ -15,11 +15,12 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 from datetime import date, datetime, timezone
 
 from core.logger import get_logger
 from core.repository_factory import get_repository
-from features.accounts.aliases import same_user
+from features.accounts.api import same_user
 
 log = get_logger(__name__)
 
@@ -68,7 +69,7 @@ def _same(a: str, b: str) -> bool:
 
 # ── document ─────────────────────────────────────────────────────────────────
 
-def load(project: str) -> dict:
+def load(project: str) -> dict[str, Any]:
     data = get_repository().get(_COLLECTION, project)
     if not isinstance(data, dict):
         data = {}
@@ -77,7 +78,7 @@ def load(project: str) -> dict:
     return data
 
 
-def save(project: str, data: dict) -> None:
+def save(project: str, data: dict[str, Any]) -> None:
     if not get_repository().set(_COLLECTION, project, data):
         raise RuntimeError("Ecriture calendar.json echouee")
 
@@ -122,8 +123,8 @@ def create_item(data: dict, by: str, title: str, owner: str, start: str, end: st
     return item
 
 
-def respond(data: dict, item_id: str, by: str, action: str, start: str | None = None,
-            end: str | None = None) -> dict:
+def respond(data: dict[str, Any], item_id: str, by: str, action: str, start: str | None = None,
+            end: str | None = None) -> dict[str, Any]:
     """The person pinged answers a proposal: accept, postpone (new dates, then accepted)
     or decline. Only the owner answers."""
     item = _find(data, item_id)

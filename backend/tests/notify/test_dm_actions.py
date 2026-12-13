@@ -62,8 +62,8 @@ class ComponentsTests(unittest.TestCase):
                  {"id": "cal_new", "title": "Review", "owner": "LEA", "created_by": "TOM", "start": "2026-11-02",
                   "end": "2026-11-02", "status": "proposed", "created_at": "2"}]
         event = make_event("calendar", "PROJ", "TOM", "2026-11-02", "proposal", ["LEA"], text="Review")
-        with mock.patch("features.calendar.calendar_store.load", return_value={"items": items}), \
-             mock.patch("features.accounts.aliases.load_aliases", return_value={}):
+        with mock.patch("features.calendar.api.load_calendar", return_value={"items": items}), \
+             mock.patch("features.accounts.api.load_aliases", return_value={}):
             rows = dm_actions.components_for([event], "LEA")
             self.assertEqual(dm_actions.parse_id(rows[0]["components"][0]["custom_id"])["a"], "cal_new")
             self.assertEqual([o["value"] for o in rows[1]["components"][0]["options"]], ["1", "2", "7", "14"])
@@ -118,9 +118,9 @@ class HandleTests(unittest.TestCase):
     def test_calendar_decaler_postpones_by_the_chosen_days(self):
         data = {"items": [{"id": "cal_1", "title": "Review", "owner": "LEA", "created_by": "TOM",
                            "start": "2026-11-02", "end": "2026-11-03", "status": "proposed"}]}
-        with mock.patch("features.calendar.calendar_store.load", return_value=data), \
-             mock.patch("features.calendar.calendar_store.save") as save, \
-             mock.patch("features.accounts.aliases.load_aliases", return_value={}), \
+        with mock.patch("features.calendar.api.load_calendar", return_value=data), \
+             mock.patch("features.calendar.api.save_calendar") as save, \
+             mock.patch("features.accounts.api.load_aliases", return_value={}), \
              mock.patch("features.activity.api.record_mentions") as ping:
             text, done = dm_actions.handle("PROJ", "111", dm_actions.make_id("post", "PROJ", "cal_1"), ["7"])
             self.assertTrue(done)
@@ -137,9 +137,9 @@ class HandleTests(unittest.TestCase):
     def test_only_the_owner_answers_a_proposal(self):
         data = {"items": [{"id": "cal_1", "title": "R", "owner": "TOM", "created_by": "MAX",
                            "start": "2026-11-02", "end": "2026-11-02", "status": "proposed"}]}
-        with mock.patch("features.calendar.calendar_store.load", return_value=data), \
-             mock.patch("features.calendar.calendar_store.save") as save, \
-             mock.patch("features.accounts.aliases.load_aliases", return_value={}):
+        with mock.patch("features.calendar.api.load_calendar", return_value=data), \
+             mock.patch("features.calendar.api.save_calendar") as save, \
+             mock.patch("features.accounts.api.load_aliases", return_value={}):
             text, done = dm_actions.handle("PROJ", "111", dm_actions.make_id("acc", "PROJ", "cal_1"))
         self.assertFalse(done)
         self.assertIn("FLUX a refuse", text)

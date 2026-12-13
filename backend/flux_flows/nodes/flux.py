@@ -423,7 +423,7 @@ def _keep_publishes(records: List[Dict[str, Any]], params) -> List[Dict[str, Any
            doc_en="Lists the project publishes on a day or a range, filtered by soft, type, name or artist. "
                   "Soft, type and version come from the name and the extension. Read only.")
 def find_publishes(ctx, inputs, params):
-    from features.calendar.publishes import publishes_between
+    from features.calendar.api import publishes_between
 
     name, _path = _project(ctx, inputs.get("project"))
     start = _day(params.get("date"), "date", date.today())
@@ -887,7 +887,7 @@ def _conform_args(ctx, inputs, params) -> Dict[str, Any]:
 
 
 def _simulate_conform(ctx, inputs, params):
-    from features.publisher.texture_conform import expand_inputs
+    from features.publisher.api import expand_inputs
 
     a = _conform_args(ctx, inputs, params)
     sources = expand_inputs(str(a["source"]))
@@ -1211,9 +1211,9 @@ def team_reply(ctx, inputs, params):
     channel = cmd.get("channel") or "general"
     audience = None
     if channel != "general":   # a restricted channel: only those who see it are mentioned
-        from features.team import team_meta
+        from features.team.api import hidden_channels
 
-        audience = lambda who: channel not in team_meta.hidden_channels(project, who)  # noqa: E731
+        audience = lambda who: channel not in hidden_channels(project, who)  # noqa: E731
     if post_message(REPLY_NAME, text, project, channel=channel, reply_to=cmd.get("thread") or cmd.get("message_id"),
                     via=cmd.get("user"), audience=audience) is None:
         raise NodeError("La reponse n'a pas pu etre ecrite dans le chat")

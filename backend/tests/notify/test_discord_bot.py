@@ -146,7 +146,7 @@ class Step2Tests(_SharedFolder):
             {"id": "f", "title": "Pas a moi", "owner": "TOM", "created_by": "LEA", "start": "2026-10-30",
              "end": "2026-10-30", "status": "proposed"},
         ]
-        with mock.patch("features.calendar.calendar_store.load", return_value={"items": items}) as load:
+        with mock.patch("features.calendar.api.load_calendar", return_value={"items": items}) as load:
             text = discord_bot.cmd_calendar("P", "111", "2026-10-30")
         load.assert_called_once_with("P")
         self.assertIn("1 proposition(s) a valider", text)
@@ -158,11 +158,11 @@ class Step2Tests(_SharedFolder):
 
     def test_calendar_empty_and_long(self):
         self._link()
-        with mock.patch("features.calendar.calendar_store.load", return_value={"items": []}):
+        with mock.patch("features.calendar.api.load_calendar", return_value={"items": []}):
             self.assertIn("Rien pour toi", discord_bot.cmd_calendar("P", "111", "2026-10-30"))
         many = [{"id": str(i), "title": "t" * 200, "owner": "LEA", "created_by": "TOM", "start": "2026-11-01",
                  "end": "2026-11-01", "status": "proposed"} for i in range(30)]
-        with mock.patch("features.calendar.calendar_store.load", return_value={"items": many}):
+        with mock.patch("features.calendar.api.load_calendar", return_value={"items": many}):
             text = discord_bot.cmd_calendar("P", "111", "2026-10-30")
         self.assertLessEqual(len(text), discord_bot.MAX_CHARS)
         self.assertTrue(text.endswith("- (suite dans FLUX)"))       # whole lines only

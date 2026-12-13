@@ -15,7 +15,7 @@ import threading
 import time
 
 from core.logger import get_logger
-from features.accounts.aliases import load_aliases, resolve_user, same_user
+from features.accounts.api import load_aliases, resolve_user, same_user
 from features.notify import outbox, store
 from features.notify.channels import discord
 from features.notify.events import IMMEDIATE, format_digest

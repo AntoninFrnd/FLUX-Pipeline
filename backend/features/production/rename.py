@@ -63,7 +63,7 @@ def _dirs_of(root: Path, skip: set[Path]) -> list[str]:
 
 def _render_scene_paths(project_path: Path, seq: str) -> set[Path]:
     """The render scene files of *seq* and their backup folder (kept by a rename)."""
-    from features.folder_manager.houdini_render_scene import render_scene_base
+    from features.folder_manager.api import render_scene_base
 
     base = render_scene_base(project_path, seq)
     paths = {base.parent / "backup"}
@@ -127,7 +127,7 @@ def rename_in_production(production: dict, kind: str, seq: str, shot: str, new: 
 
 def rename_on_disk(project_path: Path, kind: str, seq: str, shot: str, new: str) -> dict:
     """Disk half, after production.json holds the new name. Returns {"archived", "path", "warnings"}."""
-    from features.folder_manager.seq_shot_creator import create_shot, ensure_shot_base
+    from features.folder_manager.api import create_shot, ensure_shot_base
     from core.tokens_store import add_token
 
     project_path = Path(project_path)
@@ -149,7 +149,7 @@ def rename_on_disk(project_path: Path, kind: str, seq: str, shot: str, new: str)
         return {"archived": archived, "path": str(new_path), "warnings": warnings}
 
     # Sequence: every shot is rebuilt under the new sequence; the render scene is kept.
-    from features.folder_manager.houdini_render_scene import (
+    from features.folder_manager.api import (
         create_sequence_render_scene_async, find_render_scene, render_scene_base,
     )
 

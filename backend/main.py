@@ -56,7 +56,7 @@ async def lifespan(app: FastAPI):
     saved_user = config.get("username")
     if saved_user:
         # Renamed on another machine (aliases, ADR 0065): follow the new name.
-        from features.accounts.aliases import follow_rename
+        from features.accounts.api import follow_rename
         renamed = follow_rename(saved_user)
         if renamed != saved_user:
             saved_user = renamed

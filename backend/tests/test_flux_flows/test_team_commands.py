@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from features.activity import api as activity_api
-from features.team import team_meta
+from features.team import api as team_api
 from flux_flows import locations, rights, runs, scheduler, store, team_commands
 from flux_flows.model import parse_flow
 from routers import flows as flows_router
@@ -177,8 +177,8 @@ class Run(unittest.TestCase):
 
     def test_hidden_channel_is_refused(self) -> None:
         self._active("team", _flow())
-        with mock.patch.object(team_meta, "read", return_value={"records": []}), \
-                mock.patch.object(team_meta, "hidden_channels", return_value={"secret"}):
+        with mock.patch.object(team_api, "read_team", return_value={"records": []}), \
+                mock.patch.object(team_api, "hidden_channels", return_value={"secret"}):
             r = self.client.post("/flows/team-commands/run",
                                  json={"project": "DEMO", "text": "/zip x", "channel": "secret"})
         self.assertEqual(r.status_code, 403)

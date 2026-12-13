@@ -535,16 +535,16 @@ class TeamCommandBody(BaseModel):
 
 def _channel_audience(project: str, channel: str, user: str):
     """(sees, audience) of a channel for *user*: audience None = everyone (general)."""
-    from features.team import team_meta
+    from features.team import api as team
 
     if channel == "general":
         return True, None
     try:
-        records = team_meta.read(project)["records"]
+        records = team.read_team(project)["records"]
     except (OSError, RuntimeError):
         records = []
-    sees = channel not in team_meta.hidden_channels(project, user, records)
-    return sees, (lambda who: channel not in team_meta.hidden_channels(project, who, records))
+    sees = channel not in team.hidden_channels(project, user, records)
+    return sees, (lambda who: channel not in team.hidden_channels(project, who, records))
 
 
 async def _reply_when_failed(run: "engine.Run", project: str, cmd: dict[str, Any], audience) -> None:

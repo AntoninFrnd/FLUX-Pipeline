@@ -93,7 +93,7 @@ def remove_presets() -> list[str]:
 
 def project_presets(project_path: str | Path) -> list[str]:
     """Export presets the project uses (empty = no choice made: every preset)."""
-    from features.folder_manager.project_config import read_project_config
+    from features.folder_manager.api import read_project_config
 
     cfg = read_project_config(Path(project_path)) or {}
     names = (cfg.get("texturing") or {}).get("painter_presets") or []

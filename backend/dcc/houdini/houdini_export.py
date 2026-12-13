@@ -501,7 +501,7 @@ def publish_houdini_rop(
     """
     from features.activity.api import log_publish
     from core.publish_store.publish_layout import discard_rendered_version
-    from features.publisher.publish_core import finalize_publish
+    from features.publisher.api import finalize_publish
     from flux_naming.naming import get_base_name, format_version
 
     project_path = Path(project_path)

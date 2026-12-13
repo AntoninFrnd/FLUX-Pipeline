@@ -16,7 +16,7 @@ from core.paths import (
     get_mentions_path, get_mentions_read_path, get_project_chat_path, get_users_dir,
 )
 from core.repository_factory import get_repository
-from features.accounts.aliases import load_aliases, resolve_user, same_user
+from features.accounts.api import load_aliases, resolve_user, same_user
 from features.activity.history import append_events
 from features.activity.read_state import is_read, load_read_ids, mark_read
 

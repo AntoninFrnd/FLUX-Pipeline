@@ -250,11 +250,11 @@ async def get_chat(
     # validator — the @-autocomplete list is folders on disk, not a repo doc.
     validator = get_repository().version_token("chat_log", str(chat_path))
     # Channels the artist does not see (Team, access per channel): their state is part of the view.
-    from features.team import team_meta
+    from features.team import api as team
     from flux_flows import page_data
     me = config.get_current_user() or ""
     try:
-        meta_tag = page_data.etag(team_meta.folder(project))
+        meta_tag = page_data.etag(team.team_folder(project))
     except (OSError, RuntimeError, ValueError):
         meta_tag = ""
     etag = _etag(validator, f"c:{project}:{limit}:{users_validator}:{me}:{meta_tag}") if validator != "0" else None
@@ -264,7 +264,7 @@ async def get_chat(
     loop = asyncio.get_running_loop()
     # get_messages caches internally (burst window); the stat above is the ETag's.
     messages = await loop.run_in_executor(None, lambda: get_messages(limit=limit, path=chat_path))
-    hidden = await loop.run_in_executor(None, lambda: team_meta.hidden_channels(project, me))
+    hidden = await loop.run_in_executor(None, lambda: team.hidden_channels(project, me))
     if hidden:
         messages = [m for m in messages if m.get("channel") not in hidden]
     users = await loop.run_in_executor(None, get_user_list)
@@ -289,21 +289,21 @@ async def post_chat(req: ChatMessage) -> dict:
     audience = quiet = None
     if req.notify_all:
         # Muted channel / group (Team, P5): no phone for that artist, an @mention still rings.
-        from features.team import mutes, team_meta as tm
-        all_records = await loop.run_in_executor(None, lambda: tm.read(req.project)["records"])
-        quiet = lambda who: mutes.is_muted(who, req.project, req.channel, all_records)  # noqa: E731
+        from features.team import api as team
+        all_records = await loop.run_in_executor(None, lambda: team.read_team(req.project)["records"])
+        quiet = lambda who: team.is_muted(who, req.project, req.channel, all_records)  # noqa: E731
     if req.channel:
         # A restricted channel: only the artists who see it may post, be @mentioned or notified.
-        from features.team import team_meta
-        records = await loop.run_in_executor(None, lambda: team_meta.read(req.project)["records"])
-        if req.channel in await loop.run_in_executor(None, lambda: team_meta.hidden_channels(req.project, user, records)):
+        from features.team import api as team
+        records = await loop.run_in_executor(None, lambda: team.read_team(req.project)["records"])
+        if req.channel in await loop.run_in_executor(None, lambda: team.hidden_channels(req.project, user, records)):
             raise HTTPException(status_code=403, detail=f"Tu ne vois pas le canal #{req.channel}")
         # Read only / announcement channel: leads and supervisors post, the others read and react.
         from features.roles import project_roles
-        if team_meta.is_read_only(team_meta.channel_record(records, req.channel)) and                 not await loop.run_in_executor(None, lambda: project_roles.can(req.project, "team_channels", user=user)):
+        if team.is_read_only(team.channel_record(records, req.channel)) and                 not await loop.run_in_executor(None, lambda: project_roles.can(req.project, "team_channels", user=user)):
             raise HTTPException(status_code=403, detail=f"#{req.channel} est en lecture seule : seuls les leads y ecrivent")
         channel = req.channel
-        audience = lambda who: channel not in team_meta.hidden_channels(req.project, who, records)  # noqa: E731
+        audience = lambda who: channel not in team.hidden_channels(req.project, who, records)  # noqa: E731
     ok = await loop.run_in_executor(
         None, lambda: send_message(user, req.message, project=req.project, channel=req.channel, reply_to=req.reply_to,
                                    attachments=[a.model_dump() for a in req.attachments], notify_all=req.notify_all,

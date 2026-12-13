@@ -124,9 +124,9 @@ def worker_script() -> Path:
 
 
 def find_hython() -> Optional[Path]:
-    from features.folder_manager.houdini_scene_template import _find_hython
+    from features.folder_manager.api import find_hython as find_houdini_hython
 
-    return _find_hython()
+    return find_houdini_hython()
 
 
 def find_mayapy() -> Optional[Path]:

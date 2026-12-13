@@ -23,7 +23,7 @@ from core.json_repository import JsonFileRepository
 from core.logger import get_logger
 from core.paths import get_project_path, get_project_production_path
 from core.repository_factory import get_repository
-from features.accounts.alias_views import alias_etag, resolve_production_doc
+from features.accounts.api import alias_etag, resolve_production_doc
 from features.activity.api import get_all_events
 from features.activity.api import log_event
 from core.tokens_store import load_tokens, remove_token, save_tokens

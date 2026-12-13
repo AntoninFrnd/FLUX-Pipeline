@@ -296,12 +296,12 @@ def page_for(access: Optional[Access], user: Optional[str], role: Optional[str] 
         return True
     if user and access.users:
         # A person picked before a rename keeps access under the new name (ADR 0079).
-        from features.accounts import aliases
+        from features.accounts import api as accounts
         try:
-            table = aliases.load_aliases()
+            table = accounts.load_aliases()
         except (OSError, RuntimeError):
             table = {}
-        if any(aliases.resolve_user(u, table) == user for u in access.users if u in table):
+        if any(accounts.resolve_user(u, table) == user for u in access.users if u in table):
             return True
     return bool(role and role in access.roles)
 

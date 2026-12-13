@@ -28,7 +28,7 @@ from core.constants import JSON_ROLES
 from core.json_manager import append_lock, read_json, write_json
 from core.logger import get_logger
 from core.project_setup import setup_path
-from features.accounts import aliases, local_identity
+from features.accounts import api as accounts
 
 log = get_logger(__name__)
 
@@ -79,14 +79,14 @@ def _current_names(table: dict) -> dict:
     here; the next role change saves the current names. A live name's own
     entry wins over the entry of an old name renamed into it."""
     try:
-        table_aliases = aliases.load_aliases()
+        table_aliases = accounts.load_aliases()
     except (OSError, RuntimeError):
         return table
     if not table_aliases:
         return table
-    out = {aliases.resolve_user(n, table_aliases): v for n, v in table.items()
-           if aliases.resolve_user(n, table_aliases) != n}
-    out.update({n: v for n, v in table.items() if aliases.resolve_user(n, table_aliases) == n})
+    out = {accounts.resolve_user(n, table_aliases): v for n, v in table.items()
+           if accounts.resolve_user(n, table_aliases) != n}
+    out.update({n: v for n, v in table.items() if accounts.resolve_user(n, table_aliases) == n})
     return out
 
 
@@ -145,7 +145,7 @@ def can(project_name: str, action: str, user: str | None = None, roles: dict | N
 
 def _entry_refusal(project_name: str, who: str) -> str | None:
     """A supervisor inside another account acts on the project of that entry only."""
-    return local_identity.refusal(project_name, who)
+    return accounts.sup_entry_refusal(project_name, who)
 
 
 def require(project_name: str, action: str, user: str | None = None) -> None:

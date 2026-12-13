@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import threading
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from core.tokens_store import load_tokens
@@ -134,7 +135,7 @@ def project_sequences(project_path: Path) -> list[str]:
     return sorted(seqs)
 
 
-def sequence_shots(project_path: Path, seq: str) -> list[dict]:
+def sequence_shots(project_path: Path, seq: str) -> list[dict[str, Any]]:
     """Shots of *seq* (shot tokens), with the range / fps of their stage when it exists."""
     from core.tokens_store import shot_keys
     from features.usd.api import list_stage_shots
@@ -295,7 +296,7 @@ except Exception as exc:
 '''
 
 
-def create_sequence_render_scene(project_path: Path, seq: str) -> dict:
+def create_sequence_render_scene(project_path: Path, seq: str) -> dict[str, Any]:
     """Build <seq>_render.hip from the maintainer's template (ADR 0037): N shot blocks, each with its
     render chain, FLUX Render and ROP.
 

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from core.paths import ensure_dir
@@ -160,7 +161,7 @@ def shot_task_dir(project_path: Path, seq_label: str, shot_label: str, step: str
 def update_sequence(
     project_path: Path,
     seq_number: int,
-    shots: list[dict] | None = None,
+    shots: list[dict[str, Any]] | None = None,
     *,
     ep: int | str | None = None,
     seq_label: str | None = None,

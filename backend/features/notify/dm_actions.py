@@ -107,12 +107,12 @@ def _task_components(event: dict) -> list[dict]:
 def calendar_item_for(project: str, event: dict, recipient: str) -> dict | None:
     """The proposal *event* is about: proposed to *recipient* by the event author, same dates
     (and same title when the event carries it). The newest one when several match."""
-    from features.accounts.aliases import same_user
-    from features.calendar import calendar_store
+    from features.accounts.api import same_user
+    from features.calendar import api as calendar
     span = str(event.get("entity") or "")
     title = str(event.get("text") or "")
     found = []
-    for item in calendar_store.load(project).get("items") or []:
+    for item in calendar.load_calendar(project).get("items") or []:
         if not isinstance(item, dict) or item.get("status") != "proposed":
             continue
         item_span = item.get("start") if item.get("start") == item.get("end") else f"{item.get('start')} > {item.get('end')}"
@@ -206,9 +206,9 @@ def _task(project: str, user: str, op: str, ent_id: str, key: str, value: str) -
 
 
 def _calendar(project: str, user: str, op: str, item_id: str, value: str) -> str:
-    from features.accounts.aliases import same_user
-    from features.calendar import calendar_store
-    data = calendar_store.load(project)
+    from features.accounts.api import same_user
+    from features.calendar import api as calendar
+    data = calendar.load_calendar(project)
     start = end = None
     if op == "post":
         try:
@@ -223,8 +223,8 @@ def _calendar(project: str, user: str, op: str, item_id: str, value: str) -> str
         shift = timedelta(days=days)
         start = (date.fromisoformat(current["start"]) + shift).isoformat()
         end = (date.fromisoformat(current["end"]) + shift).isoformat()
-    item = calendar_store.respond(data, item_id, user, CALENDAR_ACTION[op], start, end)
-    calendar_store.save(project, data)
+    item = calendar.respond_to_proposal(data, item_id, user, CALENDAR_ACTION[op], start, end)
+    calendar.save_calendar(project, data)
     span = item["start"] if item["start"] == item["end"] else f"{item['start']} > {item['end']}"
     words = {"acc": "a accepte", "dec": "a refuse", "post": "a decale puis accepte"}
     # Same ping back to the author as routers/team_calendar.respond.

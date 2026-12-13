@@ -94,7 +94,7 @@ async def browse_project(project_name: str, subpath: str = "", setup: bool = Fal
 @router.get("/projects/{project_name}/publish-note")
 async def publish_note(project_name: str, rel_path: str) -> dict:
     """Note of a published file (N7): latest entry of its version + history, from modif_logs.json."""
-    from features.publisher.publish_note import publish_notes
+    from features.publisher.api import publish_notes
 
     project_path = get_project_path(project_name)
     if not project_path.exists():
@@ -109,7 +109,7 @@ async def publish_note(project_name: str, rel_path: str) -> dict:
 @router.get("/projects/{project_name}/file-log")
 async def get_file_log(project_name: str, rel_path: str) -> dict:
     """Raw modif_logs.json entries for a file, plus the folder's whole log."""
-    from features.publisher.publish_note import file_log
+    from features.publisher.api import file_log
 
     project_path = get_project_path(project_name)
     if not project_path.exists():

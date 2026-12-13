@@ -222,3 +222,58 @@ allowed_importers =
 ignore_imports =
     ** -> features.launcher.api
 unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:publisher-door]
+name = features.publisher is imported only through features.publisher.api
+type = protected
+protected_modules =
+    features.publisher
+allowed_importers =
+    routers.publish
+ignore_imports =
+    ** -> features.publisher.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:folder-manager-door]
+name = features.folder_manager is imported only through features.folder_manager.api
+type = protected
+protected_modules =
+    features.folder_manager
+allowed_importers =
+    routers.folder_manager
+ignore_imports =
+    ** -> features.folder_manager.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:calendar-door]
+name = features.calendar is imported only through features.calendar.api
+type = protected
+protected_modules =
+    features.calendar
+allowed_importers =
+    routers.team_calendar
+ignore_imports =
+    ** -> features.calendar.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:team-door]
+name = features.team is imported only through features.team.api
+type = protected
+protected_modules =
+    features.team
+allowed_importers =
+    routers.team
+ignore_imports =
+    ** -> features.team.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:accounts-door]
+name = features.accounts is imported only through features.accounts.api
+type = protected
+protected_modules =
+    features.accounts
+allowed_importers =
+    routers.accounts
+ignore_imports =
+    ** -> features.accounts.api
+unmatched_ignore_imports_alerting = none

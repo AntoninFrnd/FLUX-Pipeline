@@ -334,7 +334,7 @@ class BoardV4(unittest.TestCase):
 
         calls = []
         with mock.patch("features.activity.api.get_user_list", return_value=["ADAM", "BOB", "CLEO"]), \
-             mock.patch("features.accounts.aliases.load_aliases", return_value={}), \
+             mock.patch("features.accounts.api.load_aliases", return_value={}), \
              mock.patch("features.notify.hooks.on_mentions", side_effect=lambda *a: calls.append(a)):
             ops = [{"op": "put", "fields": {"type": "comment", "target": "r1", "text": "@bob @ADAM @nobody voir"}},
                    {"op": "put", "fields": {"type": "note", "text": "@BOB"}},

@@ -323,7 +323,7 @@ class Routes(unittest.TestCase):
         self.assertEqual(lop["tasks"], ["light", "render"])
         sop = self.client.get("/dcc/houdini/work/tasks", params={"project": "PROJ", "category": "Sop"}).json()
         self.assertEqual(sop["tasks"], ["cfx", "fx"])
-        with mock.patch("features.folder_manager.houdini_render_scene.sequence_shots",
+        with mock.patch("features.folder_manager.api.sequence_shots",
                         return_value=[{"shot": "sh010"}, {"shot": "sh020"}, {"shot": "sh030"}, {"shot": "sh040"}]):
             tpl = self.client.get("/dcc/houdini/work/template",
                                   params={"project": "PROJ", "task": "render", "seq": "seq010"}).json()

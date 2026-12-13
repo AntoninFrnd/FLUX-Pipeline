@@ -43,7 +43,7 @@ def _project_units(project: Path | None) -> dict | None:
     if project is None:
         return None
     try:
-        from features.folder_manager.project_config import read_project_config
+        from features.folder_manager.api import read_project_config
 
         cfg = read_project_config(project)
     except Exception:           # noqa: BLE001 - no config = nothing to compare with

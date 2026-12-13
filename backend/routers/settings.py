@@ -54,24 +54,24 @@ def _check_can_enter(name: str, password: str | None, remember: bool) -> None:
     A supervisor of the active project, or someone coming back to his own account, needs
     none: the local identity then stays his. Any other entry makes *name* that identity.
     """
-    from features.accounts import local_identity, passwords
+    from features.accounts import api as accounts
     from features.roles import sup_entry
     if not user_utils.user_exists(name):
-        local_identity.set_local_identity(name)
+        accounts.set_local_identity(name)
         return
     if sup_entry.enter_without_password(name):
         return
-    if not passwords.can_enter(name, password):
+    if not accounts.can_enter(name, password):
         raise HTTPException(status_code=403, detail="Mot de passe incorrect.")
     if remember and password:
-        passwords.remember_on_this_pc(name)
-    local_identity.set_local_identity(name)
+        accounts.remember_on_this_pc(name)
+    accounts.set_local_identity(name)
 
 
 def _refuse_during_sup_entry(project_name: str | None = None) -> None:
     """403 while a supervisor is inside another account, outside the project of that entry."""
-    from features.accounts import local_identity
-    refused = local_identity.refusal(project_name)
+    from features.accounts import api as accounts
+    refused = accounts.sup_entry_refusal(project_name)
     if refused:
         raise HTTPException(status_code=403, detail=refused)
 
@@ -89,8 +89,8 @@ async def get_settings() -> dict:
     dcc_paths = await loop.run_in_executor(None, lambda: config.get("dcc_paths", {}))
     language = await loop.run_in_executor(None, lambda: config.get("language", "fr"))
     log_colors = await loop.run_in_executor(None, config.get_log_colors)
-    from features.accounts import local_identity
-    sup_entry = await loop.run_in_executor(None, local_identity.current_entry)
+    from features.accounts import api as accounts
+    sup_entry = await loop.run_in_executor(None, accounts.current_sup_entry)
 
     return {
         "sup_entry":    sup_entry,
@@ -109,17 +109,17 @@ async def get_settings() -> dict:
 async def init_first_launch(req: InitRequest) -> dict:
     """First-launch setup: scaffold FLUX root structure, persist workspace + username."""
     # Artist names are always stored/displayed in FULL UPPERCASE (frontend + backend).
-    from features.accounts import identity, local_identity, passwords
+    from features.accounts import api as accounts
 
     def _scaffold():
         root = Path(req.workspace)
         set_flux_root(root)   # users and aliases live under the chosen root
-        local_identity.forget()
+        accounts.forget_local_identity()
         new_artist = bool(req.first_name or req.last_name)
         if new_artist:
-            username = identity.make_user_id(req.first_name or "", req.last_name or "", identity.taken_names())
+            username = accounts.make_user_id(req.first_name or "", req.last_name or "", accounts.taken_names())
             if req.password:
-                passwords.validate_new_password(req.password)
+                accounts.validate_new_password(req.password)
         else:
             username = req.username.strip().upper()
             if not user_utils.is_valid_user_name(username):
@@ -137,12 +137,12 @@ async def init_first_launch(req: InitRequest) -> dict:
         set_config_username(username)
         config.create_user(username, req.workspace)
         if new_artist:
-            local_identity.set_local_identity(username)
-            identity.write_profile(username, req.first_name, req.last_name)
+            accounts.set_local_identity(username)
+            accounts.write_profile(username, req.first_name, req.last_name)
             if req.password:
-                passwords.set_password(username, req.password)
+                accounts.set_password(username, req.password)
                 if req.remember:
-                    passwords.remember_on_this_pc(username)
+                    accounts.remember_on_this_pc(username)
         return username
 
     loop = asyncio.get_running_loop()
@@ -196,8 +196,8 @@ async def update_settings(req: SettingsUpdate) -> dict:
         if not user_utils.is_valid_user_name(new_user):
             raise HTTPException(status_code=400, detail=f"Nom d'artiste invalide : {new_user}")
         if new_user != config.get_current_user():
-            from features.accounts import aliases
-            if not user_utils.user_exists(new_user) and aliases.is_retired_name(new_user):
+            from features.accounts import api as accounts
+            if not user_utils.user_exists(new_user) and accounts.is_retired_name(new_user):
                 raise HTTPException(status_code=400,
                                     detail=f"{new_user} a appartenu à un autre artiste, choisis un autre nom.")
             await loop.run_in_executor(
@@ -283,7 +283,7 @@ async def get_user_data() -> dict:
     user = config.get_current_user()
     if not user:
         return {}
-    from features.accounts.passwords import PASSWORD_KEY
+    from features.accounts.api import PASSWORD_KEY
     loop = asyncio.get_running_loop()
     data = await loop.run_in_executor(None, lambda: user_utils.read_user_data(user))
     data.pop(PASSWORD_KEY, None)   # the hash never leaves the backend
@@ -297,7 +297,7 @@ async def put_user_data(patch: dict) -> dict:
     if not user:
         raise HTTPException(status_code=400, detail="Aucun utilisateur actif")
 
-    from features.accounts.passwords import PASSWORD_KEY
+    from features.accounts.api import PASSWORD_KEY
 
     def _merge() -> dict:
         data = user_utils.read_user_data(user)

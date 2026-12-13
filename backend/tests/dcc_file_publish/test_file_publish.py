@@ -22,7 +22,7 @@ class IngestFile(unittest.TestCase):
                    target_name="CHAR_CLOTH_HERO_null", description="d", user="adam")
         with mock.patch("core.paths.get_project_path", return_value=Path("/proj")), \
              mock.patch("pathlib.Path.exists", return_value=True), \
-             mock.patch("features.publisher.publish_core.publish_file",
+             mock.patch("features.publisher.api.publish_file",
                         return_value=Path("/proj/dest/CHAR_CLOTH_HERO_null_LAST.zprj")) as pf:
             out = dcc_router._ingest_file(req, "Marvelous")
         self.assertTrue(out["ok"], out)
@@ -40,7 +40,7 @@ class IngestFile(unittest.TestCase):
         req = _req(project_name="PROJ", source_path="/tmp/x.sbsar", target_name="bad name")
         with mock.patch("core.paths.get_project_path", return_value=Path("/proj")), \
              mock.patch("pathlib.Path.exists", return_value=True), \
-             mock.patch("features.publisher.publish_core.publish_file", return_value=None):
+             mock.patch("features.publisher.api.publish_file", return_value=None):
             out = dcc_router._ingest_file(req, "Designer")
         self.assertFalse(out["ok"])
 

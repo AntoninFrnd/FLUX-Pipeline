@@ -31,7 +31,7 @@ def settings_path(renderer: str) -> str:
 
 
 def _resolution(project: Path) -> list[int]:
-    from features.folder_manager.project_config import read_project_config
+    from features.folder_manager.api import read_project_config
 
     res = (read_project_config(project) or {}).get("resolution")
     if isinstance(res, (list, tuple)) and len(res) == 2 and all(isinstance(v, int) and v > 0 for v in res):

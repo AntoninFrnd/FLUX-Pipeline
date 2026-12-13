@@ -7,12 +7,13 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from core.constants import ARCHIVE_STEM_ACTIVITY
 from core.logger import get_logger
 from core.paths import get_activity_path, get_archive_path
 from core.repository_factory import get_repository
-from features.activity.activity_reader import get_all_events
+from features.activity.api import get_all_events
 
 log = get_logger(__name__)
 
@@ -45,7 +46,7 @@ def _archived(start: str, end: str) -> list[dict]:
     return events
 
 
-def publishes_between(project: str, start: str, end: str) -> list[dict]:
+def publishes_between(project: str, start: str, end: str) -> list[dict[str, Any]]:
     """Publishes of *project* from *start* to *end* (YYYY-MM-DD, inclusive), oldest first:
     [{id, date, time, user, file, dest_folder}]. Raises ValueError on bad dates."""
     s, e = date.fromisoformat(start[:10]), date.fromisoformat(end[:10])

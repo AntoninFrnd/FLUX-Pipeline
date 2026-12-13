@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core import paths
 from core.json_manager import append_lock, cached_read_json, invalidate_cache, read_json, write_json
@@ -50,7 +51,7 @@ def load_aliases() -> dict[str, str]:
     return _clean(cached_read_json(path))
 
 
-def resolve_user(name, aliases: dict[str, str] | None = None):
+def resolve_user(name: Any, aliases: dict[str, str] | None = None) -> Any:  # noqa: ANN401 - any stored value
     """Current name of *name*; unchanged (same object) when it was never renamed.
 
     Pass *aliases* (from load_aliases) when resolving many names in a loop.
@@ -61,7 +62,7 @@ def resolve_user(name, aliases: dict[str, str] | None = None):
     return table.get(name.strip().upper(), name)
 
 
-def same_user(a, b, aliases: dict[str, str] | None = None) -> bool:
+def same_user(a: object, b: object, aliases: dict[str, str] | None = None) -> bool:
     """True if *a* and *b* are the same artist (case-insensitive, aliases resolved)."""
     if not a or not b:
         return False

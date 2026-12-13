@@ -31,8 +31,8 @@ def set_current_project(payload: ProjectPayload) -> dict:
     name = payload.project.strip()
     if not name or not project_utils.project_exists(name):
         raise HTTPException(status_code=404, detail=f"Project not found: {name!r}")
-    from features.accounts import local_identity
-    refused = local_identity.refusal(name)
+    from features.accounts.api import sup_entry_refusal
+    refused = sup_entry_refusal(name)
     if refused:
         raise HTTPException(status_code=403, detail=refused)
     project_utils.set_current_project(name)
@@ -41,7 +41,7 @@ def set_current_project(payload: ProjectPayload) -> dict:
     try:
         from core.paths import get_project_path, get_projects_dir
         from core.project_setup import migrate_project_setup
-        from features.folder_manager.project_config import ensure_project_config, is_direct_project_dir
+        from features.folder_manager.api import ensure_project_config, is_direct_project_dir
         if is_direct_project_dir(get_project_path(name), get_projects_dir()):
             migrate_project_setup(get_project_path(name))
             ensure_project_config(get_project_path(name))

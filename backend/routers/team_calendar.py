@@ -13,8 +13,8 @@ from pydantic import BaseModel
 
 from core import config
 from core.logger import get_logger
-from features.accounts.aliases import same_user
-from features.accounts.alias_views import resolve_calendar_items
+from features.accounts.api import same_user
+from features.accounts.api import resolve_calendar_items
 from features.calendar import calendar_store as store
 from utils import project_utils
 
