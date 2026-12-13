@@ -549,7 +549,7 @@ def _channel_audience(project: str, channel: str, user: str):
 
 async def _reply_when_failed(run: "engine.Run", project: str, cmd: dict[str, Any], audience) -> None:
     """A FLUX answer in the thread when a command run does not end ok (ADR 0081)."""
-    from features.activity.chat_manager import post_message
+    from features.activity.api import post_message
 
     if run.task is not None:
         try:
@@ -569,7 +569,7 @@ async def _reply_when_failed(run: "engine.Run", project: str, cmd: dict[str, Any
 async def run_team_command(body: TeamCommandBody) -> dict[str, Any]:
     """`/name args` typed in the Team chat: the message is posted (the team sees it), then
     every active flow with a TeamCommand of that name runs on THIS backend (409 when none)."""
-    from features.activity.chat_manager import post_message
+    from features.activity.api import post_message
 
     parsed = team_commands.parse(body.text)
     if parsed is None:

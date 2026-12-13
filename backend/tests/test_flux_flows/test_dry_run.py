@@ -42,7 +42,7 @@ class DryRun(unittest.TestCase):
     def test_effects_are_simulated_reads_are_real(self) -> None:
         from flux_flows.model import parse_flow
 
-        with mock.patch("features.activity.activity_writer.log_event") as log_event:
+        with mock.patch("features.activity.api.log_event") as log_event:
             rec = run_flow(parse_flow(_doc()), mode="dry", folder=self.tmp / "runs")
         self.assertEqual(rec["status"], "ok")
         self.assertEqual(h.CALLS, [])                 # effect body never called
@@ -89,7 +89,7 @@ class DryRunRoute(unittest.TestCase):
         r = self.client.post("/flows/daily/run", json={**body, "draft": _doc()})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.client.put("/flows/daily", json={"flow": _doc(), "scope": "perso", "confirmed_destructive": ["l"]}).status_code, 200)
-        with mock.patch("features.activity.activity_writer.log_event"):
+        with mock.patch("features.activity.api.log_event"):
             r = self.client.post("/flows/daily/run", json=body)
             self.assertEqual(r.json()["mode"], "dry")
             rec = self._wait(r.json()["run_id"])

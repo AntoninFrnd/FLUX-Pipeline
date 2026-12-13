@@ -13,7 +13,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from features.activity import chat_manager
+from features.activity import api as activity_api
 from features.team import team_meta
 from flux_flows import locations, rights, runs, scheduler, store, team_commands
 from flux_flows.model import parse_flow
@@ -74,7 +74,7 @@ class Run(unittest.TestCase):
             mock.patch.object(rights, "current_rights", side_effect=lambda: rights.rights_from_data("BOB", {})),
             mock.patch.object(runs, "runs_dir", side_effect=lambda scope, **_: self.tmp / scope / "runs"),
             mock.patch.object(scheduler, "_SCHEDULER", None),
-            mock.patch.object(chat_manager, "post_message", side_effect=post),
+            mock.patch.object(activity_api, "post_message", side_effect=post),
         ]
         for p in self._patches:
             p.start()
@@ -196,7 +196,7 @@ class ManualRun(unittest.TestCase):
         from flux_flows.nodes import flux as flux_nodes
 
         run = mock.Mock(payload={}, context={"project": "DEMO"})
-        with mock.patch.object(chat_manager, "post_message") as post:
+        with mock.patch.object(activity_api, "post_message") as post:
             flux_nodes.team_reply(NodeContext(run, "reply"), {"text": "ok"}, {})
         post.assert_not_called()
         run.node_log.assert_called_once()

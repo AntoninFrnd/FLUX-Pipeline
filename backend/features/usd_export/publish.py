@@ -121,7 +121,7 @@ def log_usd_publish(user: str, project_path: str | Path, filename: str, dest_fol
     they were missing from the Activity and the calendar.
     """
     try:
-        from features.activity.activity_writer import log_publish
+        from features.activity.api import log_publish
         log_publish(user or "unknown", filename, Path(project_path).name, dest_folder=dest_folder)
     except Exception as exc:  # noqa: BLE001 - the publish itself succeeded
         log.warning("Activity log of %s failed (non-fatal): %s", filename, exc)

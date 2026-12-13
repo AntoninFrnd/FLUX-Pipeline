@@ -24,8 +24,8 @@ from core.logger import get_logger
 from core.paths import get_project_path, get_project_production_path
 from core.repository_factory import get_repository
 from features.accounts.alias_views import alias_etag, resolve_production_doc
-from features.activity.activity_reader import get_all_events
-from features.activity.activity_writer import log_event
+from features.activity.api import get_all_events
+from features.activity.api import log_event
 from core.tokens_store import load_tokens, remove_token, save_tokens
 from flux_naming.naming import build_asset_filename, build_shot_filename, get_base_name, strip_version
 from flux_naming.tokens import default_task, ep_of_seq

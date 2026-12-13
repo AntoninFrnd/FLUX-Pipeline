@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Mapping
+from typing import Any, Callable, Mapping
 
 from core.logger import get_logger
 
@@ -17,8 +17,8 @@ log = get_logger(__name__)
 def install_all_bridges(
     installed: Mapping[str, str],
     modules: Mapping[str, object],
-    photoshop_installer: Callable[[], dict] | None = None,
-) -> list[dict]:
+    photoshop_installer: Callable[[], dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Install the bridge of every DCC in *modules* that is in *installed*.
 
     *installed*: {dcc_key: exe_path} (launcher_core.get_installed_dccs()).

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from core.paths import get_activity_path, get_activity_read_path
@@ -52,7 +53,7 @@ def get_all_events(
     action: str | None = None,
     project: str | None = None,
     path: Path | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Return events sorted newest-first, with optional filters."""
     events = _load(path)
     table = load_aliases()

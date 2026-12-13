@@ -499,7 +499,7 @@ def publish_houdini_rop(
 
     Returns {"ok": True, "path": "...", "version": N} or {"ok": False, "error": "..."}.
     """
-    from features.activity.activity_writer import log_publish
+    from features.activity.api import log_publish
     from core.publish_store.publish_layout import discard_rendered_version
     from features.publisher.publish_core import finalize_publish
     from flux_naming.naming import get_base_name, format_version

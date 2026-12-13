@@ -211,7 +211,7 @@ class ShelfAndHda(_TmpProject):
     def test_shelf_manager_versions_install_and_remove(self):
         from features.shelf_manager import shelf_core
         exes = [UE56.replace("5.6", "5.7"), UE56]
-        with mock.patch("features.launcher.launcher_core.list_dcc_candidates", return_value=exes):
+        with mock.patch("features.launcher.api.list_dcc_candidates", return_value=exes):
             self.assertEqual(shelf_core.get_installed_versions("Unreal"), ["5.6", "5.7"])
             ok, _msg = shelf_core.install_shelf("Unreal", "5.6")
             self.assertTrue(ok)

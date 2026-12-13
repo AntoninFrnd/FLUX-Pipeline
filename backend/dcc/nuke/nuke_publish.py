@@ -149,7 +149,7 @@ def publish_from_nuke(
 
     Returns {ok, path, version, version_str} or {ok: False, error}.
     """
-    from features.activity.activity_writer import log_publish
+    from features.activity.api import log_publish
     from flux_naming.naming import format_version, get_base_name
     from core.publish_store.modif_log import append_log
     from core.publish_store.resolve import resolve_publish_path

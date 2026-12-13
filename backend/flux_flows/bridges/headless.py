@@ -5,7 +5,7 @@
 # nodes. A headless Instance therefore starts ONE worker for the run:
 #   * WORKER_SOURCE (below, stdlib only, Python 3.10 = Maya 2024) is written to a temp
 #     file and started with hython / mayapy, environment cleaned like a launched soft
-#     (launcher_core._child_env: no PYTHONPATH, so FLUX's usd-core never reaches
+#     (launcher api clean_environment: no PYTHONPATH, so FLUX's usd-core never reaches
 #     Houdini's Python). No file is added to the FLUX bundle.
 #   * protocol: one JSON line per request on stdin {"id", "code"} -> one JSON line on
 #     the worker's real stdout {"id", "ok", "result" | "error"}; the code's prints go
@@ -134,9 +134,9 @@ def find_mayapy() -> Optional[Path]:
     name = "mayapy.exe" if platform.system() == "Windows" else "mayapy"
     candidates = []
     try:
-        from features.launcher.launcher_core import _resolve_exe
+        from features.launcher.api import resolve_exe
 
-        exe = _resolve_exe("maya")
+        exe = resolve_exe("maya")
         if exe:
             candidates.append(Path(exe).parent / name)
     except Exception:  # noqa: BLE001 - no config yet
@@ -159,7 +159,7 @@ def find_exe(soft: str) -> Optional[Path]:
 
 
 def _child_env() -> Dict[str, str]:
-    from features.launcher.launcher_core import _child_env as child_env
+    from features.launcher.api import clean_environment as child_env
 
     return child_env()
 

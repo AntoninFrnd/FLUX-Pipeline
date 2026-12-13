@@ -51,7 +51,7 @@ class PublishPhotoshop(unittest.TestCase):
             mock.patch("core.publish_store.publish_layout.discard_rendered_version"),
             mock.patch("flux_naming.naming.get_base_name",
                        return_value="proj_char_hero_shading_texture_main"),
-            mock.patch("features.activity.activity_writer.log_publish"),
+            mock.patch("features.activity.api.log_publish"),
             mock.patch("core.publish_store.modif_log.append_log"),
             mock.patch.object(pe, "_save_active_document", return_value=save_result),
         ]

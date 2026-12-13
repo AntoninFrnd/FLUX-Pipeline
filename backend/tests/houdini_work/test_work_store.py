@@ -313,7 +313,7 @@ class Routes(unittest.TestCase):
         production = {"sequences": [{"id": "s1", "name": "seq010"}, {"id": "s2", "name": "seq020"}],
                       "shots": [{"seq_id": "s1", "name": "sh030"}, {"seq_id": "s1", "name": "sh010"},
                                 {"seq_id": "zz", "name": "ORPHAN"}]}
-        with mock.patch("features.production.production_store.load_production", return_value=production):
+        with mock.patch("features.production.api.load_production", return_value=production):
             got = self.client.get("/dcc/houdini/work/shots", params={"project": "PROJ"}).json()
         self.assertEqual(got["sequences"], [{"seq": "seq010", "shots": ["sh010", "sh030"]},
                                             {"seq": "seq020", "shots": []}])

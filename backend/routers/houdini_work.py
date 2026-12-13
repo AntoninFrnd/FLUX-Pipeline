@@ -121,7 +121,7 @@ def _render_setup(project_path, project: str, seq: str, shot: str) -> dict:
     from features.folder_manager import houdini_render_scene as rs
 
     from features.houdini_work import render_sync
-    from features.production import production_store
+    from features.production import api as production_store
 
     ranges = render_sync.production_ranges(production_store.load_production(project), seq)
     shots = [{"shot": shot.lower()}] if shot else rs.sequence_shots(project_path, seq)
@@ -158,7 +158,7 @@ async def work_module() -> dict:
 @router.get("/shots")
 async def work_shots(project: str) -> dict:
     """Sequences of the Production planning and their shots, for the FLUX Work menus."""
-    from features.production import production_store
+    from features.production import api as production_store
 
     _project_path(project)
     production = await asyncio.get_running_loop().run_in_executor(
@@ -330,7 +330,7 @@ async def autosave_recover(req: LockRequest) -> dict:
 async def render_sync_plan(req: RenderPlanRequest) -> dict:
     """Three-way compare scene / base version / Production for the render Work."""
     from features.houdini_work import render_sync
-    from features.production import production_store
+    from features.production import api as production_store
 
     folder = _folder(req)
     base_blocks = None
@@ -348,7 +348,7 @@ async def render_sync_apply(req: RenderApplyRequest) -> dict:
     """Write the pushed ranges / created shots into Production through the normal save
     (stages regenerated, open Houdini notified, folders of new shots created)."""
     from features.houdini_work import render_sync
-    from features.production import production_store
+    from features.production import api as production_store
     from routers.production import ProductionPayload, put_production
 
     _project_path(req.project)

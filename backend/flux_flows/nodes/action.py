@@ -38,7 +38,7 @@ LIST_KINDS = ("file", "dir", "both")
 COPY_DEST_IS = ("auto", "folder", "file")
 _NAME_FORBIDDEN = "/\\:"
 
-# action.run: scene extension -> launcher key (features.launcher.launcher_core).
+# action.run: scene extension -> launcher key (features.launcher.api).
 RUN_EXTENSIONS: Dict[str, str] = {
     ".ma": "maya", ".mb": "maya",
     ".hip": "houdini", ".hipnc": "houdini", ".hiplc": "houdini",
@@ -218,7 +218,7 @@ def _simulate_run(ctx, inputs, params):
 def run(ctx, inputs, params):
     path, soft = _run_args(ctx, inputs, params)
     _existing(path, "Fichier")
-    from features.launcher.launcher_core import launch_dcc
+    from features.launcher.api import launch_dcc
 
     if not launch_dcc(soft, str(path)):
         raise NodeError(f"{soft} n'a pas pu etre lance : logiciel introuvable sur ce poste "

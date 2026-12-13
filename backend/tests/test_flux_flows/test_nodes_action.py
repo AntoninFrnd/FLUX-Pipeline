@@ -343,7 +343,7 @@ class ActionNodesTest(unittest.TestCase):
     # -- run -------------------------------------------------------------------
     def test_run_simulate_does_not_launch(self):
         scene = self.write("scenes/hero.ma")
-        with mock.patch("features.launcher.launcher_core.launch_dcc", return_value=True) as launch:
+        with mock.patch("features.launcher.api.launch_dcc", return_value=True) as launch:
             sim = self.sim("action.run", {"path": str(scene)})
             launch.assert_not_called()
             self.assertIn("ouvrirait", sim["lines"][0]["text_fr"])
@@ -357,7 +357,7 @@ class ActionNodesTest(unittest.TestCase):
             spp = self.write("scenes/tex.spp")
             self.call("action.run", {"path": str(spp)}, {"soft": "painter"})
             self.assertEqual(launch.call_args.args[0], "substance_painter")
-        with mock.patch("features.launcher.launcher_core.launch_dcc", return_value=False):
+        with mock.patch("features.launcher.api.launch_dcc", return_value=False):
             with self.assertRaises(NodeError):
                 self.call("action.run", {"path": str(scene)})
         with self.assertRaises(NodeError):

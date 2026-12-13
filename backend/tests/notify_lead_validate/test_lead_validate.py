@@ -22,8 +22,8 @@ class LeadValidateTests(unittest.TestCase):
         self.role: str | None = "artist"
         patches = [
             mock.patch.object(store, "user_for_discord", return_value="LEA"),
-            mock.patch("features.production.production_store.load_production", side_effect=lambda p: _production()),
-            mock.patch("features.production.production_store.save_production", return_value=True),
+            mock.patch("features.production.api.load_production", side_effect=lambda p: _production()),
+            mock.patch("features.production.api.save_production", return_value=True),
             mock.patch("features.roles.project_roles.role_of", side_effect=lambda p, u: self.role),
             mock.patch("utils.user_utils.list_users", return_value=["LEA", "MAX"]),
             mock.patch("features.notify.hooks.on_production"),

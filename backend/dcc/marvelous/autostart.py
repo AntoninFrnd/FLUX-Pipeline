@@ -182,7 +182,7 @@ def is_registered() -> bool:
 def _find_exe() -> str | None:
     """Installed Marvelous exe (scan only, nothing saved to config)."""
     try:
-        from features.launcher.launcher_core import list_dcc_candidates
+        from features.launcher.api import list_dcc_candidates
         found = list_dcc_candidates("marvelous")
     except Exception as exc:   # launcher scan is best effort here
         log.debug("Marvelous exe scan failed: %s", exc)

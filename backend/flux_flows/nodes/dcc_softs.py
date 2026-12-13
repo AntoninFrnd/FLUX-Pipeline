@@ -620,9 +620,9 @@ def find_sbscooker() -> Optional[Path]:
     """sbscooker next to the Designer executable (configured or detected)."""
     name = "sbscooker.exe" if os.name == "nt" else "sbscooker"
     try:
-        from features.launcher.launcher_core import _resolve_exe
+        from features.launcher.api import resolve_exe
 
-        exe = _resolve_exe("substance_designer")
+        exe = resolve_exe("substance_designer")
     except Exception:  # noqa: BLE001 - no config yet
         exe = None
     if not exe:

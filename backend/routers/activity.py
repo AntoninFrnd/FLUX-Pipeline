@@ -151,7 +151,7 @@ async def get_notifications(project: str, scope: str = "self", limit: int = 200)
     user, never a query parameter, so one artist cannot read another's selection.
     """
     from features.activity.notifications import assignments, followed_shots, personal_feed
-    from features.production.production_store import load_production
+    from features.production.api import load_production
     from utils.user_utils import read_user_data
 
     if scope not in ("self", "global"):

@@ -13,7 +13,7 @@ log = get_logger(__name__)
 
 def mention_targets(text: str, author: str) -> List[str]:
     from features.accounts.aliases import load_aliases, same_user
-    from features.activity.chat_manager import get_user_list, parse_pings
+    from features.activity.api import get_user_list, parse_pings
 
     raw = parse_pings(text or "")
     if not raw:

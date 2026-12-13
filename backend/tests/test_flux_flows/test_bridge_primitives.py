@@ -130,7 +130,7 @@ class Nodes(unittest.TestCase):
             flow = h.flow({"ev": "event.manual", "scan": ("bridge.scan_ports", {"soft": "houdini"}),
                            "rec": "action.t_record", "go": ("bridge.launch", {"soft": "houdini"})},
                           ["ev.then->rec.exec", "scan.count->rec.value", "rec.then->go.exec"])
-            with mock.patch("features.launcher.launcher_core.launch_dcc") as launch:
+            with mock.patch("features.launcher.api.launch_dcc") as launch:
                 rec = h.run_flow(flow, mode="dry")
         scan.assert_called_once_with("Houdini")
         launch.assert_not_called()

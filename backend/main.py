@@ -33,7 +33,7 @@ from core import api_auth, config
 from core.api_auth import ApiAuthMiddleware
 from core.constants import APP_VERSION
 from core.logger import get_logger
-from features.production import scan_cache as production_scan_cache
+from features.production.api import invalidate_scan_cache
 from brick_table import ROUTERS
 
 log = get_logger("main")
@@ -187,7 +187,7 @@ async def log_slow_requests(request, call_next):
     # Chat / read-state / logs / calendar writes never touch production data.
     if request.method not in ("GET", "HEAD", "OPTIONS") and \
             not request.url.path.startswith(_NO_PRODUCTION_IMPACT):
-        production_scan_cache.invalidate_all()
+        invalidate_scan_cache()
     ms = (time.perf_counter() - start) * 1000
     if ms >= _SLOW_MS:
         log.warning("[slow] %s %s %.0f ms", request.method, request.url.path, ms)

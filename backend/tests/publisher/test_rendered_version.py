@@ -100,7 +100,7 @@ class HoudiniRop(unittest.TestCase):
     def _publish(self, proj, ext, **kw):
         with mock.patch.object(hx, "export_via_node", side_effect=_fake_cook()), \
                 mock.patch("flux_actions.switch.portable_paths_enabled", return_value=False), \
-                mock.patch("features.activity.activity_writer.log_publish"):
+                mock.patch("features.activity.api.log_publish"):
             return hx.publish_houdini_rop(proj, _BASE, ext, rop_node_path="/out/rop1",
                                           user="adam", **kw)
 
@@ -157,7 +157,7 @@ class HoudiniRop(unittest.TestCase):
                 return {"ok": True, "path": str(path)}
 
             with mock.patch.object(hx, "export_scene", side_effect=save), \
-                    mock.patch("features.activity.activity_writer.log_publish"):
+                    mock.patch("features.activity.api.log_publish"):
                 res = hx.publish_houdini_rop(proj, _BASE, ".hip", user="adam")
             self.assertTrue(res["ok"], res)
             self.assertTrue((dest / "v001" / f"{_BASE}_v001.hip").is_file())

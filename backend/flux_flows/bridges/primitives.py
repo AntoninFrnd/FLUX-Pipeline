@@ -8,7 +8,7 @@
 #   file_mailbox_call  dcc/marvelous/client.call (any mailbox folder)
 #   com_call           win32com (Photoshop style; Windows only)
 #   scan_ports         core/dcc_instances.scan_instances
-#   launch             features/launcher/launcher_core.launch_dcc (detached: FLUX never closes it)
+#   launch             features/launcher/api.launch_dcc (detached: FLUX never closes it)
 #   ping, wait_ready   the ping of each soft, wait_ready = ping with backoff until the timeout
 # Failures raise BridgeError with a message the artist can read.
 
@@ -124,12 +124,12 @@ def launch(soft: str, scene: Optional[str] = None) -> bool:
     """Start *soft* detached from FLUX (optionally on *scene*). False when no exe is found."""
     spec = softs.get(soft)
     if spec.extension:
-        from features.launcher.launcher_core import launch_exe
+        from features.launcher.api import launch_exe
         from flux_flows.bridges import extension
 
         exe = extension.find_exe(extension.get(spec.soft))
         return bool(exe) and bool(launch_exe(exe, scene or None, label=spec.label))
-    from features.launcher.launcher_core import launch_dcc
+    from features.launcher.api import launch_dcc
 
     return bool(launch_dcc(spec.launcher_key, scene or None))
 

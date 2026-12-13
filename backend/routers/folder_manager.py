@@ -713,7 +713,7 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
     preset (sequence render, ADR 0036) opens the sequence's own scene instead.
     """
     from features.folder_manager.houdini_render_scene import BUILTIN_PREFIX, open_builtin_preset
-    from features.launcher.launcher_core import launch_dcc
+    from features.launcher.api import launch_dcc
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     if preset_id.startswith(BUILTIN_PREFIX):

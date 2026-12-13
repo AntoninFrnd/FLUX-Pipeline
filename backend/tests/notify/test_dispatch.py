@@ -136,10 +136,10 @@ class PublishRecipientsTests(unittest.TestCase):
         }
         with mock.patch("utils.user_utils.list_users", return_value=list(data)), \
              mock.patch("utils.user_utils.read_user_data", side_effect=lambda n: data[n]), \
-             mock.patch("features.production.production_store.load_production", return_value={}), \
-             mock.patch("features.production.reconcile.parse_publish_event",
+             mock.patch("features.production.api.load_production", return_value={}), \
+             mock.patch("features.production.api.parse_publish_event",
                         return_value={"is_shot": True, "seq": "010", "shot": "0010", "step": "anim", "task": "main"}), \
-             mock.patch("features.activity.notifications.reason_for",
+             mock.patch("features.activity.api.reason_for",
                         side_effect=lambda ev, **kw: "followed_shot" if kw["favorites"] else None):
             event, names = hooks.publish_recipients("ADAM", "proj_sq010_sh0010_anim_main_default_v001.usd", "PROJ")
         self.assertEqual(names, ["LEA"])

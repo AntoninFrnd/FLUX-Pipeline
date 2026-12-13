@@ -62,9 +62,9 @@ def on_production(project: str, previous: dict, new: dict, author: str) -> None:
 
 def publish_recipients(user: str, filename: str, project: str) -> tuple[dict, list[str]]:
     """(event, names) for one publish: every account whose personal feed would show it."""
-    from features.activity.notifications import assignments, publish_entity, reason_for
-    from features.production.production_store import load_production
-    from features.production.reconcile import parse_publish_event
+    from features.activity.api import assignments, publish_entity, reason_for
+    from features.production.api import load_production
+    from features.production.api import parse_publish_event
     from utils.user_utils import list_users, read_user_data
 
     activity = {"project": project, "file": filename, "action": "publish", "user": user}

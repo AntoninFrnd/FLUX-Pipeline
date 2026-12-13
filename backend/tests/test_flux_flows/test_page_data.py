@@ -333,7 +333,7 @@ class BoardV4(unittest.TestCase):
         from flux_flows import board_mentions
 
         calls = []
-        with mock.patch("features.activity.chat_manager.get_user_list", return_value=["ADAM", "BOB", "CLEO"]), \
+        with mock.patch("features.activity.api.get_user_list", return_value=["ADAM", "BOB", "CLEO"]), \
              mock.patch("features.accounts.aliases.load_aliases", return_value={}), \
              mock.patch("features.notify.hooks.on_mentions", side_effect=lambda *a: calls.append(a)):
             ops = [{"op": "put", "fields": {"type": "comment", "target": "r1", "text": "@bob @ADAM @nobody voir"}},

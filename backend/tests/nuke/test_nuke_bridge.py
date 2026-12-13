@@ -100,7 +100,7 @@ class PublishFromNuke(unittest.TestCase):
                         return_value=Path("/proj/dest/x_LAST.exr")) as fin, \
              mock.patch("flux_naming.naming.get_base_name",
                         return_value="X_REN_HERO_null"), \
-             mock.patch("features.activity.activity_writer.log_publish"), \
+             mock.patch("features.activity.api.log_publish"), \
              mock.patch("core.publish_store.modif_log.append_log"), \
              mock.patch.object(nuke_publish.nuke_client, "run",
                                return_value={"ok": True, "result": "/proj/dest/x_v003.exr"}) as run:

@@ -109,18 +109,19 @@ def archive_rel(ctx, path: Path) -> Tuple[Path, str]:
 
 def archive_preview(ctx, path: Path) -> Path:
     """Where *path* would land in ARCHIVE/<date>_<ARTIST>/ (dry run: moves nothing)."""
-    from features.production.archive import ARCHIVE_ROOT, _safe_entity_dir, archive_label
+    from features.production.api import archive_destination
 
     root, rel = archive_rel(ctx, path)
-    if _safe_entity_dir(root, rel) is None:
+    destination = archive_destination(root, rel, (ctx.context or {}).get("user") or None)
+    if destination is None:
         raise NodeError(f"Refus d'archiver `{rel}` (racine du projet ou dossier ARCHIVE)", code="E_PATH_OUTSIDE")
-    return root / ARCHIVE_ROOT / archive_label((ctx.context or {}).get("user") or None) / rel
+    return destination
 
 
 def archive_into_project(ctx, path: Path) -> Path:
-    """Move *path* into the project ARCHIVE (features.production.archive:archive_folder).
+    """Move *path* into the project ARCHIVE (features.production.api:archive_folder).
     Returns the archived path. Never erases."""
-    from features.production.archive import archive_folder
+    from features.production.api import archive_folder
 
     root, rel = archive_rel(ctx, path)
     if not path.exists():

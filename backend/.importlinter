@@ -174,3 +174,51 @@ forbidden_modules =
 ignore_imports =
     features.usd_assembler.component_auto -> dcc.texture_publish
 allow_indirect_imports = true
+
+# Public doors (bricks step 6, P0.4): each feature is imported from outside only through its api.py.
+# One protected contract per feature: every submodule is protected, new ones included, and the
+# ignore line leaves the door open. Allowed importers: the feature's own router, which leaves with
+# the feature at step 7. main.py and event_wiring.py sit outside root_packages (not checked).
+[importlinter:contract:dispatcher-door]
+name = features.dispatcher is imported only through features.dispatcher.api
+type = protected
+protected_modules =
+    features.dispatcher
+allowed_importers =
+    features.dispatcher
+ignore_imports =
+    ** -> features.dispatcher.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:activity-door]
+name = features.activity is imported only through features.activity.api
+type = protected
+protected_modules =
+    features.activity
+allowed_importers =
+    routers.activity
+ignore_imports =
+    ** -> features.activity.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:production-door]
+name = features.production is imported only through features.production.api
+type = protected
+protected_modules =
+    features.production
+allowed_importers =
+    routers.production
+ignore_imports =
+    ** -> features.production.api
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:launcher-door]
+name = features.launcher is imported only through features.launcher.api
+type = protected
+protected_modules =
+    features.launcher
+allowed_importers =
+    features.launcher
+ignore_imports =
+    ** -> features.launcher.api
+unmatched_ignore_imports_alerting = none

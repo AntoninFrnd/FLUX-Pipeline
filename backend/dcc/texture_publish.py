@@ -137,7 +137,7 @@ def group_maps(files: list[Path], whole_name: bool = False,
 def publish_udim_map(tiles: list[tuple[int, Path]], project_path: Path, project: str,
                      target_name: str, description: str, user: str, soft: str = "") -> Path | None:
     """Publish every tile of one map as ONE version. Returns the version folder."""
-    from features.activity.activity_writer import log_publish
+    from features.activity.api import log_publish
     from flux_naming.naming import format_version, get_base_name
     from core.publish_store.modif_log import append_log
     from core.publish_store.resolve import resolve_publish_path

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from flux_contracts import Entity, EntityRef, Project, Task, assignee_matches, make_key
 
-from features.production import production_store
+from features.production import api as production_store
 from utils.project_utils import list_projects
 
 ASSET = make_key("entity", "asset")

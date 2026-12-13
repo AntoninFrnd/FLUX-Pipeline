@@ -77,8 +77,8 @@ class HandleTests(unittest.TestCase):
         self.saved: list[dict] = []
         patches = [
             mock.patch.object(store, "user_for_discord", side_effect=lambda d: {"111": "LEA"}.get(d)),
-            mock.patch("features.production.production_store.load_production", side_effect=lambda p: copy.deepcopy(self.prod)),
-            mock.patch("features.production.production_store.save_production",
+            mock.patch("features.production.api.load_production", side_effect=lambda p: copy.deepcopy(self.prod)),
+            mock.patch("features.production.api.save_production",
                        side_effect=lambda p, d: self.saved.append(d) or True),
             mock.patch("features.roles.project_roles.role_of", return_value="lead"),
             mock.patch("utils.user_utils.list_users", return_value=["LEA", "TOM", "MAX"]),
@@ -121,7 +121,7 @@ class HandleTests(unittest.TestCase):
         with mock.patch("features.calendar.calendar_store.load", return_value=data), \
              mock.patch("features.calendar.calendar_store.save") as save, \
              mock.patch("features.accounts.aliases.load_aliases", return_value={}), \
-             mock.patch("features.activity.chat_manager.record_mentions") as ping:
+             mock.patch("features.activity.api.record_mentions") as ping:
             text, done = dm_actions.handle("PROJ", "111", dm_actions.make_id("post", "PROJ", "cal_1"), ["7"])
             self.assertTrue(done)
             item = data["items"][0]

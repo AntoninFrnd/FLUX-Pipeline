@@ -74,7 +74,7 @@ def _tasks(inputs, params) -> List[Any]:
 
 
 def _job(ctx, inputs, params, tasks):
-    from features.dispatcher.jobs import DispatchJob
+    from features.dispatcher.api import DispatchJob
 
     project, _path, user = _ctx_project(ctx)
     title = str(inputs.get("title") or params.get("title") or ctx.flow or "job").strip()
@@ -88,17 +88,12 @@ def _job(ctx, inputs, params, tasks):
 def _check_programs(ctx, tasks) -> str:
     """The backend name; every program must be declared (dry run checks it too)."""
     from features.dispatcher import api
-    from features.dispatcher import config as dconfig
-    from features.dispatcher.jobs import DispatchError
 
     _project, path, _user = _ctx_project(ctx)
     try:
-        cfg = api.effective_config(path)
-        for t in tasks:
-            dconfig.program(cfg, t.program, cfg["backend"])
-    except (DispatchError, dconfig.ConfigError) as exc:
+        return api.check_programs([t.program for t in tasks], path)
+    except api.DispatchError as exc:
         raise _error(exc) from None
-    return cfg["backend"]
 
 
 def _simulate_submit(ctx, inputs, params):
@@ -148,7 +143,7 @@ def _simulate_submit(ctx, inputs, params):
                   "not from the flow.")
 def submit(ctx, inputs, params):
     from features.dispatcher import api
-    from features.dispatcher.jobs import DispatchError
+    from features.dispatcher.api import DispatchError
 
     tasks = _tasks(inputs, params)
     batch = ctx.dispatch_batch()
@@ -174,7 +169,7 @@ def submit(ctx, inputs, params):
 
 def _status(ctx, job_id: str) -> Dict[str, Any]:
     from features.dispatcher import api
-    from features.dispatcher.jobs import DispatchError
+    from features.dispatcher.api import DispatchError
 
     job_id = str(job_id or "").strip()
     if not job_id:
@@ -201,7 +196,7 @@ _COUNTS = [port("done", "int", "Taches finies", "Tasks done", 3), port("total", 
            doc_fr="Lit l'etat d'un job du dispatcher et ses compteurs, sans attendre.",
            doc_en="Reads the state of a dispatcher job and its counters, without waiting.")
 def status(ctx, inputs, params):
-    from features.dispatcher.jobs import FINAL_STATES
+    from features.dispatcher.api import FINAL_STATES
 
     st = _status(ctx, inputs.get("job_id"))
     return {"state": st["state"], "done": st.get("done", 0), "total": st.get("total", 0),
@@ -257,7 +252,7 @@ def _simulate_cancel(ctx, inputs, params):
            doc_en="Cancels a dispatcher job (running tasks are stopped). On the farm, only a job you sent from FLUX.")
 def cancel(ctx, inputs, params):
     from features.dispatcher import api
-    from features.dispatcher.jobs import DispatchError
+    from features.dispatcher.api import DispatchError
 
     job_id = str(inputs.get("job_id") or "").strip()
     if job_id.startswith(DRY_PREFIX):
@@ -277,15 +272,14 @@ RENDERERS = ("karma", "renderman")
 
 
 def _render_plan(ctx, inputs, params, dry: bool):
-    from features.dispatcher import render_shot
-    from features.dispatcher.jobs import DispatchError
+    from features.dispatcher.api import DispatchError, plan_render_shot
 
     project, path, user = _ctx_project(ctx)
     if path is None:
         raise NodeError("RenderShot : pas de projet, lance le flow dans un projet")
     values = {**params, **{k: v for k, v in inputs.items() if v is not None}}
     try:
-        return render_shot.plan(project=project, project_path=path, user=user, seq=str(values.get("seq") or ""),
+        return plan_render_shot(project=project, project_path=path, user=user, seq=str(values.get("seq") or ""),
                                 shot=str(values.get("shot") or ""), usd=str(values.get("usd") or ""),
                                 renderer=str(values.get("renderer") or "karma"), frame_start=values.get("frame_start"),
                                 frame_end=values.get("frame_end"), chunk_size=values.get("chunk_size"),
@@ -344,7 +338,7 @@ def _simulate_render(ctx, inputs, params):
                   "per chunk of frames, images in render/vNNN. Sent to the dispatcher of the pipe (local or farm).")
 def render_shot(ctx, inputs, params):
     from features.dispatcher import api
-    from features.dispatcher.jobs import DispatchError
+    from features.dispatcher.api import DispatchError
 
     job, info = _render_plan(ctx, inputs, params, dry=False)
     for w in info["warnings"]:

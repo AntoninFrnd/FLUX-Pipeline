@@ -693,7 +693,7 @@ class Run:
                                           "text_fr": f"enverrait un job de {len(tasks)} tache(s) au dispatcher"})
             return f"dry:{end}"
         from features.dispatcher import api
-        from features.dispatcher.jobs import DispatchError, DispatchJob
+        from features.dispatcher.api import DispatchError, DispatchJob
 
         c = self.context
         job = DispatchJob(title=str(batch.get("title") or self.flow_name), user=str(c.get("user") or ""),

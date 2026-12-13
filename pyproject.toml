@@ -7,6 +7,10 @@
 paths = [
     "backend/brick_table.py",
     "backend/dcc/api.py",
+    "backend/features/activity/api.py",
+    "backend/features/dispatcher/api.py",
+    "backend/features/launcher/api.py",
+    "backend/features/production/api.py",
     "backend/tests/style",
     "bricks/flux_contracts",
     "templates/brick",

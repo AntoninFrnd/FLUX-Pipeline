@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.logger import get_logger
 from flux_naming.naming import parse_filename
 from features.production import production_store as store
@@ -88,7 +90,7 @@ def _insert_entity_numerically(production: dict, key: str, num: int | None, make
     return obj
 
 
-def parse_publish_event(event: dict) -> dict | None:
+def parse_publish_event(event: dict[str, Any]) -> dict[str, Any] | None:
     """Tokens of an activity publish entry (flux_naming.parse_filename), or None."""
     filename = event.get("file") or ""
     return parse_filename(filename) if filename else None

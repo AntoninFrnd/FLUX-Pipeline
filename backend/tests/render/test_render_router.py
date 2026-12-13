@@ -187,7 +187,7 @@ class RenderRouter(unittest.TestCase):
     # notification
     def test_notify_finished_once(self):
         running = {"jid": 5, "title": "t", "flux_user": "adam", "state": "active"}
-        with mock.patch("features.activity.activity_writer.log_event") as log_event:
+        with mock.patch("features.activity.api.log_event") as log_event:
             self.assertEqual(render._notify_finished([running], "adam"), [])
             # Finished jobs now stay in the list: the final state triggers the notification.
             second = render._notify_finished([{**running, "state": "done"}], "adam")
@@ -196,7 +196,7 @@ class RenderRouter(unittest.TestCase):
             log_event.assert_called_once()
 
     def test_notify_ignores_other_users_and_old_jobs(self):
-        with mock.patch("features.activity.activity_writer.log_event") as log_event:
+        with mock.patch("features.activity.api.log_event") as log_event:
             render._notify_finished([{"jid": 6, "flux_user": "tom", "state": "active"},
                                      {"jid": 7, "flux_user": "adam", "state": "error"}], "adam")
             self.assertEqual(render._notify_finished([], "adam"), [])

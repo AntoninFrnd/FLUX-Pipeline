@@ -174,7 +174,7 @@ def _entity(production: dict, ent_id: str) -> tuple[dict, str]:
 
 def _task(project: str, user: str, op: str, ent_id: str, key: str, value: str) -> str:
     from features.notify import hooks
-    from features.production import production_store
+    from features.production import api as production_store
     from features.roles import project_roles
     from utils.user_utils import list_users
     role = project_roles.role_of(project, user)
@@ -230,7 +230,7 @@ def _calendar(project: str, user: str, op: str, item_id: str, value: str) -> str
     # Same ping back to the author as routers/team_calendar.respond.
     if item.get("created_by") and not same_user(item["created_by"], user):
         try:
-            from features.activity.chat_manager import record_mentions
+            from features.activity.api import record_mentions
             record_mentions(user, f"cal_{datetime.now().strftime('%H%M%S%f')}",
                             f"@{item['created_by']} {words[op]} : {item['title']} ({span})", project=project,
                             notify_kind="calendar", notify_detail=CALENDAR_ACTION[op], notify_entity=span,

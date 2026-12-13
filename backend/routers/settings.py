@@ -317,7 +317,7 @@ class EnabledDccsUpdate(BaseModel):
 
 
 def _known_dcc_keys() -> set[str]:
-    from features.launcher.launcher_core import DCC_FRONTEND_KEYS
+    from features.launcher.api import DCC_FRONTEND_KEYS
     return set(DCC_FRONTEND_KEYS)
 
 

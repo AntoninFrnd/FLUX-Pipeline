@@ -180,7 +180,8 @@ def launch_dcc(dcc_name: str, scene: str | None = None) -> bool:
     return launch_exe(exe, scene, extra=extra, env=env, label=dcc_name)
 
 
-def launch_exe(exe: str, scene: str | None = None, *, extra: tuple = (), env: dict | None = None,
+def launch_exe(exe: str, scene: str | None = None, *, extra: tuple[str, ...] = (),
+               env: dict[str, str] | None = None,
                label: str | None = None) -> bool:
     """Start *exe* (optionally on *scene*) detached from the hub, environment cleaned.
 

@@ -174,7 +174,7 @@ def open_in_houdini(path: str, *, ports: Callable[[], list[int]] | None = None,
 def launch_work(path: str, *, launch: Callable[[str], bool] | None = None) -> dict:
     """A new Houdini on *path*."""
     if launch is None:
-        from features.launcher.launcher_core import launch_dcc
+        from features.launcher.api import launch_dcc
 
         launch = lambda scene: launch_dcc("houdini", scene)
     ok = bool(launch(path))

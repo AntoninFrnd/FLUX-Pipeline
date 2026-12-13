@@ -10,6 +10,7 @@ import hashlib
 import json
 import threading
 import uuid
+from typing import Any
 
 from core.logger import get_logger
 from core.repository_factory import get_repository
@@ -45,7 +46,7 @@ def version_of(data: dict) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
-def default_schema() -> dict:
+def default_schema() -> dict[str, Any]:
     return {
         "version": SCHEMA_VERSION,
         "sequences": [],
@@ -55,7 +56,7 @@ def default_schema() -> dict:
     }
 
 
-def load_production(project_name: str) -> dict:
+def load_production(project_name: str) -> dict[str, Any]:
     """Read production.json for *project_name*, or return the default schema.
 
     Missing keys are healed against the default schema so callers can rely on
@@ -67,7 +68,7 @@ def load_production(project_name: str) -> dict:
     return _heal(data)
 
 
-def save_production(project_name: str, data: dict) -> bool:
+def save_production(project_name: str, data: dict[str, Any]) -> bool:
     """Write production.json atomically. Returns True on success."""
     with _WRITE_LOCK:
         ok = get_repository().set(_COLLECTION, project_name, _heal(data))
@@ -161,7 +162,7 @@ def add_sequence(data: dict, name: str, origin: str = "user", label: str = "") -
     return seq
 
 
-def find_sequence(data: dict, name: str) -> dict | None:
+def find_sequence(data: dict[str, Any], name: str) -> dict[str, Any] | None:
     nm = _tok(name)
     for s in data["sequences"]:
         if s.get("name") == nm:
@@ -169,7 +170,7 @@ def find_sequence(data: dict, name: str) -> dict | None:
     return None
 
 
-def add_shot(data: dict, seq_id: str, name: str, origin: str = "user", label: str = "") -> dict:
+def add_shot(data: dict[str, Any], seq_id: str, name: str, origin: str = "user", label: str = "") -> dict[str, Any]:
     shot = {
         "id": new_id("shot"),
         "seq_id": seq_id,
@@ -187,7 +188,7 @@ def add_shot(data: dict, seq_id: str, name: str, origin: str = "user", label: st
     return shot
 
 
-def find_shot(data: dict, seq_id: str, name: str) -> dict | None:
+def find_shot(data: dict[str, Any], seq_id: str, name: str) -> dict[str, Any] | None:
     nm = _tok(name)
     for s in data["shots"]:
         if s.get("seq_id") == seq_id and s.get("name") == nm:
@@ -247,7 +248,7 @@ def add_known_task(row: dict, task: str) -> bool:
     return True
 
 
-def update_step_detail(entity: dict, key: str, patch: dict) -> dict:
+def update_step_detail(entity: dict[str, Any], key: str, patch: dict[str, Any]) -> dict[str, Any]:
     """Merge *patch* into entity.step_details[key]. *key* is a row name ("anim") or a
     row + task ("anim|blocking"). Returns the detail dict."""
     details = entity.setdefault("step_details", {})

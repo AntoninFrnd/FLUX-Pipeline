@@ -94,7 +94,7 @@ class Routes(unittest.TestCase):
         self.project.mkdir()
         mock.patch("core.paths.get_project_path", return_value=self.project).start()
         self.prod = _production(sh010=(1001, 1040), sh020=(1001, 1050))
-        mock.patch("features.production.production_store.load_production",
+        mock.patch("features.production.api.load_production",
                    side_effect=lambda project: self.prod).start()
         self.addCleanup(mock.patch.stopall)
         app = FastAPI()

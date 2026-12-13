@@ -14,8 +14,10 @@ Reasons, strongest first: ``followed_shot``, ``favorite``, ``assigned``.
 
 from __future__ import annotations
 
+from typing import Any
+
 from features.accounts.aliases import load_aliases, resolve_user
-from features.production.reconcile import parse_publish_event
+from features.production.api import parse_publish_event
 from flux_naming.naming import format_token
 
 SHOT_WILDCARD = "*"
@@ -45,7 +47,7 @@ def followed_shots(favorites: list[str], project: str) -> list[tuple[str, str]]:
     return out
 
 
-def assignments(production: dict, user: str, aliases: dict[str, str] | None = None) -> set[tuple[str, str]]:
+def assignments(production: dict[str, Any], user: str, aliases: dict[str, str] | None = None) -> set[tuple[str, str]]:
     """{(ENTITY, STEP)} of steps assigned to *user*: ENTITY = "seq/shot" or "type/name",
     STEP = the planning row name and each of its step tokens (what a publish file carries).
     step_details keys are "step" or "step|task". Stored assignee names go through the
@@ -83,14 +85,14 @@ def _event_target(event: dict) -> tuple[str, str, str, bool] | None:
     return publish_entity(parsed), parsed.get("step", ""), parsed.get("task", ""), bool(parsed.get("is_shot"))
 
 
-def publish_entity(parsed: dict) -> str:
+def publish_entity(parsed: dict[str, Any]) -> str:
     """"seq/shot" or "type/name" of parsed filename tokens (flux_naming.parse_filename)."""
     if parsed.get("is_shot"):
         return f"{parsed.get('seq', '')}/{parsed.get('shot', '')}"
     return f"{parsed.get('type', '')}/{parsed.get('name', '')}"
 
 
-def reason_for(event: dict, *, project: str, favorites: list[str],
+def reason_for(event: dict[str, Any], *, project: str, favorites: list[str],
                assigned: set[tuple[str, str]]) -> str | None:
     """Why *event* concerns the artist, or None. Events of another project never do."""
     if event.get("project") != project:

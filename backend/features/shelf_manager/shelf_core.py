@@ -109,7 +109,7 @@ def get_dcc_shelf_dir(dcc_name: str, version: str) -> Path | None:
 
 def _unreal_exes() -> dict[str, str]:
     """{"5.6": UnrealEditor.exe} of every Unreal found by the launcher (newest kept per version)."""
-    from features.launcher.launcher_core import list_dcc_candidates
+    from features.launcher.api import list_dcc_candidates
 
     out: dict[str, str] = {}
     for exe in list_dcc_candidates("unreal"):

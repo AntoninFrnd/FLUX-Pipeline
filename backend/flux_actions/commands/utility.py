@@ -344,7 +344,7 @@ class NotifyActivity(CommandBase):
                   "folder": {"type": "str", "label": "Dossier lie (optionnel)"}}
 
     async def run(self, parameters, action_query, logger):
-        from features.activity.activity_writer import log_event
+        from features.activity.api import log_event
 
         ctx = _ctx(action_query)
         folder = parameters.get("folder")

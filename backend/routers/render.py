@@ -604,7 +604,7 @@ def _notify_finished(jobs: list[dict], user: str) -> list[dict]:
         info = _running.pop(jid)
         finished.append({"jid": jid, **info})
         try:
-            from features.activity.activity_writer import log_event
+            from features.activity.api import log_event
 
             log_event(user, "render", info["project"], info["title"], dest_folder=info["output"] or None)
         except Exception as exc:  # noqa: BLE001 - a notification never fails the poll

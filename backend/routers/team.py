@@ -22,7 +22,7 @@ router = APIRouter()
 
 
 def _project_ok(project: str) -> None:
-    from features.activity.chat_manager import resolve_chat_path
+    from features.activity.api import resolve_chat_path
 
     try:
         resolve_chat_path(project)

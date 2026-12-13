@@ -59,7 +59,7 @@ class DailyRenderExample(unittest.TestCase):
                         "file": "demo_char_hero_geo_modeling_main_v002.usd", "dest_folder": str(self.pub)}]
         self.patches = [mock.patch("core.paths.get_flux_root", return_value=self.root),
                         mock.patch("features.calendar.publishes.publishes_between", return_value=self.events),
-                        mock.patch("features.activity.activity_writer.log_event", return_value=True)]
+                        mock.patch("features.activity.api.log_event", return_value=True)]
         for p in self.patches:
             p.start()
 
@@ -279,10 +279,10 @@ class FluxNodesTest(unittest.TestCase):
                 self.call("flux.project_info", {"project": "NOPE"})
 
     def prod(self):
-        return mock.patch("features.production.production_store.load_production", return_value=PRODUCTION)
+        return mock.patch("features.production.api.load_production", return_value=PRODUCTION)
 
     def test_asset_and_shot_info(self):
-        with self.prod(), mock.patch("features.production.archive.resolve_entity_rel",
+        with self.prod(), mock.patch("features.production.api.resolve_entity_rel",
                                      return_value="assets/char/hero") as rel:
             out = self.call("flux.asset_info", {"asset": "Hero"})
             self.assertTrue(out["found"])
@@ -313,9 +313,9 @@ class FluxNodesTest(unittest.TestCase):
 
     # -- ping / log_activity --------------------------------------------------------
     def test_ping_writes_a_chat_message(self):
-        with mock.patch("features.activity.chat_manager.get_user_list", return_value=["ADAM", "Tom"]), \
-                mock.patch("features.activity.chat_manager.send_message", return_value=True) as send, \
-                mock.patch("features.activity.activity_writer.log_event") as log_event:
+        with mock.patch("features.activity.api.get_user_list", return_value=["ADAM", "Tom"]), \
+                mock.patch("features.activity.api.send_message", return_value=True) as send, \
+                mock.patch("features.activity.api.log_event") as log_event:
             res = self.sim("flux.ping", {"user": "tom", "text": "daily pret"})
             self.assertIn("@Tom", res["lines"][0]["text_fr"])
             send.assert_not_called()
@@ -324,13 +324,13 @@ class FluxNodesTest(unittest.TestCase):
             log_event.assert_not_called()
             with self.assertRaises(NodeError):
                 self.call("flux.ping", {"user": "ghost", "text": "x"})
-        with mock.patch("features.activity.chat_manager.get_user_list", return_value=["ADAM"]), \
-                mock.patch("features.activity.chat_manager.send_message", return_value=False):
+        with mock.patch("features.activity.api.get_user_list", return_value=["ADAM"]), \
+                mock.patch("features.activity.api.send_message", return_value=False):
             with self.assertRaises(NodeError):
                 self.call("flux.ping", {"user": "ADAM", "text": "x"})
 
     def test_log_activity(self):
-        with mock.patch("features.activity.activity_writer.log_event", return_value=True) as log_event:
+        with mock.patch("features.activity.api.log_event", return_value=True) as log_event:
             self.sim("flux.log_activity", {"text": "Daily copie"})
             log_event.assert_not_called()
             self.call("flux.log_activity", {"text": "Daily copie", "folder": "review"}, {"action": "import"})

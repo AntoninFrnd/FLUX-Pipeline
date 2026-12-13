@@ -81,7 +81,7 @@ def notify(ctx, inputs, params):
     if where in ("toast", "both"):
         ctx.notify(text, level, path)
     if where in ("activity", "both"):
-        from features.activity.activity_writer import log_event
+        from features.activity.api import log_event
 
         project = ctx.context.get("project") or ""
         if not project:
@@ -533,13 +533,13 @@ def project_info(ctx, inputs, params):
 
 
 def _production(name: str) -> Dict[str, Any]:
-    from features.production.production_store import load_production
+    from features.production.api import load_production
 
     return load_production(name)
 
 
 def _entity_folder(path: Path, kind: str, **keys: str) -> Optional[str]:
-    from features.production.archive import resolve_entity_rel
+    from features.production.api import resolve_entity_rel
 
     rel = resolve_entity_rel(path, kind, **keys)
     return str(path / rel) if rel else None
@@ -641,7 +641,7 @@ def list_shots(ctx, inputs, params):
 # -- flux.ping / log_activity -------------------------------------------------------
 
 def _ping_args(ctx, inputs) -> Tuple[str, str, str]:
-    from features.activity.chat_manager import get_user_list
+    from features.activity.api import get_user_list
 
     user = _required_text(inputs.get("user"), "user").lstrip("@")
     text = _required_text(inputs.get("text"), "text")
@@ -669,7 +669,7 @@ def _simulate_ping(ctx, inputs, params):
            doc_fr="Ecrit un message dans le chat du projet avec @artiste : il recoit une mention non lue.",
            doc_en="Writes a message in the project chat with @artist: they get an unread mention.")
 def ping(ctx, inputs, params):
-    from features.activity.chat_manager import send_message
+    from features.activity.api import send_message
 
     user, text, project = _ping_args(ctx, inputs)
     if not send_message((ctx.context or {}).get("user") or "unknown", f"@{user} {text}", project):
@@ -709,7 +709,7 @@ def _simulate_log_activity(ctx, inputs, params):
            doc_fr="Poste un evenement dans le fil Activite du projet (vu par l'equipe).",
            doc_en="Posts an event in the project Activity feed (seen by the team).")
 def log_activity(ctx, inputs, params):
-    from features.activity.activity_writer import log_event
+    from features.activity.api import log_event
 
     text, action, folder, project = _log_args(ctx, inputs, params)
     if not log_event((ctx.context or {}).get("user") or "unknown", action, project, filename=text,
@@ -1198,7 +1198,7 @@ def _simulate_team_reply(ctx, inputs, params):
            doc_en="Answers the Team chat command (TeamCommand): a message signed FLUX in the thread of the message, "
                   "same channel. Started another way (editor Run), it posts nothing and says so in the log.")
 def team_reply(ctx, inputs, params):
-    from features.activity.chat_manager import post_message
+    from features.activity.api import post_message
     from flux_flows.team_commands import REPLY_NAME
 
     text, cmd = _reply_args(ctx, inputs)

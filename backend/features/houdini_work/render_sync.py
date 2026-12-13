@@ -20,7 +20,7 @@ Pure functions, no IO: the router loads / saves production.json.
 
 from __future__ import annotations
 
-from features.production import production_store as store
+from features.production import api as production_api
 
 
 def _range(value) -> tuple[int, int] | None:
@@ -33,7 +33,7 @@ def _range(value) -> tuple[int, int] | None:
 
 def production_ranges(production: dict, seq: str) -> dict[str, tuple[int, int] | None]:
     """{SHOT: (start, end) | None} of the sequence's shots, Timeline order."""
-    seq_entry = store.find_sequence(production, seq)
+    seq_entry = production_api.find_sequence(production, seq)
     if seq_entry is None:
         return {}
     shots = sorted((s for s in production.get("shots", []) if s.get("seq_id") == seq_entry.get("id")),
@@ -87,12 +87,12 @@ def plan(blocks: list[dict], base_blocks: list[dict] | None, production: dict, s
 def apply(production: dict, seq: str, push: list[dict], create: list[dict]) -> dict:
     """Write *push* ranges and *create* shots into *production* (in place). Returns
     {"updated": [...], "created": [...], "locked": [...]}: a locked shot is never changed."""
-    seq_entry = store.find_sequence(production, seq)
+    seq_entry = production_api.find_sequence(production, seq)
     if seq_entry is None:
         raise ValueError(f"Sequence inconnue dans Production : {seq}")
     done = {"updated": [], "created": [], "locked": []}
     for item in push:
-        shot = store.find_shot(production, seq_entry["id"], item["shot"])
+        shot = production_api.find_shot(production, seq_entry["id"], item["shot"])
         rng = _range(item.get("range"))
         if shot is None or rng is None:
             continue
@@ -104,12 +104,12 @@ def apply(production: dict, seq: str, push: list[dict], create: list[dict]) -> d
     for item in create:
         rng = _range(item.get("range"))
         name = str(item.get("shot") or "").lower()
-        if not name or rng is None or store.find_shot(production, seq_entry["id"], name) is not None:
+        if not name or rng is None or production_api.find_shot(production, seq_entry["id"], name) is not None:
             continue
         if seq_entry.get("locked"):
             done["locked"].append(name)
             continue
-        shot = store.add_shot(production, seq_entry["id"], name, origin="houdini")
+        shot = production_api.add_shot(production, seq_entry["id"], name, origin="houdini")
         shot["frame_start"], shot["frame_end"] = rng
         done["created"].append(name)
     return done

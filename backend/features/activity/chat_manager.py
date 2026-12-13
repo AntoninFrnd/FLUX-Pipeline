@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from core import events
 from core.constants import ARCHIVE_STEM_MENTIONS
@@ -56,8 +58,9 @@ def resolve_chat_path(project: str | None) -> Path:
 
 def send_message(
     user: str, message: str, project: str | None = None, path: Path | None = None, *,
-    channel: str | None = None, reply_to: str | None = None, attachments: list[dict] | None = None,
-    notify_all: bool = False, audience=None, quiet=None,
+    channel: str | None = None, reply_to: str | None = None, attachments: list[dict[str, Any]] | None = None,
+    notify_all: bool = False, audience: Callable[[str], bool] | None = None,
+    quiet: Callable[[str], bool] | None = None,
 ) -> bool:
     """Append a chat message to the team chat of *project*. Returns True on success
     (post_message gives the id of the message)."""
@@ -67,9 +70,10 @@ def send_message(
 
 def post_message(
     user: str, message: str, project: str | None = None, path: Path | None = None, *,
-    channel: str | None = None, reply_to: str | None = None, attachments: list[dict] | None = None,
-    notify_all: bool = False, audience=None, via: str | None = None, discord: str | None = None,
-    at: datetime | None = None, quiet=None,
+    channel: str | None = None, reply_to: str | None = None, attachments: list[dict[str, Any]] | None = None,
+    notify_all: bool = False, audience: Callable[[str], bool] | None = None,
+    via: str | None = None, discord: str | None = None,
+    at: datetime | None = None, quiet: Callable[[str], bool] | None = None,
 ) -> str | None:
     """Append a chat message to the team chat of *project*. Returns its id, None on failure.
 
@@ -132,7 +136,9 @@ def post_message(
     return msg_id
 
 
-def _notify_everyone(user: str, text: str, project: str | None, audience=None, quiet=None) -> None:
+def _notify_everyone(user: str, text: str, project: str | None,
+                     audience: Callable[[str], bool] | None = None,
+                     quiet: Callable[[str], bool] | None = None) -> None:
     """Phone notification to every artist but the author (a call posted in the chat).
     *quiet(user)* True: that artist muted the channel (Team, P5), no phone for them."""
     table = load_aliases()
@@ -255,7 +261,7 @@ def record_mentions(
     from_user: str, msg_id: str, text: str, date: str | None = None, time: str | None = None,
     project: str | None = None,
     *, notify_kind: str = "mention", notify_detail: str = "", notify_entity: str = "",
-    notify_text: str | None = None, audience=None,
+    notify_text: str | None = None, audience: Callable[[str], bool] | None = None,
 ) -> None:
     """Persist an unread mention entry for each valid @name in *text*.
 
@@ -322,7 +328,7 @@ def _shown_mention(m: dict, read_ids, table: dict[str, str]) -> dict:
             "from_user": resolve_user(m.get("from_user"), table)}
 
 
-def get_mentions(user: str, unread_only: bool = False, path: Path | None = None) -> list[dict]:
+def get_mentions(user: str, unread_only: bool = False, path: Path | None = None) -> list[dict[str, Any]]:
     """Return mention entries addressed to *user*, newest first.
 
     Matching is case-insensitive so a name-case mismatch between the stored

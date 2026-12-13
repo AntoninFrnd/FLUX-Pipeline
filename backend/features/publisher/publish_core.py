@@ -6,7 +6,7 @@ from pathlib import Path
 
 from core.logger import get_logger
 from core.paths import ensure_dir
-from features.activity.activity_writer import log_publish
+from features.activity.api import log_publish
 from flux_naming.naming import format_version, get_base_name, parse_filename
 from core.publish_store.last_pointer import full_ext
 from core.publish_store.modif_log import append_log

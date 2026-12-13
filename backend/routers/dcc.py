@@ -23,7 +23,7 @@ from dcc.mari    import autostart as _mari_autostart
 from dcc.substance_designer import autostart as _designer_autostart
 from dcc.marvelous import autostart as _marvelous_autostart
 from dcc.unreal  import autostart as _unreal_autostart
-from features.launcher.launcher_core import find_dcc_exe, get_installed_dccs, launch_dcc
+from features.launcher.api import find_dcc_exe, get_installed_dccs, launch_dcc
 from dcc.maya.maya_export_client import ANIM_EXTS as MAYA_ANIM_EXTS
 
 # Maps dcc_key (lowercase) → autostart module. Extend here when adding new DCCs.
@@ -365,7 +365,7 @@ async def get_installed() -> dict:
 @router.post("/launch")
 async def launch(req: LaunchRequest) -> dict:
     """Launch a DCC application (optionally saving a custom exe path first)."""
-    from features.launcher.launcher_core import set_custom_exe_path
+    from features.launcher.api import set_custom_exe_path
     loop = asyncio.get_running_loop()
     if req.exe_path:
         await loop.run_in_executor(None, lambda: set_custom_exe_path(req.dcc, req.exe_path))
@@ -524,7 +524,7 @@ async def install_all_bridges_endpoint() -> dict:
     """Install the FLUX bridge of every DCC detected on this machine (Settings > User,
     "Installer tous les bridges"). Per-DCC result: ok / skip (not detected) / error."""
     from dcc.photoshop.client import ensure_library
-    from features.launcher.bridges import install_all_bridges
+    from features.launcher.api import install_all_bridges
 
     def _do() -> list[dict]:
         # Flows P6c: the extension bridges (CONFIG/extensions/bridges/) install with the others.

@@ -132,6 +132,16 @@ def archive_label(user: str | None = None, when: datetime | None = None) -> str:
     return f"{(when or datetime.now()).strftime('%Y-%m-%d')}_{name}"
 
 
+def archive_destination(project_path: Path, rel: str, user: str | None = None) -> Path | None:
+    """Where archive_folder would move <project>/<rel> today, or None when it would refuse.
+
+    It refuses the project root and anything inside ARCHIVE. A dry run uses this and moves nothing.
+    """
+    if _safe_entity_dir(project_path, rel) is None:
+        return None
+    return project_path / ARCHIVE_ROOT / archive_label(user) / rel
+
+
 def archive_folder(project_path: Path, rel: str, user: str | None = None) -> str:
     """Move <project>/<rel> into <project>/ARCHIVE/<YYYY-MM-DD>_<USER>/<rel>. Return the
     archived project-relative path.

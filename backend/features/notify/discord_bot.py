@@ -152,7 +152,7 @@ def cmd_mentions(project: str, discord_id: str, limit: int = 10) -> str:
     user = store.user_for_discord(discord_id)
     if not user:
         return NOT_LINKED
-    from features.activity.chat_manager import get_mentions
+    from features.activity.api import get_mentions
     mine = [m for m in get_mentions(user, unread_only=True) if (m.get("project") or "") in ("", project)]
     if not mine:
         return f"Aucune mention non lue dans {project}."

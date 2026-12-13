@@ -113,7 +113,7 @@ def _is_workspace_project(project: Path) -> bool:
 def load_project_production(project: Path) -> tuple[dict, bool]:
     """(production, saved through the repository). A project outside the workspace (tests,
     another root) is read from its own production.json and never written back."""
-    from features.production.production_store import default_schema, load_production
+    from features.production.api import default_schema, load_production
 
     if _is_workspace_project(project):
         return load_production(project.name), True
@@ -648,7 +648,7 @@ def write_stage(project_path: str | Path, seq: str, shot: str, *, production: di
         if add_to_casting(production, seq, shot, name, count):
             saved_cast.append(name)
     if saved_cast and own_production and can_save and save_casting:
-        from features.production.production_store import save_production
+        from features.production.api import save_production
 
         save_production(project.name, production)
 

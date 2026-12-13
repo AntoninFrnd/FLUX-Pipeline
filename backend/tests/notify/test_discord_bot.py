@@ -106,7 +106,7 @@ class CommandTests(_SharedFolder):
         store.link_discord("P", "LEA", "ABCD2345", NOW)
         rows = [{"project": "P", "from_user": "TOM", "text": "@lea check\nça", "date": "2026-10-30", "time": "10:00"},
                 {"project": "OTHER", "from_user": "TOM", "text": "pas ici", "date": "2026-10-30", "time": "09:00"}]
-        with mock.patch("features.activity.chat_manager.get_mentions", return_value=rows) as get:
+        with mock.patch("features.activity.api.get_mentions", return_value=rows) as get:
             text = discord_bot.cmd_mentions("P", "111")
         get.assert_called_once_with("LEA", unread_only=True)
         self.assertIn("**TOM** : @lea check ça", text)
