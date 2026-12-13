@@ -72,7 +72,7 @@ class Entity:
     ref: EntityRef
     id: str = ""
     type: str | None = None
-    attributes: Mapping[str, object] = field(default_factory=dict, hash=False)
+    attributes: Mapping[str, object] = field(default_factory=dict[str, object], hash=False)
 
     def __post_init__(self) -> None:
         if self.type is not None:
@@ -94,7 +94,7 @@ class Task:
     order: int = 0
     status: str | None = None
     assignees: tuple[str, ...] = ()
-    attributes: Mapping[str, object] = field(default_factory=dict, hash=False)
+    attributes: Mapping[str, object] = field(default_factory=dict[str, object], hash=False)
 
     def __post_init__(self) -> None:
         if not self.name:
@@ -112,39 +112,33 @@ class Task:
         object.__setattr__(self, "attributes", _frozen(self.attributes))
 
 
-def _norm_name(name: str) -> str:
+def normalize_name(name: str) -> str:
+    """*name* with case and spacing ignored, so two spellings of one person compare equal."""
     return " ".join(name.split()).casefold()
 
 
 def assignee_matches(task: Task, assignee: str) -> bool:
     """``assignee`` is one of ``task.assignees``, case and spacing ignored
     ("Alice  Doe" == "alice doe"). An empty ``assignee`` matches nothing."""
-    who = _norm_name(assignee)
-    return bool(who) and any(_norm_name(a) == who for a in task.assignees)
+    who = normalize_name(assignee)
+    return bool(who) and any(normalize_name(a) == who for a in task.assignees)
 
 
 @runtime_checkable
 class Entities(Protocol):
     """Read side of the entity tree. Writes come in a later milestone."""
 
-    def list_projects(self) -> list[Project]:
-        ...
+    def list_projects(self) -> list[Project]: ...
 
-    def list_entities(
-        self, project: str, kind: str | None = None, parent: EntityRef | None = None
-    ) -> list[Entity]:
+    def list_entities(self, project: str, kind: str | None = None, parent: EntityRef | None = None) -> list[Entity]:
         """Entities of ``project``, filtered by kind key and/or direct parent."""
         ...
 
-    def get_entity(self, ref: EntityRef) -> Entity | None:
-        ...
+    def get_entity(self, ref: EntityRef) -> Entity | None: ...
 
-    def list_tasks(self, ref: EntityRef) -> list[Task]:
-        ...
+    def list_tasks(self, ref: EntityRef) -> list[Task]: ...
 
-    def list_project_tasks(
-        self, project: str, assignee: str | None = None, kind: str | None = None
-    ) -> list[Task]:
+    def list_project_tasks(self, project: str, assignee: str | None = None, kind: str | None = None) -> list[Task]:
         """Every task of ``project`` in one read: the union of ``list_tasks`` over the
         project's entities, narrowed to the entity kind key ``kind`` and to the tasks whose
         assignees match ``assignee`` (``assignee_matches``). Unknown project = ``[]``."""

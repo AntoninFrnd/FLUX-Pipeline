@@ -61,7 +61,7 @@ LAST = Version(None)
 class Traits:
     """What is asked for on an entity: ``step``, ``task``, ``variant``, ``format``... (str -> str)."""
 
-    values: Mapping[str, str] = field(default_factory=dict)
+    values: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def __post_init__(self) -> None:
         for name, value in self.values.items():
@@ -99,9 +99,7 @@ class Location:
 
 @runtime_checkable
 class Locations(Protocol):
-    def resolve(
-        self, ref: EntityRef, traits: Traits, version: Version = LAST
-    ) -> Location | None:
+    def resolve(self, ref: EntityRef, traits: Traits, version: Version = LAST) -> Location | None:
         """Path of ``version`` (default ``last``); None when nothing is published."""
         ...
 

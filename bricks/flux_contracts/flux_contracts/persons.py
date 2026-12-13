@@ -7,11 +7,11 @@ the FLUX user into a key with ``resolve_person`` before filtering tasks.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
-from .entities import _norm_name
+from .entities import normalize_name
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,18 +45,18 @@ def resolve_person(persons: Iterable[Person], who: str) -> Person | None:
     """The person *who* names, case and spacing ignored, tried in this order: key, full
     email, email login (part before "@"), full name. A level matching two persons is
     ambiguous and resolves to None rather than guessing; so does an empty *who*."""
-    target = _norm_name(who)
+    target = normalize_name(who)
     if not target:
         return None
     people = list(persons)
-    levels = (
+    levels: tuple[Callable[[Person], str], ...] = (
         lambda p: p.key,
         lambda p: p.email,
         lambda p: _email_login(p.email),
         lambda p: p.full_name,
     )
     for field_of in levels:
-        found = [p for p in people if field_of(p) and _norm_name(field_of(p)) == target]
+        found = [p for p in people if field_of(p) and normalize_name(field_of(p)) == target]
         if len(found) == 1:
             return found[0]
         if len(found) > 1:

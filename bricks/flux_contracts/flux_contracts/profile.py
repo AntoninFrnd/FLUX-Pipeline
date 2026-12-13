@@ -29,7 +29,7 @@ class ProfileEntry:
 class Profile:
     """Read-only set of entries, indexed by key."""
 
-    entries: Mapping[str, ProfileEntry] = field(default_factory=dict)
+    entries: Mapping[str, ProfileEntry] = field(default_factory=dict[str, ProfileEntry])
 
     def __post_init__(self) -> None:
         for key, entry in self.entries.items():

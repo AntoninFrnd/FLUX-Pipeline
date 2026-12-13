@@ -73,8 +73,12 @@ class _MemoryProvider:
         return [t for t in self.tasks if t.entity == ref]
 
     def list_project_tasks(self, project, assignee=None, kind=None):
-        return [t for e in self.list_entities(project, kind) for t in self.list_tasks(e.ref)
-                if assignee is None or assignee_matches(t, assignee)]
+        return [
+            t
+            for e in self.list_entities(project, kind)
+            for t in self.list_tasks(e.ref)
+            if assignee is None or assignee_matches(t, assignee)
+        ]
 
     def resolve(self, ref, traits, version=LAST):
         number = 2 if version.is_last else version.number
@@ -286,7 +290,9 @@ class ProtocolConformanceTest(unittest.TestCase):
 class PurityTest(unittest.TestCase):
     """Contracts stay stdlib only, with no file or network module imported."""
 
-    FORBIDDEN = {"os", "io", "pathlib", "shutil", "socket", "subprocess", "urllib", "http", "sqlite3", "json"}
+    FORBIDDEN = frozenset(
+        {"os", "io", "pathlib", "shutil", "socket", "subprocess", "urllib", "http", "sqlite3", "json"}
+    )
 
     def test_imports_are_stdlib_and_io_free(self):
         package = _BRICK / "flux_contracts"

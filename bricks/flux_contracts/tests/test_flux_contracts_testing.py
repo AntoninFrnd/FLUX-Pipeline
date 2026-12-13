@@ -40,6 +40,7 @@ ASSET = EntityRef(P, "entity:asset", "HERO")
 SEQ = EntityRef(P, "entity:sequence", "SQ010")
 SHOT = EntityRef(P, "entity:shot", "SH010", SEQ)
 GEO = Traits({"step": "step:geo"})
+PUBLISHED = {(ASSET, GEO): (1, 2)}
 
 
 class MemoryEntities:
@@ -51,9 +52,13 @@ class MemoryEntities:
         return [Project(P)]
 
     def list_entities(self, project, kind=None, parent=None):
-        return [e for e in self._entities if e.ref.project == project
-                and (kind is None or e.ref.kind == kind)
-                and (parent is None or e.ref.parent == parent)]
+        return [
+            e
+            for e in self._entities
+            if e.ref.project == project
+            and (kind is None or e.ref.kind == kind)
+            and (parent is None or e.ref.parent == parent)
+        ]
 
     def get_entity(self, ref):
         return next((e for e in self._entities if e.ref == ref), None)
@@ -62,39 +67,41 @@ class MemoryEntities:
         return list(self._tasks.get(ref, []))
 
     def list_project_tasks(self, project, assignee=None, kind=None):
-        return [t for e in self.list_entities(project, kind) for t in self.list_tasks(e.ref)
-                if assignee is None or assignee_matches(t, assignee)]
+        return [
+            t
+            for e in self.list_entities(project, kind)
+            for t in self.list_tasks(e.ref)
+            if assignee is None or assignee_matches(t, assignee)
+        ]
 
 
 class MemoryLocations:
-    _published = {(ASSET, GEO): (1, 2)}
-
     def resolve(self, ref, traits, version=LAST):
-        numbers = self._published.get((ref, traits))
+        numbers = PUBLISHED.get((ref, traits))
         if not numbers:
             return None
         number = numbers[-1] if version.is_last else version.number
         if number not in numbers:
             return None
-        return Location(ref, traits, f"/demo/{ref.name}_v{number:03d}.usd",
-                        LAST if version.is_last else version)
+        return Location(ref, traits, f"/demo/{ref.name}_v{number:03d}.usd", LAST if version.is_last else version)
 
     def list_versions(self, ref, traits):
-        return [Version(n) for n in self._published.get((ref, traits), ())]
+        return [Version(n) for n in PUBLISHED.get((ref, traits), ())]
 
 
 class MemoryProfile:
     def get_profile(self, project=None):
-        entries = [ProfileEntry(k, k.split(":")[1].title())
-                   for k in ("entity:asset", "entity:sequence", "entity:shot")]
+        entries = [ProfileEntry(k, k.split(":")[1].title()) for k in ("entity:asset", "entity:sequence", "entity:shot")]
         if project:
             entries.append(ProfileEntry("type:char", "Chara"))
         return Profile.from_entries(entries)
 
 
 class MemoryPersons:
-    _people = [Person("Ada Rigger", "Ada Rigger", "ada@example.com", ("Rigging",)),
-               Person("bob", "Bob Animator", "bob@example.com")]
+    _people = (
+        Person("Ada Rigger", "Ada Rigger", "ada@example.com", ("Rigging",)),
+        Person("bob", "Bob Animator", "bob@example.com"),
+    )
 
     def list_persons(self, project):
         return list(self._people) if project == P else []

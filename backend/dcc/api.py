@@ -11,12 +11,20 @@
 from __future__ import annotations
 
 import importlib
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    # Types only: the driver itself is still loaded at call time.
+    from dcc.houdini.client import HoudiniClient
+
+# An HDA builder takes the .hda path and returns its report ({"ok": bool, "error": str, ...}).
+HdaBuilder = Callable[[str], dict[str, object]]
 
 # ── autostart / bridge install, per DCC key (config dcc_paths keys) ───────────
+
 
 def autostart(dcc_key: str) -> ModuleType:
     """dcc.<dcc_key>.autostart: install / uninstall / is_installed / get_startup_file of a DCC."""
@@ -45,23 +53,24 @@ def marvelous_pylib_dir() -> Path:
     return autostart("marvelous").pylib_dir()
 
 
-def unreal_engine_association(exe: str) -> Any:
+def unreal_engine_association(exe: str) -> str:
     return autostart("unreal").engine_association(exe)
 
 
 # ── Houdini ───────────────────────────────────────────────────────────────────
 
-def houdini_client() -> Any:
+
+def houdini_client() -> HoudiniClient:
     """The shared client of the live Houdini session (run / is_connected)."""
     return importlib.import_module("dcc.houdini.client").houdini_client
 
 
-def houdini_session(port: int) -> Any:
+def houdini_session(port: int) -> HoudiniClient:
     """A client bound to one Houdini port."""
     return importlib.import_module("dcc.houdini.client").HoudiniClient(port=port)
 
 
-def houdini_hda_builder(module: str, func: str) -> Any:
+def houdini_hda_builder(module: str, func: str) -> HdaBuilder:
     """dcc.houdini.hda.<module>.<func>, e.g. ("flux_render_hda", "build_hda")."""
     return getattr(importlib.import_module(f"dcc.houdini.hda.{module}"), func)
 
@@ -78,19 +87,21 @@ def houdini_hda_module_functions(module: str) -> str:
 
 # ── Substance Painter presets ─────────────────────────────────────────────────
 
-def painter_bundled_presets() -> Any:
+
+def painter_bundled_presets() -> list[str]:
     return importlib.import_module("dcc.substance_painter.presets").bundled_presets()
 
 
-def painter_installed_presets() -> Any:
+def painter_installed_presets() -> list[Path]:
     return importlib.import_module("dcc.substance_painter.presets").find_installed_presets()
 
 
-def painter_remove_presets() -> Any:
+def painter_remove_presets() -> list[str]:
     return importlib.import_module("dcc.substance_painter.presets").remove_presets()
 
 
 # ── user folders ──────────────────────────────────────────────────────────────
+
 
 def documents_dir() -> Path:
     """The user's real Documents folder (OneDrive / school redirects handled)."""

@@ -13,6 +13,9 @@ The mixins are not TestCases themselves, so a test loader never runs them unboun
 
 from __future__ import annotations
 
+import unittest
+from typing import TYPE_CHECKING
+
 from .entities import Entities, Entity, EntityRef, Project, Task, assignee_matches
 from .keys import split_key
 from .locations import LAST, Location, Locations, Traits, Version
@@ -21,8 +24,15 @@ from .profile import Profile, ProfileProvider
 
 REQUIRED_ENTITY_KINDS = ("entity:asset", "entity:sequence", "entity:shot")
 
+# The type checker sees the mixins as TestCases (so self.assert* is known); at runtime they stay plain classes,
+# which keeps a test loader from collecting them unbound.
+if TYPE_CHECKING:
+    _MixinBase = unittest.TestCase
+else:
+    _MixinBase = object
 
-class EntitiesContractTests:
+
+class EntitiesContractTests(_MixinBase):
     """Needs: ``entities``; ``project`` (str); ``asset_ref`` (an asset with >= 1 task);
     ``shot_ref`` (a shot whose ``parent`` is its sequence); ``missing_ref`` (absent)."""
 
@@ -59,9 +69,13 @@ class EntitiesContractTests:
         self.assertTrue(all(e.ref.parent == self.shot_ref.parent for e in children))
 
     def test_get_entity_round_trip(self) -> None:
-        for ref in (self.asset_ref, self.shot_ref, self.shot_ref.parent):
+        sequence_ref = self.shot_ref.parent
+        if sequence_ref is None:
+            self.fail("shot_ref needs its sequence as parent")
+        for ref in (self.asset_ref, self.shot_ref, sequence_ref):
             entity = self.entities.get_entity(ref)
-            self.assertIsNotNone(entity, ref)
+            if entity is None:
+                self.fail(f"entity not found: {ref}")
             self.assertEqual(entity.ref, ref)
 
     def test_get_missing_entity(self) -> None:
@@ -81,8 +95,9 @@ class EntitiesContractTests:
     # list_project_tasks = the union of list_tasks over the project's entities.
 
     def test_project_tasks_are_the_union(self) -> None:
-        expected = {_task_id(t) for e in self.entities.list_entities(self.project)
-                    for t in self.entities.list_tasks(e.ref)}
+        expected = {
+            _task_id(t) for e in self.entities.list_entities(self.project) for t in self.entities.list_tasks(e.ref)
+        }
         found = self.entities.list_project_tasks(self.project)
         self.assertTrue(all(isinstance(t, Task) for t in found))
         ids = [_task_id(t) for t in found]
@@ -95,8 +110,9 @@ class EntitiesContractTests:
         self.assertTrue(found)
         self.assertTrue(all(t.entity.kind == self.asset_ref.kind for t in found))
         everything = self.entities.list_project_tasks(self.project)
-        self.assertEqual({_task_id(t) for t in found},
-                         {_task_id(t) for t in everything if t.entity.kind == self.asset_ref.kind})
+        self.assertEqual(
+            {_task_id(t) for t in found}, {_task_id(t) for t in everything if t.entity.kind == self.asset_ref.kind}
+        )
 
     def test_project_tasks_by_assignee(self) -> None:
         everything = self.entities.list_project_tasks(self.project)
@@ -105,20 +121,20 @@ class EntitiesContractTests:
             for asked in (name, f"  {name.upper()} "):
                 found = self.entities.list_project_tasks(self.project, assignee=asked)
                 self.assertTrue(found, asked)
-                self.assertEqual({_task_id(t) for t in found},
-                                 {_task_id(t) for t in everything if assignee_matches(t, name)})
-        self.assertEqual(self.entities.list_project_tasks(self.project,
-                                                          assignee="nobody-at-all-x"), [])
+                self.assertEqual(
+                    {_task_id(t) for t in found}, {_task_id(t) for t in everything if assignee_matches(t, name)}
+                )
+        self.assertEqual(self.entities.list_project_tasks(self.project, assignee="nobody-at-all-x"), [])
 
     def test_project_tasks_unknown_project(self) -> None:
         self.assertEqual(self.entities.list_project_tasks("__no_such_project__"), [])
 
 
-def _task_id(task: Task) -> tuple:
+def _task_id(task: Task) -> tuple[EntityRef, str, str]:
     return (task.entity, task.name, task.id)
 
 
-class LocationsContractTests:
+class LocationsContractTests(_MixinBase):
     """Needs: ``locations``; ``published_ref`` + ``published_traits`` (>= 1 version
     published); ``unpublished_traits`` (nothing published for ``published_ref``)."""
 
@@ -138,7 +154,8 @@ class LocationsContractTests:
 
     def test_resolve_last(self) -> None:
         loc = self.locations.resolve(self.published_ref, self.published_traits)
-        self.assertIsInstance(loc, Location)
+        if not isinstance(loc, Location):
+            self.fail(f"last version not resolved: {loc!r}")
         self.assertEqual(loc.ref, self.published_ref)
         self.assertEqual(loc.traits, self.published_traits)
         versions = self.locations.list_versions(self.published_ref, self.published_traits)
@@ -147,22 +164,22 @@ class LocationsContractTests:
     def test_resolve_each_version(self) -> None:
         for version in self.locations.list_versions(self.published_ref, self.published_traits):
             loc = self.locations.resolve(self.published_ref, self.published_traits, version)
-            self.assertIsNotNone(loc, version)
+            if loc is None:
+                self.fail(f"version not resolved: {version}")
             self.assertEqual(loc.version, version)
 
     def test_unpublished(self) -> None:
         self.assertIsNone(self.locations.resolve(self.published_ref, self.unpublished_traits))
-        self.assertEqual(self.locations.list_versions(self.published_ref,
-                                                      self.unpublished_traits), [])
+        self.assertEqual(self.locations.list_versions(self.published_ref, self.unpublished_traits), [])
 
     def test_unknown_version(self) -> None:
         versions = self.locations.list_versions(self.published_ref, self.published_traits)
-        beyond = Version(max(v.number for v in versions) + 1)
-        self.assertIsNone(self.locations.resolve(self.published_ref, self.published_traits,
-                                                 beyond))
+        numbers = [v.number for v in versions if v.number is not None]
+        beyond = Version(max(numbers) + 1)
+        self.assertIsNone(self.locations.resolve(self.published_ref, self.published_traits, beyond))
 
 
-class PersonsContractTests:
+class PersonsContractTests(_MixinBase):
     """Needs: ``persons`` (a Persons provider); ``project`` (str, with >= 1 person)."""
 
     persons: Persons
@@ -187,7 +204,7 @@ class PersonsContractTests:
         self.assertEqual(self.persons.list_persons("__no_such_project__"), [])
 
 
-class ProfileProviderContractTests:
+class ProfileProviderContractTests(_MixinBase):
     """Needs: ``profile_provider``; ``project`` (str)."""
 
     profile_provider: ProfileProvider
