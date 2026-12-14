@@ -8,7 +8,7 @@
 # A digest of several events, a mention and a publish get no buttons.
 #
 # A click reaches the bot host only (interactions come through its Gateway, no intent needed):
-# the host writes the change with the existing functions (production_store, calendar_store),
+# the host writes the change with the existing functions (production_store, the calendar door),
 # as the FLUX account linked to the clicking Discord account by /link, then the same side
 # effects as the app (notify hooks, calendar ping back to the author).
 #

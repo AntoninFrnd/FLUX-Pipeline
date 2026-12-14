@@ -21,8 +21,8 @@ class CalendarRouter(unittest.TestCase):
         self.client = TestClient(app)
         patches = [
             mock.patch.object(team_calendar.project_utils, "project_exists", return_value=True),
-            mock.patch.object(team_calendar.store, "load", side_effect=lambda p: self.doc),
-            mock.patch.object(team_calendar.store, "save", side_effect=lambda p, d: None),
+            mock.patch.object(team_calendar.calendar, "load_calendar", side_effect=lambda p: self.doc),
+            mock.patch.object(team_calendar.calendar, "save_calendar", side_effect=lambda p, d: None),
             mock.patch.object(team_calendar, "_user", side_effect=lambda: self.user),
             mock.patch.object(team_calendar, "_ping",
                               side_effect=lambda p, f, t, txt, *notify: self.pings.append((f, t, txt, *notify))),

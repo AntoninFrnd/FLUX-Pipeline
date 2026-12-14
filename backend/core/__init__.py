@@ -10,7 +10,7 @@ from pathlib import Path
 
 _BRICKS = Path(__file__).resolve().parents[2] / "bricks"
 _BRICKS_WITH_SRC = ("flux_naming", "flux_runtime", "flux_dispatcher", "flux_activity", "flux_launcher", "flux_production",
-                    "flux_review")
+                    "flux_review", "flux_calendar")
 
 for _name in _BRICKS_WITH_SRC:
     _source = _BRICKS / _name / "src"

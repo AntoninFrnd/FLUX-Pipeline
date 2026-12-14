@@ -371,7 +371,7 @@ export interface ProductionPayload {
 }
 
 
-// Team calendar (backend features/calendar/calendar_store.py, 2026-09-30).
+// Team calendar (brick flux_calendar, core/commitments.py, 2026-09-30).
 export type CalendarStatus = 'proposed' | 'accepted' | 'in_progress' | 'done' | 'declined'
 export interface CalendarHistory { at: string; by: string; action: string; start?: string; end?: string }
 export interface CalendarItem {
@@ -389,7 +389,7 @@ export interface CalendarItem {
   history: CalendarHistory[]
 }
 
-// A publish shown on the calendar (features/calendar/publishes.py).
+// A publish shown on the calendar (brick flux_calendar, core/publishes.py).
 export interface CalendarPublish { id: string; date: string; time: string; user: string; file: string; dest_folder: string }
 
 // GET /pipe/{project}: which provider serves each contract (backend/routers/pipe.py).

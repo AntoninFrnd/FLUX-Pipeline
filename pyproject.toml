@@ -30,11 +30,13 @@ paths = [
     "backend/features/activity/api.py",
     "backend/node_packs.py",
     "backend/flux_cli.py",
+    "backend/features/calendar/api.py",
     "backend/features/review/api.py",
     "backend/flux_flows/cli.py",
     "backend/flux_flows/direct_run.py",
     "backend/flux_flows/nodes/render.py",
     "bricks/flux_activity",
+    "bricks/flux_calendar",
     "bricks/flux_contracts",
     "bricks/flux_dispatcher",
     "bricks/flux_launcher",
@@ -74,4 +76,4 @@ exclude = ["**/tests", "**/node_modules", "**/__pycache__"]
 # Contracts check provider data at runtime (a provider may be untyped code): such isinstance checks are wanted.
 reportUnnecessaryIsInstance = false
 pythonVersion = "3.11"
-extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "templates/brick/src"]
+extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "bricks/flux_calendar/src", "templates/brick/src"]

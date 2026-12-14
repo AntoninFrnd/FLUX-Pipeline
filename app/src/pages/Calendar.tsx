@@ -5,7 +5,7 @@
 // proposal: it pings them, they accept, push it later then accept, or decline, and the
 // author is pinged back. State colors: dashed = proposed, red = not started, orange = in
 // progress, green = done. Month and week views, filter by person, FR / EN.
-// Backend: features/calendar/calendar_store.py, routers/team_calendar.py.
+// Backend: bricks/flux_calendar (door features/calendar/api.py), routers/team_calendar.py.
 
 import { ExpandPicker } from '../components/shared/ExpandPicker'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'

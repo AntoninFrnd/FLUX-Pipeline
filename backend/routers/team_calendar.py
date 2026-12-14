@@ -15,7 +15,7 @@ from core import config
 from core.logger import get_logger
 from features.accounts.api import same_user
 from features.accounts.api import resolve_calendar_items
-from features.calendar import calendar_store as store
+from features.calendar import api as calendar
 from utils import project_utils
 
 log = get_logger(__name__)
@@ -55,16 +55,16 @@ async def _mutate(project: str, fn):
     loop = asyncio.get_running_loop()
 
     def _do():
-        data = store.load(project)
+        data = calendar.load_calendar(project)
         result = fn(data)
-        store.save(project, data)
+        calendar.save_calendar(project, data)
         return result
 
     try:
         return await loop.run_in_executor(None, _do)
-    except store.CalendarForbidden as e:
+    except calendar.CalendarForbidden as e:
         raise HTTPException(status_code=403, detail=str(e))
-    except store.CalendarError as e:
+    except calendar.CalendarError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         log.exception("calendar update failed")
@@ -74,12 +74,10 @@ async def _mutate(project: str, fn):
 @router.get("/{project}/publishes")
 async def get_publishes(project: str, start: str, end: str) -> dict:
     """Publishes of the project between two dates (activity log, archives included)."""
-    from features.calendar.publishes import publishes_between
-
     _ensure_project(project)
     loop = asyncio.get_running_loop()
     try:
-        items = await loop.run_in_executor(None, lambda: publishes_between(project, start, end))
+        items = await loop.run_in_executor(None, lambda: calendar.publishes_between(project, start, end))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"publishes": items}
@@ -89,7 +87,7 @@ async def get_publishes(project: str, start: str, end: str) -> dict:
 async def get_calendar(project: str) -> dict:
     _ensure_project(project)
     loop = asyncio.get_running_loop()
-    data = await loop.run_in_executor(None, lambda: store.load(project))
+    data = await loop.run_in_executor(None, lambda: calendar.load_calendar(project))
     return {"items": resolve_calendar_items(data["items"]), "me": _user()}
 
 
@@ -105,7 +103,7 @@ class CreateRequest(BaseModel):
 @router.post("/{project}/items")
 async def create_item(project: str, req: CreateRequest) -> dict:
     by = _user()
-    item = await _mutate(project, lambda d: store.create_item(
+    item = await _mutate(project, lambda d: calendar.create_item(
         d, by, req.title, req.owner or by, req.start, req.end or None, req.note, req.link))
     if item["status"] == "proposed":
         _ping(project, by, item["owner"], f"te propose : {item['title']} ({_span(item)}), a valider dans le Calendrier",
@@ -122,7 +120,7 @@ class RespondRequest(BaseModel):
 @router.post("/{project}/items/{item_id}/respond")
 async def respond(project: str, item_id: str, req: RespondRequest) -> dict:
     by = _user()
-    item = await _mutate(project, lambda d: store.respond(
+    item = await _mutate(project, lambda d: calendar.respond_to_proposal(
         d, item_id, by, req.action, req.start or None, req.end or None))
     words = {"accept": "a accepte", "postpone": "a decale puis accepte", "decline": "a refuse"}
     if item.get("created_by") and not same_user(item["created_by"], by):
@@ -143,12 +141,12 @@ class UpdateRequest(BaseModel):
 @router.patch("/{project}/items/{item_id}")
 async def update_item(project: str, item_id: str, req: UpdateRequest) -> dict:
     by = _user()
-    item = await _mutate(project, lambda d: store.update_item(d, item_id, by, **req.model_dump()))
+    item = await _mutate(project, lambda d: calendar.update_item(d, item_id, by, **req.model_dump()))
     return {"item": item}
 
 
 @router.delete("/{project}/items/{item_id}")
 async def delete_item(project: str, item_id: str) -> dict:
     by = _user()
-    item = await _mutate(project, lambda d: store.delete_item(d, item_id, by))
+    item = await _mutate(project, lambda d: calendar.delete_item(d, item_id, by))
     return {"ok": True, "id": item["id"]}

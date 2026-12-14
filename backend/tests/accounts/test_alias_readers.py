@@ -16,7 +16,7 @@ from features.accounts import aliases
 from features.accounts.alias_views import resolve_production_doc
 from core.repository_factory import get_repository
 from features.activity import api as activity
-from features.calendar import calendar_store as cal
+from features.calendar import api as calendar
 
 from tests.repository._backend import setUpModule, tearDownModule  # noqa: E402,F401
 
@@ -74,10 +74,15 @@ class AliasReaderTests(unittest.TestCase):
         raw = get_repository().read_log("activity_log", str(self.activity))
         self.assertIn("OLD", [e.get("user") for e in raw])
 
-    def test_calendar_same_resolves_aliases(self):
-        self.assertTrue(cal._same("OLD", "NEW"))
-        self.assertTrue(cal._same("old", "New"))
-        self.assertFalse(cal._same("OLD", "BOB"))
+    def test_calendar_compares_through_aliases(self):
+        # A proposal made to OLD before the rename is answered by NEW, never by BOB.
+        data = {"items": []}
+        item = calendar.create_item(data, "BOB", "Rig", "OLD", "2026-10-05")
+        self.assertEqual(item["status"], "proposed")
+        with self.assertRaises(calendar.CalendarForbidden):
+            calendar.respond_to_proposal(data, item["id"], "BOB", "accept")
+        calendar.respond_to_proposal(data, item["id"], "New", "accept")
+        self.assertEqual(item["status"], "accepted")
 
     def test_production_assignee_resolved_on_a_copy(self):
         doc = {"shots": [{"locked": {"by": "OLD"}, "step_details": {

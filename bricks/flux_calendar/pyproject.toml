@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-calendar"
+version = "0.1.0"
+description = "Team calendar of a project: commitments, proposals and their answers, and the publishes of a date range."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-calendar = "flux_calendar.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
