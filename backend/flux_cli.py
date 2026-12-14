@@ -1,0 +1,51 @@
+"""The `flux` command: one entry, one subcommand per brick (ADR 0101 point 1).
+
+`flux <brick> <command> ...` hands the rest of the line to the brick's own CLI, e.g.
+`flux flows run publish_maya --dry` or `flux dispatcher settings`. Built as flux.exe (console) next to
+flux_backend.exe on the same _internal (scripts/backend.spec). A brick's CLI is imported only when
+asked, so a broken brick never breaks the others. Flows runs nodes of other bricks: the FLUX wiring of
+those packs is plugged first, as the backend does at startup.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import logging
+import sys
+from collections.abc import Callable
+
+# Imported for its effect: it puts the src folder of each brick on sys.path in dev (core/__init__.py).
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport]
+
+# Brick name -> module holding its `main(argv) -> int`.
+BRICK_CLIS: dict[str, str] = {
+    "activity": "flux_activity.ui.cli",
+    "dispatcher": "flux_dispatcher.ui.cli",
+    "flows": "flux_flows.cli",
+    "launcher": "flux_launcher.ui.cli",
+    "production": "flux_production.ui.cli",
+}
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run `flux`; returns the process exit code of the brick's CLI."""
+    parser = argparse.ArgumentParser(prog="flux", description="FLUX command line, one subcommand per brick.")
+    parser.add_argument("brick", choices=sorted(BRICK_CLIS), help="the brick to talk to")
+    parser.add_argument("args", nargs=argparse.REMAINDER, help="the brick's command and its arguments")
+    arguments = parser.parse_args(argv)
+
+    # Node logs and run warnings go to the console, the JSON answers to stdout.
+    logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
+
+    if arguments.brick == "flows":
+        from node_packs import plug_node_packs  # noqa: PLC0415 - FLUX wiring only for the brick that runs nodes
+
+        plug_node_packs()
+
+    brick_main: Callable[[list[str]], int] = importlib.import_module(BRICK_CLIS[arguments.brick]).main
+    return brick_main(arguments.args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

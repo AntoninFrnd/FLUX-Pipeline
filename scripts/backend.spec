@@ -38,6 +38,8 @@ from brick_table import ROUTERS as _BRICK_ROUTERS
 router_modules = [row[1] for row in _BRICK_ROUTERS]
 # The Flows registry imports the node packs of the bricks by name (node_packs.py, ADR 0100).
 from node_packs import NODE_PACKS as _NODE_PACKS
+# flux.exe imports each brick's CLI by name when asked (flux_cli.py, ADR 0101).
+from flux_cli import BRICK_CLIS as _BRICK_CLIS
 # dcc.api resolves the DCC drivers by name at call time (bricks step 5): list them explicitly
 # instead of relying on a static import left somewhere else (routers/dcc.py today).
 dcc_driver_modules = (
@@ -108,19 +110,21 @@ app_datas = [
     (str(ROOT / "backend/dcc/unreal/unreal_bridge.py"), "dcc/unreal"),
 ]
 
+# bricks/flux_contracts: standalone brick imported by backend/providers (ADR 0096).
+# bricks/flux_naming/src: the file and token convention, imported everywhere (bricks step 7).
+# bricks/flux_runtime/src: logger, JSON files, pools, host lock, aliased by backend/core (bricks step 7).
+# bricks/flux_dispatcher/src: the dispatcher engine behind features.dispatcher.api (bricks step 7).
+# bricks/flux_activity/src: journal, chat, mentions behind features.activity.api (bricks step 7).
+# bricks/flux_launcher/src: DCC detection and launch behind features.launcher.api (bricks step 7).
+# bricks/flux_production/src: planning, entity folders, archive, /ref behind features.production.api (step 7).
+pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
+          str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
+          str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
+          str(ROOT / "bricks" / "flux_production" / "src")]
+
 a = Analysis(
     [str(ROOT / "backend/main.py")],
-    # bricks/flux_contracts: standalone brick imported by backend/providers (ADR 0096).
-    # bricks/flux_naming/src: the file and token convention, imported everywhere (bricks step 7).
-# bricks/flux_runtime/src: logger, JSON files, pools, host lock, aliased by backend/core (bricks step 7).
-    # bricks/flux_dispatcher/src: the dispatcher engine behind features.dispatcher.api (bricks step 7).
-    # bricks/flux_activity/src: journal, chat, mentions behind features.activity.api (bricks step 7).
-    # bricks/flux_launcher/src: DCC detection and launch behind features.launcher.api (bricks step 7).
-    # bricks/flux_production/src: planning, entity folders, archive, /ref behind features.production.api (step 7).
-    pathex=[str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
-            str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
-            str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
-            str(ROOT / "bricks" / "flux_production" / "src")],
+    pathex=pathex,
     binaries=pxr_binaries + oiio_binaries,
     datas=[
         (str(ROOT / "backend/resources"), "resources"),
@@ -147,11 +151,43 @@ exe = EXE(
     console=False,   # no console window in production (logs go to %APPDATA%/FLUX/logs)
 )
 
+# flux.exe, the console CLI (ADR 0101): its own Analysis, since one Analysis with two scripts runs both
+# in each EXE (build test, 2026-12-14). Same paths and hidden imports; the shared COLLECT keeps pxr /
+# OpenImageIO and the datas of `a` once in _internal, each EXE carries only its small PYZ.
+cli = Analysis(
+    [str(ROOT / "backend/flux_cli.py")],
+    pathex=pathex,
+    hiddenimports=hidden + list(_BRICK_CLIS.values()),
+    hookspath=[],
+    runtime_hooks=[],
+    excludes=["PySide6", "PyQt5", "tkinter"],
+    cipher=block_cipher,
+    noarchive=False,
+)
+
+cli_pyz = PYZ(cli.pure, cli.zipped_data, cipher=block_cipher)
+
+cli_exe = EXE(
+    cli_pyz,
+    cli.scripts,
+    [],
+    exclude_binaries=True,
+    name="flux",
+    debug=False,
+    strip=False,
+    upx=False,
+    console=True,    # a command line answers in its console
+)
+
 coll = COLLECT(
     exe,
+    cli_exe,
     a.binaries,
     a.zipfiles,
     a.datas,
+    cli.binaries,
+    cli.zipfiles,
+    cli.datas,
     strip=False,
     upx=False,
     name="flux_backend",

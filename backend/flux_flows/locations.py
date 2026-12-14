@@ -73,12 +73,12 @@ def history_file(scope: str, *, project: Optional[str] = None) -> Optional[Path]
     return None
 
 
-def roots_for(*, user: Optional[str], project: Optional[str]) -> dict:
+def roots_for(*, user: Optional[str], project: Optional[str]) -> dict[str, Optional[Path]]:
     """{scope: folder or None} for the store: None = scope unavailable (no FLUX_ROOT,
     no project, no user). A project name is a single folder name, never a path."""
     if project and (project in (".", "..") or Path(project).name != project or "\\" in project):
         raise ValueError(f"nom de projet invalide '{project}'")
-    roots: dict = {"shipped": shipped_dir(), "team": None, "project": None, "perso": None}
+    roots: dict[str, Optional[Path]] = {"shipped": shipped_dir(), "team": None, "project": None, "perso": None}
     try:
         roots["team"] = scope_dir("team")
         if user:

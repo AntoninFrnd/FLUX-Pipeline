@@ -127,6 +127,9 @@ et ses paquets, les logiciels, les projets / FLUX_ROOT, le code perso des script
 * Toutes les deps UI sont en `devDependencies` : Vite les bundle ; sinon electron-builder embarquerait `node_modules/`.
 * En prod, `python_bridge.ts` spawn `process.resourcesPath/backend/flux_backend.exe` avec `FLUX_PORT=8765`, puis lit le
   jeton API sur `GET /auth/token` (S1) et le passe au renderer.
+* `resources/backend/` contient aussi `flux.exe` (console, `backend/flux_cli.py`) sur le meme `_internal` : la ligne
+  de commande, une sous-commande par brique, ex. `flux flows run <flow> [--project P] [--dry] [--set cle=valeur]`
+  (version active du flow, comme le bouton Run ; code de sortie 0 ok, 1 run en echec, 2 non lance).
 
 ## Retour arriere du publish
 
