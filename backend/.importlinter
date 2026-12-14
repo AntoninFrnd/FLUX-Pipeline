@@ -326,6 +326,104 @@ ignore_imports =
     features.usd_assembler.component_auto -> dcc.texture_publish
 allow_indirect_imports = true
 
+# flux_flows target (bricks step 7, P0.5 point 4): it imports only flux_contracts, flux_naming, flux_runtime and
+# dcc.api (dcc children: contract above); the bricks reach Flows through their node packs, never the reverse.
+# Direct imports only: dcc.api reaches core at call time, which is the door's job.
+# The 68 edges below are what is left, measured 2026-12-14 (grimp, module pairs): frozen, any NEW edge breaks the
+# contract. Each group says where it goes (ADR 0100 point 2); a line is deleted when its edge goes.
+[importlinter:contract:flux-flows-imports-only-contracts-naming-runtime-dcc-api]
+name = flux_flows imports nothing from FLUX but flux_contracts, flux_naming, flux_runtime and dcc.api
+type = forbidden
+source_modules =
+    flux_flows
+forbidden_modules =
+    core
+    features
+    utils
+    routers
+    flux_core
+    flux_actions
+    providers
+    flux_dispatcher
+    flux_activity
+    flux_launcher
+    flux_production
+allow_indirect_imports = true
+ignore_imports =
+    # paths / tokens / publish layout / config -> flux_contracts (locations, runs, rights, engine base context)
+    flux_flows.engine -> core.paths
+    flux_flows.locations -> core.constants
+    flux_flows.locations -> core.paths
+    flux_flows.resolver -> core.paths
+    flux_flows.rights -> core.config
+    flux_flows.rights -> utils.user_utils
+    flux_flows.scheduler -> core.config
+    flux_flows.scheduler -> core.constants
+    flux_flows.scheduler -> core.paths
+    flux_flows.switch -> core.paths
+    flux_flows.validate -> core.paths
+    flux_flows.bridges.extension -> core.constants
+    flux_flows.bridges.softs -> core.constants
+    flux_flows.nodes.action -> core.paths
+    flux_flows.nodes.common -> core.paths
+    flux_flows.nodes.data -> core.paths
+    flux_flows.nodes.data -> core.publish_store.last_pointer
+    flux_flows.nodes.data -> core.publish_store.publish_layout
+    flux_flows.nodes.data -> core.tokens_store
+    flux_flows.nodes.dcc_maya -> core.paths
+    flux_flows.nodes.dcc_publish -> core.config
+    flux_flows.nodes.dcc_publish -> core.paths
+    flux_flows.nodes.dcc_publish -> core.publish_store.last_pointer
+    flux_flows.nodes.dcc_publish -> core.publish_store.publish_layout
+    flux_flows.nodes.dcc_publish -> core.publish_store.resolve
+    flux_flows.nodes.flux -> core.paths
+    flux_flows.nodes.flux -> core.publish_store.last_pointer
+    flux_flows.nodes.flux -> core.publish_store.publish_layout
+    flux_flows.nodes.flux -> core.publish_store.resolve
+    flux_flows.nodes.flux -> core.tokens_store
+    flux_flows.nodes.logic -> core.paths
+    flux_flows.nodes.operator -> core.paths
+    # logger, json files, executors, host lock -> flux_runtime
+    flux_flows.board_mentions -> core.logger
+    flux_flows.engine -> core.executors
+    flux_flows.hosts -> core.host_lock
+    flux_flows.page_data -> core.json_manager
+    flux_flows.page_store -> core.json_manager
+    flux_flows.scheduler -> core.executors
+    flux_flows.store -> core.json_manager
+    flux_flows.switch -> core.logger
+    # DCC sessions and instances -> to decide (dcc.api or a session port)
+    flux_flows.bridges.primitives -> core.dcc_instances
+    flux_flows.bridges.session -> core.dcc_context
+    flux_flows.bridges.session -> core.dcc_instances
+    flux_flows.nodes.dcc_publish -> core.dcc_instances
+    flux_flows.scheduler -> core.dcc_context
+    flux_flows.scheduler -> core.dcc_instances
+    # feature doors -> the brick's node pack or a port given by the host
+    flux_flows.board_mentions -> features.accounts.api
+    flux_flows.board_mentions -> features.activity.api
+    flux_flows.board_mentions -> features.notify.api
+    flux_flows.bridges.headless -> features.launcher.api
+    flux_flows.bridges.primitives -> features.launcher.api
+    flux_flows.engine -> features.dispatcher.api
+    flux_flows.nodes.common -> features.production.api
+    flux_flows.nodes.dcc_softs -> features.launcher.api
+    flux_flows.nodes.flux -> features.calendar.api
+    flux_flows.nodes.flux -> features.publisher.api
+    flux_flows.nodes.render -> features.dispatcher.api
+    flux_flows.pages -> features.accounts.api
+    flux_flows.switch -> features.folder_manager.api
+    # actions v1 (flux_actions, flux_core) -> legacy_command, migrate_v1 and the publish runner
+    flux_flows.migrate_v1 -> flux_actions.catalog
+    flux_flows.migrate_v1 -> flux_actions.commands
+    flux_flows.migrate_v1 -> flux_core
+    flux_flows.nodes.action -> flux_actions.commands.utility
+    flux_flows.nodes.dcc_publish -> flux_actions.runner
+    flux_flows.nodes.flux -> flux_actions.commands
+    flux_flows.nodes.flux -> flux_actions.commands.call_function
+    flux_flows.nodes.flux -> flux_actions.runner
+    flux_flows.nodes.flux -> flux_core
+
 # Public doors (bricks step 6, P0.4): each feature is imported from outside only through its api.py.
 # One protected contract per feature: every submodule is protected, new ones included, and the
 # ignore line leaves the door open. Allowed importers: the feature's own router, which leaves with

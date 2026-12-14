@@ -9,6 +9,11 @@ P6a (2026-10-23) : socle DCC, Houdini et Maya (voir "DCC (P6a)"). P6b (2026-10-2
 ZBrush, Mari (voir "Autres logiciels"). P6c (2026-10-23) : bridges d'extension, un logiciel ajoute sans recompiler (voir
 "Bridges d'extension").
 
+Imports (etape 7 des briques, 2026-12-14) : contrat `flux-flows-imports-only-contracts-naming-runtime-dcc-api` de
+`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 68
+aretes restantes (core, portes features, flux_actions / flux_core v1) y sont listees et gelees, par destination. Toute
+nouvelle arete casse run_tests : passer par un contrat, flux_runtime, dcc.api ou le pack de nodes de la brique.
+
 ## Fichiers
 
 | Fichier | Role |
