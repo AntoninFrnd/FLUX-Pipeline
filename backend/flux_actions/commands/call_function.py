@@ -13,6 +13,7 @@ import asyncio
 import importlib
 import inspect
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Dict
 
@@ -22,6 +23,21 @@ from flux_core import CommandBase, register
 # Only FLUX's own packages (01 §16; v1 guard decided by 2026-10-23): a team copy
 # of an action YAML cannot import os, subprocess or any other module.
 ALLOWED_PACKAGES = ("features", "core", "dcc", "flux_naming")
+
+# Modules that left for a brick (bricks step 7). A saved flow or action that still names one is read
+# through the feature's door, which kept the function names (rewrite at load time, decision 2026-12-14).
+MOVED_MODULES = {
+    "features.activity.activity_reader": "features.activity.api",
+    "features.activity.activity_writer": "features.activity.api",
+    "features.activity.chat_manager": "features.activity.api",
+    "features.activity.history": "features.activity.api",
+    "features.activity.notifications": "features.activity.api",
+    "features.dispatcher.config": "features.dispatcher.api",
+    "features.dispatcher.jobs": "features.dispatcher.api",
+    "features.dispatcher.local_backend": "features.dispatcher.api",
+}
+
+log = logging.getLogger(__name__)
 
 
 def check_function_ref(ref: str) -> tuple:
@@ -36,10 +52,18 @@ def check_function_ref(ref: str) -> tuple:
     return module_name, func_name
 
 
-def resolve_function(ref: str):
-    """"package.module:name" -> the function object (ValueError when not found or
-    outside ALLOWED_PACKAGES)."""
+def resolve_function(ref: str) -> Callable[..., Any]:
+    """The function named "package.module:name"; ValueError when not found or outside ALLOWED_PACKAGES.
+
+    A module that left for a brick is read through its door (MOVED_MODULES), with a warning.
+    """
     module_name, func_name = check_function_ref(ref)
+
+    door = MOVED_MODULES.get(module_name)
+    if door is not None:
+        log.warning("call_function: %s has moved, read as %s:%s (update the flow)", ref, door, func_name)
+        module_name = door
+
     func = getattr(importlib.import_module(module_name), func_name, None)
     if not callable(func):
         raise ValueError(f"fonction introuvable: {ref!r}")
