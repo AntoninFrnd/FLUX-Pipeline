@@ -14,6 +14,7 @@ from typing import Any, Dict, List
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from dcc import api as dcc_api
 
 SOFT = "houdini"
 _S = dc.session_port(SOFT, "Houdini")
@@ -81,8 +82,6 @@ def hou_open_scene(ctx, inputs, params):
            doc_fr="Enregistre la scene Houdini en place, ou sous un autre nom (.hip, .hiplc, .hipnc).",
            doc_en="Saves the Houdini scene in place, or under another name (.hip, .hiplc, .hipnc).")
 def hou_save_scene(ctx, inputs, params):
-    from dcc.houdini.houdini_export import export_scene
-
     s = dc.need_session(ctx, inputs)
     if inputs.get("path") in (None, ""):
         return {"path": str(dc.call(s, "hou.hipFile.save()\nresult = hou.hipFile.path()\n"))}
@@ -91,7 +90,7 @@ def hou_save_scene(ctx, inputs, params):
     if ext not in SCENE_EXTS:
         raise NodeError(f"extension de scene inconnue `{ext}` ({', '.join(SCENE_EXTS)})")
     _exists_guard(path, bool(params.get("overwrite")))
-    return {"path": str(_resp(export_scene(path, ext, client=s), "houSaveScene").get("path") or path)}
+    return {"path": str(_resp(dcc_api.houdini_export_scene(path, ext, client=s), "houSaveScene").get("path") or path)}
 
 
 def _increment(path: str) -> str:
@@ -218,8 +217,6 @@ run_script_node(SOFT, "hou", "Houdini", _S, 174)
            doc_en="Exports a node (or the first selected node) to a file: reuses the ROP or creates one (geometry, "
                   "alembic, usd), sets the output and cooks it.")
 def hou_export(ctx, inputs, params):
-    from dcc.houdini.houdini_export import export_via_node
-
     s = dc.need_session(ctx, inputs)
     path = dc.path_input(ctx, inputs.get("path"), "path")
     name = Path(path).name.lower()
@@ -234,7 +231,7 @@ def hou_export(ctx, inputs, params):
         if not selected:
             raise NodeError("aucun node : relie `node` ou selectionne un node dans Houdini")
         node = selected[0]
-    _resp(export_via_node(node, ext, path, dc.frame_range(params.get("frame_range")), params.get("options") or None,
+    _resp(dcc_api.houdini_export_via_node(node, ext, path, dc.frame_range(params.get("frame_range")), params.get("options") or None,
                           client=s), "houExport")
     return {"files": [path]}
 
@@ -257,15 +254,13 @@ def hou_export(ctx, inputs, params):
            doc_en="Imports a file into Houdini: an import node fitting the extension in a network, or a "
                   "Reference / Payload / Sublayer in a LOP network.")
 def hou_import(ctx, inputs, params):
-    from dcc.houdini.houdini_import import create_import_node, import_into_lop
-
     s = dc.need_session(ctx, inputs)
     path = dc.path_input(ctx, inputs.get("path"), "path")
     mode = str(params.get("mode") or "node")
     if mode == "node":
-        got = _resp(create_import_node(str(params.get("network") or "/obj"), path, client=s), "houImport")
+        got = _resp(dcc_api.houdini_create_import_node(str(params.get("network") or "/obj"), path, client=s), "houImport")
     else:
-        got = _resp(import_into_lop(path, mode, abs_path=path, client=s), "houImport")
+        got = _resp(dcc_api.houdini_import_into_lop(path, mode, abs_path=path, client=s), "houImport")
     node = got.get("node_path") or got.get("node")
     return {"nodes": [node] if node else []}
 
@@ -340,8 +335,6 @@ def hou_find_nodes(ctx, inputs, params):
            doc_fr="Cuit un node : un ROP est rendu (sur sa plage ou `frame_range`), un autre node est recalcule.",
            doc_en="Cooks a node: a ROP is rendered (on its range or `frame_range`), another node is recomputed.")
 def hou_cook_node(ctx, inputs, params):
-    from dcc.houdini.houdini_export import cook_rop
-
     s = dc.need_session(ctx, inputs)
     node = dc.text_param(ctx, inputs.get("node"), "node")
     is_rop = dc.call(s, f"_n = hou.node({node!r})\n"
@@ -349,7 +342,7 @@ def hou_cook_node(ctx, inputs, params):
                         # A ROP: /out (Driver) or a ROP inside a network (it has the execute button).
                         "result = _n.type().category().name() == 'Driver' or _n.parm('execute') is not None\n")
     if is_rop:
-        _resp(cook_rop(node, dc.frame_range(params.get("frame_range")), client=s), "houCookNode")
+        _resp(dcc_api.houdini_cook_rop(node, dc.frame_range(params.get("frame_range")), client=s), "houCookNode")
     else:
         dc.call(s, f"hou.node({node!r}).cook(force={bool(params.get('force'))!r})\nresult = True\n")
     return {"cooked": True}
@@ -370,16 +363,14 @@ def hou_cook_node(ctx, inputs, params):
                   "ecrites.",
            doc_en="Renders a ROP (Karma, Mantra...) on a range, to `output` when given. Returns the written images.")
 def hou_render(ctx, inputs, params):
-    from dcc.houdini.houdini_export import cook_rop, set_rop_output
-
     s = dc.need_session(ctx, inputs)
     node = dc.text_param(ctx, inputs.get("node"), "node")
     output = params.get("output")
     if output:
         output = dc.path_input(ctx, output, "output")
-        _resp(set_rop_output(node, output, client=s), "houRender")
+        _resp(dcc_api.houdini_set_rop_output(node, output, client=s), "houRender")
     fr = dc.frame_range(params.get("frame_range"))
-    _resp(cook_rop(node, fr, client=s), "houRender")
+    _resp(dcc_api.houdini_cook_rop(node, fr, client=s), "houRender")
     code = (f"_n = hou.node({node!r})\n_fr = {list(fr) if fr else None!r}\n"
             "_p = None\nfor _name in ('vm_picture', 'picture', 'sopoutput', 'outputimage', 'lopoutput'):\n"
             "    if _n.parm(_name) is not None:\n        _p = _n.parm(_name)\n        break\n"

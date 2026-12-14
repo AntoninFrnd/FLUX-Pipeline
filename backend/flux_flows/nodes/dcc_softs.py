@@ -22,7 +22,6 @@
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -31,6 +30,7 @@ from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.dcc_houdini import _exists_guard, _increment, run_script_node
 from flux_flows.nodes.registry import flow_node, port
+from dcc import api as dcc_api
 
 _OVERWRITE = port("overwrite", "bool", "Ecraser un fichier existant", "Overwrite an existing file", False,
                   default=False, wirable=False)
@@ -39,32 +39,10 @@ _D_OVERWRITE = {"param": "overwrite", "equals": True}
 
 def client_for(session, soft: str):
     """The existing client of *soft*, on the session's port."""
-    p = getattr(session, "port", None)
-    if soft == "painter":
-        from dcc.substance_painter.client import SubstancePainterClient
-
-        return SubstancePainterClient(port=p)
-    if soft == "designer":
-        from dcc.substance_designer.client import SubstanceDesignerClient
-
-        return SubstanceDesignerClient(port=p)
-    if soft == "mari":
-        from dcc.mari.client import MariClient
-
-        return MariClient(port=p)
-    if soft == "zbrush":
-        from dcc.zbrush.client import ZBRUSH_BRIDGE_PORT, ZBrushClient
-
-        return ZBrushClient(port=p or ZBRUSH_BRIDGE_PORT)
-    if soft == "marvelous":
-        from dcc.marvelous.client import marvelous_client
-
-        return marvelous_client
-    if soft == "nuke":
-        from dcc.nuke.client import NukeClient
-
-        return NukeClient(port=p)
-    raise NodeError(f"logiciel inconnu {soft}")
+    try:
+        return dcc_api.soft_client(soft, getattr(session, "port", None))
+    except KeyError as exc:
+        raise NodeError(f"logiciel inconnu {soft}") from exc
 
 
 def _ok(resp: Any, what: str) -> Dict[str, Any]:
@@ -131,14 +109,12 @@ def nk_open_scene(ctx, inputs, params):
            doc_fr="Enregistre le script Nuke en place, ou sous un autre nom.",
            doc_en="Saves the Nuke script in place, or under another name.")
 def nk_save_scene(ctx, inputs, params):
-    from dcc.nuke.nuke_publish import build_script_save_code
-
     s = dc.need_session(ctx, inputs)
     if inputs.get("path") in (None, ""):
         return {"path": str(dc.call(s, "nuke.scriptSave()\nresult = nuke.root().name()\n"))}
     path = dc.path_input(ctx, inputs.get("path"), "path")
     _exists_guard(path, bool(params.get("overwrite")))
-    return {"path": str(dc.call(s, build_script_save_code(path)))}
+    return {"path": str(dc.call(s, dcc_api.nuke_script_save_code(path)))}
 
 
 @flow_node("dcc.nk_save_as", "nkSaveAs", icon="SaveAll",
@@ -158,14 +134,12 @@ def nk_save_scene(ctx, inputs, params):
            doc_en="Saves the script under another name (copy: the open script keeps its name; increment: next free "
                   "version).")
 def nk_save_as(ctx, inputs, params):
-    from dcc.nuke.nuke_publish import build_script_save_code
-
     s = dc.need_session(ctx, inputs)
     path = dc.path_input(ctx, inputs.get("path"), "path")
     if params.get("increment"):
         path = _increment(path)
     _exists_guard(path, bool(params.get("overwrite")))
-    code = "_before = nuke.root().name()\n" + build_script_save_code(path) + "\n"
+    code = "_before = nuke.root().name()\n" + dcc_api.nuke_script_save_code(path) + "\n"
     if params.get("copy"):
         code += "nuke.root()['name'].setValue(_before)\n"
     return {"path": str(dc.call(s, code))}
@@ -193,17 +167,15 @@ run_script_node("nuke", "nk", "Nuke", _NK, 214)
            doc_fr="Ecrit un node (ou la selection) avec un Write temporaire, sur une plage ou l'image courante.",
            doc_en="Writes a node (or the selection) with a temporary Write, on a range or the current frame.")
 def nk_export(ctx, inputs, params):
-    from dcc.nuke.nuke_publish import DEFAULT_WRITE_COLORSPACE, build_write_export_code
-
     s = dc.need_session(ctx, inputs)
     path = dc.path_input(ctx, inputs.get("path"), "path")
     if "%" not in path and "#" not in path:
         _exists_guard(path, bool(params.get("overwrite")))
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     fr = dc.frame_range(params.get("frame_range"))
-    code = build_write_export_code(path, params.get("options") or None, fr[0] if fr else None, fr[1] if fr else None,
+    code = dcc_api.nuke_write_export_code(path, params.get("options") or None, fr[0] if fr else None, fr[1] if fr else None,
                                    str(inputs.get("node") or "") or None,
-                                   str(params.get("colorspace") or "") or DEFAULT_WRITE_COLORSPACE)
+                                   str(params.get("colorspace") or "") or dcc_api.nuke_default_write_colorspace())
     return {"files": [str(dc.call(s, code))]}
 
 
@@ -219,11 +191,9 @@ def nk_export(ctx, inputs, params):
            doc_fr="Cree un Read dans Nuke pour une image ou une sequence.",
            doc_en="Creates a Read in Nuke for an image or a sequence.")
 def nk_import(ctx, inputs, params):
-    from dcc.nuke.nuke_import import build_read_node_code
-
     s = dc.need_session(ctx, inputs)
     fr = dc.frame_range(params.get("frame_range"))
-    code = build_read_node_code(dc.path_input(ctx, inputs.get("path"), "path"), fr[0] if fr else None,
+    code = dcc_api.nuke_read_node_code(dc.path_input(ctx, inputs.get("path"), "path"), fr[0] if fr else None,
                                 fr[1] if fr else None, str(params.get("colorspace") or "rendering"))
     return {"nodes": [str(dc.call(s, code))]}
 
@@ -307,12 +277,10 @@ _SP = dc.session_port("painter", "Painter")
            doc_fr="Exporte les textures du projet Painter ouvert dans un dossier, avec un preset.",
            doc_en="Exports the textures of the open Painter project to a folder, with a preset.")
 def sp_export(ctx, inputs, params):
-    from dcc.substance_painter.substance_export import build_export_config
-
     s = dc.need_session(ctx, inputs)
     folder = _dir_input(ctx, inputs.get("path"))
     Path(folder).mkdir(parents=True, exist_ok=True)
-    config = build_export_config(folder, str(params.get("preset") or "PBR Metallic Roughness"),
+    config = dcc_api.export_config("painter", folder, str(params.get("preset") or "PBR Metallic Roughness"),
                                  str(params.get("format") or "png"), str(params.get("bit_depth") or "8"),
                                  params.get("texture_sets") or None, params.get("size") or None,
                                  maps=params.get("maps") or None)
@@ -590,12 +558,10 @@ _SD = dc.session_port("designer", "Designer")
            doc_fr="Exporte les maps, le .sbsar et / ou le .sbs du graph ouvert (ou des graphs donnes) dans un dossier.",
            doc_en="Exports the maps, the .sbsar and / or the .sbs of the open graph (or the given graphs) to a folder.")
 def sd_export(ctx, inputs, params):
-    from dcc.substance_designer.designer_export import build_export_config
-
     s = dc.need_session(ctx, inputs)
     folder = _dir_input(ctx, inputs.get("path"))
     Path(folder).mkdir(parents=True, exist_ok=True)
-    config = build_export_config(folder, params.get("graphs") or None, str(params.get("format") or "png"),
+    config = dcc_api.export_config("designer", folder, params.get("graphs") or None, str(params.get("format") or "png"),
                                  params.get("size") or None, str(params.get("bit_depth") or "") or None,
                                  maps=params.get("maps", True) is not False, sbsar=bool(params.get("sbsar")),
                                  sbs=bool(params.get("sbs")))
@@ -692,12 +658,10 @@ _MVD = dc.session_port("marvelous", "Marvelous")
            doc_fr="Exporte le projet Marvelous ouvert (abc, obj, fbx, usd, zprj) dans un dossier.",
            doc_en="Exports the open Marvelous project (abc, obj, fbx, usd, zprj) to a folder.")
 def mvd_export(ctx, inputs, params):
-    from dcc.marvelous.marvelous_export import build_export_config
-
     s = dc.need_session(ctx, inputs)
     folder = _dir_input(ctx, inputs.get("path"))
     Path(folder).mkdir(parents=True, exist_ok=True)
-    config = build_export_config(folder, dc.text_param(ctx, inputs.get("name"), "name"),
+    config = dcc_api.export_config("marvelous", folder, dc.text_param(ctx, inputs.get("name"), "name"),
                                  str(params.get("format") or "abc"), params.get("options") or None,
                                  bool(params.get("with_zprj")))
     resp = _ok(client_for(s, "marvelous").export(config), "export Marvelous")

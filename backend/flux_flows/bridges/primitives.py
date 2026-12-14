@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from flux_flows.bridges import softs
+from dcc import api as dcc_api
 
 LOCAL_HOST = "127.0.0.1"
 
@@ -39,20 +40,16 @@ def _check(resp: Any, what: str) -> Dict[str, Any]:
 def tcp_json_call(port: int, payload: Dict[str, Any], *, host: str = LOCAL_HOST, timeout: float = 60.0,
                   raise_on_error: bool = True) -> Dict[str, Any]:
     """One JSON line to a TCP bridge, its JSON answer."""
-    from dcc.json_bridge import send_json_line
-
-    resp = send_json_line(host, int(port), dict(payload), float(timeout))
+    resp = dcc_api.send_json_line(host, int(port), dict(payload), float(timeout))
     return _check(resp, f"TCP {host}:{port}") if raise_on_error else resp
 
 
 def http_call(port: int, path: str, body: Optional[Dict[str, Any]] = None, *, method: str = "POST",
               timeout: float = 60.0, raise_on_error: bool = True) -> Dict[str, Any]:
     """GET or POST on a Houdini style HTTP bridge (HoudiniClient transport)."""
-    from dcc.houdini.client import HoudiniClient
-
     if not str(path).startswith("/"):
         raise BridgeError(f"chemin HTTP `{path}` : doit commencer par /")
-    client = HoudiniClient(port=int(port))
+    client = dcc_api.houdini_session(int(port))
     if str(method).upper() == "GET":
         resp = client.get(path, timeout=float(timeout))
     else:
@@ -62,9 +59,7 @@ def http_call(port: int, path: str, body: Optional[Dict[str, Any]] = None, *, me
 
 def command_port_call(port: int, code: str, *, timeout: float = 60.0) -> str:
     """Python code to a Maya commandPort, its raw answer (str)."""
-    from dcc.maya.maya_connection import send_command_direct
-
-    resp = send_command_direct(str(code), timeout=float(timeout), port=int(port))
+    resp = dcc_api.maya_send_command(str(code), timeout=float(timeout), port=int(port))
     if resp is None:
         raise BridgeError(f"commandPort {port} : pas de reponse (Maya ferme ou commandPort inactif)")
     return str(resp).strip().strip("\x00")
@@ -73,10 +68,8 @@ def command_port_call(port: int, code: str, *, timeout: float = 60.0) -> str:
 def file_mailbox_call(payload: Dict[str, Any], *, mailbox_dir: Optional[str] = None, timeout: float = 60.0,
                       raise_on_error: bool = True) -> Dict[str, Any]:
     """One request through a file mailbox (Marvelous protocol). mailbox_dir None = Marvelous'."""
-    from dcc.marvelous.client import call
-
     box = Path(mailbox_dir) if mailbox_dir else None
-    resp = call(dict(payload), float(timeout), box=box)
+    resp = dcc_api.marvelous_call(dict(payload), float(timeout), box=box)
     return _check(resp, "boite a fichiers") if raise_on_error else resp
 
 
@@ -151,9 +144,7 @@ def ping(soft: str, port: Optional[int] = None) -> Dict[str, Any]:
             ok = resp.get("ok") is True or resp.get("status") == "ok" or resp.get("pong") is True
             return {"ok": bool(ok), "version": str(resp.get("version") or ""), "port": port}
         if spec.transport == "file_mailbox":
-            from dcc.marvelous.client import heartbeat, mailbox_dir
-
-            beat = heartbeat(mailbox_dir(spec.mailbox) if spec.mailbox else None)
+            beat = dcc_api.marvelous_heartbeat(dcc_api.marvelous_mailbox_dir(spec.mailbox) if spec.mailbox else None)
             return {"ok": beat is not None, "version": str((beat or {}).get("version") or ""), "port": port,
                     "pid": (beat or {}).get("pid")}
     except BridgeError as exc:

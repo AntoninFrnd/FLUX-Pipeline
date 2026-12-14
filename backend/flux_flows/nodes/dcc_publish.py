@@ -24,6 +24,7 @@ from typing import Any, Dict, Optional, Tuple
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from dcc import api as dcc_api
 
 _DESCRIPTION = port("description", "str", "Description du publish (journal)", "Publish description (log)",
                     "retopo finie", default="")
@@ -374,14 +375,12 @@ def _sim_soft(label: str):
            session="nuke", live_only=True, effect=True, simulate=_sim_soft("Nuke"), shelf=219,
            doc_fr="Coeur de nkPublish : publish_from_nuke (Publisher Nuke).", doc_en="Core of nkPublish.")
 def nk_publish(ctx, inputs, params):
-    from dcc.nuke.nuke_publish import publish_from_nuke
-
     s = dc.need_session(ctx, inputs)
     _base_port_only(s, "nuke", "nk")
     project, _path = _project(ctx, params)
     fr = dc.frame_range(params.get("frame_range"))
     core_starting(ctx)
-    res = publish_from_nuke(project, dc.text_param(ctx, inputs.get("name"), "name"), _ext(params.get("format")),
+    res = dcc_api.publish_from_nuke(project, dc.text_param(ctx, inputs.get("name"), "name"), _ext(params.get("format")),
                             options=params.get("options") or None, is_sequence=bool(params.get("sequence")),
                             frame_range=(fr[0], fr[1]) if fr else None, node_name=str(inputs.get("node") or "") or None,
                             description=str(params.get("description") or ""), user=_user(ctx),
@@ -405,13 +404,11 @@ def nk_publish(ctx, inputs, params):
            session="painter", live_only=True, effect=True, simulate=_sim_soft("Painter"), shelf=233,
            doc_fr="Coeur de spPublish : publish_painter (Publisher Painter).", doc_en="Core of spPublish.")
 def sp_publish(ctx, inputs, params):
-    from dcc.substance_painter.substance_export import publish_painter
-
     s = dc.need_session(ctx, inputs)
     _base_port_only(s, "painter", "sp")
     project, _path = _project(ctx, params)
     core_starting(ctx)
-    res = publish_painter(project, **_texture_tokens(inputs, params),
+    res = dcc_api.publish_painter(project, **_texture_tokens(inputs, params),
                           preset=str(params.get("preset") or "PBR Metallic Roughness"),
                           file_format=str(params.get("format") or "png"), bit_depth=str(params.get("bit_depth") or "8"),
                           conform_tx=bool(params.get("conform_tx")), description=str(params.get("description") or ""),
@@ -435,13 +432,11 @@ def sp_publish(ctx, inputs, params):
            session="designer", live_only=True, effect=True, simulate=_sim_soft("Designer"), shelf=244,
            doc_fr="Coeur de sdPublish : publish_designer (Publisher Designer).", doc_en="Core of sdPublish.")
 def sd_publish(ctx, inputs, params):
-    from dcc.substance_designer.designer_export import publish_designer
-
     s = dc.need_session(ctx, inputs)
     _base_port_only(s, "designer", "sd")
     project, _path = _project(ctx, params)
     core_starting(ctx)
-    res = publish_designer(project, **_texture_tokens(inputs, params), file_format=str(params.get("format") or "png"),
+    res = dcc_api.publish_designer(project, **_texture_tokens(inputs, params), file_format=str(params.get("format") or "png"),
                            size=params.get("size") or None, bit_depth=str(params.get("bit_depth") or "") or None,
                            maps=params.get("maps", True) is not False, sbsar=bool(params.get("sbsar")),
                            sbs=bool(params.get("sbs")), conform_tx=bool(params.get("conform_tx")),
@@ -461,13 +456,11 @@ def sd_publish(ctx, inputs, params):
            session="marvelous", live_only=True, effect=True, simulate=_sim_soft("Marvelous"), shelf=254,
            doc_fr="Coeur de mvdPublish : publish_marvelous (Publisher Marvelous).", doc_en="Core of mvdPublish.")
 def mvd_publish(ctx, inputs, params):
-    from dcc.marvelous.marvelous_export import publish_marvelous
-
     s = dc.need_session(ctx, inputs)
     _base_port_only(s, "marvelous", "mvd")
     project, _path = _project(ctx, params)
     core_starting(ctx)
-    res = publish_marvelous(project, dc.text_param(ctx, inputs.get("name"), "name"),
+    res = dcc_api.publish_marvelous(project, dc.text_param(ctx, inputs.get("name"), "name"),
                             file_format=str(params.get("format") or "abc"), options=params.get("options") or None,
                             with_zprj=bool(params.get("with_zprj")), description=str(params.get("description") or ""),
                             user=_user(ctx))
@@ -484,21 +477,18 @@ def mvd_publish(ctx, inputs, params):
            doc_fr="Coeur de zbPublish : publish_zbrush (Publisher ZBrush) ; ZBrush toujours relache.",
            doc_en="Core of zbPublish; ZBrush always released.")
 def zb_publish(ctx, inputs, params):
-    from dcc.zbrush.client import zbrush_client
-    from dcc.zbrush.zbrush_export import publish_zbrush
-
     s = dc.need_session(ctx, inputs)
     _base_port_only(s, "zbrush", "zb")
     project, project_path = _project(ctx, params)
-    ctx.add_cleanup(lambda: zbrush_client.release(timeout=2.0))
+    ctx.add_cleanup(lambda: dcc_api.zbrush_release(2.0))
     core_starting(ctx)
     try:
-        res = publish_zbrush(project_path, dc.text_param(ctx, inputs.get("name"), "name"), _ext(params.get("format")),
+        res = dcc_api.publish_zbrush(project_path, dc.text_param(ctx, inputs.get("name"), "name"), _ext(params.get("format")),
                              params.get("options") or {}, str(params.get("description") or ""), _user(ctx),
                              project_name=project)
     finally:
         try:
-            zbrush_client.release(timeout=2.0)
+            dcc_api.zbrush_release(2.0)
         except Exception:  # noqa: BLE001 - the run's cleanup tries again
             pass
     return _from_result(res, _user(ctx))
@@ -516,13 +506,11 @@ def zb_publish(ctx, inputs, params):
            session="mari", live_only=True, effect=True, simulate=_sim_soft("Mari"), shelf=273,
            doc_fr="Coeur de mariPublish : publish_mari (Publisher Mari).", doc_en="Core of mariPublish.")
 def mari_publish(ctx, inputs, params):
-    from dcc.mari.mari_export import publish_mari
-
     s = dc.need_session(ctx, inputs)
     _base_port_only(s, "mari", "mari")
     project, _path = _project(ctx, params)
     core_starting(ctx)
-    res = publish_mari(project, **_texture_tokens(inputs, params), file_format=str(params.get("format") or "tif"),
+    res = dcc_api.publish_mari(project, **_texture_tokens(inputs, params), file_format=str(params.get("format") or "tif"),
                        conform_tx=bool(params.get("conform_tx")), description=str(params.get("description") or ""),
                        user=_user(ctx), channels=params.get("channels") or None, **(params.get("extra") or {}))
     return _with_tx(_from_result(res, _user(ctx)), res)

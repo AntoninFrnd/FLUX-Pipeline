@@ -151,10 +151,11 @@ forbidden_modules =
 # (tests/import_contracts/test_dcc_boundary.py fails when a new one is missing).
 # The USD block is quarantined until the USD rewrite: its one direct import is ignored.
 [importlinter:contract:features-reach-dcc-through-api]
-name = features import the DCC drivers only through dcc.api
+name = features and flux_flows import the DCC drivers only through dcc.api
 type = forbidden
 source_modules =
     features
+    flux_flows
 forbidden_modules =
     dcc.bridge_secret
     dcc.houdini

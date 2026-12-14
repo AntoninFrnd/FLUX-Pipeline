@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from flux_flows.bridges import primitives, softs
 from flux_flows.bridges.primitives import BridgeError
+from dcc import api as dcc_api
 
 # ADR 0067: no farm mode (work sent to the farm = Dispatcher nodes).
 MODES = ("live_connect_or_open", "live_connect_only", "headless")
@@ -77,10 +78,8 @@ class HoudiniLiveSession(Session):
     soft = "houdini"
 
     def __init__(self, port: int, *, pid: Optional[int] = None, client: Any = None) -> None:
-        from dcc.houdini.client import HoudiniClient
-
         self.port, self.pid = int(port), pid
-        self.client = client or HoudiniClient(port=self.port)
+        self.client = client or dcc_api.houdini_session(self.port)
 
     def run(self, code: str, timeout: float = 600.0) -> Dict[str, Any]:
         return self.client.run(code, timeout=timeout)
@@ -125,7 +124,7 @@ class MayaLiveSession(Session):
     def run(self, code: str, timeout: float = 600.0) -> Dict[str, Any]:
         send = self._send
         if send is None:
-            from dcc.maya.maya_connection import send_command_direct as send
+            send = dcc_api.maya_send_command
         tmp = tempfile.mkdtemp(prefix="flux_flows_maya_")
         out = os.path.join(tmp, "result.json")
         try:
@@ -165,10 +164,9 @@ class ClientSession(Session):
 
     def run(self, code: str, timeout: float = 600.0) -> Dict[str, Any]:
         if self.soft in RUN_SOFTS:
-            from dcc.bridge_secret import get_secret
             from flux_flows.nodes.dcc_softs import client_for
 
-            resp = client_for(self, self.soft).verb({"action": "run", "code": code, "secret": get_secret(),
+            resp = client_for(self, self.soft).verb({"action": "run", "code": code, "secret": dcc_api.bridge_secret(),
                                                      "timeout": timeout}, timeout + 10.0)
             if isinstance(resp, dict) and not resp.get("ok") and not resp.get("error"):
                 resp = {**resp, "error": resp.get("msg") or "le logiciel a refuse le code"}
@@ -184,9 +182,7 @@ class MailboxSession(Session):
         self.soft, self.mailbox, self.port, self.pid = soft, mailbox, None, pid
 
     def run(self, code: str, timeout: float = 600.0) -> Dict[str, Any]:
-        from dcc.marvelous.client import mailbox_dir
-
-        return primitives.file_mailbox_call({"cmd": "run", "code": code}, mailbox_dir=str(mailbox_dir(self.mailbox)),
+        return primitives.file_mailbox_call({"cmd": "run", "code": code}, mailbox_dir=str(dcc_api.marvelous_mailbox_dir(self.mailbox)),
                                             timeout=timeout, raise_on_error=False)
 
 

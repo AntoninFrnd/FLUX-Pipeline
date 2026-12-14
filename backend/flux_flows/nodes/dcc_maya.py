@@ -26,6 +26,7 @@ from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.dcc_houdini import _exists_guard, _increment, run_script_node
 from flux_flows.nodes.registry import flow_node, port
+from dcc import api as dcc_api
 
 SOFT = "maya"
 _S = dc.session_port(SOFT, "Maya")
@@ -181,8 +182,6 @@ run_script_node(SOFT, "may", "Maya", _S, 194)
            doc_fr="Exporte la scene ou la selection de Maya vers un fichier (meme export que le Publisher Maya).",
            doc_en="Exports the Maya scene or selection to a file (same export as the Maya Publisher).")
 def may_export(ctx, inputs, params):
-    from dcc.maya.maya_export_client import _build_command, _read_envelope
-
     s = dc.need_session(ctx, inputs)
     out = Path(dc.path_input(ctx, inputs.get("path"), "path"))
     _exists_guard(str(out), bool(params.get("overwrite")))
@@ -192,9 +191,9 @@ def may_export(ctx, inputs, params):
     scope = "scene" if params.get("scope") == "scene" else "selection"
     fr = dc.frame_range(params.get("frame_range"))
     try:
-        cmd = _build_command(out, result_path, ext, scope, fr[:2] if fr else None, params.get("options") or None)
+        cmd = dcc_api.maya_export_command(out, result_path, ext, scope, fr[:2] if fr else None, params.get("options") or None)
         resp = s.run(cmd, 1800.0)
-        logs, errors = _read_envelope(result_path)
+        logs, errors = dcc_api.maya_export_envelope(result_path)
     finally:
         try:
             result_path.unlink()
@@ -244,8 +243,6 @@ def _send_through(session):
            doc_en="Imports a file into Maya like the Hub (USD flattened, import tagged for the update); reference = "
                   "Maya reference; proxy = live USD (mayaUsdProxyShape).")
 def may_import(ctx, inputs, params):
-    from dcc.maya.maya_hub import MayaHubError, import_into_maya
-
     s = dc.need_session(ctx, inputs)
     path = Path(dc.path_input(ctx, inputs.get("path"), "path"))
     if not path.exists():
@@ -258,25 +255,23 @@ def may_import(ctx, inputs, params):
         return {"nodes": [str(n) for n in got][:200]}
     project, rel = _project_of(path)
     try:
-        got = import_into_maya(path, port=s.port or 0, project_name=project, rel_path=rel, mode=mode,
+        got = dcc_api.maya_import(path, port=s.port or 0, project_name=project, rel_path=rel, mode=mode,
                                send=_send_through(s))
-    except MayaHubError as exc:
+    except dcc_api.maya_hub_error() as exc:
         raise NodeError(exc.message) from None
     return {"nodes": [got.get("file") or str(path)]}
 
 
 def _sim_update(ctx, inputs, params):
     """A dry run lists the imports that would be replaced (a read on an open session)."""
-    from dcc.maya.maya_hub import MayaHubError, update_imports
-
     s = inputs.get("session")
     if s is None:
         return {"lines": [{"kind": "skip", "text_fr": dc.SKIPPED_FR}], "outputs": {"updated": [], "skipped": 0}}
     try:
-        out = update_imports(s.port or 0, dry=True, only=str(inputs.get("node") or "") or None,
+        out = dcc_api.maya_update_imports(s.port or 0, dry=True, only=str(inputs.get("node") or "") or None,
                              call=lambda port, func, *args, timeout=60.0, module="maya_update":
                              maya_module_call(s, module, func, *args, timeout=timeout))
-    except MayaHubError as exc:
+    except dcc_api.maya_hub_error() as exc:
         return {"lines": [{"kind": "dcc", "text_fr": f"liste des imports illisible : {exc.message}"}],
                 "outputs": {"updated": [], "skipped": 0}}
     todo = [e["node"] for e in out["items"] if e["status"] == "update"]
@@ -297,14 +292,12 @@ def _sim_update(ctx, inputs, params):
            doc_en="Updates the FLUX imports of the scene whose LAST changed (like the MAJ button); vNNN imports stay "
                   "frozen.")
 def may_update_ref(ctx, inputs, params):
-    from dcc.maya.maya_hub import MayaHubError, update_imports
-
     s = dc.need_session(ctx, inputs)
     try:
-        out = update_imports(s.port or 0, only=str(inputs.get("node") or "") or None,
+        out = dcc_api.maya_update_imports(s.port or 0, only=str(inputs.get("node") or "") or None,
                              call=lambda port, func, *args, timeout=60.0, module="maya_update":
                              maya_module_call(s, module, func, *args, timeout=timeout))
-    except MayaHubError as exc:
+    except dcc_api.maya_hub_error() as exc:
         raise NodeError(exc.message) from None
     if not out["ok"]:
         raise NodeError(out["message"])
