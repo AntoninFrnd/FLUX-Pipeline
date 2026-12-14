@@ -17,7 +17,7 @@ entre dans la signature (pin change = nouvelle version du stage) ; `shot_summary
 
 Metadonnees via `core.repository_factory.get_repository()`, octets via filesystem / `get_storage()`.
 
-`review/keyframe.py` (ADR 0047) : client du protocole de l'API externe de Keyframe Pro (port 18181,
+`review/api.py` (ADR 0047), porte de la brique `bricks/flux_review` : client du protocole de l'API externe de Keyframe Pro (port 18181,
 entete 10 caracteres + JSON), projet = une timeline dans l'ordre + autres videos du dossier ; repli
 ligne de commande (premiere video) en mode Demo. `production/ref_media.py` : chaque depot `/ref` est
 journalise dans `ref/modif_logs.json` (versions, auteur), `versions()` et `shot_previews()` (zone `/ref` d'abord, sinon dernier publish image/video `last/*_last.ext` du dossier de la task ou d'une variante, `source: publish`). `production/montage_export.py` : export du montage

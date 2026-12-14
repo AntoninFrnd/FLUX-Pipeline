@@ -6,7 +6,7 @@ Couche HTTP, 12 routers : `actions`, `activity`, `dcc` (1770 l., logique metier 
 
 Nouvelle logique = dans `features/`, le router reste mince.
 
-Ajouts : `review` (ADR 0047, `features/review/keyframe.py`) : `GET /review/keyframe/status`,
+Ajouts : `review` (ADR 0047, `features/review/api.py`, brique `flux_review`) : `GET /review/keyframe/status`,
 `POST /review/keyframe/open` (echecs attendus renvoyes en `mode: none` + `code`, pas en HTTP 4xx).
 `production` : `GET /{p}/ref/versions` (versions d'une zone `/ref` depuis son modif log) et
 `POST /{p}/shot-previews` (last des zones `/ref` des taches des shots, apercu Timeline ; repli sur le dernier publish image/video de la tache). `GET /{p}/ref/file?scope=publish` streame ce publish. `POST /{p}/montage/export` exporte le montage (ADR 0053).

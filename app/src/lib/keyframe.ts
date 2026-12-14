@@ -1,6 +1,6 @@
 // keyframe.ts — open pipeline videos in Keyframe Pro (retake 09).
 //
-// The backend (features/review/keyframe.py) picks the way in: the external API
+// The backend (features/review/api.py, brick flux_review) picks the way in: the external API
 // of a licensed Keyframe Pro (whole edit in one timeline + the other videos of
 // the folder), else the command line (first video only, demo mode included).
 // Here: one call, the toasts, and the last fallback when Keyframe is absent

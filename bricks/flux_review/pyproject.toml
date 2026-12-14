@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-review"
+version = "0.1.0"
+description = "Open pipeline videos in Keyframe Pro: one timeline through its external API, else the first file."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime", "flux-naming"]
+
+[project.scripts]
+flux-review = "flux_review.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

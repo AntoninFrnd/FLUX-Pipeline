@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from core.logger import get_logger
 from core.paths import get_project_path, is_subpath
-from features.review import keyframe
+from features.review import api as keyframe
 
 log = get_logger(__name__)
 router = APIRouter()

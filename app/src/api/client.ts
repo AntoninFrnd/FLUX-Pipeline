@@ -1636,7 +1636,7 @@ export interface ShotPreviewMedia {
   version: string; version_file: string; version_count: number; abs_path: string
   source?: 'ref' | 'publish'      // publish = DCC publish in the step folder (no /ref drop)
 }
-// Keyframe Pro (retake 09, backend features/review/keyframe.py).
+// Keyframe Pro (retake 09, backend features/review/api.py, brick flux_review).
 export interface KeyframeStatus {
   installed: boolean; exe: string; flavor: '' | 'pro' | 'mp'
   api: 'ready' | 'not_running' | 'not_licensed' | 'error'
