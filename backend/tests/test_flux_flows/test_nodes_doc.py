@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from flux_flows.nodes import registry
+from node_packs import plug_node_packs
 
 DOC = Path(__file__).resolve().parents[3] / "docs" / "user" / "flows" / "03_INDEX_NODES.md"
 # Same heading as NODE_HEADING in nodeDoc.tsx.
@@ -29,6 +30,12 @@ def _sections() -> dict:
         elif current:
             out[current]["body"].append(line)
     return out
+
+
+
+def setUpModule() -> None:  # noqa: N802 (unittest API)
+    # The brick node packs are documented too: they live in the production brick's node pack.
+    plug_node_packs()
 
 
 class NodesDoc(unittest.TestCase):

@@ -13,6 +13,9 @@
 # overwrite by default, containment of overwrite (common.check_destructive_target),
 # a simulate() that writes nothing. publish_core is not touched (zone a risque).
 #
+# The project / production readers and flux.archive left with the production brick
+# (flux_production.flow_nodes, its node pack, bricks step 7).
+#
 # A publish record (type ``publish``) is a dict: path, dir, file, name, version,
 # user, date, time, soft, type, ext. The activity log keeps neither soft, type nor
 # version (02 §7 note 1): they are deduced from the file name and extension (V1).
@@ -28,7 +31,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 from flux_flows.nodes.common import (
-    archive_into_project, archive_preview, as_bool, as_path, check_destructive_target,
+    as_bool, as_path, check_destructive_target,
 )
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
@@ -515,129 +518,6 @@ def resolve_path(ctx, inputs, params):
     return {"path": str(found) if found else None, "dir": str(folder), "exists": bool(found and found.exists())}
 
 
-# -- project / production readers ---------------------------------------------------
-
-@flow_node("flux.project_info", "ProjectInfo", icon="FolderKanban",
-           inputs=[_PROJECT],
-           outputs=[port("name", "str", "Nom du projet", "Project name", "DEMO"),
-                    port("path", "dir", "Dossier du projet", "Project folder"),
-                    port("tokens", "dict", "Tokens du projet (tokens.json)", "Project tokens (tokens.json)")],
-           shelf=44, aliases=["projet", "project", "tokens"],
-           doc_fr="Donne le nom, le dossier et les tokens d'un projet.",
-           doc_en="Gives the name, folder and tokens of a project.")
-def project_info(ctx, inputs, params):
-    from core.tokens_store import load_tokens
-
-    name, path = _project(ctx, inputs.get("project"))
-    return {"name": name, "path": str(path), "tokens": load_tokens(path)}
-
-
-def _production(name: str) -> Dict[str, Any]:
-    from features.production.api import load_production
-
-    return load_production(name)
-
-
-def _entity_folder(path: Path, kind: str, **keys: str) -> Optional[str]:
-    from features.production.api import resolve_entity_rel
-
-    rel = resolve_entity_rel(path, kind, **keys)
-    return str(path / rel) if rel else None
-
-
-def _seq_names(data: Dict[str, Any]) -> Dict[str, str]:
-    return {s.get("id"): str(s.get("name") or "") for s in data.get("sequences") or []}
-
-
-@flow_node("flux.asset_info", "AssetInfo", icon="Box",
-           inputs=[_PROJECT,
-                   port("asset", "str", "Asset : nom ou type/nom", "Asset: name or type/name", "char/hero",
-                        required=True)],
-           outputs=[port("found", "bool", "L'asset existe dans la Production", "The asset exists in Production", True),
-                    port("type", "str", "Type de l'asset", "Asset type", "char"),
-                    port("folder", "dir", "Dossier de l'asset", "Asset folder"),
-                    port("record", "dict", "Fiche Production de l'asset", "Production record of the asset")],
-           shelf=45, aliases=["asset", "fiche asset"],
-           doc_fr="Lit la fiche Production d'un asset et son dossier.",
-           doc_en="Reads the Production record of an asset and its folder.")
-def asset_info(ctx, inputs, params):
-    name, path = _project(ctx, inputs.get("project"))
-    typ, _, nm = _required_text(inputs.get("asset"), "asset").lower().replace("\\", "/").rpartition("/")
-    hits = [a for a in _production(name).get("assets") or []
-            if str(a.get("name") or "") == nm and (not typ or str(a.get("type") or "") == typ)]
-    if len(hits) > 1:
-        types = ", ".join(sorted(str(a.get("type")) for a in hits))
-        raise NodeError(f"Asset `{nm}` ambigu ({types}) : ecris type/nom", code="E_PARAM_INVALID")
-    if not hits:
-        return {"found": False, "type": typ or None, "folder": None, "record": {}}
-    record = hits[0]
-    kind = str(record.get("type") or "")
-    return {"found": True, "type": kind, "record": dict(record),
-            "folder": _entity_folder(path, "asset", type_=kind, name=nm)}
-
-
-@flow_node("flux.shot_info", "ShotInfo", icon="Clapperboard",
-           inputs=[_PROJECT,
-                   port("seq", "str", "Sequence (token seq)", "Sequence (seq token)", "010", required=True, tokens="seq"),
-                   port("shot", "str", "Plan (token shot)", "Shot (shot token)", "0010", required=True, tokens="shot")],
-           outputs=[port("found", "bool", "Le plan existe dans la Production", "The shot exists in Production", True),
-                    port("folder", "dir", "Dossier du plan", "Shot folder"),
-                    port("record", "dict", "Fiche Production du plan", "Production record of the shot")],
-           shelf=46, aliases=["plan", "shot", "fiche plan"],
-           doc_fr="Lit la fiche Production d'un plan et son dossier.",
-           doc_en="Reads the Production record of a shot and its folder.")
-def shot_info(ctx, inputs, params):
-    name, path = _project(ctx, inputs.get("project"))
-    seq = _required_text(inputs.get("seq"), "seq").lower()
-    shot = _required_text(inputs.get("shot"), "shot").lower()
-    data = _production(name)
-    seq_ids = {i for i, n in _seq_names(data).items() if n == seq}
-    hits = [s for s in data.get("shots") or [] if s.get("seq_id") in seq_ids and str(s.get("name") or "") == shot]
-    if not hits:
-        return {"found": False, "folder": None, "record": {}}
-    return {"found": True, "record": {**hits[0], "seq": seq},
-            "folder": _entity_folder(path, "shot", seq=seq, shot=shot)}
-
-
-@flow_node("flux.list_assets", "ListAssets", icon="Boxes",
-           inputs=[_PROJECT],
-           outputs=[port("names", "list[str]", "Noms des assets", "Asset names", ["hero", "tree"]),
-                    port("records", "list[dict]", "Fiches Production", "Production records"),
-                    port("count", "int", "Nombre d'assets", "Number of assets", 2)],
-           params=[port("type", "pattern", "Motif sur le type (vide : tous)", "Pattern on the type (empty: all)",
-                        "char props")],
-           shelf=47, aliases=["assets", "liste assets"],
-           doc_fr="Liste les assets de la Production, filtres par type.",
-           doc_en="Lists the Production assets, filtered by type.")
-def list_assets(ctx, inputs, params):
-    name, _path = _project(ctx, inputs.get("project"))
-    assets = list(_production(name).get("assets") or [])
-    keep = _mask(params.get("type"), [str(a.get("type") or "") for a in assets], "type")
-    records = [dict(a) for a, k in zip(assets, keep) if k]
-    return {"names": [str(a.get("name") or "") for a in records], "records": records, "count": len(records)}
-
-
-@flow_node("flux.list_shots", "ListShots", icon="Film",
-           inputs=[_PROJECT],
-           outputs=[port("names", "list[str]", "Plans seq/shot", "Shots seq/shot", ["010/0010"]),
-                    port("records", "list[dict]", "Fiches Production (avec seq)", "Production records (with seq)"),
-                    port("count", "int", "Nombre de plans", "Number of shots", 1)],
-           params=[port("seq", "pattern", "Motif sur la sequence (vide : toutes)",
-                        "Pattern on the sequence (empty: all)", "01*")],
-           shelf=48, aliases=["plans", "shots", "liste plans"],
-           doc_fr="Liste les plans de la Production (seq/shot), filtres par sequence.",
-           doc_en="Lists the Production shots (seq/shot), filtered by sequence.")
-def list_shots(ctx, inputs, params):
-    name, _path = _project(ctx, inputs.get("project"))
-    data = _production(name)
-    seqs = _seq_names(data)
-    shots = [{**s, "seq": seqs.get(s.get("seq_id"), "")} for s in data.get("shots") or []]
-    keep = _mask(params.get("seq"), [s["seq"] for s in shots], "seq")
-    records = [s for s, k in zip(shots, keep) if k]
-    return {"names": [f"{s['seq']}/{s.get('name') or ''}" for s in records], "records": records,
-            "count": len(records)}
-
-
 # -- flux.ping / log_activity -------------------------------------------------------
 
 def _ping_args(ctx, inputs) -> Tuple[str, str, str]:
@@ -716,31 +596,6 @@ def log_activity(ctx, inputs, params):
                      dest_folder=folder):
         raise NodeError("Le fil Activite n'a pas pu etre ecrit")
     return {}
-
-
-# -- flux.archive -------------------------------------------------------------------
-
-def _simulate_archive(ctx, inputs, params):
-    path = as_path(ctx, inputs.get("path"), "chemin a archiver")
-    dest = archive_preview(ctx, path)
-    lines = [_line("archive", f"archiverait {path} vers {dest}", path)]
-    if not path.exists():
-        lines.append(_line("warn", f"{path} n'existe pas encore", path))
-    return {"lines": lines, "outputs": {"archived_to": str(dest)}}
-
-
-@flow_node("flux.archive", "Archive", icon="Archive",
-           inputs=[_EXEC, port("path", "path", "Fichier ou dossier du projet", "Project file or folder",
-                               "shots/010/0010/tmp", required=True)],
-           outputs=[*_EXITS, port("archived_to", "path", "Ou il a ete archive", "Where it was archived")],
-           effect=True, simulate=_simulate_archive, shelf=81, aliases=["archiver", "ranger", "corbeille"],
-           doc_fr="Deplace un fichier ou un dossier du projet dans ARCHIVE/<date>_<ARTISTE>/. N'efface jamais.",
-           doc_en="Moves a project file or folder into ARCHIVE/<date>_<ARTIST>/. Never erases.")
-def archive(ctx, inputs, params):
-    path = as_path(ctx, inputs.get("path"), "chemin a archiver")
-    dest = archive_into_project(ctx, path)
-    ctx.log(f"archive : {path} -> {dest}")
-    return {"archived_to": str(dest)}
 
 
 # -- flux.publish_file --------------------------------------------------------------

@@ -19,6 +19,7 @@ ffmpeg). Imports only `flux_runtime` and `flux_naming` from FLUX (import-linter 
 | `infrastructure/` | entity folders and the archive move, disk scan, read cache, ffmpeg |
 | `services/` | `Plannings`, `EntityArchive`, `DiskSync`, `Renaming`, `RefMedia`, `export_montage` |
 | `ui/cli.py` | `flux-production scan PROJECT`, `folder PROJECT KIND`, `ffmpeg` (read-only) |
+| `flow_nodes.py` | Flows node pack (ADR 0100 point 2): ProjectInfo, AssetInfo, ShotInfo, ListAssets, ListShots, Archive (ids `flux.*`); imports the Flows node registry, contract, path helpers and patterns only; `use_production` plugs the host's projects, plannings and token books |
 
 The FLUX backend (`backend/features/production/api.py`) plugs in its metadata repository, its token store, the
 modif logs, the folder manager, the setup-folder routing and the current user, at each call; the HTTP routes stay

@@ -10,12 +10,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, List, Tuple
 
-from flux_flows.nodes.contract import NodeError
+from flux_flows.nodes.contract import NodeContext, NodeError
 
 _FLUX_HEADS = ("$FLUX/", "$FLUX\\", "${FLUX}/", "${FLUX}\\")
 
 
-def as_path(ctx, value: Any, what: str = "chemin") -> Path:
+def as_path(ctx: NodeContext, value: Any, what: str = "chemin") -> Path:
     if isinstance(value, dict) and value.get("path"):   # a publish record given as a path
         value = value["path"]
     text = "" if value is None else str(value).strip()
@@ -83,7 +83,7 @@ def check_destructive_target(path: Path) -> Path:
     return target
 
 
-def in_project(ctx, path: Path) -> bool:
+def in_project(ctx: NodeContext, path: Path) -> bool:
     """True when *path* is inside the run's project folder."""
     base = (ctx.context or {}).get("project_path")
     if not base:
@@ -95,7 +95,7 @@ def in_project(ctx, path: Path) -> bool:
         return False
 
 
-# -- project archive (action.delete mode archive, flux.archive) ----------------------
+# -- project archive (action.delete mode archive) --------------------------------------
 
 def archive_rel(ctx, path: Path) -> Tuple[Path, str]:
     """(project root, project-relative path) of *path*; outside the run's project = NodeError."""

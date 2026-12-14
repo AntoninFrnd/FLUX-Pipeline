@@ -16,8 +16,14 @@ from unittest import mock
 
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
+from node_packs import plug_node_packs
 
 _HAS_PXR = importlib.util.find_spec("pxr") is not None
+
+
+def setUpModule() -> None:  # noqa: N802 (unittest API)
+    # The production readers and Archive live in the production brick's node pack.
+    plug_node_packs()
 
 
 def _spec(node_type):
@@ -282,13 +288,12 @@ class FluxNodesTest(unittest.TestCase):
         return mock.patch("features.production.api.load_production", return_value=PRODUCTION)
 
     def test_asset_and_shot_info(self):
-        with self.prod(), mock.patch("features.production.api.resolve_entity_rel",
-                                     return_value="assets/char/hero") as rel:
+        with self.prod(), mock.patch("core.tokens_store.load_tokens", return_value={}) as tokens:
             out = self.call("flux.asset_info", {"asset": "Hero"})
             self.assertTrue(out["found"])
             self.assertEqual(out["type"], "char")
             self.assertEqual(Path(out["folder"]), self.project / "assets" / "char" / "hero")
-            rel.assert_called_with(self.project, "asset", type_="char", name="hero")
+            tokens.assert_called_with(self.project)
             self.assertEqual(self.call("flux.asset_info", {"asset": "set/tree"})["record"]["id"], "a3")
             with self.assertRaises(NodeError):     # tree is props and set
                 self.call("flux.asset_info", {"asset": "tree"})
