@@ -13,8 +13,8 @@ from unittest import mock
 from features.folder_manager import seq_shot_creator as ssc
 from core.tokens_store import load_tokens, save_tokens
 from flux_naming.tokens import build_default_tokens
-from features.production import rename
-from features.production.reconcile import reconcile
+from features.production import api as rename
+from features.production.api import reconcile
 
 
 def _production() -> dict:
@@ -47,7 +47,7 @@ class RenameSeqShot(unittest.TestCase):
         (self.project / "shots/001/backup/001_render_bak1.hip").write_text("old", encoding="utf-8")
 
     def test_an_empty_shot_is_renamed_on_disk(self) -> None:
-        self.assertEqual(rename.blockers(self.project, "shot", "001", "0010"), [])
+        self.assertEqual(rename.rename_blockers(self.project, "shot", "001", "0010"), [])
         prod = _production()
         rename.rename_in_production(prod, "shot", "001", "0010", "0015")
         res = rename.rename_on_disk(self.project, "shot", "001", "0010", "0015")
@@ -62,11 +62,11 @@ class RenameSeqShot(unittest.TestCase):
     def test_a_shot_with_publishes_is_refused(self) -> None:
         pub = self.project / "shots/001/0010/anim/blocking/proj_sq001_sh0010_anim_blocking_main_last.usd"
         pub.write_text("x", encoding="utf-8")
-        self.assertEqual(rename.blockers(self.project, "shot", "001", "0010"),
+        self.assertEqual(rename.rename_blockers(self.project, "shot", "001", "0010"),
                          ["shots/001/0010/anim/blocking/proj_sq001_sh0010_anim_blocking_main_last.usd"])
 
     def test_a_sequence_is_renamed_with_its_shots_and_keeps_its_render_scene(self) -> None:
-        self.assertEqual(rename.blockers(self.project, "seq", "001"), [])
+        self.assertEqual(rename.rename_blockers(self.project, "seq", "001"), [])
         prod = _production()
         rename.rename_in_production(prod, "seq", "001", "", "005")
         res = rename.rename_on_disk(self.project, "seq", "001", "", "005")
@@ -92,7 +92,7 @@ class RenameSeqShot(unittest.TestCase):
         self.assertEqual(sorted(s["name"] for s in prod["shots"]), ["0015", "0020"])
 
     def test_a_stale_save_under_the_old_name_is_corrected(self) -> None:
-        from features.production.archive import keep_archived_out
+        from features.production.api import keep_archived_out
 
         saved = _production()
         rename.rename_in_production(saved, "shot", "001", "0010", "0015")
@@ -103,7 +103,7 @@ class RenameSeqShot(unittest.TestCase):
     def test_quick_successive_renames_keep_the_stored_name(self) -> None:
         # 2026-10-01: 010 -> 015 -> 100 -> 015 in the same minute, the page's late
         # saves still carry intermediate names: the stored name always wins.
-        from features.production.archive import keep_archived_out
+        from features.production.api import keep_archived_out
 
         saved = _production()
         for old, new in (("0010", "0015"), ("0015", "0100"), ("0100", "0015")):

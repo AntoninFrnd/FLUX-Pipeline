@@ -6,10 +6,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
+
+from flux_naming.tokens import TOKEN_SECTIONS, build_default_tokens, normalize_tokens
 
 from core.logger import get_logger
 from core.repository_factory import get_repository
-from flux_naming.tokens import TOKEN_SECTIONS, build_default_tokens, normalize_tokens
 
 log = get_logger(__name__)
 
@@ -18,7 +20,7 @@ log = get_logger(__name__)
 _COLLECTION = "tokens"
 
 
-def load_tokens(project_path: Path) -> dict:
+def load_tokens(project_path: Path) -> dict[str, Any]:
     """Load tokens.json for *project_path*; defaults when absent or not of this convention."""
     tokens = normalize_tokens(get_repository().get(_COLLECTION, str(project_path)))
     if tokens is None:
@@ -27,7 +29,7 @@ def load_tokens(project_path: Path) -> dict:
     return tokens
 
 
-def save_tokens(project_path: Path, tokens: dict) -> bool:
+def save_tokens(project_path: Path, tokens: dict[str, Any]) -> bool:
     """Write *tokens* to tokens.json atomically. Returns True on success."""
     ok = get_repository().set(_COLLECTION, str(project_path), tokens)
     if not ok:

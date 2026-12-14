@@ -1,19 +1,26 @@
-# test_shot_retake.py - a shotboard idea sent to Production becomes a 'retake' comment (ADR 0083).
+"""Planning edits: a shotboard idea sent to Production becomes a 'retake' comment (ADR 0083)."""
 
 from __future__ import annotations
 
 import unittest
 
-from features.production import production_store as store
+from flux_production.core import planning as store
 
 
 def _prod():
     return {
         "sequences": [{"id": "s1", "name": "010", "steps": [{"id": "t1", "name": "layout"}]}],
-        "shots": [{"id": "h1", "seq_id": "s1", "name": "0010", "inherit_steps": True,
-                   "steps": [{"id": "t2", "name": "anim"}],
-                   "step_details": {"anim": {"comments": [{"id": "c_old", "text": "old", "kind": "note"}]}},
-                   "locked": {"by": "adam", "at": "2026-10-30"}}],
+        "shots": [
+            {
+                "id": "h1",
+                "seq_id": "s1",
+                "name": "0010",
+                "inherit_steps": True,
+                "steps": [{"id": "t2", "name": "anim"}],
+                "step_details": {"anim": {"comments": [{"id": "c_old", "text": "old", "kind": "note"}]}},
+                "locked": {"by": "adam", "at": "2026-10-30"},
+            }
+        ],
     }
 
 
@@ -35,8 +42,12 @@ class ShotRetake(unittest.TestCase):
 
     def test_unknown_shot_step_or_empty(self):
         p = _prod()
-        for seq, shot, step, text in (("999", "0010", "anim", "x"), ("010", "9999", "anim", "x"),
-                                      ("010", "0010", "comp", "x"), ("010", "0010", "anim", "  ")):
+        for seq, shot, step, text in (
+            ("999", "0010", "anim", "x"),
+            ("010", "9999", "anim", "x"),
+            ("010", "0010", "comp", "x"),
+            ("010", "0010", "anim", "  "),
+        ):
             with self.assertRaises(ValueError):
                 store.add_shot_retake_comment(p, seq, shot, step, text, "bob", "2026-10-30", "10:00")
 

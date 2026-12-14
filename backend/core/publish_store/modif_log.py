@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 from core.repository_factory import get_repository
@@ -53,7 +54,7 @@ def append_log(
     return ok
 
 
-def read_logs(folder_path: Path) -> list[dict]:
+def read_logs(folder_path: Path) -> list[dict[str, Any]]:
     """Return all log entries sorted by date/time descending."""
     raw = get_repository().get(_COLLECTION, str(folder_path))
     if not isinstance(raw, list):

@@ -834,7 +834,7 @@ def _simulate_call_function(ctx, inputs, params):
            outputs=[*_EXITS, port("result", "any", "Ce que la fonction renvoie", "What the function returns")],
            params=[port("function", "str", "package.module:fonction (packages features, core, dcc de FLUX)",
                         "package.module:function (FLUX packages features, core, dcc)",
-                        "features.production.production_store:load_production", required=True)],
+                        "features.production.api:load_production", required=True)],
            destructive=True, simulate=_simulate_call_function, shelf=83, aliases=["fonction", "python", "api"],
            doc_fr="Appelle une fonction du code de FLUX (features, core, dcc). Code libre : jamais lance en essai "
                   "a blanc. Un argument absent prend la valeur du contexte du meme nom.",

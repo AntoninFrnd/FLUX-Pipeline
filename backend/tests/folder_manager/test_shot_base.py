@@ -15,7 +15,7 @@ from features.folder_manager import seq_shot_creator as ssc
 from core.tokens_store import save_tokens
 from flux_naming.constants import DEFAULT_SHOT_STEPS
 from flux_naming.tokens import build_default_tokens
-from features.production.sync import sync_production_to_disk
+from features.production.api import sync_production_to_disk
 
 _NO_HIP = {"ok": False, "error": "test"}
 _STEPS = set(DEFAULT_SHOT_STEPS)

@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.production import production_store as store
+from features.production import api as store
 
 
 def _patch_path(path: Path):

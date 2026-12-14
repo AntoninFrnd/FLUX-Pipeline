@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from flux_naming.tokens import build_default_tokens
-from features.production.disk_scan import scan_project_assets, scan_project_shots
+from features.production.api import scan_project_assets, scan_project_shots
 
 
 class ShotScan(unittest.TestCase):

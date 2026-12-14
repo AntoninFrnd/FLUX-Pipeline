@@ -291,7 +291,7 @@ export interface ProductionSequence {
   locked?: ProductionLock          // 2026-09-30: blocks edits / rename / delete
 }
 
-// Lock of a sequence / shot (backend features/production/lock.py).
+// Lock of a sequence / shot (bricks/flux_production core/locks.py).
 export interface ProductionLock { by: string; at: string }
 
 // Casting link (ADR 0020): count = number of instances in the shot stage (name_01, name_02...),

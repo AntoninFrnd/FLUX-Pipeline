@@ -12,8 +12,8 @@ from unittest import mock
 from features.folder_manager import seq_shot_creator as ssc
 from core.tokens_store import save_tokens
 from flux_naming.tokens import build_default_tokens
-from features.production import ref_media
-from features.production.sync import row_steps, sync_production_to_disk
+from features.production.api import ref_media as production_ref_media
+from features.production.api import row_steps, sync_production_to_disk
 
 
 def _production(rows: list[dict]) -> dict:
@@ -65,18 +65,18 @@ class RowSteps(unittest.TestCase):
 
 class RefMediaShotRoot(_Base):
     def test_shot_step_task_root(self) -> None:
-        rel = ref_media.resolve_ref_root(self.project, "shot", seq="010", shot="0030", step="light", task="key")
+        rel = production_ref_media().resolve_ref_root(self.project, "shot", seq="010", shot="0030", step="light", task="key")
         self.assertEqual(rel, "shots/010/0030/light/key")
 
     def test_sequence_step_root(self) -> None:
-        rel = ref_media.resolve_ref_root(self.project, "seq", seq="010", step="light")
+        rel = production_ref_media().resolve_ref_root(self.project, "seq", seq="010", step="light")
         self.assertEqual(rel, "shots/010/light")
 
     def test_episode_comes_from_the_seq_token(self) -> None:
         self.tokens["ep"] = ["001"]
         self.tokens["seq"]["010"] = "001"
         save_tokens(self.project, self.tokens)
-        rel = ref_media.resolve_ref_root(self.project, "shot", seq="010", shot="0030", step="anim")
+        rel = production_ref_media().resolve_ref_root(self.project, "shot", seq="010", shot="0030", step="anim")
         self.assertEqual(rel, "shots/001/010/0030/anim")
 
 

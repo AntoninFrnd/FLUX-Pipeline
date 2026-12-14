@@ -68,7 +68,7 @@ class NoRenderPathTests(unittest.TestCase):
                              text=True, timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr[-2000:])
         loaded = out.stdout.split()
-        self.assertIn("features.production.production_store", loaded)
+        self.assertIn("flux_production.services.plannings", loaded)
         self.assertEqual(sorted(n for n in loaded if _forbidden(n)), [])
 
 

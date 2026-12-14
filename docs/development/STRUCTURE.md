@@ -57,7 +57,7 @@ FLUX_Pipeline/
 ├── bricks/                   briques reutilisables hors FLUX, un pyproject.toml chacune (Python >= 3.11)
 │   ├── flux_naming/src/      lib pure du nommage : constants, naming (noms de fichiers), tokens (forme de tokens.json), layout (gabarit des chemins, ADR 0097) ;
 │   │                         stdlib seule, Python 3.10 (Maya 2024), I/O de tokens.json dans backend/core/tokens_store.py
-│   ├── flux_runtime/src, flux_dispatcher/src, flux_activity/src, flux_launcher/src : briques sorties de backend/ (etape 7),
+│   ├── flux_runtime/src, flux_dispatcher/src, flux_activity/src, flux_launcher/src, flux_production/src : briques sorties de backend/ (etape 7),
 │   │                         chacune derriere la porte features/<feature>/api.py ; src/ mis au sys.path par backend/core/__init__.py
 │   └── flux_contracts/       contrats seulement (Profile, Entities, Locations), stdlib, sans I/O ; tests/ test_flux_contracts_*.py ;
 │                             flux_contracts/testing.py : tests de contrat reutilisables par chaque provider ; au pathex de backend.spec

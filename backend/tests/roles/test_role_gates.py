@@ -10,7 +10,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 import main
-from features.production import lock
+from features.production import api as lock
 from features.roles import project_roles as pr
 
 

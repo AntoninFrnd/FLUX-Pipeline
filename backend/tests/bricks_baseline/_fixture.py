@@ -57,7 +57,7 @@ class BaselineProject:
 
     def start(self) -> None:
         from core import repository_factory as rf
-        from features.production import scan_cache
+        from features.production import api as production_api
 
         (self.root / "CONFIG").mkdir(parents=True)
         self.project.mkdir(parents=True)
@@ -73,20 +73,20 @@ class BaselineProject:
         self._patches.append(mock.patch("core.paths.get_activity_path", return_value=feed))
         for p in self._patches:
             p.start()
-        scan_cache.invalidate_all()
+        production_api.invalidate_scan_cache()
         self._populate()
 
     def stop(self) -> None:
-        from features.production import scan_cache
+        from features.production import api as production_api
 
-        scan_cache.invalidate_all()
+        production_api.invalidate_scan_cache()
         for p in reversed(self._patches):
             p.stop()
         self._tmp.cleanup()
 
     def _populate(self) -> None:
         from core import tokens_store as tok
-        from features.production import production_store as store
+        from features.production import api as store
         from core.publish_store import last_pointer as lp
         from flux_naming import layout
         from flux_naming.naming import build_filename, get_base_name

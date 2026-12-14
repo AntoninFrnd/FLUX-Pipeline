@@ -1,11 +1,11 @@
-# test_production_lock.py - a locked sequence / shot cannot be edited, renamed or deleted.
+"""A locked sequence / shot cannot be edited, renamed or deleted."""
 
 from __future__ import annotations
 
 import copy
 import unittest
 
-from features.production import lock
+from flux_production.core import locks as lock
 
 
 def _prod():
@@ -47,9 +47,9 @@ class ProductionLock(unittest.TestCase):
         prev = _prod()
         lock.set_lock(prev, "seq", "010", "", True, "adam")
         new = copy.deepcopy(prev)
-        new["sequences"][0]["name"] = "999"                 # rename of a locked seq
-        new["shots"] = [s for s in new["shots"] if s["id"] != "h1"]   # its shot removed
-        new["shots"][0]["frame_start"] = 2001                  # unlocked shot edit kept
+        new["sequences"][0]["name"] = "999"  # rename of a locked seq
+        new["shots"] = [s for s in new["shots"] if s["id"] != "h1"]  # its shot removed
+        new["shots"][0]["frame_start"] = 2001  # unlocked shot edit kept
         restored = lock.keep_locked(new, prev)
         self.assertEqual(new["sequences"][0]["name"], "010")
         self.assertIn("h1", [s["id"] for s in new["shots"]])
@@ -75,14 +75,14 @@ class ProductionLock(unittest.TestCase):
         new = copy.deepcopy(prev)
         new["shots"][0]["locked"]["by"] = "ADAM_FR"
         self.assertEqual(lock.keep_locked(new, prev), [])
-        self.assertEqual(new["shots"][0]["locked"]["by"], "ADAM")   # stored lock kept
+        self.assertEqual(new["shots"][0]["locked"]["by"], "ADAM")  # stored lock kept
 
     def test_save_cannot_add_or_drop_a_lock(self):
         prev = _prod()
         lock.set_lock(prev, "shot", "020", "0010", True, "adam")
         new = copy.deepcopy(prev)
-        new["shots"][0]["locked"] = {"by": "x"}   # lock smuggled in a save
-        del new["shots"][1]["locked"]             # lock dropped by a stale client
+        new["shots"][0]["locked"] = {"by": "x"}  # lock smuggled in a save
+        del new["shots"][1]["locked"]  # lock dropped by a stale client
         lock.keep_locked(new, prev)
         self.assertNotIn("locked", new["shots"][0])
         self.assertEqual(new["shots"][1]["locked"]["by"], "adam")

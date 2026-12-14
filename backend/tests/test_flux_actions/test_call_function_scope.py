@@ -11,8 +11,8 @@ class CallFunctionScope(unittest.TestCase):
     def test_flux_packages_allowed(self) -> None:
         func = resolve_function("core.paths:to_flux_token")
         self.assertTrue(callable(func))
-        self.assertEqual(check_function_ref("features.production.archive:archive_folder"),
-                         ("features.production.archive", "archive_folder"))
+        self.assertEqual(check_function_ref("features.production.api:archive_folder"),
+                         ("features.production.api", "archive_folder"))
 
     def test_other_modules_refused(self) -> None:
         for ref in ("os:remove", "subprocess:run", "shutil:rmtree", "builtins:eval",

@@ -67,7 +67,7 @@ interface PendingArchive {
 
 // Deleting a sequence / shot and unlocking ask for a slide to confirm (2026-10-09,
 // was typing Understand). The unlock still sends this phrase: the backend guard
-// (features/production/lock.py UNLOCK_PHRASE) checks it.
+// (bricks/flux_production core/locks.py UNLOCK_PHRASE) checks it.
 export const UNLOCK_PHRASE = 'Understand'
 
 // Open a Production entity's folder in the Folder Manager (B1, 2026-09-28).

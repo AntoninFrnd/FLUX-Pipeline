@@ -10,12 +10,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fastapi import HTTPException
-
 from core.json_repository import JsonFileRepository
 from core.sqlite_repository import SqliteRepository
+from fastapi import HTTPException
 from features.notify import dm_actions
-from features.production import production_store as store
+from features.production import api as store
 from routers import production as router
 
 PROJECT = "proj"
@@ -46,7 +45,7 @@ class _StaleSave:
             mock.patch.object(store, "get_repository", return_value=repo),
             mock.patch.object(router, "_ensure_project"),
             mock.patch.object(router, "get_project_path", return_value=Path(tmp.name)),
-            mock.patch.object(router, "sync_production_to_disk", return_value={}),
+            mock.patch.object(router.prod, "sync_production_to_disk", return_value={}),
             mock.patch.object(router, "_refresh_changed_shot_stages", return_value=[]),
             mock.patch("features.notify.api.on_production"),
             mock.patch("features.roles.api.can", return_value=True),
@@ -109,10 +108,10 @@ class _StaleSave:
             return production, {}, []
 
         with mock.patch.object(router, "get_all_events", return_value=[]), \
-             mock.patch.object(router, "scan_project_assets", side_effect=scan), \
-             mock.patch.object(router, "scan_project_shots", return_value=[]), \
-             mock.patch.object(router, "reconcile", side_effect=reconcile), \
-             mock.patch.object(router.prod_archive, "prune_absent_auto"):
+             mock.patch.object(router.prod, "scan_project_assets", side_effect=scan), \
+             mock.patch.object(router.prod, "scan_project_shots", return_value=[]), \
+             mock.patch.object(router.prod, "reconcile", side_effect=reconcile), \
+             mock.patch.object(router.prod, "prune_absent_auto"):
             result = asyncio.run(router._compute_production(PROJECT))
         stored, version = self.load_view()
         self.assertEqual(_status(stored), "APPROVED")

@@ -79,7 +79,7 @@ class NativePersonsContract(PersonsContractTests, _Project):
         self.assertEqual(people["BOB"].display_name, "BOB")
 
     def test_every_assignee_is_a_person_key(self) -> None:
-        from features.production import production_store as store
+        from features.production import api as store
 
         data = store.load_production(PROJECT)
         data["assets"][0]["step_details"] = {"model": {"assignee": "ALICE, BOB"}}
@@ -106,7 +106,7 @@ class NativeMapping(_Project):
         self.assertEqual(NativeEntities().list_tasks(SHOT), [])
 
     def test_shot_inherits_sequence_tasks(self) -> None:
-        from features.production import production_store as store
+        from features.production import api as store
 
         data = store.load_production(PROJECT)
         data["sequences"][0]["steps"] = [
@@ -121,7 +121,7 @@ class NativeMapping(_Project):
         self.assertTrue(task.attributes["inherited"])
 
     def test_project_tasks_carry_inherited_shot_tasks(self) -> None:
-        from features.production import production_store as store
+        from features.production import api as store
 
         data = store.load_production(PROJECT)
         data["sequences"][0]["steps"] = [
@@ -135,7 +135,7 @@ class NativeMapping(_Project):
                           ("entity:sequence", "anim"), ("entity:shot", "anim")])
 
     def test_shot_without_inheritance(self) -> None:
-        from features.production import production_store as store
+        from features.production import api as store
 
         data = store.load_production(PROJECT)
         data["sequences"][0]["steps"] = [{"id": "t_s", "name": "anim", "step_tokens": ["anim"]}]

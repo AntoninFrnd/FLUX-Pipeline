@@ -9,8 +9,8 @@ from pathlib import Path
 
 from core.tokens_store import load_tokens, save_tokens
 from flux_naming.tokens import build_default_tokens
-from features.production import production_store as store
-from features.production.sync import sync_production_to_disk
+from features.production import api as store
+from features.production.api import sync_production_to_disk
 
 
 class _Base(unittest.TestCase):

@@ -29,14 +29,7 @@ from features.activity.api import log_event
 from core.tokens_store import load_tokens, remove_token, save_tokens
 from flux_naming.naming import build_asset_filename, build_shot_filename, get_base_name, strip_version
 from flux_naming.tokens import default_task, ep_of_seq
-from features.production import archive as prod_archive
-from features.production import lock as prod_lock
-from features.production import production_store as store
-from features.production import scan_cache
-from features.production import montage_export, ref_media
-from features.production.disk_scan import scan_project_assets, scan_project_shots
-from features.production.reconcile import reconcile
-from features.production.sync import sync_production_to_disk
+from features.production import api as prod
 from core.publish_store.modif_log import read_logs
 from routers.activity import _not_modified
 from utils import project_utils
@@ -163,12 +156,12 @@ async def get_production(project: str, request: Request):
     """
     _ensure_project(project)
     try:
-        result, etag = await scan_cache.get(project, lambda: _compute_production(project))
+        result, etag = await prod.cached_production_read(project, lambda: _compute_production(project))
     except RuntimeError as e:
         # FLUX_ROOT not yet configured — return an empty shell rather than a 500.
         log.warning("Production read fallback: %s", e)
         return {
-            "production": store.default_schema(),
+            "production": prod.default_schema(),
             "publishes_by_step": {},
             "publishes_unmatched": [],
             "sequences_on_disk": [],
@@ -189,7 +182,7 @@ async def _compute_production(project: str) -> dict:
     loop = asyncio.get_running_loop()
 
     def _do() -> dict:
-        production = store.load_production(project)
+        production = prod.load_production(project)
         try:
             events = get_all_events(limit=10_000, action="publish", project=project)
         except RuntimeError:
@@ -198,12 +191,12 @@ async def _compute_production(project: str) -> dict:
         # Disk-scan: surface assets / shots scaffolded outside the Production tab so
         # non-empty step folders and their task folders appear before any publish.
         try:
-            disk_assets = scan_project_assets(get_project_path(project), project_tokens)
+            disk_assets = prod.scan_project_assets(get_project_path(project), project_tokens)
         except Exception as e:
             log.warning("disk_scan (assets) failed: %s", e)
             disk_assets = []
         try:
-            disk_shots = scan_project_shots(get_project_path(project), project_tokens)
+            disk_shots = prod.scan_project_shots(get_project_path(project), project_tokens)
         except Exception as e:
             log.warning("disk_scan (shots) failed: %s", e)
             disk_shots = []
@@ -211,28 +204,28 @@ async def _compute_production(project: str) -> dict:
         # The scans above take seconds: a status set meanwhile (Discord button) must
         # not be overwritten, so a conflicting write restarts from the stored doc.
         for attempt in range(3):
-            version = store.version_of(production)
+            version = prod.version_of(production)
             # Snapshot the state we would persist, to skip a disk write when nothing changed.
             before = _fingerprint(production)
-            production, publishes_by_step, unmatched = reconcile(
+            production, publishes_by_step, unmatched = prod.reconcile(
                 production, events, disk_assets, disk_shots,
             )
             # Disk → logical: drop AUTO entities whose folder was deleted on disk.
             # User-planned entities are never auto-pruned (guards against OneDrive/AV
             # hiccups); they are removed explicitly from the Publisher instead.
             try:
-                prod_archive.prune_absent_auto(get_project_path(project), production)
+                prod.prune_absent_auto(get_project_path(project), production)
             except Exception as e:
                 log.warning("prune_absent_auto failed: %s", e)
             if _fingerprint(production) == before:
                 break
             try:
-                version = store.save_production_if(project, production, version) or version
+                version = prod.save_production_if(project, production, version) or version
                 break
-            except store.StaleProductionError:
+            except prod.StaleProductionError:
                 # Last attempt: *version* stays old, so a save of this copy gets a 409.
                 if attempt < 2:
-                    production = store.load_production(project)
+                    production = prod.load_production(project)
         try:
             _attach_publish_comments(get_project_path(project), publishes_by_step)
         except Exception as e:
@@ -298,7 +291,7 @@ async def put_production(project: str, payload: ProductionPayload) -> dict:
 
     The disk mirror is the Production → Disk half of the bidirectional sync: every
     asset / sequence / shot / step / task declared in production.json is ensured
-    to exist on disk. It is strictly CREATE-ONLY (see features/production/sync.py):
+    to exist on disk. It is strictly CREATE-ONLY (see flux_production services/disk_sync.py):
     a save can add missing folders but can never delete, move or overwrite existing
     files. A sync failure never fails the save — the planning is persisted first.
 
@@ -307,20 +300,20 @@ async def put_production(project: str, payload: ProductionPayload) -> dict:
     """
     _ensure_project(project)
     loop = asyncio.get_running_loop()
-    previous = await loop.run_in_executor(None, lambda: store.load_production(project))
+    previous = await loop.run_in_executor(None, lambda: prod.load_production(project))
     # A stale client (other window / machine) must not bring back a deleted seq / shot.
-    prod_archive.keep_archived_out(payload.production, previous)
+    prod.keep_archived_out(payload.production, previous)
     # Locked seq / shot records come back as stored (2026-09-30).
-    locked_kept = prod_lock.keep_locked(payload.production, previous)
+    locked_kept = prod.keep_locked(payload.production, previous)
     # A junior changes task progress, not the seq / shot records (2026-10-24).
     from features.roles import api as roles_api
     if not roles_api.can(project, "edit_entity"):
-        locked_kept += prod_lock.keep_all_records(payload.production, previous)
+        locked_kept += prod.keep_all_records(payload.production, previous)
     try:
         version = await loop.run_in_executor(
-            None, lambda: store.save_production_if(project, payload.production, payload.base_version))
-    except store.StaleProductionError as exc:
-        scan_cache.invalidate_all()   # the bot writes without a request: do not serve the old read
+            None, lambda: prod.save_production_if(project, payload.production, payload.base_version))
+    except prod.StaleProductionError as exc:
+        prod.invalidate_scan_cache()   # the bot writes without a request: do not serve the old read
         raise HTTPException(status_code=409, detail={
             "message": "Production modifiée ailleurs : enregistrement refusé.",
             "production_version": exc.version,
@@ -354,7 +347,7 @@ async def put_production(project: str, payload: ProductionPayload) -> dict:
     synced = {}
     try:
         synced = await loop.run_in_executor(
-            None, lambda: sync_production_to_disk(get_project_path(project), payload.production)
+            None, lambda: prod.sync_production_to_disk(get_project_path(project), payload.production)
         )
     except Exception as e:  # noqa: BLE001 — sync is best-effort, save already succeeded
         log.warning("Production→disk sync failed for %r: %s", project, e)
@@ -396,7 +389,7 @@ async def add_shot_retake(project: str, payload: ShotRetake) -> dict:
     """Add one 'retake' comment to a shot step (ADR 0083: an idea of the board shotboard
     sent to Production). Read, append, save in one step on the backend: the board never
     PUTs the whole production.json. A locked shot still takes it (step progress stays
-    editable on a locked record, features/production/lock.py)."""
+    editable on a locked record, flux_production core/locks.py)."""
     _ensure_project(project)
     user = config.get_current_user() or "unknown"
     loop = asyncio.get_running_loop()
@@ -404,12 +397,12 @@ async def add_shot_retake(project: str, payload: ShotRetake) -> dict:
     def _do() -> dict:
         import copy
         from datetime import datetime
-        production = store.load_production(project)
+        production = prod.load_production(project)
         previous = copy.deepcopy(production)
         now = datetime.now()
-        comment = store.add_shot_retake_comment(production, payload.seq, payload.shot, payload.step,
+        comment = prod.add_shot_retake_comment(production, payload.seq, payload.shot, payload.step,
                                                 payload.text, user, now.strftime("%Y-%m-%d"), now.strftime("%H:%M"))
-        if not store.save_production(project, production):
+        if not prod.save_production(project, production):
             raise RuntimeError("Écriture production.json échouée")
         return {"previous": previous, "production": production, "comment": comment}
 
@@ -461,10 +454,10 @@ async def entity_folder(
     loop = asyncio.get_running_loop()
 
     def _do() -> dict:
-        rel = prod_archive.resolve_entity_rel(project_path, kind, type, name, seq, shot)
+        rel = prod.resolve_entity_rel(project_path, kind, type, name, seq, shot)
         if rel is None:
             return {"rel_path": "", "exists": False, "file_count": 0}
-        return prod_archive.inspect_folder(project_path, rel, count=count)
+        return prod.inspect_folder(project_path, rel, count=count)
 
     return await loop.run_in_executor(None, _do)
 
@@ -508,7 +501,7 @@ async def archive_entity(project: str, payload: ArchiveRequest) -> dict:
     loop = asyncio.get_running_loop()
     try:
         archived = await loop.run_in_executor(
-            None, lambda: prod_archive.archive_folder(project_path, payload.rel_path)
+            None, lambda: prod.archive_folder(project_path, payload.rel_path)
         )
     except FileNotFoundError:
         # Nothing on disk to archive — treat as success so the caller can still
@@ -521,7 +514,7 @@ async def archive_entity(project: str, payload: ArchiveRequest) -> dict:
         raise HTTPException(status_code=500, detail=str(e))
     try:
         dropped = await loop.run_in_executor(
-            None, lambda: prod_archive.drop_tokens_under(project_path, payload.rel_path)
+            None, lambda: prod.drop_tokens_under(project_path, payload.rel_path)
         )
     except Exception as e:  # noqa: BLE001 - the folder is archived, tokens are secondary
         log.warning("drop_tokens_under %s failed: %s", payload.rel_path, e)
@@ -548,16 +541,16 @@ async def delete_seq_shot(project: str, payload: DeleteSeqShotRequest) -> dict:
     loop = asyncio.get_running_loop()
 
     def _do() -> dict:
-        production = store.load_production(project)
-        prod_lock.ensure_unlocked(production, payload.kind, payload.seq, payload.shot)
-        res = prod_archive.delete_seq_shot(project_path, production, payload.kind, payload.seq, payload.shot)
-        if not store.save_production(project, production):
+        production = prod.load_production(project)
+        prod.ensure_unlocked(production, payload.kind, payload.seq, payload.shot)
+        res = prod.delete_seq_shot(project_path, production, payload.kind, payload.seq, payload.shot)
+        if not prod.save_production(project, production):
             raise RuntimeError("Écriture production.json échouée")
         return res
 
     try:
         res = await loop.run_in_executor(None, _do)
-    except prod_lock.LockedError as e:
+    except prod.LockedError as e:
         raise HTTPException(status_code=423, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -578,8 +571,6 @@ class RenameSeqShotRequest(BaseModel):
 async def rename_seq_shot(project: str, payload: RenameSeqShotRequest) -> dict:
     """Rename a sequence / shot in production.json AND on disk. Refused (409) while it
     holds artist files: publishes carry the name in their files and USD paths."""
-    from features.production import rename as prod_rename
-
     _ensure_project(project)
     _require_role(project, "edit_entity")
     if payload.kind not in ("seq", "shot"):
@@ -588,22 +579,22 @@ async def rename_seq_shot(project: str, payload: RenameSeqShotRequest) -> dict:
     loop = asyncio.get_running_loop()
 
     def _do() -> dict:
-        prod_lock.ensure_unlocked(store.load_production(project), payload.kind, payload.seq, payload.shot)
-        found = prod_rename.blockers(project_path, payload.kind, payload.seq, payload.shot)
+        prod.ensure_unlocked(prod.load_production(project), payload.kind, payload.seq, payload.shot)
+        found = prod.rename_blockers(project_path, payload.kind, payload.seq, payload.shot)
         if found:
             shown = ", ".join(found[:4]) + (f" (+{len(found) - 4})" if len(found) > 4 else "")
             raise PermissionError(f"{len(found)} fichier(s) publie(s) : renommer casserait leurs noms et "
                                   f"leurs chemins USD. Cree plutot un nouveau shot. {shown}")
-        production = store.load_production(project)
-        prod_rename.rename_in_production(production, payload.kind, payload.seq, payload.shot, payload.new)
+        production = prod.load_production(project)
+        prod.rename_in_production(production, payload.kind, payload.seq, payload.shot, payload.new)
         # Saved first: the new shot stage reads its casting / range from production.json.
-        if not store.save_production(project, production):
+        if not prod.save_production(project, production):
             raise RuntimeError("Écriture production.json échouée")
-        return prod_rename.rename_on_disk(project_path, payload.kind, payload.seq, payload.shot, payload.new)
+        return prod.rename_on_disk(project_path, payload.kind, payload.seq, payload.shot, payload.new)
 
     try:
         res = await loop.run_in_executor(None, _do)
-    except prod_lock.LockedError as e:
+    except prod.LockedError as e:
         raise HTTPException(status_code=423, detail=str(e))
     except PermissionError as e:
         raise HTTPException(status_code=409, detail=str(e))
@@ -634,12 +625,12 @@ async def lock_seq_shot(project: str, payload: LockSeqShotRequest) -> dict:
     loop = asyncio.get_running_loop()
 
     def _do() -> dict:
-        production = store.load_production(project)
-        entity = prod_lock.set_lock(production, payload.kind, payload.seq, payload.shot,
+        production = prod.load_production(project)
+        entity = prod.set_lock(production, payload.kind, payload.seq, payload.shot,
                                     payload.locked, user, payload.phrase)
-        if not store.save_production(project, production):
+        if not prod.save_production(project, production):
             raise RuntimeError("Écriture production.json échouée")
-        return {"locked": entity.get(prod_lock.LOCK_KEY)}
+        return {"locked": entity.get(prod.LOCK_KEY)}
 
     try:
         res = await loop.run_in_executor(None, _do)
@@ -678,15 +669,15 @@ def _resolve_token_rel(project_path, req_like) -> tuple[str | None, tuple | None
     shot  = getattr(req_like, "shot", "") or ""
 
     if field == "name":
-        rel = prod_archive.resolve_entity_rel(project_path, "asset", typ, name)
+        rel = prod.resolve_entity_rel(project_path, "asset", typ, name)
         return rel, ("name", name)
     if field == "task":
-        rel = ref_media.resolve_ref_root(project_path, "asset", type_=typ, name=name, step=step, task=task)
+        rel = prod.ref_media().resolve_ref_root(project_path, "asset", type_=typ, name=name, step=step, task=task)
         return rel or None, ("task", step, task)
     if field == "seq":
-        return prod_archive.resolve_entity_rel(project_path, "seq", seq=seq), ("seq", seq)
+        return prod.resolve_entity_rel(project_path, "seq", seq=seq), ("seq", seq)
     if field == "shot":
-        rel = prod_archive.resolve_entity_rel(project_path, "shot", seq=seq, shot=shot)
+        rel = prod.resolve_entity_rel(project_path, "shot", seq=seq, shot=shot)
         return rel, ("shot", f"{seq}/{shot}")
     return None, None
 
@@ -732,7 +723,7 @@ async def token_folder(
         rel, _tok = _resolve_token_rel(project_path, r)
         if not rel:
             return {"rel_path": "", "exists": False, "file_count": 0}
-        return prod_archive.inspect_folder(project_path, rel)
+        return prod.inspect_folder(project_path, rel)
 
     return await loop.run_in_executor(None, _do)
 
@@ -752,7 +743,7 @@ async def archive_token(project: str, payload: ArchiveTokenRequest) -> dict:
             raise HTTPException(status_code=400, detail=f"Token non résolu : {payload.field!r}")
         archived_to = None
         try:
-            archived_to = prod_archive.archive_folder(project_path, rel)
+            archived_to = prod.archive_folder(project_path, rel)
         except FileNotFoundError:
             pass  # ghost with no folder — still drop the token below
         except ValueError as e:
@@ -776,7 +767,7 @@ async def archive_token(project: str, payload: ArchiveTokenRequest) -> dict:
 # NOTE: the old POST /{project}/materialize endpoint (manual "Create on Disk")
 # was removed. Disk structure is now created automatically and bidirectionally:
 #   * Production → Disk : PUT /{project} mirrors the planning to disk (create-only,
-#     see features/production/sync.py).
+#     see flux_production services/disk_sync.py).
 #   * Disk → Production : GET /{project} adopts on-disk assets/shots via disk_scan.
 
 
@@ -805,7 +796,7 @@ async def resolve_ref(
     loop = asyncio.get_running_loop()
     rel = await loop.run_in_executor(
         None,
-        lambda: ref_media.resolve_ref_root(
+        lambda: prod.ref_media().resolve_ref_root(
             project_path, kind, type, name, seq, shot, step, task,
         ),
     )
@@ -825,7 +816,7 @@ async def deposit_ref(project: str, request: Request, rel_path: str = "", filena
     loop = asyncio.get_running_loop()
     try:
         result = await loop.run_in_executor(
-            None, lambda: ref_media.deposit(
+            None, lambda: prod.ref_media().deposit(
                 project_path, rel_path, filename, data, config.get_current_user() or "",
             )
         )
@@ -845,7 +836,7 @@ async def latest_ref(project: str, rel_path: str = "") -> dict:
     loop = asyncio.get_running_loop()
     try:
         info = await loop.run_in_executor(
-            None, lambda: ref_media.latest(project_path, rel_path)
+            None, lambda: prod.ref_media().latest(project_path, rel_path)
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -861,7 +852,7 @@ async def ref_versions(project: str, rel_path: str = "") -> dict:
     project_path = get_project_path(project)
     loop = asyncio.get_running_loop()
     try:
-        rows = await loop.run_in_executor(None, lambda: ref_media.versions(project_path, rel_path))
+        rows = await loop.run_in_executor(None, lambda: prod.ref_media().versions(project_path, rel_path))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"versions": rows}
@@ -887,7 +878,7 @@ async def shot_previews(project: str, payload: ShotPreviewsRequest) -> dict:
     def _do() -> list[dict]:
         return [
             {"seq": q.seq, "shot": q.shot,
-             "media": ref_media.shot_previews(project_path, q.seq, q.shot, q.steps)}
+             "media": prod.ref_media().shot_previews(project_path, q.seq, q.shot, q.steps)}
             for q in payload.shots
         ]
 
@@ -917,7 +908,7 @@ async def export_montage(project: str, payload: MontageExportRequest) -> dict:
     project_path = get_project_path(project)
     loop = asyncio.get_running_loop()
     try:
-        return await loop.run_in_executor(None, lambda: montage_export.export_montage(
+        return await loop.run_in_executor(None, lambda: prod.export_montage(
             project_path, [c.model_dump() for c in payload.clips], payload.fps,
             payload.dest_dir, payload.name, payload.mov, payload.folder))
     except ValueError as e:
@@ -936,7 +927,7 @@ async def stream_ref(project: str, rel_path: str = "", name: str = "", scope: st
     _ensure_project(project)
     project_path = get_project_path(project)
     loop = asyncio.get_running_loop()
-    resolver = ref_media.resolve_publish_file if scope == "publish" else ref_media.resolve_file
+    resolver = prod.ref_media().resolve_publish_file if scope == "publish" else prod.ref_media().resolve_file
     try:
         path = await loop.run_in_executor(
             None, lambda: resolver(project_path, rel_path, name)
@@ -962,7 +953,7 @@ async def delete_ref_version(project: str, payload: RefFileOp) -> dict:
     loop = asyncio.get_running_loop()
     try:
         return await loop.run_in_executor(
-            None, lambda: ref_media.delete_version(project_path, payload.rel_path, payload.name))
+            None, lambda: prod.ref_media().delete_version(project_path, payload.rel_path, payload.name))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except FileNotFoundError:
@@ -977,7 +968,7 @@ async def restore_ref_version(project: str, payload: RefFileOp) -> dict:
     loop = asyncio.get_running_loop()
     try:
         return await loop.run_in_executor(
-            None, lambda: ref_media.restore_version(
+            None, lambda: prod.ref_media().restore_version(
                 project_path, payload.rel_path, payload.name, config.get_current_user() or ""))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -993,7 +984,7 @@ async def export_ref(project: str, payload: RefExport) -> dict:
     loop = asyncio.get_running_loop()
     try:
         dest = await loop.run_in_executor(
-            None, lambda: ref_media.export_to(project_path, payload.rel_path, payload.name, payload.dest_path)
+            None, lambda: prod.ref_media().export_to(project_path, payload.rel_path, payload.name, payload.dest_path)
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
