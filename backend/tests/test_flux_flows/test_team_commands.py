@@ -18,6 +18,12 @@ from features.team import api as team_api
 from flux_flows import locations, rights, runs, scheduler, store, team_commands
 from flux_flows.model import parse_flow
 from routers import flows as flows_router
+from node_packs import plug_node_packs
+
+
+def setUpModule() -> None:  # noqa: N802 (unittest API)
+    # flux.team_reply comes with the activity node pack.
+    plug_node_packs()
 
 
 def _flow(name: str = "zip_cmd", command: str = "zip", channels: str = "", reply: bool = True) -> dict:
@@ -193,7 +199,7 @@ class ManualRun(unittest.TestCase):
     def test_reply_outside_a_command_posts_nothing(self) -> None:
         from flux_flows import engine
         from flux_flows.nodes.contract import NodeContext
-        from flux_flows.nodes import flux as flux_nodes
+        from flux_activity import flow_nodes as flux_nodes
 
         run = mock.Mock(payload={}, context={"project": "DEMO"})
         with mock.patch.object(activity_api, "post_message") as post:

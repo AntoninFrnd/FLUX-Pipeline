@@ -149,6 +149,12 @@ name = flux_activity imports nothing from FLUX but flux_runtime
 type = forbidden
 source_modules =
     flux_activity
+# Its Flows node pack is the one module that speaks to Flows (ADR 0100 point 2, node_packs.py).
+ignore_imports =
+    flux_activity.flow_nodes -> flux_flows.nodes.common
+    flux_activity.flow_nodes -> flux_flows.nodes.contract
+    flux_activity.flow_nodes -> flux_flows.nodes.registry
+    flux_activity.flow_nodes -> flux_flows.team_commands
 forbidden_modules =
     core
     features

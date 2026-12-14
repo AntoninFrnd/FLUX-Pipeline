@@ -319,18 +319,19 @@ class FluxNodesTest(unittest.TestCase):
     # -- ping / log_activity --------------------------------------------------------
     def test_ping_writes_a_chat_message(self):
         with mock.patch("features.activity.api.get_user_list", return_value=["ADAM", "Tom"]), \
-                mock.patch("features.activity.api.send_message", return_value=True) as send, \
+                mock.patch("features.activity.api.post_message", return_value="m1") as send, \
                 mock.patch("features.activity.api.log_event") as log_event:
             res = self.sim("flux.ping", {"user": "tom", "text": "daily pret"})
             self.assertIn("@Tom", res["lines"][0]["text_fr"])
             send.assert_not_called()
             self.call("flux.ping", {"user": "@tom", "text": "daily pret"})
-            send.assert_called_once_with("ADAM", "@Tom daily pret", "DEMO")
+            send.assert_called_once_with("ADAM", "@Tom daily pret", "DEMO", channel=None, reply_to=None, via=None,
+                                         audience=None)
             log_event.assert_not_called()
             with self.assertRaises(NodeError):
                 self.call("flux.ping", {"user": "ghost", "text": "x"})
         with mock.patch("features.activity.api.get_user_list", return_value=["ADAM"]), \
-                mock.patch("features.activity.api.send_message", return_value=False):
+                mock.patch("features.activity.api.post_message", return_value=None):
             with self.assertRaises(NodeError):
                 self.call("flux.ping", {"user": "ADAM", "text": "x"})
 

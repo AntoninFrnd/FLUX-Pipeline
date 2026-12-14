@@ -1,4 +1,4 @@
-# flux.py — pipeline nodes (02_NODES §7). P2: notify, legacy_command. P3: the rest
+# flux.py — pipeline nodes (02_NODES §7). P2: legacy_command. P3: the rest
 # of the family (find_publishes ... refresh_shot_stage). P8: refuse_publish.
 #
 # flux.legacy_command runs a v1 command (flux_core public API: get_command,
@@ -14,7 +14,8 @@
 # a simulate() that writes nothing. publish_core is not touched (zone a risque).
 #
 # The project / production readers and flux.archive left with the production brick
-# (flux_production.flow_nodes, its node pack, bricks step 7).
+# (flux_production.flow_nodes, its node pack, bricks step 7); Notify, Ping, LogActivity
+# and TeamReply with the activity brick (flux_activity.flow_nodes).
 #
 # A publish record (type ``publish``) is a dict: path, dir, file, name, version,
 # user, date, time, soft, type, ext. The activity log keeps neither soft, type nor
@@ -35,65 +36,6 @@ from flux_flows.nodes.common import (
 )
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
-
-NOTIFY_LEVELS = ("info", "warn", "error")
-NOTIFY_WHERE = ("toast", "activity", "both")
-
-
-def _notify_args(inputs, params):
-    text = inputs.get("text")
-    if text is None or str(text) == "":
-        raise NodeError("Notify attend `text` : relie un lien ou saisis un texte")
-    level = params.get("level") or "info"
-    where = params.get("where") or "toast"
-    if level not in NOTIFY_LEVELS:
-        raise NodeError(f"Niveau inconnu '{level}' ({', '.join(NOTIFY_LEVELS)})")
-    if where not in NOTIFY_WHERE:
-        raise NodeError(f"Destination inconnue '{where}' ({', '.join(NOTIFY_WHERE)})")
-    path = inputs.get("path")
-    return str(text), level, where, (str(path) if path else None)
-
-
-def _simulate_notify(ctx, inputs, params):
-    text, _level, where, path = _notify_args(inputs, params)
-    lines = []
-    if where in ("toast", "both"):
-        lines.append({"kind": "notify", "text_fr": f"afficherait : {text}"})
-    if where in ("activity", "both"):
-        lines.append({"kind": "activity", "text_fr": f"ecrirait dans le fil Activite : {text}", "path": path})
-    return {"lines": lines, "outputs": {}}
-
-
-@flow_node("flux.notify", "Notify", icon="Bell",
-           inputs=[port("exec", "exec", required=True),
-                   port("text", "str", "Message", "Message", "Daily copie", required=True),
-                   port("path", "path", "Chemin lie (optionnel)", "Related path (optional)")],
-           outputs=[port("then", "exec"), port("on_error", "exec")],
-           params=[port("level", "str", "info, warn ou error", "info, warn or error", "info", default="info",
-                        choices=NOTIFY_LEVELS),
-                   port("where", "str", "toast, activity ou both", "toast, activity or both", "toast",
-                        default="toast", choices=NOTIFY_WHERE)],
-           effect=True, simulate=_simulate_notify, shelf=40,
-           aliases=["toast", "message", "alerte", "notification", "prevenir", "envoyer", "notifier"],
-           doc_fr="Affiche un message dans FLUX (toast, seulement dans les fenetres FLUX du poste qui execute) et / "
-                  "ou le poste dans le fil Activite du projet (vu par toute l'equipe : where activity ou both).",
-           doc_en="Shows a message in FLUX (toast, only in the FLUX windows of the executing workstation) and / or "
-                  "posts it in the project Activity feed (seen by the whole team: where activity or both).")
-def notify(ctx, inputs, params):
-    text, level, where, path = _notify_args(inputs, params)
-    if where in ("toast", "both"):
-        ctx.notify(text, level, path)
-    if where in ("activity", "both"):
-        from features.activity.api import log_event
-
-        project = ctx.context.get("project") or ""
-        if not project:
-            raise NodeError("Pas de projet : le fil Activite est celui d'un projet")
-        if not log_event(ctx.context.get("user") or "unknown", "update", project, filename=text,
-                         dest_folder=path):
-            raise NodeError("Le fil Activite n'a pas pu etre ecrit")
-    return {}
-
 
 # -- legacy v1 command ----------------------------------------------------------
 
@@ -255,7 +197,6 @@ TYPE_BY_EXT: Dict[str, str] = {
 }
 _ITER_RE = re.compile(r"_(last|v\d+)$")
 _VERSION_PARAM_RE = re.compile(r"^(last|v\d+)$")
-LOG_ACTIONS = ("update", "import", "error")
 
 
 def _line(kind: str, text: str, path: Any = None) -> Dict[str, Any]:
@@ -516,86 +457,6 @@ def resolve_path(ctx, inputs, params):
     base = get_base_name(filename)
     found = find_last_file(folder, base) if version == LAST_LABEL else find_version_file(folder, base, version)
     return {"path": str(found) if found else None, "dir": str(folder), "exists": bool(found and found.exists())}
-
-
-# -- flux.ping / log_activity -------------------------------------------------------
-
-def _ping_args(ctx, inputs) -> Tuple[str, str, str]:
-    from features.activity.api import get_user_list
-
-    user = _required_text(inputs.get("user"), "user").lstrip("@")
-    text = _required_text(inputs.get("text"), "text")
-    project = _text((ctx.context or {}).get("project"))
-    if not project:
-        raise NodeError("Pas de projet : le chat est celui d'un projet")
-    known = {u.lower(): u for u in get_user_list()}
-    if user.lower() not in known:
-        hint = f" ({', '.join(sorted(known.values())[:8])})" if known else ""
-        raise NodeError(f"Utilisateur inconnu `{user}`{hint}", code="E_PARAM_INVALID")
-    return known[user.lower()], text, project
-
-
-def _simulate_ping(ctx, inputs, params):
-    user, text, _project_ = _ping_args(ctx, inputs)
-    return {"lines": [_line("ping", f"pinguerait @{user} : {text}")], "outputs": {}}
-
-
-@flow_node("flux.ping", "Ping", icon="AtSign",
-           inputs=[_EXEC,
-                   port("user", "str", "Artiste a pinguer", "Artist to ping", "ADAM", required=True),
-                   port("text", "str", "Message", "Message", "Le daily est pret", required=True)],
-           outputs=list(_EXITS),
-           effect=True, simulate=_simulate_ping, shelf=49, aliases=["mention", "@", "chat", "prevenir"],
-           doc_fr="Ecrit un message dans le chat du projet avec @artiste : il recoit une mention non lue.",
-           doc_en="Writes a message in the project chat with @artist: they get an unread mention.")
-def ping(ctx, inputs, params):
-    from features.activity.api import send_message
-
-    user, text, project = _ping_args(ctx, inputs)
-    if not send_message((ctx.context or {}).get("user") or "unknown", f"@{user} {text}", project):
-        raise NodeError("Le message n'a pas pu etre ecrit dans le chat")
-    return {}
-
-
-def _log_args(ctx, inputs, params) -> Tuple[str, str, Optional[Path], str]:
-    text = _required_text(inputs.get("text"), "text")
-    action = (_text(params.get("action")) or "update").lower()
-    if action == "publish":
-        raise NodeError("action `publish` reservee au Publisher (le calendrier la lit)", code="E_PARAM_INVALID")
-    if action not in LOG_ACTIONS:
-        raise NodeError(f"Action inconnue '{action}' ({', '.join(LOG_ACTIONS)})", code="E_PARAM_INVALID")
-    project = _text((ctx.context or {}).get("project"))
-    if not project:
-        raise NodeError("Pas de projet : le fil Activite est celui d'un projet")
-    folder = as_path(ctx, inputs.get("folder"), "dossier") if _text(inputs.get("folder")) else None
-    return text, action, folder, project
-
-
-def _simulate_log_activity(ctx, inputs, params):
-    text, action, folder, _project_ = _log_args(ctx, inputs, params)
-    return {"lines": [_line("activity", f"ecrirait dans le fil Activite ({action}) : {text}", folder)],
-            "outputs": {}}
-
-
-@flow_node("flux.log_activity", "LogActivity", icon="ScrollText",
-           inputs=[_EXEC,
-                   port("text", "str", "Texte (nom de fichier ou message)", "Text (file name or message)",
-                        "Daily copie", required=True),
-                   port("folder", "dir", "Dossier lie (optionnel)", "Related folder (optional)")],
-           outputs=list(_EXITS),
-           params=[port("action", "str", "update, import ou error", "update, import or error", "update",
-                        default="update", choices=LOG_ACTIONS)],
-           effect=True, simulate=_simulate_log_activity, shelf=80, aliases=["activite", "journal", "log"],
-           doc_fr="Poste un evenement dans le fil Activite du projet (vu par l'equipe).",
-           doc_en="Posts an event in the project Activity feed (seen by the team).")
-def log_activity(ctx, inputs, params):
-    from features.activity.api import log_event
-
-    text, action, folder, project = _log_args(ctx, inputs, params)
-    if not log_event((ctx.context or {}).get("user") or "unknown", action, project, filename=text,
-                     dest_folder=folder):
-        raise NodeError("Le fil Activite n'a pas pu etre ecrit")
-    return {}
 
 
 # -- flux.publish_file --------------------------------------------------------------
@@ -1027,49 +888,3 @@ def refuse_publish(ctx, inputs, params):
     if isinstance(probe, dict) and not probe.get("core_started"):
         probe["refused"] = message
     raise NodeError(message, code=REFUSED_CODE)
-
-
-# -- flux.team_reply (ADR 0081) -------------------------------------------------------
-
-def _reply_args(ctx, inputs) -> Tuple[str, Dict[str, Any]]:
-    text = _required_text(inputs.get("text"), "text")
-    return text, ctx.payload if ctx.payload.get("message_id") else {}
-
-
-def _simulate_team_reply(ctx, inputs, params):
-    text, cmd = _reply_args(ctx, inputs)
-    where = f"#{cmd.get('channel') or 'general'}" if cmd else "nulle part (run hors d'une commande)"
-    return {"lines": [_line("chat", f"repondrait dans {where} : {text}")], "outputs": {}}
-
-
-@flow_node("flux.team_reply", "TeamReply", icon="MessageSquareReply",
-           inputs=[_EXEC, port("text", "str", "Reponse", "Answer", "Zip pret : //server/proj/SEQ010.zip",
-                               required=True)],
-           outputs=list(_EXITS),
-           effect=True, simulate=_simulate_team_reply, shelf=50,
-           aliases=["repondre", "reponse", "chat", "team", "commande", "reply"],
-           doc_fr="Repond a la commande du chat Team (TeamCommand) : message signe FLUX dans le fil du message, meme "
-                  "canal. Lance autrement (Run de l'editeur), il ne poste rien et le note dans le journal.",
-           doc_en="Answers the Team chat command (TeamCommand): a message signed FLUX in the thread of the message, "
-                  "same channel. Started another way (editor Run), it posts nothing and says so in the log.")
-def team_reply(ctx, inputs, params):
-    from features.activity.api import post_message
-    from flux_flows.team_commands import REPLY_NAME
-
-    text, cmd = _reply_args(ctx, inputs)
-    if not cmd:
-        ctx.log(f"Pas de commande Team a qui repondre (run hors du chat) : {text}", "warn")
-        return {}
-    project = _text((ctx.context or {}).get("project"))
-    if not project:
-        raise NodeError("Pas de projet : le chat est celui d'un projet")
-    channel = cmd.get("channel") or "general"
-    audience = None
-    if channel != "general":   # a restricted channel: only those who see it are mentioned
-        from features.team.api import hidden_channels
-
-        audience = lambda who: channel not in hidden_channels(project, who)  # noqa: E731
-    if post_message(REPLY_NAME, text, project, channel=channel, reply_to=cmd.get("thread") or cmd.get("message_id"),
-                    via=cmd.get("user"), audience=audience) is None:
-        raise NodeError("La reponse n'a pas pu etre ecrite dans le chat")
-    return {}

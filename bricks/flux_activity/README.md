@@ -16,6 +16,7 @@ monthly archives. Imports only `flux_runtime` from FLUX (import-linter contract
 | `services/journal.py`, `mentions.py`, `team_chat.py` | `Journal`, `Mentions`, `TeamChat` |
 | `infrastructure/` | `FileStore` and `FolderFiles`: plain files under one FLUX root |
 | `ui/cli.py` | `flux-activity --root DIR` with `events`, `mentions USER` or `log USER ACTION PROJECT` |
+| `flow_nodes.py` | Flows node pack (ADR 0100 point 2): Notify, Ping, LogActivity, TeamReply (ids `flux.*`); imports the Flows node registry, contract, path helper and the Team command author name only; `use_activity` plugs the host's feed, chat, artists and channel rights |
 
 The FLUX backend (`backend/features/activity/api.py`) plugs in its metadata repository (JSON or SQLite), its
 paths (`core.paths`), the account aliases and the `core.events` bus; the HTTP routes stay in

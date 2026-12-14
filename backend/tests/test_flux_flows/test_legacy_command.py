@@ -10,7 +10,15 @@ from flux_core import CommandBase, register
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeContext, NodeError
 from flux_flows.nodes.registry import NodeDefinitionError, flow_node
-from tests.test_flux_core._registry_guard import setUpModule, tearDownModule  # noqa: F401
+from node_packs import plug_node_packs
+from tests.test_flux_core import _registry_guard
+from tests.test_flux_core._registry_guard import tearDownModule  # noqa: F401
+
+
+def setUpModule() -> None:  # noqa: N802 (unittest API)
+    _registry_guard.setUpModule()
+    # flux.notify comes with the activity node pack.
+    plug_node_packs()
 
 
 class _Run:

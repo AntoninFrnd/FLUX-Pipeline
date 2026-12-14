@@ -3,7 +3,8 @@
 A brick ships its nodes in its own package; Flows loads only the packs its host names. The backend
 names them here and first plugs into each pack what only FLUX knows (the dispatcher built on the pipe
 and project settings, with the Tractor backend; the project folders, plannings and token books of the
-production). Becomes part of the pipe.yaml manifest with brick_table.py (bricks step 7, point 5).
+production; the feed, chat, artists and Team channel rights of the activity). Becomes part of the
+pipe.yaml manifest with brick_table.py (bricks step 7, point 5).
 main.py calls plug_node_packs at startup, the Flows tests in their setup; importing this module does
 nothing.
 """
@@ -11,14 +12,22 @@ nothing.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-NODE_PACKS: tuple[str, ...] = ("flux_dispatcher.flow_nodes", "flux_production.flow_nodes")
+if TYPE_CHECKING:
+    from flux_activity import Audience
+
+NODE_PACKS: tuple[str, ...] = (
+    "flux_dispatcher.flow_nodes",
+    "flux_production.flow_nodes",
+    "flux_activity.flow_nodes",
+)
 
 
 def plug_node_packs() -> None:
     """Wire each pack to the FLUX backend, then hand the pack list to the Flows node registry."""
     from features.dispatcher import api as dispatcher_door  # noqa: PLC0415 - wiring happens on call, not on import
+    from flux_activity import flow_nodes as activity_nodes  # noqa: PLC0415
     from flux_dispatcher import flow_nodes as dispatcher_nodes  # noqa: PLC0415
     from flux_flows.nodes import registry  # noqa: PLC0415
     from flux_production import flow_nodes as production_nodes  # noqa: PLC0415
@@ -27,6 +36,7 @@ def plug_node_packs() -> None:
     # cache_clear of the tests and a rebuilt dispatcher visible to the nodes.
     dispatcher_nodes.use_dispatcher(dispatcher_door.dispatcher)
     production_nodes.use_production(FluxProduction())
+    activity_nodes.use_activity(FluxActivity())
     registry.use_packs(NODE_PACKS)
 
 
@@ -63,3 +73,51 @@ class FluxProduction:
             return config.get_current_user() or ""
         except Exception:  # noqa: BLE001 - no config yet: the archive is still made, as an unknown artist
             return ""
+
+
+class FluxActivity:
+    """The activity nodes' host: the activity door (feed, chat, artists) and the Team channels.
+
+    Each method looks its FLUX function up at call time, so the tests' patches of the door are followed.
+    """
+
+    def log_event(self, user: str, action: str, project: str, *, filename: str, dest_folder: Path | str | None) -> bool:
+        """One event in the project feed through the activity door."""
+        from features.activity import api as activity_door  # noqa: PLC0415 - read at call time (see class docstring)
+
+        return activity_door.log_event(user, action, project, filename=filename, dest_folder=dest_folder)
+
+    def post_message(
+        self,
+        user: str,
+        message: str,
+        project: str,
+        *,
+        channel: str | None = None,
+        reply_to: str | None = None,
+        via: str | None = None,
+        audience: Audience | None = None,
+    ) -> str | None:
+        """A message in the project chat through the activity door; its id, None on failure."""
+        from features.activity import api as activity_door  # noqa: PLC0415
+
+        return activity_door.post_message(
+            user, message, project, channel=channel, reply_to=reply_to, via=via, audience=audience
+        )
+
+    def users(self) -> list[str]:
+        """The artists of the pipe (FLUX_ROOT/USER folders)."""
+        from features.activity import api as activity_door  # noqa: PLC0415
+
+        return activity_door.get_user_list()
+
+    def channel_audience(self, project: str, channel: str) -> Audience | None:
+        """In a restricted channel, only those who see it are mentioned; None for general."""
+        if channel == "general":
+            return None
+        from features.team import api as team_door  # noqa: PLC0415
+
+        def sees_channel(user: str) -> bool:
+            return channel not in team_door.hidden_channels(project, user)
+
+        return sees_channel
