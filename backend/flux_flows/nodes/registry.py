@@ -277,7 +277,11 @@ def use_packs(module_names: Iterable[str]) -> None:
     ``flux_dispatcher.flow_nodes``); they load with FLUX's own nodes."""
     with _LOCK:
         _PACKS[:] = list(module_names)
-        _REGISTRY.pop(_BUILTIN_SENTINEL, None)   # the next ensure_builtin loads the new list
+        # Builtins already loaded: load only the packs (reloading the builtins would declare
+        # the nodes dcc_common builds for each soft twice). Otherwise ensure_builtin loads them.
+        if _BUILTIN_SENTINEL in _REGISTRY:
+            for name in _PACKS:
+                _load_pack(name)
 
 
 def _load_pack(name: str) -> None:
