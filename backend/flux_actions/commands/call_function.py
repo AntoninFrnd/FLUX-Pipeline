@@ -38,6 +38,7 @@ MOVED_MODULES = {
     "features.launcher.bridges": "features.launcher.api",
     "features.launcher.launcher_core": "features.launcher.api",
     "features.production.archive": "features.production.api",
+    "features.review.keyframe": "features.review.api",
     "features.production.disk_scan": "features.production.api",
     "features.production.lock": "features.production.api",
     "features.production.montage_export": "features.production.api",
