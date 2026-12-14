@@ -10,8 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from flux_dispatcher.core.settings import DEFAULTS, Settings, SettingsError, check_settings, merge_settings
 from flux_runtime.json_files import read_json
+
+from flux_dispatcher.core.settings import DEFAULTS, Settings, SettingsError, check_settings, merge_settings
 
 FILE_NAME = "dispatcher.json"
 
