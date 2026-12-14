@@ -15,6 +15,8 @@ import sys
 import unittest
 
 _BACKEND = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Root packages that live in bricks (src layout), not in backend/: on the child's path.
+_BRICK_SOURCES = [os.path.join(os.path.dirname(_BACKEND), "bricks", "flux_runtime", "src")]
 _RUNNER = (
     "import sys\n"
     "from importlinter.cli import lint_imports\n"
@@ -27,7 +29,8 @@ class ImportContractsTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(_BACKEND, ".importlinter")))
 
     def test_contracts_kept(self) -> None:
-        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        python_path = os.pathsep.join([*_BRICK_SOURCES, os.environ.get("PYTHONPATH", "")])
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=python_path)
         proc = subprocess.run(
             [sys.executable, "-c", _RUNNER],
             cwd=_BACKEND,

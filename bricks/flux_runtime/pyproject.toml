@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-runtime"
+version = "0.1.0"
+description = "What FLUX bricks share to run: logger, safe JSON/JSONL files, thread pools, host lock (stdlib only)."
+readme = "README.md"
+# 3.10: DCC-side scripts import it inside Maya 2024.
+requires-python = ">=3.10"
+license = "MPL-2.0"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

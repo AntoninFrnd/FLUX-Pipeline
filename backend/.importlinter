@@ -22,6 +22,9 @@ root_packages =
     flux_flows
     dcc
     providers
+    flux_runtime
+# flux_runtime lives in bricks/flux_runtime/src: run from backend/ with it on the path,
+#   PowerShell: $env:PYTHONPATH = "..\bricks\flux_runtime\src"; lint-imports
 
 [importlinter:contract:no-json-manager-in-stores]
 name = Stores go through MetadataRepository, not core.json_manager directly
@@ -31,6 +34,7 @@ source_modules =
     utils
 forbidden_modules =
     core.json_manager
+    flux_runtime.json_files
 # Only flag DIRECT imports: a store may reach json_manager transitively through the
 # legitimate path (repository_factory -> json_repository -> json_manager); what the
 # rule forbids is a store importing json_manager itself.
@@ -76,6 +80,25 @@ forbidden_modules =
     flux_core
     flux_actions
     flux_flows
+
+# flux_runtime is what several bricks share to run (bricks step 7, ADR 0100 point 2): stdlib only,
+# so bricks, providers and DCC-side scripts use it without pulling FLUX.
+[importlinter:contract:flux-runtime-is-pure]
+name = flux_runtime imports nothing from FLUX
+type = forbidden
+source_modules =
+    flux_runtime
+forbidden_modules =
+    core
+    features
+    utils
+    routers
+    flux_core
+    flux_naming
+    flux_actions
+    flux_flows
+    dcc
+    providers
 
 # The USD block (bricks step 3): usd_assembler, usd_export and usd are rewritten together after the
 # split, so only their outside boundary is guarded. The rest of FLUX goes through features.usd.api.

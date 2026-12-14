@@ -1,0 +1,66 @@
+# Safe JSON / JSONL files of flux_runtime: atomic writes, torn lines, legacy arrays, read cache.
+
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from flux_runtime import json_files
+
+
+class JsonFilesTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="flux_runtime_json_"))
+        json_files.invalidate_cache()
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_missing_or_broken_files_read_as_empty(self):
+        broken = self.dir / "broken.json"
+        broken.write_text("{not json", encoding="utf-8")
+        self.assertEqual(json_files.read_json(self.dir / "missing.json"), {})
+        self.assertEqual(json_files.read_json(broken), {})
+        self.assertEqual(json_files.read_jsonl(self.dir / "missing.jsonl"), [])
+
+    def test_write_json_leaves_no_temp_file(self):
+        target = self.dir / "sub" / "production.json"
+        self.assertTrue(json_files.write_json(target, {"name": "été"}))
+        self.assertEqual(json_files.read_json(target), {"name": "été"})
+        self.assertEqual([p.name for p in target.parent.iterdir()], ["production.json"])
+
+    def test_unserialisable_data_is_a_failed_write(self):
+        self.assertFalse(json_files.write_json(self.dir / "x.json", {"bad": object()}))
+        self.assertFalse((self.dir / "x.json").exists())
+
+    def test_append_skips_torn_lines(self):
+        log = self.dir / "activity.jsonl"
+        self.assertTrue(json_files.append_jsonl(log, [{"n": 1}]))
+        with open(log, "a", encoding="utf-8") as stream:
+            stream.write('{"n": 2, "torn\n')
+        self.assertTrue(json_files.append_jsonl(log, [{"n": 3}]))
+        self.assertEqual(json_files.read_jsonl(log), [{"n": 1}, {"n": 3}])
+
+    def test_first_append_converts_a_legacy_array(self):
+        log = self.dir / "activity.json"
+        log.write_text('[{"n": 1}]', encoding="utf-8")
+        self.assertTrue(json_files.append_jsonl(log, [{"n": 2}]))
+        self.assertFalse(log.read_text(encoding="utf-8").lstrip().startswith("["))
+        self.assertEqual(json_files.read_jsonl(log), [{"n": 1}, {"n": 2}])
+
+    def test_cache_returns_a_copy_and_writes_invalidate_it(self):
+        target = self.dir / "p.json"
+        json_files.write_json(target, [1, 2])
+        first = json_files.cached_read_json(target)
+        first.append(99)
+        self.assertEqual(json_files.cached_read_json(target), [1, 2])
+        json_files.write_json(target, [3])
+        self.assertEqual(json_files.cached_read_json(target), [3])
+
+    def test_sig_token_of_a_missing_file_is_none(self):
+        self.assertIsNone(json_files.file_validator(self.dir / "missing"))
+        self.assertEqual(json_files.sig_token((255, 16)), "ff-10")
+
+
+if __name__ == "__main__":
+    unittest.main()
