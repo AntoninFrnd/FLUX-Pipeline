@@ -16,6 +16,7 @@ Python runtime. Imports only `flux_runtime` from FLUX (import-linter contract
 | `services/launching.py` | `Launcher`: start a DCC on a scene or empty on the pipe's frame range |
 | `services/bridges.py` | `install_all_bridges` with the installers given |
 | `ui/cli.py` | `flux-launcher installed`, `candidates KEY`, `launch KEY [--scene FILE]` |
+| `flow_nodes.py` | Flows node pack: `action.run` (Run) opens a file in its software; `use_launcher` plugs the host's launch, alone the DCCs detected here. The only module that imports Flows |
 
 The FLUX backend (`backend/features/launcher/api.py`) plugs in the exe paths chosen in the user settings,
 the frame-range startup scripts of `backend/resources/startup` and the Unreal host project (`dcc.api`).

@@ -16,6 +16,12 @@ from unittest import mock
 
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
+from node_packs import plug_node_packs
+
+
+def setUpModule() -> None:  # noqa: N802 (unittest API)
+    # Run lives in the launcher brick's node pack.
+    plug_node_packs()
 
 
 def _spec(node_type):

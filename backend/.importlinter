@@ -178,6 +178,11 @@ name = flux_launcher imports nothing from FLUX but flux_runtime
 type = forbidden
 source_modules =
     flux_launcher
+# Its Flows node pack is the one module that speaks to Flows (ADR 0100 point 2, node_packs.py).
+ignore_imports =
+    flux_launcher.flow_nodes -> flux_flows.nodes.common
+    flux_launcher.flow_nodes -> flux_flows.nodes.contract
+    flux_launcher.flow_nodes -> flux_flows.nodes.registry
 forbidden_modules =
     core
     features

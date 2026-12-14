@@ -7,6 +7,9 @@
 # (common.check_destructive_target), a dry run (simulate) that writes nothing,
 # Houdini style patterns for list_files.
 #
+# action.run (Run) left for the flux_launcher brick as its node pack
+# (flux_launcher.flow_nodes, ADR 0100), id kept.
+#
 # Bodies are sync: they run in the FLOWS pool thread and may block.
 # A relative path is relative to the run's project (common.as_path).
 
@@ -37,28 +40,6 @@ DELETE_MODES = ("archive", "erase")
 LIST_KINDS = ("file", "dir", "both")
 COPY_DEST_IS = ("auto", "folder", "file")
 _NAME_FORBIDDEN = "/\\:"
-
-# action.run: scene extension -> launcher key (features.launcher.api).
-RUN_EXTENSIONS: Dict[str, str] = {
-    ".ma": "maya", ".mb": "maya",
-    ".hip": "houdini", ".hipnc": "houdini", ".hiplc": "houdini",
-    ".nk": "nuke", ".nknc": "nuke",
-    ".spp": "substance_painter",
-    ".sbs": "substance_designer",
-    ".zpr": "zbrush", ".ztl": "zbrush",
-    ".zprj": "marvelous", ".zpac": "marvelous",
-    ".psd": "photoshop",
-    ".uproject": "unreal",
-}
-# Soft ids of the Flows params (02_NODES §1) -> launcher keys.
-RUN_SOFTS: Dict[str, str] = {
-    "maya": "maya", "houdini": "houdini", "nuke": "nuke",
-    "painter": "substance_painter", "substance_painter": "substance_painter",
-    "designer": "substance_designer", "substance_designer": "substance_designer",
-    "zbrush": "zbrush", "marvelous": "marvelous", "mari": "mari",
-    "photoshop": "photoshop", "unreal": "unreal",
-}
-RUN_SOFT_CHOICES: Tuple[str, ...] = ("auto", *RUN_SOFTS)
 
 
 # -- helpers ------------------------------------------------------------------------
@@ -179,52 +160,6 @@ def _ends_with_sep(value: Any) -> bool:
     if isinstance(value, dict):
         value = value.get("path")
     return _text(value).endswith(("/", "\\"))
-
-
-# -- action.run ---------------------------------------------------------------------
-
-def _run_args(ctx, inputs, params) -> Tuple[Path, str]:
-    path = as_path(ctx, inputs.get("path"), "fichier a ouvrir")
-    soft = str(params.get("soft") or "auto").strip().lower()
-    if soft == "auto":
-        key = RUN_EXTENSIONS.get(path.suffix.lower())
-        if not key:
-            raise NodeError(f"Pas de logiciel connu pour l'extension `{path.suffix or '(aucune)'}` : "
-                            "choisis `soft` (maya, houdini, nuke...)", code="E_PARAM_INVALID")
-        return path, key
-    key = RUN_SOFTS.get(soft)
-    if not key:
-        raise NodeError(f"Logiciel inconnu '{soft}' (auto, {', '.join(sorted(set(RUN_SOFTS)))})",
-                        code="E_PARAM_INVALID")
-    return path, key
-
-
-def _simulate_run(ctx, inputs, params):
-    path, soft = _run_args(ctx, inputs, params)
-    return {"lines": [_line("run", f"ouvrirait {path} avec {soft} (rien n'est lance)", path)],
-            "outputs": {"launched": True}}
-
-
-@flow_node("action.run", "Run", icon="Play",
-           inputs=[_EXEC, port("path", "path", "Scene ou fichier a ouvrir", "Scene or file to open",
-                               "assets/CHR/HERO/HERO_mod.ma", required=True)],
-           outputs=[*_EXITS, port("launched", "bool", "Le logiciel a demarre", "The software started", True)],
-           params=[port("soft", "str", "Logiciel : auto (par extension), maya, houdini, nuke, painter...",
-                        "Software: auto (from the extension), maya, houdini, nuke, painter...", "auto",
-                        default="auto", choices=RUN_SOFT_CHOICES)],
-           effect=True, simulate=_simulate_run, shelf=50, aliases=["ouvrir", "open", "lancer", "launch"],
-           doc_fr="Ouvre un fichier dans son logiciel (Maya, Houdini, Nuke...), detache de FLUX.",
-           doc_en="Opens a file in its software (Maya, Houdini, Nuke...), detached from FLUX.")
-def run(ctx, inputs, params):
-    path, soft = _run_args(ctx, inputs, params)
-    _existing(path, "Fichier")
-    from features.launcher.api import launch_dcc
-
-    if not launch_dcc(soft, str(path)):
-        raise NodeError(f"{soft} n'a pas pu etre lance : logiciel introuvable sur ce poste "
-                        "(Reglages > Logiciels)")
-    ctx.log(f"{path} ouvert avec {soft}")
-    return {"launched": True}
 
 
 # -- action.rename ------------------------------------------------------------------
