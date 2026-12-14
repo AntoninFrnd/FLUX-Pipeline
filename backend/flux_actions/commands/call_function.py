@@ -37,6 +37,16 @@ MOVED_MODULES = {
     "features.dispatcher.local_backend": "features.dispatcher.api",
     "features.launcher.bridges": "features.launcher.api",
     "features.launcher.launcher_core": "features.launcher.api",
+    "features.production.archive": "features.production.api",
+    "features.production.disk_scan": "features.production.api",
+    "features.production.lock": "features.production.api",
+    "features.production.montage_export": "features.production.api",
+    "features.production.production_store": "features.production.api",
+    "features.production.reconcile": "features.production.api",
+    "features.production.ref_media": "features.production.api",
+    "features.production.rename": "features.production.api",
+    "features.production.scan_cache": "features.production.api",
+    "features.production.sync": "features.production.api",
 }
 
 log = logging.getLogger(__name__)
