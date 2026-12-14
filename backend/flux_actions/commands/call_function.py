@@ -35,6 +35,8 @@ MOVED_MODULES = {
     "features.dispatcher.config": "features.dispatcher.api",
     "features.dispatcher.jobs": "features.dispatcher.api",
     "features.dispatcher.local_backend": "features.dispatcher.api",
+    "features.launcher.bridges": "features.launcher.api",
+    "features.launcher.launcher_core": "features.launcher.api",
 }
 
 log = logging.getLogger(__name__)
