@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-dispatcher"
+version = "0.1.0"
+description = "Send FLUX jobs to the dispatcher of the pipe: settings, program white list, local backend, backend port."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-dispatcher = "flux_dispatcher.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

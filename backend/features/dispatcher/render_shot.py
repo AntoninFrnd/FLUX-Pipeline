@@ -13,8 +13,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from flux_dispatcher import DispatchError, DispatchJob
+
 from features.dispatcher import api
-from features.dispatcher.jobs import DispatchError, DispatchJob
 
 RENDERERS = ("karma", "renderman")
 

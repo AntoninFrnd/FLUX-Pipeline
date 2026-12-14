@@ -23,8 +23,9 @@ root_packages =
     dcc
     providers
     flux_runtime
-# flux_runtime lives in bricks/flux_runtime/src: run from backend/ with it on the path,
-#   PowerShell: $env:PYTHONPATH = "..\bricks\flux_runtime\src"; lint-imports
+    flux_dispatcher
+# flux_runtime and flux_dispatcher live in bricks/<name>/src: run from backend/ with them on the path,
+#   PowerShell: $env:PYTHONPATH = "..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src"; lint-imports
 
 [importlinter:contract:no-json-manager-in-stores]
 name = Stores go through MetadataRepository, not core.json_manager directly
@@ -45,7 +46,6 @@ allow_indirect_imports = true
 # ADR 0004 data-location risk). Any NEW direct import still breaks the contract.
 #   accounts.alias_views        ETag helpers (sig_token/stat_sig), same caching concern as routers/
 #   accounts.aliases            studio aliases table file (cached read + append lock)
-#   dispatcher.config           dispatcher config file, read only
 #   folder_manager.project_config  project_config.json in the project folder
 #   notify.store                notify collab / bot-alive files in the project setup folder
 #   render.exit_codes           render exit-code table file
@@ -56,7 +56,6 @@ allow_indirect_imports = true
 ignore_imports =
     features.accounts.alias_views -> core.json_manager
     features.accounts.aliases -> core.json_manager
-    features.dispatcher.config -> core.json_manager
     features.folder_manager.project_config -> core.json_manager
     features.notify.store -> core.json_manager
     features.render.exit_codes -> core.json_manager
@@ -88,6 +87,26 @@ name = flux_runtime imports nothing from FLUX
 type = forbidden
 source_modules =
     flux_runtime
+forbidden_modules =
+    core
+    features
+    utils
+    routers
+    flux_core
+    flux_naming
+    flux_actions
+    flux_flows
+    dcc
+    providers
+    flux_dispatcher
+
+# flux_dispatcher left for bricks/ (bricks step 7): it runs alone (its CLI, the local backend), so it
+# imports only flux_runtime. The FLUX backend plugs in the settings files and the Tractor backend.
+[importlinter:contract:flux-dispatcher-imports-only-runtime]
+name = flux_dispatcher imports nothing from FLUX but flux_runtime
+type = forbidden
+source_modules =
+    flux_dispatcher
 forbidden_modules =
     core
     features

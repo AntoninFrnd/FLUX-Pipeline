@@ -109,8 +109,9 @@ a = Analysis(
     [str(ROOT / "backend/main.py")],
     # bricks/flux_contracts: standalone brick imported by backend/providers (ADR 0096).
     # bricks/flux_runtime/src: logger, JSON files, pools, host lock, aliased by backend/core (bricks step 7).
+    # bricks/flux_dispatcher/src: the dispatcher engine behind features.dispatcher.api (bricks step 7).
     pathex=[str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"),
-            str(ROOT / "bricks" / "flux_runtime" / "src")],
+            str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src")],
     binaries=pxr_binaries + oiio_binaries,
     datas=[
         (str(ROOT / "backend/resources"), "resources"),

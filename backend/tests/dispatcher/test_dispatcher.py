@@ -1,20 +1,20 @@
-# ADR 0067: the dispatcher (features/dispatcher) and the Dispatcher nodes.
-# The local backend runs real subprocesses (this Python, declared as program "py");
-# the tractor backend is tested in simulation (render.json dry_run) and through to_alf only:
-# nothing reaches a Tractor engine. The pipe config is a temp file, never the real CONFIG.
+# ADR 0067: the door of the dispatcher (features/dispatcher/api.py over the flux_dispatcher brick),
+# its Tractor backend and the RenderShot planner. The settings and the local backend are tested in the
+# brick (bricks/flux_dispatcher/tests). The tractor backend is tested in simulation (render.json
+# dry_run) and through to_alf only: nothing reaches a Tractor engine. The pipe config is a temp file,
+# never the real CONFIG.
 
 from __future__ import annotations
 
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.dispatcher import api, config, local_backend, render_shot, tractor_backend
-from features.dispatcher.jobs import DispatchError, DispatchJob, DispatchTask
+from features.dispatcher import api, render_shot, tractor_backend
+from features.dispatcher.api import DispatchError, DispatchJob, DispatchTask
 
 
 def _write(path: Path, data: dict) -> None:
@@ -30,90 +30,37 @@ class _Case(unittest.TestCase):
         self.pipe = self.tmp / "CONFIG" / "dispatcher.json"
         _write(self.pipe, {"backend": "local", "local": {"max_parallel": 2},
                            "programs": {"py": {"local": sys.executable, "tractor": "python"}}})
-        self.patch = mock.patch.object(config, "pipe_path", return_value=self.pipe)
+        self.patch = mock.patch.object(api, "pipe_settings_file", return_value=self.pipe)
         self.patch.start()
-        local_backend.reset()
+        api.dispatcher.cache_clear()
 
     def tearDown(self) -> None:
         self.patch.stop()
+        api.dispatcher.cache_clear()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def wait_final(self, job_id: str, limit: float = 20.0) -> dict:
-        t0 = time.monotonic()
-        while time.monotonic() - t0 < limit:
-            st = api.status(job_id)
-            if st["state"] in ("done", "error", "cancelled"):
-                return st
-            time.sleep(0.05)
-        self.fail(f"{job_id} not finished")
 
-
-class ConfigTest(_Case):
-    def test_defaults_without_files(self) -> None:
-        with mock.patch.object(config, "pipe_path", return_value=self.tmp / "none.json"):
-            cfg = config.load(None)
-        self.assertEqual(cfg["backend"], "local")
-        self.assertIn("husk", cfg["programs"])
-
-    def test_project_overrides_the_pipe_key_by_key(self) -> None:
+class DoorTest(_Case):
+    def test_project_file_overrides_the_pipe_file(self) -> None:
         project = self.tmp / "PROJ"
-        _write(project / "_flux_setup" / "dispatcher.json",
-               {"backend": "tractor", "programs": {"py": {"tractor": "//srv/python.exe"}}, "priority": 50})
-        cfg = config.load(project)
-        self.assertEqual((cfg["backend"], cfg["priority"], cfg["local"]["max_parallel"]), ("tractor", 50, 2))
-        self.assertEqual(cfg["programs"]["py"], {"local": sys.executable, "tractor": "//srv/python.exe"})
-        self.assertIn("husk", cfg["programs"])               # defaults kept
+        _write(project / "_flux_setup" / "dispatcher.json", {"backend": "tractor", "priority": 50})
+        cfg = api.effective_config(project)
+        self.assertEqual((cfg["backend"], cfg["priority"]), ("tractor", 50))
+        self.assertEqual(api.backend_name(None), "local")
 
-    def test_unknown_backend_and_undeclared_program(self) -> None:
-        _write(self.pipe, {"backend": "deadline"})
-        with self.assertRaises(config.ConfigError):
-            config.load(None)
-        with self.assertRaises(config.ConfigError):
-            config.program(config.DEFAULTS, "bash", "local")
+    def test_no_flux_root_means_defaults(self) -> None:
+        with mock.patch.object(api, "pipe_settings_file", return_value=None):
+            self.assertEqual(api.effective_config(None)["backend"], "local")
 
-
-class LocalBackendTest(_Case):
-    def _job(self, *codes: str) -> DispatchJob:
-        return DispatchJob(title="t", user="ADAM", project="", tasks=[DispatchTask(f"t{i}", "py", ["-c", c])
-                                                                     for i, c in enumerate(codes)])
-
-    def test_tasks_run_and_job_is_done(self) -> None:
-        out = self.tmp / "out"
-        out.mkdir()
-        res = api.submit(self._job(*[f"open(r'{out / str(i)}', 'w').write('x')" for i in range(3)]), None)
-        self.assertEqual((res["backend"], res["tasks"]), ("local", 3))
-        self.assertTrue(res["job_id"].startswith("local:"))
-        st = self.wait_final(res["job_id"])
-        self.assertEqual((st["state"], st["done"], st["total"], st["errors"]), ("done", 3, 3, 0))
-        self.assertEqual(sorted(p.name for p in out.iterdir()), ["0", "1", "2"])
-
-    def test_failing_task_makes_the_job_error(self) -> None:
-        res = api.submit(self._job("print('ok')", "import sys; print('boom'); sys.exit(3)"), None)
-        st = self.wait_final(res["job_id"])
-        self.assertEqual((st["state"], st["errors"]), ("error", 1))
-        bad = [t for t in st["tasks"] if t["state"] == "error"][0]
-        self.assertEqual(bad["returncode"], 3)
-        self.assertIn("boom", bad["log"])
-
-    def test_cancel_stops_running_and_waiting_tasks(self) -> None:
-        res = api.submit(self._job(*["import time; time.sleep(30)"] * 4), None)
-        time.sleep(0.5)
-        api.cancel(res["job_id"])
-        st = self.wait_final(res["job_id"])
-        self.assertEqual(st["state"], "cancelled")
-        self.assertTrue(all(t["state"] == "cancelled" for t in st["tasks"]))
-
-    def test_refusals(self) -> None:
-        job = DispatchJob(title="t", user="ADAM", project="", tasks=[DispatchTask("x", "bash", ["-c", "rm"])])
+    def test_local_backend_and_refusals_through_the_door(self) -> None:
+        self.assertEqual(api.check_programs(["py"], None), "local")
+        self.assertEqual(api.farm_path(self.tmp, None, ""), str(self.tmp))
         with self.assertRaises(DispatchError):
-            api.submit(job, None)                            # not in programs
-        with self.assertRaises(DispatchError):
-            api.submit(DispatchJob(title="t", user="ADAM", project=""), None)   # no task
-        with self.assertRaises(DispatchError):
-            api.status("nobackend")
+            api.check_programs(["bash"], None)
         with self.assertRaises(DispatchError):
             api.status("local:unknown")
-
+        task = api.task("t", "py", [1, 2.5], None)
+        self.assertEqual((task.args, task.cwd), (["1", "2.5"], ""))
 
 class TractorBackendTest(_Case):
     SETTINGS = {"dry_run": True, "tractor_project": "DEMO", "maxactive": 0, "envkeys": ["houdini20"],
