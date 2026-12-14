@@ -17,7 +17,8 @@ import unittest
 _BACKEND = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # Root packages that live in bricks (src layout), not in backend/: on the child's path.
 _BRICK_SOURCES = [
-    os.path.join(os.path.dirname(_BACKEND), "bricks", name, "src") for name in ("flux_runtime", "flux_dispatcher")
+    os.path.join(os.path.dirname(_BACKEND), "bricks", name, "src")
+    for name in ("flux_runtime", "flux_dispatcher", "flux_activity")
 ]
 _RUNNER = (
     "import sys\n"

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import core.json_manager as jm
 from core.json_manager import append_jsonl, read_jsonl
-from features.activity import activity_reader as ar
+from features.activity import api as ar
 
 # These assert the on-disk JSONL behaviour of the feed store, so pin the JSON
 # backend: a dev config.json flipped to sqlite would otherwise route the store

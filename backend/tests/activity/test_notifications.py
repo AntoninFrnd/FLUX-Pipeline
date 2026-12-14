@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from features.activity.notifications import (
-    assignments, followed_shots, personal_feed, reason_for, shot_follow_key,
+from features.activity.api import (
+    assignments, followed_shots, personal_feed, reason_for,
 )
 
 PROJECT = "PROJ"
@@ -40,8 +40,8 @@ EVENTS = [
     _ev(SHOT10_ANIM, project="OTHER", time="10:02:00"),
 ]
 
-ALICE_FAVS = [shot_follow_key(PROJECT, "010", "0010"), shot_follow_key(PROJECT, "099", "0999")]
-BOB_FAVS = [f"{PROJECT}|char/utah|geo", shot_follow_key("OTHER", "010", "0010")]
+ALICE_FAVS = [f"{PROJECT}|010/0010|*", f"{PROJECT}|099/0999|*"]
+BOB_FAVS = [f"{PROJECT}|char/utah|geo", "OTHER|010/0010|*"]
 
 
 class Notifications(unittest.TestCase):

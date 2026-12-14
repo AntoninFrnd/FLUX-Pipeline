@@ -9,11 +9,10 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from core.constants import ARCHIVE_STEM_ACTIVITY
 from core.logger import get_logger
 from core.paths import get_activity_path, get_archive_path
 from core.repository_factory import get_repository
-from features.activity.api import get_all_events
+from features.activity.api import ARCHIVE_STEM_ACTIVITY, get_all_events
 
 log = get_logger(__name__)
 

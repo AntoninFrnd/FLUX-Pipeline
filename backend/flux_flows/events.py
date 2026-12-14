@@ -174,7 +174,7 @@ def signal(kind: str, payload: Dict[str, Any]) -> None:
 
 
 def publish_done(user: Any, filename: Any, project: Any, dest_folder: Any = None, soft: Any = "") -> None:
-    """A publish succeeded (features.activity.activity_writer.log_publish). Non blocking:
+    """A publish succeeded (features.activity.api.log_publish). Non blocking:
     switch off or no listener = nothing at all; any problem is logged, never raised."""
     try:
         if not hooks_enabled() or not has_listeners("publish_done"):

@@ -29,7 +29,7 @@ Zone a risque (tous les DCC + projets existants). Le layout par sous-dossier de 
 ## Flows apres publish (P5, 2026-10-23)
 
 `publish_core.py` n'est pas modifie. `copy_publish` (et chaque exporteur direct) appelle `log_publish`
-(`features/activity/activity_writer.py`), qui emet `PUBLISH_DONE` sur `core/events.py` (abonne `flux_flows.events.publish_done`, `event_wiring.py`) : les flows actifs `OnPublish` du
+(`features/activity/api.py`, brique `flux_activity`), qui emet `PUBLISH_DONE` sur `core/events.py` (abonne `flux_flows.events.publish_done`, `event_wiring.py`) : les flows actifs `OnPublish` du
 poste partent apres le publish (en parallele des hooks USD `after_usd_publish`, qui suivent `log_publish`). Sans flow
 actif = rien ; `FLUX_FLOWS_HOOKS=0` coupe ; une emission qui leve ne change pas le publish. Pas d'`event.before_publish` :
 "avant publish" = nodes avant le node publish d'un flow `publish_<soft>` (P6 / P8). Depuis P8 (ADR 0070) les routes

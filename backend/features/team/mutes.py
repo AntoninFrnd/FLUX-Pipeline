@@ -3,7 +3,7 @@
 # USER/<artist>/team_mutes.json = {project: {"channels": [keys], "groups": [rids]}}
 # (one file per author, ADR 0062). A muted channel (or a channel of a muted group) no
 # longer rings the phone for "Prevenir l'equipe" and shows no unread count; an @mention of
-# the artist still notifies (chat_manager.record_mentions is not filtered).
+# the artist still notifies (features.activity.api.record_mentions is not filtered).
 
 from __future__ import annotations
 

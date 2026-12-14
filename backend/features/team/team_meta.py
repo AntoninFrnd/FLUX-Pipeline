@@ -3,7 +3,7 @@
 # a message (one record per author) and pinned messages (a lead pins). Zero server: the
 # same per author journals as the board (flux_flows/page_data.py), in
 #   DOSSIER_PROJETS/<project>/_flux_setup/team/<AUTHOR>.jsonl
-# The messages themselves stay in the team chat (features/activity/chat_manager.py).
+# The messages themselves stay in the team chat (features/activity/api.py, brick flux_activity).
 #
 # Who sees a channel (2026-10-30): a channel may carry `access` (JSON text, the shape of
 # a TOOL page's access, ADR 0078: people, roles). Empty = everyone; #general is

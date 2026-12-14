@@ -61,7 +61,7 @@
       {
         "action": "publish",
         "date": "<VOLATILE>",
-        "dest_folder": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/geo/modeling/main/v001",
+        "dest_folder": "$FLUX/DOSSIER_PROJETS/bricks/assets/char/utah/geo/modeling/main/v001",
         "file": "bricks_char_utah_geo_modeling_main_v001.usda",
         "id": "<EVENT_ID>",
         "project": "bricks",

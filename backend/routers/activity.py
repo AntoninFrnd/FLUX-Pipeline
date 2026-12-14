@@ -9,7 +9,6 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from core import config
-from core.constants import ARCHIVE_STEM_ACTIVITY, ARCHIVE_STEM_MENTIONS
 from core.json_manager import file_validator, stat_sig
 from core.logger import get_logger
 from core.paths import (
@@ -17,13 +16,10 @@ from core.paths import (
     get_mentions_path, get_mentions_read_path, get_users_dir,
 )
 from core.repository_factory import get_repository
-from features.activity.activity_reader import (
-    get_events_and_unread, mark_all_as_read, mark_as_read,
-)
-from features.activity.history import read_archive_events
-from features.activity.chat_manager import (
-    delete_message, edit_message, get_mentions_and_unread, get_messages, get_user_list,
-    mark_mentions_read, resolve_chat_path, send_message,
+from features.activity.api import (
+    ARCHIVE_STEM_ACTIVITY, ARCHIVE_STEM_MENTIONS,
+    delete_message, edit_message, get_events_and_unread, get_mentions_and_unread, get_messages, get_user_list,
+    mark_all_as_read, mark_as_read, mark_mentions_read, read_archive_events, resolve_chat_path, send_message,
 )
 
 log = get_logger(__name__)
@@ -150,7 +146,7 @@ async def get_notifications(project: str, scope: str = "self", limit: int = 200)
     (None when it does not concern the artist). The artist is the backend's current
     user, never a query parameter, so one artist cannot read another's selection.
     """
-    from features.activity.notifications import assignments, followed_shots, personal_feed
+    from features.activity.api import assignments, followed_shots, personal_feed
     from features.production.api import load_production
     from utils.user_utils import read_user_data
 

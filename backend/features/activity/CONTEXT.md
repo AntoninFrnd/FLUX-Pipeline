@@ -2,7 +2,13 @@
 
 > Reecrit court le 2026-09-16 (V7-05). Ancienne fiche detaillee de mai 2026 retiree (lisible au tag `archive/pre-cleanup`).
 
-Fil d'activite, chat, @mentions : `activity_writer.py`, `activity_reader.py`, `chat_manager.py`, `history.py` (JSONL append-only sous lock inter-process, rotation vers `CONFIG/archive/`), `read_state.py`. Routes : `routers/activity.py` (ETag via `repository.version_token`).
+Fil d'activite, chat, @mentions, notifications perso : le moteur est la brique `bricks/flux_activity` (etape 7 des
+briques, 2026-12-14 ; son README liste les couches). Ici ne reste que la porte `api.py` : elle branche le repository
+(JSON ou SQLite), `core.paths`, les alias d'accounts, `flux_naming.parse_filename` et `core.events`, et garde les noms
+de fonctions d'avant. JSONL append-only sous lock inter-process, rotation vers `CONFIG/archive/`, etat lu dans un
+fichier compagnon `<log>_read.json`. Routes : `routers/activity.py` (ETag via `repository.version_token`).
+Un flow sauve qui nomme encore `features.activity.activity_writer:...` (ou un autre ancien module) est lu par la porte
+(`flux_actions/commands/call_function.MOVED_MODULES`, avertissement loggue).
 
 **Evenements (bus `core/events.py`)** : activity n'importe ni notify ni Flows. `log_publish` emet `PUBLISH_DONE`,
 `record_mentions` et les appels du chat emettent `MENTIONS` ; les abonnes sont declares dans `backend/event_wiring.py`

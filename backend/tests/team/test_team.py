@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import core.json_manager as jm
-from features.activity import chat_manager as cm
+from features.activity import api as cm
 from features.team import files, mutes, team_meta
 from flux_flows.store import FlowStoreError
 from routers import team as team_router
@@ -202,8 +202,8 @@ class ChatFields(unittest.TestCase):
         self.mentions = self.tmp / "chatMentions.json"
         jm.invalidate_cache()
         self.notified = []
-        for p in (mock.patch.object(cm, "get_project_chat_path", lambda name: self.tmp / name / "teamChat.json"),
-                  mock.patch.object(cm, "get_mentions_path", lambda: self.mentions),
+        for p in (mock.patch("core.paths.get_project_chat_path", lambda name: self.tmp / name / "teamChat.json"),
+                  mock.patch("core.paths.get_mentions_path", lambda: self.mentions),
                   mock.patch.object(cm, "get_user_list", lambda: ["ADAM", "BOB", "CLEO"]),
                   mock.patch("features.notify.api.on_mentions", side_effect=lambda *a: self.notified.append(a))):
             p.start()
@@ -302,8 +302,8 @@ class Routes(unittest.TestCase):
         (self.tmp / "USER").mkdir()
         jm.invalidate_cache()
         roles = {"created_by": None, "members": {}, "legacy": False}
-        for p in (mock.patch.object(cm, "get_project_chat_path", lambda name: self.tmp / name / "teamChat.json"),
-                  mock.patch.object(cm, "get_mentions_path", lambda: self.tmp / "chatMentions.json"),
+        for p in (mock.patch("core.paths.get_project_chat_path", lambda name: self.tmp / name / "teamChat.json"),
+                  mock.patch("core.paths.get_mentions_path", lambda: self.tmp / "chatMentions.json"),
                   mock.patch.object(cm, "get_user_list", lambda: ["ADAM", "BOB"]),
                   mock.patch.object(activity_router, "get_users_dir", lambda: self.tmp / "USER"),
                   mock.patch("features.roles.api.read_roles", return_value=roles),

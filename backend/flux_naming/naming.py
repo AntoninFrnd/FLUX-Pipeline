@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Any
 
 from .constants import (
     DEFAULT_PADDING,
@@ -211,7 +212,7 @@ def split_extension(filename: str) -> tuple[str, str]:
     return (stem, ext) if dot and stem else (filename, "")
 
 
-def parse_filename(filename: str) -> dict | None:
+def parse_filename(filename: str) -> dict[str, Any] | None:
     """Parse a FLUX filename (with or without extension, with or without version).
 
     Returns {project, type, name, ep, seq, shot, step, task, variant, version, extension,

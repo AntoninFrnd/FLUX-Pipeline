@@ -70,9 +70,7 @@ class BaselineProject:
         # One feed per fixture: run_tests.py shares a single feed for the whole run, so
         # the publish events of earlier setUps would leak into the production golden.
         feed = self.root / "CONFIG" / "activite.json"
-        for target in ("core.paths", "features.activity.activity_writer",
-                       "features.activity.activity_reader"):
-            self._patches.append(mock.patch(f"{target}.get_activity_path", return_value=feed))
+        self._patches.append(mock.patch("core.paths.get_activity_path", return_value=feed))
         for p in self._patches:
             p.start()
         scan_cache.invalidate_all()
@@ -107,7 +105,7 @@ class BaselineProject:
         assert lp.write_last(folder, base, ".usda", version, 1, lp.MODE_COPY) is not None
         # The publish event the production page matches to the geo row (publishes_by_step).
         # log_event, not log_publish: no Flows / notify hooks in tests.
-        from features.activity.activity_writer import log_event
+        from features.activity.api import log_event
         assert log_event("unknown", "publish", PROJECT, version.name, dest_folder=version.parent)
         if self.usd:
             from features.usd_assembler import component_auto as ca

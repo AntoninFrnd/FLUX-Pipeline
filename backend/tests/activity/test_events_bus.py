@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from core import events
-from features.activity import activity_writer
+from features.activity import api as activity_api
 
 
 class EventsBus(unittest.TestCase):
@@ -38,17 +38,17 @@ class EventsBus(unittest.TestCase):
         self.assertEqual(got, [{"x": 1}])
 
     def test_publish_reaches_notify_and_flows_through_the_wiring(self) -> None:
-        with mock.patch.object(activity_writer, "log_event", return_value=True), \
+        with mock.patch.object(activity_api.Journal, "log_event", return_value=True), \
                 mock.patch("features.notify.api.on_publish") as notify, \
                 mock.patch("flux_flows.events.publish_done") as flows:
-            self.assertTrue(activity_writer.log_publish("ADAM", "a_v001.ma", "PROJ", "/x", soft="maya"))
+            self.assertTrue(activity_api.log_publish("ADAM", "a_v001.ma", "PROJ", "/x", soft="maya"))
         notify.assert_called_once_with("ADAM", "a_v001.ma", "PROJ")
         flows.assert_called_once_with("ADAM", "a_v001.ma", "PROJ", "/x", soft="maya")
 
     def test_notify_failing_never_fails_the_publish(self) -> None:
-        with mock.patch.object(activity_writer, "log_event", return_value=True), \
+        with mock.patch.object(activity_api.Journal, "log_event", return_value=True), \
                 mock.patch("features.notify.api.on_publish", side_effect=RuntimeError("down")):
-            self.assertTrue(activity_writer.log_publish("ADAM", "a_v001.ma", "PROJ", "/x"))
+            self.assertTrue(activity_api.log_publish("ADAM", "a_v001.ma", "PROJ", "/x"))
 
 
 if __name__ == "__main__":

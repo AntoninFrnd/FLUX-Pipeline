@@ -4,7 +4,7 @@
 #   project             <project>/_flux_setup/flows/_runs/<flow>/<run_id>.json
 #   perso               <FLUX_ROOT>/USER/<NAME>/flows/_runs/<flow>/<run_id>.json
 #
-# run_id = %Y%m%dT%H%M%S_<USER>_<6hex> (shape of activity_writer._make_id): the
+# run_id = %Y%m%dT%H%M%S_<USER>_<6hex> (shape of flux_activity new_id): the
 # file names sort by start time. The engine rewrites the record during the run
 # (1 write per second at most, temp file + os.replace) so another machine can
 # follow it. Retention (proposition 01 §6): 200 runs per flow (20 dry runs),

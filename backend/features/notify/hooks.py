@@ -1,13 +1,13 @@
 # hooks.py - the single entry points of notify (one per event source).
 #
-#   on_mentions     MENTIONS event of chat_manager (chat @mention and calendar pings), event_wiring
+#   on_mentions     MENTIONS event of features.activity.api (chat @mention and calendar pings), event_wiring
 #   on_production   routers/production.put_production (task assigned, new retake)
-#   on_publish      PUBLISH_DONE event of activity_writer.log_publish (followed / favorite /
+#   on_publish      PUBLISH_DONE event of features.activity.api.log_publish (followed / favorite /
 #                   assigned publish), event_wiring
 #
 # Each one returns at once: the work (reading accounts, the production document) runs
 # in a daemon thread and never raises. Who receives a publish reuses the personal feed
-# filter of ADR 0045 (features.activity.notifications.reason_for), aliases included.
+# filter of ADR 0045 (features.activity.api.reason_for), aliases included.
 
 from __future__ import annotations
 

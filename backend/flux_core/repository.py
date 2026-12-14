@@ -1,7 +1,7 @@
 # repository.py — the MetadataRepository contract (V5 storage frontier).
 #
 # ONE job: persist and read back small metadata documents, so the code that owns
-# domain meaning (the feature "stores": production_store, chat_manager, ...) stays
+# domain meaning (the feature "stores": production_store, the activity feeds, ...) stays
 # unchanged whether the bytes live in JSON files, a local SQLite base, or a remote
 # server later. The stores keep the Flux vocabulary; this layer only stores.
 #

@@ -60,7 +60,7 @@ def ensure_wired() -> None:
         log.warning("event listeners not wired: %s", exc)
 
 
-def emit(kind: str, payload: dict) -> None:
+def emit(kind: str, payload: dict[str, Any]) -> None:
     """Hand *payload* to every listener of *kind*. Never raises."""
     ensure_wired()
     with _lock:

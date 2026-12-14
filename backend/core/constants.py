@@ -241,15 +241,9 @@ JSON_MENTIONS_READ: str = "chatMentions_read.json"
 # moving the surplus into monthly archives under CONFIG/archive/ that the polling
 # feed never reads. Rotation only fires once the file exceeds
 # MAX_EVENTS + ROTATE_SLACK, so appends stay cheap and archiving is batched.
-HOT_HISTORY_MAX_EVENTS: int = 2000
-HOT_HISTORY_MAX_DAYS:   int = 30
-HOT_HISTORY_ROTATE_SLACK: int = 200   # rotate at MAX+SLACK, trim back to MAX
-
-# Subdirectory (under CONFIG/) holding rotated cold history, and the per-feed
-# archive filename stems (files are <stem>_YYYYMM.json).
+# The limits and the archive stems belong to the flux_activity brick (HistoryLimits,
+# ARCHIVE_STEM_*); the archive folder is resolved here (paths.get_archive_dir).
 ARCHIVE_DIRNAME: str        = "archive"
-ARCHIVE_STEM_ACTIVITY: str  = "activite"
-ARCHIVE_STEM_MENTIONS: str  = "chatMentions"
 
 # Per-project JSON filenames. They live in <project>/SETUP_DIR/ (legacy projects: at
 # the root until migrated); always resolve them through core.project_setup.setup_path.

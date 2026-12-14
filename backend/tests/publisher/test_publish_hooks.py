@@ -1,4 +1,4 @@
-# P5 (2026-10-23): event.on_publish is emitted by activity_writer.log_publish
+# P5 (2026-10-23): event.on_publish is emitted by features.activity.api.log_publish
 # (01 §9 A9). Without an active flow a publish is byte for byte the same; the switch
 # FLUX_FLOWS_HOOKS=0 emits nothing; a failing emission never fails the publish.
 
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.activity import activity_writer
+from features.activity import api as activity_api
 from features.publisher import publish_core
 from flux_flows import events
 
@@ -27,7 +27,7 @@ class PublishHooks(unittest.TestCase):
         self.src = self.tmp / "src" / "chair_model.ma"
         self.src.parent.mkdir()
         self.src.write_text("//Maya ASCII scene\n", encoding="utf-8")
-        self._patches = [mock.patch.object(activity_writer, "log_event", return_value=True),
+        self._patches = [mock.patch.object(activity_api.Journal, "log_event", return_value=True),
                          mock.patch("features.usd.publish_hooks.after_usd_publish")]
         for p in self._patches:
             p.start()
@@ -86,9 +86,9 @@ class PublishHooks(unittest.TestCase):
 
     def test_an_emission_that_raises_never_fails_the_publish(self) -> None:
         with mock.patch.object(events, "has_listeners", side_effect=RuntimeError("boom")):
-            self.assertTrue(activity_writer.log_publish("ADAM", "a_v001.ma", "PROJ", "/x"))
+            self.assertTrue(activity_api.log_publish("ADAM", "a_v001.ma", "PROJ", "/x"))
         with mock.patch.object(events, "publish_done", side_effect=RuntimeError("boom")):
-            self.assertTrue(activity_writer.log_publish("ADAM", "a_v001.ma", "PROJ", "/x"))
+            self.assertTrue(activity_api.log_publish("ADAM", "a_v001.ma", "PROJ", "/x"))
             self._publish("f")
 
 

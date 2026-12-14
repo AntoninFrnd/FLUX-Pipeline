@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 import core.json_manager as jm
-from features.activity import chat_manager as cm
+from features.activity import api as cm
 
 # Pin the JSON backend so a dev config flipped to sqlite does not fail these tests.
 from tests.repository._backend import setUpModule, tearDownModule  # noqa: E402,F401
@@ -25,9 +25,8 @@ class ProjectChatTests(unittest.TestCase):
         self.mentions.parent.mkdir()
         jm.invalidate_cache()
         patches = [
-            mock.patch.object(cm, "get_project_chat_path",
-                              lambda name: self.projects / name / "teamChat.json"),
-            mock.patch.object(cm, "get_mentions_path", lambda: self.mentions),
+            mock.patch("core.paths.get_project_chat_path", lambda name: self.projects / name / "teamChat.json"),
+            mock.patch("core.paths.get_mentions_path", lambda: self.mentions),
             mock.patch.object(cm, "get_user_list", lambda: ["ALICE", "BOB"]),
         ]
         for p in patches:

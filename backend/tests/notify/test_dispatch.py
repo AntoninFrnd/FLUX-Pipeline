@@ -149,12 +149,13 @@ class PublishRecipientsTests(unittest.TestCase):
 
 class MentionHookTests(unittest.TestCase):
     def _record(self, *args, **kwargs):
-        from features.activity import chat_manager
-        with mock.patch.object(chat_manager, "get_user_list", return_value=["LEA", "ADAM"]), \
-             mock.patch.object(chat_manager, "load_aliases", return_value={}), \
-             mock.patch.object(chat_manager, "append_events", return_value=True),              mock.patch.object(chat_manager, "get_mentions_path", return_value=Path("unused.json")), \
+        from features.activity import api as activity_api
+        with mock.patch.object(activity_api, "get_user_list", return_value=["LEA", "ADAM"]), \
+             mock.patch.object(activity_api, "load_aliases", return_value={}), \
+             mock.patch.object(activity_api.Feeds, "append", return_value=True), \
+             mock.patch("core.paths.get_mentions_path", return_value=Path("unused.json")), \
              mock.patch.object(notify_api, "on_mentions") as on_mentions:
-            chat_manager.record_mentions(*args, **kwargs)
+            activity_api.record_mentions(*args, **kwargs)
         return on_mentions
 
     def test_chat_mentions_carry_the_message(self):

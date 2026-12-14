@@ -60,14 +60,13 @@ def _isolate_activity_feed() -> None:
     from pathlib import Path
 
     from core import paths
-    from features.activity import activity_writer, history
 
+    # The activity door reads these from core.paths at each call.
     tmp = Path(tempfile.mkdtemp(prefix="flux_tests_feed_"))
     feed = tmp / "activite.json"
     paths.get_activity_path = lambda: feed
-    activity_writer.get_activity_path = lambda: feed
-    history.get_archive_dir = lambda: tmp / "archive"
-    history.get_archive_path = lambda stem, yyyymm: tmp / "archive" / f"{stem}_{yyyymm}.json"
+    paths.get_archive_dir = lambda: tmp / "archive"
+    paths.get_archive_path = lambda stem, yyyymm: tmp / "archive" / f"{stem}_{yyyymm}.json"
 
 
 def _discover_bricks(loader: unittest.TestLoader) -> unittest.TestSuite:

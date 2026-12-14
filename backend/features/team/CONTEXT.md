@@ -1,6 +1,6 @@
 # features/team — chat d'equipe du widget TOOL `chat` (ADR 0077, 0091)
 
-Autour du chat d'equipe existant (`features/activity/chat_manager.py`, `teamChat.json` du projet), sans serveur.
+Autour du chat d'equipe existant (`features/activity/api.py`, brique `flux_activity`, `teamChat.json` du projet), sans serveur.
 ADR 0091 : la page Team (`/team`), la presence, les liens d'appel et le pont Discord sont retires ; le chat vit dans
 le widget TOOL `chat` (`app/src/pages/tool_pages/ChatWidget.tsx`). Les journaux `_flux_setup/team/` restent.
 
@@ -10,7 +10,7 @@ le widget TOOL `chat` (`app/src/pages/tool_pages/ChatWidget.tsx`). Les journaux 
 | `files.py` | Fichiers joints COPIES par le backend dans `_flux_setup/team_files/<hash>.<ext>` (200 Mo max, programmes et scripts refuses). `store_bytes` : meme regle pour des octets recus. |
 | `mutes.py` | `USER/<artiste>/team_mutes.json` (`GET` / `PUT /team/{project}/mutes`), canaux / groupes en sourdine : pas de notification pour "Prevenir l'equipe" (`send_message(quiet=...)`), une @mention passe. |
 
-Edition / suppression (ADR 0084) : `chat_manager.edit_message` (auteur) et `delete_message` (auteur ou lead) ajoutent
+Edition / suppression (ADR 0084) : `features.activity.api.edit_message` (auteur) et `delete_message` (auteur ou lead) ajoutent
 un enregistrement `{"op": "edit" | "delete", "target"}` au journal ; `get_messages` les fusionne (`edited`, supprime =
 absent). Routes `PATCH` / `DELETE /activity/chat/{id}`. Un ancien message copie depuis Discord garde son champ `discord`.
 

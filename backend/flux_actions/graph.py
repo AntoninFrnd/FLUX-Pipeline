@@ -110,7 +110,7 @@ COMMAND_EFFECTS: Dict[str, List[Dict[str, str]]] = {
         {"kind": "output", "label": "Fichier vNNN", "detail": "version immuable, publish_layout.publish_into_layout (ADR 0017)"},
         {"kind": "output", "label": "LAST", "detail": "copie, .link ou pointeur USD derive de vNNN (ADR 0017)"},
         {"kind": "output", "label": "modif_logs.json", "detail": "modif_log.append_log (note de publish, historique)"},
-        {"kind": "output", "label": "Activite", "detail": "activity_writer.log_publish (fil Activity)"},
+        {"kind": "output", "label": "Activite", "detail": "features.activity.api.log_publish (fil Activity)"},
         {"kind": "hook", "label": "Proxy USD", "detail": "usd_publish_hooks : action generate_proxy si USD avec meshes, interrupteur proxy_usd"},
         {"kind": "hook", "label": "Controle USD (R3)", "detail": "validate.publish_check, avertissements dans modif_logs"},
         {"kind": "hook", "label": "Component (asset)", "detail": "component_auto.refresh_from_publish_folder (ADR 0019 / 0023)"},
@@ -120,7 +120,7 @@ COMMAND_EFFECTS: Dict[str, List[Dict[str, str]]] = {
         {"kind": "output", "label": "Fichier vNNN", "detail": "le ROP ecrit directement la version immuable (ADR 0017)"},
         {"kind": "output", "label": "LAST", "detail": "derive apres le cook ; sequence = .link"},
         {"kind": "output", "label": "modif_logs.json", "detail": "modif_log.append_log"},
-        {"kind": "output", "label": "Activite", "detail": "activity_writer.log_publish"},
+        {"kind": "output", "label": "Activite", "detail": "features.activity.api.log_publish"},
     ],
     "conform_texture": [
         {"kind": "output", "label": "Textures .tx", "detail": "texture_conform.conform_set (Painter / Mari, interrupteur conform)"},
