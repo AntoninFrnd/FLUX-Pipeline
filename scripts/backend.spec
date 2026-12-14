@@ -36,6 +36,8 @@ usd_modules = [m for p in ("features.usd", "features.usd_assembler", "features.u
 # main.py imports every router by name from brick_table.ROUTERS (ADR 0099): same rows here.
 from brick_table import ROUTERS as _BRICK_ROUTERS
 router_modules = [row[1] for row in _BRICK_ROUTERS]
+# The Flows registry imports the node packs of the bricks by name (node_packs.py, ADR 0100).
+from node_packs import NODE_PACKS as _NODE_PACKS
 # dcc.api resolves the DCC drivers by name at call time (bricks step 5): list them explicitly
 # instead of relying on a static import left somewhere else (routers/dcc.py today).
 dcc_driver_modules = (
@@ -64,6 +66,7 @@ hidden = (
     + usd_modules
     # The HTTP routers, mounted by name from brick_table.py.
     + router_modules
+    + ["node_packs", *_NODE_PACKS]
     # The DCC drivers dcc.api loads by name.
     + dcc_driver_modules
     # core.events loads the listeners of the process by module name (event_wiring.py).

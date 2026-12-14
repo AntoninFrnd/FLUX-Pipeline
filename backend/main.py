@@ -111,6 +111,12 @@ async def lifespan(app: FastAPI):
     # lock between workstations, schedule / new_file / when / scene_opened / on_publish.
     # FLUX_FLOWS_SCHEDULER=0 turns it off. Electron may kill the sidecar without the
     # teardown below: the host lock then expires by itself (60 s).
+    # The node packs of the bricks (ADR 0100 point 2), named before any flow loads.
+    try:
+        from node_packs import plug_node_packs
+        plug_node_packs()
+    except Exception as exc:  # never block startup on a node pack
+        log.warning("[FLUX] Flows node packs skipped: %s", exc)
     try:
         from flux_flows import scheduler as flows_scheduler
         flows_scheduler.start()

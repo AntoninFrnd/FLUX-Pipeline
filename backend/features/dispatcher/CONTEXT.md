@@ -3,7 +3,8 @@
 > Decision : ADR 0067 (complete 0015 et 0057).
 
 Le dispatcher du pipe : envoyer un job (des taches) sans nommer le gestionnaire de farm. Les nodes de la famille
-`dispatcher` des Flows (`flux_flows/nodes/dispatcher.py`) et le mode `dispatch` de ForEach passent par `api.py`.
+`dispatcher` des Flows (pack `flux_dispatcher.flow_nodes`, branche par `backend/node_packs.py` ; RenderShot dans
+`flux_flows/nodes/render.py`) et le mode `dispatch` de ForEach passent par `api.py`.
 
 * `config.py` : `CONFIG/dispatcher.json` (pipe) surcharge cle par cle par `<projet>/_flux_setup/dispatcher.json`.
   Pas de fichier = `{"backend": "local"}` + defauts. Cles stables (ADR 0004) :

@@ -2,8 +2,9 @@
 #
 # A node type is "<family>.<name>" with documented ports (doc_fr / doc_en /
 # example), a Shelf rank and Tab-search aliases. FLUX's own node types live in
-# one module per family (BUILTIN_MODULES, imported by ensure_builtin); team nodes
-# come from CONFIG/extensions/nodes/*.py. The loader
+# one module per family (BUILTIN_MODULES, imported by ensure_builtin); a brick ships
+# its node pack in its own package and the host names the active packs (use_packs,
+# ADR 0100 point 2); team nodes come from CONFIG/extensions/nodes/*.py. The loader
 # only imports a file that contains "@flow_node": the v1 CONFIG/nodes files copied
 # there stay inert (they belong to flux_core).
 #
@@ -22,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from flux_runtime.logs import get_logger
+
 from flux_flows.model import NODE_TYPE_RE
 from flux_flows.types import catalog_types, is_valid_type
 
@@ -35,7 +38,7 @@ BUILTIN_MODULES: Tuple[str, ...] = (
     "flux_flows.nodes.subflow", "flux_flows.nodes.bridge", "flux_flows.nodes.dcc_houdini",
     "flux_flows.nodes.dcc_maya", "flux_flows.nodes.headless", "flux_flows.nodes.dcc_publish", "flux_flows.nodes.dcc_softs",
     "flux_flows.nodes.page_nodes",
-    "flux_flows.nodes.dcc_extension", "flux_flows.nodes.dispatcher",
+    "flux_flows.nodes.dcc_extension", "flux_flows.nodes.render",
 )
 _TEAM_MODULE_PREFIX = "flux_flows_team_nodes."
 
@@ -167,6 +170,15 @@ _LOCK = threading.RLock()
 # Set while a team file is imported, so its nodes are tagged with it.
 _LOADING: Dict[str, str] = {}
 
+log = get_logger("flows.registry")
+
+# Node packs of the active bricks, by module name, as the host gave them (use_packs).
+# A pack is imported once: after a test emptied the registry its specs are put back,
+# so the wiring the host plugged into the pack module stays.
+_PACKS: List[str] = []
+_PACK_SPECS: Dict[str, List["NodeSpec"]] = {}
+_PACK_ERRORS: Dict[str, str] = {}
+
 
 # R1 retake 6: tooltip of an exec port declared without a doc, by its usual name.
 EXEC_DOCS: Dict[str, Tuple[str, str]] = {
@@ -256,6 +268,38 @@ def ensure_builtin() -> None:
                 importlib.reload(sys.modules[name])
             else:
                 importlib.import_module(name)
+        for name in _PACKS:
+            _load_pack(name)
+
+
+def use_packs(module_names: Iterable[str]) -> None:
+    """Name the node packs of the active bricks (module names such as
+    ``flux_dispatcher.flow_nodes``); they load with FLUX's own nodes."""
+    with _LOCK:
+        _PACKS[:] = list(module_names)
+        _REGISTRY.pop(_BUILTIN_SENTINEL, None)   # the next ensure_builtin loads the new list
+
+
+def _load_pack(name: str) -> None:
+    """Import one pack, or put back its specs. A broken pack is logged and skipped:
+    the other nodes still load."""
+    known = _PACK_SPECS.get(name)
+    if known is not None:
+        for spec in known:
+            _REGISTRY.setdefault(spec.type, spec)
+        return
+
+    try:
+        importlib.import_module(name)
+    except Exception as exc:  # a broken pack must not break the catalog
+        _PACK_ERRORS[name] = f"{type(exc).__name__}: {exc}"
+        log.warning("Flows node pack %s skipped: %s", name, exc)
+        return
+
+    _PACK_ERRORS.pop(name, None)
+    # The host may have imported the pack first (to plug its wiring), so its nodes were
+    # registered then: the module of each body says which ones are the pack's.
+    _PACK_SPECS[name] = [spec for spec in _REGISTRY.values() if spec.func and spec.func.__module__ == name]
 
 
 def get_core(node_type: str) -> Optional[NodeSpec]:
@@ -369,5 +413,5 @@ def catalog(team_folder: Optional[Path]) -> Dict[str, Any]:
         "nodes": [s.to_dict() for s in all_nodes()],
         "families": list(FAMILIES),
         "types": catalog_types(),
-        "node_errors": errors,
+        "node_errors": errors + [{"file": name, "error": error} for name, error in sorted(_PACK_ERRORS.items())],
     }

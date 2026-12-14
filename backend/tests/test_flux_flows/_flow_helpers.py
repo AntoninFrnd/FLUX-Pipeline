@@ -14,6 +14,7 @@ from flux_flows.model import parse_flow
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from node_packs import plug_node_packs
 
 CALLS: List[tuple] = []
 COUNTS: Dict[str, int] = {}
@@ -64,6 +65,7 @@ def _register() -> None:
 
 
 def setUpModule() -> None:  # noqa: N802 (unittest API)
+    plug_node_packs()
     registry.ensure_builtin()
     _saved.clear()
     _saved.update(registry._REGISTRY)

@@ -28,6 +28,8 @@ paths = [
     "backend/features/dispatcher/api.py",
     "backend/features/dispatcher/tractor_backend.py",
     "backend/features/activity/api.py",
+    "backend/node_packs.py",
+    "backend/flux_flows/nodes/render.py",
     "bricks/flux_activity",
     "bricks/flux_contracts",
     "bricks/flux_dispatcher",
