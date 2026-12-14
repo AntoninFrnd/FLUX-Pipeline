@@ -32,6 +32,8 @@ MOVED_MODULES = {
     "features.activity.chat_manager": "features.activity.api",
     "features.activity.history": "features.activity.api",
     "features.activity.notifications": "features.activity.api",
+    "features.calendar.calendar_store": "features.calendar.api",
+    "features.calendar.publishes": "features.calendar.api",
     "features.dispatcher.config": "features.dispatcher.api",
     "features.dispatcher.jobs": "features.dispatcher.api",
     "features.dispatcher.local_backend": "features.dispatcher.api",
