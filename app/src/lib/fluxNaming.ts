@@ -1,4 +1,4 @@
-// fluxNaming.ts — TS mirror of backend flux_naming/naming.py (ADR 0097, amended by D61).
+// fluxNaming.ts — TS mirror of bricks/flux_naming naming.py (ADR 0097, amended by D61).
 // One place for the front: token formatting, filename building and parsing.
 //
 // A token value is letters and digits only, camelCase for several words ("oldTree"): '_'

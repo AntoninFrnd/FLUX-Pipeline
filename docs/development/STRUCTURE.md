@@ -33,8 +33,6 @@ FLUX_Pipeline/
 │   │                         render (job_builder, freeze, team_settings, exit_codes, farm_paths, farm_targets, farm_limits, image_sequence, tractor_bridge, bridge/flux_tractor_bridge.py, blade/flux_freeze_at_start.py ; router routers/render.py, page pages/Render.tsx + onglets pages/render/* (EnvPanel = config farm verrouillee), HDA flux_render_submit_hda.py),
 │   │                         review (Keyframe Pro, ADR 0047), settings, shelf_manager, system, usd_assembler, usd_export, usd (public door: usd/api.py)
 │   ├── flux_core/            moteur d'actions (zero dependance FLUX/DCC)
-│   ├── flux_naming/          lib pure du nommage : constants, naming (noms de fichiers), tokens (forme de tokens.json), layout (gabarit des chemins, ADR 0097) ;
-│   │                         stdlib seule (contrat import-linter), I/O de tokens.json dans core/tokens_store.py
 │   ├── flux_flows/           Flows v2 : model, types, store, rights, migrate_v1, engine, runs, events, scheduler, hosts, hooks, dcc_nodes,
 │   │                         pages, page_store, page_links, page_data (pages TOOL, P7), shipped/pages/ (modeles de pages), board_templates + shipped/boards/ (modeles de board),
 │   │                         bridges/ (softs, primitives, session, headless, extension, installer, flow_templates,
@@ -57,6 +55,10 @@ FLUX_Pipeline/
 │                             run_tests.py lance aussi bricks/*/tests
 │
 ├── bricks/                   briques reutilisables hors FLUX, un pyproject.toml chacune (Python >= 3.11)
+│   ├── flux_naming/src/      lib pure du nommage : constants, naming (noms de fichiers), tokens (forme de tokens.json), layout (gabarit des chemins, ADR 0097) ;
+│   │                         stdlib seule, Python 3.10 (Maya 2024), I/O de tokens.json dans backend/core/tokens_store.py
+│   ├── flux_runtime/src, flux_dispatcher/src, flux_activity/src, flux_launcher/src : briques sorties de backend/ (etape 7),
+│   │                         chacune derriere la porte features/<feature>/api.py ; src/ mis au sys.path par backend/core/__init__.py
 │   └── flux_contracts/       contrats seulement (Profile, Entities, Locations), stdlib, sans I/O ; tests/ test_flux_contracts_*.py ;
 │                             flux_contracts/testing.py : tests de contrat reutilisables par chaque provider ; au pathex de backend.spec
 │

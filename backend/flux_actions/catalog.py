@@ -29,6 +29,8 @@ from flux_core.registry import all_commands
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 SCAN_PACKAGES = ("features", "core", "dcc", "flux_naming")
+# Scanned packages that left backend/ for a brick (bricks step 7): their folder is found on the path.
+BRICK_PACKAGES = ("flux_naming",)
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
 
 # Functions put first in the palette ("utiles"): the pipeline helpers a brick needs most.
@@ -210,9 +212,9 @@ def list_functions() -> List[Dict[str, Any]]:
         return _functions_cache[1]
     out: List[Dict[str, Any]] = []
     for package in SCAN_PACKAGES:
-        root = BACKEND_DIR / package
+        root = _package_folder(package)
         for path in sorted(root.rglob("*.py")):
-            rel = path.relative_to(BACKEND_DIR).with_suffix("")
+            rel = path.relative_to(root.parent).with_suffix("")
             if any(p.startswith(("_", "test")) or p == "__pycache__" for p in rel.parts[1:]):
                 continue
             try:
@@ -245,6 +247,16 @@ def list_functions() -> List[Dict[str, Any]]:
     out.sort(key=lambda f: (not f["useful"], f["id"]))
     _functions_cache = (time.monotonic(), out)
     return out
+
+
+def _package_folder(package: str) -> Path:
+    """Folder of a scanned package: in backend/, or where a brick package is found (without importing it)."""
+    if package not in BRICK_PACKAGES:
+        return BACKEND_DIR / package
+    spec = importlib.util.find_spec(package)
+    if spec is None or spec.origin is None:
+        return BACKEND_DIR / package
+    return Path(spec.origin).parent
 
 
 # ── team copies of the actions ─────────────────────────────────────────────────

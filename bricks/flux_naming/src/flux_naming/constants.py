@@ -50,8 +50,7 @@ PRODUCT_ASSEMBLY: str = "assembly"
 PRODUCT_LAYOUT: str = "layout"
 PRODUCT_STAGE: str = "stage"
 PRODUCT_LIGHT: str = "light"
-USD_PRODUCTS: tuple[str, ...] = (PRODUCT_COMPONENT, PRODUCT_ASSEMBLY, PRODUCT_LAYOUT,
-                                 PRODUCT_STAGE, PRODUCT_LIGHT)
+USD_PRODUCTS: tuple[str, ...] = (PRODUCT_COMPONENT, PRODUCT_ASSEMBLY, PRODUCT_LAYOUT, PRODUCT_STAGE, PRODUCT_LIGHT)
 
 # Default asset types (ex-CLASS).
 DEFAULT_TYPES: tuple[str, ...] = ("char", "props", "env", "set", "fxrig")
@@ -59,22 +58,22 @@ DEFAULT_TYPES: tuple[str, ...] = ("char", "props", "env", "set", "fxrig")
 # Default steps (ex-TYPE) of an asset and of a shot, with the default task of each step:
 # a task is always a real action name (ADR 0097 point 2, values settled 2026-11-30).
 DEFAULT_ASSET_TASKS: dict[str, str] = {
-    "geo":     "modeling",
-    "anim":    "animation",
+    "geo": "modeling",
+    "anim": "animation",
     "shading": "lookdev",
-    "groom":   "grooming",
-    "rig":     "rigging",
-    "cfx":     "cfxrig",
-    "ref":     "reference",
+    "groom": "grooming",
+    "rig": "rigging",
+    "cfx": "cfxrig",
+    "ref": "reference",
 }
 DEFAULT_SHOT_TASKS: dict[str, str] = {
     "layout": "layout",
-    "anim":   "blocking",
-    "fx":     "fx",
-    "cfx":    "sim",
-    "crowd":  "crowd",
-    "light":  "lighting",
-    "comp":   "comp",
+    "anim": "blocking",
+    "fx": "fx",
+    "cfx": "sim",
+    "crowd": "crowd",
+    "light": "lighting",
+    "comp": "comp",
     "render": "render",
 }
 DEFAULT_ASSET_STEPS: tuple[str, ...] = tuple(DEFAULT_ASSET_TASKS)

@@ -1415,7 +1415,7 @@ export const api = {
       { rel_path: relPath, name, dest_path: destPath }),
 }
 
-// A project's tokens.json (backend flux_naming/tokens.py): values only, no paths.
+// A project's tokens.json (brick flux_naming, tokens.py): values only, no paths.
 export interface FluxTaskTable { default: string; values: string[] }
 export interface FluxTokens {
   type: string[]                          // asset types

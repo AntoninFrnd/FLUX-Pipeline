@@ -26,9 +26,9 @@ root_packages =
     flux_dispatcher
     flux_activity
     flux_launcher
-# flux_runtime, flux_dispatcher, flux_activity and flux_launcher live in bricks/<name>/src: run from backend/
+# flux_naming, flux_runtime, flux_dispatcher, flux_activity and flux_launcher live in bricks/<name>/src: run from backend/
 # with them on the path, PowerShell:
-#   $env:PYTHONPATH = "..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src"
+#   $env:PYTHONPATH = "..\bricks\flux_naming\src;..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src"
 #   lint-imports
 
 [importlinter:contract:no-json-manager-in-stores]
@@ -68,8 +68,8 @@ ignore_imports =
     features.roles.project_roles -> core.json_manager
     features.settings.advanced -> core.json_manager
 
-# flux_naming is the pure naming lib (bricks step 2): stdlib only, so DCC plugins, bricks and
-# providers can import it without pulling FLUX. Nothing of FLUX may be imported from it.
+# flux_naming is the pure naming lib (bricks step 2), in bricks/flux_naming since step 7: stdlib only, so DCC
+# plugins, bricks and providers can import it without pulling FLUX. Nothing of FLUX may be imported from it.
 [importlinter:contract:flux-naming-is-pure]
 name = flux_naming imports nothing from FLUX
 type = forbidden
@@ -83,6 +83,12 @@ forbidden_modules =
     flux_core
     flux_actions
     flux_flows
+    dcc
+    providers
+    flux_runtime
+    flux_dispatcher
+    flux_activity
+    flux_launcher
 
 # flux_runtime is what several bricks share to run (bricks step 7, ADR 0100 point 2): stdlib only,
 # so bricks, providers and DCC-side scripts use it without pulling FLUX.
