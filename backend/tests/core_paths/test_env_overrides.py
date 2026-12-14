@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,7 +13,7 @@ from dcc import bridge_secret
 
 _ROOT = Path(paths.__file__).resolve().parent.parent.parent
 _VARS = [paths.USER_DIR_ENV, bridge_secret.ENV_FILE,
-         *constants.DCC_PORT_ENV.values(), *constants.DCC_EXE_ENV.values()]
+         *constants.DCC_PORT_ENV.values()]
 
 
 def _clean_env(**extra: str):
@@ -69,28 +68,6 @@ class PortEnvTests(unittest.TestCase):
         for bad in ("abc", "0", "-1", "70000", "65535"):
             with _clean_env(FLUX_MAYA_PORT=bad):
                 self.assertEqual(constants._apply_port_env(self.DEFAULTS), self.DEFAULTS, bad)
-
-
-class ExeEnvTests(unittest.TestCase):
-    GROUPS = {"Maya": [["C:/default/maya.exe"]], "Nuke": [["C:/default/nuke.exe"]]}
-
-    def test_unset_keeps_patterns(self):
-        with _clean_env():
-            self.assertEqual(constants._apply_exe_env(self.GROUPS), self.GROUPS)
-
-    def test_set_replaces_one_dcc_and_escapes_brackets(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            exe = Path(tmp) / "apps [x]" / "maya.exe"
-            exe.parent.mkdir()
-            exe.write_bytes(b"x")
-            with _clean_env(FLUX_MAYA_EXE=f'"{exe.as_posix()}"'):
-                out = constants._apply_exe_env(self.GROUPS)
-        self.assertEqual(out["Maya"], [[exe.as_posix().replace("[", "[[]")]])
-        self.assertEqual(out["Nuke"], self.GROUPS["Nuke"])
-
-    def test_missing_file_keeps_the_default_patterns(self):
-        with _clean_env(FLUX_MAYA_EXE="D:/nowhere/maya.exe"):
-            self.assertEqual(constants._apply_exe_env(self.GROUPS), self.GROUPS)
 
 
 if __name__ == "__main__":

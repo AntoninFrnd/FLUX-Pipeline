@@ -1,6 +1,6 @@
 // flux_frame_range.mel - run by Maya's -script flag when FLUX launches Maya without a scene.
 // Sets the FLUX default frame range on the new empty scene. The range comes from the
-// FLUX_FRAME_START / FLUX_FRAME_END env vars set by the launcher (launcher_core.py),
+// FLUX_FRAME_START / FLUX_FRAME_END env vars set by the launcher (features/launcher/api.py),
 // 1001-1050 when missing.
 
 global proc flux_apply_frame_range()

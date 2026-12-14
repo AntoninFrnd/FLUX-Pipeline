@@ -33,15 +33,14 @@
 
 from __future__ import annotations
 
-import glob
 import os
 import platform
 import subprocess
 import tempfile
 from pathlib import Path
 
-from core.constants import DCC_EXE_PATTERNS
 from core.logger import get_logger
+from features.launcher.api import find_next_to
 
 log = get_logger(__name__)
 
@@ -103,18 +102,9 @@ def resolve_template(project_path: Path, names: tuple[str, ...]) -> Path | None:
 # ── Houdini / hython discovery ───────────────────────────────────────────────────
 
 def _find_hython() -> Path | None:
-    """Locate hython(.exe) next to the discovered houdini.exe. None if not found.
-
-    Reuses the exe globs from constants (same source autostart/shelf discovery use),
-    then swaps the launcher name for hython in the same bin/ directory.
-    """
+    """hython(.exe) next to the Houdini the launcher resolves (chosen exe first, then newest). None if not found."""
     exe_name = "hython.exe" if platform.system() == "Windows" else "hython"
-    for pattern in DCC_EXE_PATTERNS.get("Houdini", []):
-        for exe in sorted(glob.glob(pattern), reverse=True):  # newest install first
-            hy = Path(exe).parent / exe_name
-            if hy.is_file():
-                return hy
-    return None
+    return find_next_to("houdini", exe_name)
 
 
 # ── the generation script run by hython / houdini_client ─────────────────────────

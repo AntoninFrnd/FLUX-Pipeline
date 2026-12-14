@@ -1,0 +1,160 @@
+"""Find the DCCs installed on this machine: the exe the user chose first, else the newest install found.
+
+Sources of an install, in order: FLUX_<NAME>_EXE (then the only candidate), the registry (joins the first
+pattern group), the glob patterns of install_patterns. Only existing files are kept.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+from flux_runtime.logs import get_logger
+
+from flux_launcher.core.install_patterns import EXE_OVERRIDE_VARIABLES, INSTALL_NAMES, pattern_groups, version_key
+from flux_launcher.core.ports import CustomPaths
+from flux_launcher.infrastructure.install_scan import glob_files, is_file, registry_candidates
+
+log = get_logger(__name__)
+
+# Paths already reported missing: the app polls detection, one warning per path is enough.
+_reported_missing: set[str] = set()
+
+# Exe paths the registry declares for a launcher key.
+RegistryReader = Callable[[str], list[str]]
+
+
+class Detector:
+    """Detection of the DCCs of one machine, with the exe paths the user chose by hand."""
+
+    def __init__(
+        self,
+        custom_paths: CustomPaths,
+        environ: Mapping[str, str],
+        read_registry: RegistryReader = registry_candidates,
+    ) -> None:
+        self._custom_paths = custom_paths
+        self._environ = environ
+        self._read_registry = read_registry
+
+    def installed(self) -> dict[str, str]:
+        """{launcher key: exe} of every DCC found, the chosen exe first, else the best candidate."""
+        found: dict[str, str] = {}
+
+        for launcher_key in INSTALL_NAMES:
+            exe = self._chosen_exe(launcher_key) or next(iter(self.candidates(launcher_key)), None)
+            if exe:
+                found[launcher_key] = exe
+
+        return found
+
+    def resolve(self, launcher_key: str) -> str | None:
+        """The exe of *launcher_key*: the one chosen by hand, else the best one detected, else None."""
+        return self._chosen_exe(launcher_key) or next(iter(self.candidates(launcher_key)), None)
+
+    def candidates(self, launcher_key: str) -> list[str]:
+        """Every install of *launcher_key* on this machine, best first (priority group, then newest)."""
+        install_name = INSTALL_NAMES.get(launcher_key)
+        if install_name is None:
+            return []
+
+        forced = self._override_exe(install_name)
+        if forced:
+            return [forced]
+
+        seen: set[str] = set()
+        ordered: list[str] = []
+        groups = pattern_groups(self._environ).get(install_name) or [[]]
+
+        for index, group in enumerate(groups):
+            declared = list(self._read_registry(launcher_key)) if index == 0 else []
+            for pattern in group:
+                declared.extend(glob_files(pattern))
+            found = _new_existing_files(declared, seen)
+            # Stable sort: equal versions keep the discovery order (registry first).
+            ordered.extend(sorted(found, key=version_key, reverse=True))
+
+        return ordered
+
+    def find_and_remember(self, launcher_key: str) -> str | None:
+        """The best install of *launcher_key*, remembered as its chosen exe; None when nothing is found.
+
+        An exe forced by FLUX_<NAME>_EXE is not remembered: it stops applying with the variable.
+        """
+        install_name = INSTALL_NAMES.get(launcher_key)
+        if install_name is None:
+            log.warning("Unknown DCC key: %s", launcher_key)
+            return None
+
+        candidates = self.candidates(launcher_key)
+        if not candidates:
+            log.info("No install found for %s", launcher_key)
+            return None
+
+        best = candidates[0]
+        if not self._override_exe(install_name):
+            self._custom_paths.set(launcher_key, best)
+        log.info("Found %s: %s (other installs: %s)", launcher_key, best, candidates[1:])
+        return best
+
+    def choose(self, launcher_key: str, exe: str) -> None:
+        """Remember *exe* as the exe of *launcher_key*."""
+        self._custom_paths.set(launcher_key, exe)
+        log.info("Chosen exe for %s: %s", launcher_key, exe)
+
+    def find_next_to(self, launcher_key: str, program: str) -> Path | None:
+        """*program* (hython.exe, mayapy.exe) installed next to the exe of *launcher_key*.
+
+        The exe chosen by hand is tried first, then every install found, best first.
+        """
+        exes = [self._chosen_exe(launcher_key) or "", *self.candidates(launcher_key)]
+
+        for exe in exes:
+            beside = Path(exe).parent / program
+            if exe and beside.is_file():
+                return beside
+        return None
+
+    def _chosen_exe(self, launcher_key: str) -> str | None:
+        """The exe chosen by hand when it still exists; a vanished one (uninstalled) is reported once."""
+        chosen = self._custom_paths.get(launcher_key)
+        if not chosen:
+            return None
+        if Path(chosen).is_file():
+            return chosen
+
+        _report_missing_once(chosen, "Chosen exe of %s not found: %s (detection used)", launcher_key, chosen)
+        return None
+
+    def _override_exe(self, install_name: str) -> str | None:
+        """The exe named by FLUX_<NAME>_EXE when it exists; a missing file is reported once and ignored."""
+        variable = EXE_OVERRIDE_VARIABLES.get(install_name, "")
+        value = (self._environ.get(variable) or "").strip().strip('"')
+        if not value:
+            return None
+        if is_file(value):
+            return os.path.normpath(value)
+
+        _report_missing_once(f"{variable}={value}", "%s not found: %s (detection used)", variable, value)
+        return None
+
+
+def _new_existing_files(paths: list[str], seen: set[str]) -> list[str]:
+    """The existing files of *paths* not in *seen* yet (normalised, case ignored); *seen* grows."""
+    found: list[str] = []
+
+    for path in paths:
+        key = os.path.normcase(os.path.normpath(path))
+        if key not in seen and is_file(path):
+            seen.add(key)
+            found.append(os.path.normpath(path))
+
+    return found
+
+
+def _report_missing_once(key: str, message: str, *arguments: object) -> None:
+    if key in _reported_missing:
+        return
+    _reported_missing.add(key)
+    log.warning(message, *arguments)

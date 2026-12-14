@@ -1,7 +1,7 @@
 # softs.py — the softs the Flows talk to (02_NODES §1, §8; 01 §12).
 #
 # One entry per soft id of the flows (maya, houdini, nuke...): its key in
-# core/constants.py (DCC_PORT_RANGES, DCC_EXE_PATTERNS), its key for the launcher
+# core/constants.py (DCC_PORT_RANGES) and the launcher's install names, its key for the launcher
 # (features/launcher/api.launch_dcc), its node prefix and its transport.
 # P6a uses maya and houdini, P6b the six others; the extension bridges (P6c, bridge.yml in
 # CONFIG/extensions/bridges/) are looked up after them (extension.py).

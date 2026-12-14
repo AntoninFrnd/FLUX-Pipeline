@@ -25,9 +25,10 @@ root_packages =
     flux_runtime
     flux_dispatcher
     flux_activity
-# flux_runtime, flux_dispatcher and flux_activity live in bricks/<name>/src: run from backend/ with them on
-# the path, PowerShell:
-#   $env:PYTHONPATH = "..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src"
+    flux_launcher
+# flux_runtime, flux_dispatcher, flux_activity and flux_launcher live in bricks/<name>/src: run from backend/
+# with them on the path, PowerShell:
+#   $env:PYTHONPATH = "..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src"
 #   lint-imports
 
 [importlinter:contract:no-json-manager-in-stores]
@@ -103,6 +104,7 @@ forbidden_modules =
     providers
     flux_dispatcher
     flux_activity
+    flux_launcher
 
 # flux_dispatcher left for bricks/ (bricks step 7): it runs alone (its CLI, the local backend), so it
 # imports only flux_runtime. The FLUX backend plugs in the settings files and the Tractor backend.
@@ -123,6 +125,7 @@ forbidden_modules =
     dcc
     providers
     flux_activity
+    flux_launcher
 
 # flux_activity left for bricks/ (bricks step 7): journal, team chat, mentions, notifications. It runs
 # alone (its CLI on a FLUX root folder), so it imports only flux_runtime. The FLUX backend plugs in the
@@ -144,6 +147,29 @@ forbidden_modules =
     dcc
     providers
     flux_dispatcher
+    flux_launcher
+
+# flux_launcher left for bricks/ (bricks step 7): DCC detection and detached launch. It runs alone (its
+# CLI), so it imports only flux_runtime. The FLUX backend plugs in the exe paths of the user settings, the
+# startup scripts and frame range, and the Unreal host project (features.launcher.api).
+[importlinter:contract:flux-launcher-imports-only-runtime]
+name = flux_launcher imports nothing from FLUX but flux_runtime
+type = forbidden
+source_modules =
+    flux_launcher
+forbidden_modules =
+    core
+    features
+    utils
+    routers
+    flux_core
+    flux_naming
+    flux_actions
+    flux_flows
+    dcc
+    providers
+    flux_dispatcher
+    flux_activity
 
 # The USD block (bricks step 3): usd_assembler, usd_export and usd are rewritten together after the
 # split, so only their outside boundary is guarded. The rest of FLUX goes through features.usd.api.

@@ -1,28 +1,37 @@
 """Public door of launcher: the only module other code imports from features.launcher.
 
-The launcher finds the DCCs installed on the machine and starts them detached from FLUX, with an
-environment cleaned of FLUX's own Python. resolve_exe and clean_environment wrap two private
-helpers that the headless bridges also need, so they keep one implementation.
+The engine is the flux_launcher brick (bricks/flux_launcher): DCC detection, detached launch with a clean
+environment, bridge installs. This door plugs into it what only the FLUX backend knows: the exe paths
+chosen in the user settings (core.config), the frame-range startup scripts of backend/resources/startup
+with the FLUX default range, and the Unreal host project (dcc.api, ADR 0052).
+
+The detector and the launcher are built at each call, so a test that patches core.config or a name of this
+door (start_detached) is followed. The function names are the ones callers used before the brick existed.
 """
 
 from __future__ import annotations
 
-from features.launcher import launcher_core
-from features.launcher.bridges import install_all_bridges
-from features.launcher.launcher_core import (
-    DCC_FRONTEND_KEYS,
-    find_dcc_exe,
-    get_installed_dccs,
-    launch_dcc,
-    launch_exe,
-    list_dcc_candidates,
-    set_custom_exe_path,
+import os
+from pathlib import Path
+
+from core import config
+from core.constants import DEFAULT_FRAME_END, DEFAULT_FRAME_START
+from flux_launcher import (
+    LAUNCHER_KEYS,
+    Detector,
+    EmptySceneStart,
+    Launcher,
+    install_all_bridges,
+    start_detached,
+    startup_scripts,
 )
+from flux_runtime.logs import get_logger
 
 __all__ = [
     "DCC_FRONTEND_KEYS",
     "clean_environment",
     "find_dcc_exe",
+    "find_next_to",
     "get_installed_dccs",
     "install_all_bridges",
     "launch_dcc",
@@ -32,12 +41,90 @@ __all__ = [
     "set_custom_exe_path",
 ]
 
+log = get_logger(__name__)
+
+# Launcher keys the user may enable (per-user enabled_dccs validation).
+DCC_FRONTEND_KEYS: frozenset[str] = LAUNCHER_KEYS
+
+# Shipped with the backend (scripts/backend.spec bundles resources/), so nothing is installed in DCC prefs.
+STARTUP_DIR = Path(__file__).resolve().parents[2] / "resources" / "startup"
+
+
+class SettingsPaths:
+    """The exe paths chosen in the user settings (config.json "dcc_paths")."""
+
+    def get(self, launcher_key: str) -> str | None:
+        """The chosen exe of *launcher_key*, or None."""
+        return config.get_dcc_exe(launcher_key)
+
+    def set(self, launcher_key: str, path: str) -> None:
+        """Save *path* as the chosen exe of *launcher_key*."""
+        config.set_dcc_exe(launcher_key, path)
+
+
+def get_installed_dccs() -> dict[str, str]:
+    """{launcher key: exe} of every DCC found, the exe chosen in the settings first."""
+    return _detector().installed()
+
+
+def list_dcc_candidates(dcc_key: str) -> list[str]:
+    """Every install of *dcc_key* on this machine, best first."""
+    return _detector().candidates(dcc_key)
+
 
 def resolve_exe(dcc_name: str) -> str | None:
-    """The executable of *dcc_name*: the path the user set first, then the one detected, else None."""
-    return launcher_core._resolve_exe(dcc_name)  # pyright: ignore[reportPrivateUsage]
+    """The exe of *dcc_name*: the one chosen in the settings, else the best one detected, else None."""
+    return _detector().resolve(dcc_name)
+
+
+def find_dcc_exe(dcc_key: str) -> str | None:
+    """The best install of *dcc_key*, saved in the settings as its chosen exe; None when nothing is found."""
+    return _detector().find_and_remember(dcc_key)
+
+
+def set_custom_exe_path(dcc_name: str, path: str) -> None:
+    """Save *path* in the settings as the exe of *dcc_name*."""
+    _detector().choose(dcc_name, path)
+
+
+def find_next_to(dcc_key: str, program: str) -> Path | None:
+    """*program* (hython.exe, mayapy.exe) installed next to the exe of *dcc_key*, chosen exe first."""
+    return _detector().find_next_to(dcc_key, program)
 
 
 def clean_environment() -> dict[str, str]:
     """A copy of the environment without FLUX's Python, so a child process starts like a Start-menu launch."""
-    return launcher_core._child_env()  # pyright: ignore[reportPrivateUsage]
+    return _launcher().clean_environment()
+
+
+def launch_dcc(dcc_name: str, scene: str | None = None) -> bool:
+    """Start *dcc_name* detached from FLUX, on *scene* or empty on the FLUX frame range; True once started."""
+    return _launcher().launch_dcc(dcc_name, scene)
+
+
+def launch_exe(exe: str, scene: str | None = None, *, label: str | None = None) -> bool:
+    """Start any *exe* (an extension bridge's program) detached like a DCC; True once started."""
+    return _launcher().launch_exe(exe, scene, label=label)
+
+
+def _detector() -> Detector:
+    return Detector(SettingsPaths(), os.environ)
+
+
+def _launcher() -> Launcher:
+    empty_scene_start = EmptySceneStart(startup_scripts(STARTUP_DIR), DEFAULT_FRAME_START, DEFAULT_FRAME_END)
+    return Launcher(_detector(), start_detached, os.environ, empty_scene_start, _unreal_host_project)
+
+
+def _unreal_host_project(launcher_key: str, exe: str) -> str | None:
+    """Unreal opens the FLUX host project (its bridge plugin refreshed, ADR 0052); other DCCs open nothing."""
+    if launcher_key != "unreal":
+        return None
+
+    from dcc import api as dcc_api  # noqa: PLC0415  DCC drivers import this door back: loaded at call time
+
+    try:
+        return str(dcc_api.autostart("unreal").ensure_project(exe))
+    except OSError as exc:
+        log.error("Unreal host project not written (%s): launching Unreal without it", exc)
+        return None

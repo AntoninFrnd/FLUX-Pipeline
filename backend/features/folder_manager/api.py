@@ -2,15 +2,15 @@
 
 folder_manager owns the folders of a project on disk: project_config.json, asset / sequence /
 shot folders, the Painter presets of the project and the Houdini scenes FLUX generates (render
-scene of a sequence, hython). Most functions are re-exported as they are; render_resolution and
-find_hython wrap two private helpers that other features need, so they keep one implementation.
+scene of a sequence, hython). Most functions are re-exported as they are; render_resolution wraps a private helper that
+other features need, so it keeps one implementation.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from features.folder_manager import houdini_render_scene, houdini_scene_template
+from features.folder_manager import houdini_render_scene
 from features.folder_manager.asset_creator import create_asset, heal_tokens_from_disk, list_assets
 from features.folder_manager.houdini_render_scene import (
     MIN_SHOT_BLOCKS,
@@ -38,7 +38,6 @@ __all__ = [
     "create_shot",
     "ensure_project_config",
     "ensure_shot_base",
-    "find_hython",
     "find_render_scene",
     "heal_tokens_from_disk",
     "is_direct_project_dir",
@@ -57,8 +56,3 @@ __all__ = [
 def render_resolution(project_path: Path) -> list[int]:
     """[width, height] the render scene of this project uses (project_config.json, else FLUX's default)."""
     return houdini_render_scene._resolution(project_path)  # pyright: ignore[reportPrivateUsage]
-
-
-def find_hython() -> Path | None:
-    """hython(.exe) next to the Houdini FLUX found on this machine, or None."""
-    return houdini_scene_template._find_hython()  # pyright: ignore[reportPrivateUsage]

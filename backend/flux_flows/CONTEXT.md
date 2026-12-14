@@ -216,7 +216,7 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   `core/dcc_context.instance_context`, `pid`), `connect_live` (sans instance : `live_connect_only` echoue,
   `live_connect_or_open` lance puis `wait_ready` sur toute la plage).
 * **Worker headless** (`bridges/headless.py`) : script stdlib `WORKER_SOURCE` ecrit dans le temp (rien a ajouter au bundle),
-  lance par `hython` (`_find_hython`) ou `mayapy` (a cote de `maya.exe`), env nettoye (`launcher_core._child_env` : pas de
+  lance par `hython` (`features.launcher.api.find_next_to`) ou `mayapy` (a cote de `maya.exe`), env nettoye (`features.launcher.api.clean_environment` : pas de
   `PYTHONPATH`, le `usd-core` de FLUX n'atteint pas Houdini). Une ligne JSON par requete, prints vers un journal, timeout =
   worker tue (session morte). Ferme par `Run.add_cleanup` a la fin du run (partage avec les sous-flows).
 * **Nodes** : `bridge.*` (9, `nodes/bridge.py`), `dcc_common.py` (Instance, helpers : `need_session`, `skip_read`, `sim`),

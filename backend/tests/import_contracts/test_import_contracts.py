@@ -18,7 +18,7 @@ _BACKEND = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 # Root packages that live in bricks (src layout), not in backend/: on the child's path.
 _BRICK_SOURCES = [
     os.path.join(os.path.dirname(_BACKEND), "bricks", name, "src")
-    for name in ("flux_runtime", "flux_dispatcher", "flux_activity")
+    for name in ("flux_runtime", "flux_dispatcher", "flux_activity", "flux_launcher")
 ]
 _RUNNER = (
     "import sys\n"

@@ -8,8 +8,7 @@ Repertoires FLUX connus du poste : `config.json` cle `workspaces` (`get_flux_roo
 
 Sous-dossiers de FLUX_ROOT (`constants.FLUX_ROOT_DIRS`, crees au premier lancement et au changement de workspace) :
 `USER`, `DOSSIER_PROJETS`, `CONFIG`, `FLUX_UPDATE` (installeurs, `get_update_dir`), `FLUX_DOC` (manuel, `get_doc_dir`, ADR 0049).
-Patterns de detection des exe DCC : `DCC_EXE_PATTERN_GROUPS` (groupes de priorite, toutes les racines Program Files) et sa vue
-plate `DCC_EXE_PATTERNS`.
+Patterns de detection des exe DCC : partis dans la brique `flux_launcher` (`core/install_patterns.py`), lus par `features.launcher.api`.
 
 `publish_store/` : ou un publish atterrit sur le disque (dossier, `vNNN/`, `last/`, modif log, plafonds de copie). Ne connait ni publisher ni l'USD.
 

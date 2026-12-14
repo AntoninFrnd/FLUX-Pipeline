@@ -110,7 +110,7 @@ class Installer(unittest.TestCase):
         self.assertTrue(outside.exists())
 
     def test_install_all_includes_extensions(self) -> None:
-        from features.launcher.bridges import install_all_bridges
+        from features.launcher.api import install_all_bridges
 
         installed, modules = installer.install_all_entries()
         self.assertEqual(list(modules), ["3ds Max (extension)"])

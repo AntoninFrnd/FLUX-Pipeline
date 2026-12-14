@@ -1,22 +1,26 @@
 # CONTEXT - `backend/features/launcher/`
 
-> Reecrit court le 2026-09-16 (V7-05). Ancienne fiche detaillee de mai 2026 retiree (lisible au tag `archive/pre-cleanup`).
+Le moteur est la brique `bricks/flux_launcher` (bricks step 7, 2026-12-14, voir son README) : detection des exe, lancement
+detache avec environnement nettoye, installation de tous les bridges. N'importe que `flux_runtime` (contrat
+`flux-launcher-imports-only-runtime`), CLI `flux-launcher installed | candidates KEY | launch KEY [--scene FILE]`.
 
-`launcher_core.py` : detection et lancement des DCC avec scene (liste d'arguments, pas de `shell=True`, S4), branche POSIX presente.
+`api.py` est la porte (seul module importe ailleurs, contrat `launcher-door`) : memes noms qu'avant la brique. Elle
+branche ce que seul FLUX connait, a chaque appel : les chemins d'exe choisis dans la config utilisateur (`core.config`
+`dcc_paths`), les scripts `resources/startup` et la plage `DEFAULT_FRAME_START`-`DEFAULT_FRAME_END`, le projet hote
+Unreal (`dcc.api`, ADR 0052). Les tests patchent `core.config` ou `api.start_detached`, jamais un module de la brique.
 
-Detection des exe (retake F2, 2026-10-09) : `list_dcc_candidates(key)` = toutes les installs trouvees, la plus recente
-d'abord. Sources : registre Windows (Maya : `HKLM\SOFTWARE\Autodesk\Maya\<ver>\Setup\InstallPath` `MAYA_INSTALL_LOCATION` ;
-Photoshop : `HKLM\SOFTWARE\Adobe\Photoshop\<ver>` `ApplicationPath` et `App Paths\Photoshop.exe`), puis les globs de
-`DCC_EXE_PATTERN_GROUPS` (`core/constants.py`) sur toutes les racines `%ProgramW6432%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`.
-Tri : groupe de priorite d'abord (ex. Painter Adobe avant un vieux Allegorithmic), puis version numerique du dossier
-(`Photoshop 2025` > `CC 2019`, `Houdini 20.5.332` > `20.0`). `winreg` garde (absent hors Windows, mocke en test).
-Un chemin perso configure qui n'existe plus est ignore avec un warning (une fois par chemin). Tests : `tests/system/test_dcc_detection.py`.
+Detection (retake F2, 2026-10-09) : `list_dcc_candidates(key)` = toutes les installs, la meilleure d'abord. Sources :
+`FLUX_<DCC>_EXE` (alors seul candidat, jamais enregistre), registre Windows (Maya, Photoshop), liste du launcher Epic
+(Unreal), puis les globs de la brique (`core/install_patterns.py`) sur toutes les racines Program Files. Tri : groupe de
+priorite, puis version du dossier. Un chemin choisi qui n'existe plus est ignore avec un warning (une fois).
+`find_next_to(key, programme)` : hython / mayapy a cote de l'exe (choisi d'abord), utilise par les Flows headless et la
+scene Houdini generee.
 
-`bridges.py` (retake F1) : `install_all_bridges` installe le bridge de chaque DCC detecte (memes `dcc/<soft>/autostart.install`
-que le menu du launcher) + la librairie Photoshop ; resultat par DCC `ok` / `skip` (non detecte) / `error`, jamais d'exception.
-Route `POST /dcc/bridges/install-all`, bouton dans Parametres > User > Logiciels. Tests : `tests/dcc_router/test_install_all_bridges.py`.
-Flows P6c (2026-10-23) : la route ajoute les bridges d'extension valides (`flux_flows/bridges/installer.install_all_entries`,
-cle "<label> (extension)", `skip` si `exe_hints` ne trouve rien, conflit = `error` sans ecrasement). `launch_exe(exe, scene, *, extra, env,
-label)` extrait de `launch_dcc` (comportement inchange) lance l'exe d'une extension. Tests : `tests/launcher_exe`.
+Lancement : `start "" "<exe>" ...` (cmd, chaque argument cite et verifie, S4) pour que fermer FLUX ne tue pas le DCC.
+Un Maya / Houdini lance sans scene demarre sur 1001-1050 (script en ligne de commande + `FLUX_FRAME_START/END`, rien a
+installer dans les prefs) ; script absent -> lancement normal + warning. `launch_exe(exe, scene, label=)` lance l'exe
+d'une extension (Flows P6c). `install_all_bridges` (retake F1) : route `POST /dcc/bridges/install-all`, resultat par DCC
+`ok` / `skip` / `error`, jamais d'exception.
 
-Plage de frames au lancement (2026-09-27) : un Maya / Houdini lance **sans scene** demarre sur `DEFAULT_FRAME_START`-`DEFAULT_FRAME_END` (1001-1050, `core/constants.py`). Le launcher ajoute un script en ligne de commande (`maya -script resources/startup/flux_frame_range.mel`, `houdini resources/startup/flux_frame_range.cmd`) et passe la plage via `FLUX_FRAME_START` / `FLUX_FRAME_END`. Rien a installer dans les prefs. Un lancement avec scene (preset, scene de rendu de sequence) garde sa plage. Script absent -> lancement normal + warning.
+Tests : moteur `bricks/flux_launcher/tests`, porte `tests/launcher_exe/test_launcher_door.py`, route
+`tests/dcc_router/test_install_all_bridges.py`, Unreal `tests/unreal/test_unreal_bridge.py`.

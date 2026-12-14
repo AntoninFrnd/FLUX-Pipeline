@@ -1,4 +1,4 @@
-# test_install_all_bridges.py - "Installer tous les bridges" (retake F1).
+# test_install_all_bridges.py - "Installer tous les bridges" endpoint (retake F1); the rules: bricks/flux_launcher.
 #
 # Installers are mocked: nothing is written in any DCC prefs.
 
@@ -8,47 +8,11 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from features.launcher.bridges import install_all_bridges
 from routers import dcc as dcc_router
 
 
-def _mod(result=None, exc=None):
-    install = mock.Mock(side_effect=exc) if exc else mock.Mock(return_value=result)
-    return SimpleNamespace(install=install)
-
-
-class InstallAllBridges(unittest.TestCase):
-    def test_installed_ok_missing_skipped_failure_reported(self):
-        maya = _mod({"success": True, "message": "userSetup.py ok"})
-        nuke = _mod({"success": False, "message": "init.py verrouille"})
-        mari = _mod({"success": True, "message": "x"})
-        houdini = _mod(exc=RuntimeError("boom"))
-        installed = {"maya": r"C:\Maya2025\bin\maya.exe", "nuke": r"C:\Nuke\Nuke15.exe",
-                     "houdini": r"C:\H\houdini.exe"}
-        res = install_all_bridges(installed, {"maya": maya, "nuke": nuke, "mari": mari, "houdini": houdini})
-        by = {r["dcc"]: r for r in res}
-        self.assertEqual(by["maya"]["status"], "ok")
-        maya.install.assert_called_once_with(r"C:\Maya2025\bin\maya.exe")
-        self.assertEqual(by["nuke"]["status"], "error")
-        self.assertEqual(by["nuke"]["message"], "init.py verrouille")
-        self.assertEqual(by["mari"]["status"], "skip")
-        mari.install.assert_not_called()
-        self.assertEqual(by["houdini"]["status"], "error")
-        self.assertIn("boom", by["houdini"]["message"])
-
-    def test_photoshop_library_only_when_installed(self):
-        ps = mock.Mock(return_value={"ok": True, "message": "deja installe"})
-        res = install_all_bridges({"photoshop": r"C:\PS\Photoshop.exe"}, {}, ps)
-        self.assertEqual(res, [{"dcc": "photoshop", "status": "ok", "message": "deja installe"}])
-        ps2 = mock.Mock()
-        res = install_all_bridges({}, {}, ps2)
-        self.assertEqual(res[0]["status"], "skip")
-        ps2.assert_not_called()
-
-    def test_photoshop_failure_reported(self):
-        ps = mock.Mock(return_value={"ok": False, "message": "pip absent"})
-        res = install_all_bridges({"photoshop": "x"}, {}, ps)
-        self.assertEqual(res[0]["status"], "error")
+def _mod(result):
+    return SimpleNamespace(install=mock.Mock(return_value=result))
 
 
 class InstallAllEndpoint(unittest.IsolatedAsyncioTestCase):

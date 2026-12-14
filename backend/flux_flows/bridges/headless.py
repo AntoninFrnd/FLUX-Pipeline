@@ -18,7 +18,6 @@
 
 from __future__ import annotations
 
-import glob
 import hashlib
 import json
 import os
@@ -124,29 +123,17 @@ def worker_script() -> Path:
 
 
 def find_hython() -> Optional[Path]:
-    from features.folder_manager.api import find_hython as find_houdini_hython
+    """hython next to the Houdini the launcher resolves (chosen exe first, then newest install)."""
+    from features.launcher.api import find_next_to
 
-    return find_houdini_hython()
+    return find_next_to("houdini", "hython.exe" if platform.system() == "Windows" else "hython")
 
 
 def find_mayapy() -> Optional[Path]:
-    """mayapy next to maya(.exe): the configured / detected Maya first, then the install globs."""
-    name = "mayapy.exe" if platform.system() == "Windows" else "mayapy"
-    candidates = []
-    try:
-        from features.launcher.api import resolve_exe
+    """mayapy next to the Maya the launcher resolves (chosen exe first, then newest install)."""
+    from features.launcher.api import find_next_to
 
-        exe = resolve_exe("maya")
-        if exe:
-            candidates.append(Path(exe).parent / name)
-    except Exception:  # noqa: BLE001 - no config yet
-        pass
-    from core.constants import DCC_EXE_PATTERNS
-
-    for pattern in DCC_EXE_PATTERNS.get("Maya", []):
-        for exe in sorted(glob.glob(pattern), reverse=True):
-            candidates.append(Path(exe).parent / name)
-    return next((c for c in candidates if c.is_file()), None)
+    return find_next_to("maya", "mayapy.exe" if platform.system() == "Windows" else "mayapy")
 
 
 def find_exe(soft: str) -> Optional[Path]:

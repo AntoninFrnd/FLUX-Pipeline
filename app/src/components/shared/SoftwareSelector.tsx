@@ -2,7 +2,7 @@ import { FileUp } from 'lucide-react'
 import { DccLogo } from './DccLogo'
 import { ExpandPicker, type PickOption } from './ExpandPicker'
 
-// Supported DCCs (detection is version-agnostic: DCC_EXE_PATTERNS in backend/core/constants.py).
+// Supported DCCs (detection is version-agnostic: install patterns of bricks/flux_launcher).
 const SW_DCC = ['Maya', 'Houdini', 'Nuke', 'Marvelous', 'Painter', 'Designer', 'Mari', 'ZBrush', 'Photoshop']
 
 interface Props {

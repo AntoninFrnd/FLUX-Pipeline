@@ -14,7 +14,7 @@ from unittest import mock
 
 from core.constants import DCC_PORT_RANGES
 from dcc.unreal import autostart
-from features.launcher import launcher_core
+from features.launcher import api as launcher_api
 
 UE56 = r"C:\Program Files\Epic Games\UE_5.6\Engine\Binaries\Win64\UnrealEditor.exe"
 
@@ -85,31 +85,16 @@ class HostProject(_TmpProject):
 
 
 class Launcher(_TmpProject):
-    def test_ue_versions_sort_newest_first(self):
-        paths = [UE56.replace("5.6", v) for v in ("5.4", "5.10", "5.6")]
-        ordered = sorted(paths, key=launcher_core._version_key, reverse=True)
-        self.assertIn("UE_5.10", ordered[0])
-        self.assertIn("UE_5.4", ordered[-1])
-
-    def test_epic_launcher_installs_on_other_drives(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            dat = Path(tmp) / "Epic" / "UnrealEngineLauncher" / "LauncherInstalled.dat"
-            dat.parent.mkdir(parents=True)
-            dat.write_text(json.dumps({"InstallationList": [
-                {"InstallLocation": r"D:\Epic\UE_5.6", "AppName": "UE_5.6"},
-                {"InstallLocation": r"D:\Epic\Fortnite", "AppName": "Fortnite"},
-            ]}), encoding="utf-8")
-            with mock.patch.dict(os.environ, {"PROGRAMDATA": tmp}):
-                found = launcher_core._epic_launcher_candidates()
-        self.assertEqual(found, [os.path.join(r"D:\Epic\UE_5.6", "Engine", "Binaries", "Win64", "UnrealEditor.exe")])
-
     def test_launch_opens_the_host_project(self):
-        with mock.patch.object(launcher_core, "_resolve_exe", return_value=UE56), \
-                mock.patch.object(launcher_core.subprocess, "Popen") as popen:
-            self.assertTrue(launcher_core.launch_dcc("unreal"))
-        cmd = popen.call_args[0][0]
-        target = cmd if isinstance(cmd, str) else " ".join(cmd)
-        self.assertIn("FluxRender.uproject", target)
+        # The exe chosen in the settings must exist: an installed engine under the temp folder.
+        editor = Path(self._tmp.name) / "UE_5.6" / "Engine" / "Binaries" / "Win64" / "UnrealEditor.exe"
+        editor.parent.mkdir(parents=True)
+        editor.write_bytes(b"")
+        with mock.patch("core.config.get_dcc_exe", return_value=str(editor)), \
+                mock.patch.object(launcher_api, "start_detached") as start:
+            self.assertTrue(launcher_api.launch_dcc("unreal"))
+        arguments = start.call_args.args[0]
+        self.assertIn("FluxRender.uproject", arguments[-1])
         self.assertTrue(autostart.is_installed())
 
 
@@ -203,7 +188,7 @@ class ClientAndRouter(unittest.TestCase):
         from routers import dcc as dcc_router
         self.assertIn("unreal", dcc_router._AUTOSTART_MODULES)
         self.assertIn("unreal", dcc_router._PING_PROBES)
-        self.assertIn("unreal", launcher_core.DCC_FRONTEND_KEYS)
+        self.assertIn("unreal", launcher_api.DCC_FRONTEND_KEYS)
         self.assertIn("Unreal", PROCESS_NAMES)
 
 
