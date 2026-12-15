@@ -41,6 +41,8 @@ MOVED_MODULES = {
     "features.launcher.launcher_core": "features.launcher.api",
     "features.production.archive": "features.production.api",
     "features.review.keyframe": "features.review.api",
+    "features.roles.project_roles": "features.roles.api",
+    "features.roles.sup_entry": "features.roles.api",
     "features.production.disk_scan": "features.production.api",
     "features.production.lock": "features.production.api",
     "features.production.montage_export": "features.production.api",
