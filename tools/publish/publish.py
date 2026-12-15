@@ -38,7 +38,10 @@ def run_backend_tests(repo: Path, sha: str) -> bool:
     tree = tmp_root / "tree"
     checks.git(["worktree", "add", "--detach", str(tree), sha], repo)
     log_path = tmp_root / "run_tests.log"
+    node_modules = tree / "node_modules"
     try:
+        # The style gate needs pyright from node_modules, which a fresh worktree lacks: link the checkout's.
+        link_node_modules(repo / "node_modules", node_modules)
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
         with log_path.open("wb") as log:
             proc = subprocess.run([sys.executable, "tests/run_tests.py"], cwd=str(tree / "backend"),
@@ -51,7 +54,29 @@ def run_backend_tests(repo: Path, sha: str) -> bool:
             print(f"  full log: {log_path}")
         return passed
     finally:
-        checks.git(["worktree", "remove", "--force", str(tree)], repo, check=False)
+        # The link goes first: a forced worktree removal must never walk into the checkout's node_modules.
+        if unlink_node_modules(node_modules):
+            checks.git(["worktree", "remove", "--force", str(tree)], repo, check=False)
+        else:
+            print(f"  node_modules link still in {tree}: worktree left in place, remove the link then the folder")
+
+
+def link_node_modules(source: Path, link: Path) -> None:
+    """Junction *link* -> *source* (no admin right needed); nothing when the checkout has no node_modules."""
+    if not source.is_dir():
+        return
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(source)], check=True, capture_output=True)
+
+
+def unlink_node_modules(link: Path) -> bool:
+    """Remove the junction only (rmdir never touches its target). True when nothing is left at *link*."""
+    if not os.path.lexists(link):
+        return True
+    try:
+        os.rmdir(link)
+    except OSError:
+        return False
+    return not os.path.lexists(link)
 
 
 def private_commit_and_push(private_dir: Path, dry_run: bool) -> bool:
