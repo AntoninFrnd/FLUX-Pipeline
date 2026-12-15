@@ -27,6 +27,12 @@ ALLOWED_PACKAGES = ("features", "core", "dcc", "flux_naming")
 # Modules that left for a brick (bricks step 7). A saved flow or action that still names one is read
 # through the feature's door, which kept the function names (rewrite at load time, decision 2026-12-14).
 MOVED_MODULES = {
+    "features.accounts.alias_views": "features.accounts.api",
+    "features.accounts.aliases": "features.accounts.api",
+    "features.accounts.identity": "features.accounts.api",
+    "features.accounts.local_identity": "features.accounts.api",
+    "features.accounts.passwords": "features.accounts.api",
+    "features.accounts.rename": "features.accounts.api",
     "features.activity.activity_reader": "features.activity.api",
     "features.activity.activity_writer": "features.activity.api",
     "features.activity.chat_manager": "features.activity.api",
