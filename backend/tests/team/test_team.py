@@ -1,5 +1,6 @@
-# test_team.py - chat TOOL widget (ADR 0077, 0091): channels / reactions / pins journals
-# files, attachments copied by the backend, chat messages with channel / thread / files.
+# test_team.py - chat TOOL widget (ADR 0077, 0091) through the team door: the flux_team records on the TOOL pages'
+# journal with the page access rule and the project roles, chat messages with channel / thread / files, the /team
+# routes. The record rules themselves are tested in bricks/flux_team/tests.
 
 from __future__ import annotations
 
@@ -7,7 +8,6 @@ import json
 import shutil
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 import core.json_manager as jm
 from features.activity import api as cm
-from features.team import files, mutes, team_meta
+from features.team import api as team_api
 from flux_flows.store import FlowStoreError
 from routers import team as team_router
 
@@ -24,95 +24,29 @@ from routers import team as team_router
 from tests.repository._backend import setUpModule, tearDownModule  # noqa: E402,F401
 
 
-class TeamMeta(unittest.TestCase):
+class TeamDoor(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_team_"))
-        p = mock.patch.object(team_meta, "folder", lambda project: self.tmp / project / "team")
-        p.start()
-        self.addCleanup(p.stop)
+        for p in (mock.patch.object(team_api, "team_folder", lambda project: self.tmp / project / "team"),
+                  mock.patch("core.paths.get_users_dir", lambda: self.tmp / "USER")):
+            p.start()
+            self.addCleanup(p.stop)
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _w(self, ops, user="ADAM", lead=False):
-        return team_meta.write("ALPHA", ops, user=user, is_lead=lead)
+        return team_api.write_team("ALPHA", ops, user=user, is_lead=lead)
 
-    def test_channels_are_for_leads(self) -> None:
+    def test_refusals_leave_as_store_errors(self) -> None:
         with self.assertRaises(FlowStoreError) as no:
             self._w([{"op": "put", "fields": {"kind": "channel", "name": "lighting"}}])
         self.assertEqual(no.exception.status, 403)
-        rid = self._w([{"op": "put", "fields": {"kind": "channel", "name": "lighting", "call_link": "https://meet.google.com/abc-defg-hij"}}],
-                      lead=True)["rids"][0]
-        for bad in ({"kind": "channel", "name": "Lighting!"}, {"kind": "channel", "name": "lighting"}):
-            with self.assertRaises(FlowStoreError):
-                self._w([{"op": "put", "fields": bad}], lead=True)
-        for link in ("http://meet.google.com/x", "javascript:alert(1)", "https://a b"):
-            with self.assertRaises(FlowStoreError):
-                self._w([{"op": "put", "rid": rid, "fields": {"call_link": link}}], lead=True)
-        self._w([{"op": "put", "rid": rid, "fields": {"archived": True}}], lead=True)
-        rec = team_meta.read("ALPHA")["records"][0]
-        self.assertEqual((rec["name"], rec["archived"]), ("lighting", True))
-
-    def test_recreated_channel_starts_empty(self) -> None:
-        # 2026-10-31: an archived channel comes back only from the archives; a new one
-        # with its name gets a new key and shows the same name.
-        old = self._w([{"op": "put", "fields": {"kind": "channel", "name": "lighting"}}], lead=True)["rids"][0]
-        self._w([{"op": "put", "rid": old, "fields": {"archived": True}}], lead=True)
+        # The TOOL pages' journal checks the field types of the team spec.
         with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "fields": {"kind": "channel", "name": "lighting"}}], lead=True)
-        new = self._w([{"op": "put", "fields": {"kind": "channel", "name": "lighting-2", "title": "lighting"}}], lead=True)["rids"][0]
-        with self.assertRaises(FlowStoreError) as busy:
-            self._w([{"op": "put", "rid": old, "fields": {"archived": None}}], lead=True)
-        self.assertEqual(busy.exception.status, 409)
-        with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "fields": {"kind": "channel", "name": "lighting-3", "title": "lighting"}}], lead=True)
-        self._w([{"op": "put", "rid": new, "fields": {"archived": True}}], lead=True)
-        self._w([{"op": "put", "rid": old, "fields": {"archived": None}}], lead=True)
-        recs = {r["rid"]: r for r in team_meta.read("ALPHA")["records"]}
-        self.assertEqual(team_meta.shown_name(recs[new]), "lighting")
-        self.assertFalse(recs[old].get("archived"))
-
-    def test_groups_voice_channels_and_order(self) -> None:
-        # P4 lot 1 (ADR 0084): groups like Discord categories, voice channels, order.
-        with self.assertRaises(FlowStoreError) as no:
-            self._w([{"op": "put", "fields": {"kind": "group", "name": "Prod"}}])
-        self.assertEqual(no.exception.status, 403)
-        grp = self._w([{"op": "put", "fields": {"kind": "group", "name": "Prod", "order": 1}}], lead=True)["rids"][0]
-        for bad in ({"kind": "group", "name": "  "}, {"kind": "group", "name": "x" * 41}, {"kind": "group", "name": "prod"}):
-            with self.assertRaises(FlowStoreError):
-                self._w([{"op": "put", "fields": bad}], lead=True)
-        chan = self._w([{"op": "put", "fields": {"kind": "channel", "name": "daily", "type": "voice", "group": grp, "order": 2.5}}],
-                       lead=True)["rids"][0]
-        with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "rid": chan, "fields": {"group": "nope"}}], lead=True)
-        with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "rid": chan, "fields": {"group": chan}}], lead=True)
-        with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "rid": chan, "fields": {"type": "video"}}], lead=True)
-        self._w([{"op": "put", "rid": grp, "fields": {"name": "Production"}}], lead=True)
-        self._w([{"op": "put", "rid": grp, "fields": {"order": 3}}], lead=True)
-        self._w([{"op": "put", "rid": chan, "fields": {"group": None}}], lead=True)
-        recs = {r["rid"]: r for r in team_meta.read("ALPHA")["records"]}
-        self.assertEqual((recs[grp]["name"], recs[grp]["order"]), ("Production", 3.0))
-        self.assertEqual((recs[chan]["type"], recs[chan]["order"], recs[chan].get("group")), ("voice", 2.5, None))
-        # An archived group frees its name.
-        self._w([{"op": "put", "rid": grp, "fields": {"archived": True}}], lead=True)
-        self._w([{"op": "put", "fields": {"kind": "group", "name": "production"}}], lead=True)
-
-    def test_reactions_by_author_pins_by_leads(self) -> None:
-        bob = self._w([{"op": "put", "fields": {"kind": "reaction", "target": "m1", "emoji": "like"}}], user="BOB")["rids"][0]
-        self._w([{"op": "put", "fields": {"kind": "reaction", "target": "m1", "emoji": "like"}}], user="ADAM")
-        with self.assertRaises(FlowStoreError) as other:
-            self._w([{"op": "del", "rid": bob}], user="ADAM")
-        self.assertEqual(other.exception.status, 403)
-        self._w([{"op": "del", "rid": bob}], user="BOB")
-        with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "fields": {"kind": "pin", "target": "m1"}}])
-        self._w([{"op": "put", "fields": {"kind": "pin", "target": "m1"}}], lead=True)
-        with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "fields": {"kind": "reaction", "emoji": "like"}}])
-        kinds = sorted(r["kind"] for r in team_meta.read("ALPHA")["records"])
-        self.assertEqual(kinds, ["pin", "reaction"])
+            self._w([{"op": "put", "fields": {"kind": "channel", "name": "comp", "type": "stage"}}], lead=True)
+        rid = self._w([{"op": "put", "fields": {"kind": "channel", "name": "comp"}}], lead=True)["rids"][0]
+        self.assertEqual(team_api.read_team("ALPHA")["records"][0]["rid"], rid)
 
     def test_channel_access_who_sees_what(self) -> None:
         # 2026-10-30: a channel for some people / roles; leads see all. An old
@@ -124,75 +58,22 @@ class TeamMeta(unittest.TestCase):
         for bad in ('{"roles": ["boss"]}', "not json", '{"users": ["a b"]}'):
             with self.assertRaises(FlowStoreError):
                 self._w([{"op": "put", "fields": {"kind": "channel", "name": "x", "access": bad}}], lead=True)
-        with self.assertRaises(FlowStoreError):
-            self._w([{"op": "put", "fields": {"kind": "channel", "name": "general", "access": rig}}], lead=True)
         roles = {"created_by": None, "members": {"LEA": "lead", "SUP": "supervisor"}, "legacy": False}
         with mock.patch("features.roles.api.read_roles", return_value=roles):
-            hidden = {u: team_meta.hidden_channels("ALPHA", u) for u in ("BOB", "EVA", "CLEO", "LEA", "SUP")}
+            hidden = {u: team_api.hidden_channels("ALPHA", u) for u in ("BOB", "EVA", "CLEO", "LEA", "SUP")}
         self.assertEqual(hidden["BOB"], {"leads"})            # named in #rig
         self.assertEqual(hidden["EVA"], {"rig", "leads"})
         self.assertEqual(hidden["CLEO"], {"rig", "leads"})
         self.assertEqual((hidden["LEA"], hidden["SUP"]), (set(), set()))
 
-
-    def test_rename_options_and_group_access(self) -> None:
-        # P5 (2026-10-31): rename via title, read only, voice limit / status, new types,
-        # group access inherited by channels without their own.
-        a, b = self._w([{"op": "put", "fields": {"kind": "channel", "name": "lighting"}},
-                        {"op": "put", "fields": {"kind": "channel", "name": "comp"}}], lead=True)["rids"]
-        self._w([{"op": "put", "rid": a, "fields": {"title": "lumiere", "topic": "rendus", "read_only": True}}], lead=True)
-        for bad in ({"title": "lumiere"}, {"title": "general"}, {"title": "Pas Bon"}):
-            with self.assertRaises(FlowStoreError) as no:
-                self._w([{"op": "put", "rid": b, "fields": bad}], lead=True)
-            self.assertIn(no.exception.status, (409, 422))
-        gen = self._w([{"op": "put", "fields": {"kind": "channel", "name": "general"}}], lead=True)["rids"][0]
-        for bad in ({"title": "accueil"}, {"read_only": True}, {"type": "voice"}):
-            with self.assertRaises(FlowStoreError):
-                self._w([{"op": "put", "rid": gen, "fields": bad}], lead=True)
-        for bad in ({"user_limit": 100}, {"user_limit": -1}, {"voice_status": "x" * 121}, {"type": "stage"}):
-            with self.assertRaises(FlowStoreError):
-                self._w([{"op": "put", "rid": b, "fields": bad}], lead=True)
-        self._w([{"op": "put", "rid": b, "fields": {"type": "voice", "user_limit": 5, "voice_status": "review"}}], lead=True)
-        recs = {r["rid"]: r for r in team_meta.read("ALPHA")["records"]}
-        self.assertEqual(team_meta.shown_name(recs[a]), "lumiere")
-        self.assertTrue(team_meta.is_read_only(recs[a]))
-        self.assertTrue(team_meta.is_read_only({"type": "announcement"}))
-        self.assertEqual(recs[b]["user_limit"], 5)
-        grp = self._w([{"op": "put", "fields": {"kind": "group", "name": "Prod",
-                                                 "access": json.dumps({"roles": ["lead"]})}}], lead=True)["rids"][0]
-        self._w([{"op": "put", "fields": {"kind": "channel", "name": "synced", "group": grp}},
-                 {"op": "put", "fields": {"kind": "channel", "name": "own", "group": grp, "access": json.dumps({"users": ["EVA"]})}},
-                 {"op": "put", "fields": {"kind": "channel", "name": "open", "group": grp, "access": "{}"}}], lead=True)
-        with mock.patch("features.roles.api.read_roles", return_value={"created_by": None, "members": {}, "legacy": False}):
-            self.assertEqual(team_meta.hidden_channels("ALPHA", "EVA"), {"synced"})
-            self.assertEqual(team_meta.hidden_channels("ALPHA", "BOB"), {"synced", "own"})
-            self._w([{"op": "put", "rid": grp, "fields": {"archived": True}}], lead=True)
-            self.assertEqual(team_meta.hidden_channels("ALPHA", "BOB"), {"own"})       # archived group: no longer inherited
-
-
-class Attachments(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="flux_attach_"))
-        self.store = self.tmp / "team_files"
-
-    def tearDown(self) -> None:
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def test_copy_by_content_and_refusals(self) -> None:
-        src = self.tmp / "Ref Lighting.PNG"
-        src.write_bytes(b"\x89PNG fake")
-        got = files.attach(self.store, str(src))
-        self.assertEqual((got["name"], got["image"], got["size"]), ("Ref Lighting.PNG", True, 9))
-        self.assertRegex(got["file"], r"^[0-9a-f]{20}\.png$")
-        self.assertEqual(files.attach(self.store, str(src))["file"], got["file"])
-        self.assertEqual(files.file_path(self.store, got["file"]).read_bytes(), b"\x89PNG fake")
-        bad = self.tmp / "tool.exe"
-        bad.write_bytes(b"MZ")
-        for path in (str(bad), str(self.tmp / "missing.pdf")):
-            with self.assertRaises(files.AttachError):
-                files.attach(self.store, path)
-        with self.assertRaises(files.AttachError):
-            files.file_path(self.store, "../../secret.png")
+    def test_mutes_in_the_users_folder(self) -> None:
+        (self.tmp / "USER" / "BOB").mkdir(parents=True)
+        recs = [{"rid": "c1", "kind": "channel", "name": "lighting", "group": "g1"}]
+        team_api.write_mutes_of("BOB", "ALPHA", [], ["g1"])
+        self.assertTrue(team_api.is_muted("BOB", "ALPHA", "lighting", recs))
+        self.assertTrue((self.tmp / "USER" / "BOB" / "team_mutes.json").is_file())
+        with mock.patch("core.paths.get_users_dir", side_effect=RuntimeError("no root")):
+            self.assertEqual(team_api.read_mutes_of("BOB", "ALPHA"), {"channels": [], "groups": []})
 
 
 class ChatFields(unittest.TestCase):
@@ -245,21 +126,6 @@ class ChatFields(unittest.TestCase):
         mention = [n for n in self.notified if n[4] != "appel"]
         self.assertEqual(mention[0][1], ["BOB"])
 
-    def test_mutes_file_per_artist(self) -> None:
-        users = self.tmp / "USER"
-        (users / "BOB").mkdir(parents=True)
-        recs = [{"rid": "c1", "kind": "channel", "name": "lighting", "group": "g1"},
-                {"rid": "c2", "kind": "channel", "name": "comp"}]
-        self.assertFalse(mutes.is_muted("BOB", "ALPHA", "lighting", recs, root=users))
-        mutes.write("BOB", "ALPHA", ["comp"], ["g1"], root=users)
-        self.assertTrue(mutes.is_muted("BOB", "ALPHA", "lighting", recs, root=users))   # its group
-        self.assertTrue(mutes.is_muted("BOB", "ALPHA", "comp", recs, root=users))
-        self.assertFalse(mutes.is_muted("BOB", "ALPHA", None, recs, root=users))
-        self.assertFalse(mutes.is_muted("BOB", "BETA", "comp", recs, root=users))
-        mutes.write("BOB", "ALPHA", [], [], root=users)
-        self.assertEqual(mutes.read("BOB", "ALPHA", root=users), {"channels": [], "groups": []})
-        with self.assertRaises(FileNotFoundError):
-            mutes.write("NOBODY", "ALPHA", ["x"], [], root=users)
 
 
 class Routes(unittest.TestCase):
@@ -270,8 +136,8 @@ class Routes(unittest.TestCase):
         self.client = TestClient(app)
         self.lead = False
         for p in (mock.patch.object(team_router, "_project_ok", lambda project: None),
-                  mock.patch.object(team_meta, "folder", lambda project: self.tmp / "team"),
-                  mock.patch.object(files, "files_dir", lambda project: self.tmp / "team_files"),
+                  mock.patch.object(team_api, "team_folder", lambda project: self.tmp / "team"),
+                  mock.patch.object(team_api, "files_dir", lambda project: self.tmp / "team_files"),
                   mock.patch("core.config.get_current_user", return_value="ADAM"),
                   mock.patch("features.roles.api.can", side_effect=lambda *a, **k: self.lead)):
             p.start()

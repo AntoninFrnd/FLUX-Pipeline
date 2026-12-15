@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-team"
+version = "0.1.0"
+description = "Team chat records of a project: channels, groups, reactions, pins, attachments and muted channels."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-team = "flux_team.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
