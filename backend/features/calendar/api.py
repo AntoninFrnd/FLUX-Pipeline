@@ -2,7 +2,8 @@
 
 The engine is the flux_calendar brick (bricks/flux_calendar): commitments, proposals and their answers, and the
 publishes of a date range. This door plugs into it what only the FLUX backend knows: the metadata repository that
-holds calendar.json, the activity journal with its monthly archives, and the account aliases (renamed artists).
+holds calendar.json, the activity journal with its monthly archives, and the account aliases (renamed artists), also
+used to show the stored names of the calendar items under the artists' current names.
 
 The calendar is built at each call, so a test that patches core.repository_factory or core.paths is followed.
 The function names are the ones callers used before the brick existed.
@@ -10,6 +11,7 @@ The function names are the ones callers used before the brick existed.
 
 from __future__ import annotations
 
+import copy
 from typing import Any, cast
 
 from core.paths import get_activity_path, get_archive_path
@@ -18,7 +20,7 @@ from flux_calendar import CalendarError, CalendarForbidden, CalendarStore, TeamC
 from flux_calendar import publishes_between as brick_publishes_between
 from flux_runtime.logs import get_logger
 
-from features.accounts.api import same_user
+from features.accounts.api import load_aliases, resolve_user, same_user
 from features.activity.api import ARCHIVE_STEM_ACTIVITY, get_all_events
 
 __all__ = [
@@ -28,6 +30,7 @@ __all__ = [
     "delete_item",
     "load_calendar",
     "publishes_between",
+    "resolve_calendar_items",
     "respond_to_proposal",
     "save_calendar",
     "update_item",
@@ -86,6 +89,38 @@ def delete_item(data: Document, item_id: str, by: str) -> Item:
 def publishes_between(project: str, start: str, end: str) -> list[dict[str, Any]]:
     """Publishes of *project* from *start* to *end* (YYYY-MM-DD, inclusive), oldest first; ValueError on bad dates."""
     return brick_publishes_between(_FluxJournal(), project, start, end)
+
+
+def resolve_calendar_items(items: list[Item]) -> list[Item]:
+    """A copy of *items* with owner, created_by and history[].by under the artists' current names.
+
+    Stored items are never rewritten on rename: a reader shows a copy, cached objects stay untouched.
+    """
+    aliases = load_aliases()
+    shown = copy.deepcopy(items)
+    if not aliases:
+        return shown
+
+    for item in shown:
+        # calendar.json is written whole by clients: a row may be anything.
+        if not isinstance(item, dict):
+            continue
+        _resolve_name_field(item, "owner", aliases)
+        _resolve_name_field(item, "created_by", aliases)
+        history: list[object] = item.get("history") or []
+        for entry in history:
+            _resolve_name_field(entry, "by", aliases)
+    return shown
+
+
+def _resolve_name_field(record: object, key: str, aliases: dict[str, str]) -> None:
+    # Only a stored string is a name; anything else stays as written.
+    if not isinstance(record, dict):
+        return
+    fields = cast("dict[str, object]", record)
+    name = fields.get(key)
+    if isinstance(name, str):
+        fields[key] = resolve_user(name, aliases)
 
 
 def _calendar() -> TeamCalendar:

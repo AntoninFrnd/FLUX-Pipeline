@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from core import studio_config
+from flux_runtime.json_files import invalidate_cache
 from features.roles import api as pr
 
 
@@ -33,6 +34,12 @@ class _Workspace(unittest.TestCase):
     def stored(self) -> dict:
         return json.loads((self.root / "DOSSIER_PROJETS" / "PROJ" / "_flux_setup" / "roles.json")
                           .read_text(encoding="utf-8"))
+
+    def record_alias(self, old: str, new: str) -> None:
+        # The table the accounts write on rename, beside USER/; a read made earlier may still be cached.
+        path = self.root / "CONFIG" / "user_aliases.json"
+        path.write_text(json.dumps({"aliases": {old: new}}), encoding="utf-8")
+        invalidate_cache(path)
 
 
 class CreatorAndDefaultsTests(_Workspace):
@@ -204,9 +211,8 @@ if __name__ == "__main__":
 class RenamedArtistTests(_Workspace):
     # ADR 0079: roles.json is read with current names, an old entry follows its alias.
     def test_renamed_member_keeps_role(self):
-        from features.accounts import aliases
         pr.init_project_roles("PROJ", "ADAM")
-        aliases.record_rename("ADAM", "ADAM_FR")
+        self.record_alias("ADAM", "ADAM_FR")
         self.user = "ADAM_FR"
         roles = pr.read_roles("PROJ")
         self.assertEqual(roles["members"], {"ADAM_FR": "supervisor"})
@@ -216,8 +222,7 @@ class RenamedArtistTests(_Workspace):
         self.assertEqual(set(self.stored()["members"]), {"ADAM_FR", "EVA"})   # next write saves new names
 
     def test_live_entry_wins_over_old_name(self):
-        from features.accounts import aliases
         path = self.root / "DOSSIER_PROJETS" / "PROJ" / "_flux_setup" / "roles.json"
         path.write_text(json.dumps({"schema_version": 1, "members": {"BOB": "supervisor", "ROBERT": "junior"}}), encoding="utf-8")
-        aliases.record_rename("BOB", "ROBERT")
+        self.record_alias("BOB", "ROBERT")
         self.assertEqual(pr.read_roles("PROJ")["members"], {"ROBERT": "junior"})

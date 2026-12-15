@@ -117,7 +117,7 @@ async def init_first_launch(req: InitRequest) -> dict:
         accounts.forget_local_identity()
         new_artist = bool(req.first_name or req.last_name)
         if new_artist:
-            username = accounts.make_user_id(req.first_name or "", req.last_name or "", accounts.taken_names())
+            username = accounts.new_user_id(req.first_name or "", req.last_name or "")
             if req.password:
                 accounts.validate_new_password(req.password)
         else:

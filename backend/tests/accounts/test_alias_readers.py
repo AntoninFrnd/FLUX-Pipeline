@@ -1,10 +1,11 @@
 # test_alias_readers.py - readers show / compare a renamed artist under the current name.
 #
 # Logs are never rewritten on rename: chat, mentions, activity, calendar and production
-# readers map stored names through features.accounts.aliases. Runs on a temp FLUX_ROOT.
+# readers map stored names through the accounts' alias table. Runs on a temp FLUX_ROOT.
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -12,11 +13,10 @@ from pathlib import Path
 from unittest import mock
 
 import core.json_manager as jm
-from features.accounts import aliases
-from features.accounts.alias_views import resolve_production_doc
 from core.repository_factory import get_repository
 from features.activity import api as activity
 from features.calendar import api as calendar
+from features.production.api import resolve_production_doc
 
 from tests.repository._backend import setUpModule, tearDownModule  # noqa: E402,F401
 
@@ -42,7 +42,8 @@ class AliasReaderTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
-        aliases.record_rename("OLD", "NEW")
+        # OLD was renamed NEW: the table the accounts write on rename.
+        (self._tmp / "CONFIG" / "user_aliases.json").write_text(json.dumps({"aliases": {"OLD": "NEW"}}), "utf-8")
 
     def test_chat_message_by_old_shows_new(self):
         activity.send_message("OLD", "hello", project="ALPHA")
@@ -96,6 +97,14 @@ class AliasReaderTests(unittest.TestCase):
         self.assertEqual(detail["retakes"][0]["author"], "NEW")
         self.assertEqual(out["shots"][0]["locked"]["by"], "NEW")
         self.assertEqual(doc["shots"][0]["step_details"]["anim"]["assignee"], "OLD, BOB")
+
+    def test_calendar_items_resolved_on_a_copy(self):
+        items = [{"owner": "OLD", "created_by": "BOB", "history": [{"by": "OLD"}]}, "not an item"]
+        out = calendar.resolve_calendar_items(items)
+        self.assertEqual(out[0]["owner"], "NEW")
+        self.assertEqual(out[0]["history"][0]["by"], "NEW")
+        self.assertEqual(out[1], "not an item")
+        self.assertEqual(items[0]["owner"], "OLD")
 
 
 if __name__ == "__main__":

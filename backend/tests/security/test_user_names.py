@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.accounts import rename
+from features.accounts import api as accounts
 from utils import user_utils as uu
 
 
@@ -53,10 +53,10 @@ class UserNameGuardTests(unittest.TestCase):
 
     def test_rename_out_of_user_is_refused(self):
         for new in ("../EVIL", "..\\EVIL", "..", "A/B"):
-            ok, _ = rename.rename_user("ALICE", new)
-            self.assertFalse(ok, new)
-        ok, _ = rename.rename_user("..", "X")
-        self.assertFalse(ok)
+            with self.subTest(new=new), self.assertRaises(accounts.AccountError):
+                accounts.rename_user("ALICE", new)
+        with self.assertRaises(accounts.AccountError):
+            accounts.rename_user("..", "X")
         self._workspace_intact()
         self.assertFalse((self.root / "EVIL").exists())
 
@@ -66,8 +66,7 @@ class UserNameGuardTests(unittest.TestCase):
         self.assertFalse((self.root / "OUTSIDE").exists())
 
     def test_valid_rename_and_delete_still_work(self):
-        ok, _ = rename.rename_user("ALICE", "BOB")
-        self.assertTrue(ok)
+        accounts.rename_user("ALICE", "BOB")
         self.assertTrue((self.users / "BOB").is_dir())
         ok, _ = uu.delete_user("ÉLODIE")
         self.assertTrue(ok)

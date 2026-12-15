@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core import config, paths
 from core.logger import get_logger
 from core.repository_factory import get_repository
@@ -110,7 +112,7 @@ def delete_user(name: str) -> tuple[bool, str]:
 # so a user's data follows them across machines and never leaks between users.
 # The path is built by the "user_settings" resolver in repository_factory.
 
-def read_user_data(name: str) -> dict:
+def read_user_data(name: str) -> dict[str, Any]:
     """Return the user's settings blob, or {} if none / unreadable."""
     try:
         data = get_repository().get(_COLLECTION, name)
@@ -119,7 +121,7 @@ def read_user_data(name: str) -> dict:
         return {}
 
 
-def write_user_data(name: str, data: dict) -> bool:
+def write_user_data(name: str, data: dict[str, Any]) -> bool:
     """Persist (overwrite) the user's settings blob. Returns True on success.
 
     The repository's set() writes atomically and creates the parent directory,

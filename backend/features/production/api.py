@@ -3,7 +3,8 @@
 The engine is the flux_production brick (bricks/flux_production): the planning of a project (production.json),
 reconcile with the publishes and the disk, the entity folders and their ARCHIVE, locks, renames, /ref media and
 the auto edit export. This door plugs into it what only the FLUX backend knows: the metadata repository (JSON or
-SQLite), the token store, the modif logs, the folder manager, the setup-folder routing and the current user.
+SQLite), the token store, the modif logs, the folder manager, the setup-folder routing, the current user, and the
+account aliases that show the planning's stored names under the artists' current names.
 
 Every service is built at each call, from the modules of that moment, so a test that patches core.* (or a
 function of this door) is followed. The function names are the ones callers used before the brick existed;
@@ -12,11 +13,12 @@ features.production.<module>:<function> references of old Flows are rewritten to
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 from core import config, project_setup, tokens_store
 from core.publish_store import modif_log
@@ -67,6 +69,8 @@ from flux_production import archive_destination as archive_destination_of
 from flux_production import archive_label as archive_label_of
 from flux_production import export_montage as export_montage_of
 
+from features.accounts.api import load_aliases, resolve_user
+
 __all__ = [
     "ARCHIVED_KEY",
     "LOCK_KEY",
@@ -107,6 +111,7 @@ __all__ = [
     "rename_in_production",
     "rename_on_disk",
     "resolve_entity_rel",
+    "resolve_production_doc",
     "row_steps",
     "save_production",
     "save_production_if",
@@ -219,6 +224,64 @@ async def cached_production_read(project: str, compute: Callable[[], Awaitable[D
 def invalidate_scan_cache() -> None:
     """Drop the cached production reads (called after any mutating request)."""
     scan_cache.invalidate_all()
+
+
+def resolve_production_doc(doc: Document | None) -> Document | None:
+    """A deep copy of a planning with its artist names under their current names.
+
+    Covers step_details[*].assignee ("A, B"), comments[].author, retakes[].author and locked.by on every shot and
+    asset, and the planning's retakes[].author. production.json is never rewritten on rename, and the cached read
+    is shared, so only a copy is changed.
+    """
+    aliases = load_aliases()
+    shown = copy.deepcopy(doc)
+    if not aliases or not isinstance(shown, dict):
+        return shown
+
+    for kind in ("shots", "assets"):
+        entities: list[object] = shown.get(kind) or []
+        for entity in entities:
+            if isinstance(entity, dict):
+                _resolve_entity_names(cast("dict[str, Any]", entity), aliases)
+    retakes: list[object] = shown.get("retakes") or []
+    for retake in retakes:
+        _resolve_name_field(retake, "author", aliases)
+    return shown
+
+
+def _resolve_entity_names(entity: dict[str, Any], aliases: dict[str, str]) -> None:
+    _resolve_name_field(entity.get("locked"), "by", aliases)
+    details: dict[str, object] = entity.get("step_details") or {}
+    for detail in details.values():
+        if not isinstance(detail, dict):
+            continue
+        fields = cast("dict[str, Any]", detail)
+        if "assignee" in fields:
+            fields["assignee"] = _resolve_name_list(fields["assignee"], aliases)
+        for thread in ("comments", "retakes"):
+            messages: list[object] = fields.get(thread) or []
+            for message in messages:
+                _resolve_name_field(message, "author", aliases)
+
+
+def _resolve_name_list(value: object, aliases: dict[str, str]) -> object:
+    # An assignee is "A, B": the stored text is kept as is when nobody in it was renamed.
+    if not isinstance(value, str) or not value.strip():
+        return value
+    names = [name.strip() for name in value.split(",")]
+    if all(resolve_user(name, aliases) == name for name in names):
+        return value
+    return ", ".join(str(resolve_user(name, aliases)) for name in names if name)
+
+
+def _resolve_name_field(record: object, key: str, aliases: dict[str, str]) -> None:
+    # Only a stored string is a name; anything else stays as written.
+    if not isinstance(record, dict):
+        return
+    fields = cast("dict[str, object]", record)
+    name = fields.get(key)
+    if isinstance(name, str):
+        fields[key] = resolve_user(name, aliases)
 
 
 # ── entity folders and archive ────────────────────────────────────────────────

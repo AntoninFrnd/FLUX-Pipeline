@@ -14,7 +14,7 @@ from core import config
 from core.logger import get_logger
 from core.paths import set_config_username, set_flux_root
 from core.repository_factory import reset_repository, reset_storage
-from features.accounts import identity, rename
+from features.accounts import api as accounts
 from utils import user_utils
 
 log = get_logger(__name__)
@@ -54,7 +54,7 @@ async def list_user_profiles() -> dict:
 
     def _profiles() -> list[dict]:
         is_supervisor = roles_api.identity_is_supervisor()
-        return [{**identity.read_profile(u), "free_entry": roles_api.is_free_entry(u, is_supervisor)}
+        return [{**accounts.read_profile(u), "free_entry": roles_api.is_free_entry(u, is_supervisor)}
                 for u in user_utils.list_users()]
 
     loop = asyncio.get_running_loop()
@@ -78,7 +78,7 @@ async def list_user_profiles_at(req: ProfilesAtRequest) -> dict:
         set_flux_root(root)
         reset_repository()
         reset_storage()
-        return [identity.read_profile(u) for u in user_utils.list_users()]
+        return [accounts.read_profile(u) for u in user_utils.list_users()]
 
     loop = asyncio.get_running_loop()
     try:
@@ -101,7 +101,7 @@ async def preview_user_id(req: NewArtistRequest) -> dict:
     loop = asyncio.get_running_loop()
     try:
         user_id = await loop.run_in_executor(
-            None, lambda: identity.make_user_id(req.first_name, req.last_name, identity.taken_names()))
+            None, lambda: accounts.new_user_id(req.first_name, req.last_name))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"id": user_id}
@@ -110,22 +110,21 @@ async def preview_user_id(req: NewArtistRequest) -> dict:
 @router.post("/users")
 async def create_artist(req: NewArtistRequest) -> dict:
     """Create an artist from first + last name (optional password), switch to it if asked."""
-    from features.accounts import local_identity, passwords
 
     def _create() -> str:
-        user_id = identity.make_user_id(req.first_name, req.last_name, identity.taken_names())
+        user_id = accounts.new_user_id(req.first_name, req.last_name)
         if req.password:
-            passwords.validate_new_password(req.password)
+            accounts.validate_new_password(req.password)
         user_utils.create_user_dir(user_id)
-        identity.write_profile(user_id, req.first_name, req.last_name)
+        accounts.write_profile(user_id, req.first_name, req.last_name)
         if req.password:
-            passwords.set_password(user_id, req.password)
+            accounts.set_password(user_id, req.password)
             if req.remember:
-                passwords.remember_on_this_pc(user_id)
+                accounts.remember_on_this_pc(user_id)
         if req.switch:
             user_utils.set_current_user(user_id)
             set_config_username(user_id)
-            local_identity.set_local_identity(user_id)
+            accounts.set_local_identity(user_id)
         return user_id
 
     loop = asyncio.get_running_loop()
@@ -146,7 +145,7 @@ async def get_own_profile() -> dict:
     if not user:
         raise HTTPException(status_code=400, detail="Aucun utilisateur actif")
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, lambda: identity.read_profile(user))
+    return await loop.run_in_executor(None, lambda: accounts.read_profile(user))
 
 
 class ProfileUpdate(BaseModel):
@@ -163,7 +162,7 @@ async def put_own_profile(req: ProfileUpdate) -> dict:
     loop = asyncio.get_running_loop()
     try:
         return await loop.run_in_executor(
-            None, lambda: identity.write_profile(user, req.first_name, req.last_name))
+            None, lambda: accounts.write_profile(user, req.first_name, req.last_name))
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 
@@ -176,16 +175,15 @@ class PasswordChange(BaseModel):
 @router.put("/user/password")
 async def put_own_password(req: PasswordChange) -> dict:
     """Set, change or remove the active artist's password."""
-    from features.accounts import passwords
     user = config.get_current_user()
     if not user:
         raise HTTPException(status_code=400, detail="Aucun utilisateur actif")
 
     def _change() -> bool:
-        if not passwords.check_password(user, req.current):
+        if not accounts.check_password(user, req.current):
             raise PermissionError("Mot de passe actuel incorrect.")
-        has = passwords.set_password(user, req.new)
-        passwords.forget_on_this_pc(user)
+        has = accounts.set_password(user, req.new)
+        accounts.forget_on_this_pc(user)
         return has
 
     loop = asyncio.get_running_loop()
@@ -208,14 +206,13 @@ class ProjectScoped(BaseModel):
 @router.post("/users/{name}/reset-password")
 async def reset_password(name: str, req: ProjectScoped) -> dict:
     """Remove an artist's password: lead or supervisor of the active project only."""
-    from features.accounts import passwords
     name = name.strip().upper()
     if not user_utils.user_exists(name):
         raise HTTPException(status_code=404, detail=f"Artiste introuvable : {name}")
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, lambda: _require_role(req.project, "reset_password"))
     try:
-        await loop.run_in_executor(None, lambda: passwords.set_password(name, None))
+        await loop.run_in_executor(None, lambda: accounts.set_password(name, None))
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     log.info("Password reset for '%s' by '%s' (project %s)", name, config.get_current_user(), req.project)
@@ -237,9 +234,10 @@ async def rename_user_endpoint(req: UserRenameRequest) -> dict:
     loop = asyncio.get_running_loop()
     if req.old.strip().upper() != (config.get_current_user() or ""):
         await loop.run_in_executor(None, lambda: _require_role(req.project, "rename_accounts"))
-    ok, msg = await loop.run_in_executor(None, lambda: rename.rename_user(req.old, req.new))
-    if not ok:
-        raise HTTPException(status_code=400, detail=msg)
+    try:
+        msg = await loop.run_in_executor(None, lambda: accounts.rename_user(req.old, req.new))
+    except accounts.AccountError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"success": True, "message": msg}
 
 
@@ -256,7 +254,7 @@ async def preview_rename(req: UserRenameByNameRequest) -> dict:
     loop = asyncio.get_running_loop()
     try:
         user_id = await loop.run_in_executor(
-            None, lambda: identity.id_for_rename(req.first_name, req.last_name, req.old, identity.taken_names()))
+            None, lambda: accounts.id_for_rename(req.first_name, req.last_name, req.old))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"id": user_id}
@@ -275,14 +273,12 @@ async def rename_user_by_name(req: UserRenameByNameRequest) -> dict:
     def _rename() -> tuple[str, str]:
         if not user_utils.user_exists(old):
             raise ValueError(f"Artiste introuvable : {old}")
-        new_id = identity.id_for_rename(req.first_name, req.last_name, old, identity.taken_names())
+        new_id = accounts.id_for_rename(req.first_name, req.last_name, old)
         if new_id != old:
-            ok, msg = rename.rename_user(old, new_id)
-            if not ok:
-                raise ValueError(msg)
+            msg = accounts.rename_user(old, new_id)
         else:
             msg = f"Nom de {old} mis à jour"
-        identity.write_profile(new_id, req.first_name, req.last_name)
+        accounts.write_profile(new_id, req.first_name, req.last_name)
         return new_id, msg
 
     try:

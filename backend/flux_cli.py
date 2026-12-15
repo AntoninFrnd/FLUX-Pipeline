@@ -20,6 +20,7 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport]
 
 # Brick name -> module holding its `main(argv) -> int`.
 BRICK_CLIS: dict[str, str] = {
+    "accounts": "flux_accounts.ui.cli",
     "activity": "flux_activity.ui.cli",
     "calendar": "flux_calendar.ui.cli",
     "dispatcher": "flux_dispatcher.ui.cli",

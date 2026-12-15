@@ -23,7 +23,7 @@ from core.json_repository import JsonFileRepository
 from core.logger import get_logger
 from core.paths import get_project_path, get_project_production_path
 from core.repository_factory import get_repository
-from features.accounts.api import alias_etag, resolve_production_doc
+from features.accounts.api import alias_etag
 from features.activity.api import get_all_events
 from features.activity.api import log_event
 from core.tokens_store import load_tokens, remove_token, save_tokens
@@ -172,7 +172,7 @@ async def get_production(project: str, request: Request):
     if _not_modified(request, etag):
         return Response(status_code=304, headers={"ETag": etag})
     # Renamed artists: resolve on a copy (result is shared by scan_cache, never mutate it).
-    shown = {**result, "production": resolve_production_doc(result.get("production"))}
+    shown = {**result, "production": prod.resolve_production_doc(result.get("production"))}
     return JSONResponse(shown, headers={"ETag": etag})
 
 
@@ -317,7 +317,7 @@ async def put_production(project: str, payload: ProductionPayload) -> dict:
         raise HTTPException(status_code=409, detail={
             "message": "Production modifiée ailleurs : enregistrement refusé.",
             "production_version": exc.version,
-            "production": resolve_production_doc(exc.current),
+            "production": prod.resolve_production_doc(exc.current),
         })
     if version is None:
         raise HTTPException(status_code=500, detail="Écriture production.json échouée")

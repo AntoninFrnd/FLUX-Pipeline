@@ -174,9 +174,8 @@ def cmd_calendar(project: str, discord_id: str, today: str, limit: int = LIST_MA
     user = store.user_for_discord(discord_id)
     if not user:
         return NOT_LINKED
-    from features.accounts.api import resolve_calendar_items
     from features.accounts.api import same_user
-    from features.calendar.api import load_calendar
+    from features.calendar.api import load_calendar, resolve_calendar_items
     items = [i for i in resolve_calendar_items(load_calendar(project)["items"])
              if isinstance(i, dict) and same_user(str(i.get("owner") or ""), user)]
     by_start = lambda i: (str(i.get("start") or ""), str(i.get("end") or ""))  # noqa: E731

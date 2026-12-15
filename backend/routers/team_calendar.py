@@ -14,7 +14,6 @@ from pydantic import BaseModel
 from core import config
 from core.logger import get_logger
 from features.accounts.api import same_user
-from features.accounts.api import resolve_calendar_items
 from features.calendar import api as calendar
 from utils import project_utils
 
@@ -88,7 +87,7 @@ async def get_calendar(project: str) -> dict:
     _ensure_project(project)
     loop = asyncio.get_running_loop()
     data = await loop.run_in_executor(None, lambda: calendar.load_calendar(project))
-    return {"items": resolve_calendar_items(data["items"]), "me": _user()}
+    return {"items": calendar.resolve_calendar_items(data["items"]), "me": _user()}
 
 
 class CreateRequest(BaseModel):

@@ -12,7 +12,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from features.accounts import local_identity as li, passwords, rename
+from features.accounts import api as accounts
 from features.roles import api as pr
 
 
@@ -48,11 +48,11 @@ class _Studio(unittest.TestCase):
             self.addCleanup(p.stop)
         pr.init_project_roles("PROJ", "SUP")
         pr.init_project_roles("OTHER", "EVA")
-        passwords.set_password("BOB", "abcd")
-        from routers import accounts, folder_manager, project, settings
+        accounts.set_password("BOB", "abcd")
+        from routers import accounts as accounts_router, folder_manager, project, settings
         app = FastAPI()
         app.include_router(settings.router, prefix="/settings")
-        app.include_router(accounts.router, prefix="/settings")
+        app.include_router(accounts_router.router, prefix="/settings")
         app.include_router(project.router, prefix="/project")
         app.include_router(folder_manager.router, prefix="/fm")
         self.client = TestClient(app)
@@ -71,8 +71,8 @@ class EntryTests(_Studio):
     def test_supervisor_enters_without_password_and_keeps_his_identity(self):
         self.assertEqual(self.switch("BOB").status_code, 200)
         self.assertEqual(self.active["name"], "BOB")
-        self.assertEqual(li.local_identity(), "SUP")
-        self.assertEqual(li.current_entry(), {"project": "PROJ", "user": "BOB", "by": "SUP"})
+        self.assertEqual(accounts.local_identity(), "SUP")
+        self.assertEqual(accounts.current_sup_entry(), {"project": "PROJ", "user": "BOB", "by": "SUP"})
 
     def test_entry_and_leave_are_logged_without_any_password(self):
         self.switch("BOB", password="abcd")
@@ -83,11 +83,11 @@ class EntryTests(_Studio):
                          [("enter", "SUP", "BOB"), ("leave", "SUP", "BOB")])
 
     def test_comes_back_without_password_and_entry_ends(self):
-        passwords.set_password("SUP", "wxyz")
+        accounts.set_password("SUP", "wxyz")
         self.switch("BOB")
         self.assertEqual(self.switch("SUP").status_code, 200)
         self.assertEqual(self.active["name"], "SUP")
-        self.assertIsNone(li.current_entry())
+        self.assertIsNone(accounts.current_sup_entry())
 
     def test_artist_still_needs_the_password(self):
         self.active["name"] = "EVA"
@@ -108,8 +108,8 @@ class EntryTests(_Studio):
     def test_password_entry_moves_the_identity(self):
         self.active["name"] = "EVA"
         self.assertEqual(self.switch("BOB", password="abcd").status_code, 200)
-        self.assertEqual(li.local_identity(), "BOB")
-        self.assertIsNone(li.current_entry())
+        self.assertEqual(accounts.local_identity(), "BOB")
+        self.assertIsNone(accounts.current_sup_entry())
 
     def test_journal_failure_falls_back_on_the_password(self):
         with mock.patch.object(pr, "append_journal_line", side_effect=OSError("share down")):
@@ -167,20 +167,20 @@ class ProjectScopeTests(_Studio):
 class RenameTests(_Studio):
     def test_identity_and_entry_follow_a_rename(self):
         self.switch("BOB")
-        self.assertTrue(rename.rename_user("SUP", "SUPER")[0])
-        self.assertEqual(li.local_identity(), "SUPER")
-        self.assertEqual(li.current_entry()["by"], "SUPER")
+        accounts.rename_user("SUP", "SUPER")
+        self.assertEqual(accounts.local_identity(), "SUPER")
+        self.assertEqual(accounts.current_sup_entry()["by"], "SUPER")
 
 
 class NoEntryTests(_Studio):
     def test_install_before_this_feature_uses_the_active_user(self):
-        self.assertEqual(li.local_identity(), "SUP")
-        self.assertNotIn(li.IDENTITY_KEY, self.prefs)
+        self.assertEqual(accounts.local_identity(), "SUP")
+        self.assertNotIn("local_identity", self.prefs)
 
     def test_stale_entry_of_another_user_is_ignored(self):
-        self.prefs[li.ENTRY_KEY] = {"project": "PROJ", "user": "EVA", "by": "SUP"}
-        self.assertIsNone(li.current_entry())
-        self.assertIsNone(li.refusal("OTHER"))
+        self.prefs["sup_entry"] = {"project": "PROJ", "user": "EVA", "by": "SUP"}
+        self.assertIsNone(accounts.current_sup_entry())
+        self.assertIsNone(accounts.sup_entry_refusal("OTHER"))
 
 
 if __name__ == "__main__":

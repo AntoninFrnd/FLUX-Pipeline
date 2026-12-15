@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-accounts"
+version = "0.1.0"
+description = "Artist accounts: identifiers from first and last name, optional password, aliases kept after a rename, and the identity of the workstation."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-accounts = "flux_accounts.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
