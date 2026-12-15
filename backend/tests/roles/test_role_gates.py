@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 import main
 from features.production import api as lock
-from features.roles import project_roles as pr
+from features.roles import api as pr
 
 
 class _Gates(unittest.TestCase):

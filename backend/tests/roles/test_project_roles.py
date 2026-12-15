@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from core import studio_config
-from features.roles import project_roles as pr
+from features.roles import api as pr
 
 
 class _Workspace(unittest.TestCase):

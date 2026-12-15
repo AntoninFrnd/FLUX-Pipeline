@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-roles"
+version = "0.1.0"
+description = "Roles of the artists on a project (junior, artist, lead, supervisor), what each may do, and the supervisor's entry into another account."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-roles = "flux_roles.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

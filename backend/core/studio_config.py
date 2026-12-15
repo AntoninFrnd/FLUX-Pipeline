@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 from pathlib import Path
+from typing import Any
 
 from core import paths
 from core.constants import JSON_STUDIO
@@ -108,5 +109,5 @@ def environment_path(studio: dict | None = None) -> Path | None:
     return resolve_link((studio or read_studio())["environment"])
 
 
-def legacy_supervisors(studio: dict | None = None) -> list[str]:
+def legacy_supervisors(studio: dict[str, Any] | None = None) -> list[str]:
     return list((studio or read_studio())["legacy_supervisors"])

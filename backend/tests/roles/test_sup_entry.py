@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from features.accounts import local_identity as li, passwords, rename
-from features.roles import project_roles as pr, sup_entry
+from features.roles import api as pr
 
 
 class _Studio(unittest.TestCase):
@@ -61,7 +61,7 @@ class _Studio(unittest.TestCase):
         return self.client.put("/settings", json={"username": name, **body})
 
     def journal(self, project: str = "PROJ") -> list[dict]:
-        path = pr.roles_path(project).parent / sup_entry.JOURNAL_NAME
+        path = pr.roles_path(project).parent / pr.ACCESS_JOURNAL_NAME
         if not path.exists():
             return []
         return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
@@ -112,7 +112,7 @@ class EntryTests(_Studio):
         self.assertIsNone(li.current_entry())
 
     def test_journal_failure_falls_back_on_the_password(self):
-        with mock.patch.object(sup_entry, "_journal", side_effect=OSError("share down")):
+        with mock.patch.object(pr, "append_journal_line", side_effect=OSError("share down")):
             self.assertEqual(self.switch("BOB").status_code, 403)
         self.assertEqual(self.active["name"], "SUP")
 

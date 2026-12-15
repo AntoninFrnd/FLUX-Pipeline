@@ -119,11 +119,12 @@ app_datas = [
 # bricks/flux_production/src: planning, entity folders, archive, /ref behind features.production.api (step 7).
 # bricks/flux_review/src: Keyframe Pro review player behind features.review.api (bricks step 7).
 # bricks/flux_calendar/src: team calendar and its publish band behind features.calendar.api (bricks step 7).
+# bricks/flux_roles/src: project roles and supervisor entry behind features.roles.api (bricks step 7).
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
           str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
           str(ROOT / "bricks" / "flux_production" / "src"), str(ROOT / "bricks" / "flux_review" / "src"),
-          str(ROOT / "bricks" / "flux_calendar" / "src")]
+          str(ROOT / "bricks" / "flux_calendar" / "src"), str(ROOT / "bricks" / "flux_roles" / "src")]
 
 a = Analysis(
     [str(ROOT / "backend/main.py")],

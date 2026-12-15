@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from core import studio_config
 from features.render import farm_limits, farm_targets, studio_env
 from features.render import team_settings as ts
-from features.roles import project_roles
+from features.roles import api as roles_api
 from routers import render
 from tests.render.studio_fixture import SAMPLE_FARM, write_env
 
@@ -182,7 +182,7 @@ class Routes(Base):
 
         def require(project, action, user=None):
             if self.denied:
-                raise project_roles.RoleError(f"Role Lead requis sur {project}")
+                raise roles_api.RoleError(f"Role Lead requis sur {project}")
 
         app = FastAPI()
         app.include_router(render.router, prefix="/render")

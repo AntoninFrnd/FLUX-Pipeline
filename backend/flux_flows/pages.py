@@ -255,7 +255,7 @@ class DataSpec(_Strict):
 # matches when one list names them (OR): by name or by project role. The others do not see
 # the page (ADR 0085), except who may edit pages, under "Other tools". Departments are gone
 # (ADR 0085): an old file's `departments` is dropped on read.
-# Roles mirror features.roles.project_roles.ROLES (flux_flows imports no feature).
+# Roles mirror flux_roles.ROLES (flux_flows imports no feature brick).
 ACCESS_ROLES = ("junior", "artist", "lead", "supervisor")
 _TOKEN_RE = re.compile(r"^[A-Z0-9_\-]{1,40}$")
 
