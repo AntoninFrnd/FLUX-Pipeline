@@ -55,8 +55,8 @@ class DccApiResolvesTests(unittest.TestCase):
 
     def test_houdini_and_presets(self) -> None:
         from dcc import api
-        from features.shelf_manager.shelf_core import _HDA_BUILDS
-        for target, *_ in _HDA_BUILDS:
+        from features.shelf_manager.api import HDA_BUILDS
+        for target, *_ in HDA_BUILDS:
             module, func = target.split(":")
             self.assertTrue(callable(api.houdini_hda_builder(module, func)), target)
         for module in ("flux_render_hda", "flux_sequence_hda", "flux_shot_switch_hda"):

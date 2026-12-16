@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-shelves"
+version = "0.1.0"
+description = "FLUX shelves of the DCCs of one machine: the Maya shelf of the ticked tools, the Houdini shelf and HDAs built live, the ZBrush interface, the Unreal host project, and the old FLUX files to clean."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-shelves = "flux_shelves.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

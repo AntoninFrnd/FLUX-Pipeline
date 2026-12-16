@@ -194,21 +194,21 @@ class ClientAndRouter(unittest.TestCase):
 
 class ShelfAndHda(_TmpProject):
     def test_shelf_manager_versions_install_and_remove(self):
-        from features.shelf_manager import shelf_core
+        from features.shelf_manager import api as shelf_api
         exes = [UE56.replace("5.6", "5.7"), UE56]
         with mock.patch("features.launcher.api.list_dcc_candidates", return_value=exes):
-            self.assertEqual(shelf_core.get_installed_versions("Unreal"), ["5.6", "5.7"])
-            ok, _msg = shelf_core.install_shelf("Unreal", "5.6")
+            self.assertEqual(shelf_api.get_installed_versions("Unreal"), ["5.6", "5.7"])
+            ok, _msg = shelf_api.install_shelf("Unreal", "5.6")
             self.assertTrue(ok)
-            self.assertTrue(shelf_core.is_shelf_installed("Unreal", "5.6"))
-            self.assertFalse(shelf_core.is_shelf_installed("Unreal", "5.7"))
-            self.assertFalse(shelf_core.install_shelf("Unreal", "4.27")[0])
-            self.assertTrue(shelf_core.remove_shelf("Unreal", "5.6")[0])
-            self.assertFalse(shelf_core.is_shelf_installed("Unreal", "5.6"))
+            self.assertTrue(shelf_api.is_shelf_installed("Unreal", "5.6"))
+            self.assertFalse(shelf_api.is_shelf_installed("Unreal", "5.7"))
+            self.assertFalse(shelf_api.install_shelf("Unreal", "4.27")[0])
+            self.assertTrue(shelf_api.remove_shelf("Unreal", "5.6")[0])
+            self.assertFalse(shelf_api.is_shelf_installed("Unreal", "5.6"))
 
     def test_live_hda_never_rewrites_disk_layers_and_is_built(self):
         from dcc.houdini.hda import flux_unreal_live_hda as hda
-        from features.shelf_manager.shelf_core import _HDA_BUILDS
+        from features.shelf_manager.api import HDA_BUILDS
         code = hda._build_code("C:/otls/flux_unreal_live.hda")
         self.assertIn('parm("savefilesfromdisk").set(0)', code)
         self.assertIn('createNode("usd_rop", "live_rop")', code)
@@ -217,7 +217,7 @@ class ShelfAndHda(_TmpProject):
         compile(hda.BOOTSTRAP, "bootstrap", "exec")
         self.assertIn("/dcc/unreal/live", hda.MODULE_FUNCTIONS)
         self.assertIn(("flux_unreal_live_hda:build_hda", "flux_unreal_live.hda",
-                       "hou.lopNodeTypeCategory()", "flux_unreal_live"), _HDA_BUILDS)
+                       "hou.lopNodeTypeCategory()", "flux_unreal_live"), HDA_BUILDS)
 
     def test_houdini_shelf_has_the_live_button(self):
         import xml.dom.minidom

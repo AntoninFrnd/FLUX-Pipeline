@@ -49,6 +49,7 @@ paths = [
     "bricks/flux_roles",
     "bricks/flux_runtime",
     "bricks/flux_team",
+    "bricks/flux_shelves",
     "templates/brick",
 ]
 
@@ -81,4 +82,4 @@ exclude = ["**/tests", "**/node_modules", "**/__pycache__"]
 # Contracts check provider data at runtime (a provider may be untyped code): such isinstance checks are wanted.
 reportUnnecessaryIsInstance = false
 pythonVersion = "3.11"
-extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "bricks/flux_calendar/src", "bricks/flux_roles/src", "bricks/flux_team/src", "bricks/flux_accounts/src", "bricks/flux_settings/src", "templates/brick/src"]
+extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "bricks/flux_calendar/src", "bricks/flux_roles/src", "bricks/flux_team/src", "bricks/flux_accounts/src", "bricks/flux_settings/src", "bricks/flux_shelves/src", "templates/brick/src"]
