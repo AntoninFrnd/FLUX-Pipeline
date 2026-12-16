@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-importer"
+version = "0.1.0"
+description = "Which published file a DCC loads for a pipeline entity, the project file browser, imports behind their publish."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime", "flux-naming"]
+
+[project.scripts]
+flux-importer = "flux_importer.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,7 +1,9 @@
 # CONTEXT - `backend/features/importer/`
 
-> Reecrit court le 2026-09-16 (V7-05). Ancienne fiche detaillee de mai 2026 retiree (lisible au tag `archive/pre-cleanup`).
+`api.py` is the door. The non-USD importer (entity -> file to load, file browser, import updates) lives in
+`bricks/flux_importer` since bricks step 7; the door plugs in core.publish_store, the tokens and the modif logs.
 
-`file_browser.py` (navigation des publishs), `importer_resolve.py` (resolution de version/fichier a importer).
+Still here, inside the quarantined USD block until the USD rewrite: `anim_apply.py`, `library_import.py`,
+`load_target.py`, `shot_anim.py`, `usd_probe.py` (re-exported unchanged by the door).
 
 `rglob` sur projets OneDrive/serveur : mesurer avant d'optimiser.

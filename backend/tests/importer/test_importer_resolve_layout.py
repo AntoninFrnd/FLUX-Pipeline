@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import features.importer.importer_resolve as ir
+from features.importer import api as ir
 from core.tokens_store import save_tokens
 from flux_naming.tokens import build_default_tokens
 from core.publish_store.resolve import resolve_publish_path
@@ -25,7 +25,7 @@ _SHOT_BASE = "proj_sq010_sh0020_light_lighting_main"
 
 class _ProjectCase(unittest.TestCase):
     def setUp(self):
-        ir._BCACHE.clear()  # backend TTL cache would otherwise hide fresh disk state
+        ir._CACHE.clear()  # backend TTL cache would otherwise hide fresh disk state
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.proj = self.tmp / "proj"   # folder name = project token
@@ -44,7 +44,7 @@ class _ProjectCase(unittest.TestCase):
         dest = resolve_publish_path(self.proj, f"{base}_last{ext}")
         for i in range(1, n + 1):
             publish_into_layout(self._src(f"v{i}{ext}", f"v{i}"), dest, base, settings=settings)
-        ir._BCACHE.clear()
+        ir._CACHE.clear()
         return dest
 
 
@@ -52,13 +52,13 @@ class ImporterResolveLayout(_ProjectCase):
     def test_entity_resolves_to_variant_folder(self):
         dest = resolve_publish_path(self.proj, f"{_BASE}_last.usd")
         self.assertEqual(dest, self.proj.joinpath(*_EXPECT_REL))
-        self.assertEqual(ir._resolve_folder(self.proj, _ENTITY), dest)
+        self.assertEqual(ir._resolver().publish_folder(self.proj, _ENTITY), dest)
         # Uppercase input and an explicit default variant give the same folder.
-        self.assertEqual(ir._resolve_folder(self.proj, {**{k: v.upper() for k, v in _ENTITY.items()},
+        self.assertEqual(ir._resolver().publish_folder(self.proj, {**{k: v.upper() for k, v in _ENTITY.items()},
                                                         "variant": "main"}), dest)
 
     def test_unknown_step_is_refused(self):
-        self.assertIsNone(ir._resolve_folder(self.proj, {**_ENTITY, "step": "nope"}))
+        self.assertIsNone(ir._resolver().publish_folder(self.proj, {**_ENTITY, "step": "nope"}))
         res = ir.resolve_import_path(self.proj, {**_ENTITY, "step": "nope"})
         self.assertFalse(res["ok"])
 
@@ -104,7 +104,7 @@ class ImporterResolveLayout(_ProjectCase):
     def test_usd_preferred_over_dcc_scene(self):
         dest = self._publish(1, ".ma")
         publish_into_layout(self._src("v1.usd", "v1"), dest, _BASE)
-        ir._BCACHE.clear()
+        ir._CACHE.clear()
         self.assertEqual(ir.resolve_import_path(self.proj, _ENTITY, "v001")["ext"], ".usd")
 
     def test_variants_from_disk_default_first(self):
@@ -112,7 +112,7 @@ class ImporterResolveLayout(_ProjectCase):
         alt = {**_ENTITY, "variant": "damaged"}
         dest = resolve_publish_path(self.proj, "proj_char_cecile_rig_rigging_damaged_last.usd")
         publish_into_layout(self._src("d.usd", "d"), dest, "proj_char_cecile_rig_rigging_damaged")
-        ir._BCACHE.clear()
+        ir._CACHE.clear()
         self.assertEqual(ir.get_available_variants(self.proj, _ENTITY), ["main", "damaged"])
         self.assertTrue(ir.resolve_import_path(self.proj, alt)["ok"])
 
@@ -136,7 +136,7 @@ class ImporterResolveSequence(_ProjectCase):
         if link:
             finalize_rendered_version(dest, _BASE, ".exr", ver, is_sequence=True,
                                       pattern=f"{_BASE}_v{ver:03d}.$F4.exr")
-        ir._BCACHE.clear()
+        ir._CACHE.clear()
         return dest
 
     def test_last_follows_sequence_link(self):
