@@ -15,6 +15,7 @@ the publish band of the calendar view. Imports only `flux_runtime` from FLUX (im
 | `infrastructure/calendar_file.py` | `CalendarFile`: one calendar.json as a store |
 | `services/team_calendar.py` | `TeamCalendar`: load / save a project's calendar, the rules with names plugged in |
 | `services/publish_history.py` | `publishes_between`: hot journal plus the archives of the months shown |
+| `flow_nodes.py` | Flows node pack: `flux.find_publishes` (FindPublishes) lists the publishes of a date range, filtered by soft, type, name and artist; `use_calendar` plugs the host's journal and folder tokens, alone it says there is none. The only module that imports Flows |
 | `ui/cli.py` | `flux-calendar --file F list`, `add`, `respond`, `delete` |
 
 The FLUX backend (`backend/features/calendar/api.py`) plugs in its metadata repository, the activity journal and its

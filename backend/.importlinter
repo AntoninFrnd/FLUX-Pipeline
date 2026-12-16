@@ -291,6 +291,12 @@ name = flux_calendar imports nothing from FLUX but flux_runtime
 type = forbidden
 source_modules =
     flux_calendar
+# Its Flows node pack is the one module that speaks to Flows (ADR 0100 point 2, node_packs.py).
+ignore_imports =
+    flux_calendar.flow_nodes -> flux_flows.nodes.contract
+    flux_calendar.flow_nodes -> flux_flows.nodes.flux
+    flux_calendar.flow_nodes -> flux_flows.nodes.registry
+    flux_calendar.flow_nodes -> flux_flows.patterns
 forbidden_modules =
     core
     features
@@ -583,7 +589,6 @@ ignore_imports =
     flux_flows.engine -> features.dispatcher.api
     flux_flows.nodes.common -> features.production.api
     flux_flows.nodes.dcc_softs -> features.launcher.api
-    flux_flows.nodes.flux -> features.calendar.api
     flux_flows.nodes.flux -> features.publisher.api
     flux_flows.nodes.render -> features.dispatcher.api
     flux_flows.pages -> features.accounts.api
