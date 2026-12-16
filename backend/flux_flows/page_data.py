@@ -302,7 +302,7 @@ def write_ops(folder: Path, spec: DataSpec, ops: List[Dict[str, Any]], *, user: 
         rids.append(rid)
     folder.mkdir(parents=True, exist_ok=True)
     text = "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
-    from core.json_manager import append_lock
+    from flux_runtime.json_files import append_lock
 
     with append_lock(path):   # only this user writes this file; the lock covers two requests of this machine
         with open(path, "a", encoding="utf-8", newline="\n") as fh:

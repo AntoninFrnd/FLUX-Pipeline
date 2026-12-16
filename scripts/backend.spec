@@ -123,6 +123,7 @@ app_datas = [
 # bricks/flux_team/src: team chat channels, attachments and mutes behind features.team.api (bricks step 7).
 # bricks/flux_accounts/src: artist accounts, passwords, aliases and local identity behind features.accounts.api (bricks step 7).
 # bricks/flux_settings/src: machine switches and project.json settings behind features.settings.api (bricks step 7).
+# bricks/flux_system/src: disk page, manuals, Flows manual and uninstall cleanup behind features.system.api (bricks step 7).
 # bricks/flux_shelves/src: DCC shelves, HDAs and UI files behind features.shelf_manager.api (bricks step 7).
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
@@ -130,7 +131,7 @@ pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(RO
           str(ROOT / "bricks" / "flux_production" / "src"), str(ROOT / "bricks" / "flux_review" / "src"),
           str(ROOT / "bricks" / "flux_calendar" / "src"), str(ROOT / "bricks" / "flux_roles" / "src"),
           str(ROOT / "bricks" / "flux_team" / "src"), str(ROOT / "bricks" / "flux_accounts" / "src"),
-          str(ROOT / "bricks" / "flux_settings" / "src"),
+          str(ROOT / "bricks" / "flux_settings" / "src"), str(ROOT / "bricks" / "flux_system" / "src"),
           str(ROOT / "bricks" / "flux_shelves" / "src")]
 
 a = Analysis(

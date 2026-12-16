@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from core.host_lock import (  # noqa: F401 - re-exported for the scheduler and the tests
+from flux_runtime.host_lock import (  # noqa: F401 - re-exported for the scheduler and the tests
     BEAT_S, CONFIRM_S, MAX_READ_FAILURES, SETTLE_S, TTL_S, HostLock,
 )
 
