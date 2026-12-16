@@ -305,12 +305,6 @@ def get_project_path(project_name: str) -> Path:
     return get_projects_dir() / project_name
 
 
-def get_project_tokens_path(project_name: str) -> Path:
-    from core.constants import JSON_TOKENS
-    from core.project_setup import setup_path
-    return setup_path(get_project_path(project_name), JSON_TOKENS)
-
-
 def get_project_production_path(project_name: str) -> Path:
     from core.constants import JSON_PRODUCTION
     from core.project_setup import setup_path
