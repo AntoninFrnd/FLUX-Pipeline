@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-system"
+version = "0.1.0"
+description = "App housekeeping: disk usage from a per-project pipeline index, the manual shelf, the uninstall cleanup and the Flows manual."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-system = "flux_system.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

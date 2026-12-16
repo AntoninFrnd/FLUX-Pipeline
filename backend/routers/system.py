@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse
 from core import config
 from core.logger import get_logger
 from core.paths import get_flux_root, get_projects_dir
+from features.system import api as system_api
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -21,19 +22,17 @@ async def disk_usage(project: str = "", limit: int = 200) -> dict:
     """Heaviest files under DOSSIER_PROJETS (or one project), from the pipeline
     index: no tree walk (ADR 0093)."""
     _check_limit(limit)
-    from features.system.disk_usage import scan
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, lambda: scan(project or None, limit))
+    return await loop.run_in_executor(None, lambda: system_api.scan_disk_usage(project or None, limit))
 
 
 @router.post("/disk-usage/refresh")
 async def refresh_disk_usage(project: str = "", limit: int = 200) -> dict:
     """"Recharger": walk the projects in scope and rewrite their pipeline index."""
     _check_limit(limit)
-    from features.system.disk_usage import refresh
     author = config.get_current_user() or "unknown"
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, lambda: refresh(project or None, limit, author=author))
+    return await loop.run_in_executor(None, lambda: system_api.refresh_disk_usage(project or None, limit, author=author))
 
 
 def _check_limit(limit: int) -> None:
@@ -57,9 +56,8 @@ async def flux_root() -> dict:
 async def manual(doc: Literal["flux", "flows"] = "flux") -> HTMLResponse:
     """A manual as HTML, for the Settings > Doc tabs (iframe): ``doc=flux`` the FLUX
     manual, ``doc=flows`` the Flows manual. Bundled copy first, else FLUX_DOC (ADR 0049)."""
-    from features.system.manual import manual_path
     loop = asyncio.get_running_loop()
-    path = await loop.run_in_executor(None, manual_path, doc)
+    path = await loop.run_in_executor(None, system_api.manual_path, doc)
     if path is None:
         raise HTTPException(status_code=404, detail="Manuel introuvable")
     text = await loop.run_in_executor(None, lambda: path.read_text(encoding="utf-8"))
@@ -69,10 +67,9 @@ async def manual(doc: Literal["flux", "flows"] = "flux") -> HTMLResponse:
 @router.get("/manual-info")
 async def manual_info() -> dict:
     """Where the manual lives on disk (to open it in the system browser)."""
-    from features.system.manual import manual_path
     loop = asyncio.get_running_loop()
-    path = await loop.run_in_executor(None, manual_path)
-    flows = await loop.run_in_executor(None, manual_path, "flows")
+    path = await loop.run_in_executor(None, system_api.manual_path)
+    flows = await loop.run_in_executor(None, system_api.manual_path, "flows")
     root = get_flux_root()
     return {
         "path":    str(path) if path else "",
@@ -85,6 +82,5 @@ async def manual_info() -> dict:
 async def uninstall_plan() -> dict:
     """What "Desinstaller FLUX" would remove on this machine, and what it keeps.
     Read only: the removal itself runs in the uninstaller (installer.nsh)."""
-    from features.system.uninstall import plan
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, plan)
+    return await loop.run_in_executor(None, system_api.uninstall_plan)
