@@ -77,7 +77,7 @@ def _history(roots: Mapping[str, Optional[Path]], scope: str, kind: str, page_id
     path = _history_path(roots, scope)
     if path is None:
         return
-    from core.json_manager import append_jsonl
+    from flux_runtime.json_files import append_jsonl
 
     append_jsonl(path, [{"at": _now(), "user": user, "host": socket.gethostname(), "kind": kind,
                          "scope": scope, "page": page_id, **extra}])
@@ -88,7 +88,7 @@ def last_writer(roots: Mapping[str, Optional[Path]], scope: str, page_id: str) -
     path = _history_path(roots, scope)
     if path is None or not path.is_file():
         return {"by": None, "at": None}
-    from core.json_manager import read_jsonl
+    from flux_runtime.json_files import read_jsonl
 
     for line in reversed(read_jsonl(path)):
         if line.get("page") == page_id and str(line.get("kind", "")).startswith("page_"):
@@ -98,7 +98,7 @@ def last_writer(roots: Mapping[str, Optional[Path]], scope: str, page_id: str) -
 
 @contextmanager
 def _lock(root: Path, page_id: str) -> Iterator[None]:
-    from core.json_manager import append_lock
+    from flux_runtime.json_files import append_lock
 
     root.mkdir(parents=True, exist_ok=True)
     with append_lock(page_file(root, page_id)):

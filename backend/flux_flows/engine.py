@@ -87,7 +87,7 @@ class _BreakLoop(Exception):
 
 
 def _pool():
-    from core.executors import FLOWS
+    from flux_runtime.pools import FLOWS
 
     return FLOWS
 
