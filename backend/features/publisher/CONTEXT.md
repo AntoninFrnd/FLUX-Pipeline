@@ -2,7 +2,7 @@
 
 > Reecrit court le 2026-09-16 (V7-05). Ancienne fiche detaillee de mai 2026 retiree (lisible au tag `archive/pre-cleanup`).
 
-`publish_core.py` (copie, logs, hooks USD). Le stockage est dans `core/publish_store/` : `resolve.py` (`resolve_publish_path`), `publish_layout.py` (ADR 0097 : `vNNN/<base>_vNNN.ext` + `last/<base>_last.ext`), `last_pointer.py` (ADR 0017 : `vNNN` immuable ecrit d'abord, last derive en layer USD / copie + `.flux.json` / `.link`), `destination_preview.py` (lecture seule : carte Destination du publisher, `GET /publish/destination`), `version_resolver.py`, `modif_log.py`, `texture_conform.py` (.tx OpenImageIO ; option "Export .tx seulement" (`tx_only`, fichier local + Painter / Mari / Designer) : `dcc/texture_publish.convert_to_tx` convertit dans un dossier temp puis publie le .tx a la place de l'image, jamais publier puis supprimer (versions comptees par extension)), `usd_proxy.py` (purpose=proxy : meshes decimes, grooms BasisCurves 1 courbe sur N, ADR 0026). Orchestration : `flux_actions/config/publish*.yml`.
+Moteur : brique `bricks/flux_publisher` (bricks step 7, 2026-12-16 : `Publisher` copie / note / journal / hooks, `DestinationPreview`, `PublishNotes`, conform .tx OpenImageIO, CLI `flux publisher conform`). `api.py` est la porte : il branche `core/publish_store` (port `PublishStore`), `log_publish` et `after_usd_publish`. Le stockage est dans `core/publish_store/` : `resolve.py` (`resolve_publish_path`), `publish_layout.py` (ADR 0097 : `vNNN/<base>_vNNN.ext` + `last/<base>_last.ext`), `last_pointer.py` (ADR 0017 : `vNNN` immuable ecrit d'abord, last derive en layer USD / copie + `.flux.json` / `.link`), `DestinationPreview` de la brique (lecture seule : carte Destination du publisher, `GET /publish/destination`), `version_resolver.py`, `modif_log.py`, `flux_publisher.infrastructure.texture_tx` (.tx OpenImageIO ; option "Export .tx seulement" (`tx_only`, fichier local + Painter / Mari / Designer) : `dcc/texture_publish.convert_to_tx` convertit dans un dossier temp puis publie le .tx a la place de l'image, jamais publier puis supprimer (versions comptees par extension)), `usd_proxy.py` (purpose=proxy : meshes decimes, grooms BasisCurves 1 courbe sur N, ADR 0026). Orchestration : `flux_actions/config/publish*.yml`.
 
 Zone a risque (tous les DCC + projets existants). Le layout par sous-dossier de format decrit dans l'ancienne fiche est OBSOLETE.
 
@@ -17,7 +17,7 @@ Zone a risque (tous les DCC + projets existants). Le layout par sous-dossier de 
 * Formes : `.usd`/`.usda` pointeur texte, `.usdc` pointeur crate (pxr, sinon copie), autres = copie + `<base>_last.ext.flux.json`, lien = `<base>_last.ext.link` (JSON `{target, version, published_at, user[, pattern]}`).
 * Classement : taille > `storage.last_link_threshold_gb` (hors USD) -> link ; sequence / `.vdb` -> link ; `storage.last_mode` du `project.json` (`{".abc": "link"}`) ; USD -> layer ; reste -> copie.
 * last verrouille : 3 essais, puis warning ; le `vNNN` reste valide, la fonction retourne le fichier version.
-* Ecrivains directs (ROP Houdini + scene `.hip`, Nuke Write/script, Photoshop), U3b : `reserve_version` (premier NNN libre fichier + dossier sequence) -> le DCC ecrit `<base>_vNNN.ext` ou `<base>_vNNN/` -> `finalize_rendered_version` (ou `publish_core.finalize_publish` quand la sortie peut etre de l'USD : memes hooks qu'un publish) derive last (sequence = `.link` avec `pattern`). Echec : `discard_rendered_version`. `archive_flat_last` reste pour compat (plus d'appelant).
+* Ecrivains directs (ROP Houdini + scene `.hip`, Nuke Write/script, Photoshop), U3b : `reserve_version` (premier NNN libre fichier + dossier sequence) -> le DCC ecrit `<base>_vNNN.ext` ou `<base>_vNNN/` -> `finalize_rendered_version` (ou `features.publisher.api.finalize_publish` quand la sortie peut etre de l'USD : memes hooks qu'un publish) derive last (sequence = `.link` avec `pattern`). Echec : `discard_rendered_version`. `archive_flat_last` reste pour compat (plus d'appelant).
 * Lecteurs : `read_last`, `find_last_file` (suit `.link`), `published_files` (cache `.flux.json` et temporaires), `next_publish_version` (preflight), `last_version_label`.
 
 ## Charge reseau (2026-10-22)
@@ -28,10 +28,9 @@ Zone a risque (tous les DCC + projets existants). Le layout par sous-dossier de 
 
 ## Flows apres publish (P5, 2026-10-23)
 
-`publish_core.py` n'est pas modifie. `copy_publish` (et chaque exporteur direct) appelle `log_publish`
+`copy_publish` (et chaque exporteur direct) appelle `log_publish`
 (`features/activity/api.py`, brique `flux_activity`), qui emet `PUBLISH_DONE` sur `core/events.py` (abonne `flux_flows.events.publish_done`, `event_wiring.py`) : les flows actifs `OnPublish` du
 poste partent apres le publish (en parallele des hooks USD `after_usd_publish`, qui suivent `log_publish`). Sans flow
 actif = rien ; `FLUX_FLOWS_HOOKS=0` coupe ; une emission qui leve ne change pas le publish. Pas d'`event.before_publish` :
 "avant publish" = nodes avant le node publish d'un flow `publish_<soft>` (P6 / P8). Depuis P8 (ADR 0070) les routes
-`/dcc/<soft>/publish` appellent ces fonctions par le flow quand le projet est en v2 ; `publish_core.py` /
-`publish_layout.py` n'ont pas change. Tests : `tests/publisher/test_publish_hooks.py`.
+`/dcc/<soft>/publish` appellent ces fonctions par le flow quand le projet est en v2 ; `publish_layout.py` n'a pas change. Tests : `tests/publisher/test_publish_hooks.py`.

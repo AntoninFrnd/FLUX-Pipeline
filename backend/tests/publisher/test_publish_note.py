@@ -1,4 +1,5 @@
-# N7: the note of a published file (who, when, what) read from modif_logs.json.
+# N7: the note of a published file (who, when, what) read from modif_logs.json, through the door.
+# The name rules (which base and version a published name is) are tested in bricks/flux_publisher.
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.publisher import publish_note as pn
+from features.publisher import api as publisher
 
 _LOGS = [  # newest first, as read_logs returns them
     {"name": "proj_char_dingo_geo_modeling_main", "date": "2026-09-19", "time": "10:00", "version": "v003",
@@ -29,16 +30,16 @@ class PublishNote(unittest.TestCase):
         (self.folder / "v002" / "proj_char_dingo_geo_modeling_main_v002.usda").write_text("x")
         (self.folder / "last").mkdir()
         (self.folder / "last" / "proj_char_dingo_geo_modeling_main_last.usda").write_text("x")
-        patcher = mock.patch.object(pn, "read_logs",
+        patcher = mock.patch("core.publish_store.modif_log.read_logs",
                                     side_effect=lambda f: _LOGS if Path(f) == self.folder else [])
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def _note(self, rel: str) -> dict:
-        return pn.publish_notes(self.project, "assets/char/dingo/geo/modeling/main/" + rel)
+        return publisher.publish_notes(self.project, "assets/char/dingo/geo/modeling/main/" + rel)
 
     def _log(self, rel: str) -> dict:
-        return pn.file_log(self.project, "assets/char/dingo/geo/modeling/main/" + rel)
+        return publisher.file_log(self.project, "assets/char/dingo/geo/modeling/main/" + rel)
 
     def test_file_log_returns_matched_and_folder(self) -> None:
         r = self._log("last/proj_char_dingo_geo_modeling_main_last.usda")
@@ -62,14 +63,9 @@ class PublishNote(unittest.TestCase):
             self.assertEqual(note["latest"]["user"], "LOU", rel)
 
     def test_no_log_no_note(self) -> None:
-        note = pn.publish_notes(self.project, "assets/char/dingo/rig/rigging/main/last/proj_char_dingo_rig_rigging_main_last.usda")
+        note = publisher.publish_notes(self.project, "assets/char/dingo/rig/rigging/main/last/proj_char_dingo_rig_rigging_main_last.usda")
         self.assertIsNone(note["latest"])
         self.assertEqual(note["history"], [])
-
-    def test_link_and_meta_files_name_their_base(self) -> None:
-        self.assertEqual(pn._base_and_version(self.folder / "last" / "proj_char_dingo_geo_modeling_main_last.bgeo.sc.link"),
-                         ("proj_char_dingo_geo_modeling_main", None))
-        self.assertEqual(pn._base_and_version(self.folder / "v012" / "proj_char_dingo_geo_modeling_main_v012.abc"), ("proj_char_dingo_geo_modeling_main", "v012"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-publisher"
+version = "0.1.0"
+description = "Publish work files into a versioned layout through a store port, and conform textures to mipped .tx."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime", "flux-naming"]
+
+[project.optional-dependencies]
+tx = ["OpenImageIO"]
+
+[project.scripts]
+flux-publisher = "flux_publisher.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

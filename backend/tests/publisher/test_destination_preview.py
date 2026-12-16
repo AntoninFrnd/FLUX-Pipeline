@@ -1,4 +1,4 @@
-# test_destination_preview.py - the read-only publisher "Destination" card data.
+# test_destination_preview.py - the read-only publisher "Destination" card through the door, on a real layout.
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.publisher import destination_preview as dp
+from features.publisher import api as publisher
 from core.publish_store.publish_layout import publish_into_layout
 
 BASE = "proj_char_hero_geo_modeling_main"
@@ -19,7 +19,7 @@ class DestinationPreviewTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.project = Path(self._tmp.name)
         self.dest = self.project / "assets" / "char" / "hero" / "geo" / "modeling" / "main"
-        patcher = mock.patch.object(dp, "resolve_publish_path", return_value=self.dest)
+        patcher = mock.patch("core.publish_store.resolve.resolve_publish_path", return_value=self.dest)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -29,7 +29,7 @@ class DestinationPreviewTests(unittest.TestCase):
         publish_into_layout(src, self.dest, BASE)
 
     def test_first_publish(self):
-        info = dp.destination_preview(self.project, BASE, ".mb")
+        info = publisher.destination_preview(self.project, BASE, ".mb")
         self.assertEqual(info["version"], "v001")
         self.assertTrue(info["first"])
         self.assertFalse(info["last_exists"])
@@ -39,7 +39,7 @@ class DestinationPreviewTests(unittest.TestCase):
         self._publish(".mb", "1")
         self._publish(".mb", "2")
         self._publish(".abc", "a")
-        info = dp.destination_preview(self.project, BASE, "mb")
+        info = publisher.destination_preview(self.project, BASE, "mb")
         self.assertEqual(info["version"], "v003")
         self.assertFalse(info["first"])
         self.assertTrue(info["last_exists"])
@@ -51,8 +51,8 @@ class DestinationPreviewTests(unittest.TestCase):
         self.assertNotIn(f"last/{BASE}_last.mb", shown)   # rewritten by this publish
 
     def test_unresolved(self):
-        with mock.patch.object(dp, "resolve_publish_path", return_value=None):
-            self.assertIsNone(dp.destination_preview(self.project, BASE, ".mb"))
+        with mock.patch("core.publish_store.resolve.resolve_publish_path", return_value=None):
+            self.assertIsNone(publisher.destination_preview(self.project, BASE, ".mb"))
 
 
 if __name__ == "__main__":

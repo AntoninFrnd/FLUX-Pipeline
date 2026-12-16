@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from features.activity import api as activity_api
-from features.publisher import publish_core
+from features.publisher import api as publisher
 from flux_flows import events
 
 
@@ -39,7 +39,7 @@ class PublishHooks(unittest.TestCase):
 
     def _publish(self, folder: str) -> dict:
         dest = self.tmp / folder
-        out = publish_core.copy_publish(self.src, dest, "chair_model.ma", "test", "ADAM", "PROJ")
+        out = publisher.copy_publish(self.src, dest, "chair_model.ma", "test", "ADAM", "PROJ")
         self.assertIsNotNone(out)
         tree = _tree(dest)
         # modif_logs.json holds a date: compare its keys only.

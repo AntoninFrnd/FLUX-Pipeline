@@ -12,7 +12,7 @@ from unittest import mock
 from pxr import Usd, UsdGeom, Vt
 
 from core import tokens_store as tok
-from features.publisher.publish_core import publish_file
+from features.publisher.api import publish_file
 from core.publish_store.publish_layout import flat_version_path
 from features.usd.publish_hooks import proxy_sibling
 from features.usd_assembler.component_auto import component_last

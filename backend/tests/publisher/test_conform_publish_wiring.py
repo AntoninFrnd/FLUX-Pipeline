@@ -15,7 +15,7 @@ from unittest import mock
 import OpenImageIO as oiio
 
 from routers import publish
-from features.publisher.texture_conform import is_texture_source
+from features.publisher.api import is_texture_source
 
 
 def _make_image(path: Path, res: int = 96, fmt: str = "half") -> None:

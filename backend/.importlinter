@@ -32,9 +32,10 @@ root_packages =
     flux_roles
     flux_team
     flux_accounts
-# flux_naming, flux_runtime, flux_dispatcher, flux_activity, flux_launcher, flux_production, flux_review, flux_calendar, flux_roles, flux_team and flux_accounts live in bricks/<name>/src: run from backend/
+    flux_publisher
+# flux_naming, flux_runtime, flux_dispatcher, flux_activity, flux_launcher, flux_production, flux_review, flux_calendar, flux_roles, flux_team, flux_accounts and flux_publisher live in bricks/<name>/src: run from backend/
 # with them on the path, PowerShell:
-#   $env:PYTHONPATH = "..\bricks\flux_naming\src;..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src;..\bricks\flux_production\src;..\bricks\flux_review\src;..\bricks\flux_calendar\src;..\bricks\flux_roles\src;..\bricks\flux_team\src;..\bricks\flux_accounts\src"
+#   $env:PYTHONPATH = "..\bricks\flux_naming\src;..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src;..\bricks\flux_production\src;..\bricks\flux_review\src;..\bricks\flux_calendar\src;..\bricks\flux_roles\src;..\bricks\flux_team\src;..\bricks\flux_accounts\src;..\bricks\flux_publisher\src"
 #   lint-imports
 
 [importlinter:contract:no-json-manager-in-stores]
@@ -95,6 +96,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_runtime is what several bricks share to run (bricks step 7, ADR 0100 point 2): stdlib only,
 # so bricks, providers and DCC-side scripts use it without pulling FLUX.
@@ -123,6 +125,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_dispatcher left for bricks/ (bricks step 7): it runs alone (its CLI, the local backend), so it
 # imports only flux_runtime. The FLUX backend plugs in the settings files and the Tractor backend.
@@ -154,6 +157,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_activity left for bricks/ (bricks step 7): journal, team chat, mentions, notifications. It runs
 # alone (its CLI on a FLUX root folder), so it imports only flux_runtime. The FLUX backend plugs in the
@@ -188,6 +192,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_launcher left for bricks/ (bricks step 7): DCC detection and detached launch. It runs alone (its
 # CLI), so it imports only flux_runtime. The FLUX backend plugs in the exe paths of the user settings, the
@@ -221,6 +226,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_production left for bricks/ (bricks step 7): planning, reconcile, entity folders and their archive, locks,
 # renames, /ref media, auto edit export. It runs alone (its CLI on a project folder), so it imports only
@@ -255,6 +261,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_review left for bricks/ (bricks step 7): Keyframe Pro detection, its external API and the command-line
 # fallback. It runs alone (its CLI), so it imports only flux_runtime and flux_naming. The FLUX backend plugs in
@@ -282,6 +289,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_calendar left for bricks/ (bricks step 7): commitments, proposals and their answers, and the publishes of a
 # date range. It runs alone (its CLI on one calendar.json), so it imports only flux_runtime. The FLUX backend plugs
@@ -316,6 +324,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_team left for bricks/ (bricks step 7): channels, groups, reactions, pins, attachments and muted channels of a
 # project's team chat. It runs alone (its CLI on one journal folder), so it imports only flux_runtime. The FLUX backend
@@ -344,6 +353,7 @@ forbidden_modules =
     flux_calendar
     flux_roles
     flux_accounts
+    flux_publisher
 
 # flux_roles left for bricks/ (bricks step 7): project ranks, guarded actions, who may give which role, and the
 # supervisor's password-free entry. It runs alone (its CLI on one roles.json), so it imports only flux_runtime. The
@@ -373,6 +383,7 @@ forbidden_modules =
     flux_calendar
     flux_team
     flux_accounts
+    flux_publisher
 
 # flux_accounts left for bricks/ (bricks step 7): artist identifiers, optional passwords, aliases after a rename and the
 # workstation's identity with the supervisor entry. It runs alone (its CLI on one folder of artists), so it imports only
@@ -402,6 +413,36 @@ forbidden_modules =
     flux_calendar
     flux_roles
     flux_team
+    flux_publisher
+
+# flux_publisher left for bricks/ (bricks step 7): publish orchestration, destination preview, publish notes and the .tx
+# conform. It runs alone (its CLI conforms textures), so it imports only flux_runtime and flux_naming. The FLUX backend
+# plugs in core.publish_store (whose LAST pointers are USD layers, kept in FLUX), the activity journal and the USD hooks
+# (features.publisher.api).
+[importlinter:contract:flux-publisher-imports-only-runtime-and-naming]
+name = flux_publisher imports nothing from FLUX but flux_runtime and flux_naming
+type = forbidden
+source_modules =
+    flux_publisher
+forbidden_modules =
+    core
+    features
+    utils
+    routers
+    flux_core
+    flux_actions
+    flux_flows
+    dcc
+    providers
+    flux_dispatcher
+    flux_activity
+    flux_launcher
+    flux_production
+    flux_review
+    flux_calendar
+    flux_roles
+    flux_team
+    flux_accounts
 
 # The USD block (bricks step 3): usd_assembler, usd_export and usd are rewritten together after the
 # split, so only their outside boundary is guarded. The rest of FLUX goes through features.usd.api.
@@ -529,6 +570,7 @@ forbidden_modules =
     flux_roles
     flux_team
     flux_accounts
+    flux_publisher
 allow_indirect_imports = true
 ignore_imports =
     # paths / tokens / publish layout / config -> flux_contracts (locations, runs, rights, engine base context)
