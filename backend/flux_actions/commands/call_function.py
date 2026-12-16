@@ -52,6 +52,7 @@ MOVED_MODULES = {
     "features.review.keyframe": "features.review.api",
     "features.roles.project_roles": "features.roles.api",
     "features.roles.sup_entry": "features.roles.api",
+    "features.settings.advanced": "features.settings.api",
     "features.team.files": "features.team.api",
     "features.team.mutes": "features.team.api",
     "features.team.team_meta": "features.team.api",

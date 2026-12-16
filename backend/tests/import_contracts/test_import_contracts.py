@@ -19,7 +19,7 @@ _BACKEND = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 _BRICK_SOURCES = [
     os.path.join(os.path.dirname(_BACKEND), "bricks", name, "src")
     for name in ("flux_naming", "flux_runtime", "flux_dispatcher", "flux_activity", "flux_launcher", "flux_production",
-                 "flux_review", "flux_calendar", "flux_roles", "flux_team", "flux_accounts",
+                 "flux_review", "flux_calendar", "flux_roles", "flux_team", "flux_accounts", "flux_settings",
                  "flux_importer")
 ]
 _RUNNER = (
