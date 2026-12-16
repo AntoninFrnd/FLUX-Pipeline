@@ -44,7 +44,7 @@ USEFUL_FUNCTIONS = (
     "features.publisher.api:publish_notes", "features.usd.proxy:generate_proxy",
     "features.publisher.api:conform_set", "features.production.api:resolve_entity_rel",
     "features.production.api:archive_folder", "features.activity.api:log_event",
-    "features.importer.file_browser:list_folders", "features.importer.file_browser:list_files_immediate",
+    "features.importer.api:list_folders", "features.importer.api:list_files_immediate",
     "features.usd_assembler.component_auto:refresh_from_publish_folder",
     "features.usd_assembler.shot_stage:refresh_from_publish_folder", "core.dcc_identity:running_pids",
 )

@@ -89,7 +89,7 @@ class LibraryImport(unittest.TestCase):
 
     def test_component_folder_is_not_a_step(self):
         # assets/{type}/{name}/usd holds the generated asset (ADR 0018/0097): never a step.
-        from features.importer.importer_resolve import path_to_tokens
+        from features.importer.api import path_to_tokens
 
         rel = ["assets", "char", "hero", "usd", "component", "v002", "proj_char_hero_component_v002.usda"]
         tok = path_to_tokens(self.tmp, rel)
@@ -102,7 +102,7 @@ class LibraryImport(unittest.TestCase):
         base = "proj_char_hero_rig_rig_main"
         root = self.tmp / "assets" / "char" / "hero" / "rig" / "rig" / "main" / "v004" / f"{base}_v004.usd"
         skel = root.with_name(f"{base}_v004_skel.usd")
-        with mock.patch("features.importer.importer_resolve.resolve_import_path",
+        with mock.patch("features.importer.api.resolve_import_path",
                         return_value={"ok": True, "path": str(root)}) as res:
             self.assertEqual(library_import.importer_source_for_file(self.tmp, root), {
                 "source_mode": "tokens", "flux_type": "char", "flux_name": "hero", "flux_ep": "",

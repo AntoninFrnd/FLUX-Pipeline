@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 from unittest import mock
 
-import features.importer.importer_resolve as ir
+from features.importer import api as ir
 from routers import dcc
 from tests.importer.test_importer_resolve_layout import _BASE, _ENTITY, _ProjectCase
 
@@ -38,7 +38,7 @@ class ImporterRoutes(_RouteCase):
         self.assertEqual(asyncio.run(dcc.houdini_importer_versions(self._q()))["versions"],
                          ["last", "v002", "v001"])
         (dest.parent / "damaged").mkdir()
-        ir._BCACHE.clear()
+        ir._CACHE.clear()
         self.assertEqual(asyncio.run(dcc.houdini_importer_variants(self._q()))["variants"],
                          ["main", "damaged"])
 

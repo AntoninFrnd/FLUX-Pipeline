@@ -125,6 +125,7 @@ app_datas = [
 # bricks/flux_settings/src: machine switches and project.json settings behind features.settings.api (bricks step 7).
 # bricks/flux_system/src: disk page, manuals, Flows manual and uninstall cleanup behind features.system.api (bricks step 7).
 # bricks/flux_publisher/src: publish orchestration, destination preview, notes, .tx conform behind features.publisher.api (bricks step 7).
+# bricks/flux_importer/src: entity -> file to load, file browser, import updates behind features.importer.api (step 7).
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
           str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
@@ -132,7 +133,8 @@ pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(RO
           str(ROOT / "bricks" / "flux_calendar" / "src"), str(ROOT / "bricks" / "flux_roles" / "src"),
           str(ROOT / "bricks" / "flux_team" / "src"), str(ROOT / "bricks" / "flux_accounts" / "src"),
           str(ROOT / "bricks" / "flux_settings" / "src"), str(ROOT / "bricks" / "flux_system" / "src"),
-          str(ROOT / "bricks" / "flux_publisher" / "src")]
+          str(ROOT / "bricks" / "flux_publisher" / "src"),
+          str(ROOT / "bricks" / "flux_importer" / "src")]
 
 a = Analysis(
     [str(ROOT / "backend/main.py")],

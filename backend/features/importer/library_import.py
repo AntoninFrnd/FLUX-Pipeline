@@ -129,7 +129,7 @@ def importer_source_for_file(project_path: str | Path, file: str | Path) -> dict
     * step publish the tokens resolve back to                -> {"source_mode": "tokens", "flux_<key>"...}
     * anything else (a sublayer, a free file)                 -> {"source_mode": "file", "free_path"}
     """
-    from features.importer.importer_resolve import ENTITY_KEYS, path_to_tokens, resolve_import_path
+    from features.importer.api import ENTITY_KEYS, path_to_tokens, resolve_import_path
     from flux_naming.constants import LAST_LABEL
 
     project = Path(str(Path(project_path).resolve()))
