@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from features.houdini_work import backup_cleaner as bc
-from features.system import pipeline_index
+from features.system import api as system_api
 
 DAY = 86400.0
 NOW = 2_000_000_000.0
@@ -117,7 +117,7 @@ class BackupCleanerTest(unittest.TestCase):
         self.assertEqual(res["journal"], "")
 
     def _index(self) -> None:
-        pipeline_index.write(self.project, pipeline_index.build(self.project, "adam"))
+        system_api.write_pipeline_index(self.project, system_api.build_pipeline_index(self.project, "adam"))
 
     def _old_pair(self, task: Path) -> None:
         _touch(task / "backup" / "w003_bak1.hip", 40)
@@ -136,8 +136,8 @@ class BackupCleanerTest(unittest.TestCase):
     def test_missing_or_corrupt_index_walks(self) -> None:
         self._old_pair(self.task)
         self.assertEqual(self._names(self._scan()), {"w003_bak1.hip"})
-        pipeline_index.index_path(self.project).parent.mkdir(parents=True, exist_ok=True)
-        pipeline_index.index_path(self.project).write_text("{broken", encoding="utf-8")
+        system_api.pipeline_index_path(self.project).parent.mkdir(parents=True, exist_ok=True)
+        system_api.pipeline_index_path(self.project).write_text("{broken", encoding="utf-8")
         self.assertEqual(self._names(self._scan()), {"w003_bak1.hip"})
 
     def test_stale_index_never_decides_a_deletion(self) -> None:
@@ -154,9 +154,9 @@ class BackupCleanerTest(unittest.TestCase):
     def test_index_cannot_point_outside_the_project(self) -> None:
         self._old_pair(self.project.parent / "OTHER" / "work" / "houdini" / "fx")
         self.project.mkdir()
-        index = pipeline_index.build(self.project, "adam")
+        index = system_api.build_pipeline_index(self.project, "adam")
         index["dirs"] = ["../OTHER/work/houdini/FX"]
-        pipeline_index.write(self.project, index)
+        system_api.write_pipeline_index(self.project, index)
         self.assertEqual(self._scan()["items"], [])
 
     def test_keep_days_setting(self) -> None:
