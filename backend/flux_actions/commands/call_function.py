@@ -61,6 +61,10 @@ MOVED_MODULES = {
     "features.production.rename": "features.production.api",
     "features.production.scan_cache": "features.production.api",
     "features.production.sync": "features.production.api",
+    "features.publisher.destination_preview": "features.publisher.api",
+    "features.publisher.publish_core": "features.publisher.api",
+    "features.publisher.publish_note": "features.publisher.api",
+    "features.publisher.texture_conform": "features.publisher.api",
 }
 
 log = logging.getLogger(__name__)
