@@ -105,7 +105,7 @@ class MayaRigs(unittest.TestCase):
                 self.assertNotIn(banned, text, f"{name}: {banned}")
 
     def test_both_rigs_are_checkable_tools_of_the_flux_shelf(self) -> None:
-        from features.shelf_manager.shelf_core import build_flux_shelf_mel, list_tools
+        from features.shelf_manager.api import build_flux_shelf_mel, list_tools
 
         labels = {t["id"]: t["label"] for t in list_tools()}
         self.assertEqual((labels["cam_rig"], labels["light_rig"]), ("CAM", "LIGHT"))
@@ -119,17 +119,17 @@ class MayaRigs(unittest.TestCase):
         self.assertNotIn("maya_rigs.create_light_rig()", bare)
 
     def test_a_selection_saved_before_the_rigs_existed_gets_them_checked(self) -> None:
-        from features.shelf_manager import shelf_core
+        from features.shelf_manager import api as shelf_api
 
         store: dict = {"maya_shelf_tools": ["flux_anim"]}
         fake = mock.Mock(get=store.get, set=store.__setitem__)
-        with mock.patch.object(shelf_core, "config", fake):
-            self.assertEqual(shelf_core.get_shelf_tool_selection(),
+        with mock.patch.object(shelf_api, "config", fake):
+            self.assertEqual(shelf_api.get_shelf_tool_selection(),
                              ["flux_anim", "cam_rig", "light_rig"])
-            shelf_core.set_shelf_tool_selection(["adam_rig"])
-            self.assertEqual(shelf_core.get_shelf_tool_selection(), ["adam_rig"])
+            shelf_api.set_shelf_tool_selection(["adam_rig"])
+            self.assertEqual(shelf_api.get_shelf_tool_selection(), ["adam_rig"])
             store["maya_shelf_tools"] = []
-            self.assertEqual(shelf_core.get_shelf_tool_selection(), [])
+            self.assertEqual(shelf_api.get_shelf_tool_selection(), [])
 
 
 if __name__ == "__main__":

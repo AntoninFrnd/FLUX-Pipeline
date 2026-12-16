@@ -8,7 +8,7 @@ import unittest
 
 class PipelineShelf(unittest.TestCase):
     def test_the_update_button_is_always_on_the_flux_shelf(self) -> None:
-        from features.shelf_manager.shelf_core import build_flux_shelf_mel
+        from features.shelf_manager.api import build_flux_shelf_mel
 
         for ids in ([], ["flux_anim"], ["flux_anim", "adam_rig"]):
             mel = build_flux_shelf_mel(ids)

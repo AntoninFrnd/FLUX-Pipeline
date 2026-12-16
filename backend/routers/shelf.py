@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-
 from core.logger import get_logger
-from features.shelf_manager.shelf_core import (
+from fastapi import APIRouter, HTTPException
+from features.shelf_manager.api import (
     get_installed_versions,
     get_shelf_tool_selection,
     install_flux_shelf,
@@ -18,6 +16,13 @@ from features.shelf_manager.shelf_core import (
     list_tools,
     remove_shelf,
 )
+from features.shelf_manager.api import (
+    remove_stale_files as delete_stale_files,
+)
+from features.shelf_manager.api import (
+    stale_files as list_stale_files,
+)
+from pydantic import BaseModel
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -126,7 +131,7 @@ async def apply_tools(req: ToolsApplyRequest) -> dict:
     return {"success": True, "message": msg}
 
 
-# ── Old FLUX files after a reinstall (features/shelf_manager/stale_cleanup.py) ──
+# ── Old FLUX files after a reinstall (flux_shelves brick, StaleFiles) ──
 
 class StaleRemoveRequest(BaseModel):
     dcc: str
@@ -138,16 +143,12 @@ class StaleRemoveRequest(BaseModel):
 async def stale_files(dcc: str, version: str) -> dict:
     """FLUX files of *dcc* *version* that are no longer the real install, with why.
     Only FLUX's own files are ever listed (never an artist's HDA or shelf)."""
-    from features.shelf_manager import stale_cleanup
-
     loop = asyncio.get_running_loop()
-    return {"items": await loop.run_in_executor(None, lambda: stale_cleanup.scan(dcc, version))}
+    return {"items": await loop.run_in_executor(None, lambda: list_stale_files(dcc, version))}
 
 
 @router.post("/stale/remove")
 async def remove_stale_files(req: StaleRemoveRequest) -> dict:
     """Delete the ticked files; a path a fresh scan does not list is skipped."""
-    from features.shelf_manager import stale_cleanup
-
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, lambda: stale_cleanup.remove(req.dcc, req.version, req.paths))
+    return await loop.run_in_executor(None, lambda: delete_stale_files(req.dcc, req.version, req.paths))

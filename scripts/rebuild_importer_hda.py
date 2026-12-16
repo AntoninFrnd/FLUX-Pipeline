@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
 
 from dcc.houdini.client import houdini_client            # noqa: E402
-from features.shelf_manager import shelf_core            # noqa: E402
+from features.shelf_manager import api as shelf_api      # noqa: E402
 
 
 def _detect_version() -> str | None:
@@ -51,7 +51,7 @@ def main() -> None:
         sys.exit(1)
 
     print(f"→ Rebuilding FLUX HDAs live for Houdini {version} …")
-    ok, msg = shelf_core.install_hdas(version)
+    ok, msg = shelf_api.install_hdas(version)
     print(("  ✓ " if ok else "  ✗ ") + msg)
     if not ok:
         sys.exit(1)

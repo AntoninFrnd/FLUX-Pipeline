@@ -74,6 +74,9 @@ MOVED_MODULES = {
     "features.publisher.publish_core": "features.publisher.api",
     "features.publisher.publish_note": "features.publisher.api",
     "features.publisher.texture_conform": "features.publisher.api",
+    "features.shelf_manager.shelf_core": "features.shelf_manager.api",
+    "features.shelf_manager.stale_cleanup": "features.shelf_manager.api",
+    "features.shelf_manager.zbrush_ui": "features.shelf_manager.api",
 }
 
 log = logging.getLogger(__name__)
