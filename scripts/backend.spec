@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 # Validated frozen in isolation: a probe exe composes kind+payload+variant+refs OK.
 pxr_datas, pxr_binaries, pxr_hidden = collect_all("pxr")
 
-# OpenImageIO is imported lazily by features.publisher.texture_conform (make_texture
+# OpenImageIO is imported lazily by flux_publisher.infrastructure.texture_tx (make_texture
 # -> mipped/tiled .tx at publish time), so PyInstaller's static analysis never sees
 # it. collect_all pulls the C-extension (.pyd), the native DLLs (OpenImageIO*.dll,
 # its OCIO/PNG/JPEG/TIFF/OpenEXR deps) and the OCIO config data OIIO ships with.
@@ -124,13 +124,15 @@ app_datas = [
 # bricks/flux_accounts/src: artist accounts, passwords, aliases and local identity behind features.accounts.api (bricks step 7).
 # bricks/flux_settings/src: machine switches and project.json settings behind features.settings.api (bricks step 7).
 # bricks/flux_system/src: disk page, manuals, Flows manual and uninstall cleanup behind features.system.api (bricks step 7).
+# bricks/flux_publisher/src: publish orchestration, destination preview, notes, .tx conform behind features.publisher.api (bricks step 7).
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
           str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
           str(ROOT / "bricks" / "flux_production" / "src"), str(ROOT / "bricks" / "flux_review" / "src"),
           str(ROOT / "bricks" / "flux_calendar" / "src"), str(ROOT / "bricks" / "flux_roles" / "src"),
           str(ROOT / "bricks" / "flux_team" / "src"), str(ROOT / "bricks" / "flux_accounts" / "src"),
-          str(ROOT / "bricks" / "flux_settings" / "src"), str(ROOT / "bricks" / "flux_system" / "src")]
+          str(ROOT / "bricks" / "flux_settings" / "src"), str(ROOT / "bricks" / "flux_system" / "src"),
+          str(ROOT / "bricks" / "flux_publisher" / "src")]
 
 a = Analysis(
     [str(ROOT / "backend/main.py")],

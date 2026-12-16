@@ -2,7 +2,7 @@
 #
 # Single responsibility: run the publish-time texture conform and report the
 # resulting .tx paths. It is a thin wrapper over the feature core
-# (features.publisher.texture_conform); no pixel logic lives here.
+# (flux_publisher, through features.publisher.api); no pixel logic lives here.
 #
 # The "source" may be one file, a folder, or a UDIM pattern ("<UDIM>"): the core
 # expands it to the actual tiles and converts each, skipping unchanged ones.

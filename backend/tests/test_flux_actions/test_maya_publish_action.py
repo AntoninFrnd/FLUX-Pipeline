@@ -93,7 +93,7 @@ class MayaPublishActionEndToEndTests(unittest.TestCase):
             "flux_actions.commands.maya_export.run_maya_export",
             side_effect=fake_export,
         ), mock.patch(
-            "features.publisher.publish_core.log_publish", return_value=True
+            "features.publisher.api.log_publish", return_value=True
         ):
             dest = run_maya_publish_action(
                 base_name="testproj_char_hero_rig_rigging_main",

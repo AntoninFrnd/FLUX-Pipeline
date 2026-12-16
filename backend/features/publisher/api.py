@@ -1,31 +1,164 @@
 """Public door of publisher: the only module other code imports from features.publisher.
 
-The publisher copies a work file into the flat publish layout (LAST + vNNN), writes its note in
-modif_logs.json, and conforms textures to mipped .tx files. The DCC plugins, the actions and the
-Flows nodes all publish through these functions; they move behind a rewritten brick at step 7.
+The engine is the flux_publisher brick (bricks/flux_publisher). This door plugs in what only FLUX knows: the
+publish layout of core.publish_store (token resolve, vNNN + LAST with its USD pointer layers, modif_logs.json
+through the repository), the activity journal (log_publish, which also fires the Flows OnPublish event) and the
+USD hooks after a publish (features.usd.api). Services are built at each call, so tests that patch core.* or this
+door are followed. The DCC plugins, the actions, the routes and the Flows nodes publish through these functions.
 """
 
 from __future__ import annotations
 
-from features.publisher.publish_core import copy_publish, finalize_publish, publish_file
-from features.publisher.publish_note import file_log, publish_notes
-from features.publisher.texture_conform import (
+from pathlib import Path
+
+from core.publish_store import modif_log, publish_layout, resolve
+from flux_publisher import (
     DEFAULT_COLOR_IN,
     DEFAULT_COLOR_OUT,
+    ConformSummary,
+    DestinationPreview,
+    Publisher,
+    PublishNote,
+    PublishNotes,
     conform_set,
     expand_inputs,
     is_texture_source,
 )
+from flux_publisher import publish_filename as resolve_publish_filename
+
+from features.activity.api import log_publish
+from features.usd import api as usd_api
 
 __all__ = [
     "DEFAULT_COLOR_IN",
     "DEFAULT_COLOR_OUT",
+    "ConformSummary",
     "conform_set",
     "copy_publish",
+    "destination_preview",
     "expand_inputs",
     "file_log",
     "finalize_publish",
     "is_texture_source",
+    "log_publish",
     "publish_file",
     "publish_notes",
+    "resolve_publish_filename",
 ]
+
+
+def publish_file(
+    source_path: Path,
+    project_path: Path,
+    description: str,
+    user: str,
+    project_name: str = "",
+    target_name: str | None = None,
+    soft: str = "",
+) -> Path | None:
+    """Publish *source_path* into its folder of *project_path*; the LAST path, None on failure."""
+    return _publisher().publish_file(source_path, project_path, description, user, project_name, target_name, soft)
+
+
+def copy_publish(
+    source_path: Path,
+    dest_folder: Path,
+    filename: str,
+    description: str,
+    user: str,
+    project_name: str,
+    soft: str = "",
+) -> Path | None:
+    """Write *source_path* as the next version in an already resolved *dest_folder*; the LAST path, None on failure."""
+    return _publisher().copy_publish(source_path, dest_folder, filename, description, user, project_name, soft)
+
+
+def finalize_publish(
+    dest_folder: Path,
+    base: str,
+    ext: str,
+    ver: int,
+    *,
+    is_sequence: bool = False,
+    pattern: str | None = None,
+    user: str = "",
+) -> Path | None:
+    """Derive LAST once a writer rendered version *ver* in place, with the same USD hooks as a publish."""
+    return _publisher().finalize_publish(
+        dest_folder, base, ext, ver, is_sequence=is_sequence, pattern=pattern, user=user
+    )
+
+
+def destination_preview(project_path: Path, base: str, ext: str, sequence: bool = False) -> dict[str, object] | None:
+    """The publisher's Destination card of *base* + *ext*, None when its folder does not resolve."""
+    return DestinationPreview(_FluxPublishStore()).destination_preview(project_path, base, ext, sequence)
+
+
+def publish_notes(project_path: str | Path, rel_path: str) -> dict[str, object]:
+    """The note of the published file *rel_path* and the history of its base."""
+    return PublishNotes(_FluxPublishStore()).publish_notes(project_path, rel_path)
+
+
+def file_log(project_path: str | Path, rel_path: str) -> dict[str, object]:
+    """The notes of *rel_path* and its folder's whole modif_logs.json."""
+    return PublishNotes(_FluxPublishStore()).file_log(project_path, rel_path)
+
+
+def _publisher() -> Publisher:
+    # log_publish is read from this module at each call, so a test patching the door is followed.
+    return Publisher(_FluxPublishStore(), _journal, _after_usd_publish)
+
+
+def _journal(user: str, filename: str, project: str, dest_folder: Path, soft: str) -> object:
+    return log_publish(user, filename, project, dest_folder=dest_folder, soft=soft)
+
+
+def _after_usd_publish(dest_folder: Path, base: str, ext: str, version_file: Path, user: str) -> object:
+    """ADR 0019: proxy layer, then asset component and shot stage refresh, on the immutable version."""
+    # usd_api resolves its names on access: pxr loads on the first publish, never when the backend starts.
+    return usd_api.after_usd_publish(dest_folder, base, ext, version_file, user=user)
+
+
+class _FluxPublishStore:
+    """The PublishStore port over core.publish_store, read through its modules so patches on them are followed."""
+
+    def resolve_folder(self, project_path: Path, filename: str) -> Path | None:
+        return resolve.resolve_publish_path(project_path, filename)
+
+    def write_version(self, source: Path, folder: Path, base: str, user: str) -> tuple[Path, int]:
+        # publish_layout is legacy code whose untyped `settings: dict` parameter pyright strict flags.
+        return publish_layout.publish_into_layout(source, folder, base, user=user)  # pyright: ignore[reportUnknownMemberType]
+
+    def finalize_rendered(
+        self, folder: Path, base: str, extension: str, version: int, is_sequence: bool, pattern: str | None, user: str
+    ) -> Path | None:
+        return publish_layout.finalize_rendered_version(
+            folder, base, extension, version, is_sequence=is_sequence, pattern=pattern, user=user
+        )
+
+    def version_file(self, folder: Path, base: str, version: int, extension: str) -> Path:
+        return publish_layout.flat_version_path(folder, base, version, extension)
+
+    def version_folders(self, folder: Path) -> list[tuple[int, Path]]:
+        return publish_layout.version_dirs(folder)
+
+    def highest_file_version(self, folder: Path, base: str, extension: str) -> int:
+        return publish_layout.highest_flat_version(folder, base, extension)
+
+    def highest_sequence_version(self, folder: Path, base: str, extension: str) -> int:
+        return publish_layout.highest_sequence_version(folder, base, extension)
+
+    def is_listed(self, name: str) -> bool:
+        return publish_layout.is_listed(name)
+
+    def last_extensions(self, folder: Path, base: str) -> list[str]:
+        return publish_layout.last_extensions(folder, base)
+
+    def last_version_label(self, folder: Path, base: str, extension: str) -> str | None:
+        return publish_layout.last_version_label(folder, base, extension)
+
+    def append_note(self, folder: Path, base: str, version_label: str, description: str, user: str) -> object:
+        return modif_log.append_log(folder, base, version_label, description, user)
+
+    def read_notes(self, folder: Path) -> list[PublishNote]:
+        return modif_log.read_logs(folder)

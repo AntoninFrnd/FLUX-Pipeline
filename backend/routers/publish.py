@@ -12,7 +12,12 @@ from core import config
 from core.executors import HEAVY
 from core.logger import get_logger
 from core.paths import get_project_path
-from features.publisher.publish_core import publish_file
+from features.publisher.api import (
+    destination_preview,
+    is_texture_source,
+    publish_file,
+    resolve_publish_filename,
+)
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -40,8 +45,6 @@ class PublishResult(BaseModel):
 @router.get("/destination")
 def publish_destination(project: str, base: str, ext: str, sequence: bool = False) -> dict:
     """Read-only preview of the folder a publish of *base* + *ext* lands in."""
-    from features.publisher.destination_preview import destination_preview
-
     project_path = get_project_path(project)
     if not project_path.exists():
         raise HTTPException(status_code=400, detail=f"Projet introuvable : {project}")
@@ -126,7 +129,6 @@ def _source_as_tx(source: Path, target_name: str | None) -> tuple[Path, str | No
     the image extension gets ".tx" instead, so the publish is named after the .tx.
     """
     from dcc.texture_publish import convert_to_tx
-    from features.publisher.texture_conform import is_texture_source
 
     if not is_texture_source(source):
         return source, target_name, False
@@ -143,7 +145,6 @@ def _failure_reason(source: Path, project_path: Path, target_name: str | None) -
     """Readable reason of a failed publish for the UI toast: an unresolved destination
     (unknown task token...) is named; anything else points to the logs."""
     from core.publish_store.resolve import explain_unresolved_publish, resolve_publish_path
-    from features.publisher.publish_core import resolve_publish_filename
     try:
         filename = resolve_publish_filename(source, target_name)
         if resolve_publish_path(project_path, filename) is None:
@@ -160,7 +161,6 @@ async def _maybe_conform_texture(dest: Path, loop) -> list[str] | None:
     texture / conform failed (the publish already succeeded either way).
     """
     from flux_actions.switch import conform_tx_colorconvert, conform_tx_enabled
-    from features.publisher.texture_conform import is_texture_source
 
     if not conform_tx_enabled() or not is_texture_source(dest):
         return None
