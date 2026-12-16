@@ -62,6 +62,9 @@ MOVED_MODULES = {
     "features.production.rename": "features.production.api",
     "features.production.scan_cache": "features.production.api",
     "features.production.sync": "features.production.api",
+    "features.shelf_manager.shelf_core": "features.shelf_manager.api",
+    "features.shelf_manager.stale_cleanup": "features.shelf_manager.api",
+    "features.shelf_manager.zbrush_ui": "features.shelf_manager.api",
 }
 
 log = logging.getLogger(__name__)
