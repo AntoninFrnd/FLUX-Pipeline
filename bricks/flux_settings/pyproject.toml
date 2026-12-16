@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-settings"
+version = "0.1.0"
+description = "Advanced settings: the switches of one machine (saved in its prefs, applied to its environment) and the editable part of a project's project.json."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.scripts]
+flux-settings = "flux_settings.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

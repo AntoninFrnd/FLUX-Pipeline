@@ -88,16 +88,16 @@ class Interval(unittest.TestCase):
                 self.assertEqual(au.interval_minutes(), want, raw)
 
     def test_advanced_switch(self) -> None:
-        from features.settings import advanced
+        from features.settings import api as settings_api
 
-        self.assertIn("houdini_autosave_minutes", advanced.SWITCHES)
-        self.assertEqual(advanced._check("houdini_autosave_minutes", 0), 0)
-        self.assertEqual(advanced._check("houdini_autosave_minutes", 15), 15)
+        self.assertIn("houdini_autosave_minutes", settings_api.SWITCHES)
+        self.assertEqual(settings_api.check_value("houdini_autosave_minutes", 0), 0)
+        self.assertEqual(settings_api.check_value("houdini_autosave_minutes", 15), 15)
         for bad in (-1, 121, 2.5, True, "5"):
             with self.assertRaises(ValueError):
-                advanced._check("houdini_autosave_minutes", bad)
+                settings_api.check_value("houdini_autosave_minutes", bad)
         with mock.patch.dict(os.environ, {au.ENV_MINUTES: "7"}):
-            self.assertEqual(advanced._current("houdini_autosave_minutes"), 7)
+            self.assertEqual(settings_api.current_value("houdini_autosave_minutes"), 7)
 
 
 class Recovery(unittest.TestCase):
