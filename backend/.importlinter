@@ -607,15 +607,6 @@ ignore_imports =
     flux_flows.nodes.flux -> core.tokens_store
     flux_flows.nodes.logic -> core.paths
     flux_flows.nodes.operator -> core.paths
-    # logger, json files, executors, host lock -> flux_runtime
-    flux_flows.board_mentions -> core.logger
-    flux_flows.engine -> core.executors
-    flux_flows.hosts -> core.host_lock
-    flux_flows.page_data -> core.json_manager
-    flux_flows.page_store -> core.json_manager
-    flux_flows.scheduler -> core.executors
-    flux_flows.store -> core.json_manager
-    flux_flows.switch -> core.logger
     # DCC sessions and instances -> to decide (dcc.api or a session port)
     flux_flows.bridges.primitives -> core.dcc_instances
     flux_flows.bridges.session -> core.dcc_context

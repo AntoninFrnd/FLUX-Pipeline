@@ -521,7 +521,7 @@ class Scheduler:
 
     async def new_file_tick(self, w: Watcher) -> List[Dict[str, Any]]:
         """One scan. Returns the records of the runs started."""
-        from core.executors import HEAVY
+        from flux_runtime.pools import HEAVY
 
         inputs = await self._probe(w.af, w.node)
         folder = Path(str(inputs.get("folder") or ""))

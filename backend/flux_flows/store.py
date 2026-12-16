@@ -152,7 +152,7 @@ def _write_state(root: Path, name: str, state: Dict[str, Any]) -> None:
 
 @contextmanager
 def _flow_lock(root: Path, name: str) -> Iterator[None]:
-    from core.json_manager import append_lock
+    from flux_runtime.json_files import append_lock
 
     with append_lock(flow_folder(root, name) / "state.json"):
         yield
@@ -166,7 +166,7 @@ def _history(roots: Mapping[str, Optional[Path]], scope: str, entry: Dict[str, A
     path = history_path(roots, scope)
     if path is None:
         return
-    from core.json_manager import append_jsonl
+    from flux_runtime.json_files import append_jsonl
 
     line = {"at": _now(), "user": entry.pop("user", None), "host": socket.gethostname(),
             "kind": entry.pop("kind"), "scope": scope, **entry}
