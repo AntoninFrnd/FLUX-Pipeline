@@ -1108,31 +1108,6 @@ async def houdini_export_usd_look(req: HoudiniLookExportRequest) -> dict:
     return result
 
 
-class HoudiniCharacterImportRequest(BaseModel):
-    file_path:    str            # absolute path to a skinned .usd*/.fbx
-    network_path: str = "/obj"   # where to create the import (wraps in a geo if OBJ ctx)
-
-
-@router.post("/houdini/import-character")
-async def houdini_import_character(req: HoudiniCharacterImportRequest) -> dict:
-    """Import a skinned asset as a KineFX character → mesh carries boneCapture.
-
-    Uses kinefx::usdcharacterimport (.usd*) / kinefx::fbxcharacterimport (.fbx).
-    """
-    from dcc.houdini.client import houdini_client
-    from dcc.houdini.houdini_import import create_character_import_node
-
-    if not houdini_client.is_connected():
-        raise HTTPException(status_code=503, detail="Houdini non connecté (lance le serveur FLUX dans Houdini)")
-    loop = asyncio.get_running_loop()
-    resp = await loop.run_in_executor(
-        None, lambda: create_character_import_node(req.network_path, req.file_path)
-    )
-    if not resp.get("ok"):
-        raise HTTPException(status_code=503, detail=resp.get("error", "Import KineFX character échoué"))
-    return resp.get("result", {})
-
-
 # ── Maya endpoints ───────────────────────────────────────────────────────────
 
 
