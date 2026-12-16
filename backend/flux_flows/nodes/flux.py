@@ -15,7 +15,8 @@
 #
 # The project / production readers and flux.archive left with the production brick
 # (flux_production.flow_nodes, its node pack, bricks step 7); Notify, Ping, LogActivity
-# and TeamReply with the activity brick (flux_activity.flow_nodes).
+# and TeamReply with the activity brick (flux_activity.flow_nodes); FindPublishes with the calendar
+# brick (flux_calendar.flow_nodes).
 #
 # A publish record (type ``publish``) is a dict: path, dir, file, name, version,
 # user, date, time, soft, type, ext. The activity log keeps neither soft, type nor
@@ -26,7 +27,6 @@ from __future__ import annotations
 import asyncio
 import inspect
 import re
-from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
@@ -174,7 +174,6 @@ _EXITS = [port("then", "exec", "Suite si reussi", "Next step on success"),
 _OPT_EXEC = port("exec", "exec", "Optionnel : relie, la lecture se fait a cet endroit du flow",
                  "Optional: linked, the read runs at this point of the flow")
 _OPT_THEN = port("then", "exec", "Suite (si exec est relie)", "Next step (when exec is linked)")
-_PROJECT = port("project", "str", "Projet (vide : celui du flow)", "Project (empty: the flow's one)", "DEMO")
 
 # Soft of a published file, from its extension (soft ids of 02 §1).
 SOFT_BY_EXT: Dict[str, str] = {
@@ -233,20 +232,6 @@ def _project(ctx, value: Any) -> Tuple[str, Path]:
     return name, path
 
 
-def _mask(pattern: Any, names: List[str], what: str) -> List[bool]:
-    """Houdini style pattern over *names*. An empty / absent filter keeps everything
-    (an empty pattern keeps nothing in patterns.py: here it means "no filter")."""
-    text = _text(pattern)
-    if not text:
-        return [True] * len(names)
-    from flux_flows.patterns import PatternError, mask
-
-    try:
-        return mask(text, names)
-    except PatternError as exc:
-        raise NodeError(f"Motif `{what}` invalide : {exc.message}", code="E_PARAM_INVALID") from None
-
-
 def _ext_of(name: str) -> str:
     low = name.lower()
     return ".bgeo.sc" if low.endswith(".bgeo.sc") else Path(low).suffix
@@ -302,90 +287,7 @@ def _type_tags(record: Dict[str, Any]) -> List[str]:
     return [kind, "capture"] if kind in ("image", "video") else [kind]
 
 
-# -- flux.find_publishes / publish_fields -------------------------------------------
-
-def _day(value: Any, what: str, default: date) -> date:
-    text = _text(value).lower()
-    if not text:
-        return default
-    if text == "today":
-        return date.today()
-    if text == "yesterday":
-        return date.today() - timedelta(days=1)
-    try:
-        return date.fromisoformat(text[:10])
-    except ValueError:
-        raise NodeError(f"{what} : date attendue (today, yesterday ou AAAA-MM-JJ), recu `{value}`",
-                        code="E_PARAM_INVALID") from None
-
-
-def _dest_folder(raw: Any) -> Optional[Path]:
-    text = _text(raw)
-    if not text:
-        return None
-    from core.paths import from_flux_token
-
-    try:
-        return Path(from_flux_token(text))
-    except Exception:  # noqa: BLE001 - no FLUX_ROOT: keep the stored value
-        return Path(text)
-
-
-def _keep_publishes(records: List[Dict[str, Any]], params) -> List[Dict[str, Any]]:
-    keep = [True] * len(records)
-    # soft: an image or a video has no known soft in V1 (the log does not keep it):
-    # the soft filter keeps it, else "playblasts Maya et Houdini" finds nothing.
-    softs = _mask(params.get("soft"), [r["soft"] for r in records], "soft")
-    keep = [k and (s or (not r["soft"] and "capture" in _type_tags(r))) for k, r, s in zip(keep, records, softs)]
-    if _text(params.get("type")):
-        keep = [k and any(_mask(params.get("type"), _type_tags(r), "type")) for k, r in zip(keep, records)]
-    names = _mask(params.get("name"), [r["file"] for r in records], "name")
-    users = _mask(params.get("user"), [r["user"] for r in records], "user")
-    return [r for r, k, n, u in zip(records, keep, names, users) if k and n and u]
-
-
-@flow_node("flux.find_publishes", "FindPublishes", icon="PackageSearch",
-           inputs=[_OPT_EXEC, _PROJECT],
-           outputs=[_OPT_THEN,
-                    port("items", "list[publish]", "Publishs trouves, du plus ancien au plus recent",
-                         "Publishes found, oldest first"),
-                    port("count", "int", "Nombre de publishs", "Number of publishes", 3),
-                    port("first", "publish", "Premier publish (vide si aucun)", "First publish (empty when none)")],
-           params=[port("date", "str", "Jour : today, yesterday ou AAAA-MM-JJ", "Day: today, yesterday or YYYY-MM-DD",
-                        "today", default="today"),
-                   port("date_to", "str", "Dernier jour de la plage (vide : le meme jour)",
-                        "Last day of the range (empty: the same day)", "2026-10-23"),
-                   port("soft", "pattern", "Logiciels (maya, houdini...) ; une image ou video est gardee",
-                        "Softs (maya, houdini...); an image or video is kept", "maya houdini"),
-                   port("type", "pattern", "Types : scene, usd, cache, texture, image, video, capture",
-                        "Types: scene, usd, cache, texture, image, video, capture", "capture"),
-                   port("name", "pattern", "Motif sur le nom du fichier", "Pattern on the file name", "*_anim_* ^*_tmp*"),
-                   port("user", "pattern", "Motif sur l'artiste", "Pattern on the artist", "ADAM*")],
-           shelf=41, aliases=["publishs", "playblast", "daily", "recherche publish"],
-           doc_fr="Liste les publishs du projet sur une date ou une plage, filtres par logiciel, type, nom ou "
-                  "artiste. Soft, type et version sont deduits du nom et de l'extension. Lecture.",
-           doc_en="Lists the project publishes on a day or a range, filtered by soft, type, name or artist. "
-                  "Soft, type and version come from the name and the extension. Read only.")
-def find_publishes(ctx, inputs, params):
-    from features.calendar.api import publishes_between
-
-    name, _path = _project(ctx, inputs.get("project"))
-    start = _day(params.get("date"), "date", date.today())
-    end = _day(params.get("date_to"), "date_to", start)
-    try:
-        events = publishes_between(name, start.isoformat(), end.isoformat())
-    except ValueError as exc:
-        raise NodeError(f"Plage de dates : {exc}", code="E_PARAM_INVALID") from None
-    records = []
-    for ev in events:
-        folder = _dest_folder(ev.get("dest_folder"))
-        file = _text(ev.get("file"))
-        path = folder / file if folder is not None else Path(file)
-        records.append(publish_record(path, id=ev.get("id"), user=ev.get("user"), date=ev.get("date"),
-                                      time=ev.get("time")))
-    items = _keep_publishes(records, params)
-    return {"items": items, "count": len(items), "first": items[0] if items else None}
-
+# -- flux.publish_fields (flux.find_publishes is in the calendar brick's node pack) ----
 
 @flow_node("flux.publish_fields", "PublishFields", icon="Tags",
            inputs=[port("publish", "publish", "Un publish (FindPublishes, PublishFile)",
