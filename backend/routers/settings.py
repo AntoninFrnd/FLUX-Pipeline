@@ -365,7 +365,7 @@ class AdvancedSwitchesUpdate(BaseModel):
 async def get_advanced(project: str | None = None) -> dict:
     """project.json settings of *project* (or the last project) + this machine's publish switches."""
     from core.paths import get_project_path
-    from features.settings.advanced import read_project_settings, read_switches
+    from features.settings.api import read_project_settings, read_switches
 
     loop = asyncio.get_running_loop()
     name = project or config.get_last_project()
@@ -380,7 +380,7 @@ async def get_advanced(project: str | None = None) -> dict:
 async def put_advanced_project(req: AdvancedProjectUpdate) -> dict:
     """Write the project.json settings (validated; nothing written on error)."""
     from core.paths import get_project_path
-    from features.settings.advanced import write_project_settings
+    from features.settings.api import write_project_settings
 
     project_path = get_project_path(req.project)
     if not project_path.exists():
@@ -397,7 +397,7 @@ async def put_advanced_project(req: AdvancedProjectUpdate) -> dict:
 @router.put("/advanced/switches")
 async def put_advanced_switches(req: AdvancedSwitchesUpdate) -> dict:
     """Save and apply the publish switches of this machine (decision D1)."""
-    from features.settings.advanced import save_switches
+    from features.settings.api import save_switches
 
     loop = asyncio.get_running_loop()
     try:

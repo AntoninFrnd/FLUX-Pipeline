@@ -68,15 +68,15 @@ class CopyLimitsTests(unittest.TestCase):
 
 class AdvancedSwitchCheckTests(unittest.TestCase):
     def test_validation(self):
-        from features.settings import advanced as adv
-        self.assertEqual(adv._check("publish_max_parallel", 3), 3)
-        self.assertEqual(adv._check("publish_max_mbps", 0), 0.0)
+        from features.settings import api as adv
+        self.assertEqual(adv.check_value("publish_max_parallel", 3), 3)
+        self.assertEqual(adv.check_value("publish_max_mbps", 0), 0.0)
         for bad in (0, 65, 2.5, True):
             with self.assertRaises(ValueError):
-                adv._check("publish_max_parallel", bad)
+                adv.check_value("publish_max_parallel", bad)
         with self.assertRaises(ValueError):
-            adv._check("publish_max_mbps", -1)
-        self.assertEqual(adv._to_env("count", 4), "4")
+            adv.check_value("publish_max_mbps", -1)
+        self.assertEqual(adv.env_text("count", 4), "4")
 
 
 if __name__ == "__main__":

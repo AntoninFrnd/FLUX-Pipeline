@@ -1,5 +1,5 @@
-# N8 "Parametres avances": project.json settings (validated) and the publish switches of
-# the machine (decision D1: saved in the prefs, applied to the env read by switch.py).
+# Door of the settings (N8 "Parametres avances") over the flux_settings brick: project.json settings
+# (validated) and the publish switches of the machine (decision D1: saved in the prefs, applied to the env read by switch.py).
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.settings import advanced as adv
+from features.settings import api as adv
 from flux_actions import switch
 from core.project_setup import setup_path
 
@@ -30,7 +30,7 @@ class Switches(unittest.TestCase):
         self.addCleanup(env.stop)
         for name in _ENVS:
             os.environ.pop(name, None)
-        launch = mock.patch.dict(adv._launch_env, {}, clear=True)
+        launch = mock.patch.dict(adv.launch_environment, {}, clear=True)
         launch.start()
         self.addCleanup(launch.stop)
 
