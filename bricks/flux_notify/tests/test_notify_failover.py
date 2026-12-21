@@ -12,10 +12,9 @@ import unittest
 from unittest import mock
 
 from fake_ports import StoreCase
-from flux_runtime.host_lock import HostLock
-
 from flux_notify.services import discord_bot
 from flux_notify.services.discord_bot import BotContext, BotRegistry, BotRunner
+from flux_runtime.host_lock import HostLock
 
 WAIT_S = 5.0
 

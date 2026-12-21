@@ -1,4 +1,4 @@
-﻿"""Settings store, dispatcher, bot desk, bot host and CLI on fake ports (no FLUX backend, no network)."""
+"""Settings store, dispatcher, bot desk, bot host and CLI on fake ports (no FLUX backend, no network)."""
 
 from __future__ import annotations
 
@@ -31,7 +31,6 @@ from flux_notify.services.bot_host import BotHost
 from flux_notify.services.discord_bot import BotContext, BotRegistry
 from flux_notify.services.dispatcher import Dispatcher
 from flux_notify.ui import cli
-
 
 
 class StoreTests(StoreCase):

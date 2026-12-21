@@ -1,6 +1,8 @@
-"""One bot host per PC (ADR 0076): FLUX and the headless process share a local lock, a Startup shortcut starts the latter.
+"""One bot host per PC (ADR 0076): FLUX and the headless process share a local lock.
 
-No real Discord, no real Startup folder; the only process started is none (Popen and PowerShell are patched).
+A Startup shortcut starts the headless process at logon.
+
+No real Discord, no real Startup folder, no process started (Popen and PowerShell are patched).
 """
 
 from __future__ import annotations
@@ -89,8 +91,13 @@ class HeadlessTests(HostCase):
         refresh.assert_not_called()
 
     def test_disabled_by_env_exits_without_hosting(self):
-        host = BotHost(self.registry, FakeVault({"P": "tok"}), self.context, ProcessLock(self.lock_path, "headless"),
-                       enabled=lambda: False)
+        host = BotHost(
+            self.registry,
+            FakeVault({"P": "tok"}),
+            self.context,
+            ProcessLock(self.lock_path, "headless"),
+            enabled=lambda: False,
+        )
         self.assertEqual(host.run_headless(), 0)
         self.assertIsNone(host.process_lock.holder())
 
