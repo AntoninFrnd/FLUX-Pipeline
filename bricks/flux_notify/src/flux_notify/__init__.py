@@ -3,6 +3,8 @@
 Public names are re-exported here; the layers below are the brick's own business.
 """
 
+from flux_runtime.json_files import JsonEntry
+
 from flux_notify.core.events import EVENT_TYPES, format_digest, format_text, make_event, production_changes
 from flux_notify.core.ports import (
     Accounts,
@@ -35,6 +37,7 @@ __all__ = [
     "CurrentUser",
     "HeadlessCommand",
     "HostPorts",
+    "JsonEntry",
     "MachineFiles",
     "Mentions",
     "NotifyKit",

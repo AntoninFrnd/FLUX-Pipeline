@@ -73,7 +73,7 @@ hidden = (
     + dcc_driver_modules
     # core.events loads the listeners of the process by module name (event_wiring.py).
     + ["event_wiring"]
-    # Discord bot Gateway (ADR 0073): imported inside a function of features/notify/discord_bot.py.
+    # Discord bot Gateway (ADR 0073): imported inside a function of flux_notify/services/discord_bot.py.
     + collect_submodules("websockets")
 )
 
@@ -130,6 +130,7 @@ app_datas = [
 # bricks/flux_houdini_work/src: FLUX Work versions, autosave, backup cleaner behind features.houdini_work.api (step 7).
 # bricks/flux_folders/src: project folders, project.json, presets, render scenes behind features.folder_manager.api.
 # bricks/flux_render/src: Tractor jobs, bridge, farm Shares, render settings, freeze behind features.render.api (step 7).
+# bricks/flux_notify/src: notify settings, send queue, Discord bots and headless bot behind features.notify.api.
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
           str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
@@ -142,7 +143,8 @@ pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(RO
           str(ROOT / "bricks" / "flux_shelves" / "src"),
           str(ROOT / "bricks" / "flux_houdini_work" / "src"),
           str(ROOT / "bricks" / "flux_folders" / "src"),
-          str(ROOT / "bricks" / "flux_render" / "src")]
+          str(ROOT / "bricks" / "flux_render" / "src"),
+          str(ROOT / "bricks" / "flux_notify" / "src")]
 
 a = Analysis(
     [str(ROOT / "backend/main.py")],

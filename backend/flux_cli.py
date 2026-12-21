@@ -29,6 +29,7 @@ BRICK_CLIS: dict[str, str] = {
     "folders": "flux_folders.ui.cli",
     "importer": "flux_importer.ui.cli",
     "launcher": "flux_launcher.ui.cli",
+    "notify": "flux_notify.ui.cli",
     "production": "flux_production.ui.cli",
     "publisher": "flux_publisher.ui.cli",
     "render": "flux_render.ui.cli",

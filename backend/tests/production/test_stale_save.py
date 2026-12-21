@@ -13,11 +13,20 @@ from unittest import mock
 from core.json_repository import JsonFileRepository
 from core.sqlite_repository import SqliteRepository
 from fastapi import HTTPException
-from features.notify import dm_actions
+from features.notify import api as notify_api
 from features.production import api as store
+from flux_notify.core.dm_buttons import make_id
 from routers import production as router
 
 PROJECT = "proj"
+
+
+def _discord_click(op: str) -> None:
+    """LEA, linked to Discord id 111, clicks Valider / Refuser under the task DM of s_1 anim."""
+    linked = {"notify": {"channel": "discord", "discord_id": "111", "discord_linked_at": "2026-12-01"}}
+    with mock.patch("utils.user_utils.list_users", return_value=["LEA"]), \
+         mock.patch("utils.user_utils.read_user_data", return_value=linked):
+        notify_api.kit().desk.click(PROJECT, "111", make_id(op, PROJECT, "s_1", "anim"))
 
 
 def _production() -> dict:
@@ -65,7 +74,7 @@ class _StaleSave:
 
     def test_stale_view_cannot_overwrite_a_discord_status(self):
         view, base = self.load_view()
-        dm_actions._task(PROJECT, "LEA", "ok", "s_1", "anim", "")
+        _discord_click("ok")
         view["shots"][0]["notes"] = "edit from the stale window"
         with self.assertRaises(HTTPException) as ctx:
             self.put(view, base)
@@ -90,7 +99,7 @@ class _StaleSave:
 
     def test_reload_after_409_saves(self):
         view, base = self.load_view()
-        dm_actions._task(PROJECT, "LEA", "no", "s_1", "anim", "")
+        _discord_click("no")
         with self.assertRaises(HTTPException):
             self.put(view, base)
         view, base = self.load_view()
@@ -99,7 +108,7 @@ class _StaleSave:
 
     def test_get_keeps_a_status_set_during_the_disk_scan(self):
         def scan(*_args):
-            dm_actions._task(PROJECT, "LEA", "ok", "s_1", "anim", "")
+            _discord_click("ok")
             return []
 
         def reconcile(production, *_args):       # reconcile adds an entity: GET must persist
