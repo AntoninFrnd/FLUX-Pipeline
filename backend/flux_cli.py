@@ -25,6 +25,7 @@ BRICK_CLIS: dict[str, str] = {
     "calendar": "flux_calendar.ui.cli",
     "dispatcher": "flux_dispatcher.ui.cli",
     "flows": "flux_flows.cli",
+    "houdini-work": "flux_houdini_work.ui.cli",
     "importer": "flux_importer.ui.cli",
     "launcher": "flux_launcher.ui.cli",
     "production": "flux_production.ui.cli",
