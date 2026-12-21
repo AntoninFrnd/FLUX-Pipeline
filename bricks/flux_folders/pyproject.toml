@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-folders"
+version = "0.1.0"
+description = "The folders of a project on disk: project.json, assets, sequences, shots, presets, render scenes, locks."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime", "flux-naming"]
+
+[project.optional-dependencies]
+schema = ["jsonschema"]
+
+[project.scripts]
+flux-folders = "flux_folders.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

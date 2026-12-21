@@ -81,6 +81,16 @@ MOVED_MODULES = {
     "features.shelf_manager.shelf_core": "features.shelf_manager.api",
     "features.shelf_manager.stale_cleanup": "features.shelf_manager.api",
     "features.shelf_manager.zbrush_ui": "features.shelf_manager.api",
+    "features.folder_manager.asset_creator": "features.folder_manager.api",
+    "features.folder_manager.houdini_render_scene": "features.folder_manager.api",
+    "features.folder_manager.houdini_scene_template": "features.folder_manager.api",
+    "features.folder_manager.locks": "features.folder_manager.api",
+    "features.folder_manager.preset_manager": "features.folder_manager.api",
+    "features.folder_manager.project_config": "features.folder_manager.api",
+    "features.folder_manager.project_init": "features.folder_manager.api",
+    "features.folder_manager.relative_path": "features.folder_manager.api",
+    "features.folder_manager.seq_shot_creator": "features.folder_manager.api",
+    "features.folder_manager.sequence_template": "features.folder_manager.api",
 }
 
 log = logging.getLogger(__name__)

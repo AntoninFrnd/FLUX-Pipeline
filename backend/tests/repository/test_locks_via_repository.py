@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from core.constants import JSON_LOCKS
-from features.folder_manager import locks as lk
+from features.folder_manager import api as lk
 
 
 # Pin the JSON backend so a dev config flipped to sqlite does not fail these tests.

@@ -168,7 +168,7 @@ class FactoryIntegrationTests(unittest.TestCase):
             repo = rf.get_repository()
             repo.set("locks", str(project), {"locked": ["assets/HERO"]})
             self.assertIn(("locks", str(project)), _rows(self.db))
-            from features.folder_manager.project_config import ensure_project_config
+            from features.folder_manager.api import ensure_project_config
             config, _ = ensure_project_config(project)
             self.assertEqual(_rows(self.db), {("locks", config["project_id"])})
             self.assertEqual(repo.get("locks", str(project)), {"locked": ["assets/HERO"]})
