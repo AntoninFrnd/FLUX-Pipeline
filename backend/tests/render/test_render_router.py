@@ -12,6 +12,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from features.render import api as render_api
 from routers import render
 from tests.render.studio_fixture import write_env
 
@@ -35,10 +36,10 @@ class RenderRouter(unittest.TestCase):
             mock.patch.object(render.project_utils, "get_project_path", return_value=str(self.project_dir)),
             mock.patch("core.paths.get_project_render_path", return_value=self.render_json),
             mock.patch.object(render.config, "get_current_user", return_value="adam"),
-            mock.patch.object(render.farm_paths, "_unc_of_drive", return_value=None),
+            mock.patch.object(render.render_api.farm_paths, "unc_of_drive", return_value=None),
             # Hermetic: never reach the machine's real Tractor client and engine.
             # Hermetic: no studio environment, and the active user may do everything (roles have their own tests).
-            mock.patch.object(render.studio_env, "environment_file", return_value=write_env(self.tmp)),
+            mock.patch.object(render.render_api, "environment_file", return_value=write_env(self.tmp)),
             mock.patch.object(render.roles_api, "require"),
             mock.patch.dict("os.environ", {"TRACTOR_ENGINE": ""}),
         ]
@@ -75,13 +76,13 @@ class RenderRouter(unittest.TestCase):
         usd = self._usda()
         r = self.client.get("/render/usd_range", params={"project": "P", "path": str(usd)})
         self.assertEqual(r.json(), {"frame_start": None, "frame_end": None})
-        usd.write_text('#usda 1.0\n(\n    startTimeCode = 1001\n    endTimeCode = 1048\n)\n', encoding="utf-8")
+        usd.write_text("#usda 1.0\n(\n    startTimeCode = 1001\n    endTimeCode = 1048\n)\n", encoding="utf-8")
         r = self.client.get("/render/usd_range", params={"project": "P", "path": str(usd)})
         self.assertEqual(r.json(), {"frame_start": 1001, "frame_end": 1048})
 
     def test_submit_usd_without_range_uses_the_usd_range(self):
         usd = self._usda()
-        usd.write_text('#usda 1.0\n(\n    startTimeCode = 1001\n    endTimeCode = 1010\n)\n', encoding="utf-8")
+        usd.write_text("#usda 1.0\n(\n    startTimeCode = 1001\n    endTimeCode = 1010\n)\n", encoding="utf-8")
         r = self.client.post("/render/submit", json={"project": "P", "usd_path": str(usd)})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["frames"], [1001, 1010])
@@ -89,8 +90,9 @@ class RenderRouter(unittest.TestCase):
     # submit
     def test_submit_usd_dry_run_writes_job_files(self):
         usd = self._usda()
-        r = self.client.post("/render/submit", json={
-            "project": "P", "usd_path": str(usd), "frame_start": 1, "frame_end": 5})
+        r = self.client.post(
+            "/render/submit", json={"project": "P", "usd_path": str(usd), "frame_start": 1, "frame_end": 5}
+        )
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
         self.assertTrue(body["dry_run"])
@@ -110,25 +112,33 @@ class RenderRouter(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_submit_missing_usd_is_404(self):
-        r = self.client.post("/render/submit", json={
-            "project": "P", "usd_path": str(self.tmp / "missing.usda"), "frame_start": 1, "frame_end": 2})
+        r = self.client.post(
+            "/render/submit",
+            json={"project": "P", "usd_path": str(self.tmp / "missing.usda"), "frame_start": 1, "frame_end": 2},
+        )
         self.assertEqual(r.status_code, 404)
 
     def test_submit_real_run_on_local_disk_is_400(self):
         self.render_json.write_text(json.dumps({"dry_run": False}), encoding="utf-8")
-        r = self.client.post("/render/submit", json={
-            "project": "P", "usd_path": str(self._usda()), "frame_start": 1, "frame_end": 2})
+        r = self.client.post(
+            "/render/submit", json={"project": "P", "usd_path": str(self._usda()), "frame_start": 1, "frame_end": 2}
+        )
         self.assertEqual(r.status_code, 400)
         self.assertIn("disque local", r.json()["detail"])
 
     def test_submit_shot_uses_production_frame_range(self):
         stage = self._usda()
         from features.usd_assembler import shot_stage
-        with mock.patch("features.render.freeze.freeze_shot", return_value={
-                "usd": str(stage), "frozen": True, "warnings": [], "version": "v002"}), \
-             mock.patch.object(shot_stage, "load_project_production", return_value=({}, False)), \
-             mock.patch.object(shot_stage, "read_frame_range", return_value=(1001, 1010)), \
-             mock.patch.object(shot_stage, "render_name", return_value="p_sqsq01_shsh010"):
+
+        with (
+            mock.patch(
+                "features.render.api.freeze_shot",
+                return_value={"usd": str(stage), "frozen": True, "warnings": [], "version": "v002"},
+            ),
+            mock.patch.object(shot_stage, "load_project_production", return_value=({}, False)),
+            mock.patch.object(shot_stage, "read_frame_range", return_value=(1001, 1010)),
+            mock.patch.object(shot_stage, "render_name", return_value="p_sqsq01_shsh010"),
+        ):
             r = self.client.post("/render/submit", json={"project": "P", "seq": "sq01", "shot": "sh010"})
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
@@ -136,8 +146,9 @@ class RenderRouter(unittest.TestCase):
         self.assertIn("p_sqsq01_shsh010", body["title"])
         self.assertTrue(body["frozen"])
         # Under the shot's render step (ADR 0097), never beside the step folders.
-        self.assertTrue(body["output"].replace("\\", "/").endswith("shots/sq01/sh010/render/render/main/v001"),
-                        body["output"])
+        self.assertTrue(
+            body["output"].replace("\\", "/").endswith("shots/sq01/sh010/render/render/main/v001"), body["output"]
+        )
 
     # follow-up
     def test_jobs_and_farm_in_dry_run(self):
@@ -164,7 +175,7 @@ class RenderRouter(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_jobs_scope_and_days_reach_the_bridge(self):
-        with mock.patch.object(render.tractor_bridge, "jobs", return_value={"jobs": []}) as jobs:
+        with mock.patch.object(render.render_api.tractor_bridge, "jobs", return_value={"jobs": []}) as jobs:
             r = self.client.get("/render/jobs", params={"project": "P", "scope": "team", "days": 900})
             self.assertEqual(r.status_code, 200, r.text)
             _, kwargs = jobs.call_args
@@ -175,8 +186,10 @@ class RenderRouter(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_tasks_and_log_endpoints(self):
-        with mock.patch.object(render.tractor_bridge, "tasks", return_value={"tasks": [{"tid": 4}]}) as tasks, \
-                mock.patch.object(render.tractor_bridge, "task_log", return_value={"log": "boom"}) as tlog:
+        with (
+            mock.patch.object(render.render_api.tractor_bridge, "tasks", return_value={"tasks": [{"tid": 4}]}) as tasks,
+            mock.patch.object(render.render_api.tractor_bridge, "task_log", return_value={"log": "boom"}) as tlog,
+        ):
             r = self.client.get("/render/jobs/34025/tasks", params={"project": "P"})
             self.assertEqual(r.json(), {"tasks": [{"tid": 4}]})
             self.assertEqual(tasks.call_args[0][1:], ("adam", 34025))
@@ -197,8 +210,10 @@ class RenderRouter(unittest.TestCase):
 
     def test_notify_ignores_other_users_and_old_jobs(self):
         with mock.patch("features.activity.api.log_event") as log_event:
-            render._notify_finished([{"jid": 6, "flux_user": "tom", "state": "active"},
-                                     {"jid": 7, "flux_user": "adam", "state": "error"}], "adam")
+            render._notify_finished(
+                [{"jid": 6, "flux_user": "tom", "state": "active"}, {"jid": 7, "flux_user": "adam", "state": "error"}],
+                "adam",
+            )
             self.assertEqual(render._notify_finished([], "adam"), [])
             log_event.assert_not_called()
 

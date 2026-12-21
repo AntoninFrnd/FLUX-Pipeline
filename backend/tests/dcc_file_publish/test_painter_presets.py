@@ -31,12 +31,12 @@ class PainterPresets(unittest.TestCase):
             self.assertEqual(len(presets.install_presets()), len(presets.bundled_presets()))
 
     def test_a_project_keeps_its_presets(self) -> None:
-        from features.folder_manager.project_init import create_project, set_painter_presets
+        from features.folder_manager.api import create_project, set_painter_presets
         with tempfile.TemporaryDirectory() as d:
             p = create_project("INSECT", Path(d), painter_presets=["FLUX_BEAUTY_MAPS"])
             self.assertEqual(presets.project_presets(p), ["FLUX_BEAUTY_MAPS"])
             cfg = json.loads(setup_path(p, "project.json").read_text())
-            from features.folder_manager.project_config import validate_project_config
+            from features.folder_manager.api import validate_project_config
             self.assertEqual(validate_project_config(cfg), [])
             set_painter_presets(p, ["FLUX_BEAUTY_MAPS", "FLUX_UTIL_MAPS"])
             self.assertEqual(len(presets.project_presets(p)), 2)
@@ -45,7 +45,7 @@ class PainterPresets(unittest.TestCase):
             self.assertEqual(presets.project_presets(q), ["FLUX_BEAUTY_MAPS"])
 
     def test_the_old_names_become_the_flux_ones(self) -> None:
-        from features.folder_manager.project_init import create_project
+        from features.folder_manager.api import create_project
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"FLUX_SP_PRESETS_DIR": str(Path(d) / "presets")}):
             p = create_project("OLD", Path(d), painter_presets=["LR_INSECT_BEAUTY_MAPS"])
             self.assertEqual(presets.project_presets(p), ["FLUX_BEAUTY_MAPS"])

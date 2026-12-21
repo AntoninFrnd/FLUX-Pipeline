@@ -1,4 +1,5 @@
-# Farm freeze: LAST -> vNNN, dependency audit, render output folder (ADR 0009 / 0017).
+# Farm freeze through the door: LAST -> vNNN read from the publish store, dependency audit, render folders
+# (ADR 0009 / 0017).
 from __future__ import annotations
 
 import tempfile
@@ -7,14 +8,15 @@ from pathlib import Path
 from unittest import mock
 
 from core.publish_store import last_pointer as lp
-from features.render import freeze
+from features.render import api as freeze
+from flux_render.services.freeze import is_last_pointer
 
 _LEAF = '#usda 1.0\n(\n    defaultPrim = "A"\n)\ndef Xform "A" {}\n'
 
 
 def _layer(sublayers):
     subs = ", ".join(f"@{s}@" for s in sublayers)
-    return f'#usda 1.0\n(\n    subLayers = [{subs}]\n)\n'
+    return f"#usda 1.0\n(\n    subLayers = [{subs}]\n)\n"
 
 
 class FreezeTests(unittest.TestCase):
@@ -31,14 +33,14 @@ class FreezeTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_resolve_last(self):
-        self.assertEqual(freeze.resolve_last(self.last).resolve(), self.version.resolve())
-        self.assertEqual(freeze.resolve_last(self.version), self.version)
+        self.assertEqual(Path(freeze.freeze_usd(self.last)["usd"]).resolve(), self.version.resolve())
+        self.assertEqual(Path(freeze.freeze_usd(self.version)["usd"]), self.version)
 
     def test_last_pointer_is_the_last_folder_and_suffix(self):
         self.assertEqual(self.last, self.root / "last" / "asset_last.usda")
-        self.assertTrue(freeze.is_last_pointer(self.last))
-        self.assertFalse(freeze.is_last_pointer(self.root / "v001" / "asset_last.usda"))
-        self.assertFalse(freeze.is_last_pointer(self.root / "last" / "asset_v001.usda"))
+        self.assertTrue(is_last_pointer(self.last))
+        self.assertFalse(is_last_pointer(self.root / "v001" / "asset_last.usda"))
+        self.assertFalse(is_last_pointer(self.root / "last" / "asset_v001.usda"))
 
     def test_freeze_usd_picks_version(self):
         out = freeze.freeze_usd(self.last)
@@ -54,7 +56,9 @@ class FreezeTests(unittest.TestCase):
         shot = self.root / "shot_v001.usda"
         shot.write_text(_layer(["./last/asset_last.usda", "./missing.usda"]), encoding="utf-8")
         out = freeze.freeze_usd(shot)
-        self.assertTrue(any(p.replace("\\", "/").endswith("last/asset_last.usda") for p in out["audit"]["last_pointers"]))
+        self.assertTrue(
+            any(p.replace("\\", "/").endswith("last/asset_last.usda") for p in out["audit"]["last_pointers"])
+        )
         self.assertTrue(any("missing" in p for p in out["audit"]["unresolved"]))
         self.assertEqual(len(out["warnings"]), 2)
 
@@ -62,8 +66,10 @@ class FreezeTests(unittest.TestCase):
         entry = self.root / "v002" / "proj_010_0010_v002.usda"
         entry.parent.mkdir()
         entry.write_text(_layer(["../v001/asset_v001.usda"]), encoding="utf-8")
-        with mock.patch("features.usd_assembler.shot_stage.write_stage",
-                        return_value={"entry": entry, "version": "v002", "warnings": []}) as ws:
+        with mock.patch(
+            "features.usd_assembler.shot_stage.write_stage",
+            return_value={"entry": entry, "version": "v002", "warnings": []},
+        ) as ws:
             out = freeze.freeze_shot(self.root, "010", "0010", user="t")
         self.assertTrue(ws.call_args.kwargs["frozen"])
         self.assertEqual(out["version"], "v002")

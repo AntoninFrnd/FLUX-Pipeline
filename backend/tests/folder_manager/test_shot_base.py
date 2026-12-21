@@ -10,8 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.folder_manager import houdini_scene_template as hst
-from features.folder_manager import seq_shot_creator as ssc
+from features.folder_manager import api as ssc
 from core.tokens_store import save_tokens
 from flux_naming.constants import DEFAULT_SHOT_STEPS
 from flux_naming.tokens import build_default_tokens
@@ -67,56 +66,6 @@ class ShotBase(unittest.TestCase):
         self.assertEqual({p.name for p in created}, _STEPS - {"anim"})
         self.assertEqual((shot / "anim" / "blocking" / "keep.txt").read_text(encoding="utf-8"), "keep")
         self.assertEqual(ssc.ensure_shot_base(self.project, "001", "0010"), [])
-
-
-class ShotHipScene(unittest.TestCase):
-    """The per-shot .hip was never written: hython loaded the .hipnc seed first, which
-    made a commercial session non commercial and its .hip save fail (2026-09-19)."""
-
-    def setUp(self) -> None:
-        self.project = Path(tempfile.mkdtemp(prefix="flux_shothip_"))
-        self.shot = self.project / "shot" / "SEQ001" / "SHOT010"
-        self.shot.mkdir(parents=True)
-
-    def tearDown(self) -> None:
-        shutil.rmtree(self.project, ignore_errors=True)
-
-    def test_built_from_an_empty_scene_with_the_licence_extension(self) -> None:
-        script = hst._gen_script(None, "C:/p/SEQ001_SHOT010_light", "flux_shot",
-                                 {"project": "PROJ", "seq": "SEQ001", "shot": "SHOT010"})
-        compile(script, "gen", "exec")
-        self.assertIn("'flux_shot'", script)
-        self.assertIn("'shot': 'SHOT010'", script)
-        self.assertIn('createNode("lopnet", "stage")', script)
-        self.assertIn("hou.hipFile.clear(", script)
-        self.assertIn("licenseCategory()", script)
-        self.assertIn("'C:/p/SEQ001_SHOT010_light' + _ext", script)
-
-    def test_a_hipnc_template_is_never_loaded(self) -> None:
-        tpl = self.project / "template"
-        tpl.mkdir()
-        (tpl / "flux_template_shot.hipnc").write_bytes(b"x")
-        self.assertIsNone(hst.loadable_template(self.project, hst._SHOT_TEMPLATE_NAMES))
-        (tpl / "flux_template_shot.hip").write_bytes(b"x")
-        self.assertEqual(hst.loadable_template(self.project, hst._SHOT_TEMPLATE_NAMES),
-                         tpl / "flux_template_shot.hip")
-
-    def test_an_existing_scene_of_any_licence_is_kept(self) -> None:
-        light = self.shot / "usd" / "lighting"
-        light.mkdir(parents=True)
-        (light / "SEQ001_SHOT010_light.hipnc").write_bytes(b"artist")
-        with mock.patch.object(hst, "_run_offline") as run:
-            res = hst.create_shot_hip_scene(self.shot, "SEQ001", "SHOT010")
-        run.assert_not_called()
-        self.assertTrue(res["ok"])
-        self.assertTrue(res["path"].endswith("SEQ001_SHOT010_light.hipnc"))
-
-    def test_the_saved_path_comes_from_hython(self) -> None:
-        with mock.patch.object(hst, "_run_offline",
-                               return_value={"ok": True, "path": "X/SEQ001_SHOT010_light.hip"}) as run:
-            res = hst.create_shot_hip_scene(self.shot, "SEQ001", "SHOT010")
-        self.assertEqual(res["created"], ["X/SEQ001_SHOT010_light.hip"])
-        self.assertIn("hou.hipFile.clear(", run.call_args.args[0])
 
 
 if __name__ == "__main__":

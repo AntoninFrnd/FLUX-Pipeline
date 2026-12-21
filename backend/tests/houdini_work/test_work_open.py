@@ -11,11 +11,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from dcc.houdini import work_open as wo
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from dcc.houdini import work_open as wo
-from features.houdini_work import work_store as ws
+from features.houdini_work import api as ws
 from routers import houdini_work
 
 
