@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from core import tokens_store as tok
-from features.folder_manager.relative_path import relative_path
+from features.folder_manager.api import relative_path
 from flux_naming import tokens as naming_tokens
 
 ROOT = "$FLUX/DOSSIER_PROJETS/$PROD"

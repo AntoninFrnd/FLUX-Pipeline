@@ -127,6 +127,7 @@ app_datas = [
 # bricks/flux_publisher/src: publish orchestration, destination preview, notes, .tx conform behind features.publisher.api (bricks step 7).
 # bricks/flux_importer/src: entity -> file to load, file browser, import updates behind features.importer.api (step 7).
 # bricks/flux_shelves/src: DCC shelves, HDAs and UI files behind features.shelf_manager.api (bricks step 7).
+# bricks/flux_folders/src: project folders, project.json, presets, render scenes behind features.folder_manager.api.
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
           str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
@@ -136,7 +137,8 @@ pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(RO
           str(ROOT / "bricks" / "flux_settings" / "src"), str(ROOT / "bricks" / "flux_system" / "src"),
           str(ROOT / "bricks" / "flux_publisher" / "src"),
           str(ROOT / "bricks" / "flux_importer" / "src"),
-          str(ROOT / "bricks" / "flux_shelves" / "src")]
+          str(ROOT / "bricks" / "flux_shelves" / "src"),
+          str(ROOT / "bricks" / "flux_folders" / "src")]
 
 a = Analysis(
     [str(ROOT / "backend/main.py")],

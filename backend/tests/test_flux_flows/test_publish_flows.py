@@ -90,7 +90,7 @@ class PublishParity(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_pub_parity_"))
         self.project = self.tmp / "PROJ"
         self.project.mkdir()
-        from features.folder_manager import project_config as pc
+        from features.folder_manager import api as pc
 
         pc.ensure_project_config(self.project)
         self.cfg_path = pc.project_config_path(self.project)
