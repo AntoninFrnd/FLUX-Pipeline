@@ -4,11 +4,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -197,7 +199,9 @@ class HeadlessTests(_Door):
         self.assertNotIn("Uvicorn running", out.stderr + out.stdout)
 
 
-class RouterTests(_Door):
+class _RouterDoor(_Door):
+    """The /notify routes on a test client, as user LEA, with a webhook on PROJ."""
+
     def setUp(self):
         super().setUp()
         from routers import notify as notify_router
@@ -213,6 +217,8 @@ class RouterTests(_Door):
             self.addCleanup(patch.stop)
         notify_api.kit().store.write_project("PROJ", {"discord_webhook": WEBHOOK}, "ADAM")
 
+
+class RouterTests(_RouterDoor):
     def test_webhook_edit_needs_a_lead(self):
         from features.roles import api as roles_api
         with mock.patch.object(roles_api, "require", side_effect=roles_api.RoleError("lead requis")):
@@ -239,6 +245,74 @@ class RouterTests(_Door):
     def test_background_refused_without_a_token_here(self):
         res = self.client.put("/notify/project/PROJ/bot/background", json={"enabled": True})
         self.assertEqual(res.status_code, 400)
+
+
+class _MemoryVault:
+    """The bot tokens of this PC, in memory (the real vault is Windows DPAPI)."""
+
+    def __init__(self):
+        self.tokens: dict[str, str] = {}
+
+    def save(self, project, token):
+        self.tokens[project] = token
+
+    def load(self, project):
+        return self.tokens.get(project, "")
+
+    def delete(self, project):
+        self.tokens.pop(project, None)
+
+    def projects(self):
+        return sorted(self.tokens)
+
+
+class BotRoutesTests(_RouterDoor):
+    """PUT / DELETE /notify/project/{p}/bot with a bot already registered by another PC (ADR 0082)."""
+
+    def setUp(self):
+        super().setUp()
+        self.vault = _MemoryVault()
+        real = notify_api.kit()
+        real.store.set_bot("PROJ", {"app_id": "9", "name": "FLUXBOT", "host": "PC_A (adam)"}, "ADAM")
+        self.host = mock.Mock()  # no bot thread is started
+        kit = dataclasses.replace(real, vault=self.vault, host=self.host)
+        patches = [
+            mock.patch.object(notify_api, "kit", return_value=kit),
+            mock.patch.object(notify_api, "host_name", return_value="PC_B (lea)"),
+            mock.patch("features.roles.api.require"),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.store = kit.store
+
+    def put_token(self, app_id: str):
+        with mock.patch.object(notify_api, "check_token", return_value={"app_id": app_id, "name": "BOT"}):
+            return self.client.put("/notify/project/PROJ/bot", json={"token": "x"})
+
+    def test_token_of_another_bot_is_refused(self):
+        res = self.put_token("7")
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(self.vault.tokens, {})
+
+    def test_second_pc_becomes_a_candidate_and_the_registered_bot_is_kept(self):
+        res = self.put_token("9")
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(self.vault.tokens, {"PROJ": "x"})
+        self.assertEqual(self.store.read_project("PROJ")["discord_bot"]["host"], "PC_A (adam)")
+        bot = res.json()["bot"]
+        self.assertTrue(bot["hosted_here"])
+        self.assertEqual(bot["this_pc"], "PC_B (lea)")
+        self.host.start.assert_called_once_with("PROJ")
+
+    def test_remove_this_pc_only_keeps_the_bot_for_the_others(self):
+        self.vault.tokens["PROJ"] = "x"
+        self.store.write_candidate("PROJ", "PC_B (lea)", time.time())
+        res = self.client.delete("/notify/project/PROJ/bot", params={"this_pc_only": True})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(self.vault.tokens, {})
+        self.assertEqual(self.store.bot_candidates("PROJ", time.time()), [])
+        self.assertTrue(res.json()["bot"]["configured"])
 
 
 if __name__ == "__main__":
