@@ -1,8 +1,7 @@
-"""Settings store, dispatcher, bot desk, bot host and CLI on fake ports (no FLUX backend, no network)."""
+﻿"""Settings store, dispatcher, bot desk, bot host and CLI on fake ports (no FLUX backend, no network)."""
 
 from __future__ import annotations
 
-import copy
 import io
 import json
 import os
@@ -12,116 +11,27 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from fake_ports import (
+    FakeAccounts,
+    FakeBoard,
+    FakeCalendar,
+    FakeMentions,
+    FakeVault,
+    StoreCase,
+    production,
+)
 from flux_notify.core import dm_buttons, settings
 from flux_notify.core.events import make_event
 from flux_notify.infrastructure.bot_process import ProcessLock
 from flux_notify.infrastructure.machine_files import MachineFiles, OutboxFile
 from flux_notify.infrastructure.relay_http import SendResult
-from flux_notify.infrastructure.standalone import FolderSetup
 from flux_notify.services import dispatcher as dispatcher_module
 from flux_notify.services.bot_desk import BotDesk
 from flux_notify.services.bot_host import BotHost
 from flux_notify.services.discord_bot import BotContext, BotRegistry
 from flux_notify.services.dispatcher import Dispatcher
-from flux_notify.services.settings_store import NotifyStore
 from flux_notify.ui import cli
 
-
-class FakePeople:
-    def __init__(self, users=None):
-        self.users = users or {}
-
-    def names(self):
-        return sorted(self.users)
-
-    def read(self, name):
-        return copy.deepcopy(self.users.get(name, {}))
-
-    def write(self, name, data):
-        self.users[name] = data
-        return True
-
-
-class FakeAccounts:
-    def __init__(self, aliases=None):
-        self.table = aliases or {}
-
-    def aliases(self):
-        return dict(self.table)
-
-    def resolve(self, name, aliases):
-        return aliases.get(name.upper(), name.upper()) or None
-
-    def same(self, first, second, aliases=None):
-        table = self.table if aliases is None else aliases
-        return table.get(first.upper(), first.upper()) == table.get(second.upper(), second.upper())
-
-
-class FakeCalendar:
-    def __init__(self, items):
-        self.data = items
-        self.answers = []
-
-    def items(self, project):
-        return copy.deepcopy(self.data)
-
-    def resolved(self, project):
-        return copy.deepcopy(self.data)
-
-    def respond(self, project, item_id, user, action, start, end):
-        self.answers.append((item_id, user, action, start, end))
-        item = dict(next(i for i in self.data if i["id"] == item_id))
-        if start:
-            item["start"], item["end"] = start, end
-        return item
-
-
-class FakeBoard:
-    def __init__(self, production, role="lead"):
-        self.production = production
-        self.my_role = role
-        self.saved = None
-
-    def role(self, project, user):
-        return self.my_role
-
-    def can_validate(self, role):
-        return role in ("lead", "supervisor")
-
-    def load(self, project):
-        return copy.deepcopy(self.production)
-
-    def update(self, entity, key, patch):
-        entity["step_details"][key].update(patch)
-
-    def save(self, project, production):
-        self.saved = production
-        return True
-
-
-class FakeMentions:
-    def __init__(self, rows=()):
-        self.rows = list(rows)
-        self.pings = []
-
-    def unread(self, user):
-        return list(self.rows)
-
-    def ping(self, author, text, project, *, kind, detail, entity, title):
-        self.pings.append((author, text, kind, detail))
-
-
-def _linked(discord_id):
-    return {"notify": {"channel": "discord", "discord_id": discord_id, "discord_linked_at": "2026-12-01"}}
-
-
-class StoreCase(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
-        self.people = FakePeople({"LEA": _linked("111"), "TOM": {}})
-        self.store = NotifyStore(FolderSetup(self.tmp), self.people)
 
 
 class StoreTests(StoreCase):
@@ -233,18 +143,10 @@ class DispatcherTests(StoreCase):
         self.assertEqual(self.dispatcher.flush(now=2.0)["no_channel"], 1)
 
 
-def _production():
-    return {
-        "sequences": [{"id": "q", "name": "010"}],
-        "shots": [{"id": "s1", "seq_id": "q", "name": "0010", "step_details": {"anim": {"assignee": "LEA"}}}],
-        "assets": [],
-    }
-
-
 class DeskTests(StoreCase):
     def setUp(self):
         super().setUp()
-        self.board = FakeBoard(_production())
+        self.board = FakeBoard(production())
         self.calendar = FakeCalendar(
             [
                 {
@@ -303,17 +205,6 @@ class DeskTests(StoreCase):
         )
         self.assertIn("**TOM** : hey", self.desk.answer("P", "mentions", "111", 1.0))
         self.assertIn("proposition(s) a valider", self.desk.answer("P", "calendar", "111", 1.0))
-
-
-class FakeVault:
-    def __init__(self, tokens):
-        self.tokens = tokens
-
-    def load(self, project):
-        return self.tokens.get(project, "")
-
-    def projects(self):
-        return sorted(self.tokens)
 
 
 class BotHostTests(StoreCase):
