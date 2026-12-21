@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from flux_folders import Assets, ProjectConfigs, Projects, RenderScenes, Sequences
-from flux_folders.infrastructure.standalone import PlainJsonFiles, SetupFolder
+from flux_folders.infrastructure.standalone import SetupFolder
 from flux_naming.tokens import build_default_tokens
 
 
@@ -55,7 +55,7 @@ class TreeTest(unittest.TestCase):
         )
 
     def test_a_new_project_has_its_tree_tokens_config_and_beauty_preset(self):
-        configs = ProjectConfigs(SetupFolder(), PlainJsonFiles(), lambda: None)
+        configs = ProjectConfigs(SetupFolder(), lambda: None)
         projects = Projects(self.root, self.tokens, configs, self.root / "no_seed", lambda: ["FLUX_BEAUTY_MAPS", "X"])
         project = projects.create("Mon Projet")
         self.assertEqual(project.name, "monProjet")

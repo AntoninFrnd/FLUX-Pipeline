@@ -7,7 +7,6 @@ Public names are re-exported here; the layers below are the brick's own business
 from flux_folders.core.ports import (
     DocumentStore,
     HdaSource,
-    JsonFiles,
     JsonObject,
     ProjectSetup,
     TokenStore,
@@ -34,7 +33,6 @@ __all__ = [
     "Assets",
     "DocumentStore",
     "HdaSource",
-    "JsonFiles",
     "JsonObject",
     "Locks",
     "ProjectConfigs",

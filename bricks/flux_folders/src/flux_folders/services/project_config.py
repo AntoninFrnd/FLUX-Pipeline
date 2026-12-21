@@ -15,9 +15,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from flux_runtime import json_files
 from flux_runtime.logs import get_logger
 
-from flux_folders.core.ports import IdentityCreated, JsonFiles, JsonObject, ProjectSetup
+from flux_folders.core.ports import IdentityCreated, JsonObject, ProjectSetup
 from flux_folders.core.project_schema import (
     default_project_config,
     heal,
@@ -33,11 +34,10 @@ WRITE_FAILED = "project.json : ecriture impossible"
 
 
 class ProjectConfigs:
-    """Reads, creates, heals and edits project.json through the pipe's setup folder and JSON files."""
+    """Reads, creates, heals and edits project.json in the pipe's setup folder (atomic, locked JSON writes)."""
 
-    def __init__(self, setup: ProjectSetup, json_files: JsonFiles, on_identity_created: IdentityCreated) -> None:
+    def __init__(self, setup: ProjectSetup, on_identity_created: IdentityCreated) -> None:
         self._setup = setup
-        self._json = json_files
         self._on_identity_created = on_identity_created
 
     def path(self, project_path: Path) -> Path:
@@ -49,7 +49,7 @@ class ProjectConfigs:
         path = self.path(project_path)
         if not path.is_file():
             return None
-        data = self._json.read(path)
+        data = json_files.read_json(path)
         if isinstance(data, dict) and data:
             return cast("JsonObject", data)
         return None
@@ -84,7 +84,7 @@ class ProjectConfigs:
         healed = heal(data)
         adopted = self._adopt_oldest_conflict_copy(path, healed, warnings)
         if healed != data or adopted:
-            if self._json.write(path, healed):
+            if json_files.write_json(path, healed):
                 log.info("project.json healed for %s", project_path.name)
             else:
                 warnings.append("project.json : ecriture de la reparation impossible")
@@ -109,7 +109,7 @@ class ProjectConfigs:
         errors = validate_project_config(merged)
         if errors:
             raise ValueError("; ".join(errors))
-        if not self._json.write(self.path(project_path), merged):
+        if not json_files.write_json(self.path(project_path), merged):
             raise OSError(WRITE_FAILED)
         return merged
 
@@ -125,7 +125,7 @@ class ProjectConfigs:
         ui = dict(cast("JsonObject", ui_value)) if isinstance(ui_value, dict) else {}
         ui["work_profiles"] = clean
         config["ui"] = ui
-        if not self._json.write(self.path(project_path), config):
+        if not json_files.write_json(self.path(project_path), config):
             raise OSError(WRITE_FAILED)
         return clean
 
@@ -149,7 +149,7 @@ class ProjectConfigs:
         """Look for OneDrive conflict copies (project-*.json); adopt the oldest project_id."""
         candidates: list[JsonObject] = []
         for copy in sorted(path.parent.glob(f"{path.stem}-*{path.suffix}")):
-            other = self._json.read(copy)
+            other = json_files.read_json(copy)
             if isinstance(other, dict) and isinstance(cast("JsonObject", other).get("project_id"), str):
                 candidates.append({"file": copy.name, **cast("JsonObject", other)})
         if not candidates:

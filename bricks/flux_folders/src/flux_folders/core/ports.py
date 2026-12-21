@@ -1,8 +1,8 @@
 """What the folder manager asks of the pipe it runs in (ADR 0096, engine + ports).
 
 The brick lays out a project on disk (project.json, asset / sequence / shot folders, presets, Houdini scenes). Where
-the tokens live, how JSON is written, where the setup folder is, which hython runs and how a shot stage is written
-belong to the pipe: the FLUX backend plugs in core.tokens_store, core.json_manager, core.project_setup, the
+the tokens live, where the setup folder is, which hython runs and how a shot stage is written
+belong to the pipe: the FLUX backend plugs in core.tokens_store, core.project_setup, the
 repository, the launcher, dcc.api and features.usd.
 """
 
@@ -59,18 +59,6 @@ class TokenStore(Protocol):
         ...
 
 
-class JsonFiles(Protocol):
-    """How the pipe reads and writes its JSON files."""
-
-    def read(self, path: Path) -> object:
-        """The parsed file, None when absent or unreadable."""
-        ...
-
-    def write(self, path: Path, data: object) -> bool:
-        """Write *data* atomically; False on failure."""
-        ...
-
-
 class ProjectSetup(Protocol):
     """The setup folder of a project, where every pipe file of the project lives (ADR 0054)."""
 
@@ -95,7 +83,7 @@ class DocumentStore(Protocol):
         """The stored document, None when absent."""
         ...
 
-    def set(self, collection: str, key: str, value: object) -> bool:
+    def set(self, collection: str, key: str, value: JsonObject) -> bool:
         """Store *value*; False on failure."""
         ...
 

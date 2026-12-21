@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from flux_folders.infrastructure.preset_library import list_presets
-from flux_folders.infrastructure.standalone import PlainJsonFiles, SetupFolder, no_identity_hook
+from flux_folders.infrastructure.standalone import SetupFolder, no_identity_hook
 from flux_folders.services.project_config import ProjectConfigs
 from flux_folders.services.projects import project_names
 
@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "projects":
         result = project_names(folder)
     elif arguments.command == "config":
-        config, warnings = ProjectConfigs(SetupFolder(), PlainJsonFiles(), no_identity_hook).ensure(folder)
+        config, warnings = ProjectConfigs(SetupFolder(), no_identity_hook).ensure(folder)
         result = {"config": config, "warnings": warnings}
     else:
         result = list_presets(folder)

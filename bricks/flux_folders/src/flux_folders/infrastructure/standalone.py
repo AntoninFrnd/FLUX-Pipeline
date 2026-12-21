@@ -1,33 +1,11 @@
-"""The CLI's ports: project.json in <project>/_flux_setup/ written as plain JSON, no repository hook."""
+"""The CLI's ports: project.json in <project>/_flux_setup/, no repository hook."""
 
 from __future__ import annotations
 
-import json
-import os
 from pathlib import Path
 
 SETUP_FOLDER = "_flux_setup"
 PROJECT_FILE = "project.json"
-
-
-class PlainJsonFiles:
-    """JSON files read and written directly (temp sibling + replace)."""
-
-    def read(self, path: Path) -> object:
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-
-    def write(self, path: Path, data: object) -> bool:
-        temporary = path.with_name(f".{path.name}.tmp")
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-            os.replace(temporary, path)
-        except OSError:
-            return False
-        return True
 
 
 class SetupFolder:

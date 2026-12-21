@@ -7,13 +7,13 @@ Imports only `flux_runtime` and `flux_naming` (import-linter contract `flux-fold
 
 | Layer | Holds |
 | --- | --- |
-| `core/ports.py` | `TokenStore`, `JsonFiles`, `ProjectSetup`, `DocumentStore`, `HdaSource` and the callable ports |
+| `core/ports.py` | `TokenStore`, `ProjectSetup`, `DocumentStore`, `HdaSource` and the callable ports |
 | `core/project_schema.py` | `PROJECT_SCHEMA`, defaults, healing, settings merge, resolution, work profiles |
 | `core/relative_path.py` | "Copy Path Relative": a project path as `$PROD/$SEQ/$SHOT/$ASSET` |
 | `core/scene_scripts.py` | the hython script of the sequence render scene |
 | `infrastructure/hython.py` | `run_offline`: a script in an isolated hython, its result back |
 | `infrastructure/preset_library.py` | `<project>/template/presets.json`: slots, link, drop, New Scene copy |
-| `infrastructure/standalone.py` | the CLI's ports: plain JSON in `_flux_setup/`, no repository |
+| `infrastructure/standalone.py` | the CLI's ports: `_flux_setup/`, no repository |
 | `services/project_config.py` | `ProjectConfigs`: read, create / heal (O_EXCL, conflict copies), settings, profiles |
 | `services/projects.py` | `Projects`: create (tree, tokens, config, templates, Painter presets), list |
 | `services/assets.py` | `Assets`: create, heal tokens from disk, list |
@@ -22,6 +22,6 @@ Imports only `flux_runtime` and `flux_naming` (import-linter contract `flux-fold
 | `services/locks.py` | `Locks`: load, set, setup folder always locked |
 | `ui/cli.py` | `flux-folders projects ROOT`, `config PROJECT`, `presets PROJECT` |
 
-The FLUX backend (`backend/features/folder_manager/api.py`) plugs in `core.tokens_store`, `core.json_manager`,
-`core.project_setup`, the repository, the launcher's hython, `dcc.api` (HDA build code, Painter presets),
+The FLUX backend (`backend/features/folder_manager/api.py`) plugs in `core.tokens_store`, `core.project_setup`,
+, the repository, the launcher's hython, `dcc.api` (HDA build code, Painter presets),
 `features.usd` (stage shots, shot stage) and `backend/resources/scenes/houdini`.

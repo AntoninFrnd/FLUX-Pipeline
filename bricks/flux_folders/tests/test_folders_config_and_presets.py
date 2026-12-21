@@ -11,7 +11,7 @@ from pathlib import Path
 
 from flux_folders import Locks, ProjectConfigs, preset_library, relative_path
 from flux_folders.core.project_schema import heal, resolution_of, sanitize_work_profiles, validate_project_config
-from flux_folders.infrastructure.standalone import PlainJsonFiles, SetupFolder
+from flux_folders.infrastructure.standalone import SetupFolder
 from flux_folders.services.project_config import create_exclusive
 from flux_folders.ui.cli import main
 
@@ -49,7 +49,7 @@ class ProjectConfigsTest(unittest.TestCase):
     def setUp(self):
         self.project = Path(tempfile.mkdtemp())
         self.created = []
-        self.configs = ProjectConfigs(SetupFolder(), PlainJsonFiles(), lambda: self.created.append(1))
+        self.configs = ProjectConfigs(SetupFolder(), lambda: self.created.append(1))
 
     def test_ensure_creates_once_and_keeps_the_identity(self):
         first, warnings = self.configs.ensure(self.project)
