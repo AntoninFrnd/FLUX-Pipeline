@@ -2,8 +2,11 @@
 
 > Decision : ADR 0051 puis ADR 0090 (un travail = une scene `.hip`).
 
-FLUX Work (travail Houdini versionne par tache). `work_store.py` (fonctions pures sur disque) :
-* `work_dir(project, seq, shot, task)` : `shots/[{ep}/]{seq}/[{shot}/]work/houdini/{step}` (ADR 0097, 2026-11-30) ;
+FLUX Work (travail Houdini versionne par tache). Le moteur vit dans `bricks/flux_houdini_work` (bricks etape 7) ;
+`api.py` est la porte : elle branche `work_dir` (tokens + layout `flux_naming`), les templates livres
+(`BUNDLED_TEMPLATES`), l'index pipeline (`features.system`) et la Timeline (`features.production`).
+`infrastructure/work_store.py` de la brique (fonctions sur disque) :
+* `work_dir(project, seq, shot, task)` (porte) : `shots/[{ep}/]{seq}/[{shot}/]work/houdini/{step}` (ADR 0097, 2026-11-30) ;
   *task* = un step de plan (fx, cfx, light, render) ; `shot` vide = travail de sequence.
 * Versions `wNNN.json` + `wNNN.hip|.hiplc|.hipnc` (w000 = template ; extension selon la licence qui a sauve,
   `hip_ext_for_license`). `reserve_version` prend le numero par creation exclusive (`O_EXCL`, etat `writing`), jamais
@@ -22,11 +25,11 @@ FLUX Work (travail Houdini versionne par tache). `work_store.py` (fonctions pure
 Les manifestes vivent avec les scenes dans le dossier de travail (comme les fichiers publies), pas dans le
 MetadataRepository : ils decrivent des octets ecrits par Houdini (ADR 0005).
 
-`render_sync.py` (addendum ADR 0051, suivi en direct via `dcc/houdini/shot_sync.py` -> `follow_timeline_from_flux`) :
+`core/render_sync.py` de la brique (addendum ADR 0051, suivi en direct via `dcc/houdini/shot_sync.py` -> `follow_timeline_from_flux`) :
 Work RENDER <-> Timeline Production, comparaison a trois scene / `render_blocks` de la version chargee / Production
-(`plan` : push, pull, conflicts, create, missing ; `apply` : plages + shots crees, verrous respectes).
+(porte `render_plan` : push, pull, conflicts, create, missing ; `render_apply` : plages + shots crees, verrous respectes).
 
-`backup_cleaner.py` (ADR 0090 point 8, ADR 0092) : `scan` / `apply` des backups Houdini des dossiers FLUX Work
+`services/backup_cleaner.py` de la brique (ADR 0090 point 8, ADR 0092) : porte `scan_backups` / `delete_backups` des backups Houdini des dossiers FLUX Work
 (`backup/`, `*_bak*`, jamais `wNNN`) et des copies d'autosave du projet sur ce poste, plus vieux que `keep_days()`
 (reglage `houdini_backup_keep_days`, defaut 14, 0 = coupe), le plus recent de chaque scene garde. `apply` ne supprime que
 les ids d'un nouveau scan, journal `.flux_cleanup/houdini_backups/`. Routes dans `routers/folder_manager.py`
@@ -37,4 +40,4 @@ Routes : `routers/houdini_work.py`, montees sous `/dcc/houdini/work` (`tasks`, `
 `render-sync/apply`). `open` = menu clic droit d'une tache CFX / FX / LIGHT / RENDER dans Production
 (`dcc/houdini/work_open.py` : envoi par `/run` au Houdini deja sur la scene, sinon vierge, sinon le premier ; sinon
 lancement). `launch` n'accepte qu'une scene FLUX Work. Auteur par defaut = utilisateur courant du backend.
-Tests : `tests/houdini_work/`.
+Tests : regles dans `bricks/flux_houdini_work/tests/`, porte et routes dans `tests/houdini_work/`. CLI : `flux houdini-work`.

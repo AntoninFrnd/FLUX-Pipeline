@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from core.logger import get_logger
-from features.houdini_work import work_store
+from features.houdini_work import api as work_api
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -82,8 +82,8 @@ def _project_path(project: str):
 
 def _folder(ref: TaskRef):
     try:
-        return work_store.work_dir(_project_path(ref.project), ref.seq, ref.shot, ref.task)
-    except work_store.WorkError as exc:
+        return work_api.work_dir(_project_path(ref.project), ref.seq, ref.shot, ref.task)
+    except work_api.WorkError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -96,7 +96,7 @@ def _author(author: str) -> str:
 async def _run(fn):
     try:
         return await asyncio.get_running_loop().run_in_executor(None, fn)
-    except work_store.WorkError as exc:
+    except work_api.WorkError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
@@ -109,8 +109,8 @@ async def work_tasks(project: str, category: str = "") -> dict:
     known = (load_tokens(_project_path(project)) or {}).get("step_shot") or []
     tasks = [t for t in WORK_TASKS if t in known]
     if category:
-        tasks = [t for t in tasks if work_store.TASK_CATEGORY.get(t, "").lower() == category.lower()]
-    return {"tasks": tasks, "categories": {t: work_store.TASK_CATEGORY.get(t, "") for t in tasks}}
+        tasks = [t for t in tasks if work_api.TASK_CATEGORY.get(t, "").lower() == category.lower()]
+    return {"tasks": tasks, "categories": {t: work_api.TASK_CATEGORY.get(t, "") for t in tasks}}
 
 
 def _render_setup(project_path, project: str, seq: str, shot: str) -> dict:
@@ -120,10 +120,9 @@ def _render_setup(project_path, project: str, seq: str, shot: str) -> dict:
     from dcc.houdini.hda.flux_sequence_hda import MODULE_FUNCTIONS
     from features.folder_manager import api as rs
 
-    from features.houdini_work import render_sync
     from features.production import api as production_store
 
-    ranges = render_sync.production_ranges(production_store.load_production(project), seq)
+    ranges = work_api.production_ranges(production_store.load_production(project), seq)
     shots = [{"shot": shot.lower()}] if shot else rs.sequence_shots(project_path, seq)
     for item in shots:
         rng = ranges.get(str(item.get("shot", "")).lower())
@@ -138,13 +137,13 @@ async def work_template(project: str, task: str, seq: str = "", shot: str = "") 
     """Source of the w000 of a task (the project's template scene, else FLUX's). render
     also gets its setup plan, applied by the Work when it opens w000."""
     project_path = _project_path(project)
-    path, source = work_store.template_hip(project_path, task)
+    path, source = work_api.template_hip(project_path, task)
     setup = None
     if task.strip() == "render" and seq.strip():
         setup = await asyncio.get_running_loop().run_in_executor(
             None, lambda: _render_setup(project_path, project, seq, shot))
     return {"hip": str(path).replace("\\", "/") if path else "", "source": source,
-            "category": work_store.TASK_CATEGORY.get(task.strip().lower(), ""), "setup": setup}
+            "category": work_api.TASK_CATEGORY.get(task.strip().lower(), ""), "setup": setup}
 
 
 @router.get("/module")
@@ -187,14 +186,14 @@ async def work_assets(project: str) -> dict:
 async def work_status(project: str, seq: str, task: str, shot: str = "", based_on: str = "",
                       author: str = "", host: str = "") -> dict:
     folder = _folder(TaskRef(project=project, seq=seq, shot=shot, task=task))
-    return await _run(lambda: work_store.task_status(folder, based_on=based_on,
+    return await _run(lambda: work_api.task_status(folder, based_on=based_on,
                                                      author=_author(author), host=host))
 
 
 @router.post("/reserve")
 async def work_reserve(req: ReserveRequest) -> dict:
     folder = _folder(req)
-    return await _run(lambda: work_store.reserve_version(
+    return await _run(lambda: work_api.reserve_version(
         folder, author=_author(req.author), host=req.host, based_on=req.based_on,
         comment=req.comment, houdini_version=req.houdini_version, license=req.license,
         category=req.category, project=req.project, seq=req.seq, shot=req.shot,
@@ -204,7 +203,7 @@ async def work_reserve(req: ReserveRequest) -> dict:
 @router.post("/commit")
 async def work_commit(req: CommitRequest) -> dict:
     folder = _folder(req)
-    return await _run(lambda: work_store.commit_version(
+    return await _run(lambda: work_api.commit_version(
         folder, req.version, size=req.size, node_types=req.node_types,
         external_deps=req.external_deps, embedded_hdas=req.embedded_hdas,
         render_blocks=req.render_blocks))
@@ -216,7 +215,7 @@ async def work_start(req: LockRequest) -> dict:
     the task has none (Houdini then saves w001 at once, ADR 0090)."""
     folder = _folder(req)
     project_path = _project_path(req.project)
-    return await _run(lambda: work_store.start_work(
+    return await _run(lambda: work_api.start_work(
         folder, project_path, project=req.project, seq=req.seq, shot=req.shot,
         task=req.task, author=_author(req.author), host=req.host))
 
@@ -243,7 +242,7 @@ async def work_launch(req: LaunchRequest) -> dict:
     FLUX Work version is accepted (never an arbitrary file)."""
     from dcc.houdini import work_open as wo
 
-    if work_store.identify(req.path) is None:
+    if work_api.identify(req.path) is None:
         raise HTTPException(status_code=400, detail="Pas une scene FLUX Work : %s" % req.path)
     return await asyncio.get_running_loop().run_in_executor(None, lambda: wo.launch_work(req.path))
 
@@ -252,30 +251,30 @@ async def work_launch(req: LaunchRequest) -> dict:
 async def work_identify(path: str) -> dict:
     """Task of an opened scene from its manifest; {"work": None} for a free scene."""
     return {"work": await asyncio.get_running_loop().run_in_executor(
-        None, lambda: work_store.identify(path))}
+        None, lambda: work_api.identify(path))}
 
 
 @router.post("/abort")
 async def work_abort(req: VersionRequest) -> dict:
     folder = _folder(req)
-    return {"removed": await _run(lambda: work_store.abort_version(folder, req.version))}
+    return {"removed": await _run(lambda: work_api.abort_version(folder, req.version))}
 
 
 @router.post("/lock")
 async def work_lock(req: LockRequest) -> dict:
     folder = _folder(req)
-    return await _run(lambda: work_store.take_lock(folder, author=_author(req.author),
+    return await _run(lambda: work_api.take_lock(folder, author=_author(req.author),
                                                    host=req.host, force=req.force))
 
 
 @router.post("/unlock")
 async def work_unlock(req: LockRequest) -> dict:
     folder = _folder(req)
-    return {"released": await _run(lambda: work_store.release_lock(
+    return {"released": await _run(lambda: work_api.release_lock(
         folder, author=_author(req.author), host=req.host))}
 
 
-# ── Autosave and recovery (features/houdini_work/autosave.py, ADR 0090 point 6) ───
+# ── Autosave and recovery (bricks/flux_houdini_work autosave, ADR 0090 point 6) ───
 
 class SlotRequest(TaskRef):
     ext: str = ".hip"
@@ -284,20 +283,17 @@ class SlotRequest(TaskRef):
 @router.get("/autosave/config")
 async def autosave_config() -> dict:
     """Interval of this machine (advanced switch, 0 = off) and the local autosave folder."""
-    from features.houdini_work import autosave
-
-    return {"minutes": autosave.interval_minutes(), "dir": str(autosave.autosave_root()).replace("\\", "/")}
+    return {"minutes": work_api.autosave_interval_minutes(),
+            "dir": str(work_api.autosave_root()).replace("\\", "/")}
 
 
 @router.post("/autosave/slot")
 async def autosave_slot(req: SlotRequest) -> dict:
     """Local file the next autosave of this work is written to (3 rotating copies)."""
-    from features.houdini_work import autosave
-
     def _go():
-        directory = autosave.autosave_dir(autosave.autosave_root(), req.project, req.seq,
+        directory = work_api.autosave_dir(work_api.autosave_root(), req.project, req.seq,
                                           req.shot, req.task)
-        return {"path": str(autosave.next_slot_path(directory, req.ext)).replace("\\", "/")}
+        return {"path": str(work_api.next_slot_path(directory, req.ext)).replace("\\", "/")}
 
     return await _run(_go)
 
@@ -305,49 +301,42 @@ async def autosave_slot(req: SlotRequest) -> dict:
 @router.get("/autosave/candidate")
 async def autosave_candidate(project: str, seq: str, task: str, shot: str = "") -> dict:
     """Autosave newer than the newest version of the work, to propose at opening."""
-    from features.houdini_work import autosave
-
     ref = TaskRef(project=project, seq=seq, shot=shot, task=task)
     folder = _folder(ref)
-    return {"candidate": await _run(lambda: autosave.candidate(
-        autosave.autosave_root(), folder, project, seq, shot, task))}
+    return {"candidate": await _run(lambda: work_api.autosave_candidate(folder, project, seq, shot, task))}
 
 
 @router.post("/autosave/recover")
 async def autosave_recover(req: LockRequest) -> dict:
     """The newest autosave becomes the next version wNNN+1 (never an overwrite)."""
-    from features.houdini_work import autosave
-
     folder = _folder(req)
-    return await _run(lambda: autosave.recover(
-        autosave.autosave_root(), folder, project=req.project, seq=req.seq,
+    return await _run(lambda: work_api.recover_autosave(
+        folder, project=req.project, seq=req.seq,
         shot=req.shot, task=req.task, author=_author(req.author), host=req.host))
 
 
-# ── RENDER <-> Production Timeline (features/houdini_work/render_sync.py) ─────────
+# ── RENDER <-> Production Timeline (bricks/flux_houdini_work render_sync) ─────────
 
 @router.post("/render-sync/plan")
 async def render_sync_plan(req: RenderPlanRequest) -> dict:
     """Three-way compare scene / base version / Production for the render Work."""
-    from features.houdini_work import render_sync
     from features.production import api as production_store
 
     folder = _folder(req)
     base_blocks = None
     if req.base_version:
-        manifest = next((v for v in work_store.list_versions(folder) if v["version"] == req.base_version), None)
+        manifest = next((v for v in work_api.list_versions(folder) if v["version"] == req.base_version), None)
         if manifest is not None and "render_blocks" in manifest:
             base_blocks = manifest.get("render_blocks") or []
     production = await asyncio.get_running_loop().run_in_executor(
         None, lambda: production_store.load_production(req.project))
-    return render_sync.plan(req.blocks, base_blocks, production, req.seq)
+    return work_api.render_plan(req.blocks, base_blocks, production, req.seq)
 
 
 @router.post("/render-sync/apply")
 async def render_sync_apply(req: RenderApplyRequest) -> dict:
     """Write the pushed ranges / created shots into Production through the normal save
     (stages regenerated, open Houdini notified, folders of new shots created)."""
-    from features.houdini_work import render_sync
     from features.production import api as production_store
     from routers.production import ProductionPayload, put_production
 
@@ -355,7 +344,7 @@ async def render_sync_apply(req: RenderApplyRequest) -> dict:
     production = await asyncio.get_running_loop().run_in_executor(
         None, lambda: production_store.load_production(req.project))
     try:
-        done = render_sync.apply(production, req.seq, req.push, req.create)
+        done = work_api.render_apply(production, req.seq, req.push, req.create)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if done["updated"] or done["created"]:
