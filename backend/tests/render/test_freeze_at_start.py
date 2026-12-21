@@ -1,6 +1,7 @@
 # Freeze when a scheduled job starts: blade script, serial Tractor job, router wiring, team setting.
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 import tempfile
@@ -11,9 +12,16 @@ from unittest import mock
 from pxr import Sdf, UsdUtils
 
 from core.publish_store import last_pointer as lp
-from features.render import job_builder, team_settings
-from features.render.blade import flux_freeze_at_start as blade
+from features.render import api as render_api
+from flux_render.core import job_spec as job_builder
+from flux_render.services import freeze as brick_freeze
+from flux_render.services import render_settings as team_settings
 from tests.render.studio_fixture import write_env
+
+_spec = importlib.util.spec_from_file_location("flux_freeze_at_start", brick_freeze.FREEZE_AT_START_SCRIPT)
+blade = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(blade)
+
 
 _LEAF = '#usda 1.0\n(\n    defaultPrim = "A"\n)\ndef Xform "A" {}\n'
 
@@ -75,15 +83,16 @@ class BladeScript(unittest.TestCase):
         self.assertTrue((self.job / "sh_casting_frozen.usda").is_file())
 
     def test_source_last_pointer_uses_its_target(self):
-        last = lp.write_last(self.stage_dir, "sh", ".usda", self.stage, 1, lp.MODE_LAYER, user="t",
-                             layer_target="v001/sh.usda")
+        last = lp.write_last(
+            self.stage_dir, "sh", ".usda", self.stage, 1, lp.MODE_LAYER, user="t", layer_target="v001/sh.usda"
+        )
         result = blade.freeze(str(last), str(self.out))
         self.assertTrue(result["source"].endswith("stage/v001/sh.usda"))
         self.assertTrue((self.job / "sh_casting_frozen.usda").is_file())
 
     def test_deeper_last_is_a_warning(self):
         deep = self.dept_dir / "v001" / "anim_v001.usda"
-        deep.write_text('#usda 1.0\n(\n    subLayers = [@../../asset/last/tree_last.usda@]\n)\n', encoding="utf-8")
+        deep.write_text("#usda 1.0\n(\n    subLayers = [@../../asset/last/tree_last.usda@]\n)\n", encoding="utf-8")
         result = blade.freeze(str(self.stage / "sh.usda"), str(self.out))
         self.assertTrue(any("last/tree_last.usda" in w.replace("\\", "/") for w in result["warnings"]))
 
@@ -94,28 +103,42 @@ class BladeScript(unittest.TestCase):
 
 
 def _spec(**kw) -> job_builder.RenderJobSpec:
-    base = dict(title="P SH v001", project="P", user="adam", usd_path="//srv/p/sh/render/v001/_job/SH_frozen.usda",
-                output_pattern="//srv/p/sh/render/v001/SH.$F4.exr", frame_start=1, frame_end=10,
-                chunk_size=5, service="ROOM0321")
+    base = dict(
+        title="P SH v001",
+        project="P",
+        user="adam",
+        usd_path="//srv/p/sh/render/v001/_job/SH_frozen.usda",
+        output_pattern="//srv/p/sh/render/v001/SH.$F4.exr",
+        frame_start=1,
+        frame_end=10,
+        chunk_size=5,
+        service="ROOM0321",
+    )
     base.update(kw)
     return job_builder.RenderJobSpec(**base)
 
 
 class SerialJob(unittest.TestCase):
     def test_freeze_task_runs_before_the_chunks(self):
-        alf = job_builder.to_alf(_spec(
-            freeze_source="//srv/p/sh/usd/SH_v004/SH.usda",
-            freeze_script="//srv/p/sh/render/v001/_job/flux_freeze_at_start.py",
-            freeze_python="C:\\Program Files\\Pixar\\Tractor-2.4\\bin\\rmanpy.exe",
-            freeze_houdini="C:/Program Files/Side Effects Software/Houdini 21.0.440"))
+        alf = job_builder.to_alf(
+            _spec(
+                freeze_source="//srv/p/sh/usd/SH_v004/SH.usda",
+                freeze_script="//srv/p/sh/render/v001/_job/flux_freeze_at_start.py",
+                freeze_python="C:\\Program Files\\Pixar\\Tractor-2.4\\bin\\rmanpy.exe",
+                freeze_houdini="C:/Program Files/Side Effects Software/Houdini 21.0.440",
+            )
+        )
         self.assertIn("-serialsubtasks 1", alf.splitlines()[1])
         freeze_at = alf.index("gel au demarrage")
         self.assertLess(freeze_at, alf.index("Task -title {rendu} -subtasks {"))
         self.assertLess(freeze_at, alf.index("frames 1-5"))
-        self.assertIn("{C:/Program Files/Pixar/Tractor-2.4/bin/rmanpy.exe} "
-                      "//srv/p/sh/render/v001/_job/flux_freeze_at_start.py --houdini "
-                      "{C:/Program Files/Side Effects Software/Houdini 21.0.440} //srv/p/sh/usd/SH_v004/SH.usda "
-                      "//srv/p/sh/render/v001/_job/SH_frozen.usda} -service {ROOM0321}", alf)
+        self.assertIn(
+            "{C:/Program Files/Pixar/Tractor-2.4/bin/rmanpy.exe} "
+            "//srv/p/sh/render/v001/_job/flux_freeze_at_start.py --houdini "
+            "{C:/Program Files/Side Effects Software/Houdini 21.0.440} //srv/p/sh/usd/SH_v004/SH.usda "
+            "//srv/p/sh/render/v001/_job/SH_frozen.usda} -service {ROOM0321}",
+            alf,
+        )
         self.assertEqual(alf.count("{"), alf.count("}"))
 
     def test_no_freeze_task_by_default(self):
@@ -125,8 +148,15 @@ class SerialJob(unittest.TestCase):
 
     def test_freeze_source_drive_letter_is_refused(self):
         with self.assertRaises(job_builder.JobValidationError):
-            job_builder.to_alf(_spec(freeze_source="U:/p/SH.usda", freeze_script="//srv/x.py", freeze_python="p.exe",
-                                     freeze_houdini="C:/H", forbid_drive_letters=True))
+            job_builder.to_alf(
+                _spec(
+                    freeze_source="U:/p/SH.usda",
+                    freeze_script="//srv/x.py",
+                    freeze_python="p.exe",
+                    freeze_houdini="C:/H",
+                    forbid_drive_letters=True,
+                )
+            )
         with self.assertRaises(job_builder.JobValidationError):
             job_builder.to_alf(_spec(freeze_source="//srv/SH.usda", freeze_script="//srv/x.py", freeze_python="p.exe"))
 
@@ -135,12 +165,12 @@ class Settings(unittest.TestCase):
     def test_freeze_when_and_houdini_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "render.json"
-            s = team_settings.read_settings("P", path)
+            s = team_settings.read_settings(path)
             self.assertEqual(s["freeze_when"], "start")
             self.assertEqual(s["houdini_path"], "")  # no studio default in the code
             with self.assertRaises(ValueError):
-                team_settings.write_settings("P", {"freeze_when": "later"}, path)
-            s = team_settings.write_settings("P", {"freeze_when": "submit", "houdini_path": "D:\\H21\\"}, path)
+                team_settings.write_settings(path, {"freeze_when": "later"}, {})
+            s = team_settings.write_settings(path, {"freeze_when": "submit", "houdini_path": "D:\\H21\\"}, {})
             self.assertEqual((s["freeze_when"], s["houdini_path"]), ("submit", "D:/H21"))
 
 
@@ -150,11 +180,14 @@ class HoudiniLookup(unittest.TestCase):
     def setUp(self):
         self.sfx = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.sfx, True)
-        for version, py in (("Houdini 20.5.445", "python311"), ("Houdini 22.0.100", "python312"),
-                            ("Houdini 21.0.440", "python311")):
+        for version, py in (
+            ("Houdini 20.5.445", "python311"),
+            ("Houdini 22.0.100", "python312"),
+            ("Houdini 21.0.440", "python311"),
+        ):
             (self.sfx / version / py).mkdir(parents=True)
             (self.sfx / version / py / "python.exe").write_bytes(b"")
-        (self.sfx / "Houdini 20.5.445" / "python39").mkdir()   # old leftovers: no python.exe
+        (self.sfx / "Houdini 20.5.445" / "python39").mkdir()  # old leftovers: no python.exe
         (self.sfx / "Houdini Server").mkdir()
 
     def test_own_python_of_the_team_houdini(self):
@@ -194,14 +227,15 @@ class RouterWiring(unittest.TestCase):
         self.stage.parent.mkdir()
         self.stage.write_text(_LEAF, encoding="utf-8")
         from features.usd_assembler import shot_stage
+
         patches = [
             mock.patch.object(render.project_utils, "project_exists", return_value=True),
             mock.patch.object(render.project_utils, "get_project_path", return_value=str(self.tmp)),
             mock.patch("core.paths.get_project_render_path", return_value=self.render_json),
             mock.patch.object(render.config, "get_current_user", return_value="adam"),
-            mock.patch.object(render.farm_paths, "_unc_of_drive", return_value=None),
+            mock.patch.object(render.render_api.farm_paths, "unc_of_drive", return_value=None),
             # Hermetic: no studio environment, and the active user may do everything (roles have their own tests).
-            mock.patch.object(render.studio_env, "environment_file", return_value=write_env(self.tmp)),
+            mock.patch.object(render.render_api, "environment_file", return_value=write_env(self.tmp)),
             mock.patch.object(render.roles_api, "require"),
             mock.patch.dict("os.environ", {"TRACTOR_ENGINE": ""}),
             mock.patch.object(shot_stage, "load_project_production", return_value=({}, False)),
@@ -211,8 +245,8 @@ class RouterWiring(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         stage_info = {"usd": str(self.stage), "frozen": False, "warnings": [], "version": "v004", "audit": {}}
-        self.live = mock.patch("features.render.freeze.live_shot", return_value=stage_info)
-        self.frozen = mock.patch("features.render.freeze.freeze_shot", return_value={**stage_info, "frozen": True})
+        self.live = mock.patch("features.render.api.live_shot", return_value=stage_info)
+        self.frozen = mock.patch("features.render.api.freeze_shot", return_value={**stage_info, "frozen": True})
 
     def _submit(self, **body) -> tuple[dict, str]:
         with self.live as live, self.frozen as frozen:
@@ -248,8 +282,10 @@ class RouterWiring(unittest.TestCase):
         self.assertNotIn("gel au demarrage", alf)
 
     def test_bad_freeze_when_is_400(self):
-        r = self.client.post("/render/submit", json={"project": "P", "seq": "010", "shot": "0010",
-                                                      "start_at": "2026-10-24T02:00", "freeze_when": "later"})
+        r = self.client.post(
+            "/render/submit",
+            json={"project": "P", "seq": "010", "shot": "0010", "start_at": "2026-10-24T02:00", "freeze_when": "later"},
+        )
         self.assertEqual(r.status_code, 400)
 
 

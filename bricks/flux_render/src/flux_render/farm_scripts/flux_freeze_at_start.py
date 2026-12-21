@@ -15,7 +15,7 @@ the backend's usd-core when the tests import it). Python 2.7 and 3.
     next to <output> as <name>_frozen.usda, with each LAST path (last/<base>_last.usd*) replaced by the vNNN it
     points to right now (customLayerData.flux.target, else its first sublayer) and every
     other path made absolute (UNC), so the copies read the same files from anywhere.
-  * Same limit as the freeze at submit (features/render/freeze.py): a LAST read deeper
+  * Same limit as the freeze at submit (flux_render/services/freeze.py): a LAST read deeper
     (department vNNN -> asset LAST) is reported, not frozen.
 
 Exit code 1 when the source cannot be read: Tractor then stops the job before rendering.

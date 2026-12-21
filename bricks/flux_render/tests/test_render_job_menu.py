@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.render import tractor_bridge as tb
+from flux_render.infrastructure import tractor_bridge as tb
 
-_SCRIPT = Path(__file__).resolve().parents[2] / "features" / "render" / "bridge" / "flux_tractor_bridge.py"
+_SCRIPT = Path(__file__).resolve().parents[1] / "src" / "flux_render" / "farm_scripts" / "flux_tractor_bridge.py"
 
 
 def _bridge_module():
@@ -41,6 +41,7 @@ class FakeTq:
     def __getattr__(self, name):
         def op(job, **kw):
             self.calls.append((name, job, kw))
+
         return op
 
 
@@ -57,12 +58,20 @@ class BridgeOps(unittest.TestCase):
             return self.bridge.VERBS[name]({"jid": 7, **req})
 
     def test_each_menu_entry_calls_the_dashboard_operation_on_one_job(self):
-        expected = {"retry": "retryerrors", "skip_errors": "skiperrors", "restart": "restart", "archive": "delete",
-                    "lock": "lock", "unlock": "unlock", "pause": "pause", "resume": "unpause"}
+        expected = {
+            "retry": "retryerrors",
+            "skip_errors": "skiperrors",
+            "restart": "restart",
+            "archive": "delete",
+            "lock": "lock",
+            "unlock": "unlock",
+            "pause": "pause",
+            "resume": "unpause",
+        }
         for verb, call in expected.items():
             tq = FakeTq()
             self.assertEqual(self.run_op(verb, tq, user="adam"), {"jid": 7})
-            self.assertEqual(tq.calls[0][:2], (call, [{"jid": 7}]), verb)   # exact list, never a search
+            self.assertEqual(tq.calls[0][:2], (call, [{"jid": 7}]), verb)  # exact list, never a search
         tq = FakeTq()
         self.run_op("lock", tq, user="adam")
         self.assertEqual(tq.calls[0][2], {"note": "FLUX adam"})
@@ -72,7 +81,7 @@ class BridgeOps(unittest.TestCase):
         self.run_op("restore", tq)
         self.assertEqual(tq.calls, [("undelete", [{"jid": 7}], {})])
         with self.assertRaises(ValueError):
-            self.run_op("archive", FakeTq(live=()))     # unknown job: nothing sent
+            self.run_op("archive", FakeTq(live=()))  # unknown job: nothing sent
 
     def test_shuffle_and_trace_use_the_dashboard_requests(self):
         self.run_op("shuffle_top", FakeTq())
@@ -93,6 +102,7 @@ class BackendGuards(unittest.TestCase):
             if verb == "jobs":
                 return {"jobs": [{"jid": 7, "metadata": json.dumps({"user": owner})}]}
             return {"jid": args.get("jid")}
+
         return calls, fake_call
 
     def test_every_action_checks_the_owner_first(self):
@@ -110,7 +120,7 @@ class BackendGuards(unittest.TestCase):
                 tb.job_action("archive", self.settings(), "adam", 7)
             with self.assertRaises(tb.BridgeError):
                 tb.job_action("delete_everything", self.settings(), "adam", 7)
-        self.assertEqual([c[0] for c in calls], ["jobs"])    # nothing written
+        self.assertEqual([c[0] for c in calls], ["jobs"])  # nothing written
         with self.assertRaises(tb.BridgeError):
             tb.job_action("restart", self.settings(dry_run=True), "adam", 7)
 

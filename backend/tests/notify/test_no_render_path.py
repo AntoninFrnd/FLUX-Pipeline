@@ -13,7 +13,7 @@ BACKEND = Path(__file__).resolve().parents[2]
 NOTIFY = BACKEND / "features" / "notify"
 
 # Anything that can submit, cancel, relaunch or kill a job or a DCC process.
-FORBIDDEN = ("features.render", "features.dispatcher", "features.usd_assembler", "features.launcher",
+FORBIDDEN = ("features.render", "flux_render", "features.dispatcher", "features.usd_assembler", "features.launcher",
              "flux_flows", "flux_actions", "routers.render", "routers.dcc", "dcc", "core.dcc_process")
 
 

@@ -7,7 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / "features" / "render" / "bridge" / "flux_tractor_bridge.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "src" / "flux_render" / "farm_scripts" / "flux_tractor_bridge.py"
 
 
 def _run(stdin: str) -> dict:

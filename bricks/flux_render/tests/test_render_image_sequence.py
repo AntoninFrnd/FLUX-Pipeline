@@ -1,4 +1,5 @@
 """Image sequence found from a pasted path (denoise of an already rendered sequence)."""
+
 from __future__ import annotations
 
 import shutil
@@ -6,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from features.render import image_sequence as seq
+from flux_render.infrastructure import image_sequence as seq
 
 
 class Find(unittest.TestCase):
@@ -20,8 +21,11 @@ class Find(unittest.TestCase):
     def test_from_one_frame_pattern_or_folder(self):
         for given in ("SQ01_SH010.1002.exr", "SQ01_SH010.####.exr", "SQ01_SH010.$F4.exr", ""):
             out = seq.find(str(self.dir / given) if given else str(self.dir))
-            self.assertEqual((out["pattern"], out["first"], out["last"], out["count"], out["missing"]),
-                             ("SQ01_SH010.$F4.exr", 1001, 1005, 4, [1004]), given)
+            self.assertEqual(
+                (out["pattern"], out["first"], out["last"], out["count"], out["missing"]),
+                ("SQ01_SH010.$F4.exr", 1001, 1005, 4, [1004]),
+                given,
+            )
 
     def test_refused(self):
         (self.dir / "other.0001.exr").write_bytes(b"")
