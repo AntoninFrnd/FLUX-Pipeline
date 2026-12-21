@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.render import job_builder as jb
-from features.render import tractor_bridge as tb
+from flux_render.core import job_spec as jb
+from flux_render.infrastructure import tractor_bridge as tb
 
 _OK_BRIDGE = textwrap.dedent("""
     import json, os, sys
@@ -63,8 +63,12 @@ class BridgeTestCase(unittest.TestCase):
     def settings(self, source=_OK_BRIDGE, **over):
         script = self.tmp / "bridge.py"
         script.write_text(source, encoding="utf-8")
-        base = {"bridge_python": sys.executable, "bridge_script": str(script),
-                "engine": "tractor:5600", "dry_run": False}
+        base = {
+            "bridge_python": sys.executable,
+            "bridge_script": str(script),
+            "engine": "tractor:5600",
+            "dry_run": False,
+        }
         base.update(over)
         return base
 
@@ -142,22 +146,29 @@ class SpoolTests(BridgeTestCase):
 
     def test_invalid_spec_raises_validation_error(self):
         with self.assertRaises(jb.JobValidationError):
-            tb.spool(_spec(output_pattern="C:/r/a.$F4.exr", forbid_drive_letters=True), self.settings(), "adam", self.tmp / "r")
+            tb.spool(
+                _spec(output_pattern="C:/r/a.$F4.exr", forbid_drive_letters=True),
+                self.settings(),
+                "adam",
+                self.tmp / "r",
+            )
 
 
 class QueryAndActionTests(BridgeTestCase):
     def test_jobs_and_blades_dry_run(self):
         s = self.settings(dry_run=True, bridge_python="")
         self.assertEqual(tb.jobs(s, "adam"), {"jobs": [], "dry_run": True})
-        self.assertEqual(tb.blades(s, "adam"),
-                         {"blades": [], "active_by_project": {}, "dry_run": True})
+        self.assertEqual(tb.blades(s, "adam"), {"blades": [], "active_by_project": {}, "dry_run": True})
 
     def test_jobs_lists_every_state_and_owner(self):
         out = tb.jobs(self.settings(), "adam", project="team_a", days=14)
-        self.assertEqual([(j["jid"], j["state"], j["flux_user"]) for j in out["jobs"]],
-                         [(7, "done", "adam"), (8, "error", "")])
+        self.assertEqual(
+            [(j["jid"], j["state"], j["flux_user"]) for j in out["jobs"]], [(7, "done", "adam"), (8, "error", "")]
+        )
         echo = out["jobs"][0]["echo"]
-        self.assertEqual((echo["login"], echo["user"]), ("", "adam"))  # no engine_user: the bridge falls back to the FLUX user
+        self.assertEqual(
+            (echo["login"], echo["user"]), ("", "adam")
+        )  # no engine_user: the bridge falls back to the FLUX user
         self.assertEqual((echo["days"], echo["project"], echo.get("owner")), (14, "team_a", None))
         self.assertEqual(out["jobs"][0]["metadata"], {"user": "adam"})
 
@@ -175,9 +186,14 @@ class QueryAndActionTests(BridgeTestCase):
         self.assertEqual(out["jobs"][0]["echo"]["login"], "farm")
 
     def test_job_state(self):
-        cases = [({"deletetime": "x", "numActive": 1}, "deleted"), ({"pausetime": "x"}, "paused"),
-                 ({"numActive": 2, "numError": 1}, "active"), ({"numError": 1}, "error"),
-                 ({"numTasks": 3, "numDone": 3}, "done"), ({"numTasks": 3, "numDone": 1}, "waiting")]
+        cases = [
+            ({"deletetime": "x", "numActive": 1}, "deleted"),
+            ({"pausetime": "x"}, "paused"),
+            ({"numActive": 2, "numError": 1}, "active"),
+            ({"numError": 1}, "error"),
+            ({"numTasks": 3, "numDone": 3}, "done"),
+            ({"numTasks": 3, "numDone": 1}, "waiting"),
+        ]
         for job, state in cases:
             self.assertEqual(tb.job_state(job), state, job)
 
@@ -191,13 +207,13 @@ class QueryAndActionTests(BridgeTestCase):
 
     def test_actions_refused_in_dry_run(self):
         s = self.settings(dry_run=True)
-        for fn in (tb.kill, tb.retry, tb.pause, tb.resume):
+        for fn in _ACTIONS:
             with self.assertRaises(tb.BridgeError) as ctx:
                 fn(s, "adam", 7)
             self.assertIn("Mode simulation", str(ctx.exception))
 
     def test_actions_real(self):
-        for fn in (tb.kill, tb.retry, tb.pause, tb.resume):
+        for fn in _ACTIONS:
             self.assertEqual(fn(self.settings(), "adam", 7), {"jid": 7})
 
     def test_actions_refused_on_other_jobs(self):
@@ -206,6 +222,10 @@ class QueryAndActionTests(BridgeTestCase):
             with self.assertRaises(tb.BridgeError) as ctx:
                 tb.kill(self.settings(), user or "nobody", 7)
             self.assertIn("pas ete lance par vous", str(ctx.exception))
+
+
+# kill, retry, pause, resume of one job (the Dashboard menu goes through job_action).
+_ACTIONS = [tb.kill] + [lambda s, u, j, v=verb: tb.job_action(v, s, u, j) for verb in ("retry", "pause", "resume")]
 
 
 if __name__ == "__main__":

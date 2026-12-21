@@ -1,4 +1,5 @@
 """Farm Shares of the engine limits.config: parse, warn, cache, and the locked environment edit."""
+
 from __future__ import annotations
 
 import io
@@ -8,7 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.render import farm_limits as fl
+from flux_render.core import limits_config as fl
+from flux_render.infrastructure import engine_config as ec
 
 # Same shape as the school file (2026-10-23): '#' and '//' comment lines, a trailing comma.
 SAMPLE = """{
@@ -58,10 +60,10 @@ class Parse(unittest.TestCase):
         self.assertEqual(fl.parse_shares('{"Limits": []}'), {})
 
     def test_config_url(self):
-        self.assertEqual(fl.config_url("192.0.2.10"), "http://192.0.2.10/Tractor/config?file=limits.config")
-        self.assertEqual(fl.config_url("tractor:5600"), "http://tractor:5600/Tractor/config?file=limits.config")
+        self.assertEqual(ec.config_url("192.0.2.10"), "http://192.0.2.10/Tractor/config?file=limits.config")
+        self.assertEqual(ec.config_url("tractor:5600"), "http://tractor:5600/Tractor/config?file=limits.config")
         for bad in ("", "  ", "a b", "x/../y", "h?file=x"):
-            self.assertIsNone(fl.config_url(bad))
+            self.assertIsNone(ec.config_url(bad))
 
 
 class Warning(unittest.TestCase):
@@ -87,28 +89,31 @@ class Warning(unittest.TestCase):
 
 class Fetch(unittest.TestCase):
     def setUp(self):
-        fl._cache.clear()
-        self.addCleanup(fl._cache.clear)
+        ec._cache.clear()
+        self.addCleanup(ec._cache.clear)
 
     def test_cached_and_read_only(self):
-        with mock.patch.object(fl.urllib.request, "urlopen", return_value=io.BytesIO(SAMPLE.encode())) as get:
-            first = fl.fetch_shares("192.0.2.10")
-            again = fl.fetch_shares("192.0.2.10")
+        with mock.patch.object(ec.urllib.request, "urlopen", return_value=io.BytesIO(SAMPLE.encode())) as get:
+            first = ec.fetch_shares("192.0.2.10")
+            again = ec.fetch_shares("192.0.2.10")
         self.assertEqual(fl.teams(first), ["Andhakara", "Hold", "Lum", "MortalKoil"])
         self.assertIs(again, first)
         get.assert_called_once()
         self.assertEqual(get.call_args.args[0], "http://192.0.2.10/Tractor/config?file=limits.config")  # GET only
 
     def test_engine_down_is_unknown(self):
-        with mock.patch.object(fl.urllib.request, "urlopen", side_effect=OSError("timed out")) as get:
-            self.assertIsNone(fl.fetch_shares("192.0.2.10"))
-            self.assertIsNone(fl.fetch_shares("192.0.2.10"))  # failure cached a minute
+        with mock.patch.object(ec.urllib.request, "urlopen", side_effect=OSError("timed out")) as get:
+            self.assertIsNone(ec.fetch_shares("192.0.2.10"))
+            self.assertIsNone(ec.fetch_shares("192.0.2.10"))  # failure cached a minute
         get.assert_called_once()
-        self.assertIsNone(fl.fetch_shares(""))
+        self.assertIsNone(ec.fetch_shares(""))
 
 
-TEAMS = {"Andhakara": {"nominal": 0.2, "cap": 0.99}, "Annee4": {"nominal": 0.1, "cap": 0.3},
-         "default": {"nominal": 0.1, "cap": 0.1}}
+TEAMS = {
+    "Andhakara": {"nominal": 0.2, "cap": 0.99},
+    "Annee4": {"nominal": 0.1, "cap": 0.3},
+    "default": {"nominal": 0.1, "cap": 0.1},
+}
 
 
 class EditShares(unittest.TestCase):
@@ -122,9 +127,13 @@ class EditShares(unittest.TestCase):
                 fl.check_unlock(phrase)
 
     def test_check_teams(self):
-        for bad in ({}, {"A": {"nominal": 0.2, "cap": 0.5}},  # no default
-                    {"a b": {"nominal": 0.1, "cap": 0.1}, "default": {"nominal": 0.1, "cap": 0.1}},
-                    {"default": {"nominal": 1.5, "cap": 0.1}}, {"default": {"nominal": 0.1, "cap": 0}}):
+        for bad in (
+            {},
+            {"A": {"nominal": 0.2, "cap": 0.5}},  # no default
+            {"a b": {"nominal": 0.1, "cap": 0.1}, "default": {"nominal": 0.1, "cap": 0.1}},
+            {"default": {"nominal": 1.5, "cap": 0.1}},
+            {"default": {"nominal": 0.1, "cap": 0}},
+        ):
             with self.assertRaises(fl.LimitsError):
                 fl.check_teams(bad)
 
@@ -149,8 +158,8 @@ class EditShares(unittest.TestCase):
 
     def test_write_backs_up_then_replaces(self):
         folder = self._folder()
-        with mock.patch.object(fl, "engine_text", return_value=SAMPLE):
-            out = fl.write_shares(str(folder), "eng", TEAMS, "Understand")
+        with mock.patch.object(ec, "engine_text", return_value=SAMPLE):
+            out = ec.write_shares(str(folder), "eng", TEAMS, "Understand")
         self.assertEqual(out["shares"]["husk"], TEAMS)
         written = (folder / "limits.config").read_bytes().decode("utf-8")
         self.assertEqual(fl.parse_shares(written)["husk"], TEAMS)
@@ -164,12 +173,12 @@ class EditShares(unittest.TestCase):
         folder = self._folder()
         before = (folder / "limits.config").read_bytes()
         for served in (None, SAMPLE.replace("0.1}", "0.2}")):
-            with mock.patch.object(fl, "engine_text", return_value=served), self.assertRaises(fl.LimitsError):
-                fl.write_shares(str(folder), "eng", TEAMS, "Understand")
-        with mock.patch.object(fl, "engine_text", return_value=SAMPLE), self.assertRaises(fl.LimitsError):
-            fl.write_shares(str(folder), "eng", TEAMS, "wrong")
+            with mock.patch.object(ec, "engine_text", return_value=served), self.assertRaises(fl.LimitsError):
+                ec.write_shares(str(folder), "eng", TEAMS, "Understand")
+        with mock.patch.object(ec, "engine_text", return_value=SAMPLE), self.assertRaises(fl.LimitsError):
+            ec.write_shares(str(folder), "eng", TEAMS, "wrong")
         with self.assertRaises(fl.LimitsError):
-            fl.write_shares("", "eng", TEAMS, "Understand")
+            ec.write_shares("", "eng", TEAMS, "Understand")
         self.assertEqual((folder / "limits.config").read_bytes(), before)
         self.assertEqual([p.name for p in folder.iterdir()], ["limits.config"])  # no backup either
 

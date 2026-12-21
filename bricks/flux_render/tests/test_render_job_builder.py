@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from features.render import job_builder as jb
+from flux_render.core import job_spec as jb
+from flux_render.infrastructure import tractor_bridge as tb
 
 
 def _spec(**over):
@@ -110,12 +111,11 @@ class DenoiseTests(unittest.TestCase):
     """RenderMan denoise_batch after the render, same job (2026-10-23)."""
 
     def test_render_then_denoise_in_order(self):
-        alf = jb.to_alf(_spec(renderer="renderman", denoise=True, denoise_exe=DENOISE,
-                             denoise_tag="Denoise"))
+        alf = jb.to_alf(_spec(renderer="renderman", denoise=True, denoise_exe=DENOISE, denoise_tag="Denoise"))
         self.assertIn("-serialsubtasks 1", alf.splitlines()[1])
         self.assertLess(alf.index("Task -title {rendu} -subtasks {"), alf.index("Task -title {denoise} -subtasks {"))
         self.assertEqual(alf.count("Task -title {denoise "), 3)  # one per render chunk
-        self.assertEqual(alf.count("-tags {Denoise}"), 3)        # the studio's denoise limit tag
+        self.assertEqual(alf.count("-tags {Denoise}"), 3)  # the studio's denoise limit tag
         out = "//srv/flux/PROJ/shot/SQ01/SH010/render/v003"
         self.assertIn(f"-cf --frame-include 1006-1010 -o {out}/denoised {out}/SQ01_SH010.####.exr 1001-1012", alf)
         self.assertIn("{C:/Program Files/Pixar/RenderManProServer-26.3/bin/denoise_batch.exe} -p -t", alf)
@@ -126,8 +126,9 @@ class DenoiseTests(unittest.TestCase):
         self.assertEqual(alf.count("Task -title {denoise "), 3)
 
     def test_without_crossframe_only_the_chunk(self):
-        cmd = jb.denoise_command(_spec(renderer="renderman", denoise=True, denoise_exe=DENOISE, denoise_crossframe=False),
-                                 1006, 1010)
+        cmd = jb.denoise_command(
+            _spec(renderer="renderman", denoise=True, denoise_exe=DENOISE, denoise_crossframe=False), 1006, 1010
+        )
         self.assertNotIn("-cf", cmd)
         self.assertEqual(cmd[-1], "1006-1010")
 
@@ -137,17 +138,29 @@ class DenoiseTests(unittest.TestCase):
         self.assertNotIn("denoise", alf)
 
     def test_denoise_only_job(self):
-        alf = jb.to_alf(_spec(renderer="renderman", usd_path="", denoise_only=True, denoise_exe=DENOISE,
-                              output_pattern="//srv/out/v003/SH010.$F3.exr", frame_start=1, frame_end=12))
+        alf = jb.to_alf(
+            _spec(
+                renderer="renderman",
+                usd_path="",
+                denoise_only=True,
+                denoise_exe=DENOISE,
+                output_pattern="//srv/out/v003/SH010.$F3.exr",
+                frame_start=1,
+                frame_end=12,
+            )
+        )
         self.assertNotIn("husk", alf)
         self.assertNotIn("serialsubtasks", alf)
         self.assertEqual(alf.count("Task -title {denoise "), 3)
         self.assertIn("-o //srv/out/v003/denoised //srv/out/v003/SH010.###.exr 1-12", alf)
 
     def test_refused(self):
-        for over in ({"renderer": "karma"}, {"renderer": "renderman", "denoise_exe": ""},
-                     {"renderer": "renderman", "output_pattern": "//srv/out/a.exr"},
-                     {"renderer": "renderman", "frame_step": 2}):
+        for over in (
+            {"renderer": "karma"},
+            {"renderer": "renderman", "denoise_exe": ""},
+            {"renderer": "renderman", "output_pattern": "//srv/out/a.exr"},
+            {"renderer": "renderman", "frame_step": 2},
+        ):
             with self.assertRaises(jb.JobValidationError):
                 jb.to_alf(_spec(**{"denoise": True, "denoise_exe": DENOISE, **over}))
 
@@ -155,7 +168,7 @@ class DenoiseTests(unittest.TestCase):
 class DryRunTests(unittest.TestCase):
     def test_writes_alf_and_json(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out = jb.dry_run(_spec(), Path(tmp))
+            out = tb.write_job_files(_spec(), Path(tmp))
             self.assertTrue(Path(out["alf"]).is_file())
             data = json.loads(Path(out["json"]).read_text(encoding="utf-8"))
             self.assertEqual(data["verb"], "spool")

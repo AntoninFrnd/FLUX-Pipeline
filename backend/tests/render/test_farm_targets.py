@@ -1,4 +1,5 @@
 """Farm targeting (machines, rooms, groups) and throttling (% of the farm, team cap)."""
+
 from __future__ import annotations
 
 import shutil
@@ -11,8 +12,9 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from features.render import farm_targets as ft
-from features.render import team_settings
+from features.render import api as render_api
+from flux_render.core import farm_targets as ft
+from flux_render.services import render_settings as team_settings
 from routers import render
 from tests.render.studio_fixture import write_env
 
@@ -34,8 +36,17 @@ class BladeStates(unittest.TestCase):
         self.assertEqual(ft.blade_state(blade("A", beat=""), NOW), "offline")
 
     def test_counts_and_rooms(self):
-        rows = ft.classify([blade("ROOM1701"), blade("ROOM1702", nimby="x"), blade("ROOM2601", beat=OLD),
-                            blade("ROOM17PROF", busy={"jid": 1, "project": "CEB"}), blade("WIN-ABC")], NOW, r"^([A-Za-z]+)(\d{2})[A-Za-z0-9]+$")
+        rows = ft.classify(
+            [
+                blade("ROOM1701"),
+                blade("ROOM1702", nimby="x"),
+                blade("ROOM2601", beat=OLD),
+                blade("ROOM17PROF", busy={"jid": 1, "project": "CEB"}),
+                blade("WIN-ABC"),
+            ],
+            NOW,
+            r"^([A-Za-z]+)(\d{2})[A-Za-z0-9]+$",
+        )
         c = ft.counts(rows)
         self.assertEqual((c["free"], c["nimby"], c["busy"], c["offline"], c["alive"]), (2, 1, 1, 1, 4))
         rooms = ft.rooms(rows)
@@ -57,8 +68,9 @@ class ServiceExpression(unittest.TestCase):
     def test_include_and_exclude(self):
         self.assertEqual(ft.service_expression("", ["B", "A"], []), "(A || B)")
         self.assertEqual(ft.service_expression("", ["A"], ["C"]), "A && !C")
-        self.assertEqual(ft.service_expression("PixarRender", ["A", "B"], ["B", "C"]),
-                         "(PixarRender) && (A || B) && !C")  # a picked PC wins over the exclusion
+        self.assertEqual(
+            ft.service_expression("PixarRender", ["A", "B"], ["B", "C"]), "(PixarRender) && (A || B) && !C"
+        )  # a picked PC wins over the exclusion
 
     def test_bad_host_refused(self):
         for bad in ("A B", "A;B", "{A}", "", "A||B"):
@@ -90,22 +102,35 @@ class Settings(unittest.TestCase):
         self.path = self.tmp / "render.json"
 
     def test_new_keys_validated(self):
-        s = team_settings.write_settings("P", {"team_cap": {"percent": 30}, "host_groups": {"nous": ["B", "A", "A"]},
-                                               "exclude_hosts": ["ROOM0321"]}, path=self.path)
+        s = team_settings.write_settings(
+            self.path,
+            {"team_cap": {"percent": 30}, "host_groups": {"nous": ["B", "A", "A"]}, "exclude_hosts": ["ROOM0321"]},
+            {},
+        )
         self.assertEqual(s["team_cap"], {"percent": 30, "of": "alive"})
         self.assertEqual(s["host_groups"], {"nous": ["A", "B"]})
-        for bad in ({"team_cap": {"percent": 120}}, {"job_share": {"of": "x"}}, {"exclude_hosts": ["a b"]},
-                    {"host_groups": {"g": "A"}}, {"team_cap": {"nope": 1}}):
+        for bad in (
+            {"team_cap": {"percent": 120}},
+            {"job_share": {"of": "x"}},
+            {"exclude_hosts": ["a b"]},
+            {"host_groups": {"g": "A"}},
+            {"team_cap": {"nope": 1}},
+        ):
             with self.assertRaises(ValueError):
-                team_settings.write_settings("P", bad, path=self.path)
+                team_settings.write_settings(self.path, bad, {})
 
     def test_bad_stored_subkey_keeps_the_others(self):
         self.path.write_text('{"job_share": {"percent": 999, "of": "free"}}', encoding="utf-8")
-        self.assertEqual(team_settings.read_settings("P", path=self.path)["job_share"], {"percent": 0, "of": "free"})
+        self.assertEqual(team_settings.read_settings(self.path)["job_share"], {"percent": 0, "of": "free"})
 
 
-SNAP = {"blades": [], "counts": {"free": 100, "busy": 50, "nimby": 50, "offline": 10, "alive": 200},
-        "rooms": {"ROOM17": ["ROOM1701", "ROOM1702"]}, "active_by_project": {}, "dry_run": False}
+SNAP = {
+    "blades": [],
+    "counts": {"free": 100, "busy": 50, "nimby": 50, "offline": 10, "alive": 200},
+    "rooms": {"ROOM17": ["ROOM1701", "ROOM1702"]},
+    "active_by_project": {},
+    "dry_run": False,
+}
 
 
 class RouterTargeting(unittest.TestCase):
@@ -128,9 +153,9 @@ class RouterTargeting(unittest.TestCase):
             mock.patch.object(render.project_utils, "get_project_path", return_value=str(self.project_dir)),
             mock.patch("core.paths.get_project_render_path", return_value=self.render_json),
             mock.patch.object(render.config, "get_current_user", return_value="adam"),
-            mock.patch.object(render.farm_paths, "_unc_of_drive", return_value=None),
+            mock.patch.object(render.render_api.farm_paths, "unc_of_drive", return_value=None),
             # Hermetic: no studio environment, and the active user may do everything (roles have their own tests).
-            mock.patch.object(render.studio_env, "environment_file", return_value=write_env(self.tmp)),
+            mock.patch.object(render.render_api, "environment_file", return_value=write_env(self.tmp)),
             mock.patch.object(render.roles_api, "require"),
             mock.patch.dict("os.environ", {"TRACTOR_ENGINE": ""}),
             mock.patch.object(render, "_farm_snapshot", return_value=SNAP),
@@ -144,12 +169,13 @@ class RouterTargeting(unittest.TestCase):
         self.usd.write_text('#usda 1.0\n\ndef Xform "Root"\n{\n}\n', encoding="utf-8")
 
     def _submit(self, **extra):
-        return self.client.post("/render/submit", json={
-            "project": "P", "usd_path": str(self.usd), "frame_start": 1, "frame_end": 20, **extra})
+        return self.client.post(
+            "/render/submit",
+            json={"project": "P", "usd_path": str(self.usd), "frame_start": 1, "frame_end": 20, **extra},
+        )
 
     def test_hosts_groups_and_share(self):
-        team_settings.write_settings("P", {"exclude_hosts": ["ROOM1702"], "host_groups": {"nous": ["N1"]}},
-                                     path=self.render_json)
+        render_api.write_render_settings("P", {"exclude_hosts": ["ROOM1702"], "host_groups": {"nous": ["N1"]}})
         r = self._submit(hosts=["H1"], groups=["ROOM17", "nous"], share_percent=10, share_of="free")
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
@@ -163,11 +189,13 @@ class RouterTargeting(unittest.TestCase):
 
     def test_team_cap_never_applied(self):
         # The school's Shares decide (2026-10-23): an old render.json team_cap is read, never applied.
-        team_settings.write_settings("P", {"team_cap": {"percent": 5}}, path=self.render_json)
+        render_api.write_render_settings("P", {"team_cap": {"percent": 5}})
         self.assertEqual(self._submit(share_percent=0).json()["maxactive"], 0)  # was 5 % of 200 = 10
-        team_settings.write_settings("P", {"dry_run": False}, path=self.render_json)
-        with mock.patch.object(render.tractor_bridge, "jobs") as lister, \
-                mock.patch.object(render.tractor_bridge, "set_maxactive") as setter:
+        render_api.write_render_settings("P", {"dry_run": False})
+        with (
+            mock.patch.object(render.render_api.tractor_bridge, "jobs") as lister,
+            mock.patch.object(render.render_api.tractor_bridge, "set_maxactive") as setter,
+        ):
             r = self.client.get("/render/farm", params={"project": "P"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertNotIn("team_cap", r.json())
@@ -182,20 +210,29 @@ class RouterTargeting(unittest.TestCase):
 class TractorProjects(RouterTargeting):
     def test_known_projects_most_used_first(self):
         listing = {"jobs": [{"projects": ["FIE"]}, {"projects": ["CEB"]}, {"projects": ["FIE"]}, {"projects": []}]}
-        with mock.patch.object(render.tractor_bridge, "jobs", return_value=listing):
+        with mock.patch.object(render.render_api.tractor_bridge, "jobs", return_value=listing):
             r = self.client.get("/render/tractor_projects", params={"project": "P"})
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json(), {"projects": [{"name": "FIE", "jobs": 2}, {"name": "CEB", "jobs": 1}], "current": "P"})
+        self.assertEqual(
+            r.json(), {"projects": [{"name": "FIE", "jobs": 2}, {"name": "CEB", "jobs": 1}], "current": "P"}
+        )
 
 
 class FarmTeams(RouterTargeting):
     """Teams of the farm from the engine limits.config (read only): FLUX warns, Tractor balances."""
 
     def test_settings_and_submit_warn_outside_the_shares(self):
-        from features.render import farm_limits
-        from tests.render.test_farm_limits import SAMPLE
-
-        with mock.patch.object(farm_limits, "fetch_shares", return_value=farm_limits.parse_shares(SAMPLE)):
+        team = {"nominal": 0.25, "cap": 0.99}
+        shares = {
+            "husk": {
+                "Andhakara": team,
+                "Lum": team,
+                "MortalKoil": team,
+                "Hold": team,
+                "default": {"nominal": 0.25, "cap": 0.1},
+            }
+        }
+        with mock.patch.object(render_api.engine_config, "fetch_shares", return_value=shares):
             body = self.client.get("/render/settings", params={"project": "P"}).json()
             self.assertEqual(body["farm_teams"], ["Andhakara", "Hold", "Lum", "MortalKoil"])
             self.assertEqual(body["farm_shares"]["default"], {"nominal": 0.25, "cap": 0.1})  # Farm tab summary
@@ -211,7 +248,9 @@ class FarmTeams(RouterTargeting):
         alf = next((self.usd.parent / "render" / "v001" / "_job").glob("*.alf")).read_text(encoding="utf-8")
         self.assertIn("-priority 7", alf)
         self.assertEqual(self._submit(priority=0).status_code, 400)
-        with mock.patch.object(render.tractor_bridge, "set_priority", return_value={"jid": 5, "priority": 3}) as setter:
+        with mock.patch.object(
+            render.render_api.tractor_bridge, "set_priority", return_value={"jid": 5, "priority": 3}
+        ) as setter:
             r = self.client.post("/render/jobs/5/priority", params={"project": "P"}, json={"priority": 3})
         self.assertEqual(r.status_code, 200, r.text)  # not swallowed by /jobs/{jid}/{action}
         setter.assert_called_once_with(mock.ANY, "adam", 5, 3)
@@ -229,7 +268,9 @@ class FarmTeams(RouterTargeting):
         frames.mkdir()
         for f in (1, 2, 3, 5):
             (frames / f"SH010.{f:04d}.exr").write_bytes(b"")
-        r = self.client.post("/render/denoise", json={"project": "P", "path": str(frames / "SH010.0002.exr"), "frame_end": 3})
+        r = self.client.post(
+            "/render/denoise", json={"project": "P", "path": str(frames / "SH010.0002.exr"), "frame_end": 3}
+        )
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
         self.assertEqual((body["frames"], body["count"], body["pattern"]), ([1, 3], 3, "SH010.$F4.exr"))
@@ -244,12 +285,13 @@ class FarmTeams(RouterTargeting):
         for path in ("/render/env/state", "/render/env/reload"):
             self.assertEqual(self.client.post(path, params={"project": "P"}, json={"phrase": "nope"}).status_code, 403)
         teams = {"default": {"nominal": 0.1, "cap": 0.1}}
-        with mock.patch.object(render.farm_limits, "write_shares") as writer:
-            r = self.client.put("/render/env/shares", params={"project": "P"},
-                                json={"phrase": "Understand", "teams": teams})
+        with mock.patch.object(render.render_api.engine_config, "write_shares") as writer:
+            r = self.client.put(
+                "/render/env/shares", params={"project": "P"}, json={"phrase": "Understand", "teams": teams}
+            )
         self.assertEqual(r.status_code, 400)  # setUp: simulation
         writer.assert_not_called()
-        with mock.patch.object(render.farm_limits, "engine_text", return_value=None):
+        with mock.patch.object(render.render_api.engine_config, "engine_text", return_value=None):
             r = self.client.post("/render/env/state", params={"project": "P"}, json={"phrase": "Understand"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertFalse(r.json()["folder_ok"])
@@ -268,34 +310,38 @@ class LastForm(RouterTargeting):
         self.assertEqual(self.client.get("/render/last", params={"project": "P"}).json()["last"]["shot"], "SH010")
         with mock.patch.object(render.config, "get_current_user", return_value="bob"):
             self.assertEqual(self.client.get("/render/last", params={"project": "P"}).json(), {"last": {}})
-        self.assertEqual(self.client.put("/render/last", params={"project": "P"}, json={"x": "a" * 30000}).status_code, 400)
+        self.assertEqual(
+            self.client.put("/render/last", params={"project": "P"}, json={"x": "a" * 30000}).status_code, 400
+        )
 
 
 class SafetyGuards(RouterTargeting):
     """Real farm by default (2026-10-23): what keeps FLUX from touching what is not ours."""
 
     def test_two_submits_never_share_a_render_version(self):
-        from features.render import freeze
+        from features.render import api as freeze
+
         a = freeze.reserve_render_dir(self.tmp / "shot")
         b = freeze.reserve_render_dir(self.tmp / "shot")
         self.assertEqual((a.name, b.name), ("v001", "v002"))
 
     def test_real_submit_needs_a_flux_user(self):
-        team_settings.write_settings("P", {"dry_run": False}, path=self.render_json)
+        render_api.write_render_settings("P", {"dry_run": False})
         with mock.patch.object(render.config, "get_current_user", return_value=None):
             r = self._submit()
         self.assertEqual(r.status_code, 400)
         self.assertIn("Connecte-toi", r.text)
 
     def test_actions_refused_without_flux_user(self):
-        from features.render import tractor_bridge
+        from flux_render.infrastructure import tractor_bridge
+
         with mock.patch.object(tractor_bridge, "call") as call:
             with self.assertRaises(tractor_bridge.BridgeError):
                 tractor_bridge.kill({"dry_run": False}, "unknown", 12)
         call.assert_not_called()
 
     def test_submit_rate_cap(self):
-        team_settings.write_settings("P", {"dry_run": False}, path=self.render_json)
+        render_api.write_render_settings("P", {"dry_run": False})
         fake = {"dry_run": False, "jid": 1, "files": {"alf": "x", "json": "y"}}
         with mock.patch.object(render, "_submit", return_value=fake):
             codes = [self._submit().status_code for _ in range(render._SUBMIT_MAX + 1)]

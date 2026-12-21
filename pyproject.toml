@@ -46,6 +46,7 @@ paths = [
     "bricks/flux_naming",
     "bricks/flux_production",
     "bricks/flux_publisher",
+    "bricks/flux_render",
     "bricks/flux_review",
     "bricks/flux_settings",
     "bricks/flux_system",
@@ -61,6 +62,8 @@ paths = [
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+# Scripts run on the farm by Tractor's Python 2.7 (flux_render): Python 2 syntax rules, not this guide.
+extend-exclude = ["**/farm_scripts"]
 
 [tool.ruff.lint]
 select = [
@@ -83,8 +86,9 @@ select = [
 
 [tool.pyright]
 typeCheckingMode = "strict"
-exclude = ["**/tests", "**/node_modules", "**/__pycache__"]
+# farm_scripts: run by Tractor's Python 2.7 / Houdini's Python, kept valid for both (flux_render).
+exclude = ["**/tests", "**/node_modules", "**/__pycache__", "**/farm_scripts"]
 # Contracts check provider data at runtime (a provider may be untyped code): such isinstance checks are wanted.
 reportUnnecessaryIsInstance = false
 pythonVersion = "3.11"
-extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "bricks/flux_calendar/src", "bricks/flux_roles/src", "bricks/flux_team/src", "bricks/flux_accounts/src", "bricks/flux_settings/src", "bricks/flux_system/src", "bricks/flux_publisher/src", "bricks/flux_importer/src", "bricks/flux_shelves/src", "bricks/flux_houdini_work/src", "bricks/flux_folders/src", "templates/brick/src"]
+extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "bricks/flux_calendar/src", "bricks/flux_roles/src", "bricks/flux_team/src", "bricks/flux_accounts/src", "bricks/flux_settings/src", "bricks/flux_system/src", "bricks/flux_publisher/src", "bricks/flux_importer/src", "bricks/flux_shelves/src", "bricks/flux_houdini_work/src", "bricks/flux_folders/src", "bricks/flux_render/src", "templates/brick/src"]

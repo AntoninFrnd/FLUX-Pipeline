@@ -91,6 +91,16 @@ MOVED_MODULES = {
     "features.folder_manager.relative_path": "features.folder_manager.api",
     "features.folder_manager.seq_shot_creator": "features.folder_manager.api",
     "features.folder_manager.sequence_template": "features.folder_manager.api",
+    "features.render.exit_codes": "features.render.api",
+    "features.render.farm_limits": "features.render.api",
+    "features.render.farm_paths": "features.render.api",
+    "features.render.farm_targets": "features.render.api",
+    "features.render.freeze": "features.render.api",
+    "features.render.image_sequence": "features.render.api",
+    "features.render.job_builder": "features.render.api",
+    "features.render.studio_env": "features.render.api",
+    "features.render.team_settings": "features.render.api",
+    "features.render.tractor_bridge": "features.render.api",
 }
 
 log = logging.getLogger(__name__)
