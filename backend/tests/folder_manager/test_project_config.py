@@ -11,8 +11,10 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 import main
-from features.folder_manager import project_config as pc
-from features.folder_manager.project_init import create_project
+from features.folder_manager import api as pc
+from flux_folders.core import project_schema
+from flux_folders.services.project_config import create_exclusive
+from features.folder_manager.api import create_project
 from core.project_setup import setup_path
 
 
@@ -35,7 +37,7 @@ class EnsureProjectConfigTests(unittest.TestCase):
         self.assertEqual(warnings, [])
         self.assertTrue((self.project / "_flux_setup" / "project.json").is_file())   # new layout (ADR 0054)
         self.assertEqual(config["usd"], {"meters_per_unit": 1.0, "up_axis": "Y"})
-        self.assertEqual(config["schema_version"], pc.SCHEMA_VERSION)
+        self.assertEqual(config["schema_version"], project_schema.SCHEMA_VERSION)
         self.assertTrue(config["project_id"])
         self.assertEqual(pc.validate_project_config(config), [])
 
@@ -58,7 +60,7 @@ class EnsureProjectConfigTests(unittest.TestCase):
 
     def test_exclusive_create_never_overwrites(self):
         self.path.write_text(json.dumps({"project_id": "other"}), encoding="utf-8")
-        self.assertFalse(pc._create_exclusive(self.path, pc.default_project_config()))
+        self.assertFalse(create_exclusive(self.path, project_schema.default_project_config()))
         self.assertEqual(_read(self.path)["project_id"], "other")
 
     def test_corrupt_file_is_kept_aside(self):

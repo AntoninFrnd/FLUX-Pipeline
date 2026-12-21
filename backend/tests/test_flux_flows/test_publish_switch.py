@@ -9,7 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.folder_manager import project_config as pc
+from features.folder_manager import api as pc
+from flux_folders.core import project_schema
 from flux_flows import switch
 
 
@@ -68,7 +69,7 @@ class PublishSwitch(unittest.TestCase):
             pc.write_project_settings(self.project, {"publish_engine": "flows"})
 
     def test_new_project_config_does_not_write_the_key(self) -> None:
-        self.assertNotIn("publish_engine", pc.default_project_config())
+        self.assertNotIn("publish_engine", project_schema.default_project_config())
 
 
 if __name__ == "__main__":

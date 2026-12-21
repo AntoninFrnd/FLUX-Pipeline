@@ -127,6 +127,8 @@ app_datas = [
 # bricks/flux_publisher/src: publish orchestration, destination preview, notes, .tx conform behind features.publisher.api (bricks step 7).
 # bricks/flux_importer/src: entity -> file to load, file browser, import updates behind features.importer.api (step 7).
 # bricks/flux_shelves/src: DCC shelves, HDAs and UI files behind features.shelf_manager.api (bricks step 7).
+# bricks/flux_houdini_work/src: FLUX Work versions, autosave, backup cleaner behind features.houdini_work.api (step 7).
+# bricks/flux_folders/src: project folders, project.json, presets, render scenes behind features.folder_manager.api.
 # bricks/flux_render/src: Tractor jobs, bridge, farm Shares, render settings, freeze behind features.render.api (step 7).
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
@@ -138,6 +140,8 @@ pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(RO
           str(ROOT / "bricks" / "flux_publisher" / "src"),
           str(ROOT / "bricks" / "flux_importer" / "src"),
           str(ROOT / "bricks" / "flux_shelves" / "src"),
+          str(ROOT / "bricks" / "flux_houdini_work" / "src"),
+          str(ROOT / "bricks" / "flux_folders" / "src"),
           str(ROOT / "bricks" / "flux_render" / "src")]
 
 a = Analysis(

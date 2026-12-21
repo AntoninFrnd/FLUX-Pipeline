@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from core import tokens_store as tok
-from features.folder_manager import seq_shot_creator as ssc
+from features.folder_manager import api as ssc
 from flux_naming import tokens as naming_tokens
 from flux_naming.naming import format_seq, format_shot, parse_filename
 

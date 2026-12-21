@@ -13,7 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.folder_manager import houdini_render_scene as hr
+from features.folder_manager import api as hr
+from flux_folders.core.scene_scripts import SESSION_SOURCE, render_scene_script
+from flux_folders.services.render_scenes import TEMPLATE_PRESET_ID
 
 
 class RenderScene(unittest.TestCase):
@@ -53,7 +55,7 @@ class RenderScene(unittest.TestCase):
                          self.project / "shots" / "seq001" / "seq001_render")  # ADR 0038 / 0097
 
     def test_script_loads_the_template_and_grows_the_shot_blocks(self) -> None:
-        script = hr._gen_script(hr.build_plan(self.project, "seq001"), "C:/p/seq001_render")
+        script = render_scene_script(hr.build_plan(self.project, "seq001"), "C:/p/seq001_render")
         compile(script, "render_scene", "exec")                       # valid Python for hython
         for needle in ("hou.hipFile.load", 'createNode("flux_sequence"', 'structure.setInput(0, top)',
                        'ns["grow_to"]', "reconstruis les HDA", "hou.setSessionModuleSource",
@@ -72,7 +74,7 @@ class RenderScene(unittest.TestCase):
         base = hr.render_scene_base(self.project, "seq001")
         base.parent.mkdir(parents=True)
         base.with_suffix(".hipnc").write_text("artist work", encoding="utf-8")
-        with mock.patch.object(hr, "_run_offline") as run:
+        with mock.patch.object(hr, "run_hython") as run:
             res = hr.create_sequence_render_scene(self.project, "seq001")
         run.assert_not_called()
         self.assertEqual((res["ok"], res["created"]), (True, False))
@@ -80,7 +82,7 @@ class RenderScene(unittest.TestCase):
 
     def test_generation_reports_the_shots_without_stage(self) -> None:
         done = {"ok": True, "path": "C:/p/seq001_render.hip", "shots": ["shot010", "shot020"]}
-        with mock.patch.object(hr, "_run_offline", return_value=done) as run:
+        with mock.patch.object(hr, "run_hython", return_value=done) as run:
             res = hr.create_sequence_render_scene(self.project, "seq001")
         self.assertIn("seq001_render", run.call_args.args[0])
         self.assertTrue(res["created"])
@@ -91,21 +93,21 @@ class RenderScene(unittest.TestCase):
         plan = hr.build_plan(self.project, "seq404")
         self.assertEqual((plan["shots"], plan["blocks"]), ([], 3))
         done = {"ok": True, "path": "C:/p/seq404_render.hip", "shots": [1, 2, 3]}
-        with mock.patch.object(hr, "_run_offline", return_value=done) as run:
+        with mock.patch.object(hr, "run_hython", return_value=done) as run:
             self.assertTrue(hr.create_sequence_render_scene(self.project, "seq404")["created"])
         run.assert_called_once()
 
     def test_the_scene_opens_on_stage(self) -> None:
-        compile(hr.SESSION_SOURCE, "session", "exec")
-        self.assertIn('pane.setPwd(stage)', hr.SESSION_SOURCE)
-        self.assertIn("hou.isUIAvailable()", hr.SESSION_SOURCE)      # nothing in hython
+        compile(SESSION_SOURCE, "session", "exec")
+        self.assertIn('pane.setPwd(stage)', SESSION_SOURCE)
+        self.assertIn("hou.isUIAvailable()", SESSION_SOURCE)      # nothing in hython
 
     def test_one_builtin_preset_per_sequence_for_the_new_scene_menu(self) -> None:
         base = hr.render_scene_base(self.project, "seq002")
         base.parent.mkdir(parents=True)
         base.with_suffix(".hip").write_text("x", encoding="utf-8")
         presets = hr.builtin_presets(self.project)
-        self.assertEqual(presets[0]["id"], hr.TEMPLATE_PRESET_ID)              # the template itself
+        self.assertEqual(presets[0]["id"], TEMPLATE_PRESET_ID)              # the template itself
         self.assertTrue(presets[0]["exists"])
         presets = presets[1:]
         self.assertEqual([p["id"] for p in presets],
@@ -118,13 +120,13 @@ class RenderScene(unittest.TestCase):
 
     def test_opening_a_builtin_preset_builds_then_returns_the_real_scene(self) -> None:
         done = {"ok": True, "path": "C:/p/seq001_render.hip", "shots": ["shot010"]}
-        with mock.patch.object(hr, "_run_offline", return_value=done):
+        with mock.patch.object(hr, "run_hython", return_value=done):
             res = hr.open_builtin_preset(self.project, hr.BUILTIN_PREFIX + "seq001")
         self.assertEqual(res["path"], "C:/p/seq001_render.hip")
         self.assertFalse(hr.open_builtin_preset(self.project, "preset_1")["ok"])
-        copy = hr.open_builtin_preset(self.project, hr.TEMPLATE_PRESET_ID)   # a copy, never the template
+        copy = hr.open_builtin_preset(self.project, TEMPLATE_PRESET_ID)   # a copy, never the template
         self.assertTrue(copy["ok"])
-        self.assertNotEqual(Path(copy["path"]), hr.TEMPLATE)
+        self.assertNotEqual(Path(copy["path"]), hr.RENDER_TEMPLATE)
 
 
 if __name__ == "__main__":

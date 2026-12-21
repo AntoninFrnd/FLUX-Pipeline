@@ -12,21 +12,17 @@ from pydantic import BaseModel
 
 from core.logger import get_logger
 from core.paths import force_remove, force_rmtree, get_project_path, get_projects_dir, is_subpath
-from features.folder_manager.asset_creator import create_asset, heal_tokens_from_disk, list_assets
-from features.folder_manager.locks import is_locked, load_locks, set_lock, with_setup
-from features.folder_manager.project_config import (
-    PROJECT_SCHEMA, ensure_project_config, is_direct_project_dir, read_work_profiles,
-    write_project_settings, write_work_profiles,
+from features.folder_manager.api import (
+    BUILTIN_PREFIX, PROJECT_SCHEMA, builtin_presets, create_asset, create_project, create_sequence, create_shot,
+    ensure_project_config, heal_tokens_from_disk, is_direct_project_dir, is_locked, list_assets, list_projects,
+    list_shots, load_locks, open_builtin_preset, project_exists, read_work_profiles, relative_path, set_lock,
+    with_setup, write_project_settings, write_work_profiles,
 )
-from features.folder_manager.project_init import create_project, list_projects, project_exists
-from features.folder_manager.seq_shot_creator import (
-    create_sequence, create_shot, list_shots,
-)
+from features.folder_manager.api import preset_library as preset_manager
 from core.tokens_store import add_token, load_tokens
 from flux_naming import layout
 from flux_naming.constants import ASSETS_DIR, EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
 from flux_naming.tokens import ep_of_seq, names_of_type, type_of_name
-from features.folder_manager import preset_manager
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -52,8 +48,6 @@ class ProjectCreate(BaseModel):
 @router.get("/projects/{project_name}/relative-path")
 async def get_relative_path(project_name: str, rel_path: str = "") -> dict:
     """Houdini path of a project item on the FLUX Work scene variables (Copy Path Relative)."""
-    from features.folder_manager.relative_path import relative_path
-
     project_path = get_project_path(project_name)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
@@ -635,7 +629,6 @@ async def get_presets(project_name: str, builtin: bool = False) -> dict:
     loop = asyncio.get_running_loop()
     presets = await loop.run_in_executor(None, lambda: preset_manager.list_presets(project_path))
     if builtin:
-        from features.folder_manager.houdini_render_scene import builtin_presets
         presets = presets + await loop.run_in_executor(None, lambda: builtin_presets(project_path))
     return {"presets": presets}
 
@@ -712,7 +705,6 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
     — saving over the New Scene can never corrupt the shared template. A FLUX built-in
     preset (sequence render, ADR 0036) opens the sequence's own scene instead.
     """
-    from features.folder_manager.houdini_render_scene import BUILTIN_PREFIX, open_builtin_preset
     from features.launcher.api import launch_dcc
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()

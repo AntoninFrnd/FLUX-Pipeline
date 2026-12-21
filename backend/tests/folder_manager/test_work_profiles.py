@@ -11,13 +11,14 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 import main
-from features.folder_manager import project_config as pc
+from features.folder_manager import api as pc
+from flux_folders.core import project_schema
 from core.project_setup import setup_path
 
 
 class SanitizeWorkProfilesTests(unittest.TestCase):
     def test_keeps_well_formed_entries_only(self):
-        clean = pc.sanitize_work_profiles([
+        clean = project_schema.sanitize_work_profiles([
             {"id": "anim", "name": "Animation", "prefs": {"startPage": "/production", "launcher": "compact", "x": [1]}},
             {"id": "anim", "name": "Duplicate"},
             {"id": "", "name": "No id"},
@@ -30,11 +31,11 @@ class SanitizeWorkProfilesTests(unittest.TestCase):
         ])
 
     def test_not_a_list_and_limits(self):
-        self.assertEqual(pc.sanitize_work_profiles({"id": "a"}), [])
+        self.assertEqual(project_schema.sanitize_work_profiles({"id": "a"}), [])
         many = [{"id": str(i), "name": "n" * 80} for i in range(50)]
-        clean = pc.sanitize_work_profiles(many)
-        self.assertEqual(len(clean), pc.MAX_WORK_PROFILES)
-        self.assertEqual(len(clean[0]["name"]), pc.MAX_PROFILE_NAME)
+        clean = project_schema.sanitize_work_profiles(many)
+        self.assertEqual(len(clean), project_schema.MAX_WORK_PROFILES)
+        self.assertEqual(len(clean[0]["name"]), project_schema.MAX_PROFILE_NAME)
 
 
 class WorkProfilesStorageTests(unittest.TestCase):

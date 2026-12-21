@@ -90,9 +90,9 @@ class SetupLockAndBrowseTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_setup_folder_is_always_locked(self) -> None:
-        from features.folder_manager import locks
+        from features.folder_manager import api as locks
 
-        with mock.patch.object(locks, "get_repository") as repo:
+        with mock.patch("core.repository_factory.get_repository") as repo:
             repo.return_value.get.return_value = {"locked": ["assets"]}
             self.assertIn(SETUP_DIR, locks.with_setup(locks.load_locks(self.project)))
             self.assertTrue(locks.is_locked(self.project, f"{SETUP_DIR}/tokens.json"))

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from core.tokens_store import load_tokens, save_tokens
-from features.folder_manager.asset_creator import create_asset, heal_tokens_from_disk, list_assets
+from features.folder_manager.api import create_asset, heal_tokens_from_disk, list_assets
 from flux_naming.tokens import build_default_tokens
 
 
