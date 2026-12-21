@@ -1,11 +1,11 @@
-# import-linter contracts — architecture guards for Flux (run: lint-imports).
+# import-linter contracts â€” architecture guards for Flux (run: lint-imports).
 #
 # V5 storage frontier: the feature "stores" must persist metadata through the
 # MetadataRepository (core.repository_factory.get_repository), never by calling
 # core.json_manager directly. Only the JSON backend (core.json_repository) may
 # talk to json_manager. This contract fails the check if a store regresses.
 #
-# Scope note: routers/ (the HTTP layer) is intentionally NOT a source here — it
+# Scope note: routers/ (the HTTP layer) is intentionally NOT a source here â€” it
 # still uses json_manager for the ETag helpers (file_validator/sig_token/stat_sig),
 # a caching concern, not a store. core/ modules are not sources either (json_manager
 # is core, and json_repository legitimately delegates to it). Chosen with the maintainer.
@@ -61,14 +61,12 @@ allow_indirect_imports = true
 # reads/writes a config FILE on disk with json_manager's atomic write and locks, and must stay a
 # file in every repository backend (moving it into MetadataRepository would put it in SQLite,
 # ADR 0004 data-location risk). Any NEW direct import still breaks the contract.
-#   folder_manager.project_config  project_config.json in the project folder
 #   notify.store                notify collab / bot-alive files in the project setup folder
 #   render.exit_codes           render exit-code table file
 #   render.studio_env           studio render env file
 #   render.team_settings        team render settings file
 #   settings.api                writes project.json (advanced settings, flux_settings brick)
 ignore_imports =
-    features.folder_manager.project_config -> core.json_manager
     features.notify.store -> core.json_manager
     features.render.exit_codes -> core.json_manager
     features.render.studio_env -> core.json_manager
