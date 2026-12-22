@@ -1,48 +1,54 @@
-# scheduler.py — the background task of the Flows: active flows and their events
-# (01_ARCHITECTURE §9; 00_LOGIQUE §4, n°2, n°22).
-#
-# start() in the lifespan of backend/main.py (in a try/except), stop() after its yield.
-# FLUX_FLOWS_SCHEDULER=0 turns it off (read at start). Idle while FLUX_ROOT or the user
-# is missing (first launch): checked again at each beat. No service: no FLUX open = no run.
-#
-# Main loop, one beat every BEAT_S (20 s):
-#   * host lock election (hosts.py);
-#   * active flows read again every REFRESH_S (60 s) and at each (de)activation
-#     (request_refresh): team CONFIG/extensions/flows, every DOSSIER_PROJETS/*/_flux_setup/flows,
-#     the perso flows of the local user. Each runs its ``active_version``;
-#   * watchers (re)armed: global events (schedule, new_file, when) only on the lock
-#     holder for team / project flows, always for perso flows; scene_opened is local
-#     (one poller per soft); at most MAX_WATCHERS. on_publish listens to events.publish_done.
-# Lock lost: global watchers disarmed, the global runs they started end ``interrupted``.
-#
-# schedule: the slot is noted in state.json (last_schedule {node: {slot, ran_at}}) BEFORE
-# the run under the flow lock: a backend that sees it noted does not fire (idempotent).
-# Only the last elapsed slot counts: missed slots fire once (catch_up_once) or are noted
-# without firing (skip). Activation notes the last elapsed slot (no catch up before it).
-# new_file: first scan = baseline (seen files kept in runs/<flow>/seen_<node>.json), one
-# run per new file, size stable on 2 scans (wait_stable). when: the pure subgraph of
-# ``condition`` is evaluated each tick; fires on false -> true, first value = baseline.
-# page_data (P7, ADR 0066 n°6): the journals of a page collection (every author, every machine)
-# read when their etag moves; first read = baseline (runs/<flow>/seen_<node>.json), then one run
-# per record added (or changed, `on`), MAX_PAGE_FIRES per read. A team flow on a collection
-# `per: project` watches that collection in every project; a folder seen for the first time
-# after the baseline is new data (the folder appears with its first record), so it fires.
+"""The background task of the Flows: active flows and their events
+(01_ARCHITECTURE §9; 00_LOGIQUE §4, n°2, n°22).
+
+start() in the lifespan of backend/main.py (in a try/except), stop() after its yield.
+FLUX_FLOWS_SCHEDULER=0 turns it off (read at start). Idle while FLUX_ROOT or the user
+is missing (first launch): checked again at each beat. No service: no FLUX open = no run.
+
+Main loop, one beat every BEAT_S (20 s):
+  * host lock election (hosts.py);
+  * active flows read again every REFRESH_S (60 s) and at each (de)activation
+    (request_refresh): team CONFIG/extensions/flows, every DOSSIER_PROJETS/*/_flux_setup/flows,
+    the perso flows of the local user. Each runs its ``active_version``;
+  * watchers (re)armed: global events (schedule, new_file, when) only on the lock
+    holder for team / project flows, always for perso flows; scene_opened is local
+    (one poller per soft); at most MAX_WATCHERS. on_publish listens to events.publish_done.
+Lock lost: global watchers disarmed, the global runs they started end ``interrupted``.
+
+schedule: the slot is noted in state.json (last_schedule {node: {slot, ran_at}}) BEFORE
+the run under the flow lock: a backend that sees it noted does not fire (idempotent).
+Only the last elapsed slot counts: missed slots fire once (catch_up_once) or are noted
+without firing (skip). Activation notes the last elapsed slot (no catch up before it).
+new_file: first scan = baseline (seen files kept in runs/<flow>/seen_<node>.json), one
+run per new file, size stable on 2 scans (wait_stable). when: the pure subgraph of
+``condition`` is evaluated each tick; fires on false -> true, first value = baseline.
+page_data (P7, ADR 0066 n°6): the journals of a page collection (every author, every machine)
+read when their etag moves; first read = baseline (runs/<flow>/seen_<node>.json), then one run
+per record added (or changed, `on`), MAX_PAGE_FIRES per read. A team flow on a collection
+`per: project` watches that collection in every project; a folder seen for the first time
+after the baseline is new data (the folder appears with its first record), so it fires.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, cast
 
 from dcc import api as dcc_api
-from flux_flows import events, hosts, runs
-from flux_flows.ports import plugged_ports
 from flux_runtime.files import read_shared_text, replace_text
+
+from flux_flows import events, hosts, runs
+from flux_flows.engine import Run
+from flux_flows.model import Flow
+from flux_flows.ports import plugged_ports
 
 log = logging.getLogger("flux.flows.scheduler")
 
@@ -50,11 +56,11 @@ SWITCH_ENV = "FLUX_FLOWS_SCHEDULER"
 REFRESH_S = 60.0
 MAX_WATCHERS = 50
 SCHEDULE_TICK_S = 15.0
-ON_TIME_S = 120.0          # a slot fired within 2 min of its time is not a catch up
+ON_TIME_S = 120.0  # a slot fired within 2 min of its time is not a catch up
 MIN_EVERY_S = 5.0
 MIN_SCENE_EVERY_S = 2.0
 GLOBAL_EVENTS = ("event.schedule", "event.new_file", "event.when", "event.page_data")
-MAX_PAGE_FIRES = 20        # runs started by one page_data read (a big sync never floods the engine)
+MAX_PAGE_FIRES = 20  # runs started by one page_data read (a big sync never floods the engine)
 SCENE_OPENED = "event.scene_opened"
 SCENE_SOFTS = {"maya": "Maya", "houdini": "Houdini", "nuke": "Nuke"}
 _FALSE = {"0", "false", "no", "off"}
@@ -68,12 +74,13 @@ def enabled() -> bool:
 
 # -- schedule slots -------------------------------------------------------------------
 
-def parse_days(value: Any) -> Set[int]:
+
+def parse_days(value: object) -> set[int]:
     """'daily' / empty = every day; else names separated by commas or spaces."""
     text = str(value or "daily").strip().lower()
     if text in ("daily", "*", "all"):
         return set(range(7))
-    out = set()
+    out: set[int] = set()
     for part in text.replace(",", " ").split():
         if part not in DAY_NAMES:
             raise ValueError(part)
@@ -83,7 +90,8 @@ def parse_days(value: Any) -> Set[int]:
     return out
 
 
-def parse_time(value: Any) -> Tuple[int, int]:
+def parse_time(value: object) -> tuple[int, int]:
+    """(hour, minute) of "HH:MM"; ValueError for anything else."""
     text = str(value or "").strip()
     hh, sep, mm = text.partition(":")
     if not sep or not hh.isdigit() or not mm.isdigit() or len(mm) != 2:
@@ -94,7 +102,7 @@ def parse_time(value: Any) -> Tuple[int, int]:
     return h, m
 
 
-def schedule_param_error(name: str, value: Any) -> Optional[Tuple[str, str]]:
+def schedule_param_error(name: str, value: object) -> tuple[str, str] | None:
     """(fr, en) message when a Schedule param is invalid (validate.py), else None."""
     try:
         if name == "days":
@@ -110,7 +118,7 @@ def schedule_param_error(name: str, value: Any) -> Optional[Tuple[str, str]]:
     return None
 
 
-def last_slot(now: datetime, days: Any, time_text: Any) -> Optional[datetime]:
+def last_slot(now: datetime, days: object, time_text: object) -> datetime | None:
     """Most recent slot <= *now* (None when the params are invalid)."""
     try:
         wanted, (h, m) = parse_days(days), parse_time(time_text or "08:00")
@@ -123,7 +131,8 @@ def last_slot(now: datetime, days: Any, time_text: Any) -> Optional[datetime]:
     return None
 
 
-def next_slot(now: datetime, days: Any, time_text: Any) -> Optional[datetime]:
+def next_slot(now: datetime, days: object, time_text: object) -> datetime | None:
+    """First slot after *now* (None when the params are invalid)."""
     try:
         wanted, (h, m) = parse_days(days), parse_time(time_text or "08:00")
     except ValueError:
@@ -138,12 +147,13 @@ def next_slot(now: datetime, days: Any, time_text: Any) -> Optional[datetime]:
 def note_slot(root: Path, name: str, node: str, slot: datetime, *, ran: bool) -> bool:
     """Note *slot* for the Schedule *node* in state.json, unless this slot (or a later
     one) is already noted. True when this call noted it (= this backend fires)."""
-    from flux_flows import store
+    # Read at the call, like the other flows modules below: tests patch them.
+    from flux_flows import store  # noqa: PLC0415
 
     iso = slot.isoformat(timespec="seconds")
 
-    def change(state: Dict[str, Any]) -> bool:
-        noted = dict(state.get("last_schedule") or {})
+    def change(state: dict[str, Any]) -> bool:
+        noted: dict[str, dict[str, Any]] = dict(state.get("last_schedule") or {})
         if str((noted.get(node) or {}).get("slot") or "") >= iso:
             return False
         noted[node] = {"slot": iso, "ran_at": datetime.now().isoformat(timespec="seconds") if ran else None}
@@ -153,7 +163,7 @@ def note_slot(root: Path, name: str, node: str, slot: datetime, *, ran: bool) ->
     return store.update_state(root, name, change) is not None
 
 
-def note_activation(root: Path, name: str, flow: Any, now: Optional[datetime] = None) -> None:
+def note_activation(root: Path, name: str, flow: Flow, now: datetime | None = None) -> None:
     """At activation: the last elapsed slot of each Schedule is noted (no catch up before)."""
     now = now or datetime.now()
     for nid, node in flow.nodes.items():
@@ -165,25 +175,29 @@ def note_activation(root: Path, name: str, flow: Any, now: Optional[datetime] = 
 
 # -- active flows ----------------------------------------------------------------------
 
+
 @dataclass
 class ActiveFlow:
+    """A flow this backend runs, in its active version."""
+
     scope: str
-    project: Optional[str]
+    project: str | None
     name: str
     version: int
-    flow: Any
+    flow: Flow
     root: Path
 
     @property
     def key(self) -> str:
+        """Name of the flow across scopes and projects."""
         return f"{self.scope}|{self.project or ''}|{self.name}"
 
 
-def scan_active(user: Optional[str]) -> List[ActiveFlow]:
+def scan_active(user: str | None) -> list[ActiveFlow]:
     """Every active flow this backend may run (sync: call it in a thread)."""
-    from flux_flows import locations, store
+    from flux_flows import locations, store  # noqa: PLC0415
 
-    folders: List[Tuple[str, Optional[str], Path]] = []
+    folders: list[tuple[str, str | None, Path]] = []
     try:
         folders.append(("team", None, locations.scope_dir("team")))
         if user:
@@ -196,7 +210,7 @@ def scan_active(user: Optional[str]) -> List[ActiveFlow]:
                     folders.append(("project", entry.name, flows_dir))
     except (RuntimeError, OSError) as exc:
         log.warning("active flows: %s", exc)
-    found: List[ActiveFlow] = []
+    found: list[ActiveFlow] = []
     for scope, project, root in folders:
         if not root.is_dir():
             continue
@@ -212,23 +226,37 @@ def scan_active(user: Optional[str]) -> List[ActiveFlow]:
 
 # -- watchers ----------------------------------------------------------------------------
 
+
 @dataclass
 class Watcher:
-    key: str                       # <flow key>|<node id>
-    kind: str                      # event type
+    """One event node being watched."""
+
+    key: str  # <flow key>|<node id>
+    kind: str  # event type
     af: ActiveFlow
     node: str
     signature: str
-    task: Optional[asyncio.Task] = None
-    state: Dict[str, Any] = field(default_factory=dict)
+    task: asyncio.Task[None] | None = None
+    state: dict[str, Any] = field(default_factory=dict[str, Any])
 
-    def info(self) -> Dict[str, Any]:
-        return {"flow": self.af.name, "scope": self.af.scope, "project": self.af.project,
-                "version": self.af.version, "node": self.node, "kind": self.kind,
-                **{k: v for k, v in self.state.items() if k in ("next", "last_fire", "error", "folder")}}
+    def info(self) -> dict[str, Any]:
+        """Line of GET /flows/host about this watcher."""
+        shown: dict[str, Any] = {}
+        for key, value in self.state.items():
+            if key in ("next", "last_fire", "error", "folder"):
+                shown[key] = value
+        return {
+            "flow": self.af.name,
+            "scope": self.af.scope,
+            "project": self.af.project,
+            "version": self.af.version,
+            "node": self.node,
+            "kind": self.kind,
+            **shown,
+        }
 
 
-def _every(params: Dict[str, Any], default: float, minimum: float) -> float:
+def _every(params: dict[str, Any], default: float, minimum: float) -> float:
     try:
         value = float(params.get("every_s") or default)
     except (TypeError, ValueError):
@@ -236,7 +264,7 @@ def _every(params: Dict[str, Any], default: float, minimum: float) -> float:
     return max(minimum, value)
 
 
-def _read_seen(path: Path) -> Any:
+def _read_seen(path: Path) -> Any:  # noqa: ANN401 - whatever the JSON file holds
     """What a watcher saw before FLUX closed, None the first time. A refused file raises (the next tick tries again):
     taken for a first time, every file arrived meanwhile would be ignored."""
     try:
@@ -245,11 +273,11 @@ def _read_seen(path: Path) -> Any:
         return None
 
 
-def scan_folder(folder: Path, pattern: str, recursive: bool) -> Dict[str, int]:
+def scan_folder(folder: Path, pattern: str, recursive: bool) -> dict[str, int]:
     """{relative path: size} of the files of *folder* matching *pattern* (os.scandir)."""
-    from flux_flows.patterns import mask
+    from flux_flows.patterns import mask  # noqa: PLC0415
 
-    out: Dict[str, int] = {}
+    out: dict[str, int] = {}
     stack = [folder]
     while stack:
         current = stack.pop()
@@ -268,21 +296,30 @@ def scan_folder(folder: Path, pattern: str, recursive: bool) -> Dict[str, int]:
             except OSError:
                 continue
     names = list(out)
-    keep = mask(pattern or "*", [Path(n).name for n in names])
-    return {n: out[n] for n, k in zip(names, keep) if k}
+    basenames = [Path(n).name for n in names]
+    keep = mask(pattern or "*", basenames)
+    return {n: out[n] for n, k in zip(names, keep, strict=True) if k}
 
 
 # -- the scheduler -------------------------------------------------------------------------
 
+
 class Scheduler:
     """One per backend. Everything injectable for the tests."""
 
-    def __init__(self, *, user_fn: Optional[Callable[[], Optional[str]]] = None,
-                 lock: Optional[hosts.HostLock] = None, scan_fn: Optional[Callable[..., List[ActiveFlow]]] = None,
-                 now_fn: Callable[[], datetime] = datetime.now, beat_s: float = hosts.BEAT_S,
-                 refresh_s: float = REFRESH_S, instances_fn: Optional[Callable[[str], List[dict]]] = None,
-                 context_fn: Optional[Callable[[str, int], dict]] = None,
-                 max_watchers: int = MAX_WATCHERS) -> None:
+    def __init__(
+        self,
+        *,
+        user_fn: Callable[[], str | None] | None = None,
+        lock: hosts.HostLock | None = None,
+        scan_fn: Callable[..., list[ActiveFlow]] | None = None,
+        now_fn: Callable[[], datetime] = datetime.now,
+        beat_s: float = hosts.BEAT_S,
+        refresh_s: float = REFRESH_S,
+        instances_fn: Callable[[str], list[dict[str, Any]]] | None = None,
+        context_fn: Callable[[str, int], dict[str, Any]] | None = None,
+        max_watchers: int = MAX_WATCHERS,
+    ) -> None:
         self.user_fn = user_fn or _current_user
         self.lock = lock
         self.scan_fn = scan_fn or scan_active
@@ -291,34 +328,35 @@ class Scheduler:
         self.instances_fn = instances_fn or dcc_api.scan_instances
         self.context_fn = context_fn or dcc_api.instance_context
         self.max_watchers = max_watchers
-        self.user: Optional[str] = None
-        self.flows: List[ActiveFlow] = []
-        self.watchers: Dict[str, Watcher] = {}
-        self.skipped: List[str] = []              # watchers over the cap
-        self.scene_pollers: Dict[str, asyncio.Task] = {}
-        self.scene_state: Dict[str, Dict[str, Any]] = {}
-        self.started_runs: Dict[str, Any] = {}    # run_id -> Run started by a global event
+        self.user: str | None = None
+        self.flows: list[ActiveFlow] = []
+        self.watchers: dict[str, Watcher] = {}
+        self.skipped: list[str] = []  # watchers over the cap
+        self.scene_pollers: dict[str, asyncio.Task[None]] = {}
+        self.scene_state: dict[str, dict[int, str]] = {}  # soft -> {port: open scene}
+        self.started_runs: dict[str, Run] = {}  # run_id -> run started by a global event
         self.running = False
-        self.reason: Optional[str] = None          # why idle
-        self._task: Optional[asyncio.Task] = None
+        self.reason: str | None = None  # why idle
+        self._task: asyncio.Task[None] | None = None
         self._wake = asyncio.Event()
         self._refresh_due = 0.0
-        self._listener: Optional[tuple] = None
+        self._listener: events.Listener | None = None
 
     # -- lifecycle -------------------------------------------------------------------
     def start(self) -> None:
+        """Run the main loop on the running event loop."""
         if self._task is None:
             self.running = True
             self._task = asyncio.get_running_loop().create_task(self._main())
 
     async def stop(self) -> None:
+        """Stop the loop and the watchers, interrupt their runs and release the host lock."""
         self.running = False
         if self._task is not None:
             self._task.cancel()
-            try:
+            # Cancelled, or the loop's last error.
+            with contextlib.suppress(BaseException):
                 await self._task
-            except BaseException:   # noqa: BLE001 - cancelled, or the loop's last error
-                pass
             self._task = None
         await self._disarm_all("arret du backend")
         if self._listener is not None:
@@ -334,7 +372,7 @@ class Scheduler:
 
     # -- main loop -----------------------------------------------------------------------
     def _ready(self) -> bool:
-        from flux_flows import locations
+        from flux_flows import locations  # noqa: PLC0415
 
         self.user = self.user_fn()
         if not self.user:
@@ -355,13 +393,11 @@ class Scheduler:
                 await self.beat(loop.time())
             except asyncio.CancelledError:
                 raise
-            except Exception:  # noqa: BLE001 - the scheduler never dies on one beat
+            except Exception:
                 log.exception("scheduler beat failed")
             self._wake.clear()
-            try:
+            with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), self.beat_s)
-            except asyncio.TimeoutError:
-                pass
 
     async def beat(self, now_m: float) -> None:
         """One step: election, then the active flows and the watchers if due."""
@@ -385,19 +421,21 @@ class Scheduler:
 
     @property
     def holder(self) -> bool:
+        """True when this backend is the one that runs the shared flows."""
         return bool(self.lock and self.lock.holder)
 
     async def refresh(self) -> None:
+        """Read the active flows and re-arm the watchers."""
         try:
             self.flows = await asyncio.to_thread(self.scan_fn, self.user)
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("active flows unreadable")
             return
         await self._arm()
 
     # -- watchers --------------------------------------------------------------------------
-    def _wanted(self) -> List[Watcher]:
-        wanted: List[Watcher] = []
+    def _wanted(self) -> list[Watcher]:
+        wanted: list[Watcher] = []
         for af in self.flows:
             for nid, node in af.flow.nodes.items():
                 if node.bypass:
@@ -412,16 +450,16 @@ class Scheduler:
 
     async def _arm(self) -> None:
         wanted = self._wanted()
-        self.skipped = [w.key for w in wanted[self.max_watchers:]]
+        self.skipped = [w.key for w in wanted[self.max_watchers :]]
         if self.skipped:
-            log.warning("flows: %d surveillants au dela du plafond de %d ignores", len(self.skipped),
-                        self.max_watchers)
+            log.warning("flows: %d surveillants au dela du plafond de %d ignores", len(self.skipped), self.max_watchers)
         keep = {w.key: w for w in wanted[: self.max_watchers]}
-        for key in [k for k in self.watchers if k not in keep or keep[k].signature != self.watchers[k].signature]:
-            self._cancel(self.watchers.pop(key))
+        for key, old in list(self.watchers.items()):
+            if key not in keep or keep[key].signature != old.signature:
+                self._cancel(self.watchers.pop(key))
         for key, w in keep.items():
             if key in self.watchers:
-                self.watchers[key].af = w.af     # same version and params: keep its state
+                self.watchers[key].af = w.af  # same version and params: keep its state
                 continue
             self.watchers[key] = w
             if w.kind != SCENE_OPENED:
@@ -446,50 +484,72 @@ class Scheduler:
             run.interrupt(reason)
         self.started_runs.clear()
         if not self.holder:
-            for key in [k for k, w in self.watchers.items() if w.kind in GLOBAL_EVENTS and w.af.scope != "perso"]:
-                self._cancel(self.watchers.pop(key))
+            for key, w in list(self.watchers.items()):
+                if w.kind in GLOBAL_EVENTS and w.af.scope != "perso":
+                    self._cancel(self.watchers.pop(key))
 
     async def _watch(self, w: Watcher) -> None:
-        body = {"event.schedule": self._watch_schedule, "event.new_file": self._watch_new_file,
-                "event.when": self._watch_when, "event.page_data": self._watch_page_data}[w.kind]
+        body = {
+            "event.schedule": self._watch_schedule,
+            "event.new_file": self._watch_new_file,
+            "event.when": self._watch_when,
+            "event.page_data": self._watch_page_data,
+        }[w.kind]
         try:
             await body(w)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001 - one watcher never takes the others down
+        except Exception as exc:
             w.state["error"] = str(exc)
             log.exception("watcher %s stopped", w.key)
 
     # -- firing ------------------------------------------------------------------------------
-    async def fire(self, af: ActiveFlow, nid: str, payload: Dict[str, Any], *, track: bool = False) -> Dict[str, Any]:
+    async def fire(self, af: ActiveFlow, nid: str, payload: dict[str, Any], *, track: bool = False) -> dict[str, Any]:
         """Start the active version of *af* from event *nid* with *payload*."""
-        from flux_flows import engine
+        from flux_flows import engine  # noqa: PLC0415
 
         folder = runs.runs_dir(af.scope, project=af.project, user=self.user)
-        run = engine.Run(af.flow, scope=af.scope, project=af.project, user=self.user, version=af.version,
-                         event=nid, payload=payload, folder=folder)
+        run = engine.Run(
+            af.flow,
+            scope=af.scope,
+            project=af.project,
+            user=self.user,
+            version=af.version,
+            event=nid,
+            payload=payload,
+            folder=folder,
+        )
         record = await engine.manager().submit(run)
         if track and record["status"] in runs.LIVE_STATUSES and af.scope != "perso":
             self.started_runs[run.run_id] = run
             if run.task is not None:
-                run.task.add_done_callback(lambda _t, rid=run.run_id: self.started_runs.pop(rid, None))
+                run_id = run.run_id
+                run.task.add_done_callback(lambda _task: self.started_runs.pop(run_id, None))
         return record
 
-    async def _probe(self, af: ActiveFlow, nid: str) -> Dict[str, Any]:
+    async def _probe(self, af: ActiveFlow, nid: str) -> dict[str, Any]:
         """Inputs of event *nid* evaluated from their pure sources (nothing runs)."""
-        from flux_flows import engine
+        from flux_flows import engine  # noqa: PLC0415
 
-        probe = engine.Run(af.flow, scope=af.scope, project=af.project, user=self.user, mode="dry",
-                           event=nid, folder=None, checked=False)
+        probe = engine.Run(
+            af.flow,
+            scope=af.scope,
+            project=af.project,
+            user=self.user,
+            mode="dry",
+            event=nid,
+            folder=None,
+            checked=False,
+        )
         return await probe.evaluate_inputs(nid)
 
     # -- event.schedule ------------------------------------------------------------------------
-    async def schedule_tick(self, w: Watcher) -> Optional[Dict[str, Any]]:
+    async def schedule_tick(self, w: Watcher) -> dict[str, Any] | None:
         """Fire *w* if its last slot is not noted yet. Returns the run record, if any."""
         params = w.af.flow.nodes[w.node].params
         now = self.now_fn()
-        w.state["next"] = (lambda s: s.isoformat(timespec="seconds") if s else None)(
-            next_slot(now, params.get("days"), params.get("time")))
+        upcoming = next_slot(now, params.get("days"), params.get("time"))
+        w.state["next"] = upcoming.isoformat(timespec="seconds") if upcoming else None
         slot = last_slot(now, params.get("days"), params.get("time"))
         if slot is None:
             return None
@@ -499,8 +559,9 @@ class Scheduler:
         if not noted or skip:
             return None
         w.state["last_fire"] = slot.isoformat(timespec="seconds")
-        return await self.fire(w.af, w.node, {"fired_at": slot.isoformat(timespec="seconds"), "missed": missed},
-                               track=True)
+        return await self.fire(
+            w.af, w.node, {"fired_at": slot.isoformat(timespec="seconds"), "missed": missed}, track=True
+        )
 
     async def _watch_schedule(self, w: Watcher) -> None:
         while True:
@@ -514,13 +575,13 @@ class Scheduler:
             await asyncio.sleep(SCHEDULE_TICK_S)
 
     # -- event.new_file --------------------------------------------------------------------------
-    def _seen_path(self, w: Watcher) -> Optional[Path]:
+    def _seen_path(self, w: Watcher) -> Path | None:
         folder = runs.runs_dir(w.af.scope, project=w.af.project, user=self.user)
         return folder / w.af.name / f"seen_{w.node}.json" if folder is not None else None
 
-    async def new_file_tick(self, w: Watcher) -> List[Dict[str, Any]]:
+    async def new_file_tick(self, w: Watcher) -> list[dict[str, Any]]:
         """One scan. Returns the records of the runs started."""
-        from flux_runtime.pools import HEAVY
+        from flux_runtime.pools import HEAVY  # noqa: PLC0415
 
         inputs = await self._probe(w.af, w.node)
         folder = Path(str(inputs.get("folder") or ""))
@@ -536,19 +597,20 @@ class Scheduler:
         loop = asyncio.get_running_loop()
         files = await loop.run_in_executor(HEAVY, scan_folder, folder, pattern, recursive)
         seen_path = self._seen_path(w)
-        if "seen" not in w.state:   # from the file: files arrived while FLUX was closed fire now
-            stored = None
+        if "seen" not in w.state:  # from the file: files arrived while FLUX was closed fire now
+            stored: Any = None
             if seen_path is not None:
                 stored = await asyncio.to_thread(_read_seen, seen_path)
-            if isinstance(stored, dict) and stored.get("sig") == sig and isinstance(stored.get("seen"), list):
-                w.state["seen"], w.state["pending"] = set(stored["seen"]), {}
-            else:                    # first scan = baseline, nothing fires
+            saved = cast("dict[str, Any]", stored) if isinstance(stored, dict) else {}
+            if saved.get("sig") == sig and isinstance(saved.get("seen"), list):
+                w.state["seen"], w.state["pending"] = set(cast("list[str]", saved["seen"])), {}
+            else:  # first scan = baseline, nothing fires
                 w.state["seen"], w.state["pending"], w.state["sig"] = set(files), {}, sig
                 await self._save_seen(seen_path, sig, w.state["seen"])
                 return []
-        seen: Set[str] = w.state["seen"]
-        pending: Dict[str, int] = w.state["pending"]
-        ready = []
+        seen: set[str] = w.state["seen"]
+        pending = cast("dict[str, int]", w.state["pending"])
+        ready: list[str] = []
         for rel, size in sorted(files.items()):
             if rel in seen:
                 continue
@@ -560,18 +622,18 @@ class Scheduler:
         for rel in list(pending):
             if rel not in files:
                 pending.pop(rel)
-        seen.intersection_update(files)     # a file deleted then dropped again fires again
+        seen.intersection_update(files)  # a file deleted then dropped again fires again
         seen.update(ready)
         if ready:
             await self._save_seen(seen_path, sig, seen)
-        started = []
+        started: list[dict[str, Any]] = []
         for rel in ready:
             path = folder / rel
             started.append(await self.fire(w.af, w.node, {"path": str(path)}, track=True))
             w.state["last_fire"] = str(path)
         return started
 
-    async def _save_seen(self, path: Optional[Path], sig: str, seen: Set[str]) -> None:
+    async def _save_seen(self, path: Path | None, sig: str, seen: set[str]) -> None:
         if path is None:
             return
         try:
@@ -592,7 +654,8 @@ class Scheduler:
             await asyncio.sleep(every)
 
     # -- event.when ---------------------------------------------------------------------------------
-    async def when_tick(self, w: Watcher) -> Optional[Dict[str, Any]]:
+    async def when_tick(self, w: Watcher) -> dict[str, Any] | None:
+        """One look at the condition of *w*; a run record when it just became true."""
         try:
             value = bool((await self._probe(w.af, w.node)).get("condition"))
         except Exception as exc:  # noqa: BLE001 - an error is logged, never fires
@@ -607,9 +670,9 @@ class Scheduler:
         return None
 
     # -- event.page_data (P7) -------------------------------------------------------------------
-    async def page_data_tick(self, w: Watcher) -> List[Dict[str, Any]]:
+    async def page_data_tick(self, w: Watcher) -> list[dict[str, Any]]:
         """One read of the watched collection(s). Returns the records of the runs started."""
-        from flux_flows import page_data
+        from flux_flows import page_data  # noqa: PLC0415
 
         params = w.af.flow.nodes[w.node].params
         page, coll = str(params.get("page") or ""), str(params.get("collection") or "")
@@ -623,22 +686,22 @@ class Scheduler:
         w.state.pop("error", None)
         seen_path = self._seen_path(w)
         if "pages" not in w.state:
-            stored = None
+            stored: Any = None
             if seen_path is not None:
                 stored = await asyncio.to_thread(_read_seen, seen_path)
-            if isinstance(stored, dict) and stored.get("sig") == sig and isinstance(stored.get("folders"), dict):
-                w.state["pages"] = stored["folders"]
-            else:                 # first read = baseline, nothing fires
-                base = {}
+            saved = cast("dict[str, Any]", stored) if isinstance(stored, dict) else {}
+            if saved.get("sig") == sig and isinstance(saved.get("folders"), dict):
+                w.state["pages"] = saved["folders"]
+            else:  # first read = baseline, nothing fires
+                base: dict[str, Any] = {}
                 for project, folder in folders:
                     got = await asyncio.to_thread(page_data.read_records, folder)
-                    base[str(folder)] = {"etag": got["etag"], "project": project,
-                                         "records": {r["rid"]: r.get("_at") for r in got["records"]}}
+                    base[str(folder)] = _seen_folder(project, got)
                 w.state["pages"] = base
                 await self._save_page_seen(seen_path, sig, base)
                 return []
-        known: Dict[str, Any] = w.state["pages"]
-        todo: List[Tuple[Optional[str], Dict[str, Any], str]] = []
+        known = cast("dict[str, dict[str, Any]]", w.state["pages"])
+        todo: list[tuple[str | None, dict[str, Any], str]] = []
         changed = False
         for project, folder in folders:
             key = str(folder)
@@ -647,13 +710,17 @@ class Scheduler:
             if before is not None and before.get("etag") == tag:
                 continue
             got = await asyncio.to_thread(page_data.read_records, folder)
-            old = (before or {}).get("records") or {}
+            old = cast("dict[str, Any]", (before or {}).get("records") or {})
             for rec in got["records"]:
-                kind = "added" if rec["rid"] not in old else ("changed" if old[rec["rid"]] != rec.get("_at") else None)
-                if kind and (on == "any" or on == kind):
+                if rec["rid"] not in old:
+                    kind = "added"
+                elif old[rec["rid"]] != rec.get("_at"):
+                    kind = "changed"
+                else:
+                    continue
+                if on == "any" or on == kind:
                     todo.append((project, rec, kind))
-            known[key] = {"etag": got["etag"], "project": project,
-                          "records": {r["rid"]: r.get("_at") for r in got["records"]}}
+            known[key] = _seen_folder(project, got)
             changed = True
         if changed:
             await self._save_page_seen(seen_path, sig, known)
@@ -661,20 +728,30 @@ class Scheduler:
             log.warning("page_data %s: %d enregistrements, %d runs lances", w.key, len(todo), MAX_PAGE_FIRES)
         # One run after the other: with run_policy skip_if_running two messages arriving
         # together would lose the second one.
-        from flux_flows import engine
+        from flux_flows import engine  # noqa: PLC0415
 
-        started = []
+        started: list[dict[str, Any]] = []
         for project, rec, kind in todo[:MAX_PAGE_FIRES]:
-            record = await self.fire(w.af, w.node, {"record": rec, "op": kind, "user": rec.get("_by"),
-                                                    "project": project or "", "page": page,
-                                                    "collection": coll}, track=True)
+            record = await self.fire(
+                w.af,
+                w.node,
+                {
+                    "record": rec,
+                    "op": kind,
+                    "user": rec.get("_by"),
+                    "project": project or "",
+                    "page": page,
+                    "collection": coll,
+                },
+                track=True,
+            )
             started.append(record)
             w.state["last_fire"] = rec["rid"]
             if record.get("status") in runs.LIVE_STATUSES:
                 await engine.manager().wait(record["run_id"])
         return started
 
-    async def _save_page_seen(self, path: Optional[Path], sig: str, folders: Dict[str, Any]) -> None:
+    async def _save_page_seen(self, path: Path | None, sig: str, folders: dict[str, Any]) -> None:
         if path is None:
             return
         try:
@@ -701,9 +778,15 @@ class Scheduler:
             await asyncio.sleep(every)
 
     # -- event.scene_opened (local, one poller per soft) -----------------------------------------
-    def scene_watchers(self, soft: str) -> List[Watcher]:
-        return [w for w in self.watchers.values()
-                if w.kind == SCENE_OPENED and str(w.af.flow.nodes[w.node].params.get("soft") or "maya") == soft]
+    def scene_watchers(self, soft: str) -> list[Watcher]:
+        """The watchers that wait for a scene of *soft*."""
+        found: list[Watcher] = []
+        for w in self.watchers.values():
+            if w.kind != SCENE_OPENED:
+                continue
+            if str(w.af.flow.nodes[w.node].params.get("soft") or "maya") == soft:
+                found.append(w)
+        return found
 
     def _arm_scene_pollers(self) -> None:
         for soft in SCENE_SOFTS:
@@ -716,26 +799,25 @@ class Scheduler:
                 self.scene_pollers.pop(soft, None)
                 self.scene_state.pop(soft, None)
 
-    async def scene_tick(self, soft: str) -> List[Dict[str, Any]]:
+    async def scene_tick(self, soft: str) -> list[dict[str, Any]]:
         """One poll of every instance of *soft*. Returns the records of the runs started."""
         dcc = SCENE_SOFTS[soft]
         instances = await asyncio.to_thread(self.instances_fn, dcc)
-        scenes: Dict[int, Tuple[str, Optional[int]]] = {}
+        scenes: dict[int, tuple[str, int | None]] = {}
         for inst in instances:
             ctx = await asyncio.to_thread(self.context_fn, dcc, int(inst["port"]))
             scenes[int(inst["port"])] = (str(ctx.get("scene") or ""), inst.get("pid"))
         state = self.scene_state.get(soft)
         self.scene_state[soft] = {port: scene for port, (scene, _pid) in scenes.items()}
-        if state is None:   # first poll = baseline
+        if state is None:  # first poll = baseline
             return []
-        started = []
+        started: list[dict[str, Any]] = []
         for port, (scene, pid) in scenes.items():
             if scene and state.get(port) != scene:
                 session = {"soft": soft, "port": port, "pid": pid}
                 for w in self.scene_watchers(soft):
                     w.state["last_fire"] = scene
-                    started.append(await self.fire(w.af, w.node, {"scene": scene, "soft": soft,
-                                                                  "session": session}))
+                    started.append(await self.fire(w.af, w.node, {"scene": scene, "soft": soft, "session": session}))
         return started
 
     async def _poll_scenes(self, soft: str) -> None:
@@ -744,49 +826,59 @@ class Scheduler:
                 await self.scene_tick(soft)
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001 - logged, the next poll tries again
                 log.warning("scene_opened %s: %s", soft, exc)
             watchers = self.scene_watchers(soft)
-            every = min((_every(w.af.flow.nodes[w.node].params, 5, MIN_SCENE_EVERY_S) for w in watchers),
-                        default=5.0)
+            every = min((_every(w.af.flow.nodes[w.node].params, 5, MIN_SCENE_EVERY_S) for w in watchers), default=5.0)
             await asyncio.sleep(every)
 
     # -- event.on_publish (local) -------------------------------------------------------------------
-    def _on_publish(self, signal: Dict[str, Any]) -> None:
+    def _on_publish(self, signal: dict[str, Any]) -> None:
         """Listener of events.publish_done (on the loop): fire the matching OnPublish nodes."""
-        from flux_flows import hooks
+        from flux_flows import hooks  # noqa: PLC0415
 
         try:
             matches = hooks.matching(self.flows, signal)
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("on_publish matching failed")
             return
         for af, nid, payload in matches:
             asyncio.get_running_loop().create_task(self._fire_logged(af, nid, payload))
 
-    async def _fire_logged(self, af: ActiveFlow, nid: str, payload: Dict[str, Any]) -> None:
+    async def _fire_logged(self, af: ActiveFlow, nid: str, payload: dict[str, Any]) -> None:
         try:
             await self.fire(af, nid, payload)
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.exception("on_publish run of %s failed to start", af.key)
 
     # -- GET /flows/host -------------------------------------------------------------------------------
-    def info(self) -> Dict[str, Any]:
-        lock = self.lock.info() if self.lock is not None else {"holder": None, "me": None, "is_holder": False,
-                                                               "since": None}
-        return {**lock, "enabled": enabled(), "running": self.running, "idle_reason": self.reason,
-                "active_flows": [{"flow": af.name, "scope": af.scope, "project": af.project, "version": af.version}
-                                 for af in self.flows],
-                "watchers": [w.info() for w in self.watchers.values()], "over_cap": self.skipped,
-                "max_watchers": self.max_watchers}
+    def info(self) -> dict[str, Any]:
+        """Body of GET /flows/host."""
+        lock = (
+            self.lock.info()
+            if self.lock is not None
+            else {"holder": None, "me": None, "is_holder": False, "since": None}
+        )
+        return {
+            **lock,
+            "enabled": enabled(),
+            "running": self.running,
+            "idle_reason": self.reason,
+            "active_flows": [
+                {"flow": af.name, "scope": af.scope, "project": af.project, "version": af.version} for af in self.flows
+            ],
+            "watchers": [w.info() for w in self.watchers.values()],
+            "over_cap": self.skipped,
+            "max_watchers": self.max_watchers,
+        }
 
 
-def page_data_folders(page: str, collection: str, project: Optional[str]) -> List[Tuple[Optional[str], Path]]:
+def page_data_folders(page: str, collection: str, project: str | None) -> list[tuple[str | None, Path]]:
     """[(project or None, folder)] watched by an event.page_data (sync: call it in a thread).
     A project flow: its project. A team / perso flow: the team page; a collection `per:
     project` of it is watched in every project that has the page data folder."""
-    from flux_flows import locations, page_data, page_store
-    from flux_flows.store import FlowStoreError
+    from flux_flows import locations, page_data, page_store  # noqa: PLC0415
+    from flux_flows.store import FlowStoreError  # noqa: PLC0415
 
     if project:
         folder, _, _ = page_data.locate(page, collection, project)
@@ -795,10 +887,10 @@ def page_data_folders(page: str, collection: str, project: Optional[str]) -> Lis
     scope = page_store.resolve(roots, page)
     if scope is None:
         raise FlowStoreError(f"page {page} introuvable", 404)
-    spec = page_data.spec_of(page_store.read_page(roots, scope, page)["page"], collection)
+    spec = page_data.spec_of(page_store.read_page(roots, scope, page)["page"], collection)  # pyright: ignore[reportUnknownMemberType]
     if spec.per == "team":
         return [(None, page_data.collection_dir(roots, scope, page, spec))]
-    out: List[Tuple[Optional[str], Path]] = []
+    out: list[tuple[str | None, Path]] = []
     folders = plugged_ports().folders
     projects = folders.projects_dir()
     if projects.is_dir():
@@ -809,27 +901,36 @@ def page_data_folders(page: str, collection: str, project: Optional[str]) -> Lis
     return out
 
 
-def _current_user() -> Optional[str]:
+def _seen_folder(project: str | None, got: dict[str, Any]) -> dict[str, Any]:
+    """What is remembered of one read of a collection folder."""
+    records: dict[str, Any] = {}
+    for record in got["records"]:
+        records[record["rid"]] = record.get("_at")
+    return {"etag": got["etag"], "project": project, "records": records}
+
+
+def _current_user() -> str | None:
     return plugged_ports().artists.current_user()
 
 
 # -- module singleton (main.py lifespan) -------------------------------------------------------------
+# The tests replace _SCHEDULER by name: it stays upper case although start and stop assign it.
 
-_SCHEDULER: Optional[Scheduler] = None
+_SCHEDULER: Scheduler | None = None
 
 
-def get() -> Optional[Scheduler]:
+def get() -> Scheduler | None:
     return _SCHEDULER
 
 
-def start() -> Optional[Scheduler]:
+def start() -> Scheduler | None:
     """Called in the lifespan (inside a try/except). None when switched off."""
     global _SCHEDULER
     if not enabled():
         log.info("[FLUX] Flows scheduler off (%s=0)", SWITCH_ENV)
         return None
     if _SCHEDULER is None:
-        _SCHEDULER = Scheduler()
+        _SCHEDULER = Scheduler()  # pyright: ignore[reportConstantRedefinition]
     _SCHEDULER.start()
     return _SCHEDULER
 
@@ -838,7 +939,7 @@ async def stop() -> None:
     global _SCHEDULER
     if _SCHEDULER is not None:
         await _SCHEDULER.stop()
-        _SCHEDULER = None
+        _SCHEDULER = None  # pyright: ignore[reportConstantRedefinition]
 
 
 def request_refresh() -> None:
