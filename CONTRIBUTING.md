@@ -60,7 +60,7 @@ python tools/publish/install_hook.py
 
 | What | Command |
 |---|---|
-| Backend (from `backend/`) | `python tests/run_tests.py`, must end with `verdict: PASS` |
+| Backend (from `backend/`) | `python tests/run_tests.py` (several processes, about 1 min; `--jobs 1` = one process), must end with `verdict: PASS` |
 | One backend suite (from `backend/`) | `python -m unittest discover -s tests/<suite> -t .` |
 | Front-end logic | `npm run test:js` |
 | Types | `npx tsc --noEmit -p tsconfig.json` and `npx tsc --noEmit -p tsconfig.electron.json` |

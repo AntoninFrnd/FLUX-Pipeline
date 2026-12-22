@@ -20,7 +20,14 @@ from tests.test_flux_flows._ext_helpers import MAX_YML, ExtFolder
 
 
 def _free_base(count: int = 4) -> int:
-    for base in range(47100, 48000, count):
+    """First free window of *count* ports inside this shard's own range of 100 (47100-47999 in all).
+
+    The test runner (tests/run_tests.py) runs shards in parallel: two shards scanning from the same
+    port would both find it free, and the later bind would fail. Each shard owns a range by its index.
+    """
+    shard = os.environ.get("_FLUX_TEST_SHARD", "0/1").split("/")[0]
+    start = 47100 + (int(shard) % 9) * 100
+    for base in range(start, start + 100, count):
         try:
             for port in range(base, base + count):
                 with socket.socket() as s:
