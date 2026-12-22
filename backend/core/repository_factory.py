@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 
 from flux_core import StorageLocator
 from flux_runtime.logs import get_logger
@@ -152,9 +152,7 @@ def _build_repository() -> JsonFileRepository | LogicalKeyRepository:
 def _remote_url() -> str:
     from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
-    # paths is not typed yet, hence the cast
-    config = cast("dict[str, Any]", paths._read_config_json())  # pyright: ignore
-    return config.get("remote_url", "")
+    return paths._read_config_json().get("remote_url", "")  # pyright: ignore[reportPrivateUsage]
 
 
 def rekey_logical(base: SqliteRepository) -> RekeyReport | None:

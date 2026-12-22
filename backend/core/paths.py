@@ -3,22 +3,43 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import sys
 from pathlib import Path
+from typing import Any, cast
 
-from core.constants import (
-    FLUX_MARKER_FILENAME,
-    JSON_ACTIVITY,
-    JSON_CHAT,
-    JSON_MENTIONS,
+from flux_runtime.files import (
+    force_remove as force_remove,
 )
-from flux_runtime.files import force_remove, force_rmtree, path_exists_safe  # noqa: F401 - re-exported for older callers
-from flux_runtime.files import read_shared_text, replace_text
+from flux_runtime.files import (
+    force_rmtree as force_rmtree,
+)
+from flux_runtime.files import (
+    path_exists_safe as path_exists_safe,
+)
+from flux_runtime.files import (
+    read_shared_text,
+    replace_text,
+)
 from flux_runtime.json_files import read_json_for_update
 
+from core.constants import (
+    ARCHIVE_DIRNAME,
+    JSON_ACTIVITY,
+    JSON_ACTIVITY_READ,
+    JSON_CALENDAR,
+    JSON_CHAT,
+    JSON_MENTIONS,
+    JSON_MENTIONS_READ,
+    JSON_PRODUCTION,
+    JSON_RENDER,
+)
+from core.project_setup import setup_path
+
 # ── Exe-relative bootstrap (config.json next to the exe) ─────────────────────
+
 
 def _get_exe_dir() -> Path:
     """Return the directory containing the running exe (prod) or project root (dev)."""
@@ -75,7 +96,7 @@ def get_prefs_path() -> Path:
     return get_config_json_path()
 
 
-def _read_config_json() -> dict:
+def _read_config_json() -> dict[str, Any]:
     p = get_config_json_path()
     if not p.exists():
         return {}
@@ -85,7 +106,7 @@ def _read_config_json() -> dict:
         return {}
 
 
-def _write_config_json(data: dict) -> None:
+def _write_config_json(data: dict[str, Any]) -> None:
     p = get_config_json_path()
     # Atomic: a reader (the running backend, a test) must never see a half-written
     # file, which reads as {} and looks like "FLUX_ROOT is not set".
@@ -102,6 +123,7 @@ def _update_config_json(key: str, value: str) -> None:
 
 
 # ── FLUX_ROOT resolution ──────────────────────────────────────────────────────
+
 
 def get_flux_root() -> Path | None:
     """Return the workspace path from config.json next to the exe, or None."""
@@ -125,12 +147,14 @@ def set_flux_root(path: Path | str) -> None:
 # Several FLUX roots can be registered on a machine; exactly one is active (the
 # "workspace" key above). Registering or forgetting a root never touches files.
 
+
 def same_root(a: str, b: str) -> bool:
+    """True when two spellings name the same folder on this machine."""
     return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
 
 
 def _with_root(roots: object, root: str) -> list[str]:
-    known = [str(r) for r in roots] if isinstance(roots, list) else []
+    known = [str(r) for r in cast("list[object]", roots)] if isinstance(roots, list) else []
     if not any(same_root(r, root) for r in known):
         known.append(root)
     return known
@@ -139,7 +163,8 @@ def _with_root(roots: object, root: str) -> list[str]:
 def get_flux_roots() -> list[str]:
     """Return the registered FLUX directories, the active one always included."""
     data = _read_config_json()
-    known = [str(r) for r in data.get("workspaces") or [] if r]
+    registered: list[object] = data.get("workspaces") or []
+    known = [str(r) for r in registered if r]
     active = data.get("workspace")
     return _with_root(known, str(Path(active))) if active else known
 
@@ -158,7 +183,11 @@ def remove_flux_root(path: Path | str) -> list[str]:
     if active and same_root(str(active), str(path)):
         raise ValueError("Cannot remove the active FLUX directory")
     data = _read_config_json()
-    data["workspaces"] = [r for r in get_flux_roots() if not same_root(r, str(path))]
+    kept: list[str] = []
+    for root in get_flux_roots():
+        if not same_root(root, str(path)):
+            kept.append(root)
+    data["workspaces"] = kept
     _write_config_json(data)
     return data["workspaces"]
 
@@ -167,6 +196,7 @@ def remove_flux_root(path: Path | str) -> list[str]:
 # Which persistence backend the repository factory builds. Read from config.json
 # directly (NOT through the repository - the factory would recurse). Default
 # "json" so nothing changes until the maintainer flips it after validating the migration.
+
 
 def get_metadata_backend() -> str:
     """Return the configured metadata backend name ("json" by default)."""
@@ -194,7 +224,6 @@ def _is_remote_drive(path: Path) -> bool:
     if not drive or drive.startswith("\\\\"):
         return False
     try:
-        import ctypes
         drive_remote = 4
         return ctypes.windll.kernel32.GetDriveTypeW(f"{drive}\\") == drive_remote
     except (AttributeError, OSError):
@@ -205,13 +234,13 @@ def shared_location_reason(path: Path | str | None) -> str | None:
     """Return why *path* is a synced or network location, or None when local.
 
     Used by the repository factory to refuse SQLite where several machines share
-    the files (V8 U0). Name based, no read of the target: works for a base that
+    the files. Name based, no read of the target: works for a base that
     does not exist yet.
     """
     if not path:
         return None
     raw = str(path)
-    if raw.startswith("\\\\") or raw.startswith("//"):
+    if raw.startswith(("\\\\", "//")):
         return "network share (UNC path)"
     p = Path(raw)
     for env in ("OneDrive", "OneDriveCommercial", "OneDriveConsumer"):
@@ -237,6 +266,7 @@ def shared_location_reason(path: Path | str | None) -> str | None:
 # Read from config.json directly, like the metadata backend. Defaults keep today's
 # behaviour: the local backend, rooted at the projects dir, until the maintainer sets a root.
 
+
 def get_storage_backend() -> str:
     """Return the configured storage backend name ("local" by default)."""
     value = _read_config_json().get("storage_backend")
@@ -256,6 +286,7 @@ def get_storage_root() -> Path | None:
 
 # ── Install username (config.json, chosen at first launch) ───────────────────
 
+
 def get_config_username() -> str | None:
     """Return the username stored in config.json, or None if not set."""
     return _read_config_json().get("username") or None
@@ -268,24 +299,29 @@ def set_config_username(name: str) -> None:
 
 # ── FLUX_ROOT subdirectories ──────────────────────────────────────────────────
 
+
 def get_users_dir() -> Path:
+    """<FLUX_ROOT>/USER."""
     return _root_subdir("USER")
 
 
 def get_projects_dir() -> Path:
+    """<FLUX_ROOT>/DOSSIER_PROJETS."""
     return _root_subdir("DOSSIER_PROJETS")
 
 
 def get_config_dir() -> Path:
+    """<FLUX_ROOT>/CONFIG."""
     return _root_subdir("CONFIG")
 
 
 def get_update_dir() -> Path:
+    """<FLUX_ROOT>/FLUX_UPDATE."""
     return _root_subdir("FLUX_UPDATE")
 
 
 def get_doc_dir() -> Path:
-    """<FLUX_ROOT>/FLUX_DOC: the FLUX manual, kept with the workspace (ADR 0049)."""
+    """<FLUX_ROOT>/FLUX_DOC: the FLUX manual, kept with the workspace ."""
     return _root_subdir("FLUX_DOC")
 
 
@@ -298,35 +334,35 @@ def _root_subdir(name: str) -> Path:
 
 # ── User paths ────────────────────────────────────────────────────────────────
 
+
 def get_user_dir(username: str) -> Path:
     return get_users_dir() / username
 
 
 # ── Project paths ─────────────────────────────────────────────────────────────
 
+
 def get_project_path(project_name: str) -> Path:
     return get_projects_dir() / project_name
 
 
 def get_project_production_path(project_name: str) -> Path:
-    from core.constants import JSON_PRODUCTION
-    from core.project_setup import setup_path
+    """Production Tab store of one project."""
     return setup_path(get_project_path(project_name), JSON_PRODUCTION)
 
 
 def get_project_calendar_path(project_name: str) -> Path:
-    from core.constants import JSON_CALENDAR
-    from core.project_setup import setup_path
+    """Team calendar of one project."""
     return setup_path(get_project_path(project_name), JSON_CALENDAR)
 
 
 def get_project_render_path(project_name: str) -> Path:
-    from core.constants import JSON_RENDER
-    from core.project_setup import setup_path
+    """Team render settings of one project."""
     return setup_path(get_project_path(project_name), JSON_RENDER)
 
 
 # ── CONFIG / shared JSON paths ────────────────────────────────────────────────
+
 
 def get_activity_path() -> Path:
     return get_config_dir() / JSON_ACTIVITY
@@ -334,7 +370,6 @@ def get_activity_path() -> Path:
 
 def get_project_chat_path(project_name: str) -> Path:
     """Team chat of one project: DOSSIER_PROJETS/<project>/_flux_setup/teamChat.json."""
-    from core.project_setup import setup_path
     return setup_path(get_project_path(project_name), JSON_CHAT)
 
 
@@ -342,22 +377,23 @@ def get_mentions_path() -> Path:
     return get_config_dir() / JSON_MENTIONS
 
 
-# ── Read-status side files (Phase 5) ─────────────────────────────────────────
+# ── Read-status side files ───────────────────────────────────────────────────
+
 
 def get_activity_read_path() -> Path:
-    from core.constants import JSON_ACTIVITY_READ
+    """Ids of the activity entries already read."""
     return get_config_dir() / JSON_ACTIVITY_READ
 
 
 def get_mentions_read_path() -> Path:
-    from core.constants import JSON_MENTIONS_READ
+    """Ids of the mentions already read."""
     return get_config_dir() / JSON_MENTIONS_READ
 
 
-# ── Cold history archives (CONFIG/archive/, Phase 3) ─────────────────────────
+# ── Cold history archives (CONFIG/archive/) ─────────────────────────
+
 
 def get_archive_dir() -> Path:
-    from core.constants import ARCHIVE_DIRNAME
     return get_config_dir() / ARCHIVE_DIRNAME
 
 
@@ -366,9 +402,8 @@ def get_archive_path(stem: str, yyyymm: str) -> Path:
     return get_archive_dir() / f"{stem}_{yyyymm}.json"
 
 
-# ── FLUX_ROOT marker ──────────────────────────────────────────────────────────
-
 # ── Path safety helpers ───────────────────────────────────────────────────────
+
 
 def ensure_dir(path: Path) -> Path:
     """Create *path* (and parents) if it does not exist. Return *path*."""
@@ -390,7 +425,7 @@ def is_subpath(child: Path, parent: Path) -> bool:
         return False
 
 
-# ── $FLUX portable token (priority n3) ────────────────────────────────────────
+# ── $FLUX portable token ────────────────────────────────────────
 # A path stored as "$FLUX/DOSSIER_PROJETS/..." is machine-independent: each user
 # resolves $FLUX to their own local pipeline root (get_flux_root). These helpers
 # convert at the backend <-> DCC boundary; they NEVER change how absolutes are
@@ -424,17 +459,16 @@ def from_flux_token(token: Path | str, root: Path | None = None) -> Path:
     Accepts "$FLUX" and "${FLUX}" forms. A value without the token is returned as
     a Path unchanged. Raises if the token is used but FLUX_ROOT is not set.
     """
-    s = str(token)
+    text = str(token)
     prefix = None
     for form in (FLUX_TOKEN, "${FLUX}"):
-        if s == form or s.startswith(form + "/") or s.startswith(form + "\\"):
+        if text == form or text.startswith((form + "/", form + "\\")):
             prefix = form
             break
     if prefix is None:
-        return Path(s)
+        return Path(text)
     root = Path(root) if root else get_flux_root()
     if root is None:
         raise RuntimeError("FLUX_ROOT is not set; cannot resolve $FLUX token.")
-    rest = s[len(prefix):].lstrip("/\\")
+    rest = text[len(prefix) :].lstrip("/\\")
     return root / rest if rest else root
-
