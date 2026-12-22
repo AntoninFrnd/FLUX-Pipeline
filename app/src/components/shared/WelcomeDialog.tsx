@@ -34,6 +34,7 @@ const field = { display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWi
 function ProfileChips({ title, profiles, source, active, onApply }: {
   title?: string; profiles: WorkProfile[]; source: ProfileRef['source']; active: ProfileRef; onApply: (ref: ProfileRef) => void
 }) {
+  const { tr } = useTr()
   if (!profiles.length) return null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -41,7 +42,7 @@ function ProfileChips({ title, profiles, source, active, onApply }: {
       <div className="work-profile-seg">
         {profiles.map(p => {
           const on = active.source === source && active.id === p.id
-          return <button key={p.id} role="radio" aria-checked={on} data-on={on || undefined} onClick={() => onApply({ source, id: p.id })}>{p.name}</button>
+          return <button key={p.id} role="radio" aria-checked={on} data-on={on || undefined} onClick={() => onApply({ source, id: p.id })}>{tr(p.name, p.nameEn ?? p.name)}</button>
         })}
       </div>
     </div>
