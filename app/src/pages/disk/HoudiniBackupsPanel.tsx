@@ -85,7 +85,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
         <div style={{ border: '1px solid var(--rule-2)', borderRadius: 6, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', fontSize: 11,
                         background: 'var(--paper-2)', borderBottom: '1px solid var(--rule)' }}>
-            <span><b>{items.length}</b> {tr('backup(s) de plus de', 'backup(s) older than')} {scan.days} j · {humanSize(scan.total_size)}</span>
+            <span><b>{items.length}</b> {tr('backup(s) de plus de', 'backup(s) older than')} {scan.days} {tr('j', 'd')} · {humanSize(scan.total_size)}</span>
             <span style={{ color: 'var(--ink-3)' }}>{scan.kept} {tr('gardé(s)', 'kept')}</span>
             <div style={{ flex: 1 }} />
             <Btn ghost sm onClick={() => setPicked(new Set(items.map(i => i.id)))}>{tr('Tout', 'All')}</Btn>
@@ -108,7 +108,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
               <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                 title={i.path}>{i.path}</span>
               <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-3)', width: 130, textAlign: 'right', flexShrink: 0 }}>
-                {i.age_days} j · {humanSize(i.size)}
+                {i.age_days} {tr('j', 'd')} · {humanSize(i.size)}
               </span>
             </div>
           ))}

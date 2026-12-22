@@ -9,7 +9,7 @@ import { Btn, SecTitle } from '../components/shared/ui'
 import { useProject } from '../ProjectContext'
 import { toast } from 'sonner'
 import { HoudiniBackupsPanel } from './disk/HoudiniBackupsPanel'
-import { useTr } from '../i18n'
+import { useTr, trNow } from '../i18n'
 
 const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
@@ -35,7 +35,7 @@ type Usage = {
 }
 
 const scanDate = (t: number): string =>
-  new Date(t * 1000).toLocaleString('fr', { dateStyle: 'short', timeStyle: 'short' })
+  new Date(t * 1000).toLocaleString(trNow('fr', 'en-GB'), { dateStyle: 'short', timeStyle: 'short' })
 
 export function DiskUsage() {
   const { tr } = useTr()
@@ -135,7 +135,7 @@ export function DiskUsage() {
 
       <div style={{ display: 'flex', gap: 20, marginBottom: 16, flexWrap: 'wrap' }}>
         <Stat label={tr('Racine', 'Root')} value={data?.root || '-'} mono />
-        <Stat label={tr('Fichiers scannés', 'Scanned files')} value={fileCount.toLocaleString('fr')} />
+        <Stat label={tr('Fichiers scannés', 'Scanned files')} value={fileCount.toLocaleString(tr('fr', 'en-GB'))} />
         <Stat label="Total" value={humanSize(total)} />
         <Stat label={byProject.length > 1 ? tr('Scan le plus ancien', 'Oldest scan') : tr('Dernier scan', 'Last scan')}
           value={data?.scanned_at ? tr(`${scanDate(data.scanned_at)} par ${data.scanned_by}`, `${scanDate(data.scanned_at)} by ${data.scanned_by}`) : tr('jamais', 'never')} />
@@ -165,7 +165,7 @@ export function DiskUsage() {
                     {humanSize(p.size)}
                   </span>
                   <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-3)', width: 60, textAlign: 'right', fontSize: 11 }}>
-                    {p.file_count.toLocaleString('fr')} f.
+                    {p.file_count.toLocaleString(tr('fr', 'en-GB'))} {tr('f.', 'files')}
                   </span>
                 </div>
               )

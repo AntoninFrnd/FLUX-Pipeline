@@ -26,7 +26,6 @@ import { TokenField, tokenKeys, useProjectTokens, type ProjectTokens } from './T
 import { portVisible } from './visibility'
 import type { FlowViewNode, InterfaceInput, PageDoc, PageWidget, PageWidgetKind, PortSpec } from './types'
 import { formatValue, useTr } from './useTr'
-import { trNow } from '../../i18n'
 
 export const PARAMS_W = 320          // default width; the viewer can drag it
 const PARAMS_MIN = 260
@@ -226,7 +225,7 @@ async function createFlowPage(flowName: string, project: string | null | undefin
   }))
   const page: PageDoc = {
     page: 1, id: flowName, label: read.flow.label || flowName, icon: 'wrench', data: [],
-    layout: [...fields.map(w => ({ row: [w] })), { row: [{ id: trNow('lancer', 'run'), kind: 'button', label: trNow('Lancer', 'Run') }] }],
+    layout: [...fields.map(w => ({ row: [w] })), { row: [{ id: 'lancer', kind: 'button', label: 'Lancer' }] }],
   }
   await flowsApi.savePage(page, read.scope === 'project' ? 'project' : 'team', { project: project || undefined, base_rev: null })
   return flowName
