@@ -1,9 +1,13 @@
-# maya_layout.py — read assembly placements from the open Maya scene for
-# features.usd_assembler.layout_publish (USD_ASSEMBLER_V2 section 10 point 3).
-#
-# Two halves: run_collect() executes INSIDE Maya (maya.cmds) and writes a JSON
-# envelope; collect_layout() runs in the hub and drives it over the commandPort.
-# The assembly is expected as imported by FLUX: transforms |<assembly>|<type>|<instance>.
+"""Read assembly placements from the open Maya scene for
+features.usd_assembler.layout_publish (USD_ASSEMBLER_V2 section 10 point 3).
+
+Two halves: run_collect() executes INSIDE Maya (maya.cmds) and writes a JSON
+envelope; collect_layout() runs in the hub and drives it over the commandPort.
+The assembly is expected as imported by FLUX: transforms |<assembly>|<type>|<instance>.
+"""
+
+# pyright: reportMissingImports=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownLambdaType=false
 
 from __future__ import annotations
 
@@ -11,21 +15,19 @@ import json
 import tempfile
 import uuid
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 _BACKEND_ROOT = str(Path(__file__).resolve().parent.parent.parent)
 
 
-def _short(node: str) -> str:
-    return node.rsplit("|", 1)[-1].rsplit(":", 1)[-1]
-
-
-def collect_in_maya(name: str) -> dict:
+def collect_in_maya(name: str) -> dict[str, Any]:
     """{"placements": {"<group>/<instance>": [16 floats]}, "root"} (inside Maya)."""
-    import maya.cmds as cmds
+    import maya.cmds as cmds  # noqa: PLC0415 - only inside Maya
 
     roots = cmds.ls(name, f"*:{name}", type="transform", long=True) or []
     if not roots:
@@ -43,16 +45,17 @@ def run_collect(name: str, result_path: str) -> None:
     """Inside Maya: collect and write {ok, result | error} to *result_path*."""
     try:
         envelope = {"ok": True, "result": collect_in_maya(name)}
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - reported to the hub
         envelope = {"ok": False, "error": str(exc)}
     with open(result_path, "w", encoding="utf-8") as fh:
         json.dump(envelope, fh)
 
 
-def collect_layout(name: str, *, port: int | None = None, timeout: float = 30.0) -> dict:
+def collect_layout(name: str, *, port: int | None = None, timeout: float = 30.0) -> dict[str, Any]:
     """Hub side: {"ok", "result": {"placements", "root"}} or {"ok": False, "error"}."""
-    from core.constants import DCC_PORTS
-    from dcc.maya.maya_connection import send_command_direct
+    from core.constants import DCC_PORTS  # noqa: PLC0415 - loaded when used
+
+    from dcc.maya.maya_connection import send_command_direct  # noqa: PLC0415 - only inside Maya
 
     result_path = Path(tempfile.gettempdir()) / f"flux_maya_layout_{uuid.uuid4().hex}.json"
     res_fwd = str(result_path).replace("\\", "/")
@@ -70,8 +73,16 @@ def collect_layout(name: str, *, port: int | None = None, timeout: float = 30.0)
     finally:
         result_path.unlink(missing_ok=True)
     if resp.get("ok"):
-        log.info("Maya layout %s: %d placements from %s", name,
-                 len(resp["result"].get("placements") or {}), resp["result"].get("root"))
+        log.info(
+            "Maya layout %s: %d placements from %s",
+            name,
+            len(resp["result"].get("placements") or {}),
+            resp["result"].get("root"),
+        )
     else:
         log.error("collect_layout (Maya) failed: %s", resp.get("error"))
     return resp
+
+
+def _short(node: str) -> str:
+    return node.rsplit("|", 1)[-1].rsplit(":", 1)[-1]
