@@ -27,6 +27,7 @@ from typing import Any, Dict, Iterator, List, Mapping, Optional
 from flux_flows.model import NAME_RE
 from flux_flows.pages import SCOPES, Page, PageSchemaError, dump_page, load_page_text
 from flux_flows.store import FlowStoreError, _write_text, free_stamp
+from flux_runtime.files import read_shared_text
 
 SUFFIX = ".yml"
 RESOLVE_ORDER = ("project", "team")      # project > team (04 §2)
@@ -108,7 +109,7 @@ def _lock(root: Path, page_id: str) -> Iterator[None]:
 # -- read ---------------------------------------------------------------------
 
 def _read(path: Path) -> Dict[str, Any]:
-    text = path.read_text(encoding="utf-8")
+    text = read_shared_text(path)
     try:
         page: Optional[Page] = load_page_text(text)
         error = None
@@ -128,7 +129,10 @@ def resolve(roots: Mapping[str, Optional[Path]], page_id: str) -> Optional[str]:
 
 
 def _entry(scope: str, path: Path) -> Dict[str, Any]:
-    got = _read(path)
+    try:
+        got = _read(path)
+    except OSError as exc:   # one refused file must not empty the whole list
+        got = {"page": None, "rev": None, "error": str(exc)}
     page = got["page"]
     return {"id": path.stem, "scope": scope, "rev": got["rev"], "error": got["error"],
             "label": page.label if page else path.stem, "icon": page.icon if page else "wrench",
@@ -188,7 +192,7 @@ def _history_files(folder: Path, page_id: str) -> List[Path]:
 def _keep_history(root: Path, page_id: str, path: Path) -> None:
     folder = root / "_history"
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    _write_text(folder / f"{page_id}_{stamp}{SUFFIX}", path.read_text(encoding="utf-8"))
+    _write_text(folder / f"{page_id}_{stamp}{SUFFIX}", read_shared_text(path))
     old = _history_files(folder, page_id)
     for extra in old[:-HISTORY_KEEP]:
         try:
@@ -207,7 +211,7 @@ def save_page(roots: Mapping[str, Optional[Path]], scope: str, page: Page, *, us
         path = page_file(root, page.id)
         exists = path.is_file()
         if exists and not force:
-            current = rev_of(path.read_text(encoding="utf-8"))
+            current = rev_of(read_shared_text(path))
             if base_rev is None:
                 raise FlowStoreError(f"la page {page.id} existe deja ({scope})", 409, {"rev": current, "exists": True})
             if base_rev != current:
@@ -215,7 +219,7 @@ def save_page(roots: Mapping[str, Optional[Path]], scope: str, page: Page, *, us
                 raise FlowStoreError(f"page modifiee par {who['by'] or 'un autre poste'}", 409,
                                      {"rev": current, **who})
         if exists:
-            old = path.read_text(encoding="utf-8")
+            old = read_shared_text(path)
             if old == text:
                 return {"rev": rev_of(text), "changed": False}
             _keep_history(root, page.id, path)
@@ -404,7 +408,7 @@ def restore_page(roots: Mapping[str, Optional[Path]], scope: str, file: str, *, 
                 pass
         source.replace(path)
     _history(roots, scope, "page_restore", page_id, user, trash=source.name)
-    return {"id": page_id, "rev": rev_of(path.read_text(encoding="utf-8")),
+    return {"id": page_id, "rev": rev_of(read_shared_text(path)),
             "data": [str(dest) for _, dest in moved]}
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -170,6 +171,77 @@ class Store(unittest.TestCase):
         (self.roots["team"] / "broken.flow.yml").write_text("name: broken\nsteps: {}\n", encoding="utf-8")
         entry = store.list_flows(self.roots)[0]
         self.assertIn("migration", entry["error"])
+
+
+class RefusedState(unittest.TestCase):
+    """state.json held by another program, or cut by a sync: an error, never the state of a new flow."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="flux_flows_store_"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.roots = {s: self.tmp / s / "flows" for s in store.SCOPE_ORDER}
+        waits = mock.patch("time.sleep")
+        waits.start()
+        self.addCleanup(waits.stop)
+        store.save_flow(self.roots, "team", _flow(), user="ADAM")
+        store.increment_flow(self.roots, "team", "daily", user="ADAM")
+        self.state_path = self.roots["team"] / "daily" / "state.json"
+        self.before = self.state_path.read_text(encoding="utf-8")
+
+    def _refuse(self, name: str):
+        real_read = Path.read_text
+
+        def read_text(path: Path, *args, **kwargs) -> str:
+            if path.name == name:
+                raise PermissionError(13, "held")
+            return real_read(path, *args, **kwargs)
+
+        return mock.patch.object(Path, "read_text", read_text)
+
+    def test_no_writer_replaces_a_state_it_could_not_read(self) -> None:
+        writers = {
+            "update": lambda: store.update_state(self.roots["team"], "daily", lambda state: True),
+            "save": lambda: store.save_flow(self.roots, "team", _flow(label="B"), user="BOB", force=True),
+            "increment": lambda: store.increment_flow(self.roots, "team", "daily", user="BOB"),
+            "revert": lambda: store.revert_flow(self.roots, "team", "daily", 1, user="BOB"),
+        }
+        for name, write in writers.items():
+            with self.subTest(name), self._refuse("state.json"), self.assertRaises(FlowStoreError) as refused:
+                write()
+            self.assertEqual(refused.exception.status, 503)
+            self.assertEqual(self.state_path.read_text(encoding="utf-8"), self.before)
+
+    def test_a_state_cut_by_a_sync_is_not_replaced(self) -> None:
+        self.state_path.write_text(self.before[:20], encoding="utf-8")
+        with self.assertRaises(FlowStoreError):
+            store.update_state(self.roots["team"], "daily", lambda state: True)
+        self.assertEqual(self.state_path.read_text(encoding="utf-8"), self.before[:20])
+
+    def test_a_refused_replace_is_tried_again(self) -> None:
+        real_replace = os.replace
+        refusals = [PermissionError(5, "held")]
+
+        def replace(source, target) -> None:
+            if refusals and Path(target).name == "state.json":
+                raise refusals.pop()
+            real_replace(source, target)
+
+        def note(state: dict) -> bool:
+            state["dry_run_ok"] = {"version": 1}
+            return True
+
+        with mock.patch("os.replace", replace):
+            store.update_state(self.roots["team"], "daily", note)
+        self.assertEqual(store.read_state(self.roots["team"], "daily")["dry_run_ok"], {"version": 1})
+
+    def test_the_lists_keep_the_other_flows(self) -> None:
+        store.save_flow(self.roots, "team", _flow(name="weekly"), user="ADAM")
+        for name in ("daily", "weekly"):
+            store.update_state(self.roots["team"], name, lambda state: state.update(active=True, active_version=1) or True)
+        self.state_path.write_text("{", encoding="utf-8")
+        errors = {entry["name"]: bool(entry["error"]) for entry in store.list_flows(self.roots)}
+        self.assertEqual(errors, {"daily": True, "weekly": False})
+        self.assertEqual(store.active_names(self.roots["team"]), [("weekly", 1)])
 
 
 if __name__ == "__main__":

@@ -22,13 +22,17 @@ import os
 import re
 import shutil
 import socket
-import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Tuple
 
+from flux_runtime.files import read_shared_text, replace_text, retry_refused
+from flux_runtime.logs import get_logger
+
 from flux_flows.model import NAME_RE, Flow, FlowSchemaError, dump_flow, load_flow_text
+
+log = get_logger("flows.store")
 
 SUFFIX = ".flow.yml"
 SCOPE_ORDER = ("perso", "project", "team", "shipped")
@@ -115,18 +119,7 @@ def history_path(roots: Mapping[str, Optional[Path]], scope: str) -> Optional[Pa
 # -- low level ----------------------------------------------------------------
 
 def _write_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".flux_tmp_", suffix=SUFFIX)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    replace_text(path, text, newline="\n")
 
 
 def _default_state() -> Dict[str, Any]:
@@ -136,13 +129,19 @@ def _default_state() -> Dict[str, Any]:
 
 
 def read_state(root: Path, name: str) -> Dict[str, Any]:
+    """The state of a flow, the default one before its first save. FlowStoreError (503) when state.json exists but
+    cannot be read: the writers put this state back on disk, so a default one would reset the versions and activation."""
     state = _default_state()
+    path = flow_folder(root, name) / "state.json"
     try:
-        data = json.loads((flow_folder(root, name) / "state.json").read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            state.update(data)
-    except (OSError, ValueError):
-        pass
+        data = json.loads(read_shared_text(path))
+    except FileNotFoundError:
+        return state
+    except (OSError, ValueError) as exc:
+        raise FlowStoreError(f"etat du flow {name} illisible, rien n'est change ({path} : {exc})", 503) from exc
+    if not isinstance(data, dict):
+        raise FlowStoreError(f"etat du flow {name} illisible, rien n'est change ({path} : pas un objet JSON)", 503)
+    state.update(data)
     return state
 
 
@@ -188,7 +187,7 @@ def shipped_changed(roots: Mapping[str, Optional[Path]], scope: str, name: str) 
         return False
     started = read_state(Path(roots[scope]), name).get("shipped_hash")
     try:
-        text = shipped_file(Path(roots["shipped"]), name).read_text(encoding="utf-8")
+        text = read_shared_text(shipped_file(Path(roots["shipped"]), name))
     except OSError:
         return False
     return bool(started) and started != shipped_hash(text)
@@ -230,13 +229,16 @@ def list_flows(roots: Mapping[str, Optional[Path]]) -> List[Dict[str, Any]]:
                                      "legacy": name.startswith(LEGACY_PREFIX), "origin": None,
                                      "shadowed": name in winners, "error": None}
             try:
-                flow = load_flow_text(path.read_text(encoding="utf-8"))
+                flow = load_flow_text(read_shared_text(path))
                 entry.update(label=flow.label, description=flow.description,
                              origin=flow.origin.model_dump() if flow.origin else None)
             except (OSError, FlowSchemaError) as exc:
                 entry["error"] = str(exc)
             if scope != "shipped":
-                state = read_state(Path(root), name)
+                try:
+                    state = read_state(Path(root), name)
+                except FlowStoreError as exc:   # one refused file must not empty the whole list
+                    state, entry["error"] = _default_state(), str(exc)
                 entry.update({k: state[k] for k in ("current", "active_version", "active", "revision")})
             winners.setdefault(name, scope)
             out.append(entry)
@@ -254,7 +256,7 @@ def read_flow(roots: Mapping[str, Optional[Path]], scope: str, name: str,
     if scope == "shipped" and version is not None:
         raise FlowStoreError("un flow livre n'a pas de versions", 404)
     try:
-        text = path.read_text(encoding="utf-8")
+        text = read_shared_text(path)
     except FileNotFoundError:
         what = f"version {version} de {name}" if version is not None else f"flow {name}"
         raise FlowStoreError(f"{what} introuvable ({scope})", 404) from None
@@ -343,10 +345,10 @@ def save_flow(roots: Mapping[str, Optional[Path]], scope: str, flow: Flow, *, us
 
 def _freeze(root: Path, scope: str, name: str, state: Dict[str, Any], user: str) -> Optional[int]:
     """Copy the working file to v(max+1) if it differs from the last frozen version."""
-    text = working_file(root, name).read_text(encoding="utf-8")
+    text = read_shared_text(working_file(root, name))
     numbers = _version_numbers(root, name)
     if state["current"] and state["current"] in numbers:
-        last = version_file(root, name, state["current"]).read_text(encoding="utf-8")
+        last = read_shared_text(version_file(root, name, state["current"]))
         if _canonical(last) == _canonical(text):
             return None
     new = (max(numbers) if numbers else 0) + 1
@@ -395,7 +397,7 @@ def revert_flow(roots: Mapping[str, Optional[Path]], scope: str, name: str, vers
     root = _root(roots, scope)
     with _flow_lock(root, name):
         try:
-            text = version_file(root, name, version).read_text(encoding="utf-8")
+            text = read_shared_text(version_file(root, name, version))
         except FileNotFoundError:
             raise FlowStoreError(f"version {version} de {name} introuvable", 404) from None
         state = read_state(root, name)
@@ -434,7 +436,7 @@ def delete_flow(roots: Mapping[str, Optional[Path]], scope: str, name: str, *, u
     trash = root / "_trash" / f"{name}_{stamp}"
     with _flow_lock(root, name):
         trash.mkdir(parents=True, exist_ok=True)
-        os.replace(working_file(root, name), trash / f"{name}{SUFFIX}")
+        retry_refused(lambda: os.replace(working_file(root, name), trash / f"{name}{SUFFIX}"))
     # Outside the lock: the lock file lives in the folder being moved.
     folder = flow_folder(root, name)
     if folder.is_dir():
@@ -481,9 +483,9 @@ def relocate_flow(roots: Mapping[str, Optional[Path]], name: str, from_scope: st
     if working_file(dst, new).exists() or flow_folder(dst, new).exists():
         raise FlowStoreError(f"un flow {new} existe deja ({to_scope})", 409)
     with _flow_lock(src, name):
-        flow = load_flow_text(working_file(src, name).read_text(encoding="utf-8")).model_copy(update={"name": new})
+        flow = load_flow_text(read_shared_text(working_file(src, name))).model_copy(update={"name": new})
         state = read_state(src, name)
-        versions = {n: version_file(src, name, n).read_text(encoding="utf-8") for n in _version_numbers(src, name)}
+        versions = {n: read_shared_text(version_file(src, name, n)) for n in _version_numbers(src, name)}
         extras = [p for p in flow_folder(src, name).iterdir()
                   if p.name not in ("versions", "state.json") and not p.name.startswith("state.json.")] \
             if flow_folder(src, name).is_dir() else []
@@ -553,7 +555,11 @@ def active_names(root: Path) -> List[Tuple[str, int]]:
         name = path.name[: -len(SUFFIX)]
         if not NAME_RE.match(name):
             continue
-        state = read_state(root, name)
+        try:
+            state = read_state(root, name)
+        except FlowStoreError as exc:
+            log.warning("active flow skipped: %s", exc)
+            continue
         if state.get("active") and state.get("active_version"):
             out.append((name, int(state["active_version"])))
     return out

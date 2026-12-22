@@ -47,6 +47,9 @@ from flux_flows.store import FlowStoreError
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
 from flux_flows.ports import PortsNotPluggedError, ProjectSetupError, plugged_ports
+from flux_runtime.logs import get_logger
+
+log = get_logger("flows.router")
 
 
 async def _require_host(connection: HTTPConnection) -> None:
@@ -263,7 +266,7 @@ async def post_validate(body: ValidateBody) -> dict[str, Any]:
             return validate.validate_document(body.flow)[1]
         return _issues(roots, body.scope, flow, body.project)
 
-    issues = await asyncio.to_thread(work)
+    issues = await _call(work)
     return {"issues": _dicts(issues), "valid": not validate.errors(issues)}
 
 
@@ -791,6 +794,8 @@ async def _call(fn, *args, **kwargs):
         raise _http(exc) from exc
     except FlowSchemaError as exc:
         raise HTTPException(status_code=422, detail={"message": str(exc)}) from exc
+    except OSError as exc:   # a file another program holds: nothing was changed, the user can try again
+        raise HTTPException(status_code=503, detail={"message": f"fichier inaccessible : {exc}"}) from exc
 
 
 def _parse(doc: dict[str, Any], name: str):
@@ -972,7 +977,7 @@ async def _gate_save(roots: dict, scope: str, flow: Flow, confirmed: list[str],
         raise HTTPException(status_code=409, detail={
             "message": "Des nodes destructifs doivent etre valides au curseur", "code": "E_DESTRUCTIVE_UNCONFIRMED",
             "issues": _dicts(refused)})
-    return await asyncio.to_thread(_issues, roots, scope, flow, project)
+    return await _call(_issues, roots, scope, flow, project)
 
 
 def _changed(name: str, scope: str, project: Optional[str], state: dict[str, Any], user: Optional[str]) -> None:
@@ -1235,8 +1240,8 @@ def _note_dry_run(run: engine.Run, root: Path, name: str, version: int) -> None:
         async def write() -> None:
             try:
                 await asyncio.to_thread(store.update_state, root, name, change)
-            except OSError:
-                pass
+            except (OSError, FlowStoreError) as exc:
+                log.warning("dry run %s of %s not noted, the activation will ask for another: %s", run.run_id, name, exc)
 
         asyncio.get_running_loop().create_task(write())
 
