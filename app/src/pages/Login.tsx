@@ -10,12 +10,14 @@ import {
   EMPTY_NEW_ARTIST, NewArtistFields, RememberCheckbox, newArtistError, newArtistPayload,
   type NewArtistValue,
 } from './FirstLaunch'
+import { useTr } from '../i18n'
 
 interface Props {
   onDone: () => void
 }
 
 export function Login({ onDone }: Props) {
+  const { tr } = useTr()
   const [users, setUsers]     = useState<UserProfile[]>([])
   const [loaded, setLoaded]   = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
@@ -58,7 +60,7 @@ export function Login({ onDone }: Props) {
       window.location.reload()
     } catch (e) {
       // 403 "Mot de passe incorrect." and other backend messages are shown as they come.
-      setError(e instanceof Error && e.message ? e.message : "Erreur lors du changement d'utilisateur.")
+      setError(e instanceof Error && e.message ? e.message : tr("Erreur lors du changement d'utilisateur.", 'Error while switching user.'))
       setLoading(false)
     }
   }
@@ -92,7 +94,7 @@ export function Login({ onDone }: Props) {
         {/* header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ fontFamily: 'var(--mono)', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
-            Changer d'utilisateur
+            {tr('Changer d\'utilisateur', 'Switch user')}
           </div>
           <div
             onClick={onDone}
@@ -108,7 +110,7 @@ export function Login({ onDone }: Props) {
         {users.length > 0 && (
           <div style={{ borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
             <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 6 }}>
-              Artistes
+              {tr('Artistes', 'Artists')}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 160, overflowY: 'auto' }}>
               {users.map(p => {
@@ -148,7 +150,7 @@ export function Login({ onDone }: Props) {
                   cursor: 'pointer', fontSize: 11, color: showNew ? 'var(--ink)' : 'var(--ink-3)',
                 }}
               >
-                <UserPlus size={14} strokeWidth={1.75} /> Nouvel artiste
+                <UserPlus size={14} strokeWidth={1.75} /> {tr('Nouvel artiste', 'New artist')}
               </div>
             </div>
           </div>
@@ -157,14 +159,14 @@ export function Login({ onDone }: Props) {
         {/* mot de passe de l'artiste choisi */}
         {needsPassword && <div style={{ borderTop: '1px solid var(--rule)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
-            Mot de passe
+            {tr('Mot de passe', 'Password')}
           </div>
           <input
             type="password" autoFocus autoComplete="current-password"
             value={password}
             onChange={e => { setPassword(e.target.value); setError('') }}
             onKeyDown={e => { if (e.key === 'Enter' && canEnter) void enter() }}
-            placeholder="Mot de passe"
+            placeholder={tr('Mot de passe', 'Password')}
             style={{
               width: '100%', padding: '7px 10px',
               background: 'var(--bg-deep)',
@@ -181,7 +183,7 @@ export function Login({ onDone }: Props) {
         {/* nouvel artiste : prénom + nom, aperçu de l'identifiant, mot de passe facultatif */}
         {showNew && <div style={{ borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
           <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 6 }}>
-            Nouvel artiste
+            {tr('Nouvel artiste', 'New artist')}
           </div>
           <NewArtistFields compact value={newArtist} onChange={v => { setNewArtist(v); setError('') }}
             onSubmit={() => { if (canEnter) void enter() }} />
@@ -206,7 +208,7 @@ export function Login({ onDone }: Props) {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--paper)' }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent' }}
           >
-            Annuler
+            {tr('Annuler', 'Cancel')}
           </div>
           <div
             onClick={() => { if (canEnter) void enter() }}
@@ -220,7 +222,7 @@ export function Login({ onDone }: Props) {
               transition: 'background 0.12s, border-color 0.12s, color 0.12s',
             }}
           >
-            {loading ? '…' : 'Entrer →'}
+            {loading ? '…' : tr('Entrer →', 'Enter →')}
           </div>
         </div>
       </div>

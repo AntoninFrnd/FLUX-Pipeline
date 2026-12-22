@@ -10,12 +10,12 @@ import { useSessionState } from '../../hooks/useSessionState'
 import { useMentionsFeed } from '../../hooks/useFeeds'
 import { useFavorites, eventMatchesFavorite, shotFollowKey } from '../../hooks/useFavorites'
 import { useSettings } from '../../hooks/useSettings'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { Btn } from './ui'
 import { ExpandPicker } from './ExpandPicker'
 import { parseFilename } from '../../lib/fluxNaming'
 import type { ActivityEvent } from '../../types'
-import { actionToType, REASON_LABEL, type ActivityType } from '../../lib/activityNotify'
+import { actionToType, REASON_LABEL, REASON_LABEL_EN, type ActivityType } from '../../lib/activityNotify'
 import { NOTIFY_OPTIONS } from '../../lib/workProfiles'
 import { useWorkProfile } from '../../WorkProfileContext'
 import { openWorkProfile } from './WorkProfileDialog'
@@ -64,6 +64,7 @@ const FILTERS: { labelKey: string; type: FilterKey }[] = [
 type View = 'self' | 'global'
 
 export function ActivityPanel({ onClose }: { onClose: () => void }) {
+  const { tr } = useTr()
   const { events: liveEvents, followedShots, markAllRead } = useActivityFeed()
   const { project } = useProject()
   const [view, setView] = useSessionState<View>('activity.view', 'self')
@@ -166,7 +167,7 @@ export function ActivityPanel({ onClose }: { onClose: () => void }) {
       sort: `${e.date} ${e.time}`,
       fav: info.fav || !!e.reason,
       favTarget: info.target,
-      why: e.reason ? REASON_LABEL[e.reason] : undefined,
+      why: e.reason ? tr(REASON_LABEL[e.reason], REASON_LABEL_EN[e.reason]) : undefined,
       // Clicking a favorited row jumps into the Production tab focused on
       // that step / task, rather than opening the Folder Manager.
       onClick: info.fav && info.target
@@ -177,7 +178,7 @@ export function ActivityPanel({ onClose }: { onClose: () => void }) {
 
   const mentionRows: Row[] = mentions.map(m => ({
     t: 'mention',
-    msg: `${m.from_user} t'a mentionné : ${m.text}`,
+    msg: tr(`${m.from_user} t'a mentionné : ${m.text}`, `${m.from_user} mentioned you: ${m.text}`),
     h: m.time,
     unread: !m.read,
     dest_folder: '',
@@ -356,6 +357,7 @@ function ActionBtn({ icon: Icon, label, onClick }: {
 // Which activity events pop a notification (ADR 0043): preset by the work profile,
 // overridden here by hand (the profile then shows "modifié").
 function NotificationsMenu() {
+  const { tr } = useTr()
   const { prefs, setPref, modified, activeProfile } = useWorkProfile()
   const count = NOTIFY_OPTIONS.filter(o => prefs[o.key]).length
   const changed = NOTIFY_OPTIONS.some(o => modified.includes(o.key))
@@ -367,7 +369,7 @@ function NotificationsMenu() {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="launcher-menu" side="bottom" align="end" sideOffset={4} collisionPadding={10} style={{ minWidth: 280 }}>
-          <Menu.Label className="launcher-menu-label">Me notifier pour</Menu.Label>
+          <Menu.Label className="launcher-menu-label">{tr('Me notifier pour', 'Notify me for')}</Menu.Label>
           {NOTIFY_OPTIONS.map(o => (
             <Menu.CheckboxItem key={o.key} className="launcher-menu-item" checked={prefs[o.key]}
               onSelect={e => e.preventDefault()} onCheckedChange={v => setPref(o.key, v === true)}>
@@ -377,7 +379,7 @@ function NotificationsMenu() {
           ))}
           <Menu.Separator className="launcher-menu-separator" />
           <Menu.Item className="launcher-menu-item" onSelect={openWorkProfile}>
-            <UserRound size={13} />Profil : {activeProfile?.name ?? '-'}{changed && <span style={{ marginLeft: 'auto', color: 'var(--warn)', fontSize: 11 }}>modifié</span>}
+            <UserRound size={13} />{tr('Profil :', 'Profile:')} {activeProfile ? tr(activeProfile.name, activeProfile.nameEn ?? activeProfile.name) : '-'}{changed && <span style={{ marginLeft: 'auto', color: 'var(--warn)', fontSize: 11 }}>{tr('modifié', 'changed')}</span>}
           </Menu.Item>
         </Menu.Content>
       </Menu.Portal>

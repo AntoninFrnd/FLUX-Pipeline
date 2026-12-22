@@ -6,10 +6,12 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, FileJson } from 'lucide-react'
 import { api } from '../../api/client'
+import { useTr } from '../../i18n'
 
 type Entry = Record<string, unknown>
 
 export function FileLog({ project, relPath }: { project: string; relPath: string }) {
+  const { tr } = useTr()
   const [matched, setMatched]     = useState<Entry[]>([])
   const [folderLog, setFolderLog] = useState<Entry[]>([])
   const [openMatched, setOpenMatched] = useState(true)
@@ -37,7 +39,7 @@ export function FileLog({ project, relPath }: { project: string; relPath: string
 
       {matched.length > 0 && (
         <Section
-          title={`Entrées pour ce fichier (${matched.length})`}
+          title={tr(`Entrées pour ce fichier (${matched.length})`, `Entries for this file (${matched.length})`)}
           open={openMatched}
           onToggle={() => setOpenMatched(o => !o)}
         >
@@ -47,7 +49,7 @@ export function FileLog({ project, relPath }: { project: string; relPath: string
 
       {folderLog.length > 0 && (
         <Section
-          title={`Log complet du dossier (${folderLog.length})`}
+          title={tr(`Log complet du dossier (${folderLog.length})`, `Full log of the folder (${folderLog.length})`)}
           open={openFolder}
           onToggle={() => setOpenFolder(o => !o)}
         >

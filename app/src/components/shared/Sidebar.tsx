@@ -98,7 +98,7 @@ function NavGroup({ title, children, defaultOpen = true }: {
       <div
         onClick={toggle}
         style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 3px', cursor: 'pointer', userSelect: 'none' }}
-        title={open ? 'Replier' : tr('Déplier', 'Expand')}
+        title={open ? tr('Replier', 'Collapse') : tr('Déplier', 'Expand')}
       >
         <div className="cap" style={{ flex: 1 }}>{title}</div>
         {open
@@ -177,19 +177,19 @@ export function Sidebar({ dccStatus }: Props) {
     const label = `${name} :${port}`
     try {
       const r = await api.closeDccInstance(statusKey, port, force)
-      if (r.closed) { toast.success(`${label} ferme`); return }
+      if (r.closed) { toast.success(tr(`${label} ferme`, `${label} closed`)); return }
       if (r.needs_force) {
         toast.warning(tr(`${label} ne s'est pas ferme`, `${label} did not close`), {
           description: tr("Une fenetre d'enregistrement est peut-etre ouverte dans le logiciel, ou la session n'a pas de fenetre. ", 'A save dialog may be open in the software, or the session has no window.')
             + tr('Forcer ferme sans enregistrer.', 'Force quit without saving.'),
           duration: 12000,
-          action: { label: 'Forcer', onClick: () => { void closeInstance(statusKey, name, port, true) } },
+          action: { label: tr('Forcer', 'Force'), onClick: () => { void closeInstance(statusKey, name, port, true) } },
         })
         return
       }
       toast.error(r.message, { duration: 8000 })
     } catch (e) {
-      toast.error(`Fermeture de ${label} : ${e instanceof Error ? e.message : String(e)}`, { duration: 8000 })
+      toast.error(tr(`Fermeture de ${label} : ${e instanceof Error ? e.message : String(e)}`, `Closing ${label}: ${e instanceof Error ? e.message : String(e)}`), { duration: 8000 })
     }
   }, [])
 
@@ -541,7 +541,7 @@ export function Sidebar({ dccStatus }: Props) {
       await navigator.clipboard.writeText(`exec(open('${startup_file.replace(/\\/g, '/')}').read())`)
       toast.success(tr('Ligne copiée', 'Line copied'), { description: tr('Dans Marvelous : Script > Python, colle la ligne puis Run.', 'In Marvelous: Script > Python, paste the line then Run.'), duration: 6000 })
     } catch (e) {
-      toast.error(`Copie impossible · ${e instanceof Error ? e.message : String(e)}`, { duration: 6000 })
+      toast.error(tr(`Copie impossible · ${e instanceof Error ? e.message : String(e)}`, `Could not copy · ${e instanceof Error ? e.message : String(e)}`), { duration: 6000 })
     }
   }
 
@@ -774,11 +774,11 @@ export function Sidebar({ dccStatus }: Props) {
       {soft !== 'photoshop'
         ? <Menu.Item className="launcher-menu-item" disabled={autostartLoading.has(soft)} onSelect={() => void handleToggleAutostart(soft)}>
             <Plug size={13} />{installed ? tr('Désinstaller le bridge', 'Uninstall the bridge') : tr('Installer le bridge', 'Install the bridge')}
-            <span className="launcher-menu-hint">{installed ? (plugOk ? tr('connecté', 'connected') : 'en attente') : ''}</span>
+            <span className="launcher-menu-hint">{installed ? (plugOk ? tr('connecté', 'connected') : tr('en attente', 'waiting')) : ''}</span>
           </Menu.Item>
         : <Menu.Item className="launcher-menu-item" disabled={psBusy} onSelect={() => void handlePhotoshop()}>
             {psReason === 'lib_missing' ? <ArrowDownToLine size={13} /> : <Plug size={13} />}
-            {psReason === 'lib_missing' ? 'Installer photoshop-python-api' : tr('Vérifier Photoshop', 'Check Photoshop')}
+            {psReason === 'lib_missing' ? tr('Installer photoshop-python-api', 'Install photoshop-python-api') : tr('Vérifier Photoshop', 'Check Photoshop')}
             <span className="launcher-menu-hint">{psReason === 'ok' ? tr('connecté', 'connected') : psReason === 'not_running' ? tr('fermé', 'closed') : ''}</span>
           </Menu.Item>}
       {soft === 'marvelous' && installed && (
@@ -794,7 +794,7 @@ export function Sidebar({ dccStatus }: Props) {
         <Plug size={13} />{installingAll ? tr('Installation des bridges…', 'Installing the bridges…') : tr('Installer tous les bridges', 'Install all bridges')}
       </Menu.Item>
       <Menu.Separator className="launcher-menu-separator" />
-      <Menu.Item className="launcher-menu-item" onSelect={openWorkProfile}><UserRound size={13} />Profil de travail…</Menu.Item>
+      <Menu.Item className="launcher-menu-item" onSelect={openWorkProfile}><UserRound size={13} />{tr('Profil de travail…', 'Work profile…')}</Menu.Item>
     </>
   }
 
@@ -838,7 +838,7 @@ export function Sidebar({ dccStatus }: Props) {
           </button>
           <Menu.Root open={open} onOpenChange={o => setLauncherMenu(o ? { soft: s.key, x: 0, y: 0 } : null)} modal={false}>
             <Menu.Trigger asChild>
-              <button type="button" className="dcc-gear" aria-label={`${s.name} : actions`} title="Plus d'actions">
+              <button type="button" className="dcc-gear" aria-label={tr(`${s.name} : actions`, `${s.name}: actions`)} title={tr('Plus d\'actions', 'More actions')}>
                 <Settings size={13} strokeWidth={1.8} />
                 {flag && <span className={`dcc-flag ${flag}`} />}
               </button>
@@ -864,7 +864,7 @@ export function Sidebar({ dccStatus }: Props) {
       </button>
       <Menu.Root modal={false}>
         <Menu.Trigger asChild>
-          <button type="button" className="dcc-gear" aria-label="Tractor : actions" title="Plus d'actions">
+          <button type="button" className="dcc-gear" aria-label={tr('Tractor : actions', 'Tractor: actions')} title={tr('Plus d\'actions', 'More actions')}>
             <Settings size={13} strokeWidth={1.8} />
           </button>
         </Menu.Trigger>

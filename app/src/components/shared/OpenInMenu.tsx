@@ -162,7 +162,7 @@ export function OpenInMenu({ project, relPath, label, compact = false }: {
           padding: 4, borderRadius: 7, border: '1px solid var(--rule-2)', background: 'var(--paper)',
           boxShadow: 'var(--shadow-md)', fontFamily: 'var(--sans)',
         }}>
-          {loading && <div style={{ padding: '6px 8px', fontSize: 11, color: 'var(--ink-4)' }}>Lecture…</div>}
+          {loading && <div style={{ padding: '6px 8px', fontSize: 11, color: 'var(--ink-4)' }}>{tr('Lecture…', 'Reading…')}</div>}
           {!loading && targets.length === 0 && (
             <div style={{ padding: '6px 8px', fontSize: 11, color: 'var(--ink-4)', lineHeight: 1.45 }}>
               {tr('Aucun logiciel connecté pour ce fichier (Houdini, Maya, Nuke, Marvelous, Photoshop).', 'No software connected for this file (Houdini, Maya, Nuke, Marvelous, Photoshop).')}

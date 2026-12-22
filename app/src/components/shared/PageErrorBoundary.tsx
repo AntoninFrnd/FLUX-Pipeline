@@ -4,6 +4,7 @@
 
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { trNow } from '../../i18n'
 
 interface Props { children: ReactNode; resetKey: string }
 interface State { error: Error | null }
@@ -28,12 +29,12 @@ class Boundary extends Component<Props, State> {
     if (!error) return this.props.children
     return (
       <div style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 720 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--err)' }}>Cette page a rencontré une erreur</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--err)' }}>{trNow('Cette page a rencontré une erreur', 'This page hit an error')}</div>
         <div style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
           {error.message}
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-          Le reste de FLUX fonctionne : change de page dans la barre de gauche, ou réessaie.
+          {trNow('Le reste de FLUX fonctionne : change de page dans la barre de gauche, ou réessaie.', 'The rest of FLUX works: switch page in the left bar, or try again.')}
         </div>
         <div>
           <button
@@ -43,7 +44,7 @@ class Boundary extends Component<Props, State> {
               background: 'var(--paper-2)', color: 'var(--ink)', fontSize: 11, cursor: 'pointer',
             }}
           >
-            Réessayer
+            {trNow('Réessayer', 'Try again')}
           </button>
         </div>
       </div>

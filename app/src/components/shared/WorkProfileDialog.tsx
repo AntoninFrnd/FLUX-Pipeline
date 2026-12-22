@@ -97,7 +97,7 @@ function ProfileGroup({ title, profiles, source, active, onApply, onDelete, empt
     {profiles.map(p => {
       const on = active.source === source && active.id === p.id
       return <div key={p.id} className="work-profile-item" data-on={on || undefined}>
-        <button onClick={() => onApply({ source, id: p.id })} aria-pressed={on}>{on ? <Check size={13} /> : <span style={{ width: 13 }} />}{p.name}</button>
+        <button onClick={() => onApply({ source, id: p.id })} aria-pressed={on}>{on ? <Check size={13} /> : <span style={{ width: 13 }} />}{tr(p.name, p.nameEn ?? p.name)}</button>
         {onDelete && <button className="work-profile-icon" aria-label={tr(`Supprimer ${p.name}`, `Delete ${p.name}`)} title={tr('Supprimer', 'Delete')} onClick={() => onDelete({ source, id: p.id })}><Trash2 size={12} /></button>}
       </div>
     })}
@@ -128,7 +128,7 @@ export function WorkProfileDialog() {
       <Dialog.Overlay className="work-profile-overlay" />
       <Dialog.Content className="work-profile-dialog" aria-describedby={undefined}>
         <div className="work-profile-heading">
-          <Dialog.Title><UserRound size={15} />Profil de travail</Dialog.Title>
+          <Dialog.Title><UserRound size={15} />{tr('Profil de travail', 'Work profile')}</Dialog.Title>
           <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close>
         </div>
         <p className="work-profile-intro">
@@ -144,13 +144,13 @@ export function WorkProfileDialog() {
           </div>
           <div className="work-profile-prefs">
             <div className="work-profile-current">
-              <span>{wp.activeProfile?.name ?? tr('Profil introuvable', 'Profile not found')}</span>
+              <span>{wp.activeProfile ? tr(wp.activeProfile.name, wp.activeProfile.nameEn ?? wp.activeProfile.name) : tr('Profil introuvable', 'Profile not found')}</span>
               {modified.length > 0 && <><span className="work-profile-modified">{tr('modifié', 'changed')}</span>
-                <button onClick={wp.resetToProfile}><RotateCcw size={12} />Revenir au profil</button></>}
+                <button onClick={wp.resetToProfile}><RotateCcw size={12} />{tr('Revenir au profil', 'Back to the profile')}</button></>}
             </div>
             <label>{tr(PREF_LABELS.startPage, PREF_LABELS_EN.startPage)}{dot('startPage')}
               <select value={prefs.startPage} onChange={e => setPref('startPage', e.target.value as WorkPrefs['startPage'])}>
-                {START_PAGES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                {START_PAGES.map(p => <option key={p.value} value={p.value}>{tr(p.label, p.labelEn ?? p.label)}</option>)}
               </select>
             </label>
             <div className="work-profile-field">{tr(PREF_LABELS.softwares, PREF_LABELS_EN.softwares)}{dot('softwares')}
@@ -172,9 +172,9 @@ export function WorkProfileDialog() {
               <small>{tr('Un mode sans département coché affiche toutes ses colonnes.', 'A mode with no department ticked shows all its columns.')}</small>
             </div>
             <div className="work-profile-field">{tr('Notifications d\'activité', 'Activity notifications')}
-              {NOTIFY_OPTIONS.map(o => <label key={o.key} className="work-profile-check" title={o.hint}>
+              {NOTIFY_OPTIONS.map(o => <label key={o.key} className="work-profile-check" title={tr(o.hint, o.hintEn)}>
                 <input type="checkbox" checked={prefs[o.key]} onChange={e => setPref(o.key, e.target.checked)} />
-                {o.label}<small>{o.hint}</small>{dot(o.key)}
+                {tr(o.label, o.labelEn)}<small>{tr(o.hint, o.hintEn)}</small>{dot(o.key)}
               </label>)}
             </div>
           </div>
