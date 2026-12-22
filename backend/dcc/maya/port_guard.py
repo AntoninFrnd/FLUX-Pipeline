@@ -1,19 +1,20 @@
-# port_guard.py — detect and reap a stuck ("zombie") Maya holding the commandPort.
-#
-# Hub-side only (never imported inside Maya). Pure stdlib — no psutil.
-#
-# The bug it guards against:
-#   A Maya instance closed before it finished starting (or force-killed) can leave a
-#   headless maya.exe alive, still holding the commandPort socket (:7001) LISTENING.
-#   Every Maya launched afterwards then fails to bind that port (Windows socket 10048),
-#   and the hub can't talk to the zombie either — its listener accepts no connection
-#   (observed as a stuck SYN_SENT). The port never frees on its own, so a retry can't
-#   help: the orphan process has to be terminated.
-#
-# Detection is deliberately conservative so we NEVER offer to kill a healthy Maya:
-#   stuck  ⇔  the port is bound by a maya.exe process  AND  a TCP connect to it fails.
-# A legitimately busy Maya (mid-export) still ACCEPTS the TCP connection instantly —
-# only the command reply is slow — so it connects fine and is never flagged.
+"""Detect and reap a stuck ("zombie") Maya holding the commandPort.
+
+Hub-side only (never imported inside Maya). Pure stdlib — no psutil.
+
+The bug it guards against:
+  A Maya instance closed before it finished starting (or force-killed) can leave a
+  headless maya.exe alive, still holding the commandPort socket (:7001) LISTENING.
+  Every Maya launched afterwards then fails to bind that port (Windows socket 10048),
+  and the hub can't talk to the zombie either — its listener accepts no connection
+  (observed as a stuck SYN_SENT). The port never frees on its own, so a retry can't
+  help: the orphan process has to be terminated.
+
+Detection is deliberately conservative so we NEVER offer to kill a healthy Maya:
+  stuck  ⇔  the port is bound by a maya.exe process  AND  a TCP connect to it fails.
+A legitimately busy Maya (mid-export) still ACCEPTS the TCP connection instantly —
+only the command reply is slow — so it connects fine and is never flagged.
+"""
 
 from __future__ import annotations
 
@@ -22,9 +23,11 @@ import re
 import socket
 import subprocess
 import time
+from typing import Any
 
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
 from core.constants import DCC_PORTS
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -32,6 +35,70 @@ MAYA_PORT: int = DCC_PORTS["Maya"]
 
 # Hide the transient console window when shelling out on Windows.
 _NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+
+def find_stuck_maya(port: int = MAYA_PORT) -> dict[str, Any] | None:
+    """Return {'pid', 'name', 'port'} for a stuck Maya holding *port*, else None.
+
+    Stuck ⇔ a maya.exe process is LISTENING on the port AND a TCP connect fails
+    across several quick attempts. Returns None when the port is free, held by a
+    responsive (or still-initialising) Maya, or held by a non-Maya process (we never
+    propose to kill something that isn't Maya).
+    """
+    pids = _listener_pids(port)
+    if not pids:
+        return None
+    if _reachable(port):
+        return None  # a live listener accepts connections → not a zombie
+    for pid in pids:
+        name = _proc_name(pid)
+        if _is_maya(name):
+            log.warning("Stuck Maya detected: pid=%s (%s) holding port %d", pid, name, port)
+            return {"pid": pid, "name": name, "port": port}
+    return None
+
+
+def reap_stuck_maya(port: int = MAYA_PORT) -> dict[str, Any]:
+    """Terminate the stuck Maya holding *port*, after re-verifying it is still a
+    stuck maya.exe. Returns {'killed': bool, 'pid': int|None, 'message': str}.
+
+    Re-checks identity immediately before killing so a PID recycled onto another
+    process between detect and reap is never terminated by mistake.
+    """
+    stuck = find_stuck_maya(port)
+    if stuck is None:
+        return {"killed": False, "pid": None, "message": "no_stuck_maya"}
+
+    pid = stuck["pid"]
+    # Guard: the PID must still be a maya.exe right now (no recycling race).
+    if not _is_maya(_proc_name(pid)):
+        return {"killed": False, "pid": pid, "message": "pid_no_longer_maya"}
+
+    if os.name == "nt":
+        rc, out = _run_rc(["taskkill", "/F", "/PID", str(pid)])
+        # rc 128 = "process not found" (already gone) → treat as success below.
+        if rc not in (0, 128):
+            log.error("Reap: taskkill pid %s failed (rc=%s): %s", pid, rc, out.strip())
+            return {"killed": False, "pid": pid, "message": f"taskkill_failed rc={rc}"}
+    else:
+        try:
+            os.kill(pid, 9)
+        except ProcessLookupError:
+            pass  # already gone → success
+        except OSError as exc:
+            return {"killed": False, "pid": pid, "message": f"kill_failed: {exc}"}
+
+    # taskkill/kill return before the OS has torn the process down and released the
+    # socket, so poll (up to ~4s) for the port to actually free instead of checking
+    # once — a premature check sees the dying PID still listed and falsely fails.
+    for _ in range(20):
+        if pid not in _listener_pids(port):
+            log.info("Reaped stuck Maya pid=%s, port %d freed", pid, port)
+            return {"killed": True, "pid": pid, "message": "reaped"}
+        time.sleep(0.2)
+
+    log.error("Reap: pid %s still holds port %d 4s after kill", pid, port)
+    return {"killed": False, "pid": pid, "message": "port_still_held"}
 
 
 def _run(args: list[str]) -> str:
@@ -49,8 +116,10 @@ def _run_rc(args: list[str]) -> tuple[int, str]:
     """
     try:
         out = subprocess.run(
-            args, capture_output=True, timeout=8,
-            creationflags=_NO_WINDOW,  # type: ignore[arg-type]
+            args,
+            capture_output=True,
+            timeout=8,
+            creationflags=_NO_WINDOW,
         )
         return out.returncode, (out.stdout or b"").decode("latin-1", "replace")
     except (OSError, subprocess.SubprocessError):
@@ -68,9 +137,9 @@ def _listener_pids(port: int) -> list[int]:
             if len(parts) < 5:
                 continue
             local, state, pid = parts[1], parts[3], parts[-1]
-            if local.endswith(f":{port}") and state.upper().startswith("LISTEN"):
-                if pid.isdigit():
-                    pids.append(int(pid))
+            listening = local.endswith(f":{port}") and state.upper().startswith("LISTEN")
+            if listening and pid.isdigit():
+                pids.append(int(pid))
     else:
         # POSIX best-effort via lsof.
         for line in _run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"]).splitlines()[1:]:
@@ -123,67 +192,3 @@ def _reachable(port: int, attempts: int = 3, gap: float = 0.3) -> bool:
 
 def _is_maya(name: str) -> bool:
     return "maya" in name.lower()
-
-
-def find_stuck_maya(port: int = MAYA_PORT) -> dict | None:
-    """Return {'pid', 'name', 'port'} for a stuck Maya holding *port*, else None.
-
-    Stuck ⇔ a maya.exe process is LISTENING on the port AND a TCP connect fails
-    across several quick attempts. Returns None when the port is free, held by a
-    responsive (or still-initialising) Maya, or held by a non-Maya process (we never
-    propose to kill something that isn't Maya).
-    """
-    pids = _listener_pids(port)
-    if not pids:
-        return None
-    if _reachable(port):
-        return None  # a live listener accepts connections → not a zombie
-    for pid in pids:
-        name = _proc_name(pid)
-        if _is_maya(name):
-            log.warning("Stuck Maya detected: pid=%s (%s) holding port %d", pid, name, port)
-            return {"pid": pid, "name": name, "port": port}
-    return None
-
-
-def reap_stuck_maya(port: int = MAYA_PORT) -> dict:
-    """Terminate the stuck Maya holding *port*, after re-verifying it is still a
-    stuck maya.exe. Returns {'killed': bool, 'pid': int|None, 'message': str}.
-
-    Re-checks identity immediately before killing so a PID recycled onto another
-    process between detect and reap is never terminated by mistake.
-    """
-    stuck = find_stuck_maya(port)
-    if stuck is None:
-        return {"killed": False, "pid": None, "message": "no_stuck_maya"}
-
-    pid = stuck["pid"]
-    # Guard: the PID must still be a maya.exe right now (no recycling race).
-    if not _is_maya(_proc_name(pid)):
-        return {"killed": False, "pid": pid, "message": "pid_no_longer_maya"}
-
-    if os.name == "nt":
-        rc, out = _run_rc(["taskkill", "/F", "/PID", str(pid)])
-        # rc 128 = "process not found" (already gone) → treat as success below.
-        if rc not in (0, 128):
-            log.error("Reap: taskkill pid %s failed (rc=%s): %s", pid, rc, out.strip())
-            return {"killed": False, "pid": pid, "message": f"taskkill_failed rc={rc}"}
-    else:
-        try:
-            os.kill(pid, 9)
-        except ProcessLookupError:
-            pass  # already gone → success
-        except OSError as exc:
-            return {"killed": False, "pid": pid, "message": f"kill_failed: {exc}"}
-
-    # taskkill/kill return before the OS has torn the process down and released the
-    # socket, so poll (up to ~4s) for the port to actually free instead of checking
-    # once — a premature check sees the dying PID still listed and falsely fails.
-    for _ in range(20):
-        if pid not in _listener_pids(port):
-            log.info("Reaped stuck Maya pid=%s, port %d freed", pid, port)
-            return {"killed": True, "pid": pid, "message": "reaped"}
-        time.sleep(0.2)
-
-    log.error("Reap: pid %s still holds port %d 4s after kill", pid, port)
-    return {"killed": False, "pid": pid, "message": "port_still_held"}

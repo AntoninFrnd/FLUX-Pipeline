@@ -1,40 +1,63 @@
-# maya_connection.py — commandPort server management (Maya side) + command dispatch (hub side).
-#
-# Imported from two contexts:
-#   Maya (Python 3.10) : start_server, stop_server, open_hub
-#   Hub  (Python 3.13) : execute_command, is_server_running
+"""CommandPort server management (Maya side) + command dispatch (hub side).
+
+Imported from two contexts:
+  Maya (Python 3.10) : start_server, stop_server, open_hub
+  Hub  (Python 3.13) : execute_command, is_server_running
+"""
+
+# pyright: reportMissingImports=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from __future__ import annotations
 
+import contextlib
 import shutil
+import socket
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
 from core.constants import DCC_PORTS
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 MAYA_PORT: int = DCC_PORTS["Maya"]
 
+
 # Maya modules — only available inside a running Maya session
 try:
-    import maya.cmds as _cmds  # type: ignore[import]
-    _IN_MAYA = True
+    import maya.cmds as _cmds
 except ImportError:
-    _cmds = None
-    _IN_MAYA = False
+    _cmds = cast("Any", None)
+
+_IN_MAYA = _cmds is not None
+
 
 # socket_manager depends on PySide6, which Maya 2024 does not ship — guard it
 try:
     from core.socket_manager import socket_manager as _socket_manager
-    _HAS_SOCKET_MANAGER = True
+
 except ImportError:
-    _socket_manager = None
-    _HAS_SOCKET_MANAGER = False
+    _socket_manager = cast("Any", None)
+
+_HAS_SOCKET_MANAGER = _socket_manager is not None
+
+# Live 2026-09-18: a Maya whose main window was gone (a session that never finished
+# quitting) still held the commandPort, so FLUX exported its empty scene instead of
+# the artist's. A Maya that answers but shows no main window is never a target.
+_WINDOW_EXPR = (
+    "(lambda c: bool(c.window('MayaWindow', exists=True)"
+    " and c.window('MayaWindow', q=True, visible=True)))"
+    "(__import__('maya.cmds', fromlist=['cmds']))"
+)
 
 
-# ── Maya-side functions ───────────────────────────────────────────────────────
+class GhostMayaError(RuntimeError):
+    """The only Maya reachable by FLUX has no main window."""
+
 
 def start_server(port: int = MAYA_PORT) -> bool:
     """Open Maya commandPort on *port*. Must be called from inside Maya (ideally via executeDeferred)."""
@@ -48,7 +71,7 @@ def start_server(port: int = MAYA_PORT) -> bool:
             _cmds.commandPort(name=port_str, sourceType="python", noreturn=False)
         log.info("Maya commandPort open on port %d", port)
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - shelf / commandPort boundary
         log.error("start_server failed: %s", exc)
         return False
 
@@ -62,7 +85,7 @@ def stop_server(port: int = MAYA_PORT) -> bool:
         _cmds.commandPort(name=f"127.0.0.1:{port}", close=True)
         log.info("Maya commandPort closed on port %d", port)
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - shelf / commandPort boundary
         log.error("stop_server failed: %s", exc)
         return False
 
@@ -84,21 +107,19 @@ def open_hub() -> None:
             subprocess.Popen([python_exe, str(main_py)])
             return
         log.error("open_hub: hub.exe and main.py not found under %s", pkg_root)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - shelf / commandPort boundary
         log.error("open_hub failed: %s", exc)
 
-
-# ── Hub-side functions ────────────────────────────────────────────────────────
 
 def is_server_running(port: int = MAYA_PORT) -> bool:
     """Check if the Maya commandPort is reachable via TCP. Works from any context."""
     if _HAS_SOCKET_MANAGER:
-        return _socket_manager.probe("Maya")  # type: ignore[union-attr]
+        return _socket_manager.probe("Maya")
     # Fallback: raw TCP probe (used inside Maya where PySide6 is unavailable)
-    import socket as _socket
-    s: _socket.socket | None = None
+
+    s: socket.socket | None = None
     try:
-        s = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.settimeout(1.0)
         s.connect(("127.0.0.1", port))
         return True
@@ -106,10 +127,8 @@ def is_server_running(port: int = MAYA_PORT) -> bool:
         return False
     finally:
         if s is not None:
-            try:
+            with contextlib.suppress(OSError):
                 s.close()
-            except OSError:
-                pass
 
 
 def execute_command(command: str) -> str | None:
@@ -135,10 +154,10 @@ def send_command_direct(command: str, timeout: float = 60.0, port: int = MAYA_PO
 
     Returns the response string on success, None on any error.
     """
-    import socket as _sock_mod
-    s: _sock_mod.socket | None = None
+
+    s: socket.socket | None = None
     try:
-        s = _sock_mod.socket(_sock_mod.AF_INET, _sock_mod.SOCK_STREAM)
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.settimeout(timeout)
         s.connect(("127.0.0.1", port))
         s.sendall((command + "\n").encode("utf-8"))
@@ -152,23 +171,8 @@ def send_command_direct(command: str, timeout: float = 60.0, port: int = MAYA_PO
         # Always release the fd: on a connect() failure the socket is otherwise
         # leaked, and rapid open/close/relaunch cycles hammer this path.
         if s is not None:
-            try:
+            with contextlib.suppress(OSError):
                 s.close()
-            except OSError:
-                pass
-
-
-
-# ── ghost sessions ───────────────────────────────────────────────────────────────
-# Live 2026-09-18: a Maya whose main window was gone (a session that never finished
-# quitting) still held the commandPort, so FLUX exported its empty scene instead of
-# the artist's. A Maya that answers but shows no main window is never a target.
-
-_WINDOW_EXPR = (
-    "(lambda c: bool(c.window('MayaWindow', exists=True)"
-    " and c.window('MayaWindow', q=True, visible=True)))"
-    "(__import__('maya.cmds', fromlist=['cmds']))"
-)
 
 
 def maya_window_visible(port: int, timeout: float = 1.5) -> bool | None:
@@ -181,11 +185,7 @@ def maya_window_visible(port: int, timeout: float = 1.5) -> bool | None:
     return resp.replace("\x00", "").strip().lower() in ("true", "1")
 
 
-class GhostMayaError(RuntimeError):
-    """The only Maya reachable by FLUX has no main window."""
-
-
-def pick_live_port(requested: int, candidates: list[int], *, probe=None) -> int:
+def pick_live_port(requested: int, candidates: list[int], *, probe: Callable[[int], bool | None] | None = None) -> int:
     """*requested* unless its Maya is a ghost (answers, no window): then another
     instance in *candidates* that shows its window, else GhostMayaError. Busy / silent
     Mayas are kept: only a proven ghost is skipped."""
@@ -199,4 +199,5 @@ def pick_live_port(requested: int, candidates: list[int], *, probe=None) -> int:
     raise GhostMayaError(
         f"Le Maya connecte a FLUX (port {requested}) n'a pas de fenetre : c'est une session "
         "qui ne s'est pas fermee. Ferme maya.exe en trop dans le Gestionnaire des taches, "
-        "puis relance Maya (ou le bouton de connexion du shelf FLUX).")
+        "puis relance Maya (ou le bouton de connexion du shelf FLUX)."
+    )
