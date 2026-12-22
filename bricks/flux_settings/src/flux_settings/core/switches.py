@@ -34,9 +34,9 @@ SWITCHES: dict[str, Switch] = {
     # Flows: event.on_publish emission (read at each publish) and the background scheduler (read at start).
     "flows_hooks": Switch("FLUX_FLOWS_HOOKS", "bool"),
     "flows_scheduler": Switch("FLUX_FLOWS_SCHEDULER", "bool"),
-    # Houdini autosave interval in minutes, 0 = off (ADR 0090 point 6).
+    # Houdini autosave interval in minutes, 0 = off.
     "houdini_autosave_minutes": Switch("FLUX_HOUDINI_AUTOSAVE_MINUTES", "minutes"),
-    # Age in days past which the Houdini backups go, 0 = cleaner off (ADR 0092).
+    # Age in days past which the Houdini backups go, 0 = cleaner off.
     "houdini_backup_keep_days": Switch("FLUX_HOUDINI_BACKUP_KEEP_DAYS", "days"),
 }
 

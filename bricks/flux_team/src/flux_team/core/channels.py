@@ -31,7 +31,7 @@ MAX_USER_LIMIT = 99
 # Kinds only a lead or a supervisor writes.
 LEAD_KINDS = ("channel", "group", "pin")
 
-# Fields of a team record, in the shape of a TOOL page data spec (ADR 0066), checked by the journal on write.
+# Fields of a team record, in the shape of a TOOL page data spec, checked by the journal on write.
 FIELDS: tuple[dict[str, Any], ...] = (
     {
         "id": "kind",

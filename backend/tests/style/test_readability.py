@@ -23,8 +23,8 @@ from pathlib import Path
 from tests.style.test_style_gate import REPO_ROOT, gate_paths
 
 # Measured on 2026-12-21, the day the rules came in. Lower them as the old code is rewritten (step 7b), never raise.
-MAX_DENSE_COMPREHENSIONS = 23
-MAX_DECISION_NUMBERS = 8
+MAX_DENSE_COMPREHENSIONS = 0
+MAX_DECISION_NUMBERS = 0
 
 DECISION_NUMBER = re.compile(r"\bADR \d{4}\b")
 

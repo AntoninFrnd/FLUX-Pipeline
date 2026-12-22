@@ -61,7 +61,11 @@ def selection_from_prefs(saved: object, known: object) -> list[str]:
         return [tool.id for tool in MAYA_TOOLS]
 
     known_ids = cast("list[object]", known) if isinstance(known, list) else list(LEGACY_KNOWN)
-    return [tool.id for tool in MAYA_TOOLS if tool.id in saved or tool.id not in known_ids]
+    ticked: list[str] = []
+    for tool in MAYA_TOOLS:
+        if tool.id in saved or tool.id not in known_ids:
+            ticked.append(tool.id)
+    return ticked
 
 
 def known_tool_ids(ids: Sequence[str]) -> list[str]:

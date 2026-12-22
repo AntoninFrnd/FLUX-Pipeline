@@ -22,7 +22,7 @@ from flux_settings.infrastructure.settings_files import FilePrefs, FolderProject
 from flux_settings.services.machine_switches import MachineSwitches
 from flux_settings.services.project_settings import ProjectSettings
 
-# The LAST storage modes and link threshold FLUX publishes with (ADR 0017).
+# The LAST storage modes and link threshold FLUX publishes with.
 STANDALONE_LAST_MODES = ("layer", "copy", "link")
 STANDALONE_LINK_THRESHOLD_GB = 2.0
 
