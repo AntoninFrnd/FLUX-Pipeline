@@ -1,4 +1,4 @@
-# unreal_bridge.py — FLUX bridge running INSIDE the Unreal editor (ADR 0052).
+# unreal_bridge.py — FLUX bridge running INSIDE the Unreal editor.
 #
 # Copied by dcc/unreal/autostart.py into the FluxBridge content plugin of the FLUX host
 # project (Plugins/FluxBridge/Content/Python/). init_unreal.py of that folder imports it
@@ -9,18 +9,25 @@
 # game thread, so the socket is non-blocking and polled from a Slate post-tick callback:
 # no thread ever touches the `unreal` module.
 
+# ruff: noqa: ANN401  Unreal's objects have no types
+
+# Pyright: `unreal` and `pxr` only exist inside the software and have no types.
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportMissingImports=false, reportMissingModuleSource=false, reportAttributeAccessIssue=false, reportMissingTypeStubs=false, reportOptionalMemberAccess=false
+
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
 import tempfile
 import time
+from typing import Any
 
 import unreal
 
 HOST = "127.0.0.1"
-PORT_BASE = 7080               # core/constants.py DCC_PORT_RANGES["Unreal"]
+PORT_BASE = 7080  # core/constants.py DCC_PORT_RANGES["Unreal"]
 PORT_COUNT = 8
 STAGE_ACTOR_LABEL = "FLUX_Stage"
 LOG_PATH = os.path.join(tempfile.gettempdir(), "flux_unreal_bridge.log")
@@ -40,18 +47,19 @@ def _log(msg: str) -> None:
 
 # ── stage actor helpers ───────────────────────────────────────────────────────
 
-def _actors():
+
+def _actors() -> Any:
     return unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
-def _find_stage_actor():
+def _find_stage_actor() -> Any:
     for actor in _actors().get_all_level_actors():
         if isinstance(actor, unreal.UsdStageActor) and actor.get_actor_label() == STAGE_ACTOR_LABEL:
             return actor
     return None
 
 
-def _stage_actor():
+def _stage_actor() -> Any:
     actor = _find_stage_actor()
     if actor is None:
         actor = _actors().spawn_actor_from_class(unreal.UsdStageActor, unreal.Vector(0, 0, 0))
@@ -59,21 +67,21 @@ def _stage_actor():
     return actor
 
 
-def _root_layer(actor) -> str:
+def _root_layer(actor: Any) -> str:
     try:
         return str(actor.get_editor_property("root_layer").file_path or "")
-    except Exception:  # noqa: BLE001 - property name may change between versions
+    except Exception:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         return ""
 
 
-def _set_purposes(actor, mask: int) -> None:
+def _set_purposes(actor: Any, mask: int) -> None:
     if hasattr(actor, "set_purposes_to_load"):
         actor.set_purposes_to_load(mask)
     else:
         actor.set_editor_property("purposes_to_load", mask)
 
 
-def _set_root_layer(actor, path: str) -> None:
+def _set_root_layer(actor: Any, path: str) -> None:
     if hasattr(actor, "set_root_layer"):
         actor.set_root_layer(path)
     else:
@@ -86,8 +94,8 @@ _layer_mtimes: dict[str, float] = {}
 
 def _scan_layer_mtimes(path: str) -> dict[str, float]:
     try:
-        from pxr import Usd  # Unreal's own USD bindings (USD plugins)
-    except Exception:  # noqa: BLE001
+        from pxr import Usd  # noqa: PLC0415  Unreal's own USD bindings
+    except Exception:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         return {}
     stage = Usd.Stage.Open(path, Usd.Stage.LoadNone)
     out = {}
@@ -100,11 +108,12 @@ def _scan_layer_mtimes(path: str) -> dict[str, float]:
 
 # ── commands ──────────────────────────────────────────────────────────────────
 
-def _cmd_ping(_req: dict) -> dict:
+
+def _cmd_ping(_req: dict[str, Any]) -> dict[str, Any]:
     return {"status": "ok", "version": f"Unreal {unreal.SystemLibrary.get_engine_version()}"}
 
 
-def _cmd_info(_req: dict) -> dict:
+def _cmd_info(_req: dict[str, Any]) -> dict[str, Any]:
     actor = _find_stage_actor()
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     return {
@@ -116,7 +125,7 @@ def _cmd_info(_req: dict) -> dict:
     }
 
 
-def _cmd_open_stage(req: dict) -> dict:
+def _cmd_open_stage(req: dict[str, Any]) -> dict[str, Any]:
     path = str(req.get("path") or "").replace("\\", "/")
     if not path or not os.path.isfile(path):
         return {"status": "error", "msg": f"stage introuvable : {path}"}
@@ -132,19 +141,22 @@ def _cmd_open_stage(req: dict) -> dict:
     return {"status": "ok", "path": path, "purpose": purpose, "seconds": seconds}
 
 
-def _cmd_reload(_req: dict) -> dict:
+def _cmd_reload(_req: dict[str, Any]) -> dict[str, Any]:
     """Re-read only the layers whose file changed on disk since the last (re)load."""
     actor = _find_stage_actor()
     if actor is None or not _root_layer(actor):
         return {"status": "error", "msg": "aucun stage FLUX ouvert dans Unreal"}
     root = _root_layer(actor)
     try:
-        from pxr import Sdf
-    except Exception:  # noqa: BLE001 - no pxr: full reload of the root layer
+        from pxr import Sdf  # noqa: PLC0415  Unreal's USD bindings, when present
+    except Exception:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         start = time.perf_counter()
         _set_root_layer(actor, root)
         return {"status": "ok", "mode": "full", "seconds": round(time.perf_counter() - start, 3)}
-    changed = [p for p, m in _layer_mtimes.items() if os.path.isfile(p) and os.path.getmtime(p) != m]
+    changed: list[str] = []
+    for layer_path, seen in _layer_mtimes.items():
+        if os.path.isfile(layer_path) and os.path.getmtime(layer_path) != seen:
+            changed.append(layer_path)
     start = time.perf_counter()
     for path in changed:
         layer = Sdf.Layer.Find(path)
@@ -166,7 +178,7 @@ def _same_path(a: str, b: str) -> bool:
 _live = {"paused": False, "purpose": "proxy"}
 
 
-def _cmd_live(req: dict) -> dict:
+def _cmd_live(req: dict[str, Any]) -> dict[str, Any]:
     """A Houdini live push: first push opens the live layer, the next ones reload what changed."""
     if _live["paused"]:
         return {"status": "ok", "paused": True}
@@ -179,7 +191,7 @@ def _cmd_live(req: dict) -> dict:
     return _cmd_reload(req)
 
 
-def _cmd_live_pause(req: dict) -> dict:
+def _cmd_live_pause(req: dict[str, Any]) -> dict[str, Any]:
     _live["paused"] = bool(req.get("paused", not _live["paused"]))
     return {"status": "ok", "paused": _live["paused"]}
 
@@ -195,6 +207,7 @@ _COMMANDS = {
 
 
 # ── FLUX menu in the Unreal main menu bar (the Unreal "shelf") ───────────────
+
 
 def menu_reload() -> None:
     _log(f"menu reload: {_cmd_reload({})}")
@@ -215,13 +228,17 @@ def menu_quality(purpose: str) -> None:
 
 def menu_open_log() -> None:
     if os.path.isfile(LOG_PATH):
-        os.startfile(LOG_PATH)  # noqa: S606 - local log file written by this bridge
+        os.startfile(LOG_PATH)
 
 
 _MENU_ENTRIES = (
     ("flux_reload", "Recharger le stage", "Relire les layers changes sur le disque", "menu_reload()"),
-    ("flux_live", "Live Houdini : actif / pause", "Suivre ou ignorer les envois du node FLUX Unreal Live",
-     "menu_toggle_live()"),
+    (
+        "flux_live",
+        "Live Houdini : actif / pause",
+        "Suivre ou ignorer les envois du node FLUX Unreal Live",
+        "menu_toggle_live()",
+    ),
     ("flux_proxy", "Qualite : proxy", "Geometrie proxy (interactif)", "menu_quality('proxy')"),
     ("flux_render", "Qualite : rendu", "Geometrie complete (avant un rendu)", "menu_quality('render')"),
     ("flux_log", "Ouvrir le log FLUX", "Log du bridge FLUX", "menu_open_log()"),
@@ -238,26 +255,28 @@ def _install_menu() -> None:
             entry = unreal.ToolMenuEntry(name=name, type=unreal.MultiBlockType.MENU_ENTRY)
             entry.set_label(label)
             entry.set_tool_tip(tip)
-            entry.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, "",
-                                     f"import flux_unreal_bridge as _f; _f.{call}")
+            entry.set_string_command(
+                unreal.ToolMenuStringCommandType.PYTHON, "", f"import flux_unreal_bridge as _f; _f.{call}"
+            )
             flux.add_menu_entry("FLUX", entry)
         menus.refresh_all_widgets()
-    except Exception as exc:  # noqa: BLE001 - menu API differs between versions
+    except Exception as exc:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         _log(f"FLUX menu not added: {exc}")
 
 
-def handle(request: dict) -> dict:
+def handle(request: dict[str, Any]) -> dict[str, Any]:
     command = _COMMANDS.get(str(request.get("action")))
     if command is None:
         return {"status": "error", "msg": f"action inconnue : {request.get('action')}"}
     try:
         return command(request)
-    except Exception as exc:  # noqa: BLE001 - every failure goes back to FLUX
+    except Exception as exc:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         _log(f"{request.get('action')} failed: {exc}")
         return {"status": "error", "msg": str(exc)}
 
 
 # ── non-blocking server polled on the editor tick ─────────────────────────────
+
 
 class _Server:
     def __init__(self) -> None:
@@ -329,10 +348,8 @@ class _Server:
 
     def _drop(self, conn: socket.socket) -> None:
         self.clients.pop(conn, None)
-        try:
+        with contextlib.suppress(OSError):
             conn.close()
-        except OSError:
-            pass
 
 
 _server: _Server | None = None

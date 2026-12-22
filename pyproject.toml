@@ -47,6 +47,7 @@ paths = [
     "backend/dcc/texture_publish.py",
     "backend/dcc/user_dirs.py",
     "backend/dcc/photoshop",
+    "backend/dcc/unreal",
     "backend/features/accounts/api.py",
     "backend/features/activity/api.py",
     "backend/features/calendar/api.py",
