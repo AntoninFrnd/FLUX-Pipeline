@@ -5,6 +5,7 @@
 
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { useTr } from '../../i18n'
 import { Check, Select, SelectTrigger, SelectContent, SelectItem } from './ui'
 import type { ExportOption } from '../../lib/mayaExportOptions'
 
@@ -27,6 +28,8 @@ const numInputStyle: React.CSSProperties = {
 }
 
 function Row({ opt, values, onChange }: { opt: ExportOption; values: Values; onChange: Props['onChange'] }) {
+  const { tr } = useTr()
+  const label = tr(opt.label, opt.labelEn ?? opt.label)
   const disabled = !!opt.dependsOn && !values[opt.dependsOn]
   const wrap: React.CSSProperties = {
     display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
@@ -38,7 +41,7 @@ function Row({ opt, values, onChange }: { opt: ExportOption; values: Values; onC
     return (
       <div style={{ ...wrap, cursor: 'pointer' }} onClick={() => onChange(opt.key, !on)}>
         <Check on={on} />
-        <span style={{ fontSize: 11, color: 'var(--ink-2)' }}>{opt.label}</span>
+        <span style={{ fontSize: 11, color: 'var(--ink-2)' }}>{label}</span>
       </div>
     )
   }
@@ -52,12 +55,12 @@ function Row({ opt, values, onChange }: { opt: ExportOption; values: Values; onC
     // Full-width row so long labels + the select never overflow the column.
     return (
       <div style={{ ...wrap, gridColumn: '1 / -1' }}>
-        <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap', flexShrink: 0 }}>{opt.label}</span>
+        <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap', flexShrink: 0 }}>{label}</span>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}>
           <Select value={val} onValueChange={v => onChange(opt.key, v === EMPTY ? '' : v)}>
             <SelectTrigger style={{ height: 24, width: '100%', maxWidth: 200, fontSize: 11 }} />
             <SelectContent>
-              {(opt.choices ?? []).map(c => <SelectItem key={c.value} value={toSel(c.value)}>{c.label}</SelectItem>)}
+              {(opt.choices ?? []).map(c => <SelectItem key={c.value} value={toSel(c.value)}>{tr(c.label, c.labelEn ?? c.label)}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -69,7 +72,7 @@ function Row({ opt, values, onChange }: { opt: ExportOption; values: Values; onC
     const val = values[opt.key]
     return (
       <div style={wrap}>
-        <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{opt.label}</span>
+        <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{label}</span>
         <input
           type="text"
           value={val === undefined || val === null ? '' : String(val)}
@@ -84,7 +87,7 @@ function Row({ opt, values, onChange }: { opt: ExportOption; values: Values; onC
   const raw = values[opt.key]
   return (
     <div style={wrap}>
-      <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{opt.label}</span>
+      <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{label}</span>
       <input
         type="number"
         value={raw === undefined || raw === null ? '' : String(raw)}
@@ -99,6 +102,7 @@ function Row({ opt, values, onChange }: { opt: ExportOption; values: Values; onC
 }
 
 export function ExportOptions({ schema, values, onChange }: Props) {
+  const { tr } = useTr()
   const [showAdvanced, setShowAdvanced] = useState(false)
   if (schema.length === 0) return null
 
@@ -121,7 +125,7 @@ export function ExportOptions({ schema, values, onChange }: Props) {
               size={12} strokeWidth={2} color="var(--ink-4)"
               style={{ transform: showAdvanced ? 'rotate(90deg)' : 'none', transition: 'transform 0.12s' }}
             />
-            <span className="cap">Avancé</span>
+            <span className="cap">{tr('Avancé', 'Advanced')}</span>
             <span style={{ fontSize: 10.5, color: 'var(--ink-4)', fontFamily: 'var(--mono)' }}>({advanced.length})</span>
           </div>
           {showAdvanced && (

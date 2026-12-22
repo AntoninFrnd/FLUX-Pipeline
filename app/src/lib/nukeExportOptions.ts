@@ -26,7 +26,7 @@ export type { ExportOption }
 const COLORSPACE: ExportOption = {
   key: 'colorspace', label: 'Colorspace', type: 'enum', default: 'color_picking', tier: 'common',
   choices: [
-    { value: 'color_picking', label: 'color_picking (défaut projet)' },
+    { value: 'color_picking', label: 'color_picking (défaut projet)', labelEn: 'color_picking (project default)' },
     { value: 'rendering',     label: 'rendering' },
     { value: 'scene_linear',  label: 'scene_linear' },
     { value: 'raw',           label: 'raw' },
@@ -36,7 +36,7 @@ const COLORSPACE: ExportOption = {
 // ── EXR — Write knobs: datatype, compression, autocrop ────────────────────────
 const EXR: ExportOption[] = [
   COLORSPACE,
-  { key: 'datatype', label: 'Profondeur', type: 'enum', default: '32 bit float', tier: 'common',
+  { key: 'datatype', label: 'Profondeur', labelEn: 'Depth', type: 'enum', default: '32 bit float', tier: 'common',
     choices: [
       { value: '16 bit half',  label: '16 bit half' },
       { value: '32 bit float', label: '32 bit float' },
@@ -57,7 +57,7 @@ const EXR: ExportOption[] = [
 // ── DPX — Write knobs: datatype, bigEndian, transfer ──────────────────────────
 const DPX: ExportOption[] = [
   COLORSPACE,
-  { key: 'datatype', label: 'Profondeur', type: 'enum', default: '10 bit', tier: 'common',
+  { key: 'datatype', label: 'Profondeur', labelEn: 'Depth', type: 'enum', default: '10 bit', tier: 'common',
     choices: [
       { value: '8 bit',  label: '8 bit' },
       { value: '10 bit', label: '10 bit' },
@@ -70,7 +70,7 @@ const DPX: ExportOption[] = [
 // ── TIFF — Write knobs: datatype, compression ─────────────────────────────────
 const TIF: ExportOption[] = [
   COLORSPACE,
-  { key: 'datatype', label: 'Profondeur', type: 'enum', default: '16 bit', tier: 'common',
+  { key: 'datatype', label: 'Profondeur', labelEn: 'Depth', type: 'enum', default: '16 bit', tier: 'common',
     choices: [
       { value: '8 bit',        label: '8 bit' },
       { value: '16 bit',       label: '16 bit' },
@@ -88,7 +88,7 @@ const TIF: ExportOption[] = [
 // ── PNG — Write knobs: datatype ───────────────────────────────────────────────
 const PNG: ExportOption[] = [
   COLORSPACE,
-  { key: 'datatype', label: 'Profondeur', type: 'enum', default: '8 bit', tier: 'common',
+  { key: 'datatype', label: 'Profondeur', labelEn: 'Depth', type: 'enum', default: '8 bit', tier: 'common',
     choices: [
       { value: '8 bit',  label: '8 bit' },
       { value: '16 bit', label: '16 bit' },

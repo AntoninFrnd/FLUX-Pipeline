@@ -29,9 +29,9 @@ export const PAINTER_OPTIONS: ExportOption[] = [
       { value: '16f', label: '16 bit float' },
       { value: '32f', label: '32 bit float' },
     ] },
-  { key: 'size', label: 'Taille', type: 'enum', default: '', tier: 'common',
+  { key: 'size', label: 'Taille', labelEn: 'Size', type: 'enum', default: '', tier: 'common',
     choices: [
-      { value: '',     label: 'Taille du texture set' },
+      { value: '',     label: 'Taille du texture set', labelEn: 'Texture set size' },
       { value: '512',  label: '512' },
       { value: '1024', label: '1K (1024)' },
       { value: '2048', label: '2K (2048)' },
@@ -40,17 +40,17 @@ export const PAINTER_OPTIONS: ExportOption[] = [
     ] },
   { key: 'padding', label: 'Dilatation (padding)', type: 'enum', default: 'infinite', tier: 'advanced',
     choices: [
-      { value: 'infinite',    label: 'Infinie' },
-      { value: 'passthrough', label: 'Aucune' },
-      { value: 'transparent', label: 'Transparente' },
-      { value: 'color',       label: 'Couleur' },
+      { value: 'infinite',    label: 'Infinie', labelEn: 'Infinite' },
+      { value: 'passthrough', label: 'Aucune', labelEn: 'None' },
+      { value: 'transparent', label: 'Transparente', labelEn: 'Transparent' },
+      { value: 'color',       label: 'Couleur', labelEn: 'Color' },
       { value: 'diffusion',   label: 'Diffusion' },
     ] },
-  { key: 'dilation', label: 'Distance de dilatation (px)', type: 'int', default: 16, tier: 'advanced',
-    hint: 'Pour Transparente, Couleur et Diffusion' },
+  { key: 'dilation', label: 'Distance de dilatation (px)', labelEn: 'Dilation distance (px)', type: 'int', default: 16, tier: 'advanced',
+    hint: 'Pour Transparente, Couleur et Diffusion', hintEn: 'For Transparent, Color and Diffusion' },
   { key: 'conform_tx', label: 'Conform .tx (Karma)', type: 'bool', default: true, tier: 'common' },
-  { key: 'tx_only', label: 'Export .tx seulement', type: 'bool', default: false, tier: 'common', dependsOn: 'conform_tx',
-    hint: 'Publie le .tx sans la texture source : plus leger' },
+  { key: 'tx_only', label: 'Export .tx seulement', labelEn: 'Export .tx only', type: 'bool', default: false, tier: 'common', dependsOn: 'conform_tx',
+    hint: 'Publie le .tx sans la texture source : plus leger', hintEn: 'Publishes the .tx without the source texture: lighter' },
 ]
 
 // Build the default value map.

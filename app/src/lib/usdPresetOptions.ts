@@ -6,53 +6,54 @@
 // with every mayaUSDExport option (lib/mayaExportOptions.ts, USD schema).
 
 import type { ExportOption } from './mayaExportOptions'
+import { trNow } from '../i18n'
 
 export type UsdPreset = 'model' | 'rig' | 'anim' | 'look' | 'camera' | 'light'
 
 const MODEL: ExportOption[] = [
   { key: 'uv',      label: 'UV',                     type: 'bool', default: true, tier: 'common' },
-  { key: 'normals', label: 'Normales (hard edges)',  type: 'bool', default: true, tier: 'common',
-    hint: 'Normales par face-vertex : les arêtes dures restent dures dans USD.' },
+  { key: 'normals', label: 'Normales (hard edges)', labelEn: 'Normals (hard edges)',  type: 'bool', default: true, tier: 'common',
+    hint: 'Normales par face-vertex : les arêtes dures restent dures dans USD.', hintEn: 'Face-vertex normals: hard edges stay hard in USD.' },
   { key: 'subdivision_scheme', label: 'Subdivision', type: 'enum', default: 'none', tier: 'common',
-    choices: [{ value: 'none', label: 'Aucune (polys)' }, { value: 'catmullClark', label: 'Catmull-Clark' }] },
+    choices: [{ value: 'none', label: 'Aucune (polys)', labelEn: 'None (polys)' }, { value: 'catmullClark', label: 'Catmull-Clark' }] },
   { key: 'color_sets', label: 'Color sets', type: 'bool', default: false, tier: 'advanced' },
 ]
 
 const RIG: ExportOption[] = [
-  { key: 'rest_pose', label: 'Pose neutre', type: 'enum', default: 'bind', tier: 'common',
+  { key: 'rest_pose', label: 'Pose neutre', labelEn: 'Rest pose', type: 'enum', default: 'bind', tier: 'common',
     choices: [
       { value: 'bind', label: 'Bind pose (skin)' },
-      { value: 'zero_ctrls', label: 'Contrôleurs à 0' },
-      { value: 'current', label: 'Image courante' },
+      { value: 'zero_ctrls', label: 'Contrôleurs à 0', labelEn: 'Controllers at 0' },
+      { value: 'current', label: 'Image courante', labelEn: 'Current frame' },
     ] },
-  { key: 'skin', label: 'Poids de skin (boneCapture)', type: 'bool', default: true, tier: 'common' },
-  { key: 'max_influences', label: 'Influences max / point (0 = toutes)', type: 'int', default: 8, tier: 'advanced',
-    hint: "USD donne le même nombre d'influences à tous les points : 8 suffit, les poids restants sont renormalisés." },
-  { key: 'weight_threshold', label: 'Poids minimum', type: 'float', default: 0.0001, tier: 'advanced' },
+  { key: 'skin', label: 'Poids de skin (boneCapture)', labelEn: 'Skin weights (boneCapture)', type: 'bool', default: true, tier: 'common' },
+  { key: 'max_influences', label: 'Influences max / point (0 = toutes)', labelEn: 'Max influences / point (0 = all)', type: 'int', default: 8, tier: 'advanced',
+    hint: "USD donne le même nombre d'influences à tous les points : 8 suffit, les poids restants sont renormalisés.", hintEn: 'USD gives every point the same number of influences: 8 is enough, the remaining weights are renormalised.' },
+  { key: 'weight_threshold', label: 'Poids minimum', labelEn: 'Minimum weight', type: 'float', default: 0.0001, tier: 'advanced' },
 ]
 
 const ANIM: ExportOption[] = [
   { key: 'interpolation', label: 'Interpolation', type: 'enum', default: 'smooth', tier: 'common',
-    choices: [{ value: 'smooth', label: 'Smooth (courbes)' }, { value: 'held', label: 'Step (clés tenues)' }] },
+    choices: [{ value: 'smooth', label: 'Smooth (courbes)', labelEn: 'Smooth (curves)' }, { value: 'held', label: 'Step (clés tenues)', labelEn: 'Step (held keys)' }] },
   { key: 'translate', label: 'Translations', type: 'enum', default: 'all', tier: 'common',
     choices: [
-      { value: 'none', label: 'Aucune (rotations seules)' },
+      { value: 'none', label: 'Aucune (rotations seules)', labelEn: 'None (rotations only)' },
       { value: 'root', label: 'Root motion (auto)' },
-      { value: 'all', label: 'Toutes les animées' },
+      { value: 'all', label: 'Toutes les animées', labelEn: 'All animated ones' },
     ] },
-  { key: 'reduce', label: "Réduire les clés (sans changer l'anim)", type: 'bool', default: true, tier: 'advanced' },
+  { key: 'reduce', label: "Réduire les clés (sans changer l'anim)", labelEn: 'Reduce keys (without changing the anim)', type: 'bool', default: true, tier: 'advanced' },
 ]
 
 const LOOK: ExportOption[] = []
 
 // Shot cameras (TYPE LAYOUT) and shot lights (TYPE LIGHT), 2026-09-27.
 const CAMERA: ExportOption[] = [
-  { key: 'animated', label: 'Animation (bake par image)', type: 'bool', default: true, tier: 'common',
-    hint: 'Transform + focale échantillonnées sur la plage ; une caméra fixe reste statique.' },
+  { key: 'animated', label: 'Animation (bake par image)', labelEn: 'Animation (baked per frame)', type: 'bool', default: true, tier: 'common',
+    hint: 'Transform + focale échantillonnées sur la plage ; une caméra fixe reste statique.', hintEn: 'Transform + focal length sampled over the range; a fixed camera stays static.' },
 ]
 const LIGHT: ExportOption[] = [
-  { key: 'animated', label: 'Animation (bake par image)', type: 'bool', default: true, tier: 'common',
-    hint: 'Transform + intensité échantillonnées sur la plage ; une lumière fixe reste statique.' },
+  { key: 'animated', label: 'Animation (bake par image)', labelEn: 'Animation (baked per frame)', type: 'bool', default: true, tier: 'common',
+    hint: 'Transform + intensité échantillonnées sur la plage ; une lumière fixe reste statique.', hintEn: 'Transform + intensity sampled over the range; a fixed light stays static.' },
 ]
 
 export const USD_PRESET_SCHEMAS: Record<UsdPreset, ExportOption[]> = {
@@ -94,7 +95,7 @@ export function exportedAttrs(preset: UsdPreset, opts: Record<string, unknown>,
     const out: ExportedAttr[] = [
       { usd: 'points', houdini: 'P', what: 'positions', rename: false },
     ]
-    if (opts.normals !== false) out.push({ usd: 'normals', houdini: 'N', what: 'normales par face-vertex', rename: false })
+    if (opts.normals !== false) out.push({ usd: 'normals', houdini: 'N', what: trNow('normales par face-vertex', 'face-vertex normals'), rename: false })
     if (opts.uv !== false) out.push({ usd: 'primvars:st', houdini: 'uv', what: 'UV', rename: true, houdiniName: 'uv', key: 'st' })
     if (opts.color_sets) {
       for (const cs of colorSets) {
@@ -105,18 +106,18 @@ export function exportedAttrs(preset: UsdPreset, opts: Record<string, unknown>,
   }
   if (preset === 'rig') {
     const out: ExportedAttr[] = [
-      { usd: 'Skeleton.joints', houdini: 'name (points du squelette)', what: 'joints', rename: false },
-      { usd: 'Skeleton.restTransforms', houdini: 'transform (pose de repos)', what: 'pose neutre', rename: false },
+      { usd: 'Skeleton.joints', houdini: trNow('name (points du squelette)', 'name (skeleton points)'), what: 'joints', rename: false },
+      { usd: 'Skeleton.restTransforms', houdini: trNow('transform (pose de repos)', 'transform (rest pose)'), what: trNow('pose neutre', 'rest pose'), rename: false },
     ]
     if (opts.skin !== false) {
       out.push({ usd: 'primvars:skel:jointIndices + jointWeights', houdini: 'boneCapture',
-                 what: 'poids de skin (USD Skin Import / UsdSkel Character Import)', rename: false })
+                 what: trNow('poids de skin (USD Skin Import / UsdSkel Character Import)', 'skin weights (USD Skin Import / UsdSkel Character Import)'), rename: false })
     }
     return out
   }
   if (preset === 'anim') {
     return [
-      { usd: 'SkelAnimation.rotations', houdini: 'transform (joints animés)', what: 'rotations', rename: false },
+      { usd: 'SkelAnimation.rotations', houdini: trNow('transform (joints animés)', 'transform (animated joints)'), what: 'rotations', rename: false },
       ...(opts.translate && opts.translate !== 'none'
         ? [{ usd: 'SkelAnimation.translations', houdini: 'P (joints)', what: 'translations', rename: false }]
         : []),
@@ -124,15 +125,15 @@ export function exportedAttrs(preset: UsdPreset, opts: Record<string, unknown>,
   }
   if (preset === 'camera') {
     return [
-      { usd: 'Camera (/cameras/<nom>)', houdini: 'caméra LOP', what: 'focale, apertures, clipping', rename: false },
-      { usd: 'xformOp:transform', houdini: 'transform', what: opts.animated === false ? 'position' : 'position animée', rename: false },
+      { usd: trNow('Camera (/cameras/<nom>)', 'Camera (/cameras/<name>)'), houdini: trNow('caméra LOP', 'camera LOP'), what: trNow('focale, apertures, clipping', 'focal length, apertures, clipping'), rename: false },
+      { usd: 'xformOp:transform', houdini: 'transform', what: opts.animated === false ? 'position' : trNow('position animée', 'animated position'), rename: false },
     ]
   }
   if (preset === 'light') {
     return [
-      { usd: 'UsdLux (/lights/<nom>)', houdini: 'light LOP', what: 'type, couleur, intensité, cône', rename: false },
-      { usd: 'xformOp:transform', houdini: 'transform', what: opts.animated === false ? 'position' : 'position animée', rename: false },
+      { usd: trNow('UsdLux (/lights/<nom>)', 'UsdLux (/lights/<name>)'), houdini: 'light LOP', what: trNow('type, couleur, intensité, cône', 'type, color, intensity, cone'), rename: false },
+      { usd: 'xformOp:transform', houdini: 'transform', what: opts.animated === false ? 'position' : trNow('position animée', 'animated position'), rename: false },
     ]
   }
-  return [{ usd: 'material:binding', houdini: 'shop_materialpath', what: 'assignations', rename: false }]
+  return [{ usd: 'material:binding', houdini: 'shop_materialpath', what: trNow('assignations', 'assignments'), rename: false }]
 }
