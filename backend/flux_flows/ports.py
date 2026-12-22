@@ -22,7 +22,7 @@ class PortsNotPluggedError(Exception):
 
 
 class PipeFolders(Protocol):
-    """Where the pipe keeps its files. Every method but ``root`` raises RuntimeError without a root folder."""
+    """Where the pipe keeps its files. Without a root folder, every folder method but ``root`` raises RuntimeError."""
 
     def root(self) -> Path | None:
         """The root folder of the pipe, None before the first setup."""
@@ -50,6 +50,10 @@ class PipeFolders(Protocol):
 
     def expand_root(self, text: str) -> Path:
         """*text* with a leading root token replaced by this machine's root; other paths are unchanged."""
+        ...
+
+    def portable_path(self, path: Path | str) -> str:
+        """*path* with this machine's root replaced by the root token; a path outside the root is unchanged."""
         ...
 
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, List, Tuple
 
 from flux_flows.nodes.contract import NodeContext, NodeError
+from flux_flows.ports import plugged_ports
 
 _FLUX_HEADS = ("$FLUX/", "$FLUX\\", "${FLUX}/", "${FLUX}\\")
 
@@ -22,10 +23,9 @@ def as_path(ctx: NodeContext, value: Any, what: str = "chemin") -> Path:
     if not text:
         raise NodeError(f"{what} vide")
     if text in ("$FLUX", "${FLUX}") or text.startswith(_FLUX_HEADS):
-        from core.paths import from_flux_token
-
+        folders = plugged_ports().folders
         try:
-            return Path(from_flux_token(text))
+            return folders.expand_root(text)
         except Exception as exc:
             raise NodeError(f"`$FLUX` ne peut pas etre resolu sur ce poste : {exc}") from None
     path = Path(text)
@@ -59,12 +59,10 @@ def as_bool(value: Any, default: bool = False) -> bool:
 
 
 def _flux_root() -> Path:
-    from core.paths import get_flux_root
-
-    root = get_flux_root()
+    root = plugged_ports().folders.root()
     if root is None:
         raise NodeError("FLUX_ROOT n'est pas defini sur ce poste")
-    return Path(root)
+    return root
 
 
 def check_destructive_target(path: Path) -> Path:

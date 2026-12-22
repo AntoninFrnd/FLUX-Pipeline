@@ -24,6 +24,7 @@ from typing import Any, Dict, Optional, Tuple
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.ports import plugged_ports
 from dcc import api as dcc_api
 
 _DESCRIPTION = port("description", "str", "Description du publish (journal)", "Publish description (log)",
@@ -51,10 +52,9 @@ def _user(ctx) -> str:
     user = str((ctx.context or {}).get("user") or "").strip()
     if user:
         return user
+    artists = plugged_ports().artists
     try:
-        from core import config
-
-        return str(config.get_current_user() or "").strip() or "unknown"
+        return str(artists.current_user() or "").strip() or "unknown"
     except Exception:  # noqa: BLE001 - no FLUX config (tests, first launch)
         return "unknown"
 
@@ -66,12 +66,10 @@ def _logger(ctx):
 
 
 def _project(ctx, params) -> Tuple[str, Path]:
-    from core.paths import get_project_path
-
     name = str(params.get("project") or (ctx.context or {}).get("project") or "").strip()
     if not name:
         raise NodeError("Pas de projet : lance le flow dans un projet ou renseigne `project`")
-    path = Path(get_project_path(name))
+    path = plugged_ports().folders.project_dir(name)
     if not path.is_dir():
         raise NodeError(f"Projet introuvable : {name}")
     return name, path

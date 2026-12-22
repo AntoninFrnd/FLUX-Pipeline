@@ -21,6 +21,7 @@ from typing import Any, List
 from flux_flows.nodes.common import as_bool, as_list, as_path
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.ports import plugged_ports
 
 FOREACH_BEGIN = "operator.foreach_begin"
 FOREACH_END = "operator.foreach_end"
@@ -514,11 +515,10 @@ async def path_relative(ctx, inputs, params):
            doc_fr="Passe d'un chemin absolu a la forme portable $FLUX/... et inversement.",
            doc_en="Converts between an absolute path and the portable $FLUX/... form.")
 async def path_flux_token(ctx, inputs, params):
-    from core.paths import from_flux_token, to_flux_token
-
+    folders = plugged_ports().folders
     try:
-        absolute = from_flux_token(str(inputs.get("value")))
-        return {"token": _posix(to_flux_token(absolute)), "path": _posix(absolute)}
+        absolute = folders.expand_root(str(inputs.get("value")))
+        return {"token": _posix(folders.portable_path(absolute)), "path": _posix(absolute)}
     except Exception as exc:
         raise NodeError(f"`$FLUX` ne peut pas etre resolu sur ce poste : {exc}") from None
 

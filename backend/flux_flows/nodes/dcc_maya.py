@@ -26,6 +26,7 @@ from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.dcc_houdini import _exists_guard, _increment, run_script_node
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.ports import plugged_ports
 from dcc import api as dcc_api
 
 SOFT = "maya"
@@ -210,9 +211,7 @@ def may_export(ctx, inputs, params):
 def _project_of(path: Path) -> tuple:
     """(project name, path relative to it) when *path* is under a FLUX project, else ("", path)."""
     try:
-        from core.paths import get_projects_dir
-
-        rel = path.resolve().relative_to(get_projects_dir().resolve())
+        rel = path.resolve().relative_to(plugged_ports().folders.projects_dir().resolve())
         return rel.parts[0], str(Path(*rel.parts[1:])).replace("\\", "/")
     except (ValueError, RuntimeError, OSError, IndexError):
         return "", str(path).replace("\\", "/")

@@ -36,6 +36,7 @@ from flux_flows.nodes.common import (
 )
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.ports import plugged_ports
 
 # -- legacy v1 command ----------------------------------------------------------
 
@@ -221,10 +222,9 @@ def _project(ctx, value: Any) -> Tuple[str, Path]:
         raise NodeError("Pas de projet : relie `project` ou lance le flow dans un projet")
     if name == c.get("project") and c.get("project_path"):
         return name, Path(c["project_path"])
-    from core.paths import get_project_path
-
+    folders = plugged_ports().folders
     try:
-        path = get_project_path(name)
+        path = folders.project_dir(name)
     except Exception as exc:  # noqa: BLE001 - FLUX_ROOT missing: say it on the node
         raise NodeError(f"Projet `{name}` introuvable : {exc}") from None
     if not path.is_dir():
@@ -655,11 +655,11 @@ def _unresolved(source: Path) -> List[str]:
         _layers, _assets, missing = UsdUtils.ComputeAllDependencies(str(source))
     except Exception:  # noqa: BLE001 - an unreadable stage is reported by the flatten itself
         return []
-    from core.paths import to_flux_token
+    folders = plugged_ports().folders
 
     def portable(m: str) -> str:
         try:
-            return to_flux_token(m)
+            return folders.portable_path(m)
         except Exception:  # noqa: BLE001 - no FLUX_ROOT: keep the path
             return m
 

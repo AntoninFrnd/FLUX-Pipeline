@@ -70,6 +70,12 @@ class FluxFolders:
 
         return paths.from_flux_token(text)
 
+    def portable_path(self, path: Path | str) -> str:
+        """The "$FLUX/..." form of a path under FLUX_ROOT."""
+        from core import paths  # noqa: PLC0415
+
+        return paths.to_flux_token(path)
+
 
 class FluxSettings:
     """project.json through the folder manager door, and the DCC ports of core.constants."""

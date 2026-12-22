@@ -18,6 +18,7 @@ from typing import Any, Tuple
 from flux_flows.nodes.common import as_path
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.ports import plugged_ports
 from flux_naming.naming import project_token
 
 VALUE_TYPES = ("str", "int", "float", "bool", "list", "dict", "pattern")
@@ -131,9 +132,7 @@ def _posix(path: Any) -> str:
 
 def _outside_pipe(path: Path) -> bool:
     try:
-        from core.paths import get_flux_root
-
-        root = get_flux_root()
+        root = plugged_ports().folders.root()
         if root is None:
             return False
         path.resolve().relative_to(Path(root).resolve())
