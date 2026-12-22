@@ -63,7 +63,10 @@ def main(argv: list[str] | None = None) -> int:
 
     reports = migrate_pipe(root, write=arguments.write)
     sys.stdout.write(_summary(root, reports, written=arguments.write))
-    return 1 if any(report.unresolved or report.error for report in reports) else 0
+    for report in reports:
+        if report.unresolved or report.error:
+            return 1
+    return 0
 
 
 def migrate_pipe(root: Path, *, write: bool) -> list[FileReport]:
