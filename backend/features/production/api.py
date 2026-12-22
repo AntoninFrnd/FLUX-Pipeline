@@ -8,7 +8,8 @@ account aliases that show the planning's stored names under the artists' current
 
 Every service is built at each call, from the modules of that moment, so a test that patches core.* (or a
 function of this door) is followed. The function names are the ones callers used before the brick existed;
-features.production.<module>:<function> references of old Flows are rewritten to this door (MOVED_MODULES).
+features.production.<module>:<function> references of old Flows are rewritten to this door by
+flux_actions.migrate_functions.
 """
 
 from __future__ import annotations
