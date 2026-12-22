@@ -21,10 +21,12 @@ Works for any user on any machine with ZBrush 2024+ installed. No hardcoded path
 
 from __future__ import annotations
 
+import contextlib
 import os
 import platform
 import shutil
 from pathlib import Path
+from typing import Any
 
 
 def _get_documents_dir() -> Path:
@@ -32,7 +34,8 @@ def _get_documents_dir() -> Path:
     if platform.system() != "Windows":
         return Path.home() / "Documents"
     try:
-        import winreg
+        import winreg  # noqa: PLC0415  Windows only
+
         key = winreg.OpenKey(
             winreg.HKEY_CURRENT_USER,
             r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders",
@@ -40,7 +43,7 @@ def _get_documents_dir() -> Path:
         val, _ = winreg.QueryValueEx(key, "Personal")
         winreg.CloseKey(key)
         return Path(val)
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return Path.home() / "Documents"
 
 
@@ -102,10 +105,10 @@ def _find_zbrush_data_dirs() -> list[Path]:
 
 # ── Path helpers ──────────────────────────────────────────────────────────────
 
-_PLUGIN_SRC        = Path(__file__).parent / "zbrush_bridge_plugin.py"
-_FLUX_BRIDGE_DIR   = "FluxBridge"   # sub-dir for PYTHONPATH mechanism
-_FLUX_BRIDGE_INIT  = "init.py"      # entry point for PYTHONPATH mechanism
-_PLUGS64_FILENAME  = "zbrush_bridge_plugin.py"  # for ZBRUSH_PLUGIN_PATH mechanism
+_PLUGIN_SRC = Path(__file__).parent / "zbrush_bridge_plugin.py"
+_FLUX_BRIDGE_DIR = "FluxBridge"  # sub-dir for PYTHONPATH mechanism
+_FLUX_BRIDGE_INIT = "init.py"  # entry point for PYTHONPATH mechanism
+_PLUGS64_FILENAME = "zbrush_bridge_plugin.py"  # for ZBRUSH_PLUGIN_PATH mechanism
 
 
 def _plugs64_dirs() -> list[Path]:
@@ -117,25 +120,27 @@ def _flux_bridge_init_paths() -> list[tuple[Path, Path]]:
     """[(init_file_path, pythonpath_entry), ...] for each ZBrush install."""
     result: list[tuple[Path, Path]] = []
     for root in _find_zbrush_data_dirs():
-        init_file     = root / _FLUX_BRIDGE_DIR / _FLUX_BRIDGE_INIT
-        pythonpath_entry = root                 # parent of FluxBridge\
+        init_file = root / _FLUX_BRIDGE_DIR / _FLUX_BRIDGE_INIT
+        pythonpath_entry = root  # parent of FluxBridge\
         result.append((init_file, pythonpath_entry))
     return result
 
 
 # ── Windows PYTHONPATH registry helpers ───────────────────────────────────────
 
+
 def _get_user_pythonpath() -> str:
     """Read current user-level PYTHONPATH from the Windows registry."""
     if platform.system() != "Windows":
         return os.environ.get("PYTHONPATH", "")
     try:
-        import winreg
+        import winreg  # noqa: PLC0415  Windows only
+
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment")
         val, _ = winreg.QueryValueEx(key, "PYTHONPATH")
         winreg.CloseKey(key)
         return val or ""
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return os.environ.get("PYTHONPATH", "")
 
 
@@ -144,21 +149,20 @@ def _set_user_pythonpath(value: str) -> None:
     if platform.system() != "Windows":
         return
     try:
-        import winreg
-        key = winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE
-        )
+        import winreg  # noqa: PLC0415  Windows only
+
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE)
         winreg.SetValueEx(key, "PYTHONPATH", 0, winreg.REG_EXPAND_SZ, value)
         winreg.CloseKey(key)
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
 
 
 def _add_to_pythonpath(new_entry: Path) -> None:
     """Add *new_entry* to the user-level PYTHONPATH if not already present."""
     entry_str = str(new_entry)
-    current   = _get_user_pythonpath()
-    parts     = [p for p in current.split(os.pathsep) if p]
+    current = _get_user_pythonpath()
+    parts = [p for p in current.split(os.pathsep) if p]
     if entry_str not in parts:
         parts.append(entry_str)
         _set_user_pythonpath(os.pathsep.join(parts))
@@ -167,32 +171,39 @@ def _add_to_pythonpath(new_entry: Path) -> None:
 def _remove_from_pythonpath(entry: Path) -> None:
     """Remove *entry* from the user-level PYTHONPATH."""
     entry_str = str(entry)
-    current   = _get_user_pythonpath()
-    parts     = [p for p in current.split(os.pathsep) if p and p != entry_str]
+    current = _get_user_pythonpath()
+    parts: list[str] = []
+    for p in current.split(os.pathsep):
+        if p and p != entry_str:
+            parts.append(p)
     _set_user_pythonpath(os.pathsep.join(parts))
 
 
 # ── Config helpers (persist install paths for reliable uninstall) ─────────────
 
+
 def _save_install_paths(paths: list[str]) -> None:
     try:
-        from core import config as _cfg
+        from core import config as _cfg  # noqa: PLC0415  loaded on use
+
         _cfg.set("zbrush_plugin_paths", paths)
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
 
 
 def _load_install_paths() -> list[str]:
     try:
-        from core import config as _cfg
+        from core import config as _cfg  # noqa: PLC0415  loaded on use
+
         return _cfg.get("zbrush_plugin_paths", []) or []
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return []
 
 
 # ── Install / uninstall ───────────────────────────────────────────────────────
 
-def install_plugin() -> dict:
+
+def install_plugin() -> dict[str, Any]:
     """
     Install the FLUX bridge plugin via ZPlugs64 (primary) and PYTHONPATH+init.py (fallback).
     Supports both ZBrush 2026.1+ (ZBrush_HASH) and earlier (Maxon ZBrush YYYY_HASH).
@@ -204,7 +215,7 @@ def install_plugin() -> dict:
         return {"ok": False, "path": None, "paths": [], "error": f"Source not found: {_PLUGIN_SRC}"}
 
     installed: list[str] = []
-    errors:    list[str] = []
+    errors: list[str] = []
 
     # ── Primary: ZPlugs64 ─────────────────────────────────────────────────────
     for plugs64 in _plugs64_dirs():
@@ -232,20 +243,21 @@ def install_plugin() -> dict:
         _save_install_paths(installed)
         # The machine secret of the bridge's `run` action: read by the bridge from
         # %APPDATA%/FluxPipeline (no extra file in ZPlugs64, which ZBrush executes).
-        from dcc.bridge_secret import get_secret
+        from dcc.bridge_secret import get_secret  # noqa: PLC0415  loaded on use
+
         get_secret()
         return {"ok": True, "path": installed[0], "paths": installed, "error": None}
     return {"ok": False, "path": None, "paths": [], "error": "; ".join(errors) or "No ZBrush install found"}
 
 
-def uninstall_plugin() -> dict:
+def uninstall_plugin() -> dict[str, Any]:
     """Remove the FLUX bridge plugin from all install locations.
 
     Uses paths saved in FLUX config (reliable) plus a live filesystem scan
     (catches any manually-placed copies).
     """
     removed: list[str] = []
-    errors:  list[str] = []
+    errors: list[str] = []
 
     # Paths saved at install time + live scan (union)
     saved = set(_load_install_paths())
@@ -265,10 +277,8 @@ def uninstall_plugin() -> dict:
                 p.unlink()
                 removed.append(path_str)
                 # Remove empty parent dir (FluxBridge/)
-                try:
+                with contextlib.suppress(OSError):
                     p.parent.rmdir()
-                except OSError:
-                    pass
             except OSError as exc:
                 errors.append(str(exc))
 
@@ -279,7 +289,7 @@ def uninstall_plugin() -> dict:
     return {"ok": True, "message": "uninstalled" if removed else "not_installed"}
 
 
-def get_plugin_status() -> dict:
+def get_plugin_status() -> dict[str, Any]:
     """Check if the plugin is installed via either mechanism."""
     installed_in: list[str] = []
 
@@ -294,9 +304,9 @@ def get_plugin_status() -> dict:
 
     primary = installed_in[0] if installed_in else None
     return {
-        "plugin_dir":   str(Path(primary).parent) if primary else None,
-        "installed":    len(installed_in) > 0,
-        "dest_path":    primary,
+        "plugin_dir": str(Path(primary).parent) if primary else None,
+        "installed": len(installed_in) > 0,
+        "dest_path": primary,
         "installed_in": installed_in,
     }
 
@@ -306,26 +316,26 @@ def get_plugin_status() -> dict:
 # ZBrush derives its plugin directory from %APPDATA% (independent of the exe).
 # The _exe_path parameter is accepted for interface compatibility and ignored.
 
+
 def is_installed(_exe_path: str | None = None) -> bool:
     return get_plugin_status()["installed"]
 
 
-def get_startup_file(_exe_path: str | None = None) -> "Path | None":
+def get_startup_file(_exe_path: str | None = None) -> Path | None:
     status = get_plugin_status()
-    dest   = status.get("dest_path")
+    dest = status.get("dest_path")
     return Path(dest) if dest else None
 
 
-def install(_exe_path: str | None = None) -> dict:
+def install(_exe_path: str | None = None) -> dict[str, Any]:
     result = install_plugin()
-    paths  = result.get("paths", [])
-    msg    = result.get("error") or (
-        f"Installed ({len(paths)} location(s)) , restart ZBrush to activate"
-        if paths else "failed"
+    paths = result.get("paths", [])
+    msg = result.get("error") or (
+        f"Installed ({len(paths)} location(s)) , restart ZBrush to activate" if paths else "failed"
     )
     return {"success": result["ok"], "message": msg, "path": result.get("path")}
 
 
-def uninstall(_exe_path: str | None = None) -> dict:
+def uninstall(_exe_path: str | None = None) -> dict[str, Any]:
     result = uninstall_plugin()
     return {"success": result.get("ok", False), "message": result.get("message", "")}
