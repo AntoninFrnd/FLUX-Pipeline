@@ -64,7 +64,7 @@ class TeamChat:
 
         Optional fields are stored only when given, so the home chat reads the same log: *channel*
         (absent = general), *reply_to* (a thread), *attachments* (files copied by the Team page), *via*
-        (the artist whose team command made FLUX write it, ADR 0081), *discord* (the Discord message it
+        (the artist whose team command made FLUX write it), *discord* (the Discord message it
         copies: the bridge never sends it back). *at*: when it was written (Discord history copied by the
         bridge); such an old message never notifies. Every known @name gets an unread mention;
         *notify_all* (a call link) rings every artist the *audience* allows and *quiet* does not mute.

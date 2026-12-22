@@ -15,7 +15,11 @@ log = get_logger(__name__)
 def visible_subfolders(folder: Path) -> list[str]:
     """Names of the folders directly in *folder*, hidden ones (".x") left out, sorted; [] when unreadable."""
     try:
-        return sorted(entry.name for entry in folder.iterdir() if entry.is_dir() and not entry.name.startswith("."))
+        names: list[str] = []
+        for entry in folder.iterdir():
+            if entry.is_dir() and not entry.name.startswith("."):
+                names.append(entry.name)
+        return sorted(names)
     except OSError as exc:
         log.warning("cannot list folders of %s: %s", folder, exc)
         return []

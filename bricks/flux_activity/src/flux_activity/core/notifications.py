@@ -165,7 +165,9 @@ def _split_key(key: str) -> tuple[str, str, str, str] | None:
 
 def _entities(production: Mapping[str, Any]) -> list[tuple[Mapping[str, Any], str]]:
     """Every shot ("seq/shot") and asset ("type/name") of a production document, with its key."""
-    seq_names = {seq.get("id"): str(seq.get("name", "")) for seq in production.get("sequences", [])}
+    seq_names: dict[object, str] = {}
+    for seq in production.get("sequences", []):
+        seq_names[seq.get("id")] = str(seq.get("name", ""))
     entities: list[tuple[Mapping[str, Any], str]] = []
 
     for shot in production.get("shots", []):
@@ -185,7 +187,11 @@ def _steps_assigned_in(entity: Mapping[str, Any], who: str, names: Names) -> set
         if not isinstance(details, Mapping):
             continue
         assignees = str(cast("Mapping[str, object]", details).get("assignee") or "").split(",")
-        if who in {_upper_current(name.strip(), names) for name in assignees}:
+        current_names: set[str] = set()
+        for name in assignees:
+            current_names.add(_upper_current(name.strip(), names))
+
+        if who in current_names:
             steps.add(str(key).split("|")[0].lower())
 
     return steps

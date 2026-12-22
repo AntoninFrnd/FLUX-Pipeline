@@ -112,7 +112,10 @@ class ImportResolver:
 
         # The variant folders are the siblings of the default one.
         found = visible_subfolders(folder.parent)
-        others = [name for name in found if name not in RESERVED_DIRS and name != DEFAULT_VARIANT]
+        others: list[str] = []
+        for name in found:
+            if name not in RESERVED_DIRS and name != DEFAULT_VARIANT:
+                others.append(name)
         return [DEFAULT_VARIANT, *others]
 
     def _scan_versions(self, project_path: Path, entity: Entity) -> list[str]:
@@ -130,7 +133,7 @@ class ImportResolver:
         return labels or [LAST_LABEL]
 
     def _resolve_last(self, folder: Path, base: str) -> dict[str, object]:
-        # last/<base>_last.<ext> (layer or copy) or the target of its .link (ADR 0017).
+        # last/<base>_last.<ext> (layer or copy) or the target of its .link.
         targets: list[Path] = []
         for extension in self._store.last_extensions(folder, base):
             target = self._store.last_target(folder, base, extension)
