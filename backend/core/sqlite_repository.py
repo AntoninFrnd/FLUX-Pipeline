@@ -41,6 +41,9 @@ _DEFAULT_BUSY_TIMEOUT_MS = 5000
 _Rename = tuple[str, str, str]
 
 
+_INSERT_ENTRY = "INSERT INTO logs (collection, doc_id, seq, entry) VALUES (?, ?, ?, ?)"
+
+
 class RekeyReport(TypedDict):
     moved: list[_Rename]
     conflicts: list[_Rename]
@@ -203,7 +206,7 @@ class SqliteRepository:
         try:
             with self._write() as conn:
                 start = self._next_seq(conn, collection, str(doc_id))
-                self._insert_entries(conn, collection, str(doc_id), start, rows)
+                conn.executemany(_INSERT_ENTRY, _log_rows(collection, str(doc_id), start, rows))
             return True
         except (sqlite3.Error, TypeError, ValueError):
             return False
@@ -211,6 +214,8 @@ class SqliteRepository:
     def replace_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
         rows = list(entries)
         try:
+            # serialised first: an entry JSON refuses must not leave the log emptied
+            new_rows = _log_rows(collection, str(doc_id), 0, rows)
             with self._write() as conn:
                 # DELETE + re-INSERT in one transaction (the surrounding _write /
                 # log_transaction commit scope), so the log is never seen empty.
@@ -218,7 +223,7 @@ class SqliteRepository:
                     "DELETE FROM logs WHERE collection=? AND doc_id=?",
                     (collection, str(doc_id)),
                 )
-                self._insert_entries(conn, collection, str(doc_id), 0, rows)
+                conn.executemany(_INSERT_ENTRY, new_rows)
             return True
         except (sqlite3.Error, TypeError, ValueError):
             return False
@@ -334,18 +339,16 @@ class SqliteRepository:
             report["moved"].append((collection, old, new))
 
     @staticmethod
-    def _insert_entries(
-        conn: sqlite3.Connection, collection: str, doc_id: str, start: int, entries: list[JsonEntry]
-    ) -> None:
-        rows: list[tuple[str, str, int, str]] = []
-        for offset, entry in enumerate(entries):
-            rows.append((collection, doc_id, start + offset, json.dumps(entry, ensure_ascii=False)))
-        conn.executemany("INSERT INTO logs (collection, doc_id, seq, entry) VALUES (?, ?, ?, ?)", rows)
-
-    @staticmethod
     def _next_seq(conn: sqlite3.Connection, collection: str, doc_id: str) -> int:
         row = conn.execute(
             "SELECT MAX(seq) FROM logs WHERE collection=? AND doc_id=?",
             (collection, doc_id),
         ).fetchone()
         return 0 if row[0] is None else int(row[0]) + 1
+
+
+def _log_rows(collection: str, doc_id: str, start: int, entries: list[JsonEntry]) -> list[tuple[str, str, int, str]]:
+    rows: list[tuple[str, str, int, str]] = []
+    for offset, entry in enumerate(entries):
+        rows.append((collection, doc_id, start + offset, json.dumps(entry, ensure_ascii=False)))
+    return rows
