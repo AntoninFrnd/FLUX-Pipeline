@@ -477,6 +477,12 @@ function readInitialLang(): Lang {
   return navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en'
 }
 
+/** `tr` for code outside a component (toasts of a helper, option builders). It reads the language
+ *  at call time, so call it from a function, never at module level. */
+export function trNow(fr: string, en: string): string {
+  return readInitialLang() === 'en' ? en : fr
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readInitialLang)
 

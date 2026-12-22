@@ -17,7 +17,7 @@ import { DCC_STATUS_KEYS, SOFTWARE } from '../../lib/dccs'
 import { useMentions } from '../../hooks/useMentions'
 import { useProject } from '../../ProjectContext'
 import { usePageList } from '../../hooks/usePages'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { DccLogo } from './DccLogo'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { openWorkProfile } from './WorkProfileDialog'
@@ -39,6 +39,7 @@ function NavItem({ icon: Icon, label, active, indent = false, notif = 0, notifRe
   icon: React.ElementType; label: string; active?: boolean; indent?: boolean; notif?: number; notifRed?: boolean; onClick?: () => void
   route?: string
 }) {
+  const { tr } = useTr()
   const detachable = !!route && !!window.electronAPI?.detachPage
   return (
     <div
@@ -49,7 +50,7 @@ function NavItem({ icon: Icon, label, active, indent = false, notif = 0, notifRe
       onDragStart={detachable ? (e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', route!) }) : undefined}
       onDragEnd={detachable ? (e => detachIfOutside(e, route!)) : undefined}
       onContextMenu={detachable ? (e => { e.preventDefault(); window.electronAPI?.detachPage?.(route!) }) : undefined}
-      title={detachable ? 'Glisser hors de la fenetre ou clic droit : ouvrir dans une fenetre' : undefined}
+      title={detachable ? tr('Glisser hors de la fenetre ou clic droit : ouvrir dans une fenetre', 'Drag outside the window or right-click: open in a window') : undefined}
     >
       <span className="glyph"><Icon size={13} strokeWidth={1.75} /></span>
       <span style={{ flex: 1 }}>{label}</span>
@@ -73,6 +74,7 @@ function NavGroup({ title, children, defaultOpen = true }: {
   title: string; children: React.ReactNode; defaultOpen?: boolean
 }) {
   // Collapsed state is per-group and persisted so it survives navigation/reload.
+  const { tr } = useTr()
   const lsKey = `flux.sidebar.group.${title}`
   const [open, setOpen] = useState<boolean>(() => {
     try {
@@ -96,7 +98,7 @@ function NavGroup({ title, children, defaultOpen = true }: {
       <div
         onClick={toggle}
         style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 3px', cursor: 'pointer', userSelect: 'none' }}
-        title={open ? 'Replier' : 'Déplier'}
+        title={open ? 'Replier' : tr('Déplier', 'Expand')}
       >
         <div className="cap" style={{ flex: 1 }}>{title}</div>
         {open
@@ -112,6 +114,7 @@ function NavGroup({ title, children, defaultOpen = true }: {
 const LS_PRODUCTION_PINNED = 'flux.sidebar.productionPinned'
 
 export function Sidebar({ dccStatus }: Props) {
+  const { tr } = useTr()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [productionExpanded, setProductionExpanded] = useState(false)
@@ -176,9 +179,9 @@ export function Sidebar({ dccStatus }: Props) {
       const r = await api.closeDccInstance(statusKey, port, force)
       if (r.closed) { toast.success(`${label} ferme`); return }
       if (r.needs_force) {
-        toast.warning(`${label} ne s'est pas ferme`, {
-          description: "Une fenetre d'enregistrement est peut-etre ouverte dans le logiciel, ou la session n'a pas de fenetre. "
-            + 'Forcer ferme sans enregistrer.',
+        toast.warning(tr(`${label} ne s'est pas ferme`, `${label} did not close`), {
+          description: tr("Une fenetre d'enregistrement est peut-etre ouverte dans le logiciel, ou la session n'a pas de fenetre. ", 'A save dialog may be open in the software, or the session has no window.')
+            + tr('Forcer ferme sans enregistrer.', 'Force quit without saving.'),
           duration: 12000,
           action: { label: 'Forcer', onClick: () => { void closeInstance(statusKey, name, port, true) } },
         })
@@ -364,15 +367,15 @@ export function Sidebar({ dccStatus }: Props) {
     try {
       if (psReason === 'lib_missing') {
         const r = await api.photoshopInstall()
-        if (r.ok) toast.success('photoshop-python-api installé')
+        if (r.ok) toast.success(tr('photoshop-python-api installé', 'photoshop-python-api installed'))
         else toast.error(r.message)
       }
       const s = await api.photoshopStatus()
       setPsReason(s.reason)
-      if (s.reason === 'ok') toast.success(`Photoshop connecté${s.version ? ` (${s.version})` : ''}`)
-      else if (s.reason === 'not_running') toast('Ouvre Photoshop pour connecter')
+      if (s.reason === 'ok') toast.success(tr(`Photoshop connecté${s.version ? ` (${s.version})` : ''}`, `Photoshop connected ${s.version ? ` (${s.version})` : ''}`))
+      else if (s.reason === 'not_running') toast(tr('Ouvre Photoshop pour connecter', 'Open Photoshop to connect'))
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Vérification Photoshop échouée')
+      toast.error(e instanceof Error ? e.message : tr('Vérification Photoshop échouée', 'Photoshop check failed'))
     } finally {
       setPsBusy(false)
     }
@@ -416,9 +419,9 @@ export function Sidebar({ dccStatus }: Props) {
     prevHoudiniOkToast.current = houdiniServerOk
     if (prev === undefined) return
     if (houdiniServerOk === false && prev !== false)
-      toast.warning('Houdini · serveur non connecté. Rouvrir Houdini pour l\'activer.', { duration: 7000 })
+      toast.warning(tr('Houdini · serveur non connecté. Rouvrir Houdini pour l\'activer.', 'Houdini · server not connected. Reopen Houdini to enable it.'), { duration: 7000 })
     else if (houdiniServerOk === true && prev !== true)
-      toast.success('Houdini · serveur connecté', { duration: 3000 })
+      toast.success(tr('Houdini · serveur connecté', 'Houdini · server connected'), { duration: 3000 })
   }, [houdiniServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -426,9 +429,9 @@ export function Sidebar({ dccStatus }: Props) {
     prevZbrushOkToast.current = zbrushServerOk
     if (prev === undefined) return
     if (zbrushServerOk === false && prev !== false)
-      toast.warning('ZBrush · bridge non connecté. Ouvrir ZBrush pour l\'activer.', { duration: 7000 })
+      toast.warning(tr('ZBrush · bridge non connecté. Ouvrir ZBrush pour l\'activer.', 'ZBrush · bridge not connected. Open ZBrush to enable it.'), { duration: 7000 })
     else if (zbrushServerOk === true && prev !== true)
-      toast.success('ZBrush · bridge actif', { duration: 3000 })
+      toast.success(tr('ZBrush · bridge actif', 'ZBrush · bridge active'), { duration: 3000 })
   }, [zbrushServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -436,9 +439,9 @@ export function Sidebar({ dccStatus }: Props) {
     prevMayaOkToast.current = mayaServerOk
     if (prev === undefined) return
     if (mayaServerOk === false && prev !== false)
-      toast.warning('Maya · commandPort non connecté. Rouvrir Maya pour l\'activer.', { duration: 7000 })
+      toast.warning(tr('Maya · commandPort non connecté. Rouvrir Maya pour l\'activer.', 'Maya · commandPort not connected. Reopen Maya to enable it.'), { duration: 7000 })
     else if (mayaServerOk === true && prev !== true)
-      toast.success('Maya · commandPort connecté', { duration: 3000 })
+      toast.success(tr('Maya · commandPort connecté', 'Maya · commandPort connected'), { duration: 3000 })
   }, [mayaServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // "Installer tous les bridges" (2026-10-09), same endpoint as the Settings button.
@@ -506,8 +509,8 @@ export function Sidebar({ dccStatus }: Props) {
         await api.installDccAutostart(key)
         setAutostartInstalled(prev => ({ ...prev, [key]: true }))
         if (key === 'houdini') {
-          toast.success('Plug Houdini installé', {
-            description: 'Relance Houdini quand tu le souhaites pour charger le plug et les modifications. Ta session reste ouverte.',
+          toast.success(tr('Plug Houdini installé', 'Houdini plug installed'), {
+            description: tr('Relance Houdini quand tu le souhaites pour charger le plug et les modifications. Ta session reste ouverte.', 'Restart Houdini whenever you like to load the plug and the changes. Your session stays open.'),
             duration: 10000,
           })
         }
@@ -516,10 +519,10 @@ export function Sidebar({ dccStatus }: Props) {
         try {
           const pong = await api.pingDcc(key)
           _setServerOk(key, pong.connected)
-          if (key !== 'houdini') toast.success(pong.connected ? `${name} · bridge connecté` : `${name} · bridge installé`, { duration: 3000 })
+          if (key !== 'houdini') toast.success(pong.connected ? tr(`${name} · bridge connecté`, `${name} · bridge connected`) : tr(`${name} · bridge installé`, `${name} · bridge installed`), { duration: 3000 })
         } catch {
           _setServerOk(key, false)
-          if (key !== 'houdini') toast.success(`${name} · bridge installé`, { duration: 3000 })
+          if (key !== 'houdini') toast.success(tr(`${name} · bridge installé`, `${name} · bridge installed`), { duration: 3000 })
         }
       }
     } catch (e) {
@@ -534,9 +537,9 @@ export function Sidebar({ dccStatus }: Props) {
   const handleCopyMarvelousLine = async () => {
     try {
       const { startup_file } = await api.getDccAutostart('marvelous')
-      if (!startup_file) throw new Error('script absent, installe le bridge')
+      if (!startup_file) throw new Error(tr('script absent, installe le bridge', 'script missing, install the bridge'))
       await navigator.clipboard.writeText(`exec(open('${startup_file.replace(/\\/g, '/')}').read())`)
-      toast.success('Ligne copiée', { description: 'Dans Marvelous : Script > Python, colle la ligne puis Run.', duration: 6000 })
+      toast.success(tr('Ligne copiée', 'Line copied'), { description: tr('Dans Marvelous : Script > Python, colle la ligne puis Run.', 'In Marvelous: Script > Python, paste the line then Run.'), duration: 6000 })
     } catch (e) {
       toast.error(`Copie impossible · ${e instanceof Error ? e.message : String(e)}`, { duration: 6000 })
     }
@@ -559,17 +562,17 @@ export function Sidebar({ dccStatus }: Props) {
     let stuck = false
     try { stuck = (await api.getMayaPortStatus()).stuck } catch { stuck = false }
     if (!stuck) { await proceed(); return }
-    toast.warning('Une instance Maya bloquée occupe le port 7001', {
-      description: 'Ferme-la pour pouvoir lancer une nouvelle session Maya connectée à FLUX.',
+    toast.warning(tr('Une instance Maya bloquée occupe le port 7001', 'A stuck Maya instance holds port 7001'), {
+      description: tr('Ferme-la pour pouvoir lancer une nouvelle session Maya connectée à FLUX.', 'Close it to be able to launch a new Maya session connected to FLUX.'),
       duration: 12000,
       action: {
-        label: 'La fermer et lancer',
+        label: tr('La fermer et lancer', 'Close it and launch'),
         onClick: () => { void (async () => {
           try {
             const r = await api.reapMayaPort()
-            if (r.killed) { toast.success('Instance Maya bloquée fermée'); await proceed() }
-            else toast.error('Impossible de fermer l’instance bloquée', { duration: 6000 })
-          } catch { toast.error('Impossible de fermer l’instance bloquée', { duration: 6000 }) }
+            if (r.killed) { toast.success(tr('Instance Maya bloquée fermée', 'Stuck Maya instance closed')); await proceed() }
+            else toast.error(tr('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 })
+          } catch { toast.error(tr('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 }) }
         })() },
       },
     })
@@ -583,10 +586,10 @@ export function Sidebar({ dccStatus }: Props) {
     setReapingMaya(true)
     try {
       const r = await api.reapMayaPort()
-      if (r.killed) toast.success('Instance Maya bloquée fermée')
-      else toast.error('Impossible de fermer l’instance bloquée', { duration: 6000 })
+      if (r.killed) toast.success(tr('Instance Maya bloquée fermée', 'Stuck Maya instance closed'))
+      else toast.error(tr('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 })
     } catch {
-      toast.error('Impossible de fermer l’instance bloquée', { duration: 6000 })
+      toast.error(tr('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 })
     } finally {
       setReapingMaya(false)
     }
@@ -599,13 +602,13 @@ export function Sidebar({ dccStatus }: Props) {
       await guardMayaPort(key, async () => {
         const res = await api.launchDcc(key)
         if (res.launched) {
-          toast.success(`${name} lancé`, { duration: 4000 })
+          toast.success(tr(`${name} lancé`, `${name} launched`), { duration: 4000 })
         } else {
-          toast.error(`${name} · introuvable`, { duration: 6000 })
+          toast.error(tr(`${name} · introuvable`, `${name} · not found`), { duration: 6000 })
         }
       })
     } catch {
-      toast.error(`${name} · erreur de lancement`, { duration: 6000 })
+      toast.error(tr(`${name} · erreur de lancement`, `${name} · launch error`), { duration: 6000 })
     } finally {
       setLaunching(prev => { const next = new Set(prev); next.delete(key); return next })
     }
@@ -616,10 +619,10 @@ export function Sidebar({ dccStatus }: Props) {
     const path = await window.electronAPI?.openFile([{ name: 'USD', extensions: ['usd', 'usda', 'usdc'] }])
     if (!path) return
     setUnrealBusy(true)
-    const pending = toast.loading('Unreal charge le stage…')
+    const pending = toast.loading(tr('Unreal charge le stage…', 'Unreal is loading the stage…'))
     try {
       const r = await api.unrealOpenStage(path)
-      toast.success(`Stage ouvert dans Unreal (${r.seconds} s)`, { duration: 4000 })
+      toast.success(tr(`Stage ouvert dans Unreal (${r.seconds} s)`, `Stage opened in Unreal (${r.seconds} s)`), { duration: 4000 })
     } catch (e) {
       toast.error(`Unreal · ${e instanceof Error ? e.message : String(e)}`, { duration: 8000 })
     } finally {
@@ -633,8 +636,8 @@ export function Sidebar({ dccStatus }: Props) {
     try {
       const r = await api.unrealReload()
       const count = r.changed?.length ?? 0
-      toast.success(r.mode === 'full' ? `Stage rechargé en entier (${r.seconds} s)`
-        : count ? `${count} layer(s) rechargé(s) (${r.seconds} s)` : 'Rien n’a changé sur le disque', { duration: 4000 })
+      toast.success(r.mode === 'full' ? tr(`Stage rechargé en entier (${r.seconds} s)`, `Stage fully reloaded (${r.seconds} s)`)
+        : count ? tr(`${count} layer(s) rechargé(s) (${r.seconds} s)`, `${count} layer(s) reloaded (${r.seconds} s)`) : tr('Rien n’a changé sur le disque', 'Nothing changed on disk'), { duration: 4000 })
     } catch (e) {
       toast.error(`Unreal · ${e instanceof Error ? e.message : String(e)}`, { duration: 8000 })
     } finally {
@@ -647,17 +650,17 @@ export function Sidebar({ dccStatus }: Props) {
     const name = SOFTWARE.find(s => s.key === soft)?.name ?? soft
     // A FLUX render preset whose scene is not on disk yet is built first (about a minute).
     const building = preset?.builtin && !preset.exists
-      ? toast.loading(`Création de la scène ${preset.name}…`) : undefined
+      ? toast.loading(tr(`Création de la scène ${preset.name}…`, `Creating the scene ${preset.name} …`)) : undefined
     try {
       await guardMayaPort(soft, async () => {
         const res = preset
           ? await api.launchPreset(activeProject, preset.id, soft)
           : await api.launchDcc(soft)
-        if (res.launched) toast.success(`${name} lancé${preset ? ` · ${preset.name}` : ''}`, { duration: 4000 })
-        else toast.error(`${name} · introuvable`, { duration: 6000 })
+        if (res.launched) toast.success(tr(`${name} lancé${preset ? ` · ${preset.name}` : ''}`, `${name} launched ${preset ? ` · ${preset.name}` : ''}`), { duration: 4000 })
+        else toast.error(tr(`${name} · introuvable`, `${name} · not found`), { duration: 6000 })
       })
     } catch (e) {
-      toast.error(`${name} · ${e instanceof Error ? e.message : 'erreur de lancement'}`, { duration: 6000 })
+      toast.error(`${name} · ${e instanceof Error ? e.message : tr('erreur de lancement', 'launch error')}`, { duration: 6000 })
     } finally {
       if (building !== undefined) toast.dismiss(building)
       if (preset?.builtin) window.dispatchEvent(new Event('flux:refresh'))
@@ -693,23 +696,23 @@ export function Sidebar({ dccStatus }: Props) {
     return <>
       <Menu.Label className="launcher-menu-label">{name}</Menu.Label>
       <Menu.Item className="launcher-menu-item launcher-menu-primary" disabled={launching.has(soft)} onSelect={() => void handleLaunch(soft)}>
-        <Play size={13} fill="currentColor" />{connected ? 'Nouvelle instance' : 'Lancer'}
+        <Play size={13} fill="currentColor" />{connected ? tr('Nouvelle instance', 'New instance') : tr('Lancer', 'Launch')}
       </Menu.Item>
       {soft === 'unreal' && <>
         <Menu.Item className="launcher-menu-item" disabled={!connected || unrealBusy} onSelect={() => void handleUnrealOpenStage()}>
-          <FolderOpen size={13} />Ouvrir un stage USD…<span className="launcher-menu-hint">{connected ? '' : 'Unreal fermé'}</span>
+          <FolderOpen size={13} />{tr('Ouvrir un stage USD…', 'Open a USD stage…')}<span className="launcher-menu-hint">{connected ? '' : tr('Unreal fermé', 'Unreal closed')}</span>
         </Menu.Item>
         <Menu.Item className="launcher-menu-item" disabled={!connected || unrealBusy} onSelect={() => void handleUnrealReload()}>
-          <RefreshCw size={13} />Recharger le stage
+          <RefreshCw size={13} />{tr('Recharger le stage', 'Reload the stage')}
         </Menu.Item>
       </>}
       {soft !== 'unreal' && <Menu.Sub>
         <Menu.SubTrigger className="launcher-menu-item" disabled={!activeProject}>
-          <FilePlus2 size={13} />Nouvelle scène<span className="launcher-menu-hint">{activeProject ? '' : 'aucun projet'}</span><ChevronRight size={12} />
+          <FilePlus2 size={13} />{tr('Nouvelle scène', 'New scene')}<span className="launcher-menu-hint">{activeProject ? '' : tr('aucun projet', 'no project')}</span><ChevronRight size={12} />
         </Menu.SubTrigger>
         <Menu.Portal>
           <Menu.SubContent className="launcher-menu" sideOffset={4} collisionPadding={10}>
-            <Menu.Item className="launcher-menu-item" onSelect={() => void runNewScene(soft, null)}><Play size={13} />Scène vide</Menu.Item>
+            <Menu.Item className="launcher-menu-item" onSelect={() => void runNewScene(soft, null)}><Play size={13} />{tr('Scène vide', 'Empty scene')}</Menu.Item>
             {(groups.get('default') ?? []).map(presetItem)}
             {tasks.map(task => (
               <Menu.Sub key={task}>
@@ -728,7 +731,7 @@ export function Sidebar({ dccStatus }: Props) {
           be disconnected: their publish then waits for a choice. */}
       {instances.length > 0 && (instances.length > 1 || canDisconnect) && <>
         <Menu.Separator className="launcher-menu-separator" />
-        <Menu.Label className="launcher-menu-label">{instances.length > 1 ? 'Choisir l’instance' : 'Instance'}</Menu.Label>
+        <Menu.Label className="launcher-menu-label">{instances.length > 1 ? tr('Choisir l’instance', 'Choose the instance') : 'Instance'}</Menu.Label>
         {instances.map(inst => {
           const active = inst.port === activePort(statusKey)
           return (
@@ -738,8 +741,8 @@ export function Sidebar({ dccStatus }: Props) {
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {inst.scene != null ? inst.label : inst.pid ? `pid ${inst.pid}` : inst.label}
               </span>
-              <span className="launcher-menu-hint">{inst.state === 'busy' ? 'occupé · ' : ''}:{inst.port}</span>
-              <span role="button" title={`Fermer ${name} :${inst.port}`}
+              <span className="launcher-menu-hint">{inst.state === 'busy' ? tr('occupé · ', 'busy ·') : ''}:{inst.port}</span>
+              <span role="button" title={tr(`Fermer ${name} :${inst.port}`, `Close ${name}: ${inst.port}`)}
                 onClick={e => { e.stopPropagation(); setLauncherMenu(null); void closeInstance(statusKey, name, inst.port) }}
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 16, height: 16, borderRadius: 4, color: 'var(--ink-4)', flexShrink: 0 }}
                 onMouseEnter={e => { e.currentTarget.style.color = 'var(--err)' }}
@@ -750,45 +753,45 @@ export function Sidebar({ dccStatus }: Props) {
           )
         })}
         {canDisconnect && activePort(statusKey) != null && (
-          <Menu.Item className="launcher-menu-item" title={`FLUX n'utilise plus ${name}, qui reste ouvert`} onSelect={() => disconnect(statusKey)}>
-            <Unplug size={13} />Déconnecter
+          <Menu.Item className="launcher-menu-item" title={tr(`FLUX n'utilise plus ${name}, qui reste ouvert`, `FLUX no longer uses ${name}, which stays open`)} onSelect={() => disconnect(statusKey)}>
+            <Unplug size={13} />{tr('Déconnecter', 'Disconnect')}
           </Menu.Item>
         )}
         {canDisconnect && isDisconnected(statusKey) && (
-          <Menu.Label className="launcher-menu-label" style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>Déconnecté : choisis une instance</Menu.Label>
+          <Menu.Label className="launcher-menu-label" style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>{tr('Déconnecté : choisis une instance', 'Disconnected: choose an instance')}</Menu.Label>
         )}
       </>}
       {mayaStuck && (
         <Menu.Item className="launcher-menu-item launcher-menu-danger" disabled={reapingMaya} onSelect={() => void handleReapMaya()}>
-          <AlertTriangle size={13} />Fermer l'instance bloquée (port 7001)
+          <AlertTriangle size={13} />{tr('Fermer l\'instance bloquée (port 7001)', 'Close the stuck instance (port 7001)')}
         </Menu.Item>
       )}
       <Menu.Separator className="launcher-menu-separator" />
       <Menu.Item className="launcher-menu-item" onSelect={() => void handlePickPath(soft)} title={dccPaths[soft] ?? ''}>
-        <FolderOpen size={13} />{dccPaths[soft] ? 'Changer le chemin…' : 'Définir le chemin…'}
-        {!dccPaths[soft] && <span className="launcher-menu-hint warn">manquant</span>}
+        <FolderOpen size={13} />{dccPaths[soft] ? tr('Changer le chemin…', 'Change the path…') : tr('Définir le chemin…', 'Set the path…')}
+        {!dccPaths[soft] && <span className="launcher-menu-hint warn">{tr('manquant', 'missing')}</span>}
       </Menu.Item>
       {soft !== 'photoshop'
         ? <Menu.Item className="launcher-menu-item" disabled={autostartLoading.has(soft)} onSelect={() => void handleToggleAutostart(soft)}>
-            <Plug size={13} />{installed ? 'Désinstaller le bridge' : 'Installer le bridge'}
-            <span className="launcher-menu-hint">{installed ? (plugOk ? 'connecté' : 'en attente') : ''}</span>
+            <Plug size={13} />{installed ? tr('Désinstaller le bridge', 'Uninstall the bridge') : tr('Installer le bridge', 'Install the bridge')}
+            <span className="launcher-menu-hint">{installed ? (plugOk ? tr('connecté', 'connected') : 'en attente') : ''}</span>
           </Menu.Item>
         : <Menu.Item className="launcher-menu-item" disabled={psBusy} onSelect={() => void handlePhotoshop()}>
             {psReason === 'lib_missing' ? <ArrowDownToLine size={13} /> : <Plug size={13} />}
-            {psReason === 'lib_missing' ? 'Installer photoshop-python-api' : 'Vérifier Photoshop'}
-            <span className="launcher-menu-hint">{psReason === 'ok' ? 'connecté' : psReason === 'not_running' ? 'fermé' : ''}</span>
+            {psReason === 'lib_missing' ? 'Installer photoshop-python-api' : tr('Vérifier Photoshop', 'Check Photoshop')}
+            <span className="launcher-menu-hint">{psReason === 'ok' ? tr('connecté', 'connected') : psReason === 'not_running' ? tr('fermé', 'closed') : ''}</span>
           </Menu.Item>}
       {soft === 'marvelous' && installed && (
         <Menu.Item className="launcher-menu-item" onSelect={() => void handleCopyMarvelousLine()}>
-          <ClipboardList size={13} />Copier la ligne Script &gt; Python
-          <span className="launcher-menu-hint">{plugOk ? '' : 'à coller'}</span>
+          <ClipboardList size={13} />{tr('Copier la ligne Script > Python', 'Copy the Script > Python line')}
+          <span className="launcher-menu-hint">{plugOk ? '' : tr('à coller', 'to paste')}</span>
         </Menu.Item>
       )}
       <Menu.Item className="launcher-menu-item" disabled={findingAll} onSelect={() => void handleAutoFindAll()}>
-        <Search size={13} />Auto-détecter les chemins
+        <Search size={13} />{tr('Auto-détecter les chemins', 'Auto-detect the paths')}
       </Menu.Item>
       <Menu.Item className="launcher-menu-item" disabled={installingAll} onSelect={() => void handleInstallAllBridges()}>
-        <Plug size={13} />{installingAll ? 'Installation des bridges…' : 'Installer tous les bridges'}
+        <Plug size={13} />{installingAll ? tr('Installation des bridges…', 'Installing the bridges…') : tr('Installer tous les bridges', 'Install all bridges')}
       </Menu.Item>
       <Menu.Separator className="launcher-menu-separator" />
       <Menu.Item className="launcher-menu-item" onSelect={openWorkProfile}><UserRound size={13} />Profil de travail…</Menu.Item>
@@ -810,11 +813,11 @@ export function Sidebar({ dccStatus }: Props) {
       const statusBusy     = !!dccStatus[statusKey]?.busy
       const statusNoBridge = !!dccStatus[statusKey]?.no_bridge
       const state = mayaStuck ? 'err' : statusBusy || (statusNoBridge && !connected) ? 'warn' : connected ? 'ok' : ''
-      const stateText = mayaStuck ? 'Instance bloquée sur le port 7001'
-        : statusBusy ? 'Occupé (un export tourne)'
-        : statusNoBridge && !connected ? 'Ouvert sans le bridge FLUX'
-        : connected ? `Connecté${instances.length === 1 && instances[0].scene != null ? ` · ${instances[0].label}` : ''}`
-        : 'Fermé'
+      const stateText = mayaStuck ? tr('Instance bloquée sur le port 7001', 'Instance stuck on port 7001')
+        : statusBusy ? tr('Occupé (un export tourne)', 'Busy (an export is running)')
+        : statusNoBridge && !connected ? tr('Ouvert sans le bridge FLUX', 'Open without the FLUX bridge')
+        : connected ? tr(`Connecté${instances.length === 1 && instances[0].scene != null ? ` · ${instances[0].label}` : ''}`, `Connected ${instances.length === 1 && instances[0].scene != null ? ` · ${instances[0].label}` : ''}`)
+        : tr('Fermé', 'Closed')
       const flag = mayaStuck ? 'err' : (!hasPath || findOk === false) ? 'warn' : ''
       const open = launcherMenu?.soft === s.key
       return (
@@ -826,7 +829,7 @@ export function Sidebar({ dccStatus }: Props) {
           </span>
           {/* Launch = starts the software at once; the gear opens every other action. */}
           <button type="button" className={`dcc-play${connected ? ' live' : ''}`} disabled={isLoading}
-            aria-label={`Lancer ${s.name}`} title={`${connected ? 'Nouvelle instance' : 'Lancer'} · ${stateText}`}
+            aria-label={tr(`Lancer ${s.name}`, `Launch ${s.name}`)} title={`${connected ? tr('Nouvelle instance', 'New instance') : tr('Lancer', 'Launch')} · ${stateText}`}
             onClick={() => void handleLaunch(s.key)}>
             {isLoading
               ? <Loader size={11} strokeWidth={2} style={{ animation: 'spin 1s linear infinite' }} />
@@ -855,7 +858,7 @@ export function Sidebar({ dccStatus }: Props) {
       <span className="dcc-logo-slot" title="Tractor" style={{ opacity: pathname === '/render' ? 1 : 0.62 }}>
         <DccLogo dcc="tractor" size={18} title="Tractor" />
       </span>
-      <button type="button" className="dcc-play" aria-label="Lancer Tractor" title="Ouvrir Tractor dans sa fenêtre"
+      <button type="button" className="dcc-play" aria-label={tr('Lancer Tractor', 'Launch Tractor')} title={tr('Ouvrir Tractor dans sa fenêtre', 'Open Tractor in its window')}
         onClick={() => { if (window.electronAPI?.detachPage) window.electronAPI.detachPage('/render'); else navigate('/render') }}>
         <Play size={11} strokeWidth={2} fill="currentColor" />
       </button>
@@ -867,7 +870,7 @@ export function Sidebar({ dccStatus }: Props) {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content className="launcher-menu" side="right" align="start" sideOffset={6} collisionPadding={10}>
-            <Menu.Item className="launcher-menu-item" onSelect={() => navigate('/render')}><ServerCog size={13} />Ouvrir dans FLUX</Menu.Item>
+            <Menu.Item className="launcher-menu-item" onSelect={() => navigate('/render')}><ServerCog size={13} />{tr('Ouvrir dans FLUX', 'Open in FLUX')}</Menu.Item>
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
@@ -894,10 +897,10 @@ export function Sidebar({ dccStatus }: Props) {
         ...(toolVisible ? [item('tool', Wrench, t('nav.tool'), 'Team', '/tool', { active: pathname === '/tool' || pathname.startsWith('/tool/') })] : []),
       ],
       [
-        item('folders', FolderOpen, t('nav.folderManager'), 'Fichiers', '/projects'),
-        item('publisher', Upload, t('nav.publisher'), 'Fichiers', '/publisher'),
-        item('usd', Layers, t('nav.usd'), 'Fichiers', '/usd'),
-        item('shelf', BookOpen, t('nav.shelfManager'), 'Fichiers', '/shelf'),
+        item('folders', FolderOpen, t('nav.folderManager'), tr('Fichiers', 'Files'), '/projects'),
+        item('publisher', Upload, t('nav.publisher'), tr('Fichiers', 'Files'), '/publisher'),
+        item('usd', Layers, t('nav.usd'), tr('Fichiers', 'Files'), '/usd'),
+        item('shelf', BookOpen, t('nav.shelfManager'), tr('Fichiers', 'Files'), '/shelf'),
       ],
     ]
     const entries = SOFTWARE.filter(s => isDccEnabled(s.key)).map(s => dccStatus[DCC_STATUS_KEYS[s.key] ?? s.key])
@@ -934,7 +937,7 @@ export function Sidebar({ dccStatus }: Props) {
         {toolVisible && <NavItem icon={Wrench} label={t('nav.tool')} active={pathname === '/tool' || pathname.startsWith('/tool/')} indent route="/tool" onClick={() => navigate('/tool')} />}
       </NavGroup>
 
-      <NavGroup title="FICHIERS">
+      <NavGroup title={tr('FICHIERS', 'FILES')}>
         <NavItem icon={FolderOpen} label={t('nav.folderManager')} active={pathname === '/projects'}  indent route="/projects" onClick={() => navigate('/projects')} />
         <NavItem icon={Upload}    label={t('nav.publisher')}     active={pathname === '/publisher'} indent route="/publisher" onClick={() => navigate('/publisher')} />
         {/* Action engine test bench (Phase 2): route kept at /action-publish, hidden
