@@ -123,7 +123,7 @@ def on_production(project: str, previous: JsonEntry, new: JsonEntry, author: str
 
 
 def on_publish(user: str, filename: str, project: str) -> None:
-    """PUBLISH_DONE event of features.activity: everyone whose personal feed shows it (ADR 0045)."""
+    """PUBLISH_DONE event of features.activity: everyone whose personal feed shows it."""
     current = kit()
     in_background(
         lambda: dispatch_publish(current.dispatcher, current.publish_feed, current.people, user, filename, project),
@@ -157,8 +157,9 @@ def stop_discord_bots() -> None:
 def bot_status(project: str, settings: JsonEntry, now: float) -> JsonEntry:
     """What the settings page shows of the project's bot.
 
-    hosted_here = the token is on this PC (the bot may run in this FLUX or headless, ADR 0076). Several PCs may hold
-    it (ADR 0082): host = the one answering now (else the first that registered the bot), candidates = the others.
+    hosted_here = the token is on this PC (the bot may run in this FLUX or headless). Several PCs may hold it, so one
+    can take over from another: host = the one answering now (else the first that registered the bot), candidates =
+    the others.
     """
     info = settings.get("discord_bot")
     if not isinstance(info, dict) or not info:
@@ -183,7 +184,7 @@ def bot_status(project: str, settings: JsonEntry, now: float) -> JsonEntry:
 
 
 def run_discord_bot_cli() -> int:
-    """Entry of `main.py --discord-bot`: host this PC's bots without HTTP or window (ADR 0076)."""
+    """Entry of `main.py --discord-bot`: host this PC's bots without HTTP or window."""
     try:
         from core import config  # noqa: PLC0415 - read at call time, the headless process has its own config
 
@@ -339,7 +340,7 @@ class _FluxPorts:
         return self.load(project)
 
     def shows(self, activity: JsonEntry, project: str, favorites: list[str], production: JsonEntry, name: str) -> bool:
-        """True when the personal feed of *name* shows *activity* (ADR 0045)."""
+        """True when the personal feed of *name* shows *activity*."""
         from features.activity.api import assignments, reason_for  # noqa: PLC0415
 
         return bool(reason_for(activity, project=project, favorites=favorites, assigned=assignments(production, name)))

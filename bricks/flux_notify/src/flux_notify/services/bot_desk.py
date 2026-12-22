@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import copy
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from flux_runtime.json_files import JsonEntry
 from flux_runtime.logs import get_logger
@@ -62,9 +62,12 @@ class BotDesk:
             return bot_texts.NOT_LINKED
         if command == "mentions":
             return bot_texts.mentions_reply(project, self.mentions.unread(user))
-        mine = [
-            item for item in self.calendar.resolved(project) if self.accounts.same(str(item.get("owner") or ""), user)
-        ]
+
+        mine: list[JsonEntry] = []
+        for item in self.calendar.resolved(project):
+            owner = str(item.get("owner") or "")
+            if self.accounts.same(owner, user):
+                mine.append(item)
         return bot_texts.calendar_reply(project, mine, time.strftime("%Y-%m-%d", time.localtime(now)))
 
     # ── buttons (sending side, any PC) ────────────────────────────────────────
@@ -140,12 +143,12 @@ class BotDesk:
         entity, label = dm_buttons.find_entity(production, button.a)
         details = entry(entity.get("step_details"))
         key = button.b
-        stored = next((name for name in details if name.lower() == key.lower()), None)
+        stored = _same_text(details, key)
         if stored is None:
             raise ValueError(f"step {key} introuvable sur {label}")
 
         if button.op == "give":
-            artist = next((name for name in self.people.names() if name.upper() == value.upper()), None)
+            artist = _same_text(self.people.names(), value)
             if not artist:
                 raise ValueError(f"artiste inconnu : {value}")
             self.board.update(entity, stored, {"assignee": artist})
@@ -190,3 +193,11 @@ class BotDesk:
                 log.warning("calendar ping after a Discord button skipped: %s", exc)
         log.info("discord button %s on %s by %s", op, project, user)
         return f"{user} {words} : {item['title']} ({span})"
+
+
+def _same_text(names: Iterable[str], wanted: str) -> str | None:
+    """The first of *names* equal to *wanted* whatever the case, None when there is none."""
+    for name in names:
+        if name.lower() == wanted.lower():
+            return name
+    return None

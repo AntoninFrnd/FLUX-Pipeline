@@ -27,7 +27,7 @@ from flux_notify.core.json_shapes import entry
 from flux_notify.core.ports import People, SetupFiles
 
 BOT_ALIVE_S = 120.0  # the host rewrites its heartbeat every 30 s
-CANDIDATE_S = 600.0  # a waiting PC rewrites its line every 5 min (ADR 0082)
+CANDIDATE_S = 600.0  # a waiting PC rewrites its line every 5 min
 LINK_TTL_S = 600.0
 BOT_QUEUE_TTL_S = 86400.0
 
@@ -59,7 +59,7 @@ class NotifyStore:
     def set_bot(self, project: str, info: Mapping[str, Any] | None, by: str) -> JsonEntry:
         """Record (or clear with None) the public bot info of *project*: app id, name, host PC."""
         current = self.read_project(project)
-        current["discord_bot"] = {key: str(info.get(key) or "") for key in settings.BOT_FIELDS} if info else {}
+        current["discord_bot"] = settings.text_fields(info, settings.BOT_FIELDS) if info else {}
         return self._write_settings(project, current, by)
 
     def _write_settings(self, project: str, values: JsonEntry, by: str) -> JsonEntry:
@@ -141,7 +141,7 @@ class NotifyStore:
         return bool(self.bot_host_now(project, now))
 
     def bot_host_lock_path(self, project: str) -> Path:
-        """The election lock of the bot host (ADR 0082)."""
+        """The election lock of the bot host."""
         return self._file(project, HOST_LOCK_FILE)
 
     def write_candidate(self, project: str, host: str, now: float) -> bool:
@@ -165,13 +165,17 @@ class NotifyStore:
 
     def _candidates(self, project: str, now: float) -> dict[str, Any]:
         data = entry(read_json(self._file(project, CANDIDATES_FILE)))
-        return {host: at for host, at in data.items() if isinstance(at, (int, float)) and now - at < CANDIDATE_S}
+        ready: dict[str, Any] = {}
+        for host, seen_at in data.items():
+            if isinstance(seen_at, (int, float)) and now - seen_at < CANDIDATE_S:
+                ready[host] = seen_at
+        return ready
 
     # ── /link codes ───────────────────────────────────────────────────────────
 
     def add_link_code(self, project: str, code: str, discord_id: str, now: float, discord_name: str = "") -> bool:
         """Store a fresh /link code (hashed), dropping the expired ones."""
-        codes = {key: entry for key, entry in self._codes(project).items() if float(entry.get("expires", 0)) > now}
+        codes = _unexpired(self._codes(project), now)
         codes[settings.code_hash(code)] = {
             "discord_id": str(discord_id),
             "discord_name": str(discord_name)[:64],
@@ -182,11 +186,11 @@ class NotifyStore:
     def drop_link_codes(self, project: str, discord_ids: set[str], now: float) -> None:
         """Host side: remove used (linked) and expired codes, so a code works once."""
         codes = self._codes(project)
-        kept = {
-            key: entry
-            for key, entry in codes.items()
-            if float(entry.get("expires", 0)) > now and entry.get("discord_id") not in discord_ids
-        }
+        kept: dict[str, JsonEntry] = {}
+        for key, code in _unexpired(codes, now).items():
+            if code.get("discord_id") not in discord_ids:
+                kept[key] = code
+
         if kept != codes:
             write_json(self._file(project, LINKS_FILE), {"codes": kept})
 
@@ -220,6 +224,15 @@ class NotifyStore:
 
     def _file(self, project: str, name: str) -> Path:
         return self.setup.path(project, name)
+
+
+def _unexpired(codes: dict[str, JsonEntry], now: float) -> dict[str, JsonEntry]:
+    """The /link codes still valid at *now*."""
+    valid: dict[str, JsonEntry] = {}
+    for key, code in codes.items():
+        if float(code.get("expires", 0)) > now:
+            valid[key] = code
+    return valid
 
 
 def _utc_now() -> str:

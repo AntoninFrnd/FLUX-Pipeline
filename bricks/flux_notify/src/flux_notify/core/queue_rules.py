@@ -38,7 +38,11 @@ def new_id() -> str:
 
 def expire(items: Sequence[JsonEntry], now: float) -> tuple[list[JsonEntry], int]:
     """(kept, dropped count): items older than MAX_AGE_S are dropped."""
-    kept = [item for item in items if now - float(item.get("created", 0)) < MAX_AGE_S]
+    kept: list[JsonEntry] = []
+    for item in items:
+        age = now - float(item.get("created", 0))
+        if age < MAX_AGE_S:
+            kept.append(item)
     return kept, len(items) - len(kept)
 
 
@@ -58,5 +62,10 @@ def next_wake(items: Sequence[JsonEntry], now: float) -> float | None:
     """Seconds until the earliest item may be sent, None when the queue is empty."""
     if not items:
         return None
-    earliest = min(max(float(item.get("due", 0)), float(item.get("next_try", 0))) for item in items)
-    return max(0.0, earliest - now)
+
+    send_times: list[float] = []
+    for item in items:
+        due = float(item.get("due", 0))
+        next_try = float(item.get("next_try", 0))
+        send_times.append(max(due, next_try))
+    return max(0.0, min(send_times) - now)

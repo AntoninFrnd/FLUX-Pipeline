@@ -155,7 +155,10 @@ def entity_labels(production: JsonEntry) -> dict[str, tuple[str, JsonEntry]]:
 
 
 def _entities(production: JsonEntry) -> dict[str, tuple[str, JsonEntry]]:
-    sequences = {seq.get("id"): str(seq.get("name", "")) for seq in entries(production.get("sequences"))}
+    sequences: dict[object, str] = {}
+    for sequence in entries(production.get("sequences")):
+        sequences[sequence.get("id")] = str(sequence.get("name", ""))
+
     found: dict[str, tuple[str, JsonEntry]] = {}
     for shot in entries(production.get("shots")):
         if shot.get("id"):
@@ -167,8 +170,12 @@ def _entities(production: JsonEntry) -> dict[str, tuple[str, JsonEntry]]:
 
 
 def _assignees(detail: JsonEntry) -> list[str]:
-    names = str(detail.get("assignee") or "").split(",")
-    return [name.strip().upper() for name in names if name.strip()]
+    names: list[str] = []
+    for part in str(detail.get("assignee") or "").split(","):
+        name = part.strip()
+        if name:
+            names.append(name.upper())
+    return names
 
 
 def _subtask_assignees(details: JsonEntry, task: str) -> list[str]:
@@ -184,7 +191,7 @@ def _subtask_assignees(details: JsonEntry, task: str) -> list[str]:
 
 
 def _has_new_retake(old: JsonEntry, detail: JsonEntry) -> bool:
-    """A new retake: a "retakes" record (old store) or a comment marked retake (task panel, ADR 0083), by id."""
+    """A new retake: a "retakes" record (old store) or a comment marked retake (task panel), by id."""
     for field in ("retakes", "comments"):
         old_ids = {row.get("id") for row in entries(old.get(field))}
         for row in entries(detail.get(field)):

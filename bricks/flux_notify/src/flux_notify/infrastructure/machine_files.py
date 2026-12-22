@@ -46,13 +46,16 @@ class MachineFiles:
 
     @property
     def bot_lock(self) -> Path:
-        """The lock of the process that runs this PC's bots (ADR 0076)."""
+        """The lock of the process that runs this PC's bots."""
         return self.folder / LOCK_FILE
 
     def sent_ids(self, project: str) -> Path:
         """The ids of the shared DMs this host already sent for *project*."""
-        safe = "".join(char for char in project if char.isalnum() or char in "_-")
-        return self.folder / f"discord_bot_sent_{safe}.json"
+        safe_name = ""
+        for char in project:
+            if char.isalnum() or char in "_-":
+                safe_name += char
+        return self.folder / f"discord_bot_sent_{safe_name}.json"
 
 
 def machine_folder(environment: Mapping[str, str]) -> Path:

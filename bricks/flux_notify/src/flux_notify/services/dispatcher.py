@@ -75,10 +75,11 @@ class Dispatcher:
             delay = 0.0
             if event.get("type") not in IMMEDIATE:
                 delay = self.store.read_project(event.get("project", "")).get("digest_minutes", 5) * 60.0
-            # Per type opt-out (ADR 0091): a muted type is never queued for that person.
-            kind = event.get("type", "")
-            wanted = [who for who in self.recipients_of(event) if settings.wants(self.store.read_user(who), kind)]
-            items = [queue_rules.new_item(event, who, now=at, delay_s=delay) for who in wanted]
+            items: list[JsonEntry] = []
+            for who in self.recipients_of(event):
+                # A type this person muted is never queued for them.
+                if settings.wants(self.store.read_user(who), event.get("type", "")):
+                    items.append(queue_rules.new_item(event, who, now=at, delay_s=delay))
             if items and self.outbox.add(items):
                 if start_worker:
                     self.kick()
@@ -178,7 +179,7 @@ class Dispatcher:
         now: float,
         components: list[JsonEntry] | None = None,
     ) -> SendResult | None:
-        """Private message through the project's bot (ADR 0073) for a linked account, with its buttons.
+        """Private message through the project's bot for a linked account, with its buttons.
 
         This PC hosts the bot: send now. Another PC hosts it and is online: leave the DM in the shared queue (the
         host sends it). Bot offline: None = use the webhook if there is one (no buttons there), else retry later.

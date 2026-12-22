@@ -46,7 +46,7 @@ def request_json(
     headers: Mapping[str, str] | None = None,
     timeout: float = TIMEOUT_S,
 ) -> Reply:
-    """Any method, optional JSON body and extra headers (Discord bot REST, ADR 0073)."""
+    """Any method, optional JSON body and extra headers (Discord bot REST)."""
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     all_headers = {"User-Agent": "DiscordBot (https://flux.local, 1)", **(headers or {})}
     if data is not None:
@@ -81,7 +81,12 @@ def retry_after_s(headers: Mapping[str, str], body: bytes) -> float:
 
 def webhook_payload(text: str, user_ids: Sequence[str]) -> dict[str, object]:
     """The webhook message: the recipients pinged first, the ping limited to them."""
-    ids = [str(user_id).strip() for user_id in user_ids if str(user_id).strip().isdigit()]
+    ids: list[str] = []
+    for user_id in user_ids:
+        cleaned = str(user_id).strip()
+        if cleaned.isdigit():
+            ids.append(cleaned)
+
     prefix = " ".join(f"<@{user_id}>" for user_id in ids)
     content = f"{prefix} {text}".strip() if prefix else text
     if len(content) > WEBHOOK_MAX_CHARS:
@@ -115,4 +120,7 @@ def _send(request: urllib.request.Request, timeout: float) -> Reply:
 
 def _lower(items: object) -> dict[str, str]:
     pairs: Any = items
-    return {str(key).lower(): str(value) for key, value in pairs}
+    lowered: dict[str, str] = {}
+    for key, value in pairs:
+        lowered[str(key).lower()] = str(value)
+    return lowered

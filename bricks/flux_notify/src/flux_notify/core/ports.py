@@ -108,7 +108,7 @@ class TaskBoard(Protocol):
 
 
 class PublishFeed(Protocol):
-    """Who sees a publish in their personal feed (ADR 0045, features.activity and features.production)."""
+    """Who sees a publish in their personal feed (features.activity and features.production)."""
 
     def describe(self, project: str, filename: str, user: str) -> tuple[str, str]:
         """(entity, step) of the published file, ("", "") when its name is not a FLUX publish."""
@@ -125,7 +125,7 @@ class PublishFeed(Protocol):
 
 # The account logged in on this PC ("" when none): the author of a DM left for another PC's bot.
 CurrentUser = Callable[[], str]
-# (exe, args, working dir) of the headless bot process of this install (ADR 0076).
+# (exe, args, working dir) of the headless bot process of this install.
 HeadlessCommand = Callable[[], tuple[str, list[str], str]]
 # The production hook called after a DM button changed a task (the new assignee is notified, as in the app).
 ProductionChanged = Callable[[str, JsonEntry, JsonEntry, str], None]

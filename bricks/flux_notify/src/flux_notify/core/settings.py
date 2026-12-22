@@ -10,7 +10,7 @@ it leaves the backend masked only.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast
 
 from flux_runtime.json_files import JsonEntry
@@ -26,8 +26,8 @@ DEFAULT_DIGEST_MINUTES = 5
 MASK = "****"
 BOT_FIELDS = ("app_id", "name", "host")
 
-# discord_webhook: fallback while the bot is offline (ADR 0073, kept by ADR 0091); include_text: ADR 0072;
-# discord_bot: {"app_id", "name", "host"}, public, no token (ADR 0073).
+# discord_webhook: fallback while the bot is offline; include_text: False keeps the message text out of Discord;
+# discord_bot: {"app_id", "name", "host"}, public: the token never leaves the PC that hosts the bot.
 PROJECT_DEFAULTS: JsonEntry = {
     "discord_webhook": "",
     "digest_minutes": DEFAULT_DIGEST_MINUTES,
@@ -79,7 +79,15 @@ def bot_info(info: object) -> dict[str, str]:
     values = entry(info)
     if not values.get("app_id"):
         return {}
-    return {key: str(values.get(key) or "") for key in BOT_FIELDS}
+    return text_fields(values, BOT_FIELDS)
+
+
+def text_fields(values: Mapping[str, Any], keys: Iterable[str]) -> dict[str, str]:
+    """The *keys* of *values* as text, "" for a missing or empty one."""
+    fields: dict[str, str] = {}
+    for key in keys:
+        fields[key] = str(values.get(key) or "")
+    return fields
 
 
 def collab_document(settings: JsonEntry, by: str, at: str) -> JsonEntry:
@@ -114,7 +122,8 @@ def user_prefs(stored: object) -> JsonEntry:
     """A person's prefs from their User.json "notify" value, defaults filled."""
     values = entry(stored)
     prefs = dict(USER_DEFAULTS)
-    prefs.update({key: str(values.get(key) or "") for key in USER_DEFAULTS if key in values})
+    stored_keys = [key for key in USER_DEFAULTS if key in values]
+    prefs.update(text_fields(values, stored_keys))
     if prefs["channel"] not in CHANNELS:
         prefs["channel"] = "none"
     prefs["muted"] = clean_muted(values.get("muted"))
@@ -153,12 +162,12 @@ def clean_muted(value: object) -> list[str]:
 
 
 def wants(prefs: JsonEntry, event_type: str) -> bool:
-    """False when the person turned this event type off (Parametres > User, ADR 0091)."""
+    """False when the person turned this event type off (Parametres > User)."""
     return event_type not in (prefs.get("muted") or [])
 
 
 def is_linked(prefs: JsonEntry) -> bool:
-    """Discord id proven by /link (ADR 0073), not typed by hand."""
+    """Discord id proven by /link, not typed by hand (anyone could type someone else's)."""
     return bool(prefs.get("discord_id")) and bool(prefs.get("discord_linked_at"))
 
 
@@ -201,4 +210,9 @@ def code_hash(code: str) -> str:
 
 def fresh_entries(stored: object, now: float, max_age: float) -> list[JsonEntry]:
     """The rows of the JSON array *stored* created less than *max_age* seconds ago."""
-    return [row for row in entries(stored) if now - float(row.get("created", 0)) < max_age]
+    fresh: list[JsonEntry] = []
+    for row in entries(stored):
+        age = now - float(row.get("created", 0))
+        if age < max_age:
+            fresh.append(row)
+    return fresh

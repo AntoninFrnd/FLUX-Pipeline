@@ -92,7 +92,10 @@ def calendar_components(project: str, item: JsonEntry) -> list[JsonEntry]:
     accept, decline, postpone = (make_id(op, project, item_id) for op in ("acc", "dec", "post"))
     if not _fits(accept, decline, postpone):
         return []
-    days = [(_days_label(count), str(count)) for count in POSTPONE_DAYS]
+    days: list[tuple[str, str]] = []
+    for count in POSTPONE_DAYS:
+        days.append((_days_label(count), str(count)))
+
     return [
         {"type": _ROW, "components": [_button("Valider", _GREEN, accept), _button("Refuser", _RED, decline)]},
         {"type": _ROW, "components": [_select(postpone, "Decaler...", days)]},

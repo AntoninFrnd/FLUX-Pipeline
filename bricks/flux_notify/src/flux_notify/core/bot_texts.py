@@ -38,7 +38,7 @@ COMMANDS: list[JsonEntry] = [
 def invite_url(app_id: str) -> str:
     """The invite link of the bot.
 
-    DMs, slash commands and buttons need no channel permission (ADR 0091): the bot only has to share a server with
+    DMs, slash commands and buttons need no channel permission: the bot only has to share a server with
     the artists it writes to.
     """
     return f"https://discord.com/oauth2/authorize?client_id={app_id}&scope=bot%20applications.commands&permissions=0"
@@ -59,7 +59,12 @@ def link_reply(code: str) -> str:
 
 def mentions_reply(project: str, mentions: Sequence[JsonEntry], limit: int = LIST_MAX) -> str:
     """The /mentions answer: the unread mentions of *project* (or without a project)."""
-    mine = [mention for mention in mentions if (mention.get("project") or "") in ("", project)]
+    mine: list[JsonEntry] = []
+    for mention in mentions:
+        mention_project = mention.get("project") or ""
+        if mention_project in ("", project):
+            mine.append(mention)
+
     if not mine:
         return f"Aucune mention non lue dans {project}."
     lines = [f"{len(mine)} mention(s) non lue(s) dans {project} :"]

@@ -40,7 +40,7 @@ BOT_ENV = "FLUX_DISCORD_BOT"
 EPHEMERAL = 64
 PUMP_S = 5.0
 ALIVE_S = 30.0
-BEAT_S = 20.0  # flux_runtime.host_lock beat of the project lock (ADR 0082)
+BEAT_S = 20.0  # flux_runtime.host_lock beat of the project lock
 CANDIDATE_EVERY_S = 300.0  # a waiting PC says it is ready (the store keeps it 10 min)
 _FALSE = {"0", "false", "no", "off"}
 
@@ -88,7 +88,7 @@ _dm_channels: dict[str, str] = {}
 
 
 def send_dm(token: str, discord_id: str, text: str, components: Sequence[JsonEntry] | None = None) -> SendResult:
-    """One private message, with the action rows of *components* (ADR 0091). Never raises."""
+    """One private message, with the action rows of *components*. Never raises."""
     if not token or not str(discord_id).isdigit():
         return SendResult(False, 0, 0.0, permanent=True)
     channel = _dm_channels.get(discord_id)
@@ -184,7 +184,7 @@ class BotRunner:
         """Ask the bot to stop and close the Gateway now.
 
         The loop would only see the flag at the next message (up to a heartbeat, ~40 s), and a handover to another
-        process (ADR 0076) must not leave two connections on one token.
+        process must not leave two connections on one token.
         """
         self._stop.set()
         loop, ws = self._loop, self._ws
@@ -202,7 +202,7 @@ class BotRunner:
         finally:
             self.online = False
 
-    # ADR 0082: every PC with the token runs this loop; only the holder of the project lock opens the Gateway. The
+    # Every PC with the token runs this loop; only the holder of the project lock opens the Gateway. The
     # others wait, ready to take over; the one that took it keeps it (no way back to a preferred PC).
     async def _life(self) -> None:
         store = self.context.store
@@ -349,7 +349,7 @@ class BotRunner:
             log.info("discord bot %s online (commands %s)", self.project, "ok" if ok else "not registered")
         elif kind == "INTERACTION_CREATE" and data.get("type") == 2:
             _keep(asyncio.create_task(self._interaction(data)))
-        elif kind == "INTERACTION_CREATE" and data.get("type") == 3:  # a DM button / menu (ADR 0091)
+        elif kind == "INTERACTION_CREATE" and data.get("type") == 3:  # a DM button / menu
             _keep(asyncio.create_task(self._component(data)))
 
     async def _interaction(self, data: JsonEntry) -> None:
@@ -381,7 +381,7 @@ class BotRunner:
         log.info("discord bot /%s answered", command)
 
     async def _component(self, data: JsonEntry) -> None:
-        """A click under a DM (ADR 0091).
+        """A click under a DM.
 
         Acknowledge at once (3 s limit), write the change as the linked FLUX account, then show the result in the DM
         (buttons gone) or, when refused, answer in a message only the clicker sees (buttons kept).
@@ -443,7 +443,7 @@ class BotRegistry:
     def hosted_token(self, project: str) -> str:
         """The token when THIS PC hosts the bot of *project* right now (to send DMs directly).
 
-        A PC that only waits to take over (ADR 0082) leaves the DM in the shared queue.
+        A PC that only waits to take over leaves the DM in the shared queue.
         """
         runner = self.runners.get(project)
         return runner.token if runner and runner.online else ""
