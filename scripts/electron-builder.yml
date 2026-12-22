@@ -4,7 +4,7 @@ copyright: "© 2025 FLUX Pipeline"
 
 # Inclure le backend Python buildé par PyInstaller
 extraResources:
-  - from: backend/dist/flux_backend
+  - from: out/backend/flux_backend
     to: backend
     filter:
       - "**/*"
@@ -43,13 +43,13 @@ nsis:
   uninstallerIcon: scripts/icon.ico
 
 directories:
-  output: INSTALLEURS
+  output: out/installers
   buildResources: scripts/
 
 
 files:
-  - dist/**
-  - dist-electron/**
+  - out/web/**
+  - out/electron/**
   # Runtime app icon (window, taskbar while running, splash, notifications) is read
   # at run time from scripts/icon.* by the main process. The whitelist above would
   # otherwise exclude scripts/, so the packaged build showed the default Electron

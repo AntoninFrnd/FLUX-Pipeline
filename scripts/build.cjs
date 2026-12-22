@@ -120,7 +120,7 @@ async function main() {
     console.error(`\n[version] build echoue, version remise a ${display(cur)}`)
     process.exit(typeof err.status === 'number' && err.status !== 0 ? err.status : 1)
   }
-  console.log(`\n[version] FLUX ${display(v)} -> INSTALLEURS\\FLUX-Setup-${display(v)}.exe`)
+  console.log(`\n[version] FLUX ${display(v)} -> out\\installers\\FLUX-Setup-${display(v)}.exe`)
 }
 
 if (require.main === module) {

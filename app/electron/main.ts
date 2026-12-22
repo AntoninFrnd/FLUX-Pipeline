@@ -31,8 +31,8 @@ let splash: BrowserWindow | null = null
 // also get the exe icon from electron-builder, but setting the window icon makes
 // the taskbar reliably show ours. Loaded as a nativeImage (more robust than a
 // raw path for the taskbar) — falls back to the .png if the .ico is unreadable.
-const _ICON_ICO = path.join(__dirname, '..', 'scripts', 'icon.ico')
-const _ICON_PNG = path.join(__dirname, '..', 'scripts', 'icon.png')
+const _ICON_ICO = path.join(__dirname, '..', '..', 'scripts', 'icon.ico')
+const _ICON_PNG = path.join(__dirname, '..', '..', 'scripts', 'icon.png')
 let ICON = nativeImage.createFromPath(_ICON_ICO)
 if (ICON.isEmpty()) ICON = nativeImage.createFromPath(_ICON_PNG)
 
@@ -143,7 +143,7 @@ async function createWindow(): Promise<void> {
     // Detached: docked DevTools break -webkit-app-region drag on a frameless window (Windows).
     win.webContents.openDevTools({ mode: 'detach' })
   } else {
-    win.loadFile(path.join(__dirname, '../dist/index.html')).catch((err) =>
+    win.loadFile(path.join(__dirname, '../web/index.html')).catch((err) =>
       console.error('[Electron] loadFile failed:', err))
   }
 
@@ -236,7 +236,7 @@ function createDetachedWindow(route: string): void {
     child.loadURL(`${DEV_ORIGIN}/?detached=1#${route}`).catch((err) =>
       console.error('[Electron] detached loadURL failed:', err))
   } else {
-    child.loadFile(path.join(__dirname, '../dist/index.html'), { query: { detached: '1' }, hash: route })
+    child.loadFile(path.join(__dirname, '../web/index.html'), { query: { detached: '1' }, hash: route })
       .catch((err) => console.error('[Electron] detached loadFile failed:', err))
   }
   child.webContents.on('before-input-event', (_event, input) => {
