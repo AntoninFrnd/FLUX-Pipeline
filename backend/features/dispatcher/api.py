@@ -25,8 +25,8 @@ from flux_dispatcher import (
     LocalBackend,
     Settings,
     SettingsFiles,
-    make_task,
 )
+from flux_dispatcher import make_task as task
 
 from features.dispatcher.render_shot import plan as plan_render_shot
 from features.dispatcher.tractor_backend import TractorBackend
@@ -103,8 +103,3 @@ def status(job_id: str, project: str = "", user: str = "") -> JobReport:
 def cancel(job_id: str, project: str = "", user: str = "") -> JobReport:
     """Cancel a job on the backend named in its id."""
     return dispatcher().cancel(job_id, project, user)
-
-
-def task(title: str, program: str, args: list[object], cwd: str = "") -> DispatchTask:
-    """One task of a job: a declared program and its arguments, all as text."""
-    return make_task(title, program, args, cwd)

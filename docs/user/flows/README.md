@@ -17,10 +17,10 @@ Elle decrit ce qui existe, pour celui qui s'en sert.
 
 `backend/resources/manual/FLUX_Flows.html` est **genere** depuis 01, 02 et 03 (meme style que le manuel FLUX, recherche
 de nodes, une carte par node). Il est servi par `GET /system/manual?doc=flows` et copie dans `FLUX_DOC/` comme le manuel.
-Apres toute modification d'un fichier de ce dossier, depuis `backend/` :
+Apres toute modification d'un fichier de ce dossier, depuis la racine du repo :
 
 ```
-python -m features.system.flows_doc
+python backend/flux_cli.py system flows-manual
 ```
 
 puis commiter le HTML avec les `.md` (`tests/system/test_flows_doc.py` echoue sinon). Ne jamais editer le HTML a la main.

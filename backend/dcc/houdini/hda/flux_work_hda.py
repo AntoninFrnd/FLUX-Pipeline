@@ -298,12 +298,12 @@ def _version_tuple(text):
             break
     return tuple(out)
 
-# ── render template setup and <-> Production Timeline (features/houdini_work/render_sync.py) ──
+# ── render template setup and <-> Production Timeline (flux_houdini_work core/render_sync.py) ──
 
 def _render_setup(stage, plan):
     """render template = the maintainer's render scene (ADR 0037): FLUX Sequence, shot blocks, each
     block's imports and FLUX Render, the project resolution. Same steps as the render
-    scene generator (features/folder_manager/houdini_render_scene.py), on /stage."""
+    scene generator (flux_folders core/scene_scripts.py), on /stage."""
     import hou
     ns = {}
     exec(plan["sequence_module"], ns)
@@ -520,7 +520,7 @@ def bind(node):
     if msg:
         _status(node, "%s %s  %s" % (_label(ref), work["version"], msg))
 
-# â”€â”€ autosave and recovery (features/houdini_work/autosave.py, ADR 0090 point 6) â”€â”€
+# â”€â”€ autosave and recovery (flux_houdini_work infrastructure/autosave.py, ADR 0090 point 6) â”€â”€
 
 _AUTOSAVE_TICK_S = 20.0       # the event loop callback only looks at the clock
 

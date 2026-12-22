@@ -1,5 +1,5 @@
 // DenoiseForm.tsx: denoise an already rendered sequence on the farm (2026-10-23), bottom of the Launch tab.
-// A frame, a pattern (####) or the folder: the backend finds the sequence (features/render/image_sequence.py)
+// A frame, a pattern (####) or the folder: the backend finds the sequence (flux_render, infrastructure/image_sequence.py)
 // and spools RenderMan denoise_batch tasks into <folder>/denoised. The frames need RenderMan's denoise AOVs.
 
 import { useState } from 'react'

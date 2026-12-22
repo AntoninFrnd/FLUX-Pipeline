@@ -1,4 +1,4 @@
-// studioEnv.ts: the studio environment (backend features/render/studio_env.py, routers/render.py).
+// studioEnv.ts: the studio environment (brick flux_render, core/studio_env.py, routers/render.py).
 // A studio = one workspace; CONFIG/studio.json links to an environment file holding the farm values of
 // that studio (engine, blade paths, tags, room pattern...). Empty by default: nothing of a school is in FLUX.
 // Also the farm-screen calls (limits.config), which no longer send a password: the project role

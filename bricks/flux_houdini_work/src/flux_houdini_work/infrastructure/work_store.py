@@ -48,7 +48,7 @@ STALE_WRITING_S = 15 * 60
 TASK_CATEGORY = {"cfx": "Sop", "fx": "Sop", "light": "Lop", "render": "Lop"}
 # A project overrides a shipped template with <project>/template/houdini_work/<step>.hip (or .hiplc / .hipnc).
 PROJECT_TEMPLATES = ("template", "houdini_work")
-# Scene extensions, by Houdini license (same rule as houdini_render_scene.py).
+# Scene extensions, by Houdini license (same rule as flux_folders core/scene_scripts.py).
 HIP_EXTS = (".hip", ".hiplc", ".hipnc")
 
 

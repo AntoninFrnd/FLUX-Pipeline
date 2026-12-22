@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 sys.path.insert(0, os.path.dirname(__file__))
 
 # FLUX uninstaller (packaging/installer.nsh, customUnInstall): remove what FLUX added to
-# the DCCs, then exit without starting the server. See features/system/uninstall.py.
+# the DCCs, then exit without starting the server. See features/system/api.py.
 if "--uninstall-cleanup" in sys.argv:
     from features.system.api import run_cleanup_cli
     sys.exit(run_cleanup_cli())

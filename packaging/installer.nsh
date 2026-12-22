@@ -81,7 +81,7 @@
 ; removes everything FLUX added to this machine, not only the app files:
 ;   1. flux_backend.exe --uninstall-cleanup : FLUX blocks / bridges / plugins / HDAs /
 ;      shelves / $FLUX package / ZBrush PYTHONPATH entry in the DCCs
-;      (backend/features/system/uninstall.py). Python and its packages, the DCCs,
+;      (bricks/flux_system, services/uninstaller.py). Python and its packages, the DCCs,
 ;      the projects and the user's own startup code are never touched.
 ;   2. the per-user data dirs FLUX writes (config, prefs, logs, staged HDAs).
 ; Skipped on an update: the old version is uninstalled before the new one is

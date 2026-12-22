@@ -24,6 +24,7 @@ paths = [
     "backend/features/shelf_manager/api.py",
     "backend/features/system/api.py",
     "backend/features/team/api.py",
+    "backend/flux_actions/migrate_functions.py",
     "backend/tests/style",
     "backend/features/dispatcher/api.py",
     "backend/features/dispatcher/tractor_backend.py",

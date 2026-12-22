@@ -1,4 +1,4 @@
-// AdvancedTab.tsx: team render settings (render.json of the FLUX project, backend team_settings.py).
+// AdvancedTab.tsx: team render settings (render.json of the FLUX project, brick flux_render, core/team_rules.py).
 // Grouped by topic: team and farm share, machine groups, excluded machines, hours, technical.
 // One draft, one Save: only the changed keys are sent.
 
