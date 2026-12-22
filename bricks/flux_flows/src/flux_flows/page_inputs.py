@@ -1,13 +1,14 @@
-# page_inputs.py — the Page node: a flow picks its TOOL page (ADR 0068).
-#
-# The link goes one way, flow -> page: an event.page_inputs node (InputsPageReader) names a page and copies its
-# buttons (one exec output each) and fields (one data output each) into params.ports, the
-# same way a FlowCall copies the interface of the flow it calls. The page knows nothing
-# about flows; who listens to a page is found by reading the flows.
-#
-# A click runs every ACTIVE flow (perso of the clicker, team, project) whose active version
-# has a Page node on that page with a link out of that button. Started another way
-# (Schedule, editor Run, FlowCall), the data outputs of the node give the page defaults.
+"""page_inputs.py — the Page node: a flow picks its TOOL page (ADR 0068).
+
+The link goes one way, flow -> page: an event.page_inputs node (InputsPageReader) names a page and copies its
+buttons (one exec output each) and fields (one data output each) into params.ports, the
+same way a FlowCall copies the interface of the flow it calls. The page knows nothing
+about flows; who listens to a page is found by reading the flows.
+
+A click runs every ACTIVE flow (perso of the clicker, team, project) whose active version
+has a Page node on that page with a link out of that button. Started another way
+(Schedule, editor Run, FlowCall), the data outputs of the node give the page defaults.
+"""
 
 from __future__ import annotations
 

@@ -1,8 +1,9 @@
-# page_links.py — what a TOOL page reads from flows (04_PAGES_TOOL §4, ADR 0068).
-#
-# Since ADR 0068 a page no longer starts flows (an InputsPageReader node in the flow picks
-# the page, see page_inputs.py). The only page -> flow link left is a data widget showing
-# an interface output of a flow's last run (source: flow + output).
+"""page_links.py — what a TOOL page reads from flows (04_PAGES_TOOL §4, ADR 0068).
+
+Since ADR 0068 a page no longer starts flows (an InputsPageReader node in the flow picks
+the page, see page_inputs.py). The only page -> flow link left is a data widget showing
+an interface output of a flow's last run (source: flow + output).
+"""
 
 from __future__ import annotations
 

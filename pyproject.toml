@@ -132,6 +132,7 @@ paths = [
     "bricks/flux_flows/src/flux_flows/page_links.py",
     "bricks/flux_flows/src/flux_flows/page_store.py",
     "bricks/flux_flows/src/flux_flows/pages.py",
+    "bricks/flux_flows/src/flux_flows/router.py",
     "bricks/flux_flows/src/flux_flows/types.py",
     "backend/routers/flows_migrate.py",
     "backend/features/notify/api.py",

@@ -1,27 +1,28 @@
-# page_data.py — shared data collections of the TOOL pages (ADR 0066 n°3, n°4).
-#
-# Zero server: every writer appends to ITS OWN journal, nobody rewrites a shared file,
-# so OneDrive or a share never sees two machines on one file:
-#   <base>/pages_data/<page>/<collection>/<AUTHOR>.jsonl     one line per operation
-#   <base>/pages_data/<page>/<collection>/media/<hash>.<ext>  images copied by the backend
-# <base> = <project>/_flux_setup (a project page, or a collection `per: project` of a team
-# page) or CONFIG/extensions (`per: team`).
-#
-# An operation: {op: put | del, rid, fields, at, user, seq}. put merges its fields into
-# the record (per field: the latest operation wins, so two people moving and retyping
-# the same card both keep their change); del removes the record. Reading merges every
-# journal, ordered by (at, user, seq): `at` is each machine's clock (same limit as the
-# team chat). etag = sizes + dates of the journals: a reader that has it gets
-# {unchanged: true} without parsing anything (cheap 5 s refresh, ADR 0066 n°4).
-#
-# put with restore: true brings back a deleted record under its rid (the board undo of a
-# delete, ADR 0071 n°4): the op carries every field. A plain put on a deleted rid stays a 404.
-# Compaction (ADR 0071 n°3): past COMPACT_BYTES, the author rewrites ITS OWN journal,
-# keeping only its operations that still decide something, with their original at / seq,
-# so the merge of every journal gives exactly the same records.
-#
-# Bytes never go through the API (ADR 0005): an image is COPIED from a local path the
-# user picked; the page shows it through a read route, like production/ref.
+"""page_data.py — shared data collections of the TOOL pages (ADR 0066 n°3, n°4).
+
+Zero server: every writer appends to ITS OWN journal, nobody rewrites a shared file,
+so OneDrive or a share never sees two machines on one file:
+  <base>/pages_data/<page>/<collection>/<AUTHOR>.jsonl     one line per operation
+  <base>/pages_data/<page>/<collection>/media/<hash>.<ext>  images copied by the backend
+<base> = <project>/_flux_setup (a project page, or a collection `per: project` of a team
+page) or CONFIG/extensions (`per: team`).
+
+An operation: {op: put | del, rid, fields, at, user, seq}. put merges its fields into
+the record (per field: the latest operation wins, so two people moving and retyping
+the same card both keep their change); del removes the record. Reading merges every
+journal, ordered by (at, user, seq): `at` is each machine's clock (same limit as the
+team chat). etag = sizes + dates of the journals: a reader that has it gets
+{unchanged: true} without parsing anything (cheap 5 s refresh, ADR 0066 n°4).
+
+put with restore: true brings back a deleted record under its rid (the board undo of a
+delete, ADR 0071 n°4): the op carries every field. A plain put on a deleted rid stays a 404.
+Compaction (ADR 0071 n°3): past COMPACT_BYTES, the author rewrites ITS OWN journal,
+keeping only its operations that still decide something, with their original at / seq,
+so the merge of every journal gives exactly the same records.
+
+Bytes never go through the API (ADR 0005): an image is COPIED from a local path the
+user picked; the page shows it through a read route, like production/ref.
+"""
 
 from __future__ import annotations
 

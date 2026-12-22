@@ -1,17 +1,18 @@
-# pages.py — the TOOL page YAML schema and its validation (04_PAGES_TOOL §2, §3, §8, ADR 0066).
-#
-# A page is the interface of one or more flows: a grid (folder > row > widget, 0057
-# n°13). Form widgets SEND values to a flow; data widgets SHOW records of a source
-# (a data collection of the page, the last run of a flow, or a builtin source) and
-# the board widget holds a free surface inside its own row (ADR 0066).
-#
-# Same rules as model.py for flows:
-#   * strict pydantic schema (``extra="forbid"``) + per kind props: a typo fails with
-#     the field path;
-#   * the model checks the SHAPE; ids, links to flows, sources and types are reported
-#     by ``validate_page`` (codes P_*) so a page the editor saved always reloads;
-#   * ``scope`` is written by the store for humans and ignored on read;
-#   * our own emitter, one widget per line, stable key order.
+"""pages.py — the TOOL page YAML schema and its validation (04_PAGES_TOOL §2, §3, §8, ADR 0066).
+
+A page is the interface of one or more flows: a grid (folder > row > widget, 0057
+n°13). Form widgets SEND values to a flow; data widgets SHOW records of a source
+(a data collection of the page, the last run of a flow, or a builtin source) and
+the board widget holds a free surface inside its own row (ADR 0066).
+
+Same rules as model.py for flows:
+  * strict pydantic schema (``extra="forbid"``) + per kind props: a typo fails with
+    the field path;
+  * the model checks the SHAPE; ids, links to flows, sources and types are reported
+    by ``validate_page`` (codes P_*) so a page the editor saved always reloads;
+  * ``scope`` is written by the store for humans and ignored on read;
+  * our own emitter, one widget per line, stable key order.
+"""
 
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ MAX_DEPTH = 4  # folders inside folders
 SCOPES = ("team", "project")  # no perso page (A16)
 PAGE_SCOPES = (*SCOPES, "shipped")
 
-# Kind -> its own props (04 §3, ADR 0066). Common props are in COMMON_PROPS.
+# Kind -> its own props (04 §3). Common props are in COMMON_PROPS.
 FORM_KINDS = ("button", "float", "int", "text", "path", "dir", "toggle", "select", "list")
 DECOR_KINDS = ("separator", "label")
 DATA_KINDS = ("feed", "table", "cards", "calendar", "members", "board", "chat")
@@ -68,7 +69,7 @@ KIND_PROPS: dict[str, tuple[str, ...]] = {
     "calendar": ("source", "date", "end", "title"),
     "members": ("source",),
     "board": ("source", "height"),
-    "chat": ("source", "height"),  # the project team chat, channels, calls (ADR 0077)
+    "chat": ("source", "height"),  # the project team chat, channels, calls
 }
 COMMON_PROPS = ("id", "kind", "label", "tooltip", "w")
 VALUE_PROPS = ("default", "remember")
@@ -98,13 +99,13 @@ KIND_FOR_TYPE = {
     "list[str]": "list",
 }
 
-# Data collections (ADR 0066 n°3).
+# Data collections.
 FIELD_TYPES = ("str", "text", "int", "float", "bool", "date", "datetime", "user", "select", "image", "path")
 DATE_TYPES = ("date", "datetime")
-# Board schema (ADR 0071, 0074): flat fields only, so the per field merge never loses a style change.
+# Board schema: flat fields only, so the per field merge never loses a style change.
 # v3 adds frames, free drawing (points relative to x / y) and FLUX cards (ref only, read live).
-# v4 (ADR 0075) adds comments and reactions on an object (`target`, one record per author) and a shared timer.
-# v5 (ADR 0083): `locked` = move lock only, `text_locked` = text lock (absent: follows `locked`, old boards);
+# v4 adds comments and reactions on an object (`target`, one record per author) and a shared timer.
+# v5: `locked` = move lock only, `text_locked` = text lock (absent: follows `locked`, old boards);
 # the shotboard (grid read live from Production) and its per shot cells (`frame_at`, `frame_at2`).
 BOARD_SCHEMA = 5
 BOARD_FIELDS = (
@@ -320,7 +321,7 @@ class DataSpec(_Strict):
     id: str
     label: str = ""
     kind: Literal["records", "board"] = "records"
-    per: Literal["project", "team"] = "project"  # where the records live (ADR 0066 n°3)
+    per: Literal["project", "team"] = "project"  # where the records live
     write: Literal["all", "team_td"] = "all"  # who may add / change records
     fields: list[DataField] = []
 
@@ -331,10 +332,10 @@ class DataSpec(_Strict):
         return self
 
 
-# Who a page is meant for (2026-10-30, ADR 0078). Empty = everyone. Otherwise a person
+# Who a page is meant for (2026-10-30). Empty = everyone. Otherwise a person
 # matches when one list names them (OR): by name or by project role. The others do not see
-# the page (ADR 0085), except who may edit pages, under "Other tools". Departments are gone
-# (ADR 0085): an old file's `departments` is dropped on read.
+# the page, except who may edit pages, under "Other tools". Departments are gone
+# now: an old file's `departments` is dropped on read.
 # Roles mirror flux_roles.ROLES (flux_flows imports no feature brick).
 ACCESS_ROLES = ("junior", "artist", "lead", "supervisor")
 _TOKEN_RE = re.compile(r"^[A-Z0-9_\-]{1,40}$")
@@ -380,7 +381,7 @@ def page_for(access: Access | None, user: str | None, role: str | None = None) -
     if user and user in access.users:
         return True
     if user and access.users:
-        # A person picked before a rename keeps access under the new name (ADR 0079).
+        # A person picked before a rename keeps access under the new name.
         try:
             renamed = plugged_ports().artists.renamed()
         except (OSError, RuntimeError):
@@ -478,7 +479,7 @@ def parse_page(data: object) -> Page:
 
 
 def _strip_flow_links(data: dict[str, Any]) -> dict[str, Any]:
-    """ADR 0068: a page no longer points to flows. on_click and bind of older files are
+    """A page no longer points to flows. on_click and bind of older files are
     dropped (gone at the next save); the flow picks its page with an InputsPageReader."""
 
     def walk(items: object) -> object:
@@ -866,7 +867,7 @@ def _check_flow_ref(env: PageEnv, wid: str, name: str, issues: list[PageIssue]) 
 
 
 def _check_buttons(page: Page, env: PageEnv, issues: list[PageIssue]) -> None:
-    """Form checks. Which flows a button starts is read from the flows (ADR 0068)."""
+    """Form checks. Which flows a button starts is read from the flows."""
     widgets = list(iter_widgets(page))
     has_data = any(w.kind in DATA_KINDS for w in widgets)
     if not any(w.kind == "button" for w in widgets) and any(w.kind in VALUE_KINDS for w in widgets) and not has_data:
@@ -1105,7 +1106,7 @@ def generated_publish_page(soft: str, label: str, info: FlowInfo | None) -> tupl
                     choices.append({"value": str(option), "label": str(option)})
                 widget["options"] = choices
             rows.append(LayoutItem.model_validate({"row": [widget]}))
-    # Not a page (ADR 0068 n°7): the router gives the target (flow publish_<soft>, event
+    # Not a page: the router gives the target (flow publish_<soft>, event
     # publish_request) next to the page; every field id is an interface input id.
     button = Widget.model_validate({"id": PUBLISH_BUTTON, "kind": "button", "label": "Publier", "icon": "send"})
     rows.append(LayoutItem(row=[button]))

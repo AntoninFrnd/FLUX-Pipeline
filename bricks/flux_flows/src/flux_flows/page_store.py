@@ -1,18 +1,19 @@
-# page_store.py — TOOL pages by scope (04_PAGES_TOOL §2, A16).
-#
-# Layout of a pages folder P (locations.page_roots):
-#   P/<id>.yml                       the page (one file, no numbered versions)
-#   P/_history/<id>_<stamp>.yml      the previous file, copied before each overwrite (last 20)
-#   P/_trash/<id>_<stamp>.yml        deleted pages
-#   P/_trash/<id>_<stamp>_data/      their shared data (pages_data/<id>/ of that base),
-#                                    put back together with the page by restore_page
-# shipped/pages/ holds the read-only templates (menu "Modele"), never listed in TOOL.
-#
-# rev = hash of the file text. A save sends the rev it loaded: another write since
-# then = 409 "page modifiee par <artiste>". No rev = a new page: 409 if the id exists.
-# Writes: append_lock on the page file (safe across machines), temp file + os.replace.
-# The scope history.jsonl (the one of the flows) gets a page_save / page_delete line.
-# Rights are checked by the router (rights.ADMIN), never here.
+"""page_store.py — TOOL pages by scope (04_PAGES_TOOL §2, A16).
+
+Layout of a pages folder P (locations.page_roots):
+  P/<id>.yml                       the page (one file, no numbered versions)
+  P/_history/<id>_<stamp>.yml      the previous file, copied before each overwrite (last 20)
+  P/_trash/<id>_<stamp>.yml        deleted pages
+  P/_trash/<id>_<stamp>_data/      their shared data (pages_data/<id>/ of that base),
+                                   put back together with the page by restore_page
+shipped/pages/ holds the read-only templates (menu "Modele"), never listed in TOOL.
+
+rev = hash of the file text. A save sends the rev it loaded: another write since
+then = 409 "page modifiee par <artiste>". No rev = a new page: 409 if the id exists.
+Writes: append_lock on the page file (safe across machines), temp file + os.replace.
+The scope history.jsonl (the one of the flows) gets a page_save / page_delete line.
+Rights are checked by the router (rights.ADMIN), never here.
+"""
 
 from __future__ import annotations
 

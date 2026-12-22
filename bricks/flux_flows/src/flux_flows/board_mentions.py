@@ -1,6 +1,7 @@
-# board_mentions.py — @name in a new board comment -> phone notification (ADR 0075 n°3).
-# Who is named, and how they are told, is the host's business (ports.py, Mentions); a
-# notification never fails the write.
+"""board_mentions.py — @name in a new board comment -> phone notification (ADR 0075 n°3).
+Who is named, and how they are told, is the host's business (ports.py, Mentions); a
+notification never fails the write.
+"""
 
 from __future__ import annotations
 

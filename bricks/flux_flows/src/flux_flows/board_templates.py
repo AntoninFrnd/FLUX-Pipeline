@@ -1,18 +1,19 @@
-# board_templates.py — board templates shipped with FLUX (ADR 0074): moodboard, retro,
-# storyboard, planning. A template is a list of board objects with local keys; inserting
-# it creates ordinary records in the viewer's own journal (the front re-points the links
-# from keys to the new rids, like a paste). Read only, inside the exe (shipped/boards/).
-# ADR 0083: a template may set `locked` / `text_locked` on an object; none does by default
-# (2026-10-30), insertion keeps what the YAML says. The shotboard template holds one
-# `shotboard` object, a grid read live from Production (sequence rows, shot columns).
-#
-#   board: 1
-#   id: retro
-#   label: Retro            label_en: Retrospective
-#   description: ...        description_en: ...
-#   items:
-#     - {key: ok, type: frame, x: 0, y: 0, w: 360, h: 560, text: Ce qui a marche, text_en: Went well, color: green}
-#     - {key: l1, type: link, from: a, to: b}
+"""board_templates.py — board templates shipped with FLUX (ADR 0074): moodboard, retro,
+storyboard, planning. A template is a list of board objects with local keys; inserting
+it creates ordinary records in the viewer's own journal (the front re-points the links
+from keys to the new rids, like a paste). Read only, inside the exe (shipped/boards/).
+ADR 0083: a template may set `locked` / `text_locked` on an object; none does by default
+(2026-10-30), insertion keeps what the YAML says. The shotboard template holds one
+`shotboard` object, a grid read live from Production (sequence rows, shot columns).
+
+  board: 1
+  id: retro
+  label: Retro            label_en: Retrospective
+  description: ...        description_en: ...
+  items:
+    - {key: ok, type: frame, x: 0, y: 0, w: 360, h: 560, text: Ce qui a marche, text_en: Went well, color: green}
+    - {key: l1, type: link, from: a, to: b}
+"""
 
 from __future__ import annotations
 
