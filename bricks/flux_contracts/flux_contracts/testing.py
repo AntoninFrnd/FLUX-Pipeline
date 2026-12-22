@@ -95,9 +95,10 @@ class EntitiesContractTests(_MixinBase):
     # list_project_tasks = the union of list_tasks over the project's entities.
 
     def test_project_tasks_are_the_union(self) -> None:
-        expected = {
-            _task_id(t) for e in self.entities.list_entities(self.project) for t in self.entities.list_tasks(e.ref)
-        }
+        expected: set[tuple[EntityRef, str, str]] = set()
+        for entity in self.entities.list_entities(self.project):
+            for task in self.entities.list_tasks(entity.ref):
+                expected.add(_task_id(task))
         found = self.entities.list_project_tasks(self.project)
         self.assertTrue(all(isinstance(t, Task) for t in found))
         ids = [_task_id(t) for t in found]
@@ -116,7 +117,9 @@ class EntitiesContractTests(_MixinBase):
 
     def test_project_tasks_by_assignee(self) -> None:
         everything = self.entities.list_project_tasks(self.project)
-        names = {a for t in everything for a in t.assignees}
+        names: set[str] = set()
+        for task in everything:
+            names.update(task.assignees)
         for name in names:
             for asked in (name, f"  {name.upper()} "):
                 found = self.entities.list_project_tasks(self.project, assignee=asked)

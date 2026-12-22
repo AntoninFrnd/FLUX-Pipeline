@@ -77,7 +77,11 @@ class UserDirs:
         root = self.maya_root()
         if not root.is_dir():
             return []
-        return [folder.name for folder in sorted(root.iterdir()) if folder.is_dir() and folder.name[:1].isdigit()]
+        names: list[str] = []
+        for folder in sorted(root.iterdir()):
+            if folder.is_dir() and folder.name[:1].isdigit():
+                names.append(folder.name)
+        return names
 
     def houdini_toolbar_dir(self, version: str) -> Path:
         """The toolbar folder (shelf files) of Houdini *version*."""

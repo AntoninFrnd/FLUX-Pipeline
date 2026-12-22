@@ -114,7 +114,7 @@ def _journal(user: str, filename: str, project: str, dest_folder: Path, soft: st
 
 
 def _after_usd_publish(dest_folder: Path, base: str, ext: str, version_file: Path, user: str) -> object:
-    """ADR 0019: proxy layer, then asset component and shot stage refresh, on the immutable version."""
+    """Proxy layer, then asset component and shot stage refresh, on the immutable version, never on LAST."""
     # usd_api resolves its names on access: pxr loads on the first publish, never when the backend starts.
     return usd_api.after_usd_publish(dest_folder, base, ext, version_file, user=user)
 

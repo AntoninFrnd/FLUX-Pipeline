@@ -79,7 +79,10 @@ def pattern_groups(environ: Mapping[str, str]) -> dict[str, list[list[str]]]:
         groups[name] = []
         for template_group in template_groups:
             # A pattern outside Program Files (Steam, local app data) would come out once per root.
-            expanded = [template.replace("{pf}", root) for root in roots for template in template_group]
+            expanded: list[str] = []
+            for root in roots:
+                for template in template_group:
+                    expanded.append(template.replace("{pf}", root))
             groups[name].append(list(dict.fromkeys(expanded)))
     return groups
 

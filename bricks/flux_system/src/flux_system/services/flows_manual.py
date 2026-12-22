@@ -192,11 +192,14 @@ def _family_tiles(family: Family) -> str:
     color = FAMILY_COLORS.get(chapter_id.split("-", 1)[1], _DEFAULT_COLOR)
     find = html.escape(" ".join(f"{node_type} {label}".lower() for node_type, label in nodes))
 
-    tiles = "".join(
-        f'<a class="tile fam" style="--fam:{color}" href="#n-{node_type}" '
-        f'data-find="{html.escape((node_type + " " + label).lower())}">'
-        f"<span>{html.escape(label)}</span><i>{node_type}</i></a>"
-        for node_type, label in nodes
-    )
+    tile_html: list[str] = []
+    for node_type, label in nodes:
+        searchable = html.escape((node_type + " " + label).lower())
+        tile_html.append(
+            f'<a class="tile fam" style="--fam:{color}" href="#n-{node_type}" '
+            f'data-find="{searchable}">'
+            f"<span>{html.escape(label)}</span><i>{node_type}</i></a>"
+        )
+    tiles = "".join(tile_html)
     heading = f'<h2><a href="#{chapter_id}">{html.escape(name)}</a></h2>'
     return f'<div data-find="{find}">{heading}\n<div class="tiles">{tiles}</div></div>'

@@ -59,4 +59,8 @@ class FileBrowser:
             if folder not in logs_cache:
                 logs_cache[folder] = self._read_logs(folder)
             entries = logs_cache[folder]
-        return [entry for entry in entries if str(entry.get("name", "")).startswith(base)]
+        matching: list[ModifLogEntry] = []
+        for entry in entries:
+            if str(entry.get("name", "")).startswith(base):
+                matching.append(entry)
+        return matching

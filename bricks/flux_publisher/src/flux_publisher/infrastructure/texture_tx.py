@@ -157,10 +157,18 @@ def expand_inputs(pattern: str) -> list[Path]:
         if not path.parent.exists():
             return []
         tile = udim_regex(path.name)
-        return sorted(file for file in path.parent.iterdir() if file.is_file() and tile.match(file.name))
+        tiles: list[Path] = []
+        for file in path.parent.iterdir():
+            if file.is_file() and tile.match(file.name):
+                tiles.append(file)
+        return sorted(tiles)
 
     if path.is_dir():
-        return sorted(file for file in path.iterdir() if file.is_file() and file.suffix.lower() in IMAGE_EXTENSIONS)
+        images: list[Path] = []
+        for file in path.iterdir():
+            if file.is_file() and file.suffix.lower() in IMAGE_EXTENSIONS:
+                images.append(file)
+        return sorted(images)
 
     if path.is_file():
         return [path]
@@ -283,7 +291,9 @@ def _ignored_in_folders(inputs: Sequence[str], picked: set[str]) -> list[Path]:
     for item in inputs:
         folder = Path(item)
         if folder.is_dir():
-            ignored += [file for file in sorted(folder.iterdir()) if file.is_file() and str(file) not in picked]
+            for file in sorted(folder.iterdir()):
+                if file.is_file() and str(file) not in picked:
+                    ignored.append(file)
     return ignored
 
 

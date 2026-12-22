@@ -117,7 +117,7 @@ def _launcher() -> Launcher:
 
 
 def _unreal_host_project(launcher_key: str, exe: str) -> str | None:
-    """Unreal opens the FLUX host project (its bridge plugin refreshed, ADR 0052); other DCCs open nothing."""
+    """Unreal opens the FLUX host project (its bridge plugin refreshed); other DCCs open nothing."""
     if launcher_key != "unreal":
         return None
 

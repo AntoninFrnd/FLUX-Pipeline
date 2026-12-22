@@ -44,7 +44,7 @@ STATE_OK = "ok"
 # A reservation still "writing" after this long is a crashed save (shown, never reused).
 STALE_WRITING_S = 15 * 60
 
-# Network a task's content lives in (ADR 0051): SOP for cfx / fx, LOP for light / render.
+# Network a task's content lives in: SOP for cfx / fx, LOP for light / render.
 TASK_CATEGORY = {"cfx": "Sop", "fx": "Sop", "light": "Lop", "render": "Lop"}
 # A project overrides a shipped template with <project>/template/houdini_work/<step>.hip (or .hiplc / .hipnc).
 PROJECT_TEMPLATES = ("template", "houdini_work")
@@ -161,7 +161,9 @@ def reserve_version(
         raise WorkError(f"Extension de scene invalide : {ext!r}")
     folder.mkdir(parents=True, exist_ok=True)
 
-    taken = [_number(str(version["version"])) for version in list_versions(folder)]
+    taken: list[int] = []
+    for version in list_versions(folder):
+        taken.append(_number(str(version["version"])))
     number = 0 if template else max([n for n in taken if n > 0] + [0]) + 1
     manifest: Document = {
         "state": STATE_WRITING,
@@ -210,7 +212,7 @@ def commit_version(
 ) -> Document:
     """Mark a reservation ``ok`` once Houdini has written the scene.
 
-    No content hash: two identical saves of a .hip differ (ADR 0090), the scene's own dirty flag replaces it.
+    No content hash: two identical saves of a .hip differ, the scene's own dirty flag replaces it.
     """
     folder = Path(folder)
     _number(version)
@@ -271,7 +273,7 @@ def start_work(
     """What to open for a task: its newest committed scene.
 
     A task without any version gets its template copied into ``w000`` first (never over an existing file);
-    Houdini then opens w000, sets the task and saves w001 right away (ADR 0090 point 4).
+    Houdini then opens w000, sets the task and saves w001 right away.
     """
     folder = Path(folder)
     latest = latest_ok(folder)

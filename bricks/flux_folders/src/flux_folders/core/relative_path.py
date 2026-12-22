@@ -1,7 +1,7 @@
 """The "Copy Path Relative" of the Folder Manager.
 
 Turns a project path into a Houdini path built on the scene variables set by the FLUX Work HDA:
-``$FLUX/DOSSIER_PROJETS/$PROD/shots/$SEQ/$SHOT/fx/...`` (ADR 0097 layout).
+``$FLUX/DOSSIER_PROJETS/$PROD/shots/$SEQ/$SHOT/fx/...`` (the project layout).
 
 * $PROD  = the project folder.
 * $SEQ   = the sequence segment under shots/ (after the optional episode), $SHOT = the next one when it is a shot of
@@ -56,8 +56,8 @@ def _seq_shot(tokens: TokensDocument, parts: list[str]) -> tuple[int, int]:
     """Index of the sequence segment and of its shot segment (-1 when absent)."""
     if not parts or parts[0].lower() != SHOTS_DIR:
         return -1, -1
-    seqs = {str(key).lower() for key in cast("dict[str, object]", tokens.get("seq") or {})}
-    shots = {str(key).lower() for key in cast("dict[str, object]", tokens.get("shot") or {})}
+    seqs = _lowered_keys(tokens.get("seq"))
+    shots = _lowered_keys(tokens.get("shot"))
 
     for index in (1, 2):  # shots/<seq> or shots/<ep>/<seq>
         if index < len(parts) and parts[index].lower() in seqs:
@@ -65,6 +65,14 @@ def _seq_shot(tokens: TokensDocument, parts: list[str]) -> tuple[int, int]:
             is_shot = bool(following) and shot_key(parts[index].lower(), following) in shots
             return index, (index + 1 if is_shot else -1)
     return -1, -1
+
+
+def _lowered_keys(table: object) -> set[str]:
+    """The keys of a tokens table (seq or shot), in lower case."""
+    keys: set[str] = set()
+    for key in cast("dict[str, object]", table or {}):
+        keys.add(str(key).lower())
+    return keys
 
 
 def _asset(parts: list[str]) -> int:

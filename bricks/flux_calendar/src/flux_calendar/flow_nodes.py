@@ -187,14 +187,24 @@ def _keep_publishes(records: list[Record], params: Values) -> list[Record]:
     # An image or a video has no known soft (the journal does not keep it): the soft filter keeps it,
     # else "playblasts Maya et Houdini" finds nothing.
     soft_ok = _mask(params.get("soft"), [r["soft"] for r in records], "soft")
-    keep = [ok or (not r["soft"] and "capture" in _type_tags(r)) for r, ok in zip(records, soft_ok, strict=True)]
+    keep: list[bool] = []
+    for record, soft_matches in zip(records, soft_ok, strict=True):
+        keep.append(soft_matches or (not record["soft"] and "capture" in _type_tags(record)))
 
     if _text(params.get("type")):
-        keep = [k and any(_mask(params.get("type"), _type_tags(r), "type")) for k, r in zip(keep, records, strict=True)]
+        type_pattern = params.get("type")
+        type_keep: list[bool] = []
+        for kept, record in zip(keep, records, strict=True):
+            type_keep.append(kept and any(_mask(type_pattern, _type_tags(record), "type")))
+        keep = type_keep
 
     names = _mask(params.get("name"), [r["file"] for r in records], "name")
     users = _mask(params.get("user"), [r["user"] for r in records], "user")
-    return [r for r, k, n, u in zip(records, keep, names, users, strict=True) if k and n and u]
+    matching: list[Record] = []
+    for record, kept, name_ok, user_ok in zip(records, keep, names, users, strict=True):
+        if kept and name_ok and user_ok:
+            matching.append(record)
+    return matching
 
 
 def _type_tags(record: Record) -> list[str]:

@@ -60,7 +60,10 @@ class Locks:
         locked = cast("JsonObject", data).get("locked", [])
         if not isinstance(locked, list):
             return set()
-        return {_normalized(str(path)) for path in cast("list[object]", locked)}
+        paths: set[str] = set()
+        for path in cast("list[object]", locked):
+            paths.add(_normalized(str(path)))
+        return paths
 
 
 def _normalized(rel_path: str) -> str:

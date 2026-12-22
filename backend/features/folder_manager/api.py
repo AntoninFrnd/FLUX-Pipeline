@@ -86,7 +86,7 @@ RENDER_TEMPLATE = HOUDINI_RESOURCES / "flux_template_sequence_render.hip"
 
 
 def project_config_path(project_path: Path) -> Path:
-    """Where project.json of *project_path* lives (setup folder, ADR 0054)."""
+    """Where project.json of *project_path* lives (in the project's setup folder)."""
     return _configs().path(project_path)
 
 

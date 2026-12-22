@@ -210,7 +210,10 @@ def jobs(
     if _reads_off(settings):
         return {"jobs": [], "dry_run": True}
     result = call("jobs", settings, user, project=project, days=days, archive=archive)
-    found = [_normalize(cast("JsonEntry", job)) for job in result.get("jobs", []) if isinstance(job, dict)]
+    found: list[JsonEntry] = []
+    for job in result.get("jobs", []):
+        if isinstance(job, dict):
+            found.append(_normalize(cast("JsonEntry", job)))
     if mine:
         found = [job for job in found if job["flux_user"] == user]
     return {"jobs": found, "dry_run": settings.get("dry_run") is True}
@@ -239,7 +242,11 @@ def exit_codes(settings: JsonEntry, user: str, jids: list[object]) -> list[JsonE
         return []
     found: list[object] = call("exit_codes", settings, user, jids=wanted).get("invocations") or []
     rows = [cast("JsonEntry", row) for row in found if isinstance(row, dict)]
-    return [row for row in rows if _is_int(row.get("rcode"))]
+    coded: list[JsonEntry] = []
+    for row in rows:
+        if _is_int(row.get("rcode")):
+            coded.append(row)
+    return coded
 
 
 def blades(settings: JsonEntry, user: str) -> JsonEntry:

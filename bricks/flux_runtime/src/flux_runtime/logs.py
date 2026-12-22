@@ -62,7 +62,11 @@ def get_recent_logs(after: int = 0, min_level: str | None = None) -> list[Buffer
     """Buffered records with an id above `after`, at `min_level` or more (a level name, any case)."""
     threshold = _level_number(min_level)
     records = _BUFFER.snapshot()
-    return [record for record in records if record["id"] > after and record["levelno"] >= threshold]
+    newer: list[BufferedRecord] = []
+    for record in records:
+        if record["id"] > after and record["levelno"] >= threshold:
+            newer.append(record)
+    return newer
 
 
 def clear_logs() -> None:

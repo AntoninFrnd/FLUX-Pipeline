@@ -20,7 +20,7 @@ class ProjectSettings:
     """The settings page's view of project.json and its validated writes."""
 
     files: ProjectFiles
-    # LAST storage modes the pipe knows (ADR 0017) and its default link threshold.
+    # LAST storage modes the pipe knows and its default link threshold.
     last_modes: tuple[str, ...]
     default_link_threshold_gb: float
 

@@ -56,7 +56,11 @@ def resolve_person(persons: Iterable[Person], who: str) -> Person | None:
         lambda p: p.full_name,
     )
     for field_of in levels:
-        found = [p for p in people if field_of(p) and normalize_name(field_of(p)) == target]
+        found: list[Person] = []
+        for person in people:
+            value = field_of(person)
+            if value and normalize_name(value) == target:
+                found.append(person)
         if len(found) == 1:
             return found[0]
         if len(found) > 1:

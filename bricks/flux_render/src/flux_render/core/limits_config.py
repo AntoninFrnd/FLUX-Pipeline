@@ -45,18 +45,21 @@ def parse_shares(text: str) -> Shares:
         if not isinstance(shares, dict):
             continue
         rows = cast("dict[str, object]", shares)
-        out[tag] = {
-            team: {"nominal": _number(row.get("nominal")), "cap": _number(row.get("cap"))}
-            for team, row in (
-                (team, cast("dict[str, object]", row)) for team, row in rows.items() if isinstance(row, dict)
-            )
-        }
+        team_shares: dict[str, dict[str, float | None]] = {}
+        for team, row in rows.items():
+            if isinstance(row, dict):
+                fields = cast("dict[str, object]", row)
+                team_shares[team] = {"nominal": _number(fields.get("nominal")), "cap": _number(fields.get("cap"))}
+        out[tag] = team_shares
     return out
 
 
 def _strip_comments(text: str) -> str:
     # Tractor's config is JSON with '#' and '//' comment lines and the odd trailing comma.
-    lines = [line for line in text.splitlines() if not line.lstrip().startswith(_COMMENT)]
+    lines: list[str] = []
+    for line in text.splitlines():
+        if not line.lstrip().startswith(_COMMENT):
+            lines.append(line)
     return re.sub(r",(\s*[}\]])", r"\1", "\n".join(lines))
 
 
@@ -84,7 +87,12 @@ def team_warning(
     if not by_team or team in by_team:
         return None
     names = teams(shares, tag, default_share)
-    close = next((name for name in names if name.lower() == (team or "").lower()), None)
+    wanted = (team or "").lower()
+    close: str | None = None
+    for name in names:
+        if name.lower() == wanted:
+            close = name
+            break
     if close:
         return (
             f"Equipe sur la farm '{team}' : la farm attend '{close}' (majuscules comprises). "
@@ -156,7 +164,10 @@ def _share_row(share: dict[str, float]) -> str:
 
 def _share_blocks(text: str) -> list[tuple[int, int]]:
     """(start, end) of the '{...}' of every active "Shares" entry (commented lines skipped)."""
-    commented = {i for i, line in enumerate(text.splitlines()) if line.lstrip().startswith(_COMMENT)}
+    commented: set[int] = set()
+    for number, line in enumerate(text.splitlines()):
+        if line.lstrip().startswith(_COMMENT):
+            commented.add(number)
     line_of = [0] * (len(text) + 1)
     line = 0
     for i, char in enumerate(text):

@@ -23,7 +23,10 @@ Entity = Mapping[str, object]
 
 def normalized_entity(entity: Entity) -> dict[str, str]:
     """Every entity key, lowercased and stripped, with the default variant when none is given."""
-    normalized = {key: str(entity.get(key) or "").strip().lower() for key in ENTITY_KEYS}
+    normalized: dict[str, str] = {}
+    for key in ENTITY_KEYS:
+        value = entity.get(key) or ""
+        normalized[key] = str(value).strip().lower()
     normalized["variant"] = normalized["variant"] or DEFAULT_VARIANT
     return normalized
 
@@ -57,7 +60,7 @@ def import_menus(tokens: TokensDocument) -> dict[str, object]:
 
 
 def path_to_tokens(rel_parts: Sequence[str], episodes: Collection[str]) -> dict[str, str]:
-    """Read the ADR 0097 template back from path segments relative to the project root.
+    """Read the project folder template back from path segments relative to the project root.
 
     assets/{type}/{name}/{step}/{task}/{variant}/{version}/...
     shots/[{ep}/]{seq}/{shot}/{step}/{task}/{variant}/{version}/...

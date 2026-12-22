@@ -134,7 +134,11 @@ class ProjectConfigs:
         config = self.read(project_path) or {}
         texturing_value = config.get("texturing")
         texturing = cast("JsonObject", texturing_value) if isinstance(texturing_value, dict) else {}
-        texturing["painter_presets"] = [str(name) for name in names if str(name).strip()]
+        presets: list[str] = []
+        for name in names:
+            if str(name).strip():
+                presets.append(str(name))
+        texturing["painter_presets"] = presets
         config["texturing"] = texturing
         self.path(project_path).write_text(json.dumps(config, indent=2), encoding="utf-8")
 

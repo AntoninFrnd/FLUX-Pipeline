@@ -55,7 +55,7 @@ class Mentions:
         """Write an unread mention for each real artist @named in *text* and emit MENTIONS for them.
 
         *notify_kind* is "calendar" for calendar pings; the phone shows *notify_text* (default: the
-        message) only when the project allows it (include_text, ADR 0072).
+        message) only when the project allows it (include_text).
         """
         if not parse_pings(text):
             return
@@ -150,7 +150,7 @@ class Mentions:
         entries = self._store.read_log(COLLECTION, str(log_file), sig=sig)
         read_ids = self._feeds.read_ids(log_file)
 
-        mine = [entry for entry in entries if self._names.same(entry.get("to_user"), user)]
+        mine = self._addressed_to(entries, user)
         unread = sum(1 for entry in mine if not is_read(entry, read_ids))
 
         shown: list[Entry] = []
@@ -165,9 +165,17 @@ class Mentions:
         shown.sort(key=chronological_key, reverse=True)
         return shown, unread
 
+    def _addressed_to(self, entries: list[Entry], user: str) -> list[Entry]:
+        """The mentions written for *user*, names compared case-insensitively."""
+        mine: list[Entry] = []
+        for entry in entries:
+            if self._names.same(entry.get("to_user"), user):
+                mine.append(entry)
+        return mine
+
     def mark_read(self, user: str, path: Path | None = None) -> bool:
         """Mark every mention addressed to *user* read."""
         log_file = path or self._files.mentions_log()
         entries = self._store.read_log(COLLECTION, str(log_file), fresh=True)
-        mine = [entry for entry in entries if self._names.same(entry.get("to_user"), user)]
+        mine = self._addressed_to(entries, user)
         return self._feeds.mark_read(log_file, entry_ids(mine), entry_ids(entries))

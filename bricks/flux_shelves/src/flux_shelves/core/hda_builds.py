@@ -167,4 +167,5 @@ def missing_types_code() -> str:
 
 def forget_code(paths: Sequence[str]) -> str:
     """The script that uninstalls the deleted HDA *paths* from the open session."""
-    return FORGET_CODE % [path.replace(chr(92), "/") for path in paths]
+    backslash = chr(92)
+    return FORGET_CODE % [path.replace(backslash, "/") for path in paths]

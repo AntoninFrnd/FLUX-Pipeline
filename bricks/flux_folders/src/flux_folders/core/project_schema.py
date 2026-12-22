@@ -52,7 +52,7 @@ PROJECT_SCHEMA: JsonObject = {
                 "painter_presets": {"type": "array", "items": {"type": "string"}, "title": "Presets d'export Painter"}
             },
         },
-        # Publish path of the project (ADR 0070, flux_flows/switch.py): absent = v1. Temporary, removed once v2
+        # Publish path of the project (read by flux_flows/switch.py): absent = v1. Temporary, removed once v2
         # (publish by the shipped flows) is validated. No default written in default_project_config(): existing
         # project.json files are not rewritten for it.
         "publish_engine": {
@@ -69,7 +69,7 @@ PROJECT_SCHEMA: JsonObject = {
     },
 }
 
-# Keys the settings window can never change (project identity, ADR 0004).
+# Keys the settings window can never change (project identity).
 PROTECTED_KEYS = ("project_id", "schema_version", "created_at")
 
 MAX_WORK_PROFILES = 20
@@ -77,7 +77,7 @@ MAX_PROFILE_NAME = 40
 
 
 def default_project_config() -> JsonObject:
-    """A fresh config: new project_id, Houdini reference units (ADR 0011)."""
+    """A fresh config: new project_id, Houdini reference units."""
     return {
         "project_id": uuid.uuid4().hex,
         "schema_version": SCHEMA_VERSION,
@@ -141,11 +141,17 @@ def merge_settings(config: JsonObject, settings: JsonObject) -> JsonObject:
 def resolution_of(config: JsonObject | None) -> list[int]:
     """[width, height] of the config, the default when absent or malformed."""
     resolution = (config or {}).get("resolution")
-    if isinstance(resolution, list | tuple):
-        values = list(cast("list[object]", resolution))
-        if len(values) == 2 and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in values):
-            return [cast("int", v) for v in values]
-    return list(DEFAULT_RESOLUTION)
+    if not isinstance(resolution, list | tuple):
+        return list(DEFAULT_RESOLUTION)
+
+    values = list(cast("list[object]", resolution))
+    if len(values) != 2:
+        return list(DEFAULT_RESOLUTION)
+
+    for value in values:
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            return list(DEFAULT_RESOLUTION)
+    return [cast("int", value) for value in values]
 
 
 def sanitize_work_profiles(profiles: object) -> list[JsonObject]:

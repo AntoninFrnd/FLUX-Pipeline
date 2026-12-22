@@ -108,7 +108,7 @@ def resolve_import_path(project_path: Path, entity: dict[str, object], version: 
 
 
 def path_to_tokens(project_path: Path, rel_parts: Sequence[str]) -> dict[str, str]:
-    """Entity tokens and version read back from path segments relative to *project_path* (ADR 0097)."""
+    """Entity tokens and version read back from path segments relative to *project_path*."""
     return _resolver().path_to_tokens(project_path, rel_parts)
 
 
@@ -134,7 +134,7 @@ def _read_modif_logs(folder: Path) -> list[dict[str, object]]:
 
 
 class _FluxPublishStore:
-    """The brick's PublishStore over core.publish_store: template folders, vNNN/ and last/ (ADR 0017, 0097)."""
+    """The brick's PublishStore over core.publish_store: template folders, vNNN/ and last/."""
 
     def publish_folder(self, project_path: Path, file_name: str) -> Path | None:
         return resolve.resolve_publish_path(project_path, file_name)

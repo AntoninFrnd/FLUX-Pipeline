@@ -29,13 +29,18 @@ def folder_videos(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
 
-    videos = [entry for entry in folder.iterdir() if entry.is_file() and is_video(entry)]
+    videos: list[Path] = []
+    for entry in folder.iterdir():
+        if entry.is_file() and is_video(entry):
+            videos.append(entry)
     return without_last_copy(videos)
 
 
 def sibling_videos(playable: list[MediaItem]) -> list[Path]:
     """The other videos of the folders of *playable*, each once, the asked ones left out."""
-    asked = {Path(item["path"]).resolve() for item in playable}
+    asked: set[Path] = set()
+    for item in playable:
+        asked.add(Path(item["path"]).resolve())
     folders = dict.fromkeys(Path(item["path"]).parent for item in playable)
 
     siblings: list[Path] = []

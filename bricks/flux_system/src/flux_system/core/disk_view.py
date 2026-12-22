@@ -18,11 +18,10 @@ def build_view(
     """Disk page payload from {project name: index, or None when the project was never indexed}."""
     present = {name: index for name, index in indexes.items() if index is not None}
 
-    files = (
-        (size, f"{name}/{relative}", name, modified)
-        for name, index in present.items()
-        for relative, size, modified in index["files"]
-    )
+    files: list[tuple[int, str, str, float]] = []
+    for name, index in present.items():
+        for relative, size, modified in index["files"]:
+            files.append((size, f"{name}/{relative}", name, modified))
     heaviest = heapq.nlargest(limit, files, key=lambda row: row[0])
 
     # (project, total size, file count), heaviest project first.

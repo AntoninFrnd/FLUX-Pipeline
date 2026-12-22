@@ -48,7 +48,11 @@ class Assets:
             raise ValueError(f"Asset '{name}' already exists with type '{known}'")
         # Windows disks are case-insensitive: 'oldTree' and 'oldtree' would be one folder.
         names = cast("dict[str, object]", tokens.get("name", {}))
-        clash = next((other for other in names if other.lower() == name.lower() and other != name), None)
+        clash: str | None = None
+        for other in names:
+            if other.lower() == name.lower() and other != name:
+                clash = other
+                break
         if clash:
             raise ValueError(f"Asset '{name}' clashes with existing asset '{clash}' (case only)")
 
@@ -81,11 +85,14 @@ class Assets:
                     added += 1
 
         shots_root = project_path / SHOTS_DIR
-        seq_dirs: list[tuple[str | None, Path]]
+        seq_dirs: list[tuple[str | None, Path]] = []
         if tokens.get("ep"):
-            seq_dirs = [(ep_dir.name, seq_dir) for ep_dir in _subdirs(shots_root) for seq_dir in _subdirs(ep_dir)]
+            for ep_dir in _subdirs(shots_root):
+                for seq_dir in _subdirs(ep_dir):
+                    seq_dirs.append((ep_dir.name, seq_dir))
         else:
-            seq_dirs = [(None, seq_dir) for seq_dir in _subdirs(shots_root)]
+            for seq_dir in _subdirs(shots_root):
+                seq_dirs.append((None, seq_dir))
         for ep, seq_dir in seq_dirs:
             if not seq_dir.name.isdigit():
                 continue
@@ -113,6 +120,10 @@ class Assets:
 
 def _subdirs(folder: Path) -> list[Path]:
     try:
-        return [child for child in folder.iterdir() if child.is_dir() and not child.name.startswith(".")]
+        children: list[Path] = []
+        for child in folder.iterdir():
+            if child.is_dir() and not child.name.startswith("."):
+                children.append(child)
+        return children
     except OSError:
         return []
