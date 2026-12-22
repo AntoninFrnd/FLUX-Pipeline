@@ -158,7 +158,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
       {!proj && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucun projet actif.', 'No active project.')}</div>}
       {proj && (
         <div className="card" style={{ padding: '10px 12px', display: 'grid', gridTemplateColumns: '200px 1fr', gap: '8px 12px', alignItems: 'center' }}>
-          <span className="cap">Identifiant</span>
+          <span className="cap">{tr('Identifiant', 'Identifier')}</span>
           <span style={{ ...mono, color: 'var(--ink-4)' }}>{proj.project_id}</span>
           {!adv && <>
           <span className="cap">FPS</span>
@@ -171,24 +171,24 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
           </div>
           </>}
           {adv && <>
-          <span className="cap">USD metres par unite</span>
+          <span className="cap">{tr('USD metres par unite', 'USD meters per unit')}</span>
           <input style={{ ...inputStyle, width: 90 }} value={mpu} onChange={e => setMpu(e.target.value)} />
-          <span className="cap">USD axe vertical</span>
+          <span className="cap">{tr('USD axe vertical', 'USD up axis')}</span>
           <select style={{ ...inputStyle, width: 90 }} value={upAxis} onChange={e => setUpAxis(e.target.value)}>
             <option value="Y">Y</option>
             <option value="Z">Z</option>
           </select>
-          <span className="cap">Config OCIO</span>
+          <span className="cap">{tr('Config OCIO', 'OCIO config')}</span>
           <input style={inputStyle} value={ocio} onChange={e => setOcio(e.target.value)} placeholder={tr('vide = celle du logiciel', 'empty = the software one')} />
-          <span className="cap">Variables d'env (CLE=valeur)</span>
+          <span className="cap">{tr('Variables d\'env (CLE=valeur)', 'Env variables (KEY=value)')}</span>
           <textarea style={{ ...inputStyle, minHeight: 54, resize: 'vertical' }} value={envText} onChange={e => setEnvText(e.target.value)} />
-          <span className="cap">LAST : lien au-dela de (Go)</span>
+          <span className="cap">{tr('LAST : lien au-dela de (Go)', 'LAST: link above (GB)')}</span>
           <input style={{ ...inputStyle, width: 90 }} value={threshold} onChange={e => setThreshold(e.target.value)} />
-          <span className="cap">LAST : mode par extension</span>
+          <span className="cap">{tr('LAST : mode par extension', 'LAST: mode per extension')}</span>
           <textarea
             style={{ ...inputStyle, minHeight: 54, resize: 'vertical' }} value={modesText}
             onChange={e => setModesText(e.target.value)}
-            placeholder={`.abc=link   (modes : ${proj.last_modes.join(', ')})`}
+            placeholder={tr(`.abc=link   (modes : ${proj.last_modes.join(', ')})`, `.abc=link (modes: ${proj.last_modes.join(', ')})`)}
           />
           </>}
           <span />
@@ -235,17 +235,17 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
                 <div style={{ display: 'flex', gap: 4 }}>
                   {[true, false].map(v => (
                     <Btn key={String(v)} sm ghost={sw.value !== v} primary={sw.value === v} onClick={() => saveSwitch(name, v)}>
-                      {v ? 'Oui' : 'Non'}
+                      {v ? tr('Oui', 'Yes') : tr('Non', 'No')}
                     </Btn>
                   ))}
                 </div>
               ) : (
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                   <input style={{ ...inputStyle, width: 70 }} value={numDraft[name] ?? ''} onChange={e => setNumDraft(d => ({ ...d, [name]: e.target.value }))} />
-                  <Btn sm ghost onClick={() => saveSwitch(name, Number(numDraft[name]))}>Appliquer</Btn>
+                  <Btn sm ghost onClick={() => saveSwitch(name, Number(numDraft[name]))}>{tr('Appliquer', 'Apply')}</Btn>
                 </div>
               )}
-              <Btn sm ghost disabled={sw.saved === null || sw.saved === undefined} title="Revenir au defaut" onClick={() => saveSwitch(name, null)}>
+              <Btn sm ghost disabled={sw.saved === null || sw.saved === undefined} title={tr('Revenir au defaut', 'Back to default')} onClick={() => saveSwitch(name, null)}>
                 <RotateCcw size={10} strokeWidth={2} />
               </Btn>
             </div>

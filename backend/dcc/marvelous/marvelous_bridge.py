@@ -27,6 +27,12 @@
 #
 # NOTE: export_api function names and ImportExportOption fields changed across
 # Marvelous versions; they are looked up defensively and must be verified live.
+# Marvelous's objects have no types, and its Python may lack typing and contextlib: import neither.
+# Imports beside the code they serve, prints for the software's console, host API names.
+# ruff: noqa: ANN001, ANN202, T201, SIM105, UP031
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false, reportAttributeAccessIssue=false, reportOptionalMemberAccess=false, reportMissingTypeArgument=false, reportUnknownLambdaType=false, reportConstantRedefinition=false, reportPossiblyUnboundVariable=false, reportGeneralTypeIssues=false, reportUnusedVariable=false, reportArgumentType=false, reportCallIssue=false, reportMissingParameterType=false
+# Not formatted: Marvelous' editor mangles double quotes.
+# fmt: off
 
 import builtins
 import json
@@ -38,7 +44,7 @@ import time as _time
 try:
     import export_api as _export_api
     _MD_AVAILABLE = True
-except Exception:  # noqa: BLE001 - importable from the backend for a syntax check
+except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
     _export_api = None
     _MD_AVAILABLE = False
 
@@ -74,7 +80,7 @@ def _state():
     return st
 
 
-def _diag(msg):
+def _diag(msg: str) -> None:
     try:
         # Resolved per call: tests redirect FLUX_MD_MAILBOX_ROOT after import and
         # must not write into the artist's real log (FLUX shows its last lines).
@@ -85,19 +91,22 @@ def _diag(msg):
     print('[FLUX] ' + msg)
 
 
-def _has(module):
+def _has(module) -> bool:
     try:
         __import__(module)
         return True
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return False
 
 
 def _environment():
     '''What this Marvelous Python offers, for the log (the next surprise is read there).'''
-    mods = ' '.join('%s=%s' % (m, 'y' if _has(m) else 'n')
-                    for m in ('ctypes', '_socket', 'select', 'threading', '_json'))
-    return 'python %s, %s, api=%s' % (sys.version.split()[0], mods, _MD_AVAILABLE)
+    found = []
+    for m in ('ctypes', '_socket', 'select', 'threading', '_json'):
+        flag = 'y' if _has(m) else 'n'
+        found.append(f'{m}={flag}')
+    mods = ' '.join(found)
+    return f'python {sys.version.split()[0]}, {mods}, api={_MD_AVAILABLE}'
 
 
 # -- Windows message pump: keeps Marvelous' interface alive while we serve --------
@@ -112,16 +121,16 @@ def _make_pump():
     if os.path.isdir(PYLIB) and PYLIB not in sys.path:
         sys.path.insert(0, PYLIB)
     try:
-        import ctypes
-        from ctypes import wintypes
+        import ctypes  # noqa: PLC0415  loaded on use
+        from ctypes import wintypes  # noqa: PLC0415  loaded on use
         user32 = ctypes.windll.user32
-    except Exception as exc:  # noqa: BLE001
-        _diag('ctypes unavailable (%r): one-shot mode' % (exc,))
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+        _diag(f'ctypes unavailable ({exc!r}): one-shot mode')
         return None
     msg = wintypes.MSG()
     pm_remove, wm_quit = 0x0001, 0x0012
 
-    def pump():
+    def pump() -> bool:
         while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, pm_remove):
             if msg.message == wm_quit:
                 user32.PostQuitMessage(int(msg.wParam))
@@ -136,20 +145,20 @@ def _make_pump():
 # -- mailbox ---------------------------------------------------------------------
 
 
-def _write_json(path, data):
+def _write_json(path: str, data) -> None:
     tmp = path + '.tmp'
     with open(tmp, 'w') as fh:
         json.dump(data, fh)
     os.replace(tmp, path)
 
 
-def _heartbeat(mode):
+def _heartbeat(mode: str) -> None:
     try:
         _write_json(os.path.join(MAILBOX, 'alive.json'),
                     {'pid': os.getpid(), 'version': _version() if _MD_AVAILABLE else 'Marvelous Designer',
                      'time': _time.time(), 'mode': mode})
     except OSError as exc:
-        _diag('heartbeat failed: %r' % (exc,))
+        _diag(f'heartbeat failed: {exc!r}')
 
 
 def _pending():
@@ -159,7 +168,7 @@ def _pending():
     except OSError:
         return []
 
-    def age(path):
+    def age(path: str):
         try:
             return os.path.getmtime(path)
         except OSError:
@@ -191,14 +200,14 @@ _OPTION_FIELDS = {
 }
 
 
-def _module(name):
+def _module(name: str):
     try:
         return __import__(name)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return None
 
 
-def _export_functions(fmt):
+def _export_functions(fmt: str):
     # Functions that write *fmt*: export_api ones named after the format (ExportOBJ,
     # ExportAlembicW...), plus for .zprj the utility_api project savers.
     words = _FORMAT_WORDS.get(fmt, (fmt,))
@@ -253,7 +262,7 @@ def _signatures(fn):
     return sigs
 
 
-def _find_class(short):
+def _find_class(short: str):
     # The class *short* (ImportExportOption, ExportUSDOption...) in whichever module
     # Marvelous registered it.
     names = ['ApiTypes', 'export_api', 'import_api', 'utility_api', 'fabric_api', 'pattern_api']
@@ -265,7 +274,7 @@ def _find_class(short):
     return None
 
 
-def _fill_option(obj, opts):
+def _fill_option(obj, opts: dict):
     # Set the FLUX options on an ImportExportOption (only the fields it has).
     for key, fields in _OPTION_FIELDS.items():
         if key not in opts or opts[key] is None:
@@ -274,13 +283,13 @@ def _fill_option(obj, opts):
             if hasattr(obj, field):
                 try:
                     setattr(obj, field, float(opts[key]) if key == 'scale' else bool(opts[key]))
-                except Exception:  # noqa: BLE001
+                except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                     pass
                 break
     return obj
 
 
-def _build_args(types, path, opts):
+def _build_args(types, path: str, opts: dict):
     # Arguments for one signature, or None when a type is unknown.
     args = []
     for typ in types:
@@ -294,7 +303,7 @@ def _build_args(types, path, opts):
                 return None
             try:
                 obj = cls()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 return None
             args.append(_fill_option(obj, opts) if short == 'ImportExportOption' else obj)
         elif low == 'bool':
@@ -308,7 +317,7 @@ def _build_args(types, path, opts):
     return args
 
 
-def _candidates(fmt, path, opts):
+def _candidates(fmt: str, path: str, opts: dict):
     # [(label, fn, args)] best first: calls that pass option objects first (the
     # path-only variants may open Marvelous' own export dialog), then the rest.
     out = []
@@ -319,13 +328,17 @@ def _candidates(fmt, path, opts):
             args = _build_args(types, path, opts)
             if args is None:
                 continue
-            n_opt = sum(1 for t in types if t.split('::')[-1].strip().endswith(('Option', 'Options')))
+            n_opt = 0
+            for t in types:
+                short = t.split('::')[-1].strip()
+                if short.endswith(('Option', 'Options')):
+                    n_opt += 1
             out.append((-n_opt, -len(args), name, fn, args))
     out.sort(key=lambda c: (c[0], c[1], c[2]))
     return [(c[2], c[3], c[4]) for c in out]
 
 
-def _written(path, out_dir, ext, before):
+def _written(path: str, out_dir: str, ext: str, before):
     # Files of *ext* that appeared in *out_dir* (or *path* itself).
     if os.path.isfile(path):
         return [path]
@@ -333,15 +346,18 @@ def _written(path, out_dir, ext, before):
         now = set(os.listdir(out_dir))
     except OSError:
         return []
-    return sorted(os.path.join(out_dir, n).replace(chr(92), '/') for n in now - before
-                  if n.lower().endswith('.' + ext))
+    files = []
+    for n in now - before:
+        if n.lower().endswith('.' + ext):
+            files.append(os.path.join(out_dir, n).replace(chr(92), '/'))
+    return sorted(files)
 
 
-def _call_export(fmt, path, opts):
+def _call_export(fmt: str, path: str, opts: dict):
     # Call the candidates of *fmt* until one really writes a file.
     cands = _candidates(fmt, path, opts)
     if not cands:
-        raise RuntimeError('export %s absent de cette version de Marvelous' % fmt)
+        raise RuntimeError(f'export {fmt} absent de cette version de Marvelous')
     out_dir = os.path.dirname(path)
     errors = []
     for name, fn, args in cands:
@@ -351,15 +367,15 @@ def _call_export(fmt, path, opts):
             before = set()
         try:
             res = fn(*args)
-        except Exception as exc:  # noqa: BLE001 - wrong signature for this version: next one
-            errors.append('%s: %s' % (name, exc))
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+            errors.append(f'{name}: {exc}')
             continue
         files = _written(path, out_dir, fmt, before)
         _diag('%s(%d args) -> %r, written %r' % (name, len(args), res, files))
         if files:
             return files
-        errors.append('%s: rien ecrit' % name)
-    raise RuntimeError('export %s refuse par Marvelous : %s' % (fmt, ' | '.join(errors)))
+        errors.append(f'{name}: rien ecrit')
+    raise RuntimeError('export {} refuse par Marvelous : {}'.format(fmt, ' | '.join(errors)))
 
 
 # -- import --------------------------------------------------------------------
@@ -383,7 +399,7 @@ _IMPORT_WORDS = {
 }
 
 
-def _import_functions(fmt):
+def _import_functions(fmt: str):
     # import_api functions named after *fmt* first, then the generic file importer
     # (ImportFile), which picks the reader from the extension.
     mod = _module('import_api')
@@ -405,12 +421,12 @@ def _import_functions(fmt):
     return named + generic
 
 
-def _do_import(config):
+def _do_import(config: dict) -> dict:
     if _module('import_api') is None:
         return {'status': 'error', 'msg': 'import_api non disponible (script lance hors de Marvelous ?)'}
     path = str(config.get('path') or '').replace(chr(92), '/')
     if not path or not os.path.isfile(path):
-        return {'status': 'error', 'msg': 'fichier introuvable : %s' % path}
+        return {'status': 'error', 'msg': f'fichier introuvable : {path}'}
     fmt = os.path.splitext(path)[1].lstrip('.').lower()
     opts = dict(config.get('options') or {})
     cands = []
@@ -420,25 +436,29 @@ def _do_import(config):
             args = _build_args(types, path, opts)
             if args is None:
                 continue
-            n_opt = sum(1 for t in types if t.split('::')[-1].strip().endswith(('Option', 'Options')))
+            n_opt = 0
+            for t in types:
+                short = t.split('::')[-1].strip()
+                if short.endswith(('Option', 'Options')):
+                    n_opt += 1
             # Format-specific readers before ImportFile, option objects first.
             cands.append((order, -n_opt, name, fn, args))
     cands.sort(key=lambda c: (c[0], c[1]))
     if not cands:
-        return {'status': 'error', 'msg': 'import .%s absent de cette version de Marvelous' % fmt}
+        return {'status': 'error', 'msg': f'import .{fmt} absent de cette version de Marvelous'}
     errors = []
     for _order, _n, name, fn, args in cands:
         try:
             res = fn(*args)
-        except Exception as exc:  # noqa: BLE001 - wrong signature for this version: next one
-            errors.append('%s: %s' % (name, exc))
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+            errors.append(f'{name}: {exc}')
             continue
         _diag('import %s: %s(%d args) -> %r' % (path, name, len(args), res))
         if res is False:
-            errors.append('%s: refuse' % name)
+            errors.append(f'{name}: refuse')
             continue
         return {'status': 'ok', 'function': name, 'path': path}
-    return {'status': 'error', 'msg': 'import .%s refuse par Marvelous : %s' % (fmt, ' | '.join(errors))}
+    return {'status': 'error', 'msg': 'import .{} refuse par Marvelous : {}'.format(fmt, ' | '.join(errors))}
 
 
 def _inventory():
@@ -450,7 +470,7 @@ def _inventory():
             low = n.lower()
             if low.startswith(('export', 'import')) or ('save' in low and 'proj' in low):
                 sig = _signatures(getattr(mod, n))
-                rows.append('%s.%s%s' % (mod_name, n, sig or ''))
+                rows.append('{}.{}{}'.format(mod_name, n, sig or ''))
     return rows
 
 
@@ -464,7 +484,7 @@ def _project():
         if fn:
             try:
                 name = str(fn() or '')
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 pass
     for attr in ('GetProjectFilePath', 'GetProjectPath'):
         fn = getattr(util, attr, None) if util else None
@@ -472,33 +492,33 @@ def _project():
             try:
                 path = str(fn() or '')
                 break
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 pass
     if not name and path:
         name = os.path.splitext(os.path.basename(path))[0]
     return name, path
 
 
-def _count(module_name, attrs):
+def _count(module_name: str, attrs):
     mod = _module(module_name)
     for attr in attrs:
         fn = getattr(mod, attr, None) if mod else None
         if fn:
             try:
                 return int(fn())
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 continue
     return None
 
 
-def _version():
+def _version() -> str:
     util = _module('utility_api')
     for attr in ('GetMDVersion', 'GetVersion', 'GetMajorVersion'):
         fn = getattr(util, attr, None) if util else None
         if fn:
             try:
                 return f'Marvelous Designer {fn()}'
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 continue
     return 'Marvelous Designer'
 
@@ -506,7 +526,7 @@ def _version():
 # -- actions ------------------------------------------------------------------
 
 
-def _do_info():
+def _do_info() -> dict:
     if not _MD_AVAILABLE:
         return {'status': 'error', 'msg': 'export_api non disponible (script lance hors de Marvelous ?)'}
     name, path = _project()
@@ -520,7 +540,7 @@ def _do_info():
     }
 
 
-def _do_export(config):
+def _do_export(config: dict) -> dict:
     if not _MD_AVAILABLE:
         return {'status': 'error', 'msg': 'export_api non disponible (script lance hors de Marvelous ?)'}
     out_dir = str(config.get('exportPath') or '')
@@ -539,7 +559,7 @@ def _do_export(config):
             got = _call_export(f, path, opts)
             _diag(f'export {f}: {got}')
             files.extend(got)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             _diag(f'export {f} failed: {exc!r}')
             if f == fmt:
                 return {'status': 'error', 'msg': str(exc)}
@@ -550,7 +570,7 @@ def _do_export(config):
 # -- Flows verbs (P6b step 9) ------------------------------------------------
 
 
-def _secret():
+def _secret() -> str:
     # The machine secret of the run action. Marvelous execs this script (no __file__):
     # read from %APPDATA%/FluxPipeline/bridge_secret.txt, created by the FLUX install.
     appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
@@ -563,20 +583,20 @@ def _secret():
 
 def _same(a, b):
     try:
-        import hmac
+        import hmac  # noqa: PLC0415  loaded on use
         return hmac.compare_digest(a, b)
-    except Exception:  # noqa: BLE001 - no hmac in this embedded Python
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return a == b
 
 
-def _verb_args(cmd):
+def _verb_args(cmd: dict):
     # Flows verbs send their fields at the top level; config is accepted too.
     cfg = dict(cmd.get('config') or {})
     cfg.update({k: v for k, v in cmd.items() if k not in ('action', 'config')})
     return cfg
 
 
-def _do_open(cfg):
+def _do_open(cfg: dict):
     # A .zprj replaces the scene: Marvelous does not tell whether it is modified.
     path = str(cfg.get('path') or '').replace(chr(92), '/')
     if not path.lower().endswith('.zprj'):
@@ -590,29 +610,29 @@ def _do_open(cfg):
     return resp
 
 
-def _save_zprj(path):
+def _save_zprj(path: str) -> dict:
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     got = _call_export('zprj', path, {})
-    _diag('save zprj %s: %s' % (path, got))
+    _diag(f'save zprj {path}: {got}')
     return {'status': 'ok', 'project': path, 'files': got}
 
 
-def _do_save(cfg):
+def _do_save(cfg: dict):
     _name, path = _project()
     if not path.lower().endswith('.zprj'):
         return {'status': 'error', 'msg': 'projet jamais enregistre (ou chemin inconnu) : utilise mvdSaveAs'}
     return _save_zprj(path.replace(chr(92), '/'))
 
 
-def _do_save_as(cfg):
+def _do_save_as(cfg: dict):
     path = str(cfg.get('path') or '').replace(chr(92), '/')
     if not path.lower().endswith('.zprj'):
         return {'status': 'error', 'msg': 'save_as : un projet .zprj attendu'}
     return _save_zprj(path)
 
 
-def _do_run(cfg):
-    import traceback
+def _do_run(cfg: dict) -> dict:
+    import traceback  # noqa: PLC0415  loaded on use
     expected = _secret()
     if not expected or not _same(str(cfg.get('secret') or ''), expected):
         return {'ok': False, 'status': 'error',
@@ -622,7 +642,7 @@ def _do_run(cfg):
         ns[name] = _module(name)
     try:
         exec(compile(str(cfg.get('code') or ''), '<flux flow>', 'exec'), ns)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return {'ok': False, 'status': 'error', 'error': str(exc), 'trace': traceback.format_exc()}
     result = ns.get('result')
     try:
@@ -635,7 +655,7 @@ def _do_run(cfg):
 _VERBS = {'open': _do_open, 'save': _do_save, 'save_as': _do_save_as, 'run': _do_run}
 
 
-def _dispatch(cmd):
+def _dispatch(cmd: dict):
     action = cmd.get('action', '')
     if action in _VERBS:
         if not _MD_AVAILABLE:
@@ -652,10 +672,10 @@ def _dispatch(cmd):
     if action == 'shutdown':
         _state()['stop'] = True
         return {'status': 'ok'}
-    return {'status': 'error', 'msg': 'unknown action: %s' % action}
+    return {'status': 'error', 'msg': f'unknown action: {action}'}
 
 
-def _serve_request(req_path):
+def _serve_request(req_path: str):
     '''Answer one request file; returns its action.'''
     work = req_path[:-4] + '.work'
     try:
@@ -663,17 +683,17 @@ def _serve_request(req_path):
         with open(work) as fh:
             cmd = json.load(fh)
     except (OSError, ValueError) as exc:
-        _diag('unreadable request %s: %r' % (req_path, exc))
+        _diag(f'unreadable request {req_path}: {exc!r}')
         return ''
     try:
         resp = _dispatch(cmd)
-    except Exception as exc:  # noqa: BLE001 - reported to FLUX
-        _diag('request failed: %r' % (exc,))
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+        _diag(f'request failed: {exc!r}')
         resp = {'status': 'error', 'msg': str(exc)}
     try:
         _write_json(req_path[:-4] + '.resp', resp)
     except OSError as exc:
-        _diag('answer not written: %r' % (exc,))
+        _diag(f'answer not written: {exc!r}')
     try:
         os.remove(work)
     except OSError:
@@ -681,14 +701,14 @@ def _serve_request(req_path):
     return str(cmd.get('action', ''))
 
 
-def serve(pump=None):
+def serve(pump=None) -> None:
     '''Serve FLUX until Marvelous closes or FLUX sends shutdown (never returns before).
 
     *pump*: the message pump (tests); default = Marvelous' Windows queue, or one-shot
     mode when ctypes is missing.'''
     st = _state()
     if st['running']:
-        _diag('Marvelous bridge already running (%s)' % MAILBOX)
+        _diag(f'Marvelous bridge already running ({MAILBOX})')
         return
     try:
         os.makedirs(MAILBOX, exist_ok=True)
@@ -696,18 +716,18 @@ def serve(pump=None):
             if name.endswith(('.req', '.work', '.resp', '.tmp')):
                 os.remove(os.path.join(MAILBOX, name))
     except OSError as exc:
-        _diag('mailbox unusable %s: %r' % (MAILBOX, exc))
+        _diag(f'mailbox unusable {MAILBOX}: {exc!r}')
         return
     if pump is None:
         pump = _make_pump()
     one_shot = pump is None
     mode = 'one-shot' if one_shot else 'live'
     st.update(running=True, stop=False)
-    _diag('Marvelous bridge ready, mailbox %s, mode %s (%s)' % (MAILBOX, mode, _environment()))
+    _diag(f'Marvelous bridge ready, mailbox {MAILBOX}, mode {mode} ({_environment()})')
     try:
         _diag('api functions: ' + ' ; '.join(_inventory()))
-    except Exception as exc:  # noqa: BLE001 - the log line is a help, never a failure
-        _diag('inventory failed: %r' % (exc,))
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+        _diag(f'inventory failed: {exc!r}')
     last_beat = 0.0
     started = _time.time()
     try:

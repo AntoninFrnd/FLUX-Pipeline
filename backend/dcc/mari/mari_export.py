@@ -10,25 +10,26 @@ from __future__ import annotations
 import tempfile
 import time
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
 from flux_naming.constants import DEFAULT_VARIANT
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 
 def publish_mari(
     project: str,
-    asset: dict,
+    asset: dict[str, Any],
     variant: str = DEFAULT_VARIANT,
     file_format: str = "tif",
     conform_tx: bool = False,
     description: str = "",
     user: str = "unknown",
     channels: list[str] | None = None,
-    channel_params: dict[str, dict] | None = None,
+    channel_params: dict[str, dict[str, Any]] | None = None,
     tx_only: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Export Mari channels and ingest them into FLUX as tasks of *asset* ({type, name,
     step}), one publish per channel (the channel's map is the task).
 
@@ -36,8 +37,9 @@ def publish_mari(
     FLUX then writes each map in its own format / bit depth / size (*channel_params*
     {channel: {"format", "bit_depth", "size"}}, missing = *file_format* at the channel's
     own depth and size)."""
-    from core.paths import get_project_path
-    from dcc.mari.client import mari_client
+    from core.paths import get_project_path  # noqa: PLC0415  loaded on use
+
+    from dcc.mari.client import mari_client  # noqa: PLC0415  loaded on use
 
     project_path = get_project_path(project)
     if not project_path.exists():
@@ -49,29 +51,38 @@ def publish_mari(
     # depth, FLUX then keeps the file as is (no re-encode of every tile).
     params = channel_params or {}
     formats = {"*": file_format}
-    formats.update({c: str(p.get("format")) for c, p in params.items() if p.get("format")})
-    sizes = {c: int(p["size"]) for c, p in params.items() if str(p.get("size") or "").isdigit()}
+    for c, p in params.items():
+        if p.get("format"):
+            formats[c] = str(p.get("format"))
+    sizes: dict[str, int] = {}
+    for c, p in params.items():
+        size = str(p.get("size") or "")
+        if size.isdigit():
+            sizes[c] = int(p["size"])
     t0 = time.monotonic()
     result = mari_client.export(str(export_dir), "auto", channels or None, formats, sizes)
-    timings = [f"export Mari {time.monotonic() - t0:.0f} s"
-               + (" (nodes FLUX Export)" if result.get("mode") == "nodes" else "")]
+    timings = [
+        f"export Mari {time.monotonic() - t0:.0f} s" + (" (nodes FLUX Export)" if result.get("mode") == "nodes" else "")
+    ]
     if not result.get("ok"):
         log.warning("Mari export failed: %s", result.get("error"))
         return {"ok": False, "error": result.get("error", "Mari export failed")}
 
-    from dcc.substance_painter.substance_export import _conform_published, _exported_files
-    from dcc.texture_publish import convert_to_tx, publish_maps
+    from dcc.substance_painter.substance_export import (  # noqa: PLC0415  loaded on use
+        _conform_published,  # pyright: ignore[reportPrivateUsage]
+        _exported_files,  # pyright: ignore[reportPrivateUsage]
+    )
+    from dcc.texture_publish import convert_to_tx, publish_maps  # noqa: PLC0415  loaded on use
 
     files = [f for f in _exported_files(export_dir, result.get("files", [])) if "$UDIM" not in f.name]
     if not files:
         return {"ok": False, "error": "Mari export produced no channels"}
 
-    from dcc.texture_convert import convert_maps
+    from dcc.texture_convert import convert_maps  # noqa: PLC0415  loaded on use
 
     conv_dir = Path(tempfile.mkdtemp(prefix="flux_mari_maps_"))
     t0 = time.monotonic()
-    files, conv_warnings = convert_maps(files, conv_dir, params, file_format,
-                                        key_of=lambda f: f.name.split(".")[0])
+    files, conv_warnings = convert_maps(files, conv_dir, params, file_format, key_of=lambda f: f.name.split(".")[0])
     timings.append(f"conversion {time.monotonic() - t0:.0f} s")
     if not files:
         return {"ok": False, "error": "Aucune map convertie : " + " ; ".join(conv_warnings[:3])}
@@ -82,9 +93,10 @@ def publish_mari(
         conv_warnings += tx_warnings
         timings.append(f".tx {time.monotonic() - t0:.0f} s")
     t0 = time.monotonic()
-    published, warnings = publish_maps(files, project_path, project, asset, variant, description, user,
-                                       whole_name=True, soft="mari")
-    warnings = [f"Mari : {e}" for e in result.get("errors") or []] + conv_warnings + warnings
+    published, warnings = publish_maps(
+        files, project_path, project, asset, variant, description, user, whole_name=True, soft="mari"
+    )
+    warnings = [f"Mari : {e}" for e in cast("list[object]", result.get("errors") or [])] + conv_warnings + warnings
     for w in warnings:
         log.warning("Mari publish: %s", w)
     timings.append(f"copie {time.monotonic() - t0:.0f} s")
@@ -98,5 +110,10 @@ def publish_mari(
 
     if not published:
         return {"ok": False, "error": "No Mari channel could be published"}
-    return {"ok": True, "published": published, "tx": tx_paths or None, "warnings": warnings,
-            "timings": ", ".join(timings)}
+    return {
+        "ok": True,
+        "published": published,
+        "tx": tx_paths or None,
+        "warnings": warnings,
+        "timings": ", ".join(timings),
+    }

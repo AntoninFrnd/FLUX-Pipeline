@@ -16,7 +16,8 @@ def documents_dir() -> Path:
     if platform.system() != "Windows":
         return Path.home() / "Documents"
     try:
-        import winreg
+        import winreg  # noqa: PLC0415  Windows only
+
         key = winreg.OpenKey(
             winreg.HKEY_CURRENT_USER,
             r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders",
@@ -24,5 +25,5 @@ def documents_dir() -> Path:
         val, _ = winreg.QueryValueEx(key, "Personal")
         winreg.CloseKey(key)
         return Path(val)
-    except Exception:  # noqa: BLE001 - registry unavailable: plain default
+    except Exception:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         return Path.home() / "Documents"

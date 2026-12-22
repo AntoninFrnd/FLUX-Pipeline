@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import type { DccStatusMap } from '../types'
 import { api } from '../api/client'
 import { reconcileChoices, targetPort, type ActiveChoice, type Choices } from '../lib/activeInstance'
+import { useTr } from '../i18n'
 
 const LS_KEY = 'flux.activeInstance'   // { [dccStatusKey]: {port, pid} } (old: port only)
 const LS_OFF_KEY = 'flux.disconnectedInstances'   // { [dccStatusKey]: true }
@@ -99,6 +100,7 @@ export interface ActiveInstances {
 }
 
 export function useActiveInstances(status: DccStatusMap): ActiveInstances {
+  const { tr } = useTr()
   const [map, setMap] = useState<Choices>(readMap)
   const [off, setOff] = useState<Record<string, boolean>>(readOff)
   // One warning per lost choice, not one per status tick.
@@ -112,8 +114,8 @@ export function useActiveInstances(status: DccStatusMap): ActiveInstances {
       if (warned.current[l.dcc] === key) continue
       warned.current[l.dcc] = key
       toast.warning(l.taken
-        ? `${l.dcc} choisi (port ${l.lost.port}) fermé : FLUX travaille maintenant avec ${l.taken.label ?? `le port ${l.taken.port}`}`
-        : `${l.dcc} choisi (port ${l.lost.port}) fermé : ${l.remaining} autres ouverts, choisis celui qui travaille dans le launcher`)
+        ? tr(`${l.dcc} choisi (port ${l.lost.port}) fermé : FLUX travaille maintenant avec ${l.taken.label ?? `le port ${l.taken.port}`}`, `${l.dcc} chosen (port ${l.lost.port}) closed: FLUX now works with ${l.taken.label ?? `le port ${l.taken.port}`}`)
+        : tr(`${l.dcc} choisi (port ${l.lost.port}) fermé : ${l.remaining} autres ouverts, choisis celui qui travaille dans le launcher`, `${l.dcc} chosen (port ${l.lost.port}) closed: ${l.remaining} others open, choose the one that works in the launcher`))
     }
     if (r.changed) {
       setMap(r.choices)

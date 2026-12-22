@@ -13,8 +13,10 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.user_dirs import documents_dir
 
 log = get_logger(__name__)
@@ -48,16 +50,19 @@ def get_startup_file(exe_path: str | None = None) -> Path | None:
 
 
 def is_installed(exe_path: str | None = None) -> bool:
-    f = get_startup_file()
+    f = cast("Path", get_startup_file())
     return bool(f and f.exists())
 
 
-def install(exe_path: str | None = None) -> dict:
-    dest = get_startup_file()
+def install(exe_path: str | None = None) -> dict[str, Any]:
+    dest = cast("Path", get_startup_file())
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_PLUGIN_SRC, dest)
-        from dcc.bridge_secret import write_sidecar   # secret of the `run` action (__init__.json)
+        from dcc.bridge_secret import (  # noqa: PLC0415  loaded on use
+            write_sidecar,
+        )  # secret of the `run` action (__init__.json)
+
         write_sidecar(dest)
         (dest.parent / "pluginInfo.json").write_text(json.dumps(_PLUGIN_INFO, indent=2), encoding="utf-8")
     except OSError as exc:
@@ -66,7 +71,7 @@ def install(exe_path: str | None = None) -> dict:
     return {"success": True, "message": f"installed -> {dest.parent}", "path": str(dest)}
 
 
-def uninstall(exe_path: str | None = None) -> dict:
+def uninstall(exe_path: str | None = None) -> dict[str, Any]:
     folder = _plugins_dir() / _PACKAGE_NAME
     try:
         if folder.exists():
@@ -78,9 +83,12 @@ def uninstall(exe_path: str | None = None) -> dict:
 
 def diagnose(max_lines: int = 4) -> str:
     """Why Designer may not answer, in words: where the bridge is and its last log lines."""
-    f = get_startup_file()
-    parts = [f"Bridge installe dans : {f.parent}" if f.exists()
-             else "Bridge non installe (bouton Plug de Designer dans la barre de gauche)"]
+    f = cast("Path", get_startup_file())
+    parts = [
+        f"Bridge installe dans : {f.parent}"
+        if f.exists()
+        else "Bridge non installe (bouton Plug de Designer dans la barre de gauche)"
+    ]
     try:
         lines = _BRIDGE_LOG.read_text(encoding="utf-8", errors="replace").strip().splitlines()
     except OSError:
@@ -88,6 +96,9 @@ def diagnose(max_lines: int = 4) -> str:
     if lines:
         parts.append("Log du bridge : " + " / ".join(lines[-max_lines:]))
     elif f.exists():
-        parts.append("Designer n'a jamais lance le bridge (aucun log " + str(_BRIDGE_LOG)
-                     + ") : relance Designer, verifie Tools > Plugin Manager")
+        parts.append(
+            "Designer n'a jamais lance le bridge (aucun log "
+            + str(_BRIDGE_LOG)
+            + ") : relance Designer, verifie Tools > Plugin Manager"
+        )
     return ". ".join(parts)

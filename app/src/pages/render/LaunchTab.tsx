@@ -257,7 +257,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
             </div>
           )}
           <div style={{ display: 'flex', gap: 6 }}>
-            <input style={input} value={usdPath} placeholder="\\serveur\...\shot.usd" onChange={e => setUsdPath(e.target.value)}
+            <input style={input} value={usdPath} placeholder={tr('\\\\serveur\\...\\shot.usd', '\\\\server\\...\\shot.usd')} onChange={e => setUsdPath(e.target.value)}
               onBlur={() => void detectUsdRange(usdPath)} />
             <button type="button" style={btn()} onClick={() => void browseUsd()}>{tr('Parcourir', 'Browse')}</button>
           </div>

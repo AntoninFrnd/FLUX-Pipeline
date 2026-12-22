@@ -25,6 +25,8 @@ import { useTr } from '../../i18n'
 const ORIGIN_LABELS: Array<{ id: PreviewOrigin; label: string }> = [
   { id: 'auto', label: 'Auto' }, { id: 'ref', label: 'Ref' }, { id: 'publish', label: 'Publish' },
 ]
+// The source list comes from previewEdit.ts: only these two of its labels are French.
+const SOURCE_LABEL_EN: Record<string, string> = { all: 'All', animatic: 'Animatic' }
 
 // mov: H.264 playblasts play in Chromium; a codec it cannot decode (ProRes) ends in onError.
 const PLAYABLE = ['mp4', 'mov', 'webm', 'ogv', 'ogg', 'm4v', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'svg']
@@ -89,7 +91,7 @@ export function TimelinePreview({ project, state, selection, previews, loading, 
   const scope = () => {
     const seqId = montage ? montage.seqId : (seq?.id ?? shotSeq?.id)
     const list = buildMontage(state, previews, source, fps, framesOf, seqId, origin)
-    const name = seqId ? state.sequences.find(s => s.id === seqId)?.name ?? 'Montage' : `${project} montage`
+    const name = seqId ? state.sequences.find(s => s.id === seqId)?.name ?? tr('Montage', 'Edit') : tr(`${project} montage`, `${project} edit`)
     return { list, name }
   }
   const keyframeScope = () => { const { list, name } = scope(); sendToKeyframe(list, name) }
@@ -112,7 +114,7 @@ export function TimelinePreview({ project, state, selection, previews, loading, 
       })
       for (const w of r.warnings) toast.warning(w)
     } catch (e) {
-      toast.error(`Export impossible : ${e instanceof Error ? e.message : String(e)}`, { id })
+      toast.error(tr(`Export impossible : ${e instanceof Error ? e.message : String(e)}`, `Export failed: ${e instanceof Error ? e.message : String(e)}`), { id })
     } finally { setExporting(false) }
   }
 
@@ -120,17 +122,17 @@ export function TimelinePreview({ project, state, selection, previews, loading, 
     <div className="timeline-preview">
       <div className="timeline-preview-head">
         <span className="timeline-preview-title">
-          {montage ? `Montage · ${montage.seqId ? state.sequences.find(s => s.id === montage.seqId)?.name ?? '' : tr('tout le film', 'the whole film')}`
+          {montage ? tr(`Montage · ${montage.seqId ? state.sequences.find(s => s.id === montage.seqId)?.name ?? '' : tr('tout le film', 'the whole film')}`, `Edit · ${montage.seqId ? state.sequences.find(s => s.id === montage.seqId)?.name ?? '' : tr('tout le film', 'the whole film')}`)
             : shot ? `${shotSeq?.name ?? ''} ${shot.name}` : seq ? seq.name : tr('Aperçu', 'Preview')}
         </span>
         <label className="timeline-preview-source">
           <span>Source</span>
           <select value={source} onChange={e => setSource(e.target.value)} aria-label={tr('Source de l’aperçu', 'Preview source')}>
-            {sources.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            {sources.map(o => <option key={o.id} value={o.id}>{tr(o.label, SOURCE_LABEL_EN[o.id] ?? o.label)}</option>)}
           </select>
         </label>
         <label className="timeline-preview-source" title={tr('Origine des médias : Auto (ref sinon publish), Ref (dépôt /ref), Publish (publiés)', 'Media origin: Auto (ref, else publish), Ref (/ref drop), Publish (published)')}>
-          <span>Origine</span>
+          <span>{tr('Origine', 'Origin')}</span>
           <select value={origin} onChange={e => setOrigin(e.target.value as PreviewOrigin)} aria-label={tr('Origine de l’aperçu', 'Preview origin')}>
             {ORIGIN_LABELS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
@@ -141,7 +143,7 @@ export function TimelinePreview({ project, state, selection, previews, loading, 
           : <button className="timeline-preview-btn" disabled={state.shots.length === 0}
               onClick={() => setMontage({ seqId: seq?.id ?? shotSeq?.id })}
               title={seq || shotSeq ? tr(`Lire les shots de ${(seq ?? shotSeq)!.name} à la suite`, `Play the shots of ${(seq ?? shotSeq)!.name} in a row`) : tr('Lire tous les shots à la suite', 'Play all the shots in a row')}>
-              <Play size={11} /> Montage{seq || shotSeq ? ` ${(seq ?? shotSeq)!.name}` : ''}
+              <Play size={11} /> {tr('Montage', 'Edit')}{seq || shotSeq ? ` ${(seq ?? shotSeq)!.name}` : ''}
             </button>}
         {!montage && (
           <button className="timeline-preview-btn" disabled={state.shots.length === 0} onClick={() => setMontage({})} title={tr('Lire tous les shots du film à la suite', 'Play all the shots of the film in a row')}>
@@ -172,7 +174,7 @@ export function TimelinePreview({ project, state, selection, previews, loading, 
           media={pickMedia(previews[shot.id] ?? [], previewCandidates(state, shot), source, shotOrigin(shot, origin))
             .map(m => applyVersion(m, shot.preview_version))}
           empty={source === 'auto' || source === 'all' ? tr('Rien de publié en Production pour ce shot', 'Nothing published in Production for this shot')
-            : tr(`Rien de publié en ${sources.find(o => o.id === source)?.label ?? source} pour ce shot`, `Nothing published in ${sources.find(o => o.id === source)?.label ?? source} for this shot`)} />
+            : tr(`Rien de publié en ${sources.find(o => o.id === source)?.label ?? source} pour ce shot`, `Nothing published in ${SOURCE_LABEL_EN[source] ?? sources.find(o => o.id === source)?.label ?? source} for this shot`)} />
       </>) : (
         <div className="timeline-preview-empty">{seq ? tr(`${seq.name} : lancez son montage ou choisissez un shot.`, `${seq.name}: start its edit or choose a shot.`) : tr('Choisissez un shot pour voir son aperçu.', 'Choose a shot to see its preview.')}</div>
       )}
@@ -190,10 +192,10 @@ function ShotSourcePicker({ shot, groups, onPick }: {
   const missing = !!value && !groups.some(g => g.id === value)
   return (
     <label className="timeline-preview-source" title={tr('Département utilisé pour ce plan dans le montage (partagé avec l\'équipe)', 'Department used for this shot in the edit (shared with the team)')}>
-      <span>Plan</span>
+      <span>{tr('Plan', 'Shot')}</span>
       <select value={value} onChange={e => onPick(e.target.value || null)} aria-label={tr(`Département de ${shot.name} dans le montage`, `Department of ${shot.name} in the edit`)}>
-        <option value="">Source globale</option>
-        {groups.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}
+        <option value="">{tr('Source globale', 'Global source')}</option>
+        {groups.map(g => <option key={g.id} value={g.id}>{tr(g.label, SOURCE_LABEL_EN[g.id] ?? g.label)}</option>)}
         {missing && <option value={value}>{value} {tr('(vide, source globale)', '(empty, global source)')}</option>}
       </select>
     </label>
@@ -212,10 +214,10 @@ function ShotOriginPicker({ shot, versions, onPick }: {
   const missing = !!version && !versions.some(v => v.version === version)
   return (<>
     <label className="timeline-preview-source" title={tr('Origine des médias de ce plan (partagé avec l\'équipe)', 'Media origin of this shot (shared with the team)')}>
-      <span>Origine</span>
+      <span>{tr('Origine', 'Origin')}</span>
       <select value={origin} onChange={e => onPick({ preview_origin: (e.target.value || undefined) as PreviewOrigin | undefined, preview_version: undefined })}
         aria-label={tr(`Origine de ${shot.name} dans le montage`, `Origin of ${shot.name} in the edit`)}>
-        <option value="">Origine globale</option>
+        <option value="">{tr('Origine globale', 'Global origin')}</option>
         {ORIGIN_LABELS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
     </label>
@@ -225,7 +227,7 @@ function ShotOriginPicker({ shot, versions, onPick }: {
         aria-label={tr(`Version de ${shot.name} dans le montage`, `Version of ${shot.name} in the edit`)}>
         <option value="">last</option>
         {versions.map(v => <option key={v.version} value={v.version}>{v.version}</option>)}
-        {missing && <option value={version}>{version} (absente, last)</option>}
+        {missing && <option value={version}>{version} {tr('(absente, last)', '(missing, last)')}</option>}
       </select>
     </label>
   </>)
@@ -323,7 +325,7 @@ function MontagePlayer({ rev, project, clips, loading, onPlayingShot, shotPicker
       </div>
       <div className="timeline-montage-bar">
         <button className="timeline-preview-btn" aria-label={tr('Shot précédent', 'Previous shot')} onClick={() => setIndex(i => Math.max(0, i - 1))}><SkipBack size={11} /></button>
-        <button className="timeline-preview-btn" aria-label={playing ? 'Pause' : 'Lecture'} onClick={() => { if (!playing && index >= clips.length - 1) setIndex(0); setPlaying(p => !p) }}>{playing ? <Pause size={11} /> : <Play size={11} />}</button>
+        <button className="timeline-preview-btn" aria-label={playing ? 'Pause' : tr('Lecture', 'Play')} onClick={() => { if (!playing && index >= clips.length - 1) setIndex(0); setPlaying(p => !p) }}>{playing ? <Pause size={11} /> : <Play size={11} />}</button>
         <button className="timeline-preview-btn" aria-label={tr('Shot suivant', 'Next shot')} onClick={() => setIndex(i => Math.min(clips.length - 1, i + 1))}><SkipForward size={11} /></button>
         <span className="timeline-montage-label">
           <strong>{clip.seq} {clip.shot}</strong> {clip.media ? `· ${clip.media.label} · ${clip.media.version || 'last'}` : ''} · {index + 1}/{clips.length}
@@ -334,7 +336,7 @@ function MontagePlayer({ rev, project, clips, loading, onPlayingShot, shotPicker
       {/* Edit strip: one segment per shot, width = duration. Click = jump there. */}
       <div className="timeline-montage-strip" role="list">
         {clips.map((c, i) => (
-          <button key={c.shotId} role="listitem" title={`${c.seq} ${c.shot}${c.media ? ` · ${c.media.label}` : tr(' · rien de publié', '· nothing published')}`}
+          <button key={c.shotId} role="listitem" title={`${c.seq} ${c.shot}${c.media ? ` · ${c.media.label}` : tr(' · rien de publié', ' · nothing published')}`}
             className={`${i === index ? 'current' : ''}${c.media ? '' : ' gap'}`}
             style={{ flexGrow: c.frames / Math.max(1, total) }}
             onClick={() => { setIndex(i); setPlaying(true) }} />

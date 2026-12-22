@@ -86,7 +86,7 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
       </div></label>
     }
     if (!s.items || ['string', 'number', 'integer'].includes(s.items.type ?? '')) {
-      return <label>{title}<BlurText value={list.join(', ')} placeholder="valeur, valeur" onCommit={text => {
+      return <label>{title}<BlurText value={list.join(', ')} placeholder={tr('valeur, valeur', 'value, value')} onCommit={text => {
         const items = text.split(',').map(t => t.trim()).filter(Boolean)
         onChange(numeric ? items.map(Number) : items)
       }} /></label>
@@ -146,13 +146,13 @@ export function ProjectSettingsDialog({ project, onClose, onCancel }: { project:
       <div className="production-dialog-heading"><Dialog.Title>{tr('Paramètres avancés ·', 'Advanced settings ·')} {project}</Dialog.Title><Dialog.Close disabled={busy} aria-label={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')} title={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
       <Dialog.Description>{creating ? tr('Valeurs par défaut du projet. Modifiez ce qui doit changer ou passez pour les garder.', 'Project default values. Change what needs to or skip to keep them.') : tr('Réglages partagés par toute l’équipe du projet.', 'Settings shared by the whole project team.')}</Dialog.Description>
       <div className="project-settings-form">
-        {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>Chargement...</span>}
+        {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>{tr('Chargement...', 'Loading...')}</span>}
         {keys.map(k => <Field key={k} name={k} schema={schema?.properties?.[k] ?? {}} value={draft[k]} onChange={v => setDraft(prev => ({ ...prev, [k]: v }))} />)}
       </div>
       {error && <div role="alert" style={{ marginTop: 10 }}>{error}</div>}
       <div className="project-settings-actions">
         <button className="btn primary" disabled={busy || !schema} onClick={() => void save()}>{tr('Enregistrer', 'Save')}</button>
-        <button disabled={busy} onClick={onClose}>{creating ? 'Passer' : tr('Fermer', 'Close')}</button>
+        <button disabled={busy} onClick={onClose}>{creating ? tr('Passer', 'Skip') : tr('Fermer', 'Close')}</button>
       </div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
   )

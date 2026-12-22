@@ -5,8 +5,10 @@ import { useState } from 'react'
 import { UserRound } from 'lucide-react'
 import { api } from '../../api/client'
 import type { Settings } from '../../types'
+import { useTr } from '../../i18n'
 
 export function SupEntryBanner({ entry }: { entry: NonNullable<Settings['sup_entry']> }) {
+  const { tr } = useTr()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -17,7 +19,7 @@ export function SupEntryBanner({ entry }: { entry: NonNullable<Settings['sup_ent
       await api.updateSettings({ username: entry.by })
       window.location.reload()
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'Retour impossible.')
+      setError(e instanceof Error && e.message ? e.message : tr('Retour impossible.', 'Could not go back.'))
       setBusy(false)
     }
   }
@@ -30,11 +32,11 @@ export function SupEntryBanner({ entry }: { entry: NonNullable<Settings['sup_ent
     }}>
       <UserRound size={13} strokeWidth={1.75} aria-hidden />
       <span style={{ flex: 1 }}>
-        Connecté en tant que <strong>{entry.user}</strong>, ouvert par {entry.by} sur le projet {entry.project} seulement.
+        {tr('Connecté en tant que', 'Signed in as')} <strong>{entry.user}</strong>{tr(', ouvert par', ', opened by')} {entry.by} {tr('sur le projet', 'on the project')} {entry.project} seulement.
         {error && <span style={{ color: 'var(--err)', marginLeft: 8 }}>{error}</span>}
       </span>
       <button type="button" className="btn" disabled={busy} onClick={() => void leave()}>
-        Revenir à mon compte
+        {tr('Revenir à mon compte', 'Back to my account')}
       </button>
     </div>
   )

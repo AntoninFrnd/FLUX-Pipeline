@@ -20,8 +20,12 @@
 # the bridge cannot pump Marvelous' window messages (one-shot mode: Marvelous busy
 # until the first export). install() also fetches the matching official embeddable
 # Python 3.7.9 (python.org, PSF license) and keeps only _ctypes.pyd (libffi is linked
-# into it in 3.7) + the ctypes package in %LOCALAPPDATA%/FLUX/marvelous_pylib, where the bridge looks for them. No network:
+# into it in 3.7) + the ctypes package in %LOCALAPPDATA%/FLUX/marvelous_pylib, where the bridge looks for
+# them. No network:
 # the bridge still works, one-shot.
+
+# pluginSettings.json is Marvelous' own file: its entries are untyped.
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from __future__ import annotations
 
@@ -34,8 +38,10 @@ import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.user_dirs import documents_dir
 
 log = get_logger(__name__)
@@ -62,7 +68,8 @@ def pylib_dir() -> Path:
 
 
 def has_pylib() -> bool:
-    return all((pylib_dir() / f).is_file() for f in _PYLIB_FILES)
+    folder = pylib_dir()
+    return all((folder / f).is_file() for f in _PYLIB_FILES)
 
 
 def ensure_pylib(url: str | None = None, timeout: float = 60.0) -> str:
@@ -85,8 +92,11 @@ def ensure_pylib(url: str | None = None, timeout: float = 60.0) -> str:
                     (dest / f).write_bytes(zf.read(names[f]))
             # The ctypes package (compiled for this exact Python) from the zip's
             # stdlib, in case Marvelous dropped it along with _ctypes.
-            stdlib = next((n for n in zf.namelist() if Path(n).name.startswith("python3")
-                           and n.endswith(".zip")), None)
+            stdlib = None
+            for n in zf.namelist():
+                if Path(n).name.startswith("python3") and n.endswith(".zip"):
+                    stdlib = n
+                    break
             if stdlib:
                 with zipfile.ZipFile(io.BytesIO(zf.read(stdlib))) as lib:
                     for n in lib.namelist():
@@ -124,7 +134,7 @@ def _same_path(a: str, b: str) -> bool:
     return a.replace("\\", "/").lower() == b.replace("\\", "/").lower()
 
 
-def _read_settings(path: Path) -> dict:
+def _read_settings(path: Path) -> dict[str, Any]:
     """pluginSettings.json content; a missing file is an empty registry. Raises
     ValueError when the file exists but is not a registry (never overwritten then)."""
     if not path.exists():
@@ -132,6 +142,7 @@ def _read_settings(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("plugins", []), list):
         raise ValueError(f"{path} n'a pas le format attendu")
+    data = cast("dict[str, Any]", data)
     data.setdefault("plugins", [])
     return data
 
@@ -140,18 +151,24 @@ def register_plugin(script: Path, settings_path: Path | None = None) -> str:
     """Add *script* to the Plug-in menu (idempotent). Returns the settings file path."""
     settings_path = settings_path or _plugins_dir() / _SETTINGS_NAME
     data = _read_settings(settings_path)
-    plugins = [p for p in data["plugins"]
-               if not (isinstance(p, dict) and (_same_path(str(p.get("m_SourcePath", "")), str(script))
-                                                or p.get("m_PlugInTitle") == _PLUGIN_TITLE))]
-    plugins.append({
-        "m_AddingPositionIndex": len(plugins),
-        "m_BaseMenuTreeByObjectName": _MENU,
-        "m_PlugInFileName": str(script),
-        "m_PlugInIconFileName": "",
-        "m_PlugInTitle": _PLUGIN_TITLE,
-        "m_SourcePath": str(script),
-        "m_SourceType": "script",
-    })
+    plugins: list[Any] = []
+    for p in data["plugins"]:
+        if isinstance(p, dict):
+            same_script = _same_path(str(p.get("m_SourcePath", "")), str(script))
+            if same_script or p.get("m_PlugInTitle") == _PLUGIN_TITLE:
+                continue
+        plugins.append(p)
+    plugins.append(
+        {
+            "m_AddingPositionIndex": len(plugins),
+            "m_BaseMenuTreeByObjectName": _MENU,
+            "m_PlugInFileName": str(script),
+            "m_PlugInIconFileName": "",
+            "m_PlugInTitle": _PLUGIN_TITLE,
+            "m_SourcePath": str(script),
+            "m_SourceType": "script",
+        }
+    )
     data["plugins"] = plugins
     settings_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = settings_path.with_suffix(".json.tmp")
@@ -165,7 +182,11 @@ def unregister_plugin(settings_path: Path | None = None) -> None:
     if not settings_path.exists():
         return
     data = _read_settings(settings_path)
-    kept = [p for p in data["plugins"] if not (isinstance(p, dict) and p.get("m_PlugInTitle") == _PLUGIN_TITLE)]
+    kept: list[Any] = []
+    for p in data["plugins"]:
+        if isinstance(p, dict) and p.get("m_PlugInTitle") == _PLUGIN_TITLE:
+            continue
+        kept.append(p)
     if len(kept) != len(data["plugins"]):
         data["plugins"] = kept
         settings_path.write_text(json.dumps(data, indent=4), encoding="utf-8")
@@ -176,15 +197,19 @@ def is_registered() -> bool:
         data = _read_settings(_plugins_dir() / _SETTINGS_NAME)
     except (OSError, ValueError):
         return False
-    return any(isinstance(p, dict) and p.get("m_PlugInTitle") == _PLUGIN_TITLE for p in data["plugins"])
+    for p in data["plugins"]:  # noqa: SIM110  any() would pack two calls and an 'and' in one line
+        if isinstance(p, dict) and p.get("m_PlugInTitle") == _PLUGIN_TITLE:
+            return True
+    return False
 
 
 def _find_exe() -> str | None:
     """Installed Marvelous exe (scan only, nothing saved to config)."""
     try:
-        from features.launcher.api import list_dcc_candidates
+        from features.launcher.api import list_dcc_candidates  # noqa: PLC0415  loaded on use
+
         found = list_dcc_candidates("marvelous")
-    except Exception as exc:   # launcher scan is best effort here
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         log.debug("Marvelous exe scan failed: %s", exc)
         return None
     return found[0] if found else None
@@ -221,44 +246,48 @@ def get_startup_file(exe_path: str | None = None) -> Path | None:
 
 
 def is_installed(exe_path: str | None = None) -> bool:
-    f = get_startup_file()
+    f = cast("Path", get_startup_file())
     return bool(f and f.exists())
 
 
-def install(exe_path: str | None = None) -> dict:
-    dest = get_startup_file()
+def install(exe_path: str | None = None) -> dict[str, Any]:
+    dest = cast("Path", get_startup_file())
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_PLUGIN_SRC, dest)
         # The machine secret of the bridge's `run` action: the script is exec'd (no
         # __file__), it reads %APPDATA%/FluxPipeline/bridge_secret.txt.
-        from dcc.bridge_secret import get_secret
+        from dcc.bridge_secret import get_secret  # noqa: PLC0415  loaded on use
+
         get_secret()
     except OSError as exc:
         return {"success": False, "message": str(exc), "path": None}
     log.info("Marvelous bridge script installed -> %s", dest)
     pylib = ensure_pylib() if os.name == "nt" or os.environ.get("FLUX_MD_PYLIB_URL") else "ctypes: Windows seulement"
-    version = marvelous_version(exe_path)
+    version = cast("tuple[int, int]", marvelous_version(exe_path))
     if not has_plugin_menu(exe_path):
         # 2024.x has no Plug-in Manager: an entry there would never show up.
-        msg = (f"installed -> {dest}. Marvelous {version[0]}.{version[1]} n'a pas de menu Plug-in pour les "
-               f"scripts : a chaque session, Script > Python, colle {python_editor_line()} puis Run")
+        msg = (
+            f"installed -> {dest}. Marvelous {version[0]}.{version[1]} n'a pas de menu Plug-in pour les "
+            f"scripts : a chaque session, Script > Python, colle {python_editor_line()} puis Run"
+        )
         return {"success": True, "message": f"{msg}. {pylib}", "path": str(dest)}
     try:
         settings = register_plugin(dest)
         log.info("Marvelous bridge registered in %s", settings)
-        msg = (f"installed -> {dest}. Dans Marvelous (a relancer s'il est ouvert) : "
-               f"Plugins > Plug-in > {_PLUGIN_TITLE}")
+        msg = f"installed -> {dest}. Dans Marvelous (a relancer s'il est ouvert) : Plugins > Plug-in > {_PLUGIN_TITLE}"
     except (OSError, ValueError) as exc:
         # The script works without the menu entry: Plug-in Manager > +ADD by hand.
         log.warning("Marvelous plug-in registration failed: %s", exc)
-        msg = (f"installed -> {dest}. Menu Plug-in non ecrit ({exc}) : "
-               f"Plugins > Plug-in Manager > +ADD, choisis ce fichier")
+        msg = (
+            f"installed -> {dest}. Menu Plug-in non ecrit ({exc}) : "
+            f"Plugins > Plug-in Manager > +ADD, choisis ce fichier"
+        )
     return {"success": True, "message": f"{msg}. {pylib}", "path": str(dest)}
 
 
-def uninstall(exe_path: str | None = None) -> dict:
-    f = get_startup_file()
+def uninstall(exe_path: str | None = None) -> dict[str, Any]:
+    f = cast("Path", get_startup_file())
     try:
         if f and f.exists():
             f.unlink()
@@ -280,19 +309,24 @@ def python_editor_line() -> str:
 
 def diagnose(max_lines: int = 4) -> str:
     """Why Marvelous may not answer, in words: how to start the bridge and its last log lines."""
-    f = get_startup_file()
+    f = cast("Path", get_startup_file())
     if not f.exists():
         parts = ["Bridge absent (bouton Plug de Marvelous dans la barre de gauche)"]
     else:
         # Marvelous 2024 has no Plug-in menu for scripts (2025+ only).
-        parts = [f"Dans Marvelous : Script > Python, colle {python_editor_line()} puis Run"
-                 + (f" (2025+ : Plugins > Plug-in > {_PLUGIN_TITLE})" if has_plugin_menu() and is_registered() else "")
-                 + ", une fois par session"]
+        parts = [
+            f"Dans Marvelous : Script > Python, colle {python_editor_line()} puis Run"
+            + (f" (2025+ : Plugins > Plug-in > {_PLUGIN_TITLE})" if has_plugin_menu() and is_registered() else "")
+            + ", une fois par session"
+        ]
         if os.name == "nt" and not has_pylib():
             parts.append("ctypes absent : Marvelous occupe jusqu'au premier export (rebranche le Plug avec internet)")
     try:
-        lines = [ln for ln in _BRIDGE_LOG.read_text(encoding="utf-8", errors="replace").strip().splitlines()
-                 if "export functions:" not in ln]        # the inventory line is long
+        lines = [
+            ln
+            for ln in _BRIDGE_LOG.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+            if "export functions:" not in ln
+        ]  # the inventory line is long
     except OSError:
         lines = []
     if lines:

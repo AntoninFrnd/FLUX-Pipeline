@@ -5,6 +5,7 @@
 // The file goes through Electron (save dialog, IPC), else a browser download.
 
 import { DEFAULT_FONT, FILLS, STROKES, dims, edgePoint, fillOf, fontOf, parsePoints, strokeOf, type Box, type Item } from './model'
+import { trNow } from '../../../i18n'
 
 const INK = '#2a2f38'
 const MAX_SIDE = 8000
@@ -192,7 +193,7 @@ export function regionOf(boxes: Box[]): Box | null {
 }
 
 const toBytes = (canvas: HTMLCanvasElement, type: string, quality?: number) => new Promise<Uint8Array>((ok, ko) =>
-  canvas.toBlob(b => b ? b.arrayBuffer().then(a => ok(new Uint8Array(a)), ko) : ko(new Error('canvas vide')), type, quality))
+  canvas.toBlob(b => b ? b.arrayBuffer().then(a => ok(new Uint8Array(a)), ko) : ko(new Error(trNow('canvas vide', 'empty canvas'))), type, quality))
 
 export const pngBytes = (canvas: HTMLCanvasElement) => toBytes(canvas, 'image/png')
 

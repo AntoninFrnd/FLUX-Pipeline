@@ -309,8 +309,8 @@ function SpanMark({ it, day, today, selected, open, noteLines, dense, onClick, o
       <div data-cal-sel={selected || undefined} onMouseDown={e => e.stopPropagation()}
            onClick={e => { e.stopPropagation(); onClick() }}
            onDoubleClick={e => { e.stopPropagation(); onExpand() }}
-           title={`${title}
-${unfold} (double-clic)`}
+           title={tr(`${title}
+${unfold} (double-clic)`, `${title}\n${unfold} (double-click)`)}
            style={{ position: 'relative', flexShrink: 0, cursor: 'pointer', height, boxSizing: 'border-box',
                     marginLeft: isStart ? 0 : -CELL_PAD, marginRight: isEnd ? 0 : -CELL_PAD,
                     background: selected ? 'var(--rule-3)' : 'var(--paper-2)',

@@ -38,6 +38,7 @@ function Row({ name, kind, link, note, loadLog }: {
   name: string; kind: 'new' | 'upd' | 'old'; link?: boolean; note?: string
   loadLog?: (name: string) => Promise<VersionLog | null>
 }) {
+  const { tr } = useTr()
   const Icon = link ? Link2 : name.endsWith('/') ? Folder : FileText
   const color = kind === 'new' ? 'var(--accent)' : kind === 'upd' ? 'var(--ok)' : 'var(--ink-4)'
   const [open, setOpen] = useState(false)
@@ -48,7 +49,7 @@ function Row({ name, kind, link, note, loadLog }: {
     if (entry === undefined) void loadLog(name).then(setEntry, () => setEntry(null))
   }
   return (<>
-    <div onClick={toggle} title={loadLog ? 'Voir le commentaire de la version' : undefined} style={{
+    <div onClick={toggle} title={loadLog ? tr('Voir le commentaire de la version', 'See the version comment') : undefined} style={{
       display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px', borderRadius: 5,
       background: kind === 'new' ? 'var(--accent-soft)' : open ? 'var(--paper-2)' : 'transparent',
       cursor: loadLog ? 'pointer' : undefined,
@@ -64,7 +65,7 @@ function Row({ name, kind, link, note, loadLog }: {
     {open && (
       <div style={{ margin: '0 6px 4px 27px', padding: '5px 8px', borderLeft: '2px solid var(--rule-3)', fontSize: 10.5, color: 'var(--ink-2)', whiteSpace: 'pre-wrap' }}>
         {entry === undefined ? '…'
-          : !entry || !entry.modification ? <span style={{ color: 'var(--ink-4)' }}>Pas de commentaire</span>
+          : !entry || !entry.modification ? <span style={{ color: 'var(--ink-4)' }}>{tr('Pas de commentaire', 'No comment')}</span>
           : <>
             {entry.modification}
             <div style={{ marginTop: 3, fontSize: 9.5, fontFamily: mono, color: 'var(--ink-4)' }}>

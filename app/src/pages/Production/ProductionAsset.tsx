@@ -10,6 +10,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { useProject } from '../../ProjectContext'
 import { CategoryTile, ProdBtn } from './ProdButtons'
 import type { Selection } from './Production'
+import { useTr } from '../../i18n'
 
 interface Props {
   state:        ProductionState
@@ -25,6 +26,7 @@ export function ProductionAsset({
   state, setState, selection, setSelection,
   activeCategory, setActiveCategory, onAssetClicked,
 }: Props) {
+  const { tr } = useTr()
   const profile = useProfile(useProject().project)
 
   // Bucket assets by class + counts for the root tiles.
@@ -78,7 +80,7 @@ export function ProductionAsset({
           size="sm"
           onClick={() => { setActiveCategory(null); setSelection({ kind: 'none' }) }}
         >
-          <ChevronLeft size={11} strokeWidth={2} /> Retour
+          <ChevronLeft size={11} strokeWidth={2} /> {tr('Retour', 'Back')}
         </ProdBtn>
         <div style={{
           display: 'flex', alignItems: 'center', gap: 8,
@@ -113,6 +115,7 @@ function CategoryContent({ cls, state, setState, selection, setSelection, onAsse
   setSelection:   (s: Selection) => void
   onAssetClicked?: () => void
 }) {
+  const { tr } = useTr()
   const profile = useProfile(useProject().project)
   const color = profile.color('type', cls)
 
@@ -148,7 +151,7 @@ function CategoryContent({ cls, state, setState, selection, setSelection, onAsse
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {empty && (
         <div style={{ padding: '20px 4px', fontSize: 11, color: 'var(--ink-4)' }}>
-          Aucun asset ici. Utilise le menu Edit pour en créer.
+          {tr('Aucun asset ici. Utilise le menu Edit pour en créer.', 'No asset here. Use the Edit menu to create some.')}
         </div>
       )}
 

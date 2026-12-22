@@ -2,6 +2,7 @@ import type { ProductionAsset, ProductionDepartment, ProductionSequence, Product
 import { assigneeIncludes, assigneeList, departmentTasks, ensureTrackingTask, patchTrackingDetail } from './tracking'
 import { trackingCellTasks } from './taskSelection'
 import { SHOT_PADDING, formatNumber } from '../../lib/fluxNaming'
+import { trNow } from '../../i18n'
 
 export type TaskEntity = ProductionAsset | ProductionShot | ProductionSequence
 
@@ -50,14 +51,14 @@ export function taskPublisherPrefill(project: string, state: ProductionState, en
 
 export function createShotBatch(state: ProductionState, seqId: string, count: number, main: string, secondary: string, label: string, id: () => string): ProductionState {
   const seq = state.sequences.find(s => s.id === seqId)
-  if (!seq || seq.locked) throw new Error('Choisissez une séquence non verrouillée.')
-  if (!Number.isInteger(count) || count < 1 || count > 1000) throw new Error('Le nombre de shots doit être compris entre 1 et 1000.')
+  if (!seq || seq.locked) throw new Error(trNow('Choisissez une séquence non verrouillée.', 'Choose an unlocked sequence.'))
+  if (!Number.isInteger(count) || count < 1 || count > 1000) throw new Error(trNow('Le nombre de shots doit être compris entre 1 et 1000.', 'The number of shots must be between 1 and 1000.'))
   const siblings = state.shots.filter(s => s.seq_id === seqId)
   const numbers = siblings.map(s => Number(s.name)).filter(Number.isFinite)
   const start = (main ? Number(main) * 10 : (Math.floor(Math.max(0, ...numbers) / 10) + 1) * 10) + Number(secondary || 0)
-  if (!Number.isInteger(start) || start <= 0 || start + (count - 1) * 10 > 9999) throw new Error('Numéro de shot invalide (0010 à 9999).')
+  if (!Number.isInteger(start) || start <= 0 || start + (count - 1) * 10 > 9999) throw new Error(trNow('Numéro de shot invalide (0010 à 9999).', 'Invalid shot number (0010 to 9999).'))
   const names = Array.from({ length: count }, (_, i) => formatNumber(start + i * 10, SHOT_PADDING))
-  if (names.some(name => siblings.some(s => s.name === name))) throw new Error('Un des shots existe déjà. Aucun shot créé.')
+  if (names.some(name => siblings.some(s => s.name === name))) throw new Error(trNow('Un des shots existe déjà. Aucun shot créé.', 'One of the shots already exists. No shot created.'))
   let sorted = [...siblings].sort((a, b) => a.order - b.order)
   for (const name of names) {
     const number = Number(name)

@@ -11,19 +11,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import secrets
 from pathlib import Path
 
-ENV_FILE = "FLUX_BRIDGE_SECRET_FILE"   # tests and custom setups
+ENV_FILE = "FLUX_BRIDGE_SECRET_FILE"  # tests and custom setups
 
 
 def secret_path() -> Path:
     override = os.environ.get(ENV_FILE)
     if override:
         return Path(override)
-    from core.paths import _frozen_appdata_dir
+    from core.paths import _frozen_appdata_dir  # noqa: PLC0415  loaded on use  # pyright: ignore[reportPrivateUsage]
 
     return _frozen_appdata_dir() / "bridge_secret.txt"
 
@@ -55,7 +56,5 @@ def write_sidecar(script: Path) -> Path:
 
 
 def remove_sidecar(script: Path) -> None:
-    try:
+    with contextlib.suppress(OSError):
         sidecar_path(script).unlink()
-    except OSError:
-        pass

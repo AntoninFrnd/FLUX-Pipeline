@@ -11,6 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { api } from './api/client'
+import { useTr } from './i18n'
 
 const LS_KEY = 'flux.project'
 
@@ -33,6 +34,7 @@ function readCachedProject(): string {
 }
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
+  const { tr } = useTr()
   const [projects, setProjects] = useState<string[]>([])
   const [project, setProjectState] = useState<string>(readCachedProject)
   const [loading, setLoading] = useState(true)
@@ -93,7 +95,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const setProject = useCallback((name: string) => {
     // A supervisor inside another account stays on that project (ADR 0087).
     if (lockedProject.current && name !== lockedProject.current) {
-      toast.error(`Compte ouvert pour le projet ${lockedProject.current} seulement : reviens sur ton compte d'abord.`)
+      toast.error(tr(`Compte ouvert pour le projet ${lockedProject.current} seulement : reviens sur ton compte d'abord.`, `Account opened for the project ${lockedProject.current} only: go back to your account first.`))
       return
     }
     setProjectState(name)
@@ -107,7 +109,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     void api
       .setCurrentProject(name)
       .then(() => {
-        if (name) toast.success(`Projet : ${name}`)
+        if (name) toast.success(tr(`Projet : ${name}`, `Project: ${name}`))
       })
       .catch(() => {
         /* keep local choice even if the backend rejects it */

@@ -18,6 +18,7 @@ import type { PageAccess, PageDataOp, TeamCommand } from '../flow_editor/types'
 import { AccessPicker, cleanAccess, isEveryone } from './PageAccess'
 import { useTr } from '../flow_editor/useTr'
 import type { DataWidgetProps } from './DataWidgets'
+import { trNow } from '../../i18n'
 
 const GENERAL = 'general'
 const REFRESH_MS = 4000
@@ -28,7 +29,7 @@ const VIDEO_RE = /\.(mp4|m4v|webm|mov)$/i     // played inline (Chromium: .mov o
 const fail = (err: unknown) => toast.error((err as Error).message)
 
 export function openLink(url: string) {
-  if (!/^https:\/\//.test(url)) { toast.info('Seuls les liens https:// s’ouvrent depuis FLUX.'); return }
+  if (!/^https:\/\//.test(url)) { toast.info(trNow('Seuls les liens https:// s’ouvrent depuis FLUX.', 'Only https:// links open from FLUX.')); return }
   if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(url)
   else window.open(url, '_blank', 'noopener')
 }

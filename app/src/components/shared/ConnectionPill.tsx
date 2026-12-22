@@ -3,12 +3,16 @@
 // only when there is something to do.
 
 import type { ReactNode } from 'react'
+import { useTr } from '../../i18n'
 import { Popover, PopoverTrigger, PopoverContent } from './ui'
 
 export type ConnState = 'ok' | 'off' | 'checking' | 'warn'
 
 const LABEL: Record<ConnState, string> = {
   ok: 'Connecté', off: 'Non connecté', checking: 'Vérification', warn: 'En attente',
+}
+const LABEL_EN: Record<ConnState, string> = {
+  ok: 'Connected', off: 'Not connected', checking: 'Checking', warn: 'Waiting',
 }
 
 export function ConnectionPill({ state, label, detail, help }: {
@@ -17,10 +21,11 @@ export function ConnectionPill({ state, label, detail, help }: {
   detail?: string         // tooltip (version, port...)
   help?: ReactNode        // popover content shown on click (setup steps)
 }) {
+  const { tr } = useTr()
   const pill = (
     <button type="button" className={`conn-pill ${state}`} title={detail}>
       <span className="conn-dot" />
-      {label ?? LABEL[state]}
+      {label ?? tr(LABEL[state], LABEL_EN[state])}
     </button>
   )
   if (!help) return pill

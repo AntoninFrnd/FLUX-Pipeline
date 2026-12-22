@@ -87,9 +87,9 @@ export function DiscordLink({ project, me, onChange }: { project: string; me: No
       <div style={row}>
         <span style={num}>2</span>
         <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>{tr('Colle le code ici', 'Paste the code here')}</span>
-        <input style={inputStyle} value={code} placeholder="ABCD2345" disabled={busy} aria-label="Code de /link"
+        <input style={inputStyle} value={code} placeholder="ABCD2345" disabled={busy} aria-label={tr('Code de /link', '/link code')}
           onChange={e => onCode(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && LINK_CODE.test(code)) void link(code) }} />
-        <Btn sm primary disabled={busy || !LINK_CODE.test(code)} onClick={() => void link(code)}>Lier</Btn>
+        <Btn sm primary disabled={busy || !LINK_CODE.test(code)} onClick={() => void link(code)}>{tr('Lier', 'Link')}</Btn>
         {changing && <Btn sm ghost disabled={busy} onClick={() => { setChanging(false); setCode('') }}>{tr('Annuler', 'Cancel')}</Btn>}
       </div>
     </div>

@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { api } from '../../api/client'
 import type { PublishNoteEntry } from '../../api/client'
+import { useTr } from '../../i18n'
 
 export function PublishNote({ project, relPath }: { project: string; relPath: string }) {
+  const { tr } = useTr()
   const [latest, setLatest] = useState<PublishNoteEntry | null>(null)
   const [history, setHistory] = useState<PublishNoteEntry[]>([])
   const [open, setOpen] = useState(false)
@@ -25,9 +27,9 @@ export function PublishNote({ project, relPath }: { project: string; relPath: st
   if (!latest && history.length === 0) return null
   return (
     <div style={{ padding: '10px 12px', borderTop: '1px solid var(--rule)', flexShrink: 0, maxHeight: 260, overflowY: 'auto' }}>
-      <div className="cap" style={{ marginBottom: 6 }}>NOTE DE PUBLISH</div>
+      <div className="cap" style={{ marginBottom: 6 }}>{tr('NOTE DE PUBLISH', 'PUBLISH NOTE')}</div>
       {latest ? <NoteCard entry={latest} strong /> : (
-        <div style={{ fontSize: 10.5, color: 'var(--ink-4)' }}>Pas de note pour cette version</div>
+        <div style={{ fontSize: 10.5, color: 'var(--ink-4)' }}>{tr('Pas de note pour cette version', 'No note for this version')}</div>
       )}
       {history.length > 1 && (
         <>
@@ -38,7 +40,7 @@ export function PublishNote({ project, relPath }: { project: string; relPath: st
                      letterSpacing: '0.06em' }}
           >
             {open ? <ChevronDown size={10} strokeWidth={2} /> : <ChevronRight size={10} strokeWidth={2} />}
-            Historique ({history.length})
+            {tr('Historique (', 'History (')}{history.length})
           </div>
           {open && history.map((e, i) => <NoteCard key={`${e.version}-${i}`} entry={e} />)}
         </>

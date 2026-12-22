@@ -135,9 +135,12 @@ export function departmentStatus(state: ProductionState, entity: TrackingEntity,
   return 'TODO'
 }
 
+// The language read here rather than through i18n.tsx: the tests load this module on its own.
+const english = () => typeof document !== 'undefined' && document.documentElement.lang === 'en'
+
 export function dependencyLabel(state: ProductionState, dep: ProductionDependency): string {
   const entity = [...state.assets, ...state.shots].find(e => e.id === dep.entity_id)
-  if (!entity) return `Lien manquant (${dep.entity_id})`
+  if (!entity) return `${english() ? 'Missing link' : 'Lien manquant'} (${dep.entity_id})`
   const seq = 'seq_id' in entity ? state.sequences.find(s => s.id === entity.seq_id) : null
   return `${seq ? `${seq.name}/` : ''}${entity.name}${dep.step ? ` · ${dep.step}` : ''}`
 }
@@ -155,7 +158,7 @@ export function blockers(state: ProductionState, entity: TrackingEntity, dep: Pr
   const deps = dep.depends_on.length ? departments ?? trackingDepartments(state, scope) : []
   for (const id of dep.depends_on) {
     const prerequisite = deps.find(d => d.id === id)
-    if (!prerequisite || departmentStatus(state, entity, prerequisite) !== 'APPROVED') result.push(prerequisite?.name ?? `Département manquant (${id})`)
+    if (!prerequisite || departmentStatus(state, entity, prerequisite) !== 'APPROVED') result.push(prerequisite?.name ?? `${english() ? 'Missing department' : 'Département manquant'} (${id})`)
   }
   return result
 }

@@ -27,6 +27,7 @@ import type {
   ZBrushPublishPayload,
   ZBrushPublishResult,
 } from '../types'
+import { trNow } from '../i18n'
 
 export const BASE_URL = 'http://127.0.0.1:8765'
 
@@ -73,7 +74,7 @@ export async function apiCall<T>(
     })
   } catch (e) {
     if ((e as { name?: string })?.name === 'AbortError') {
-      throw new Error(`Backend injoignable (timeout ${timeoutMs}ms sur ${endpoint})`)
+      throw new Error(trNow(`Backend injoignable (timeout ${timeoutMs}ms sur ${endpoint})`, `Backend unreachable (timeout ${timeoutMs} ms on ${endpoint})`))
     }
     throw e
   } finally {
@@ -167,8 +168,8 @@ function saveProduction(project: string, production: ProductionState) {
       if (revision && (error as { status?: number }).status === 409) {
         // No message for an unchanged copy (the save that follows every load).
         if (sent !== revision.synced) {
-          toast.warning('Production modifiée ailleurs (Discord ou autre fenêtre). Vos derniers changements '
-            + 'ne sont pas enregistrés : la page est rechargée, refaites-les.',
+          toast.warning(trNow('Production modifiée ailleurs (Discord ou autre fenêtre). Vos derniers changements ', 'Production changed elsewhere (Discord or another window). Your latest changes ')
+            + trNow('ne sont pas enregistrés : la page est rechargée, refaites-les.', 'were not saved: the page is reloaded, redo them.'),
             { id: 'production-stale', duration: 15000 })
         }
         window.dispatchEvent(new Event('flux:refresh'))

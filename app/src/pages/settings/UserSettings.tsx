@@ -97,11 +97,11 @@ export function UserSettings({ username }: { username: string }) {
       <OwnAccount username={username} />
       {project && <div><Btn sm ghost onClick={openWelcome}>{tr('Revoir l\'accueil (nom, profil, Discord)', 'See the welcome screen again (name, profile, Discord)')}</Btn></div>}
 
-      <SecTitle>Profil de travail</SecTitle>
+      <SecTitle>{tr('Profil de travail', 'Work profile')}</SecTitle>
       <div className="card" style={{ ...card, flexDirection: 'row', alignItems: 'center', cursor: 'pointer' }} role="button" tabIndex={0}
         onClick={openWorkProfile} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWorkProfile() } }}>
         <UserRound size={13} strokeWidth={1.75} />
-        <span style={{ flex: 1, fontSize: 11 }}>{workProfile.activeProfile?.name ?? 'Profil'}</span>
+        <span style={{ flex: 1, fontSize: 11 }}>{workProfile.activeProfile ? tr(workProfile.activeProfile.name, workProfile.activeProfile.nameEn ?? workProfile.activeProfile.name) : tr('Profil', 'Profile')}</span>
         {workProfile.modified.length > 0 && <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--warn)' }}>{tr('modifié', 'changed')}</span>}
         <ChevronRight size={12} strokeWidth={1.75} color="var(--ink-4)" />
       </div>
@@ -210,7 +210,7 @@ function FlowBoxes() {
     setBoxes(next)
     api.setUserData({ flows_td: next.td, flows_team_td: next.team_td })
       .then(() => window.dispatchEvent(new Event(FLOW_RIGHTS_EVENT)))
-      .catch(() => { setBoxes(prev); toast.error("Cases Flows non enregistrees") })
+      .catch(() => { setBoxes(prev); toast.error(tr("Cases Flows non enregistrees", 'Flows boxes not saved')) })
   }
   const box = { ...row, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }
   return (
@@ -301,7 +301,7 @@ function OwnAccount({ username }: { username: string }) {
               style={{ ...inputStyle, width: 180, textTransform: 'uppercase' }} />
             <datalist id="flux-other-users">{others.map(u => <option key={u} value={u} />)}</datalist>
           </label>
-          <label style={row}>Tape <code style={{ fontFamily: 'var(--mono)' }}>{username}</code> {tr('pour confirmer', 'to confirm')}
+          <label style={row}>{tr('Tape', 'Type')} <code style={{ fontFamily: 'var(--mono)' }}>{username}</code> {tr('pour confirmer', 'to confirm')}
             <input value={typed} onChange={e => setTyped(e.target.value)} spellCheck={false}
               style={{ ...inputStyle, width: 180, borderColor: typed === username ? 'var(--err)' : 'var(--rule-2)' }} />
           </label>
@@ -378,7 +378,7 @@ function OwnPassword() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
       <div style={row}>
         <span style={{ flex: 1, fontSize: 11, color: 'var(--ink-2)' }}>
-          Mot de passe : {hasPassword ? tr('défini', 'set') : tr('aucun', 'none')}
+          {tr('Mot de passe :', 'Password:')} {hasPassword ? tr('défini', 'set') : tr('aucun', 'none')}
         </span>
         {!open && <Btn sm ghost onClick={() => setOpen(true)}>{hasPassword ? tr('Changer', 'Change') : tr('Définir', 'Set')}</Btn>}
         {!open && hasPassword && <Btn sm ghost style={{ color: 'var(--err)' }} onClick={() => { setOpen(true); setNext('') }}>{tr('Supprimer', 'Remove')}</Btn>}
@@ -386,7 +386,7 @@ function OwnPassword() {
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {hasPassword && <input type="password" value={current} onChange={e => setCurrent(e.target.value)}
-            placeholder="Mot de passe actuel" autoComplete="current-password" style={{ ...inputStyle, width: 240 }} />}
+            placeholder={tr('Mot de passe actuel', 'Current password')} autoComplete="current-password" style={{ ...inputStyle, width: 240 }} />}
           <input type="password" value={next} onChange={e => setNext(e.target.value)}
             placeholder={tr('Nouveau mot de passe', 'New password')} autoComplete="new-password" style={{ ...inputStyle, width: 240 }} />
           <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
@@ -451,7 +451,7 @@ function Workspaces() {
                 <Btn sm ghost title={tr('Retirer de la liste (aucun fichier supprimé)', 'Remove from the list (no file deleted)')} onClick={() => void remove(path)} style={{ color: 'var(--err)' }}><Check size={11} /></Btn>
                 <Btn sm ghost title={tr('Annuler', 'Cancel')} onClick={() => setConfirm(null)}><X size={11} /></Btn>
               </> : <>
-                <Btn sm ghost disabled={!!busy || !exists} onClick={() => void activate(path)}>Activer</Btn>
+                <Btn sm ghost disabled={!!busy || !exists} onClick={() => void activate(path)}>{tr('Activer', 'Activate')}</Btn>
                 <Btn sm ghost disabled={!!busy} title={tr('Retirer de la liste', 'Remove from the list')} onClick={() => setConfirm(path)}><Trash2 size={11} /></Btn>
               </>}
           </div>

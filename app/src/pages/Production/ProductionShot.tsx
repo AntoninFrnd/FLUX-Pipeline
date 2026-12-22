@@ -555,7 +555,7 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
             title={
               !canBookmark
                 ? tr('Sélectionne une séquence ou un shot pour poser un bookmark', 'Select a sequence or a shot to set a bookmark')
-                : bookmarkActive ? tr('Retirer le bookmark', 'Remove the bookmark') : 'Poser un bookmark'
+                : bookmarkActive ? tr('Retirer le bookmark', 'Remove the bookmark') : tr('Poser un bookmark', 'Set a bookmark')
             }
             style={{
               ..._zoomBtn,
@@ -644,7 +644,7 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
                       for (let f = Math.ceil(f0 / rulerStep) * rulerStep; f <= f0 + seqFrames[i]; f += rulerStep) ticks.push(f)
                     }
                     return (
-                      <div key={seq.id} title={`${seq.name} : ${seqFrames[i]} images, ${formatSeconds(seqFrames[i], fps)} a ${fps} fps`} style={{
+                      <div key={seq.id} title={tr(`${seq.name} : ${seqFrames[i]} images, ${formatSeconds(seqFrames[i], fps)} a ${fps} fps`, `${seq.name}: ${seqFrames[i]} frames, ${formatSeconds(seqFrames[i], fps)} to ${fps} fps`)} style={{
                         width: colWidths[i] - gap, marginRight: gap, position: 'relative', overflow: 'hidden',
                         borderLeft: i === 0 ? 'none' : '2px solid var(--rule-3)',
                         fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)',
@@ -796,12 +796,12 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
             return <>
               <Dropdown.Label className="production-menu-artist">{shot ? `${seq?.name ?? ''} ${shot.name}` : seq?.name}</Dropdown.Label>
               <Dropdown.Item className="production-menu-item" onSelect={() => onEntityClicked?.()}>{tr('Éditer', 'Edit')}</Dropdown.Item>
-              <Dropdown.Item className="production-menu-item" onSelect={() => setMontage({ seqId })}>Montage de {seq?.name}</Dropdown.Item>
+              <Dropdown.Item className="production-menu-item" onSelect={() => setMontage({ seqId })}>{tr('Montage de', 'Edit of')} {seq?.name}</Dropdown.Item>
               {shot && <Dropdown.Item className="production-menu-item" onSelect={() => keyframeShot(shot)}>{tr('Ouvrir dans Keyframe Pro', 'Open in Keyframe Pro')}</Dropdown.Item>}
-              <Dropdown.Item className="production-menu-item" onSelect={() => keyframeSeq(seqId)}>Montage de {seq?.name} {tr('dans Keyframe Pro', 'in Keyframe Pro')}</Dropdown.Item>
+              <Dropdown.Item className="production-menu-item" onSelect={() => keyframeSeq(seqId)}>{tr('Montage de', 'Edit of')} {seq?.name} {tr('dans Keyframe Pro', 'in Keyframe Pro')}</Dropdown.Item>
               <Dropdown.Item className="production-menu-item" onSelect={() => persistBookmarks(marked
                 ? bookmarks.filter(b => !(b.kind === ctx.kind && b.entityId === ctx.id))
-                : [...bookmarks, { kind: ctx.kind, entityId: ctx.id }])}>{marked ? tr('Retirer le bookmark', 'Remove the bookmark') : 'Poser un bookmark'}</Dropdown.Item>
+                : [...bookmarks, { kind: ctx.kind, entityId: ctx.id }])}>{marked ? tr('Retirer le bookmark', 'Remove the bookmark') : tr('Poser un bookmark', 'Set a bookmark')}</Dropdown.Item>
             </>
           })()}
         </Dropdown.Content></Dropdown.Portal>
@@ -917,7 +917,7 @@ function SeqClip({ seq, width, height, active, onClick, onContextMenu, onDragSta
       onDragStart={onDragStart}
       onDrop={onDrop}
       acceptType="text/flux-seq-id"
-      title={`${seq.name}${seq.label ? ` — ${seq.label}` : ''} · ${shotCount} shot${shotCount > 1 ? 's' : ''}${seq.locked ? tr(' · verrouillée', '· locked') : ''}`}
+      title={`${seq.name}${seq.label ? ` — ${seq.label}` : ''} · ${shotCount} shot${shotCount > 1 ? 's' : ''}${seq.locked ? tr(' · verrouillée', ' · locked') : ''}`}
       badge={seq.locked ? 'LOCK' : undefined}
     />
   )
@@ -965,10 +965,10 @@ function ShotClip({ shot, frames, fps, onResizeDown, width, height, active, play
       acceptType="text/flux-shot-id"
       title={
         `${shot.name}${shot.label ? ` — ${shot.label}` : ''}\n${frames} images, ${formatSeconds(frames, fps)} (${range})` +
-        (hasMedia ? tr('\nAperçu disponible', 'Preview available') : tr('\nRien de publié en Production', 'Nothing published in Production')) +
-        tr('\nBord droit : glisser pour changer la duree', 'Right edge: drag to change the duration') +
+        (hasMedia ? tr('\nAperçu disponible', '\nPreview available') : tr('\nRien de publié en Production', '\nNothing published in Production')) +
+        tr('\nBord droit : glisser pour changer la duree', '\nRight edge: drag to change the duration') +
         (override ? '\nOverrides seq' : '') +
-        (locked ? tr('\nVerrouillé', 'Locked') : '')
+        (locked ? tr('\nVerrouillé', '\nLocked') : '')
       }
       badge={locked ? 'LOCK' : override ? 'OVR' : undefined}
     />
