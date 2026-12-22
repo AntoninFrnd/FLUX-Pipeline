@@ -1,5 +1,7 @@
-# flux.py — pipeline nodes (02_NODES §7). P2: legacy_command. P3: the rest
-# of the family (find_publishes ... refresh_shot_stage). P8: refuse_publish.
+# pipeline.py — the Flows nodes that act on the pipe through the v1 actions (02_NODES §7): legacy_command,
+# publish_file, resolve_path, call_function, conform, proxy, USD check / flatten, refresh, refuse_publish.
+# A node pack of the FLUX backend (node_packs.py): it may import core and the feature doors, Flows never
+# imports it. What Flows itself knows of a publish is in flux_flows/publish_records.py.
 #
 # flux.legacy_command runs a v1 command (flux_core public API: get_command,
 # cast_value) with a shim carrying ``.buffer.context``, the only part of the v1
@@ -13,14 +15,7 @@
 # overwrite by default, containment of overwrite (common.check_destructive_target),
 # a simulate() that writes nothing. publish_core is not touched (zone a risque).
 #
-# The project / production readers and flux.archive left with the production brick
-# (flux_production.flow_nodes, its node pack, bricks step 7); Notify, Ping, LogActivity
-# and TeamReply with the activity brick (flux_activity.flow_nodes); FindPublishes with the calendar
-# brick (flux_calendar.flow_nodes).
-#
-# A publish record (type ``publish``) is a dict: path, dir, file, name, version,
-# user, date, time, soft, type, ext. The activity log keeps neither soft, type nor
-# version (02 §7 note 1): they are deduced from the file name and extension (V1).
+# The other nodes of the family are in the packs of their bricks (production, activity, calendar).
 
 from __future__ import annotations
 
@@ -37,6 +32,7 @@ from flux_flows.nodes.common import (
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
 from flux_flows.ports import plugged_ports
+from flux_flows.publish_records import PROBE_KEY, REFUSED_CODE, publish_record
 
 # -- legacy v1 command ----------------------------------------------------------
 
@@ -176,26 +172,6 @@ _OPT_EXEC = port("exec", "exec", "Optionnel : relie, la lecture se fait a cet en
                  "Optional: linked, the read runs at this point of the flow")
 _OPT_THEN = port("then", "exec", "Suite (si exec est relie)", "Next step (when exec is linked)")
 
-# Soft of a published file, from its extension (soft ids of 02 §1).
-SOFT_BY_EXT: Dict[str, str] = {
-    ".ma": "maya", ".mb": "maya",
-    ".hip": "houdini", ".hipnc": "houdini", ".hiplc": "houdini",
-    ".nk": "nuke", ".nknc": "nuke",
-    ".spp": "painter", ".sbs": "designer", ".sbsar": "designer",
-    ".zpr": "zbrush", ".ztl": "zbrush",
-    ".zprj": "marvelous", ".zpac": "marvelous",
-}
-_IMAGE_EXTS = (".exr", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".tga", ".hdr", ".bmp", ".dpx")
-_VIDEO_EXTS = (".mov", ".mp4", ".avi", ".mkv", ".webm")
-# Type of a published file: image, video, scene, usd, cache, texture or other.
-TYPE_BY_EXT: Dict[str, str] = {
-    **{e: "image" for e in _IMAGE_EXTS}, **{e: "video" for e in _VIDEO_EXTS},
-    **{e: "scene" for e in SOFT_BY_EXT},
-    ".usd": "usd", ".usda": "usd", ".usdc": "usd", ".usdz": "usd",
-    ".abc": "cache", ".vdb": "cache", ".bgeo": "cache", ".bgeo.sc": "cache", ".fbx": "cache", ".obj": "cache",
-    ".tx": "texture", ".rat": "texture",
-}
-_ITER_RE = re.compile(r"_(last|v\d+)$")
 _VERSION_PARAM_RE = re.compile(r"^(last|v\d+)$")
 
 
@@ -230,61 +206,6 @@ def _project(ctx, value: Any) -> Tuple[str, Path]:
     if not path.is_dir():
         raise NodeError(f"Projet introuvable : {name} ({path})")
     return name, path
-
-
-def _ext_of(name: str) -> str:
-    low = name.lower()
-    return ".bgeo.sc" if low.endswith(".bgeo.sc") else Path(low).suffix
-
-
-def publish_record(path: Any, **meta: Any) -> Dict[str, Any]:
-    """The ``publish`` record of a published file. soft, type and version are
-    deduced from the name and the extension (02 §7 note 1)."""
-    p = Path(str(path))
-    ext = _ext_of(p.name)
-    stem = p.name[: len(p.name) - len(ext)] if ext else p.name
-    m = _ITER_RE.search(stem)
-    base = stem[: m.start()] if m else stem
-    version = int(m.group(1)[1:]) if m and m.group(1).lower().startswith("v") else None
-    return {"id": meta.get("id") or "", "path": str(p), "dir": str(p.parent), "file": p.name, "name": base,
-            "version": version, "user": meta.get("user") or "", "date": meta.get("date") or "",
-            "time": meta.get("time") or "", "soft": SOFT_BY_EXT.get(ext, ""), "type": TYPE_BY_EXT.get(ext, "other"),
-            "ext": ext}
-
-
-# R1 retakes 3 and 10: one "infos" dict for PublishRequest and OnPublish, read by the
-# data.publish_infos node and by the OnPublish filters. Tokens come from the FLUX name
-# (flux_naming.naming.parse_filename, ADR 0097): asset {project}_{type}_{name}_{step}_{task}_{variant},
-# shot {project}[_ep{ep}]_sq{seq}_sh{shot}_{step}_{task}_{variant}. file_type / file / ext describe
-# the file. soft: given by the caller, else from the extension.
-NAME_INFO_KEYS = ("type", "name", "ep", "seq", "shot", "step", "task", "variant")
-PUBLISH_INFO_KEYS = ("mode", "project", "soft", "user", *NAME_INFO_KEYS, "version", "file_type", "ext", "file",
-                     "path")
-
-
-def publish_infos(file_name: Any, *, soft: str = "", project: str = "", user: str = "", path: Any = "",
-                  version: Any = None) -> Dict[str, Any]:
-    """The infos of a publish (asked or done). Unknown fields are "" (version None)."""
-    from flux_naming.naming import parse_filename
-
-    name = Path(str(file_name or path or "")).name
-    record = publish_record(path or name) if (path or name) else {}
-    parsed = parse_filename(name) if name else None
-    out: Dict[str, Any] = {k: "" for k in PUBLISH_INFO_KEYS}
-    out.update({"mode": ("shot" if parsed["is_shot"] else "asset") if parsed else "",
-                "project": project or (parsed or {}).get("project") or "",
-                "soft": soft or record.get("soft") or "", "user": user or "",
-                "file_type": record.get("type") or "", "ext": record.get("ext") or "",
-                "file": record.get("file") or "", "path": str(path) if path else "",
-                "version": version if version is not None else record.get("version")})
-    if parsed:
-        out.update({k: parsed.get(k) or "" for k in NAME_INFO_KEYS})
-    return out
-
-
-def _type_tags(record: Dict[str, Any]) -> List[str]:
-    kind = record.get("type") or "other"
-    return [kind, "capture"] if kind in ("image", "video") else [kind]
 
 
 # -- flux.publish_fields (flux.find_publishes is in the calendar brick's node pack) ----
@@ -758,7 +679,7 @@ refresh_shot_stage = flow_node(
 # -- flux.refuse_publish (P8) -------------------------------------------------------
 # The "before publish" of a team (01 §13): placed before the black box of publish_<soft>,
 # it stops the run with the team's message. publish_runner.py reads the verdict from the
-# probe of the run context (dcc_publish.PROBE_KEY) and hands the message to the Publisher
+# probe of the run context (publish_records.PROBE_KEY) and hands the message to the Publisher
 # as is; a refusal never falls back to v1. No hook in publish_core.
 
 def _refuse_message(inputs) -> str:
@@ -783,8 +704,6 @@ def _simulate_refuse(ctx, inputs, params):
            doc_en="Stops the publish with a message (\"refused\" verdict): place it before the publish node of the "
                   "publish_<soft> flow, behind a check If. Nothing is published.")
 def refuse_publish(ctx, inputs, params):
-    from flux_flows.nodes.dcc_publish import PROBE_KEY, REFUSED_CODE
-
     message = _refuse_message(inputs)
     probe = (ctx.context or {}).get(PROBE_KEY)
     if isinstance(probe, dict) and not probe.get("core_started"):

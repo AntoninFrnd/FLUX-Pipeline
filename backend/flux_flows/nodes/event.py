@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path, PureWindowsPath as PurePath
 
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.publish_records import publish_infos, publish_record
 
 _THEN = port("then", "exec", "Suite du flow", "Next step")
 _VALUES = port("values", "dict", "Valeurs de l'interface du flow", "Values of the flow interface",
@@ -161,8 +162,6 @@ def _filter(name, fr, en, example):
                   "shot, step, task, variant, project, soft, file type and file name) pick the publishes that fire it; empty = all. A filtered "
                   "publish creates no run. The soft is the one that publishes (sent by the Publisher).")
 async def on_publish(ctx, inputs, params):
-    from flux_flows.nodes.flux import publish_infos, publish_record
-
     p = ctx.payload
     # A run by hand: an example publish by the artist of the run (T1: an empty user broke {user}).
     record = p.get("publish") or publish_record("demo_char_hero_rig_rigging_main_v001.ma", user=(ctx.context or {}).get("user") or "")
@@ -212,8 +211,6 @@ async def scene_opened(ctx, inputs, params):
            doc_en="Starts when the Publisher of a software sends its form (values of the flow interface). Start of "
                   "the publish_<soft> flows; until P8 they are started with Run.")
 async def publish_request(ctx, inputs, params):
-    from flux_flows.nodes.flux import publish_infos
-
     values = dict(ctx.interface)
     soft = ctx.payload.get("soft") or params.get("soft") or ""
     name, ext = str(values.get("name") or ""), str(values.get("format") or "")

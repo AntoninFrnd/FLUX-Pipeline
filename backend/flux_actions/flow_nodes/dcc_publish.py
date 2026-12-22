@@ -21,20 +21,18 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from flux_actions.flow_nodes.pipeline import _CtxLogger
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
 from flux_flows.ports import plugged_ports
+from flux_flows.publish_records import PROBE_KEY, REFUSED_CODE, publish_record
 from dcc import api as dcc_api
 
 _DESCRIPTION = port("description", "str", "Description du publish (journal)", "Publish description (log)",
                     "retopo finie", default="")
 _FRAMES = port("frame_range", "str", "Plage (caches, anim) : 1001-1050", "Range (caches, anim): 1001-1050", "1001-1050")
 _PROJECT = port("project", "str", "Projet (vide = celui du flow)", "Project (empty = the flow's)", "MYPROJ")
-
-
-PROBE_KEY = "publish_probe"       # run context key: shared dict {core_started, refused}
-REFUSED_CODE = "E_PUBLISH_REFUSED"
 
 
 def core_starting(ctx) -> None:
@@ -57,12 +55,6 @@ def _user(ctx) -> str:
         return str(artists.current_user() or "").strip() or "unknown"
     except Exception:  # noqa: BLE001 - no FLUX config (tests, first launch)
         return "unknown"
-
-
-def _logger(ctx):
-    from flux_flows.nodes.flux import _CtxLogger
-
-    return _CtxLogger(ctx)
 
 
 def _project(ctx, params) -> Tuple[str, Path]:
@@ -96,8 +88,6 @@ def next_version(project_path: Path, name: str, ext: str) -> Tuple[Optional[Path
 
 
 def _result(path: Path, ext: str, user: str, planned: int = 0) -> Dict[str, Any]:
-    from flux_flows.nodes.flux import publish_record
-
     _folder, version = next_version_of_existing(path, ext)
     version = version or planned or None
     record = publish_record(path, user=user)
@@ -202,7 +192,7 @@ def may_publish(ctx, inputs, params):
     dest = run_maya_publish_action(base_name=name, extension=ext, scope=str(params.get("scope") or "scene"),
                                    project_path=project_path, description=str(params.get("description") or ""),
                                    user=user, project_name=project, port=target, frame_range=fr,
-                                   options=params.get("options") or None, logger=_logger(ctx))
+                                   options=params.get("options") or None, logger=_CtxLogger(ctx))
     if dest is None:
         raise NodeError("publish Maya echoue (voir le journal FLUX)")
     return _result(Path(dest), ext, user, planned)
@@ -278,11 +268,9 @@ def hou_publish(ctx, inputs, params):
                                      frame_range=list(fr) if fr else None,
                                      frame_padding=int(padding) if padding not in (None, "") else None,
                                      options=params.get("options") or None,
-                                     attr_filter=params.get("attr_filter") or None, logger=_logger(ctx))
+                                     attr_filter=params.get("attr_filter") or None, logger=_CtxLogger(ctx))
     if not got or not got.get("ok"):
         raise NodeError("publish Houdini echoue (voir le journal FLUX)")
-    from flux_flows.nodes.flux import publish_record
-
     record = publish_record(got["path"], user=user)
     version = got.get("version") or version_of(got["path"])
     record["version"] = version
@@ -309,8 +297,6 @@ def _base_port_only(session, soft: str, label: str) -> None:
 
 
 def _from_result(res: Any, user: str) -> Dict[str, Any]:
-    from flux_flows.nodes.flux import publish_record
-
     if not isinstance(res, dict) or not res.get("ok"):
         raise NodeError(f"publish echoue : {(res or {}).get('error') or 'voir le journal FLUX'}")
     paths = [str(p) for p in (res.get("published") or [])]

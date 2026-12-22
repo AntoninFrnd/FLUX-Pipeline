@@ -3,7 +3,7 @@
 # On demand only, never at startup (several machines, no race), idempotent, the
 # originals are never touched:
 #   backend/flux_actions/config/*.yml -> backend/flux_flows/shipped/legacy_<name>.flow.yml
-#       dev script, run ONCE and reviewed in the diff:  python -m flux_flows.migrate_v1 --shipped
+#       dev script, run ONCE and reviewed in the diff:  python -m flux_actions.migrate_v1 --shipped
 #   CONFIG/actions/*.yml -> team flows (CONFIG/extensions/flows/), v001, inactive, history "migrate"
 #       copies of a shipped action become legacy_<name>, actions created by the team keep their name
 #       (POST /flows/migrate {dry_run}, Team TD)
@@ -45,7 +45,7 @@ _INTERFACE_TYPES = {"str", "path", "bool", "int", "float", "list[str]"}
 
 
 def v1_config_dir() -> Path:
-    return Path(__file__).resolve().parent.parent / "flux_actions" / "config"
+    return Path(__file__).resolve().parent / "config"
 
 
 def _v2_type(v1_type: Optional[str]) -> str:

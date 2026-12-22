@@ -10,10 +10,8 @@ ZBrush, Mari (voir "Autres logiciels"). P6c (2026-10-23) : bridges d'extension, 
 "Bridges d'extension").
 
 Imports (etape 7 des briques, 2026-12-14) : contrat `flux-flows-imports-only-contracts-naming-runtime-dcc-api` de
-`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 20
-aretes restantes (publish : `core.publish_store`, `core.tokens_store`, publisher ; `nodes/render.py` ; flux_actions /
-flux_core v1) y sont listees et gelees, par
-destination. Toute nouvelle arete casse run_tests : passer par un port, flux_runtime, dcc.api ou le pack de nodes de la brique.
+`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; la
+derniere arete (`nodes/render.py` -> dispatcher) y est listee et gelee. Toute nouvelle arete casse run_tests : passer par un port, flux_runtime, dcc.api ou le pack de nodes de la brique.
 
 Ports (2026-12-22) : le moteur demande dossiers, reglages (project.json, ports TCP des DCC), artistes, mentions,
 programmes (lancer un DCC, hython / mayapy), archive projet et envoi de jobs a son hote par `ports.py` (`plugged_ports()`). FLUX les implemente dans `backend/flow_ports.py`, branches par
@@ -33,7 +31,7 @@ de fichiers par `flux_runtime.files`.
 | `patterns.py` | Motifs facon Houdini (01 §11) : `*`, `**`, `?`, `[abc]`, `^` / `!`, gauche a droite ; motif vide = ne garde rien. |
 | `nodes/common.py` | `as_path`, `in_project`, `check_destructive_target` (erase / overwrite seulement sous FLUX_ROOT, jamais une racine ni un dossier projet), archive projet de `action.delete` (`archive_preview`, `archive_into_project`, via le port `archive`). |
 | `nodes/contract.py` | Contrat d'un corps de node : `body(ctx, inputs, params) -> {port: valeur}`, `simulate(...) -> {lines, outputs}`, `NodeError` (message affiche sur le node), `NodeContext` (`context`, `interface`, `cancelled`, `log`, `notify`, variables), `EXEC_KEY` (`_exec`) pour choisir la sortie exec. |
-| `nodes/event.py`, `data.py`, `logic.py`, `operator.py`, `action.py`, `flux.py`, `subflow.py` | Nodes P2 + P3 (02 §11, liste exacte). P3 : data (path, python_value lu par AST sans executer, json_value, template, context), logic (8), operator (26, dont sequence, for, while au plafond 1000, break_loop), action (12 ; Run est dans le pack de la brique `flux_launcher.flow_nodes`, id `action.run` garde ; logique partagee avec les commandes v1 de `flux_actions/commands/utility.py` ; `delete` archive par defaut, `erase` destructif), flux (12 ; ProjectInfo, AssetInfo, ShotInfo, ListAssets, ListShots et Archive sont dans le pack de la brique `flux_production.flow_nodes`, Notify, Ping, LogActivity et TeamReply dans celui de `flux_activity.flow_nodes`, FindPublishes dans celui de `flux_calendar.flow_nodes`, branches par `backend/node_packs.py`, ids `flux.*` gardes : `find_publishes` (pack calendrier) deduit soft / type / version du nom et de l'extension, une capture sans soft connu passe le filtre soft ; `publish_file` appelle `run_publish_action`, `publish_core` non modifie ; `call_function` v2 reutilise la garde v1 `features`, `core`, `dcc`), subflow (`flow_call` profondeur 8 + cycle, `flow_output`). Chaque node a effet a un `simulate` qui n'ecrit rien. |
+| `nodes/event.py`, `data.py`, `logic.py`, `operator.py`, `action.py`, `subflow.py` | Nodes P2 + P3 (02 §11, liste exacte). P3 : data (path, python_value lu par AST sans executer, json_value, template, context), logic (8), operator (26, dont sequence, for, while au plafond 1000, break_loop), action (12 ; Run est dans le pack de la brique `flux_launcher.flow_nodes`, id `action.run` garde ; logique partagee avec les commandes v1 dans `flux_runtime.file_operations` ; `delete` archive par defaut, `erase` destructif), flux (12, pack du backend `flux_actions/flow_nodes/pipeline.py` ; ProjectInfo, AssetInfo, ShotInfo, ListAssets, ListShots et Archive sont dans le pack de la brique `flux_production.flow_nodes`, Notify, Ping, LogActivity et TeamReply dans celui de `flux_activity.flow_nodes`, FindPublishes dans celui de `flux_calendar.flow_nodes`, branches par `backend/node_packs.py`, ids `flux.*` gardes : `find_publishes` (pack calendrier) deduit soft / type / version du nom et de l'extension, une capture sans soft connu passe le filtre soft ; `publish_file` appelle `run_publish_action`, `publish_core` non modifie ; `call_function` v2 reutilise la garde v1 `features`, `core`, `dcc`), subflow (`flow_call` profondeur 8 + cycle, `flow_output`). Chaque node a effet a un `simulate` qui n'ecrit rien. |
 | `validate.py` | P4 : validation (01 §8), fait foi a l'enregistrement, au lancement, a l'activation et pour `POST /flows/validate`. `validate(flow, Env)` -> `Issue {level, code, node, port, message_fr/en, why_fr/en, fix {kind, args}, link}` ; tous les codes de 01 §8 ; `unconfirmed_destructive` (E_DESTRUCTIVE_UNCONFIRMED, compare au fichier de travail) ; `errors(issues, dry_run)` (un E_TYPE_MISMATCH ne bloque pas l'essai a blanc, ADR 0058). Voir "Validation" ci-dessous. |
 | `engine.py` | Moteur exec + data (01 §4), `Run` (un run) et `RunManager` (admission, un par boucle asyncio : `engine.manager()`). |
 | `runs.py` | Enregistrements de run (01 §6) : id, ecriture atomique, liste, retention, `interrupted`. |
@@ -42,7 +40,8 @@ de fichiers par `flux_runtime.files`.
 | `scheduler.py` | P5 : tache de fond (lifespan), election, relecture des flows actifs, surveillants `schedule` / `new_file` / `when` / `scene_opened`, ecoute de `publish_done`. Voir plus bas. |
 | `team_commands.py` | ADR 0081 : commandes du chat Team. `parse` (`/nom args`, `"..."` garde les antislashs, slash final retire), `commands` (TeamCommand des flows actifs perso / equipe / projet, filtre `channels`), `listeners`. Node `event.team_command` (`nodes/event.py`, dans `START_EVENTS`) et `flux.team_reply` (pack `flux_activity.flow_nodes`, message `FLUX` dans le fil, `via`, audience du canal par l'hote). Routes `GET /flows/team-commands`, `POST /flows/team-commands/run` : poste le message de l'artiste (`features.activity.api.post_message`), lance les runs sur ce backend, repond seul dans le fil si un run ne finit pas `ok`. Exemple `shipped/example_team_zip.flow.yml`. |
 | `hosts.py` | P5 : verrou `CONFIG/extensions/runs/host.lock` entre postes (`HostLock.tick` toutes les 20 s). |
-| `hooks.py` | P5 : `event.on_publish` : publish -> enregistrement `publish` (soft / type deduits) + `infos` (R1 : `flux.publish_infos`, tokens du nom FLUX), filtres (soft, type, name ; R1 : mode, task, class, asset, seq, shot, project) evalues avant tout run, flows qui le veulent. |
+| `publish_records.py` | Ce que Flows sait d'un publish : `publish_record`, `publish_infos`, cles des infos, sonde `PROBE_KEY` / `REFUSED_CODE`. Lu par hooks, `nodes/event.py`, `nodes/data.py`, publish_runner et les packs de publish. |
+| `hooks.py` | P5 : `event.on_publish` : publish -> enregistrement `publish` (soft / type deduits) + `infos` (R1 : `publish_records.publish_infos`, tokens du nom FLUX), filtres (soft, type, name ; R1 : mode, task, class, asset, seq, shot, project) evalues avant tout run, flows qui le veulent. |
 | `bridges/` | P6a : `softs.py` (registre des logiciels), `primitives.py` (transports qui enveloppent les clients `dcc/`), `session.py` (valeur `session[<soft>]`, `connect_live`), `headless.py` (worker `hython` / `mayapy`). |
 | `dcc_nodes.py` | P6a : nodes DCC livres en sous-flows verrouilles (`shipped/dcc/<soft>/*.flow.yml`, `node_type`) et leurs copies d'equipe. |
 | `locations.py` | Dossier de chaque portee ; `roots_for(user, project)` construit le dict `{portee: dossier ou None}` du store (nom de projet = un nom de dossier, jamais un chemin). |
@@ -58,7 +57,7 @@ de fichiers par `flux_runtime.files`.
 | `nodes/page_nodes.py` | P7 (ADR 0066 n°6) : `event.page_data` (un enregistrement ajoute / modifie dans une collection de page, tous postes confondus), `flux.page_data_read`, `flux.page_data_write` (journal de l'utilisateur du run, `simulate` n'ecrit rien). Surveillant dans `scheduler.py` (evenement global, poste titulaire du verrou) : relecture quand l'etag bouge, premiere lecture = base (`seen_<node>.json`), un run par enregistrement, **l'un apres l'autre** (sinon `skip_if_running` perdrait un message), 20 par lecture ; un flow d'equipe sur une collection `per: project` surveille chaque projet (`page_data_folders`). `page_data.locate` sert aussi au router. |
 | `shipped/pages/` | P7 : modeles de pages (menu "Depart" de Nouvelle page) : `daily_render` (champ dossier + bouton, flow `example_daily_render`), `board` (board facon Miro), exemples T1. Plus de modele `team` ni de flows `team_message_notify` / `team_reminders` : le chat d'equipe est la page integree `/team` (ADR 0080). |
 | `rights.py` | Cases TD / Team TD, table de 01 §7, 403. |
-| `migrate_v1.py` | Actions v1 -> flows (script de dev pour `shipped/`, `POST /flows/migrate` pour l'equipe). |
+| `flux_actions/migrate_v1.py` | Actions v1 -> flows (script de dev pour `shipped/`, `POST /flows/migrate` pour l'equipe). |
 | `shipped/` | Flows livres, lecture seule, dans l'exe (`scripts/backend.spec`, dossier copie recursivement). Les 5 `legacy_*`, 2 exemples P2 (`example_foreach`, `example_error`) et l'exemple P3 `example_daily_render` (bouton `daily_render` ; le Schedule viendra en P5), a la racine pour etre ouvrables : le store ne liste que ce niveau. `team_node_template.py` : modele de node d'equipe (ignore par le store). |
 
 ## Stockage (ADR 0058, prime sur 01 §6)
@@ -99,7 +98,7 @@ Le store ne verifie aucun droit : le router appelle `rights.check` avant chaque 
 
 ## Migration v1 (01 §15)
 
-* `python -m flux_flows.migrate_v1 --shipped [--check]` (depuis `backend/`) regenere `shipped/legacy_*.flow.yml` depuis
+* `python -m flux_actions.migrate_v1 --shipped [--check]` (depuis `backend/`) regenere `shipped/legacy_*.flow.yml` depuis
   `flux_actions/config/*.yml`. A relancer si une action v1 change (le test `test_shipped_files_are_up_to_date` le rappelle), relire le diff.
 * `POST /flows/migrate {dry_run}` (Team TD) : `CONFIG/actions/*.yml` -> flows d'equipe (copie d'une action livree = `legacy_<nom>`,
   action creee par l'equipe = meme nom), sauvegarde + v001 inactive + ligne `migrate`. Jamais d'ecrasement (`unchanged` / `exists`).
@@ -188,7 +187,7 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   `exec` sans doc recoit celle de `registry.EXEC_DOCS`. Un node DCC (sous-flow) herite doc / labels / reserved du param de
   meme nom de son core. Tout port FLUX doit avoir `doc_fr` et `doc_en` (`test_nodes_doc.PortsDoc`) : c'est le tooltip.
   Un param promu (relie) arrive dans `inputs`, pas dans `params` : les nodes recents lisent `{**params, **inputs}`
-  (`action._values`). `data.token_path` reproduit la resolution de dossier de `resolve_publish_path` sans toucher
+  (`action._values`). `data.token_path` (pack `flux_actions/flow_nodes/token_path.py`) reproduit la resolution de dossier de `resolve_publish_path` sans toucher
   publish_core (ADR 0097 : `level: last` = fichier `last/<base>_last.<ext>`).
 
 ## Evenements et flows actifs (P5, 01 §9)
@@ -251,7 +250,7 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   `publish_runner.py` `run_publish(soft, project, values, user)` lance `publish_<soft>` (version active d'une copie, sinon
   son fichier de travail, sinon le livre) et rend un `Outcome` : `ok` (sorties `path`, `version`, `files`, `warnings`),
   `refused` (`flux.refuse_publish`, message tel quel, jamais de repli), `fallback` (echec AVANT le coeur : la route publie
-  en v1 + `warning()`), `error` (APRES le coeur : jamais v1). Avant / apres = sonde `dcc_publish.PROBE_KEY` du contexte
+  en v1 + `warning()`), `error` (APRES le coeur : jamais v1). Avant / apres = sonde `publish_records.PROBE_KEY` du contexte
   du run, posee par `core_starting()` juste avant la fonction du Publisher. Coeurs : pas de timeout moteur (n°1), logger
   du run (n°3), utilisateur du run sinon FLUX sinon unknown (n°5), version jamais 0 (n°6, `None` = inconnue), sortie
   `warnings` (n°8), `name` Houdini obligatoire (n°11), plage Maya complete pas flottant (n°12), `port` Maya (n°14),
@@ -284,7 +283,7 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   (client existant sur le port de la session, refactor `port=` de Nuke, Painter, Designer, Mari ; ZBrush prenait deja `port`).
   `session.ClientSession` = bridge sans execution de code (`run` refuse, jamais simule). Nuke execute le code avec
   `exec(code, {"nuke"}, locals)` : pas de comprehension sur un nom local dans le code envoye.
-* Publish (`nodes/dcc_publish.py`, coeurs `dcc.<p>_publish_core`) : la fonction de publish du Publisher dans un thread ;
+* Publish (pack `flux_actions/flow_nodes/dcc_publish.py`, coeurs `dcc.<p>_publish_core`) : la fonction de publish du Publisher dans un thread ;
   elles parlent au client singleton sur le port de BASE : une session sur un autre port est refusee. Flows livres
   `shipped/dcc/<dossier>/{<p>_instance,<p>_publish}.flow.yml` (generes depuis les specs des coeurs : entrees reliees par
   `data.flow_input` ; `dict` hors interface) et `shipped/publish_<soft>.flow.yml`.
@@ -323,5 +322,5 @@ Exemple documente, NON TESTE : `docs/user/FLOWS_BRIDGE_3DSMAX.md`.
 ## Tests
 
 `backend/tests/test_flux_flows/` (model, types, store, rights, migrate_v1, flows_router ; P2 : engine, dry_run, runs, events_bus,
-flows_ws, legacy_command ; P6b : nodes_softs (faux bridges TCP, boite a fichiers temporaire, faux `sbscooker`) ; P6a : bridge_primitives, dcc_session, nodes_houdini, nodes_maya, headless, publish_black_box, dcc_subflows (faux bridges `_fake_bridges.py`, faux `hou` / `maya.cmds` `_fake_dcc.py` : prouvent les appels, jamais le logiciel) ; P5 : host_lock, scheduler, event_schedule, event_new_file, event_when, activation (`_sched_helpers.py`), `tests/publisher/test_publish_hooks.py` ; P3 : patterns, resolver, nodes_data / logic / operator / action / flux, engine_control, team_nodes ; P4 : validate (un test par code), validate_router, catalog_types (miroir `portTypes.ts`), team_node_router ; nodes de test dans `_flow_helpers.py`, registre restaure apres chaque module ; `run_flow(checked=False)` contourne la validation pour tester les gardes du moteur), dossiers temporaires, jamais le vrai FLUX_ROOT ;
+flows_ws, legacy_command ; `node_ports` : ids et ports de tous les nodes compares a `node_ports.txt` ; P6b : nodes_softs (faux bridges TCP, boite a fichiers temporaire, faux `sbscooker`) ; P6a : bridge_primitives, dcc_session, nodes_houdini, nodes_maya, headless, publish_black_box, dcc_subflows (faux bridges `_fake_bridges.py`, faux `hou` / `maya.cmds` `_fake_dcc.py` : prouvent les appels, jamais le logiciel) ; P5 : host_lock, scheduler, event_schedule, event_new_file, event_when, activation (`_sched_helpers.py`), `tests/publisher/test_publish_hooks.py` ; P3 : patterns, resolver, nodes_data / logic / operator / action / flux, engine_control, team_nodes ; P4 : validate (un test par code), validate_router, catalog_types (miroir `portTypes.ts`), team_node_router ; nodes de test dans `_flow_helpers.py`, registre restaure apres chaque module ; `run_flow(checked=False)` contourne la validation pour tester les gardes du moteur), dossiers temporaires, jamais le vrai FLUX_ROOT ;
 `tests/system/test_frozen_bundle.py` verifie que chaque `shipped/*.flow.yml` est embarque.

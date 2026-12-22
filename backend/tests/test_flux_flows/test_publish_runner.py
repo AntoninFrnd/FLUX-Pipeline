@@ -149,7 +149,7 @@ class PublishRunner(unittest.TestCase):
 
     def test_refused_probe_blocks_a_core_reached_anyway(self) -> None:
         # A RefusePublish whose error is handled (on_error) cannot let the publish through.
-        from flux_flows.nodes import dcc_publish
+        from flux_actions.flow_nodes import dcc_publish
         from flux_flows.nodes.contract import NodeError
 
         ctx = SimpleNamespace(context={dcc_publish.PROBE_KEY: {"core_started": False, "refused": REFUSE}})

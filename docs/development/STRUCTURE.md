@@ -33,12 +33,12 @@ FLUX_Pipeline/
 │   │                         render (job_builder, freeze, team_settings, exit_codes, farm_paths, farm_targets, farm_limits, image_sequence, tractor_bridge, bridge/flux_tractor_bridge.py, blade/flux_freeze_at_start.py ; router routers/render.py, page pages/Render.tsx + onglets pages/render/* (EnvPanel = config farm verrouillee), HDA flux_render_submit_hda.py),
 │   │                         review (Keyframe Pro, ADR 0047), settings, shelf_manager, system, usd_assembler, usd_export, usd (public door: usd/api.py)
 │   ├── flux_core/            moteur d'actions (zero dependance FLUX/DCC)
-│   ├── flux_flows/           Flows v2 : model, types, store, rights, migrate_v1, engine, runs, events, scheduler, hosts, hooks, dcc_nodes,
+│   ├── flux_flows/           Flows v2 : model, types, store, rights, publish_records, engine, runs, events, scheduler, hosts, hooks, dcc_nodes,
 │   │                         pages, page_store, page_links, page_data (pages TOOL, P7), shipped/pages/ (modeles de pages), board_templates + shipped/boards/ (modeles de board),
 │   │                         bridges/ (softs, primitives, session, headless, extension, installer, flow_templates,
 │   │                         templates/*_server.py : script cote logiciel des bridges d'extension, embarque par backend.spec),
-│   │                         nodes/ (registry, contract, event, data, logic, operator, flux, bridge, dcc_common, dcc_houdini, dcc_maya,
-│   │                         dcc_publish, dcc_softs, dcc_extension, headless, page_nodes),
+│   │                         nodes/ (registry, contract, event, data, logic, operator, action, bridge, dcc_common, dcc_houdini, dcc_maya,
+│   │                         dcc_softs, dcc_extension, headless, page_nodes),
 │   │                         shipped/*.flow.yml (legacy_*, example_*, publish_maya / publish_houdini, team_*) + shipped/dcc/<soft>/ (nodes DCC
 │   │                         verrouilles) ; embarque par backend.spec, dossier recursif
 │   ├── flux_actions/         commandes + config/*.yml (publish, publish_maya, publish_houdini,

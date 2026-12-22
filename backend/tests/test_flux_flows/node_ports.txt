@@ -1,0 +1,217 @@
+event.button |  | then:exec values:dict | button_id:str
+event.manual |  | then:exec values:dict | 
+event.new_file | folder:dir | then:exec path:path name:str dir:dir | pattern:pattern recursive:bool every_s:int wait_stable:bool
+event.on_publish |  | then:exec publish:publish project:str infos:dict | mode:str type:pattern name:pattern seq:pattern shot:pattern step:pattern task:pattern variant:pattern project:pattern soft:pattern file_type:pattern file:pattern
+event.page_data |  | then:exec record:dict user:str project:str | page:str collection:str on:str every_s:int
+event.page_inputs |  | values:dict | page:str
+event.publish_request |  | then:exec values:dict soft:str infos:dict | soft:str
+event.scene_opened |  | then:exec scene:path soft:str session:session[*] | soft:str every_s:int
+event.schedule |  | then:exec fired_at:str missed:bool | days:str time:str missed:str
+event.team_command |  | then:exec arg:str path:path dir:dir parent:dir args:list[str] text:str user:str channel:str values:dict | name:str help:str channels:pattern confirm:bool
+event.when | condition:bool | then:exec | every_s:int
+data.context |  | project:str project_path:dir asset:str seq:str shot:str user:str date:str time:str flow:str | 
+data.flow_input |  | value:any | id:str
+data.get_variable |  | value:any | name:str
+data.json_value | json:dict | value:any found:bool | file:path key:str default:any
+data.path |  | path:path dir:dir | value:path relative_to:str
+data.publish_infos | infos:any | mode:str type:str name:str ep:str seq:str shot:str step:str task:str variant:str soft:str project:str user:str version:int file_type:str path:path | 
+data.python_value |  | value:any | file:path name:str
+data.set_variable | exec:exec value:any | then:exec on_error:exec value:any | name:str
+data.template | values:dict | text:str | text:str
+data.token_path |  | path:path dir:dir exists:bool | mode:str project:str type:str name:str seq:str shot:str step:str task:str variant:str level:str ext:str
+data.value |  | value:any | type:str value:any
+logic.and | a:bool b:bool c:bool d:bool | result:bool | 
+logic.compare | a:any b:any | result:bool | op:str
+logic.exists | path:path | result:bool is_dir:bool | 
+logic.if | exec:exec condition:bool | then:exec else:exec on_error:exec | 
+logic.is_empty | value:any | result:bool | 
+logic.not | value:bool | result:bool | 
+logic.or | a:bool b:bool c:bool d:bool | result:bool | 
+logic.select | condition:bool a:any b:any | value:any | 
+logic.switch | exec:exec value:any | case_0:exec case_1:exec case_2:exec case_3:exec case_4:exec case_5:exec case_6:exec case_7:exec default:exec on_error:exec | cases:list[any] type:str
+operator.break_loop | exec:exec |  | 
+operator.date_add | iso:str | iso:str | days:float hours:float
+operator.date_format | iso:str | text:str | fmt:str
+operator.date_now |  | iso:str date:str epoch:float | 
+operator.for_begin | exec:exec start:int end:int step:int | loop:exec index:int on_error:exec | max_iterations:int mode:str
+operator.for_end | exec:exec | done:exec on_error:exec | begin:str
+operator.foreach_begin | exec:exec list:list[any] | loop:exec item:any index:int count:int on_error:exec | mode:str max_items:int
+operator.foreach_end | exec:exec collect:any | done:exec results:list[any] job_id:str on_error:exec | begin:str
+operator.list_append | list:list[any] item:any | items:list[any] | 
+operator.list_filter | list:list[any] | items:list[any] rejected:list[any] | pattern:pattern match_on:str
+operator.list_get | list:list[any] index:int | item:any found:bool | default:any
+operator.list_length | list:list[any] | length:int | 
+operator.list_sort | list:list[any] | items:list[any] | key:str reverse:bool
+operator.list_unique | list:list[any] | items:list[any] | 
+operator.math | a:float b:float | result:float as_int:int | op:str
+operator.null | value:any | value:any | 
+operator.path_flux_token | value:str | token:str path:path | 
+operator.path_join | base:path a:str b:str c:str | path:path dir:dir | 
+operator.path_relative | path:path base:dir | relative:str | 
+operator.path_split | path:path | parent:dir name:str stem:str ext:str | 
+operator.sequence | exec:exec | then_0:exec then_1:exec then_2:exec then_3:exec then_4:exec then_5:exec then_6:exec then_7:exec on_error:exec | count:int
+operator.str_case | text:str | text:str | op:str
+operator.str_format | value:any | text:str | spec:str
+operator.str_join | items:list[str] | text:str | sep:str
+operator.str_replace | text:str | text:str | find:str with:str regex:bool
+operator.str_split | text:str | items:list[str] | sep:str
+operator.while_begin | exec:exec condition:bool | loop:exec index:int on_error:exec | max_iterations:int
+operator.while_end | exec:exec | done:exec on_error:exec | begin:str
+action.batch | exec:exec scenes:list[path] script:path | then:exec on_error:exec results:list[dict] failed:int | soft:str args:dict timeout_s:float on_item_error:str mode:str
+action.convert_image | exec:exec source:path dest:path | then:exec on_error:exec path:path | overwrite:bool
+action.copy | exec:exec source:path dest:path | then:exec on_error:exec path:path | overwrite:bool dest_is:str make_dirs:bool
+action.create_file | exec:exec dir:dir | then:exec on_error:exec path:path | name:str ext:str text:str mode:str make_dirs:bool
+action.delete | exec:exec path:path | then:exec on_error:exec archived_to:path | mode:str
+action.list_files | exec:exec folder:dir | then:exec files:list[path] count:int first:path | pattern:pattern recursive:bool kind:str
+action.make_dir | exec:exec path:path | then:exec on_error:exec dir:dir | 
+action.move | exec:exec source:path dest:path | then:exec on_error:exec path:path | 
+action.rename | exec:exec path:path new_name:str | then:exec on_error:exec path:path | 
+action.run | exec:exec path:path | then:exec on_error:exec launched:bool | soft:str
+action.run_headless | exec:exec scene:path script:path | then:exec on_error:exec result:dict log:str | soft:str args:dict timeout_s:float
+action.wait | exec:exec seconds:float | then:exec on_error:exec | 
+action.write_json | exec:exec path:path dir:dir data:any | then:exec on_error:exec path:path | mode:str name:str make_dirs:bool
+action.write_text | exec:exec path:path dir:dir text:str | then:exec on_error:exec path:path | mode:str name:str make_dirs:bool
+action.zip_folder | exec:exec folder:dir dest:path | then:exec on_error:exec zip:path | overwrite:bool
+flux.archive | exec:exec path:path | then:exec on_error:exec archived_to:path | 
+flux.asset_info | project:str asset:str | found:bool type:str folder:dir record:dict | 
+flux.call_function | exec:exec args:dict | then:exec on_error:exec result:any | function:str
+flux.conform_texture | exec:exec source:path | then:exec on_error:exec tx_paths:list[path] converted:int skipped:int | out_dir:dir colorconvert:bool color_in:str color_out:str force:bool
+flux.find_publishes | exec:exec project:str | then:exec items:list[publish] count:int first:publish | date:str date_to:str soft:pattern type:pattern name:pattern user:pattern
+flux.generate_proxy | exec:exec source:path | then:exec on_error:exec proxy_path:path mesh_count:int tri_count:int | out:path target_reduction:float min_tris:int force:bool
+flux.legacy_command | exec:exec inputs:dict | then:exec on_error:exec outputs:dict | command:str params:dict
+flux.list_assets | project:str | names:list[str] records:list[dict] count:int | type:pattern
+flux.list_shots | project:str | names:list[str] records:list[dict] count:int | seq:pattern
+flux.log_activity | exec:exec text:str folder:dir | then:exec on_error:exec | action:str
+flux.notify | exec:exec text:str path:path | then:exec on_error:exec | level:str where:str
+flux.page_data_read | exec:exec page:str collection:str project:str | then:exec on_error:exec records:list[dict] count:int | 
+flux.page_data_write | exec:exec page:str collection:str fields:dict rid:str project:str | then:exec on_error:exec rid:str | op:str
+flux.ping | exec:exec user:str text:str | then:exec on_error:exec | 
+flux.project_info | project:str | name:str path:dir tokens:dict | 
+flux.publish_fields | publish:publish | path:path dir:dir name:str version:int user:str date:str soft:str type:str | 
+flux.publish_file | exec:exec source:path | then:exec on_error:exec publish:publish path:path | target_name:str description:str
+flux.refresh_component | exec:exec folder:dir | then:exec on_error:exec updated:bool | base:str ext:str
+flux.refresh_shot_stage | exec:exec folder:dir | then:exec on_error:exec updated:bool | base:str ext:str
+flux.refuse_publish | exec:exec message:str |  | 
+flux.resolve_path | exec:exec | then:exec path:path dir:dir exists:bool | project:str type:str name:str step:str task:str variant:str version:str
+flux.shot_info | project:str seq:str shot:str | found:bool folder:dir record:dict | 
+flux.team_reply | exec:exec text:str | then:exec on_error:exec | 
+flux.usd_check | exec:exec source:path | then:exec on_error:exec issues:list[str] count:int ok:bool | 
+flux.usd_flatten | exec:exec source:path dest:path | then:exec on_error:exec path:path missing:list[str] complete:bool | overwrite:bool
+session.ext_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[*] scene:path version:str state:str | soft:str mode:str pick:str pid:int wait_s:float
+session.hou_instance | exec:exec scene:path template:path pid:int wait_s:float | then:exec on_error:exec session:session[houdini] scene:path version:str state:str run_id:str | mode:str pick:str
+session.hou_instance_core | exec:exec scene:path template:path | then:exec on_error:exec session:session[houdini] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+session.mari_instance | exec:exec scene:path pid:int wait_s:float | then:exec on_error:exec session:session[mari] scene:path version:str state:str run_id:str | mode:str pick:str
+session.mari_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[mari] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+session.may_instance | exec:exec scene:path template:path pid:int wait_s:float | then:exec on_error:exec session:session[maya] scene:path version:str state:str run_id:str | mode:str pick:str
+session.may_instance_core | exec:exec scene:path template:path | then:exec on_error:exec session:session[maya] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+session.mvd_instance | exec:exec scene:path pid:int wait_s:float | then:exec on_error:exec session:session[marvelous] scene:path version:str state:str run_id:str | mode:str pick:str
+session.mvd_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[marvelous] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+session.nk_instance | exec:exec scene:path pid:int wait_s:float | then:exec on_error:exec session:session[nuke] scene:path version:str state:str run_id:str | mode:str pick:str
+session.nk_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[nuke] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+session.sd_instance | exec:exec scene:path pid:int wait_s:float | then:exec on_error:exec session:session[designer] scene:path version:str state:str run_id:str | mode:str pick:str
+session.sd_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[designer] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+session.sp_instance | exec:exec scene:path pid:int wait_s:float | then:exec on_error:exec session:session[painter] scene:path version:str state:str run_id:str | mode:str pick:str
+session.sp_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[painter] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+session.zb_instance | exec:exec scene:path pid:int wait_s:float | then:exec on_error:exec session:session[zbrush] scene:path version:str state:str run_id:str | mode:str pick:str
+session.zb_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[zbrush] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
+dcc.ext_run_script | exec:exec session:session[*] script:path code:str args:dict path:path | then:exec on_error:exec result:any log:str path:path | timeout_s:float temp_ext:str
+dcc.hou_cook_node | exec:exec session:session[houdini] node:dcc_node | then:exec on_error:exec cooked:bool | wait:bool frame_range:str force:bool
+dcc.hou_export | exec:exec session:session[houdini] path:path node:dcc_node | then:exec on_error:exec files:list[path] | format:str frame_range:str scope:str options:dict overwrite:bool
+dcc.hou_find_node | exec:exec session:session[houdini] | then:exec node:dcc_node found:bool | root:str pattern:pattern type:pattern
+dcc.hou_find_nodes | exec:exec session:session[houdini] | then:exec nodes:list[dcc_node] count:int | root:str pattern:pattern type:pattern
+dcc.hou_get_parm | exec:exec session:session[houdini] node:dcc_node parm:str | then:exec value:any | 
+dcc.hou_import | exec:exec session:session[houdini] path:path | then:exec on_error:exec nodes:list[dcc_node] | mode:str network:str
+dcc.hou_open_scene | exec:exec session:session[houdini] path:path | then:exec on_error:exec scene:path | new:bool discard_changes:bool
+dcc.hou_publish | exec:exec session:session[houdini] name:str node:dcc_node format:str description:str frame_range:str sequence:bool frame_padding:int options:dict attr_filter:dict | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] rop_node:str run_id:str | 
+dcc.hou_publish_core | exec:exec session:session[houdini] name:str node:dcc_node | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] rop_node:str | format:str description:str frame_range:str sequence:bool options:dict frame_padding:int attr_filter:dict project:str
+dcc.hou_render | exec:exec session:session[houdini] node:dcc_node | then:exec on_error:exec files:list[path] | frame_range:str output:path overwrite:bool
+dcc.hou_run_script | exec:exec session:session[houdini] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.hou_save_as | exec:exec session:session[houdini] path:path | then:exec on_error:exec path:path | copy:bool increment:bool overwrite:bool
+dcc.hou_save_scene | exec:exec session:session[houdini] path:path | then:exec on_error:exec path:path | overwrite:bool
+dcc.hou_selected | exec:exec session:session[houdini] | then:exec nodes:list[dcc_node] | 
+dcc.hou_set_parm | exec:exec session:session[houdini] node:dcc_node parm:str value:any | then:exec on_error:exec | 
+dcc.mari_export | exec:exec session:session[mari] path:dir | then:exec on_error:exec files:list[path] | format:str channels:list[str] formats:dict sizes:dict
+dcc.mari_import | exec:exec session:session[mari] path:path | then:exec on_error:exec | kind:str
+dcc.mari_info | exec:exec session:session[mari] | then:exec geo:str channels:list[str] | 
+dcc.mari_open_scene | exec:exec session:session[mari] path:path mesh:path | then:exec on_error:exec scene:path | discard_changes:bool
+dcc.mari_publish | exec:exec session:session[mari] type:str step:str name:str variant:str format:str channels:list[str] conform_tx:bool description:str options:dict | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] tx:list[path] run_id:str | 
+dcc.mari_publish_core | exec:exec session:session[mari] type:str name:str step:str | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] tx:list[path] | variant:str format:str channels:list[str] conform_tx:bool description:str extra:dict
+dcc.mari_run_script | exec:exec session:session[mari] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.mari_save_as | exec:exec session:session[mari] path:path | then:exec on_error:exec path:path | increment:bool overwrite:bool
+dcc.mari_save_scene | exec:exec session:session[mari] | then:exec on_error:exec path:path | 
+dcc.may_export | exec:exec session:session[maya] path:path | then:exec on_error:exec files:list[path] | scope:str frame_range:str options:dict overwrite:bool
+dcc.may_find_nodes | exec:exec session:session[maya] | then:exec nodes:list[dcc_node] count:int | pattern:pattern type:str
+dcc.may_get_attr | exec:exec session:session[maya] node:dcc_node attr:str | then:exec value:any | 
+dcc.may_import | exec:exec session:session[maya] path:path | then:exec on_error:exec nodes:list[dcc_node] | mode:str
+dcc.may_open_scene | exec:exec session:session[maya] path:path | then:exec on_error:exec scene:path | new:bool discard_changes:bool
+dcc.may_playblast | exec:exec session:session[maya] path:path | then:exec on_error:exec file:path | frame_range:str size:str format:str camera:str overwrite:bool
+dcc.may_publish | exec:exec session:session[maya] name:str format:str description:str frame_range:str options:dict port:int | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] run_id:str | scope:str
+dcc.may_publish_core | exec:exec session:session[maya] name:str | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] | format:str scope:str description:str frame_range:str options:dict port:int project:str
+dcc.may_run_script | exec:exec session:session[maya] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.may_save_as | exec:exec session:session[maya] path:path | then:exec on_error:exec path:path | copy:bool increment:bool overwrite:bool
+dcc.may_save_scene | exec:exec session:session[maya] path:path | then:exec on_error:exec path:path | overwrite:bool
+dcc.may_set_attr | exec:exec session:session[maya] node:dcc_node attr:str value:any | then:exec on_error:exec | 
+dcc.may_update_ref | exec:exec session:session[maya] node:dcc_node | then:exec on_error:exec updated:list[dcc_node] skipped:int | 
+dcc.mvd_export | exec:exec session:session[marvelous] path:dir name:str | then:exec on_error:exec files:list[path] | format:str options:dict with_zprj:bool
+dcc.mvd_import | exec:exec session:session[marvelous] path:path | then:exec on_error:exec nodes:list[dcc_node] | options:dict
+dcc.mvd_info | exec:exec session:session[marvelous] | then:exec project:str formats:list[str] | 
+dcc.mvd_open_scene | exec:exec session:session[marvelous] path:path | then:exec on_error:exec scene:path | discard_changes:bool
+dcc.mvd_publish | exec:exec session:session[marvelous] name:str format:str with_zprj:bool description:str options:dict | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] run_id:str | 
+dcc.mvd_publish_core | exec:exec session:session[marvelous] name:str | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] | format:str options:dict with_zprj:bool description:str
+dcc.mvd_run_script | exec:exec session:session[marvelous] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.mvd_save_as | exec:exec session:session[marvelous] path:path | then:exec on_error:exec path:path | increment:bool overwrite:bool
+dcc.mvd_save_scene | exec:exec session:session[marvelous] | then:exec on_error:exec path:path | 
+dcc.nk_export | exec:exec session:session[nuke] path:path node:dcc_node | then:exec on_error:exec files:list[path] | frame_range:str options:dict colorspace:str overwrite:bool
+dcc.nk_find_nodes | exec:exec session:session[nuke] | then:exec nodes:list[dcc_node] count:int | pattern:pattern class:str
+dcc.nk_import | exec:exec session:session[nuke] path:path | then:exec on_error:exec nodes:list[dcc_node] | frame_range:str colorspace:str
+dcc.nk_open_scene | exec:exec session:session[nuke] path:path | then:exec on_error:exec scene:path | new:bool discard_changes:bool
+dcc.nk_publish | exec:exec session:session[nuke] name:str node:dcc_node format:str frame_range:str sequence:bool description:str colorspace:str options:dict | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] run_id:str | 
+dcc.nk_publish_core | exec:exec session:session[nuke] name:str node:dcc_node | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] | format:str frame_range:str sequence:bool description:str options:dict colorspace:str
+dcc.nk_render | exec:exec session:session[nuke] node:dcc_node | then:exec on_error:exec files:list[path] | frame_range:str overwrite:bool
+dcc.nk_run_script | exec:exec session:session[nuke] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.nk_save_as | exec:exec session:session[nuke] path:path | then:exec on_error:exec path:path | copy:bool increment:bool overwrite:bool
+dcc.nk_save_scene | exec:exec session:session[nuke] path:path | then:exec on_error:exec path:path | overwrite:bool
+dcc.sd_cook | exec:exec session:session[designer] source:path dest:path | then:exec on_error:exec path:path | overwrite:bool
+dcc.sd_export | exec:exec session:session[designer] path:dir | then:exec on_error:exec files:list[path] | graphs:list[any] format:str size:int bit_depth:str maps:bool sbsar:bool sbs:bool
+dcc.sd_import | exec:exec session:session[designer] path:path | then:exec on_error:exec | kind:str
+dcc.sd_info | exec:exec session:session[designer] | then:exec info:dict | 
+dcc.sd_open_scene | exec:exec session:session[designer] path:path | then:exec on_error:exec scene:path | 
+dcc.sd_publish | exec:exec session:session[designer] type:str step:str name:str variant:str format:str size:int bit_depth:str maps:bool sbsar:bool sbs:bool conform_tx:bool description:str options:dict | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] tx:list[path] run_id:str | 
+dcc.sd_publish_core | exec:exec session:session[designer] type:str name:str step:str | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] tx:list[path] | variant:str format:str size:int bit_depth:str maps:bool sbsar:bool sbs:bool conform_tx:bool description:str extra:dict
+dcc.sd_run_script | exec:exec session:session[designer] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.sd_save_as | exec:exec session:session[designer] path:path | then:exec on_error:exec path:path | increment:bool overwrite:bool
+dcc.sd_save_scene | exec:exec session:session[designer] | then:exec on_error:exec path:path | 
+dcc.sp_export | exec:exec session:session[painter] path:dir | then:exec on_error:exec files:list[path] | preset:str format:str bit_depth:str size:int texture_sets:list[str] maps:list[str]
+dcc.sp_import | exec:exec session:session[painter] path:path | then:exec on_error:exec url:str | kind:str usage:str
+dcc.sp_info | exec:exec session:session[painter] | then:exec info:dict texture_sets:list[str] | 
+dcc.sp_open_scene | exec:exec session:session[painter] path:path mesh:path | then:exec on_error:exec scene:path | discard_changes:bool
+dcc.sp_publish | exec:exec session:session[painter] type:str step:str name:str variant:str preset:str format:str bit_depth:str size:int maps:list[str] conform_tx:bool description:str options:dict | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] tx:list[path] run_id:str | 
+dcc.sp_publish_core | exec:exec session:session[painter] type:str name:str step:str | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] tx:list[path] | variant:str preset:str format:str bit_depth:str size:int maps:list[str] conform_tx:bool description:str extra:dict
+dcc.sp_run_script | exec:exec session:session[painter] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.sp_save_as | exec:exec session:session[painter] path:path | then:exec on_error:exec path:path | copy:bool increment:bool overwrite:bool
+dcc.sp_save_scene | exec:exec session:session[painter] | then:exec on_error:exec path:path | 
+dcc.zb_export | exec:exec session:session[zbrush] path:path | then:exec on_error:exec files:list[path] | options:dict overwrite:bool
+dcc.zb_import | exec:exec session:session[zbrush] path:path | then:exec on_error:exec | kind:str
+dcc.zb_mesh_info | exec:exec session:session[zbrush] | then:exec info:dict | 
+dcc.zb_open_scene | exec:exec session:session[zbrush] path:path | then:exec on_error:exec scene:path | discard_changes:bool
+dcc.zb_publish | exec:exec session:session[zbrush] name:str format:str description:str options:dict | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] run_id:str | 
+dcc.zb_publish_core | exec:exec session:session[zbrush] name:str | then:exec on_error:exec publish:publish path:path version:int files:list[path] warnings:list[str] | format:str options:dict description:str
+dcc.zb_run_script | exec:exec session:session[zbrush] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
+dcc.zb_save_as | exec:exec session:session[zbrush] path:path | then:exec on_error:exec path:path | copy:bool increment:bool overwrite:bool
+dcc.zb_save_scene | exec:exec session:session[zbrush] | then:exec on_error:exec path:path | 
+bridge.com_call | exec:exec args:dict | then:exec on_error:exec result:any | prog_id:str method:str
+bridge.command_port_call | exec:exec code:str | then:exec on_error:exec response:str | port:int timeout_s:float
+bridge.file_mailbox_call | exec:exec payload:dict | then:exec on_error:exec response:dict | mailbox_dir:dir timeout_s:float
+bridge.http_call | exec:exec body:dict | then:exec on_error:exec response:dict | port:int path:str method:str timeout_s:float
+bridge.launch | exec:exec soft:str scene:path | then:exec on_error:exec launched:bool | 
+bridge.ping | exec:exec soft:str port:int | then:exec ok:bool version:str | 
+bridge.scan_ports | exec:exec soft:str | then:exec instances:list[dict] count:int | 
+bridge.tcp_json_call | exec:exec payload:dict | then:exec on_error:exec response:dict | host:str port:int timeout_s:float
+bridge.wait_ready | exec:exec soft:str port:int | then:exec on_error:exec version:str port:int | timeout_s:float poll_s:float
+dispatcher.cancel | exec:exec job_id:str | then:exec on_error:exec cancelled:bool | 
+dispatcher.render_shot | exec:exec seq:str shot:str usd:path frame_start:int frame_end:int | then:exec on_error:exec job_id:str output:dir usd:path frames:list[int] backend:str | renderer:str chunk_size:int freeze:bool priority:int
+dispatcher.status | exec:exec job_id:str | then:exec on_error:exec state:str done:int total:int errors:int finished:bool | 
+dispatcher.submit | exec:exec tasks:list[any] args:list[str] title:str | then:exec on_error:exec job_id:str backend:str tasks:int | program:str priority:int start_after:str
+dispatcher.wait | exec:exec job_id:str | then:exec on_error:exec state:str done:int total:int errors:int | every_s:float timeout_s:float
+subflow.flow_call | exec:exec | then:exec on_error:exec run_id:str | flow:str version:str
+subflow.flow_output | exec:exec value:any | then:exec | id:str

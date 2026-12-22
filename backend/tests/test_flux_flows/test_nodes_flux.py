@@ -456,7 +456,7 @@ class FluxNodesTest(unittest.TestCase):
     # -- usd_check / usd_flatten / refresh -----------------------------------------
     def test_usd_check_uses_v1_command(self):
         src = self.write("assets/HERO_LAST.usda", "#usda 1.0")
-        with mock.patch("flux_flows.nodes.flux._run_v1",
+        with mock.patch("flux_actions.flow_nodes.pipeline._run_v1",
                         return_value={"issues": ["pas de defaultPrim"], "count": 1, "ok": False}) as v1:
             out = self.call("flux.usd_check", {"source": str(src)})
         v1.assert_called_once_with(self.ctx, "usd_check", {"source": str(src)})
@@ -477,7 +477,7 @@ class FluxNodesTest(unittest.TestCase):
             self.sim("flux.usd_flatten", {"source": str(src), "dest": "deliver/flat.txt"})
         res = self.sim("flux.usd_flatten", {"source": str(src), "dest": str(dest)}, {"overwrite": True})
         self.assertIn("ecrase", res["lines"][0]["text_fr"])
-        with mock.patch("flux_flows.nodes.flux._run_v1", return_value={"path": str(dest)}) as v1:
+        with mock.patch("flux_actions.flow_nodes.pipeline._run_v1", return_value={"path": str(dest)}) as v1:
             self.call("flux.usd_flatten", {"source": str(src), "dest": str(dest)}, {"overwrite": True})
         v1.assert_called_once_with(self.ctx, "usd_flatten", {"source": str(src), "destination": str(dest)})
 
@@ -489,11 +489,11 @@ class FluxNodesTest(unittest.TestCase):
         self.assertFalse(res["outputs"]["complete"])
         self.assertTrue(res["outputs"]["missing"][0].endswith("assets/HERO_LAST.usda"), res["outputs"])
         self.assertIn("introuvable", res["lines"][-1]["text_fr"])
-        with mock.patch("flux_flows.nodes.flux._run_v1", return_value={"path": str(dest)}):
+        with mock.patch("flux_actions.flow_nodes.pipeline._run_v1", return_value={"path": str(dest)}):
             out = self.call("flux.usd_flatten", {"source": str(src), "dest": str(dest)})
         self.assertEqual((len(out["missing"]), out["complete"]), (1, False))
         self.write("assets/HERO_LAST.usda", "#usda 1.0\n")
-        with mock.patch("flux_flows.nodes.flux._run_v1", return_value={"path": str(dest)}):
+        with mock.patch("flux_actions.flow_nodes.pipeline._run_v1", return_value={"path": str(dest)}):
             out = self.call("flux.usd_flatten", {"source": str(src), "dest": str(dest)})
         self.assertEqual((out["missing"], out["complete"]), ([], True))
 
@@ -522,7 +522,7 @@ class FluxNodesTest(unittest.TestCase):
         folder.mkdir(parents=True)
         for node_type, key in (("flux.refresh_component", "refresh_component"),
                                ("flux.refresh_shot_stage", "refresh_shot_stage")):
-            with mock.patch("flux_flows.nodes.flux._run_v1", return_value={"updated": True}) as v1:
+            with mock.patch("flux_actions.flow_nodes.pipeline._run_v1", return_value={"updated": True}) as v1:
                 self.sim(node_type, {"folder": str(folder)}, {"base": "demo_char_hero_geo_modeling_main"})
                 v1.assert_not_called()
                 out = self.call(node_type, {"folder": str(folder)}, {"base": "demo_char_hero_geo_modeling_main", "ext": "usda"})
@@ -533,7 +533,7 @@ class FluxNodesTest(unittest.TestCase):
                 self.call(node_type, {"folder": str(folder)}, {})
 
     def test_run_v1_shim_reaches_the_command(self):
-        from flux_flows.nodes.flux import _run_v1
+        from flux_actions.flow_nodes.pipeline import _run_v1
 
         # the v1 command reads the run context through the shim (project_name added)
         out = _run_v1(self.ctx, "format_text", {"template": "{project_name}-{a}", "values": {"a": "x"}})

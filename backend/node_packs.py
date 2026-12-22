@@ -27,6 +27,9 @@ NODE_PACKS: tuple[str, ...] = (
     "flux_activity.flow_nodes",
     "flux_launcher.flow_nodes",
     "flux_calendar.flow_nodes",
+    "flux_actions.flow_nodes.pipeline",
+    "flux_actions.flow_nodes.dcc_publish",
+    "flux_actions.flow_nodes.token_path",
 )
 
 
