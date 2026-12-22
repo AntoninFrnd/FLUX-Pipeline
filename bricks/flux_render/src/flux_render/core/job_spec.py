@@ -57,7 +57,7 @@ class RenderJobSpec:
     freeze_script: str = ""
     freeze_python: str = ""  # Tractor's python on the blades (local path, drive letter allowed)
     freeze_houdini: str = ""  # Houdini folder on the blades: the script runs again with its python
-    # RenderSettings prim of the shot stage render layer (ADR 0060), "" = husk's default.
+    # RenderSettings prim of the shot stage render layer, "" = husk's default.
     render_settings: str = ""
     # RenderMan denoise after the render: denoise_batch per chunk, once every chunk is rendered,
     # into <output dir>/denoised. The frames need RenderMan's denoise AOVs (set in Houdini).
@@ -107,7 +107,11 @@ def chunk_frames(start: int, end: int, size: int, step: int = 1) -> list[tuple[i
     if size < 1 or step < 1:
         raise JobValidationError("chunk size and frame step must be >= 1")
     frames = list(range(start, end + 1, step))
-    return [(frames[i], frames[min(i + size, len(frames)) - 1]) for i in range(0, len(frames), size)]
+    chunks: list[tuple[int, int]] = []
+    for first in range(0, len(frames), size):
+        last = min(first + size, len(frames)) - 1
+        chunks.append((frames[first], frames[last]))
+    return chunks
 
 
 def husk_command(spec: RenderJobSpec, first: int, last: int) -> list[str]:
@@ -171,8 +175,9 @@ def validate_spec(spec: RenderJobSpec, strict: bool = True) -> RenderJobSpec:
     chunk_frames(spec.frame_start, spec.frame_end, spec.chunk_size, spec.frame_step)
     if not isinstance(spec.max_task_minutes, int) or spec.max_task_minutes < 0:
         raise JobValidationError("max_task_minutes must be an integer >= 0 (0 = no bound)")
-    if not all(isinstance(c, int) and not isinstance(c, bool) and c != 0 for c in spec.retry_exit_codes):
-        raise JobValidationError("retry exit codes must be non-zero integers (0 = success)")
+    for code in spec.retry_exit_codes:
+        if not isinstance(code, int) or isinstance(code, bool) or code == 0:
+            raise JobValidationError("retry exit codes must be non-zero integers (0 = success)")
     if spec.start_after:
         after_clause(spec.start_after)
     return spec
@@ -208,7 +213,13 @@ def tcl_word(value: str) -> str:
 
 def tcl_command(argv: list[str]) -> str:
     """*argv* as one braced Tcl command list, each argument with spaces braced on its own."""
-    return "{" + " ".join(tcl_word(a) if " " in a or not a else a for a in argv) + "}"
+    words: list[str] = []
+    for argument in argv:
+        if " " in argument or not argument:
+            words.append(tcl_word(argument))
+        else:
+            words.append(argument)
+    return "{" + " ".join(words) + "}"
 
 
 def to_alf(spec: RenderJobSpec, strict: bool = True) -> str:

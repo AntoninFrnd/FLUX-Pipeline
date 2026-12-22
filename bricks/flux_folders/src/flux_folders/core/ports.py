@@ -29,10 +29,10 @@ HythonRunner = Callable[[str], JsonObject]
 # Shots that have a stage: [{"seq", "shot", "range", "fps"}, ...] of a project.
 StageShots = Callable[[Path], list[JsonObject]]
 
-# Writes the shot stage of (project, seq, shot) (ADR 0020).
+# Writes the shot stage of (project, seq, shot).
 ShotStageWriter = Callable[[Path, str, str], object]
 
-# Starts the render scene of (project, seq) in the background (ADR 0037).
+# Starts the render scene of (project, seq) in the background.
 RenderSceneStarter = Callable[[Path, str], object]
 
 # The Painter export presets shipped with the pipe.
@@ -40,7 +40,7 @@ BundledPainterPresets = Callable[[], list[str]]
 
 
 class TokenStore(Protocol):
-    """The tokens.json of a project (ADR 0097)."""
+    """The tokens.json of a project: the values its folder and file names may take."""
 
     def load(self, project_path: Path) -> TokensDocument:
         """The project's tokens, the defaults when absent."""
@@ -60,7 +60,7 @@ class TokenStore(Protocol):
 
 
 class ProjectSetup(Protocol):
-    """The setup folder of a project, where every pipe file of the project lives (ADR 0054)."""
+    """The setup folder of a project, where every pipe file of the project lives."""
 
     @property
     def folder_name(self) -> str:

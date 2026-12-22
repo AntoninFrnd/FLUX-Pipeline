@@ -24,7 +24,7 @@ from flux_render.infrastructure.usd_audit import Audit, audit_dependencies
 
 log = get_logger(__name__)
 
-# The pipe's LAST folder and suffix (ADR 0097): last/<base>_last<ext>.
+# The pipe's LAST folder and suffix: last/<base>_last<ext>.
 LAST_LABEL = "last"
 RENDER_STEP = "render"
 FREEZE_AT_START_SCRIPT = Path(__file__).resolve().parents[1] / "farm_scripts" / "flux_freeze_at_start.py"
@@ -32,7 +32,7 @@ _VERSION_DIR = re.compile(r"^v(\d{3,})$")
 
 
 def is_last_pointer(path: Path) -> bool:
-    """last/<base>_last<ext> (ADR 0097): the folder and the suffix, never a substring of the name."""
+    """last/<base>_last<ext>: the folder and the suffix, never a substring of the name."""
     path = Path(path)
     return path.parent.name == LAST_LABEL and path.stem.endswith(f"_{LAST_LABEL}")
 
@@ -127,7 +127,14 @@ def usd_render_folder(usd_path: Path) -> Path:
 def next_render_dir(folder: Path) -> Path:
     """{folder}/vNNN, next free version (flat folder, no per-format subfolder)."""
     root = Path(folder)
-    used = [int(m.group(1)) for p in root.glob("v*") if p.is_dir() and (m := _VERSION_DIR.match(p.name))]
+    used: list[int] = []
+    for child in root.glob("v*"):
+        if not child.is_dir():
+            continue
+
+        match = _VERSION_DIR.match(child.name)
+        if match:
+            used.append(int(match.group(1)))
     return root / f"v{(max(used) + 1) if used else 1:03d}"
 
 

@@ -54,7 +54,7 @@ class Sequences:
         if layout.seq_root(project_path, seq_label, ep_label).exists():
             raise FileExistsError(f"Sequence '{seq_label}' already exists")
         seq_path, _ = self._ensure_sequence(project_path, seq_label, _ep_label(ep))
-        # ADR 0038: no sequence USD layer or light rig; the render scene of the sequence is built in the background.
+        # No sequence USD layer or light rig; the render scene of the sequence is built in the background.
         self._start_render_scene(project_path, seq_label)
         log.info("Sequence created: %s", seq_path)
         return seq_path
@@ -102,7 +102,7 @@ class Sequences:
 
         self._tokens.add(project_path, "shot", shot_key(seq_label, shot_label))
         self.ensure_shot_base(project_path, seq_label, shot_label)
-        # ADR 0020: the shot stage exists from the start; the folder stands even without it.
+        # The shot stage exists from the start; the folder stands even without it.
         try:
             self._write_shot_stage(project_path, seq_label, shot_label)
         except Exception as exc:  # noqa: BLE001  the pipe's USD layer never breaks the folder
@@ -163,7 +163,7 @@ class Sequences:
             tally["tasks"] += self._ensure_task_folders(project_path, seq_label, shot_label, shot.get("steps"))
 
         if new_seq:
-            # After the shots: the render scene gets one block per shot (ADR 0037).
+            # After the shots: the render scene gets one block per shot.
             self._start_render_scene(project_path, seq_label)
         if counts is not None:
             for key, value in tally.items():

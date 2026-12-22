@@ -74,7 +74,9 @@ def record(path: Path, jobs: list[JsonEntry], invocations: Iterable[JsonEntry]) 
     """Count each failed render execution once. Returns how many were new. Raises OSError when not written."""
     store = read_store(path)
     seen = set(store["seen"])
-    titles = {job.get("jid"): str(job.get("title") or "") for job in jobs}
+    titles: dict[object, str] = {}
+    for job in jobs:
+        titles[job.get("jid")] = str(job.get("title") or "")
     new = 0
     for invocation in invocations:
         if not is_render_program(invocation.get("program", "")):
