@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -19,7 +20,9 @@ from dcc.marvelous import client
 def _beat(box: Path) -> None:
     tmp = box / "alive.json.tmp"
     tmp.write_text(json.dumps({"time": time.time(), "pid": os.getpid()}), encoding="utf-8")
-    os.replace(tmp, box / "alive.json")      # atomic, like the real bridge must be
+    # Atomic, and a beat refused because the client is reading is skipped: both like the real bridge.
+    with contextlib.suppress(PermissionError):
+        os.replace(tmp, box / "alive.json")
 
 
 def _serve_once(box: Path, answer: dict) -> threading.Thread:
@@ -68,6 +71,15 @@ class MailboxDir(unittest.TestCase):
         resp = client.call({"action": "ping"}, timeout=1, box=self.tmp)
         self.assertFalse(resp["ok"])
         self.assertIn(client.NOT_RUNNING, resp["error"])
+
+    def test_a_heartbeat_being_replaced_is_read_again(self) -> None:
+        beat = json.dumps({"time": time.time(), "pid": 7})
+        with mock.patch.object(Path, "read_text", side_effect=[PermissionError(13, "being replaced"), beat]):
+            self.assertEqual((client.heartbeat(self.tmp) or {}).get("pid"), 7)
+
+    def test_a_heartbeat_never_readable_is_not_running(self) -> None:
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError(13, "denied")):
+            self.assertIsNone(client.heartbeat(self.tmp))
 
 
 if __name__ == "__main__":
