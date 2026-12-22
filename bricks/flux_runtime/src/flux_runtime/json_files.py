@@ -3,14 +3,15 @@
 # Every FLUX file write goes through here: a JSON document is written to a temp file then renamed
 # (never a half-written production.json on the share), and a JSONL log is appended in one write
 # under a lock held across threads AND machines. Reads never raise: a missing or broken file reads
-# as empty. A short in-process cache absorbs bursts of reads of the same file.
+# as empty, so code that changes a file then writes it back reads it with read_json_for_update, which
+# raises instead: an empty answer would erase the file. A short in-process cache absorbs bursts of reads
+# of the same file.
 
 from __future__ import annotations
 
 import json
 import os
 import sys
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Generator, Sequence
@@ -19,14 +20,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any, cast
 
+from flux_runtime.files import read_shared_text, replace_text, retry_refused
+
 # JSON content is whatever the file holds: callers check the shape they expect.
 JsonDocument = dict[str, Any] | list[Any]
 JsonEntry = dict[str, Any]
 StatSignature = tuple[int, int]
 
 CACHE_TTL_S: float = 3.0
-TEMP_PREFIX = ".flux_tmp_"
 LOCK_RETRY_S = 0.01
+EMPTY_FILE_BYTES = 4  # "{}" or "[]" and a line end
 
 
 # ── Reading ────────────────────────────────────────────────────────────────────
@@ -35,9 +38,19 @@ LOCK_RETRY_S = 0.01
 def read_json(path: Path | str) -> JsonDocument:
     """The parsed JSON file, or {} when it is missing, unreadable or not valid JSON."""
     try:
-        with open(path, encoding="utf-8") as stream:
-            return json.load(stream)
-    except (OSError, json.JSONDecodeError):
+        return read_json_for_update(path)
+    except OSError:
+        return {}
+
+
+def read_json_for_update(path: Path | str) -> JsonDocument:
+    """The parsed JSON file, or {} when it is missing or not valid JSON; OSError when it exists but stays refused.
+
+    For a caller that writes the document back: a refused read taken for an empty file would erase it.
+    """
+    try:
+        return json.loads(read_shared_text(path))
+    except (FileNotFoundError, ValueError):
         return {}
 
 
@@ -48,7 +61,7 @@ def read_jsonl(path: Path | str) -> list[JsonEntry]:
     any line that is not an object are skipped, so one bad line never empties the feed.
     """
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        text = read_shared_text(path)
     except OSError:
         return []
 
@@ -75,7 +88,7 @@ def write_json(path: Path | str, data: JsonDocument, indent: int = 2) -> bool:
         text = json.dumps(data, ensure_ascii=False, indent=indent)
     except (TypeError, ValueError):
         return False
-    return _replace_atomically(Path(path), text, suffix=".json")
+    return _write_atomically(path, text)
 
 
 def write_jsonl(path: Path | str, entries: Sequence[JsonEntry]) -> bool:
@@ -84,7 +97,7 @@ def write_jsonl(path: Path | str, entries: Sequence[JsonEntry]) -> bool:
         text = _jsonl_text(entries)
     except (TypeError, ValueError):
         return False
-    return _replace_atomically(Path(path), text, suffix=".jsonl")
+    return _write_atomically(path, text)
 
 
 def append_jsonl(path: Path | str, entries: Sequence[JsonEntry]) -> bool:
@@ -99,12 +112,12 @@ def append_jsonl(path: Path | str, entries: Sequence[JsonEntry]) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
 
     with append_lock(path):
-        if _is_legacy_array(path):
-            legacy = read_json(path)
-            old_entries = legacy if isinstance(legacy, list) else []
-            return write_jsonl(path, [*old_entries, *entries])
-
         try:
+            if _is_legacy_array(path):
+                legacy = read_json_for_update(path)
+                old_entries = legacy if isinstance(legacy, list) else []
+                return write_jsonl(path, [*old_entries, *entries])
+
             with open(path, "a", encoding="utf-8") as stream:
                 stream.write(_jsonl_text(entries))
         except OSError:
@@ -144,8 +157,8 @@ class FilePrefs:
         return stored.get(key) if isinstance(stored, dict) else None
 
     def set(self, key: str, value: object) -> None:
-        """Store *value* under *key*; raises OSError when the file could not be written."""
-        stored = read_json(self.path)
+        """Store *value* under *key*; raises OSError when the file could not be read or written."""
+        stored = read_json_for_update(self.path)
         prefs = stored if isinstance(stored, dict) else {}
         prefs[key] = value
         if not write_json(self.path, prefs):
@@ -212,6 +225,9 @@ def cached_read_json(
 
     # Same signature as the cached entry: the file did not change, no read.
     data = entry.data if entry is not None and entry.sig == sig else read(path)
+    if not data and sig is not None and sig[1] > EMPTY_FILE_BYTES:
+        # Refused or broken file, not an empty one: kept in the cache, it would stay empty until the next write.
+        return data
 
     with _CACHE_LOCK:
         _CACHE[key] = _CacheEntry(now + ttl, sig, data)
@@ -259,29 +275,13 @@ def _shallow_copy(data: JsonDocument) -> JsonDocument:
 # ── File helpers ───────────────────────────────────────────────────────────────
 
 
-def _replace_atomically(path: Path, text: str, *, suffix: str) -> bool:
+def _write_atomically(path: Path | str, text: str) -> bool:
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        handle, temp_name = tempfile.mkstemp(dir=path.parent, prefix=TEMP_PREFIX, suffix=suffix)
+        replace_text(path, text)
     except OSError:
         return False
-
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(text)
-        # OneDrive or an open editor may lock the target: os.replace raises and the temp is removed.
-        os.replace(temp_name, path)
-    except OSError:
-        _remove_quietly(temp_name)
-        return False
-
     invalidate_cache(path)
     return True
-
-
-def _remove_quietly(path: str) -> None:
-    with suppress(OSError):
-        os.unlink(path)
 
 
 def _jsonl_text(entries: Sequence[JsonEntry]) -> str:
@@ -311,9 +311,9 @@ def _parse_legacy_array(text: str) -> list[JsonEntry]:
 def _is_legacy_array(path: Path) -> bool:
     """True when the file exists and starts with "[": a log written before JSONL."""
     try:
-        with open(path, "rb") as stream:
+        with retry_refused(lambda: open(path, "rb")) as stream:
             head = stream.read(64)
-    except OSError:
+    except FileNotFoundError:
         return False
     return head.lstrip().startswith(b"[")
 

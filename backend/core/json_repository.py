@@ -23,6 +23,7 @@ from core.json_manager import (
     cached_read_jsonl,
     file_validator,
     invalidate_cache,
+    read_json_for_update,
     read_jsonl,
     write_json,
     write_jsonl,
@@ -52,7 +53,12 @@ class JsonFileRepository:
         return write_json(self._locate(collection, doc_id), data)
 
     def update(self, collection: str, doc_id: str, patch: dict) -> bool:
-        current = self.get(collection, doc_id) or {}
+        try:
+            current = read_json_for_update(self._locate(collection, doc_id))
+        except OSError:   # refused: writing the patch alone would erase the rest
+            return False
+        if not isinstance(current, dict):
+            current = {}
         current.update(patch)
         return self.set(collection, doc_id, current)
 

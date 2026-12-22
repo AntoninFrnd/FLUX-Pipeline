@@ -34,7 +34,6 @@ import asyncio
 import json
 import logging
 import os
-import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -43,6 +42,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from dcc import api as dcc_api
 from flux_flows import events, hosts, runs
 from flux_flows.ports import plugged_ports
+from flux_runtime.files import read_shared_text, replace_text
 
 log = logging.getLogger("flux.flows.scheduler")
 
@@ -236,19 +236,13 @@ def _every(params: Dict[str, Any], default: float, minimum: float) -> float:
     return max(minimum, value)
 
 
-def _write_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".seen_", suffix=".tmp")
+def _read_seen(path: Path) -> Any:
+    """What a watcher saw before FLUX closed, None the first time. A refused file raises (the next tick tries again):
+    taken for a first time, every file arrived meanwhile would be ignored."""
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(data, fh)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+        return json.loads(read_shared_text(path))
+    except (FileNotFoundError, ValueError):
+        return None
 
 
 def scan_folder(folder: Path, pattern: str, recursive: bool) -> Dict[str, int]:
@@ -510,7 +504,13 @@ class Scheduler:
 
     async def _watch_schedule(self, w: Watcher) -> None:
         while True:
-            await self.schedule_tick(w)
+            try:
+                await self.schedule_tick(w)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - logged, the slot is not noted so the next tick tries again
+                w.state["error"] = str(exc)
+                log.warning("schedule %s: %s", w.key, exc)
             await asyncio.sleep(SCHEDULE_TICK_S)
 
     # -- event.new_file --------------------------------------------------------------------------
@@ -539,10 +539,7 @@ class Scheduler:
         if "seen" not in w.state:   # from the file: files arrived while FLUX was closed fire now
             stored = None
             if seen_path is not None:
-                try:
-                    stored = json.loads(seen_path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    stored = None
+                stored = await asyncio.to_thread(_read_seen, seen_path)
             if isinstance(stored, dict) and stored.get("sig") == sig and isinstance(stored.get("seen"), list):
                 w.state["seen"], w.state["pending"] = set(stored["seen"]), {}
             else:                    # first scan = baseline, nothing fires
@@ -578,7 +575,7 @@ class Scheduler:
         if path is None:
             return
         try:
-            await asyncio.to_thread(_write_json, path, {"sig": sig, "seen": sorted(seen)})
+            await asyncio.to_thread(replace_text, path, json.dumps({"sig": sig, "seen": sorted(seen)}))
         except OSError as exc:
             log.warning("seen files not saved (%s): %s", path, exc)
 
@@ -628,10 +625,7 @@ class Scheduler:
         if "pages" not in w.state:
             stored = None
             if seen_path is not None:
-                try:
-                    stored = json.loads(seen_path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    stored = None
+                stored = await asyncio.to_thread(_read_seen, seen_path)
             if isinstance(stored, dict) and stored.get("sig") == sig and isinstance(stored.get("folders"), dict):
                 w.state["pages"] = stored["folders"]
             else:                 # first read = baseline, nothing fires
@@ -684,7 +678,7 @@ class Scheduler:
         if path is None:
             return
         try:
-            await asyncio.to_thread(_write_json, path, {"sig": sig, "folders": folders})
+            await asyncio.to_thread(replace_text, path, json.dumps({"sig": sig, "folders": folders}))
         except OSError as exc:
             log.warning("page data seen not saved (%s): %s", path, exc)
 

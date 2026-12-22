@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows import _sched_helpers as s
@@ -66,6 +68,22 @@ class NewFile(unittest.TestCase):
         self._ticks(s.make(self.env, [af]), af, [None])          # baseline saved
         (self.drop / "late.jpg").write_text("x", encoding="utf-8")
         self.assertEqual(self._ticks(s.make(self.env, [af]), af, [None]), ["late.jpg"])
+
+    def test_a_refused_seen_file_is_not_taken_for_a_first_scan(self) -> None:
+        af = self._flow(wait_stable=False)
+        self._ticks(s.make(self.env, [af]), af, [None])          # baseline saved
+        (self.drop / "late.jpg").write_text("x", encoding="utf-8")
+        real_read = Path.read_text
+
+        def refuse_seen(path: Path, *args, **kwargs) -> str:
+            if path.name.startswith("seen_"):
+                raise PermissionError(13, "held")
+            return real_read(path, *args, **kwargs)
+
+        sched = s.make(self.env, [af])
+        with mock.patch.object(Path, "read_text", refuse_seen), self.assertRaises(PermissionError):
+            self._ticks(sched, af, [None])
+        self.assertEqual(self._ticks(sched, af, [None]), ["late.jpg"])
 
     def test_missing_folder_is_reported_not_fired(self) -> None:
         flow = h.flow({"ev": ("event.new_file", {"folder": str(self.env.tmp / "nope")}), "rec": "action.t_record"},

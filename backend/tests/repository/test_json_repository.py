@@ -10,6 +10,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from core.json_repository import JsonFileRepository
 from tests.repository._contract import RepositoryContractMixin
@@ -32,6 +33,14 @@ class JsonRepositoryContractTests(RepositoryContractMixin, unittest.TestCase):
             return base / f"{doc_id}.json"
 
         return JsonFileRepository(locate)
+
+    def test_an_update_never_replaces_a_document_it_could_not_read(self) -> None:
+        repo = self.make_repo()
+        repo.set("prefs", "machine", {"theme": "dark"})
+        with mock.patch("io.open", side_effect=PermissionError(13, "held")), \
+                mock.patch("builtins.open", side_effect=PermissionError(13, "held")), mock.patch("time.sleep"):
+            self.assertFalse(repo.update("prefs", "machine", {"lang": "fr"}))
+        self.assertEqual(repo.get("prefs", "machine"), {"theme": "dark"})
 
 
 if __name__ == "__main__":

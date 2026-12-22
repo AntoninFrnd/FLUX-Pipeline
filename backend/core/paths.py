@@ -15,6 +15,8 @@ from core.constants import (
     JSON_MENTIONS,
 )
 from flux_runtime.files import force_remove, force_rmtree, path_exists_safe  # noqa: F401 - re-exported for older callers
+from flux_runtime.files import read_shared_text, replace_text
+from flux_runtime.json_files import read_json_for_update
 
 # ── Exe-relative bootstrap (config.json next to the exe) ─────────────────────
 
@@ -78,23 +80,23 @@ def _read_config_json() -> dict:
     if not p.exists():
         return {}
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        return json.loads(read_shared_text(p))
     except (json.JSONDecodeError, OSError):
         return {}
 
 
 def _write_config_json(data: dict) -> None:
     p = get_config_json_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
     # Atomic: a reader (the running backend, a test) must never see a half-written
     # file, which reads as {} and looks like "FLUX_ROOT is not set".
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, p)
+    replace_text(p, json.dumps(data, indent=2, ensure_ascii=False))
 
 
 def _update_config_json(key: str, value: str) -> None:
-    data = _read_config_json()
+    # Raises when the file is refused: written back from an empty read, it would lose the workspace.
+    data = read_json_for_update(get_config_json_path())
+    if not isinstance(data, dict):
+        data = {}
     data[key] = value
     _write_config_json(data)
 

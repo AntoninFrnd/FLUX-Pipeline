@@ -31,6 +31,7 @@ import re
 import secrets
 import shutil
 import time
+from contextlib import suppress
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
@@ -38,6 +39,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from flux_flows.model import FIELD_ID_RE
 from flux_flows.pages import BOARD_FIELDS, DataField, DataSpec
 from flux_flows.store import FlowStoreError
+from flux_runtime.files import read_shared_text, replace_text
 
 SUFFIX = ".jsonl"
 MEDIA = "media"
@@ -199,9 +201,12 @@ def _op_key(op: Dict[str, Any]):
 
 def _read_file(path: Path) -> List[Dict[str, Any]]:
     try:
-        text = path.read_text(encoding="utf-8")
+        return _parse_ops(path, read_shared_text(path))
     except OSError:
         return []
+
+
+def _parse_ops(path: Path, text: str) -> List[Dict[str, Any]]:
     ops = []
     for line in text.splitlines():
         try:
@@ -312,7 +317,8 @@ def write_ops(folder: Path, spec: DataSpec, ops: List[Dict[str, Any]], *, user: 
         except OSError:
             big = False
         if big:
-            compact_journal(path)
+            with suppress(OSError):   # the lines are saved: the next write compacts
+                compact_journal(path)
     return {"rids": rids, "etag": etag(folder)}
 
 
@@ -351,13 +357,11 @@ def compact_ops(ops: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 def compact_journal(path: Path) -> int:
     """Rewrite the author's own journal with compact_ops (atomic replace): lines dropped.
-    Called with the append lock of *path* held."""
-    ops = _read_file(path)
+    Called with the append lock of *path* held. OSError when it stays refused: nothing is written."""
+    ops = _parse_ops(path, read_shared_text(path))
     kept = compact_ops(ops)
     text = "".join(json.dumps(op, ensure_ascii=False) + "\n" for op in kept)
-    tmp = path.with_name(f".flux_tmp_{secrets.token_hex(4)}{SUFFIX}.part")
-    tmp.write_text(text, encoding="utf-8", newline="\n")
-    tmp.replace(path)
+    replace_text(path, text, newline="\n")
     return len(ops) - len(kept)
 
 

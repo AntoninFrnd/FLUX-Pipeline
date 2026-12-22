@@ -24,21 +24,19 @@ import json
 import os
 import random
 import socket
-import tempfile
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from contextlib import suppress
 from pathlib import Path
 from typing import Any, cast
+
+from flux_runtime.files import replace_text
 
 BEAT_S = 20.0
 TTL_S = 60.0
 SETTLE_S = (1.0, 3.0)
 CONFIRM_S = 2.0
 MAX_READ_FAILURES = 2
-WRITE_ATTEMPTS = 3
-WRITE_RETRY_S = 0.05
 
 # The lock file is JSON written by other backends: its fields are checked where they are read.
 LockRecord = dict[str, Any]
@@ -211,20 +209,7 @@ class HostLock:
         }
 
     def _write(self, record: LockRecord) -> None:
-        """Write the record atomically, retried: Windows may refuse os.replace while another host reads."""
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        for attempt in range(WRITE_ATTEMPTS):
-            handle, temp_name = tempfile.mkstemp(dir=self.path.parent, prefix=".host_", suffix=".tmp")
-            try:
-                with os.fdopen(handle, "w", encoding="utf-8") as stream:
-                    json.dump(record, stream)
-                os.replace(temp_name, self.path)
-                return
-            except OSError:
-                _remove_quietly(temp_name)
-                if attempt == WRITE_ATTEMPTS - 1:
-                    raise
-                time.sleep(WRITE_RETRY_S)
+        replace_text(self.path, json.dumps(record))
 
 
 def _beat_of(record: LockRecord) -> int:
@@ -239,8 +224,3 @@ def _expires_of(record: LockRecord) -> float:
         return float(record.get("expires") or 0)
     except (TypeError, ValueError):
         return 0.0
-
-
-def _remove_quietly(path: str) -> None:
-    with suppress(OSError):
-        os.unlink(path)

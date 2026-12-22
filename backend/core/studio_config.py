@@ -17,7 +17,7 @@ from typing import Any
 
 from core import paths
 from core.constants import JSON_STUDIO
-from core.json_manager import read_json, write_json
+from core.json_manager import read_json, read_json_for_update, write_json
 
 SCHEMA_VERSION = 1
 
@@ -81,6 +81,10 @@ def write_studio(patch: dict, path: Path | None = None) -> dict:
     if not isinstance(patch, dict):
         raise ValueError("Reglages du studio : objet attendu")
     target = path or studio_path()
+    try:
+        read_json_for_update(target)   # refused: the defaults would erase the stored settings
+    except OSError as exc:
+        raise ValueError(f"Reglages du studio illisibles, rien n'est change : {target}") from exc
     merged = read_studio(target)
     for key, value in patch.items():
         if key == "schema_version":

@@ -16,13 +16,13 @@ from __future__ import annotations
 import json
 import os
 import socket
-import tempfile
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 from flux_flows.model import NAME_RE
+from flux_runtime.files import replace_text
 
 RUN_STATUSES = ("queued", "running", "ok", "error", "cancelled", "interrupted", "skipped", "refused")
 NODE_STATES = ("idle", "running", "ok", "error", "error_handled", "skipped", "cancelled")
@@ -121,18 +121,7 @@ def write_record(folder: Optional[Path], record: Dict[str, Any]) -> Optional[Pat
     if folder is None:
         return None
     path = record_path(folder, record["flow"], record["run_id"])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".flux_tmp_", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(record, fh, ensure_ascii=False, indent=1, default=str)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    replace_text(path, json.dumps(record, ensure_ascii=False, indent=1, default=str), newline="\n")
     return path
 
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from dcc.marvelous import client
+from flux_runtime.files import read_shared_text, replace_text
 
 
 def _beat(box: Path) -> None:
@@ -26,20 +27,21 @@ def _beat(box: Path) -> None:
 
 
 def _serve_once(box: Path, answer: dict) -> threading.Thread:
-    """A fake bridge: beats, answers the first request of *box*."""
+    """A fake bridge: beats, answers the first request of *box*. As the real one, it claims the request by a rename
+    (refused while the client is still writing it: the next turn takes it) and answers by a rename."""
     _beat(box)
 
     def run():
         end = time.monotonic() + 5
         while time.monotonic() < end:
             _beat(box)
-            reqs = list(box.glob("*.req"))
-            if reqs:
-                rid = reqs[0].name[:-4]
-                payload = json.loads(reqs[0].read_text(encoding="utf-8"))
-                reqs[0].unlink()
-                (box / f"{rid}.resp").write_text(json.dumps({**answer, "echo": payload}), encoding="utf-8")
-                return
+            for req in box.glob("*.req"):
+                work = req.with_suffix(".work")
+                with contextlib.suppress(PermissionError):
+                    os.replace(req, work)
+                    payload = json.loads(read_shared_text(work))
+                    replace_text(req.with_suffix(".resp"), json.dumps({**answer, "echo": payload}))
+                    return
             time.sleep(0.02)
 
     t = threading.Thread(target=run, daemon=True)

@@ -1,9 +1,11 @@
 # Safe JSON / JSONL files of flux_runtime: atomic writes, torn lines, legacy arrays, read cache.
 
+import io
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from flux_runtime import json_files
 
@@ -73,6 +75,50 @@ class JsonFilesTest(unittest.TestCase):
         blocker.write_text("a file, not a folder", encoding="utf-8")
         with self.assertRaises(OSError):
             json_files.FilePrefs(blocker / "prefs.json").set("theme", "dark")
+
+
+class RefusedReads(unittest.TestCase):
+    """A file that cannot be read is not an empty file."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "prefs.json"
+        self.path.write_text('{"theme": "dark"}', encoding="utf-8")
+        json_files.invalidate_cache()
+        waits = mock.patch("time.sleep")
+        waits.start()
+        self.addCleanup(waits.stop)
+
+    def _refused(self):
+        real_open = io.open
+
+        def refuse(file, *args, **kwargs):
+            if str(file) == str(self.path):
+                raise PermissionError(13, "held")
+            return real_open(file, *args, **kwargs)
+
+        return mock.patch.multiple("io", open=refuse), mock.patch("builtins.open", refuse)
+
+    def test_a_pref_is_not_written_over_prefs_that_cannot_be_read(self):
+        in_io, in_builtins = self._refused()
+        with in_io, in_builtins, self.assertRaises(OSError):
+            json_files.FilePrefs(self.path).set("lang", "fr")
+        self.assertEqual(json_files.read_json(self.path), {"theme": "dark"})
+
+    def test_a_refused_read_does_not_stay_in_the_cache(self):
+        in_io, in_builtins = self._refused()
+        with in_io, in_builtins:
+            self.assertEqual(json_files.cached_read_json(self.path), {})
+        self.assertEqual(json_files.cached_read_json(self.path), {"theme": "dark"})
+
+    def test_a_legacy_log_that_cannot_be_read_is_left_alone(self):
+        self.path.write_text('[{"id": 1}]', encoding="utf-8")
+        in_io, in_builtins = self._refused()
+        with in_io, in_builtins:
+            self.assertFalse(json_files.append_jsonl(self.path, [{"id": 2}]))
+        self.assertTrue(json_files.append_jsonl(self.path, [{"id": 3}]))
+        self.assertEqual(json_files.read_jsonl(self.path), [{"id": 1}, {"id": 3}])
 
 
 if __name__ == "__main__":
