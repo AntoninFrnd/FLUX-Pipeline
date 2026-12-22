@@ -49,6 +49,7 @@ paths = [
     "backend/dcc/photoshop",
     "backend/dcc/unreal",
     "backend/dcc/nuke",
+    "backend/dcc/substance_painter",
     "backend/features/accounts/api.py",
     "backend/features/activity/api.py",
     "backend/features/calendar/api.py",
