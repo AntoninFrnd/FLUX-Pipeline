@@ -1,29 +1,28 @@
-# routers/actions.py — declarative action engine endpoints (Phase 2).
-#
-# The front renders a generic form from an action's parameters instead of
-# hardcoding one form per feature. Two read-only endpoints back that:
-#   GET  /actions/publish/form     -> the fields to render
-#   POST /actions/publish/preview  -> the resolved destination (no copy)
-#
-# This router is additive. The legacy /publish path stays the default; nothing
-# here writes to disk.
+"""Declarative action engine endpoints (Phase 2).
+
+The front renders a generic form from an action's parameters instead of
+hardcoding one form per feature. Two read-only endpoints back that:
+  GET  /actions/publish/form     -> the fields to render
+  POST /actions/publish/preview  -> the resolved destination (no copy)
+
+This router is additive. The legacy /publish path stays the default; nothing
+here writes to disk.
+"""
 
 from __future__ import annotations
 
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-
 from core import config
-from core.logger import get_logger
 from core.paths import get_project_path
-
+from fastapi import APIRouter, HTTPException
 from flux_actions import (
     build_publish_form,
     preview_publish_action,
 )
+from flux_runtime.logs import get_logger
+from pydantic import BaseModel
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -68,7 +67,7 @@ async def publish_preview(req: PreviewRequest) -> PreviewResponse:
     dest = await loop.run_in_executor(
         None,
         lambda: preview_publish_action(
-            source_path=req.source_path,
+            source_path=req.source_path,  # pyright: ignore[reportArgumentType]
             project_path=project_path,
             user=user,
             project_name=req.project_name,

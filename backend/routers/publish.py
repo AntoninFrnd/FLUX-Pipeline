@@ -1,35 +1,37 @@
-# routers/publish.py — publish pipeline endpoints.
+"""Publish a file into the project folders, with the optional .tx conform and USD proxy."""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
-
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from typing import Any, cast
 
 from core import config
-from core.executors import HEAVY
-from core.logger import get_logger
 from core.paths import get_project_path
+from core.publish_store import copy_limits, resolve
+from fastapi import APIRouter, HTTPException
 from features.publisher.api import (
     destination_preview,
     is_texture_source,
     publish_file,
     resolve_publish_filename,
 )
+from flux_runtime.logs import get_logger
+from flux_runtime.pools import HEAVY
+from pydantic import BaseModel
 
 log = get_logger(__name__)
 router = APIRouter()
 
 
 class PublishRequest(BaseModel):
-    source_path: str          # absolute path to the file to publish
+    source_path: str  # absolute path to the file to publish
     project_name: str
     description: str = ""
-    user: str | None = None   # defaults to current user
+    user: str | None = None  # defaults to current user
     target_name: str | None = None  # composed FLUX name when the source isn't token-named
-    tx_only: bool = False     # texture: publish its .tx instead of the image (lighter)
+    tx_only: bool = False  # texture: publish its .tx instead of the image (lighter)
 
 
 class PublishResult(BaseModel):
@@ -43,7 +45,7 @@ class PublishResult(BaseModel):
 
 
 @router.get("/destination")
-def publish_destination(project: str, base: str, ext: str, sequence: bool = False) -> dict:
+def publish_destination(project: str, base: str, ext: str, sequence: bool = False) -> dict[str, Any]:
     """Read-only preview of the folder a publish of *base* + *ext* lands in."""
     project_path = get_project_path(project)
     if not project_path.exists():
@@ -55,10 +57,8 @@ def publish_destination(project: str, base: str, ext: str, sequence: bool = Fals
 
 
 @router.get("/queue")
-def publish_queue() -> dict:
+def publish_queue() -> dict[str, Any]:
     """Publish copies running / waiting in this backend (copy_limits caps)."""
-    from core.publish_store import copy_limits
-
     return copy_limits.status()
 
 
@@ -82,22 +82,21 @@ async def publish(req: PublishRequest) -> PublishResult:
     tx_only_done = False
     if req.tx_only:
         source, target_name, tx_only_done = await loop.run_in_executor(
-            None, lambda: _source_as_tx(source, req.target_name))
+            None, lambda: _source_as_tx(source, req.target_name)
+        )
         req.target_name = target_name
 
     # Engine path (default; FLUX_LEGACY_PUBLISH falls back to legacy). Same UI,
     # same endpoint, same response shape. The runner runs publish.yml, which
     # resolves then reuses copy_publish, so both paths land the file identically.
-    from flux_actions.switch import engine_publish_enabled
+    from flux_actions.switch import engine_publish_enabled  # noqa: PLC0415 - loads pxr
 
     if engine_publish_enabled("local"):
-        from flux_actions.runner import run_publish_action
+        from flux_actions.runner import run_publish_action  # noqa: PLC0415 - loads pxr
 
         dest = await loop.run_in_executor(
             HEAVY,
-            lambda: run_publish_action(
-                source, project_path, req.description, user, req.project_name, req.target_name
-            ),
+            lambda: run_publish_action(source, project_path, req.description, user, req.project_name, req.target_name),
         )
     else:
         dest = await loop.run_in_executor(
@@ -106,8 +105,9 @@ async def publish(req: PublishRequest) -> PublishResult:
         )
 
     if dest is None:
-        return PublishResult(success=False, dest_path=None,
-                             message=_failure_reason(source, project_path, req.target_name))
+        return PublishResult(
+            success=False, dest_path=None, message=_failure_reason(source, project_path, req.target_name)
+        )
 
     # Post-publish optimisation hooks (both opt-in, both best-effort: a failure
     # here never fails the publish itself).
@@ -117,8 +117,11 @@ async def publish(req: PublishRequest) -> PublishResult:
     proxy_path = await _maybe_generate_proxy(Path(dest), loop)
 
     return PublishResult(
-        success=True, dest_path=str(dest), message="Publish réussi",
-        tx_paths=tx_paths, proxy_path=proxy_path,
+        success=True,
+        dest_path=str(dest),
+        message="Publish réussi",
+        tx_paths=tx_paths,
+        proxy_path=proxy_path,
     )
 
 
@@ -128,7 +131,7 @@ def _source_as_tx(source: Path, target_name: str | None) -> tuple[Path, str | No
     A non-texture or a failed conform keeps the source as is. A target name carrying
     the image extension gets ".tx" instead, so the publish is named after the .tx.
     """
-    from dcc.texture_publish import convert_to_tx
+    from dcc.texture_publish import convert_to_tx  # noqa: PLC0415 - loaded on use
 
     if not is_texture_source(source):
         return source, target_name, False
@@ -144,36 +147,35 @@ def _source_as_tx(source: Path, target_name: str | None) -> tuple[Path, str | No
 def _failure_reason(source: Path, project_path: Path, target_name: str | None) -> str:
     """Readable reason of a failed publish for the UI toast: an unresolved destination
     (unknown task token...) is named; anything else points to the logs."""
-    from core.publish_store.resolve import explain_unresolved_publish, resolve_publish_path
     try:
         filename = resolve_publish_filename(source, target_name)
-        if resolve_publish_path(project_path, filename) is None:
-            return explain_unresolved_publish(project_path, filename)
-    except Exception:  # noqa: BLE001 - the reason is best-effort, never a second error
+        if resolve.resolve_publish_path(project_path, filename) is None:
+            return resolve.explain_unresolved_publish(project_path, filename)
+    # The reason is best-effort, never a second error.
+    except Exception:
         log.exception("Cannot explain failed publish of %s", source)
     return "Publish échoué, voir les logs"
 
 
-async def _maybe_conform_texture(dest: Path, loop) -> list[str] | None:
+async def _maybe_conform_texture(dest: Path, loop: asyncio.AbstractEventLoop) -> list[str] | None:
     """Conform the just-published file to .tx when the opt-in flag is on.
 
     Returns the .tx paths, or None when conform is off / the file is not a
     texture / conform failed (the publish already succeeded either way).
     """
-    from flux_actions.switch import conform_tx_colorconvert, conform_tx_enabled
+    from flux_actions.switch import conform_tx_colorconvert, conform_tx_enabled  # noqa: PLC0415 - loads pxr
 
     if not conform_tx_enabled() or not is_texture_source(dest):
         return None
     try:
-        from flux_actions.runner import run_conform_texture_action
+        from flux_actions.runner import run_conform_texture_action  # noqa: PLC0415 - loads pxr
 
         result = await loop.run_in_executor(
             None,
-            lambda: run_conform_texture_action(
-                dest, out_dir=dest.parent, colorconvert=conform_tx_colorconvert()
-            ),
+            lambda: run_conform_texture_action(dest, out_dir=dest.parent, colorconvert=conform_tx_colorconvert()),
         )
-    except Exception:  # noqa: BLE001 - conform must never break a publish
+    # Conform must never break a publish.
+    except Exception:
         log.exception("Texture conform .tx a échoué pour %s", dest)
         return None
     if not result:
@@ -184,18 +186,17 @@ async def _maybe_conform_texture(dest: Path, loop) -> list[str] | None:
     return tx_paths
 
 
-async def _maybe_generate_proxy(dest: Path, loop) -> str | None:
+async def _maybe_generate_proxy(dest: Path, loop: asyncio.AbstractEventLoop) -> str | None:
     """Proxy layer of this publish (purpose=proxy), or None when the flag is off.
 
-    Authored beside the IMMUTABLE version, never beside LAST (ADR 0019): the asset
+    Authored beside the IMMUTABLE version, never beside LAST: the asset
     references the proxy layer, and a LAST pointer must stay a pointer. The publish
     hook (features/usd/publish_hooks) usually wrote it already, in which
     case this only reports its path back to the UI.
     """
-    from core.publish_store import last_pointer as lp
-    from features.usd.api import is_usd_asset
-    from features.usd.api import generate_proxy_layer, proxy_sibling
-    from flux_actions.switch import proxy_usd_enabled
+    from core.publish_store import last_pointer as lp  # noqa: PLC0415 - loaded on use
+    from features.usd.api import generate_proxy_layer, is_usd_asset, proxy_sibling  # noqa: PLC0415 - loads pxr
+    from flux_actions.switch import proxy_usd_enabled  # noqa: PLC0415 - loads pxr
 
     dest = Path(dest)
     if not proxy_usd_enabled() or not is_usd_asset(dest):
@@ -203,8 +204,9 @@ async def _maybe_generate_proxy(dest: Path, loop) -> str | None:
     # A LAST pointer layer is not a source: follow it to the version it targets.
     source = dest
     stem, ext, _role = lp.parse_published_name(dest.name)
-    info = await loop.run_in_executor(
-        None, lambda: lp.read_last(dest.parent, stem.rsplit("_", 1)[0], ext))
+    # The pointer module is not typed yet (USD rewrite), hence the cast.
+    read_last = cast("Callable[[Path, str, str], dict[str, Any] | None]", lp.read_last)  # pyright: ignore[reportUnknownMemberType]
+    info = await loop.run_in_executor(None, lambda: read_last(dest.parent, stem.rsplit("_", 1)[0], ext))
     if info and info.get("target"):
         target = dest.parent / str(info["target"])
         if target.is_file():

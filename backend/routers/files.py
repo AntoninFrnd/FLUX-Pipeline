@@ -1,16 +1,16 @@
-# routers/files.py — generic file browsing restricted to DOSSIER_PROJETS.
+"""Generic file browsing restricted to DOSSIER_PROJETS."""
 
 from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Any
 
-from fastapi import APIRouter, HTTPException
-
-from core.logger import get_logger
 from core.paths import get_project_path, get_projects_dir, is_subpath
 from core.project_setup import SETUP_FILES, is_setup_rel
-from features.importer.api import get_file_info, list_files_immediate, list_folders
+from fastapi import APIRouter, HTTPException
+from features.importer.api import LogsCache, get_file_info, list_files_immediate, list_folders
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -39,19 +39,23 @@ def _list_dir_cached(project_path: Path, subpath: str, target: Path) -> tuple[li
     return list(folders), list(files)
 
 
-def _filter_setup(project: Path, target: Path, folders: list, files: list, setup: bool) -> tuple[list, list]:
+def _filter_setup(
+    project: Path, target: Path, folders: list[str], files: list[Path], setup: bool
+) -> tuple[list[str], list[Path]]:
     """Hide (default) or reveal the project setup entries (core.project_setup)."""
     rel = target.relative_to(project).as_posix() if target != project else ""
     if not setup:
         if rel:
             return folders, files
-        return ([n for n in folders if not is_setup_rel(n)],
-                [f for f in files if not is_setup_rel(Path(f).name)])
+        return ([n for n in folders if not is_setup_rel(n)], [f for f in files if not is_setup_rel(f.name)])
     if rel and not is_setup_rel(rel):
         return folders, files
     # The listing hides every .json: add back the setup ones (all of them inside _flux_setup/).
+    extra: list[Path] = []
     try:
-        extra = [p for p in target.glob("*.json") if p.is_file() and (rel or p.name in SETUP_FILES)]
+        for found in target.glob("*.json"):
+            if found.is_file() and (rel or found.name in SETUP_FILES):
+                extra.append(found)
     except OSError:
         extra = []
     known = {Path(f).name for f in files}
@@ -59,7 +63,7 @@ def _filter_setup(project: Path, target: Path, folders: list, files: list, setup
 
 
 @router.get("/projects/{project_name}/browse")
-async def browse_project(project_name: str, subpath: str = "", setup: bool = False) -> dict:
+async def browse_project(project_name: str, subpath: str = "", setup: bool = False) -> dict[str, Any]:
     """Browse files inside a project folder. *setup* (Folder Manager "Setup files" box):
     also list _flux_setup/ and the FLUX JSON files; hidden otherwise."""
     project_path = get_project_path(project_name)
@@ -74,27 +78,25 @@ async def browse_project(project_name: str, subpath: str = "", setup: bool = Fal
     if not is_subpath(target, project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
     loop = asyncio.get_running_loop()
-    folder_names, all_files = await loop.run_in_executor(
-        None, lambda: _list_dir_cached(project_path, subpath, target)
-    )
+    folder_names, all_files = await loop.run_in_executor(None, lambda: _list_dir_cached(project_path, subpath, target))
     folder_names, all_files = _filter_setup(project_path.resolve(), target, folder_names, all_files, setup)
     # One modif_logs.json parse per folder (was one per file), off the event loop.
-    logs_cache: dict = {}
-    files_info = await loop.run_in_executor(
-        None, lambda: [get_file_info(f, target, logs_cache) for f in all_files]
-    )
+    logs_cache: LogsCache = {}
+    files_info = await loop.run_in_executor(None, lambda: [get_file_info(f, target, logs_cache) for f in all_files])
 
+    parent = project_path / subpath if subpath else project_path
     return {
-        "path":    str(target),
-        "folders": [{"name": n, "path": str(project_path / subpath / n if subpath else project_path / n)} for n in folder_names],
-        "files":   files_info,
+        "path": str(target),
+        "folders": [{"name": n, "path": str(parent / n)} for n in folder_names],
+        "files": files_info,
     }
 
 
 @router.get("/projects/{project_name}/publish-note")
-async def publish_note(project_name: str, rel_path: str) -> dict:
+async def publish_note(project_name: str, rel_path: str) -> dict[str, Any]:
     """Note of a published file (N7): latest entry of its version + history, from modif_logs.json."""
-    from features.publisher.api import publish_notes
+    # Imported here: the publisher loads USD, too heavy for the router import.
+    from features.publisher import api as publisher_api  # noqa: PLC0415
 
     project_path = get_project_path(project_name)
     if not project_path.exists():
@@ -103,13 +105,14 @@ async def publish_note(project_name: str, rel_path: str) -> dict:
     if not is_subpath(target, project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, lambda: publish_notes(project_path, rel_path))
+    return await loop.run_in_executor(None, lambda: publisher_api.publish_notes(project_path, rel_path))
 
 
 @router.get("/projects/{project_name}/file-log")
-async def get_file_log(project_name: str, rel_path: str) -> dict:
+async def get_file_log(project_name: str, rel_path: str) -> dict[str, Any]:
     """Raw modif_logs.json entries for a file, plus the folder's whole log."""
-    from features.publisher.api import file_log
+    # Imported here: the publisher loads USD, too heavy for the router import.
+    from features.publisher import api as publisher_api  # noqa: PLC0415
 
     project_path = get_project_path(project_name)
     if not project_path.exists():
@@ -118,4 +121,4 @@ async def get_file_log(project_name: str, rel_path: str) -> dict:
     if not is_subpath(target, project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, lambda: file_log(project_path, rel_path))
+    return await loop.run_in_executor(None, lambda: publisher_api.file_log(project_path, rel_path))

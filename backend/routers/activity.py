@@ -1,32 +1,51 @@
-# routers/activity.py — activity feed + team chat endpoints.
+"""Activity feed, personal notifications, team chat and @mentions."""
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
-
-from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from collections.abc import Callable
+from typing import Any
 
 from core import config
-from core.json_manager import file_validator, stat_sig
-from core.logger import get_logger
 from core.paths import (
-    get_activity_path, get_activity_read_path,
-    get_mentions_path, get_mentions_read_path, get_users_dir,
+    get_activity_path,
+    get_activity_read_path,
+    get_mentions_path,
+    get_mentions_read_path,
+    get_users_dir,
 )
 from core.repository_factory import get_repository
+from fastapi import APIRouter, HTTPException, Request, Response
 from features.activity.api import (
-    ARCHIVE_STEM_ACTIVITY, ARCHIVE_STEM_MENTIONS,
-    delete_message, edit_message, get_events_and_unread, get_mentions_and_unread, get_messages, get_user_list,
-    mark_all_as_read, mark_mentions_read, read_archive_events, resolve_chat_path, send_message,
+    ARCHIVE_STEM_ACTIVITY,
+    ARCHIVE_STEM_MENTIONS,
+    assignments,
+    delete_message,
+    edit_message,
+    followed_shots,
+    get_events_and_unread,
+    get_mentions_and_unread,
+    get_messages,
+    get_user_list,
+    mark_all_as_read,
+    mark_mentions_read,
+    personal_feed,
+    read_archive_events,
+    resolve_chat_path,
+    send_message,
 )
+from flux_runtime.json_files import file_validator, stat_sig
+from flux_runtime.logs import get_logger
+from pydantic import BaseModel, Field
+from utils import user_utils
 
 log = get_logger(__name__)
 router = APIRouter()
 
 
-# ── conditional-GET helpers (Phase 2: mtime/size ETag → 304) ────────────────────
+# ── Conditional GET: an unchanged ETag answers 304 ────────────────────
+
 
 def _etag(validator: str, view: str) -> str:
     """Weak ETag from a file *validator* (stat token) + a per-*view* key.
@@ -46,7 +65,7 @@ def _strip_weak(tag: str) -> str:
     return tag.strip()
 
 
-def _not_modified(request: Request, etag: str) -> bool:
+def not_modified(request: Request, etag: str) -> bool:
     """True if the request's If-None-Match matches *etag* (weak comparison)."""
     inm = request.headers.get("if-none-match")
     if not inm:
@@ -54,12 +73,12 @@ def _not_modified(request: Request, etag: str) -> bool:
     if inm.strip() == "*":
         return True
     target = _strip_weak(etag)
-    return any(_strip_weak(t) == target for t in inm.split(","))
+    return target in [_strip_weak(tag) for tag in inm.split(",")]
 
 
 class ChatAttachment(BaseModel):
     name: str = Field(max_length=200)
-    file: str = Field(pattern=r"^[0-9a-f]{20}\.[a-z0-9]{1,8}$")   # copied by POST /team/{project}/files
+    file: str = Field(pattern=r"^[0-9a-f]{20}\.[a-z0-9]{1,8}$")  # copied by POST /team/{project}/files
     size: int = Field(ge=0)
     image: bool = False
 
@@ -68,10 +87,10 @@ class ChatMessage(BaseModel):
     user: str | None = None
     message: str
     project: str
-    # Team page (ADR 0077): all optional, the home chat sends none of them.
+    # Team page: all optional, the home chat sends none of them.
     channel: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,31}$")
     reply_to: str | None = Field(default=None, max_length=80)
-    attachments: list[ChatAttachment] = Field(default_factory=list, max_length=10)
+    attachments: list[ChatAttachment] = Field(default_factory=list[ChatAttachment], max_length=10)
     notify_all: bool = False
 
 
@@ -79,7 +98,7 @@ class MentionsReadRequest(BaseModel):
     user: str | None = None
 
 
-@router.get("")
+@router.get("", response_model=dict[str, Any])
 async def get_activity(
     request: Request,
     response: Response,
@@ -87,7 +106,7 @@ async def get_activity(
     user: str | None = None,
     action: str | None = None,
     project: str | None = None,
-) -> dict:
+) -> dict[str, Any] | Response:
     """Return activity events with optional filters.
 
     Returns empty results (not 500) when FLUX_ROOT is not yet set (first-launch state).
@@ -114,18 +133,20 @@ async def get_activity(
     read_tok = repo.version_token("read_state", str(get_activity_read_path()))
     # "0" == nothing stored yet → no ETag, always fetch (matches the pre-frontier
     # "missing file → no validator" behaviour, now backend-agnostic).
-    etag = (
-        _etag(log_tok, f"a:{limit}:{user}:{action}:{project}:{read_tok}")
-        if log_tok != "0" else None
-    )
-    if etag and _not_modified(request, etag):
+    etag = _etag(log_tok, f"a:{limit}:{user}:{action}:{project}:{read_tok}") if log_tok != "0" else None
+    if etag and not_modified(request, etag):
         return Response(status_code=304, headers={"ETag": etag})
 
     loop = asyncio.get_running_loop()
     events, unread = await loop.run_in_executor(
         None,
         lambda: get_events_and_unread(
-            limit=limit, user=user, action=action, project=project, path=path, sig=sig,
+            limit=limit,
+            user=user,
+            action=action,
+            project=project,
+            path=path,
+            sig=sig,
         ),
     )
     if etag:
@@ -134,18 +155,14 @@ async def get_activity(
 
 
 @router.get("/notifications")
-async def get_notifications(project: str, scope: str = "self", limit: int = 200) -> dict:
-    """Activity of ONE project for the CURRENT artist (retake 04).
+async def get_notifications(project: str, scope: str = "self", limit: int = 200) -> dict[str, Any]:
+    """Activity of ONE project for the CURRENT artist.
 
     scope "self": only events of shots they follow, favorite tasks and tasks assigned
     to them; "global": every event of the project. Each event carries ``reason``
     (None when it does not concern the artist). The artist is the backend's current
     user, never a query parameter, so one artist cannot read another's selection.
     """
-    from features.activity.api import assignments, followed_shots, personal_feed
-    from features.production.api import load_production
-    from utils.user_utils import read_user_data
-
     if scope not in ("self", "global"):
         raise HTTPException(status_code=400, detail="scope must be 'self' or 'global'")
     user = config.get_current_user() or ""
@@ -154,31 +171,41 @@ async def get_notifications(project: str, scope: str = "self", limit: int = 200)
     except RuntimeError:
         return {"events": [], "followed_shots": [], "user": user}
 
-    def _build() -> dict:
+    from features.production.api import load_production  # noqa: PLC0415 - loaded on use
+
+    def _build() -> dict[str, Any]:
         events, _ = get_events_and_unread(limit=5000, project=project, path=path)
-        favorites = []
+        favorites: list[str] = []
         if user:
-            prod_prefs = read_user_data(user).get("production") or {}
-            favorites = [f for f in prod_prefs.get("favorites") or [] if isinstance(f, str)]
+            production_prefs: dict[str, Any] = user_utils.read_user_data(user).get("production") or {}
+            stored: list[Any] = production_prefs.get("favorites") or []
+            favorites = [favorite for favorite in stored if isinstance(favorite, str)]
         try:
             production = load_production(project)
-        except Exception:   # noqa: BLE001 - a project without production still has activity
+        except Exception:  # noqa: BLE001 - a project without production still has activity
             production = {}
-        seqs = {s.get("id"): str(s.get("name", "")) for s in production.get("sequences", [])}
-        existing = {(seqs.get(s.get("seq_id"), ""), str(s.get("name", "")))
-                    for s in production.get("shots", [])}
-        feed = personal_feed(events, project=project, scope=scope, favorites=favorites,
-                             assigned=assignments(production, user))
-        return {"events": feed[:max(1, min(limit, 1000))], "user": user,
-                "followed_shots": [{"seq": seq, "shot": shot, "exists": (seq, shot) in existing}
-                                   for seq, shot in followed_shots(favorites, project)]}
+        sequence_names: dict[Any, str] = {}
+        for sequence in production.get("sequences", []):
+            sequence_names[sequence.get("id")] = str(sequence.get("name", ""))
+        existing: set[tuple[str, str]] = set()
+        for shot in production.get("shots", []):
+            existing.add((sequence_names.get(shot.get("seq_id"), ""), str(shot.get("name", ""))))
+
+        feed = personal_feed(
+            events, project=project, scope=scope, favorites=favorites, assigned=assignments(production, user)
+        )
+        followed = [
+            {"seq": seq, "shot": shot, "exists": (seq, shot) in existing}
+            for seq, shot in followed_shots(favorites, project)
+        ]
+        return {"events": feed[: max(1, min(limit, 1000))], "user": user, "followed_shots": followed}
 
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, _build)
 
 
 @router.get("/history")
-async def get_activity_history(limit: int = 200, offset: int = 0, kind: str = "activity") -> dict:
+async def get_activity_history(limit: int = 200, offset: int = 0, kind: str = "activity") -> dict[str, Any]:
     """Return older, rotated events from the cold archives — on demand only.
 
     This never runs on the polling path; the Activity page calls it when the
@@ -189,7 +216,8 @@ async def get_activity_history(limit: int = 200, offset: int = 0, kind: str = "a
     loop = asyncio.get_running_loop()
     try:
         events, has_more = await loop.run_in_executor(
-            None, lambda: read_archive_events(stem, limit, offset),
+            None,
+            lambda: read_archive_events(stem, limit, offset),
         )
     except RuntimeError:
         return {"events": [], "has_more": False}
@@ -197,16 +225,19 @@ async def get_activity_history(limit: int = 200, offset: int = 0, kind: str = "a
 
 
 @router.post("/read-all")
-async def mark_all_read() -> dict:
+async def mark_all_read() -> dict[str, Any]:
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, mark_all_as_read)
     return {"success": True}
 
 
-@router.get("/chat")
+@router.get("/chat", response_model=dict[str, Any])
 async def get_chat(
-    request: Request, response: Response, limit: int = 100, project: str | None = None,
-) -> dict:
+    request: Request,
+    response: Response,
+    limit: int = 100,
+    project: str | None = None,
+) -> dict[str, Any] | Response:
     """Return the last *limit* messages of *project*'s team chat.
 
     Each project has its own chat (DOSSIER_PROJETS/<project>/teamChat.json).
@@ -233,21 +264,23 @@ async def get_chat(
     # validator — the @-autocomplete list is folders on disk, not a repo doc.
     validator = get_repository().version_token("chat_log", str(chat_path))
     # Channels the artist does not see (Team, access per channel): their state is part of the view.
-    from features.team import api as team
-    from flux_flows import page_data
+    from features.team import api as team  # noqa: PLC0415 - loaded on use
+    from flux_flows import page_data  # noqa: PLC0415 - loaded on use
+
     me = config.get_current_user() or ""
+    chat_project = project or ""  # never empty here, its chat was found
     try:
-        meta_tag = page_data.etag(team.team_folder(project))
+        meta_tag = page_data.etag(team.team_folder(chat_project))
     except (OSError, RuntimeError, ValueError):
         meta_tag = ""
     etag = _etag(validator, f"c:{project}:{limit}:{users_validator}:{me}:{meta_tag}") if validator != "0" else None
-    if etag and _not_modified(request, etag):
+    if etag and not_modified(request, etag):
         return Response(status_code=304, headers={"ETag": etag})
 
     loop = asyncio.get_running_loop()
     # get_messages caches internally (burst window); the stat above is the ETag's.
     messages = await loop.run_in_executor(None, lambda: get_messages(limit=limit, path=chat_path))
-    hidden = await loop.run_in_executor(None, lambda: team.hidden_channels(project, me))
+    hidden = await loop.run_in_executor(None, lambda: team.hidden_channels(chat_project, me))
     if hidden:
         messages = [m for m in messages if m.get("channel") not in hidden]
     users = await loop.run_in_executor(None, get_user_list)
@@ -257,40 +290,63 @@ async def get_chat(
 
 
 @router.post("/chat")
-async def post_chat(req: ChatMessage) -> dict:
+async def post_chat(req: ChatMessage) -> dict[str, Any]:
     """Send a message to *project*'s team chat (records @mentions for notified users)."""
     user = req.user or config.get_current_user() or "unknown"
-    try:
-        resolve_chat_path(req.project)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Nom de projet invalide")
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"Projet introuvable : {req.project}")
-    except RuntimeError:
-        raise HTTPException(status_code=409, detail="Workspace FLUX non configure")
+    _check_chat_project(req.project)
     loop = asyncio.get_running_loop()
-    audience = quiet = None
+    audience: Callable[[str], bool] | None = None
+    quiet: Callable[[str], bool] | None = None
+
     if req.notify_all:
-        # Muted channel / group (Team, P5): no phone for that artist, an @mention still rings.
-        from features.team import api as team
+        # Muted channel / group: no phone for that artist, an @mention still rings.
+        from features.team import api as team  # noqa: PLC0415 - loaded on use
+
         all_records = await loop.run_in_executor(None, lambda: team.read_team(req.project)["records"])
-        quiet = lambda who: team.is_muted(who, req.project, req.channel, all_records)  # noqa: E731
+
+        def is_muted(who: str) -> bool:
+            return team.is_muted(who, req.project, req.channel, all_records)
+
+        quiet = is_muted
+
     if req.channel:
         # A restricted channel: only the artists who see it may post, be @mentioned or notified.
-        from features.team import api as team
+        from features.team import api as team  # noqa: PLC0415 - loaded on use
+
         records = await loop.run_in_executor(None, lambda: team.read_team(req.project)["records"])
-        if req.channel in await loop.run_in_executor(None, lambda: team.hidden_channels(req.project, user, records)):
+        hidden = await loop.run_in_executor(None, lambda: team.hidden_channels(req.project, user, records))
+        if req.channel in hidden:
             raise HTTPException(status_code=403, detail=f"Tu ne vois pas le canal #{req.channel}")
         # Read only / announcement channel: leads and supervisors post, the others read and react.
-        from features.roles import api as roles_api
-        if team.is_read_only(team.channel_record(records, req.channel)) and                 not await loop.run_in_executor(None, lambda: roles_api.can(req.project, "team_channels", user=user)):
-            raise HTTPException(status_code=403, detail=f"#{req.channel} est en lecture seule : seuls les leads y ecrivent")
+        from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
+        read_only = team.is_read_only(team.channel_record(records, req.channel))
+        if read_only and not await loop.run_in_executor(
+            None, lambda: roles_api.can(req.project, "team_channels", user=user)
+        ):
+            raise HTTPException(
+                status_code=403, detail=f"#{req.channel} est en lecture seule : seuls les leads y ecrivent"
+            )
         channel = req.channel
-        audience = lambda who: channel not in team.hidden_channels(req.project, who, records)  # noqa: E731
+
+        def sees_channel(who: str) -> bool:
+            return channel not in team.hidden_channels(req.project, who, records)
+
+        audience = sees_channel
+
     ok = await loop.run_in_executor(
-        None, lambda: send_message(user, req.message, project=req.project, channel=req.channel, reply_to=req.reply_to,
-                                   attachments=[a.model_dump() for a in req.attachments], notify_all=req.notify_all,
-                                   audience=audience, quiet=quiet),
+        None,
+        lambda: send_message(
+            user,
+            req.message,
+            project=req.project,
+            channel=req.channel,
+            reply_to=req.reply_to,
+            attachments=[a.model_dump() for a in req.attachments],
+            notify_all=req.notify_all,
+            audience=audience,
+            quiet=quiet,
+        ),
     )
     if not ok:
         raise HTTPException(status_code=500, detail="Impossible d'envoyer le message")
@@ -302,59 +358,60 @@ class ChatEdit(BaseModel):
     message: str = Field(max_length=4000)
 
 
-def _chat_project(project: str) -> None:
+def _check_chat_project(project: str) -> None:
     try:
         resolve_chat_path(project)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Nom de projet invalide")
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"Projet introuvable : {project}")
-    except RuntimeError:
-        raise HTTPException(status_code=409, detail="Workspace FLUX non configure")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Nom de projet invalide") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"Projet introuvable : {project}") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail="Workspace FLUX non configure") from exc
 
 
 @router.patch("/chat/{msg_id}")
-async def patch_chat(msg_id: str, req: ChatEdit) -> dict:
-    """Edit one's own message (ADR 0084: an appended record; the Discord bridge forwards it)."""
-    _chat_project(req.project)
+async def patch_chat(msg_id: str, req: ChatEdit) -> dict[str, Any]:
+    """Edit one's own message (an appended record; the Discord bridge forwards it)."""
+    _check_chat_project(req.project)
     user = config.get_current_user() or "unknown"
     try:
         await asyncio.to_thread(edit_message, user, msg_id, req.message, req.project)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Message introuvable (supprime ?)")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Message introuvable (supprime ?)") from exc
     except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"success": True}
 
 
 @router.delete("/chat/{msg_id}")
-async def delete_chat(msg_id: str, project: str) -> dict:
+async def delete_chat(msg_id: str, project: str) -> dict[str, Any]:
     """Delete one's own message, or any message for a lead / supervisor of the project."""
-    _chat_project(project)
+    _check_chat_project(project)
     user = config.get_current_user() or "unknown"
-    from features.roles import api as roles_api
+
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
 
     def work() -> None:
         delete_message(user, msg_id, project, is_lead=roles_api.can(project, "team_channels", user=user))
 
     try:
         await asyncio.to_thread(work)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Message introuvable (deja supprime ?)")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Message introuvable (deja supprime ?)") from exc
     except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     return {"success": True}
 
 
-@router.get("/chat/mentions")
+@router.get("/chat/mentions", response_model=dict[str, Any])
 async def get_chat_mentions(
     request: Request,
     response: Response,
     user: str | None = None,
     unread_only: bool = False,
-) -> dict:
+) -> dict[str, Any] | Response:
     """Return @mentions addressed to *user* (defaults to the current user).
 
     Conditional GET: ETag from chatMentions.json's stat + the (user, unread_only)
@@ -374,12 +431,13 @@ async def get_chat_mentions(
     log_tok = repo.version_token("mentions_log", str(path))
     read_tok = repo.version_token("read_state", str(get_mentions_read_path()))
     etag = _etag(log_tok, f"m:{who}:{unread_only}:{read_tok}") if log_tok != "0" else None
-    if etag and _not_modified(request, etag):
+    if etag and not_modified(request, etag):
         return Response(status_code=304, headers={"ETag": etag})
 
     loop = asyncio.get_running_loop()
     mentions, unread = await loop.run_in_executor(
-        None, lambda: get_mentions_and_unread(who, unread_only, path=path, sig=sig),
+        None,
+        lambda: get_mentions_and_unread(who, unread_only, path=path, sig=sig),
     )
     if etag:
         response.headers["ETag"] = etag
@@ -387,7 +445,7 @@ async def get_chat_mentions(
 
 
 @router.post("/chat/mentions/read")
-async def read_chat_mentions(req: MentionsReadRequest) -> dict:
+async def read_chat_mentions(req: MentionsReadRequest) -> dict[str, Any]:
     """Mark every mention addressed to the current user as read."""
     who = req.user or config.get_current_user() or "unknown"
     loop = asyncio.get_running_loop()

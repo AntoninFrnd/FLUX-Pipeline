@@ -1,37 +1,38 @@
-# team.py — routes of the chat TOOL widget (ADR 0077, 0091), around the team chat of routers/activity.py:
-#   GET  /team/{project}/meta            channels, reactions, pins (per author journals, etag)
-#   POST /team/{project}/meta            put / del ops (channels and pins: leads; a reaction: its author)
-#   POST /team/{project}/files           copy a local file to attach it to a message (ADR 0005)
-#   GET  /team/{project}/files/{name}    show / download an attachment
-#   GET  /team/{project}/mutes           this artist's muted channels / groups; PUT: replace them (P5)
+"""Routes of the chat TOOL widget (ADR 0077, 0091), around the team chat of routers/activity.py:
+GET  /team/{project}/meta            channels, reactions, pins (per author journals, etag)
+POST /team/{project}/meta            put / del ops (channels and pins: leads; a reaction: its author)
+POST /team/{project}/files           copy a local file to attach it to a message (ADR 0005)
+GET  /team/{project}/files/{name}    show / download an attachment
+GET  /team/{project}/mutes           this artist's muted channels / groups; PUT: replace them (P5)
+"""
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Optional
-
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from typing import Any
 
 from core import config
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from features.team import api as team
 from flux_flows.store import FlowStoreError
+from pydantic import BaseModel, Field
 
 router = APIRouter()
 
 
 def _project_ok(project: str) -> None:
-    from features.activity.api import resolve_chat_path
+    # Imported here: the router import stays as light as before.
+    from features.activity import api as activity_api  # noqa: PLC0415
 
     try:
-        resolve_chat_path(project)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Nom de projet invalide")
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail=f"Projet introuvable : {project}")
-    except RuntimeError:
-        raise HTTPException(status_code=409, detail="Workspace FLUX non configure")
+        activity_api.resolve_chat_path(project)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Nom de projet invalide") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"Projet introuvable : {project}") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail="Workspace FLUX non configure") from exc
 
 
 def _store_error(exc: FlowStoreError) -> HTTPException:
@@ -39,9 +40,10 @@ def _store_error(exc: FlowStoreError) -> HTTPException:
 
 
 @router.get("/{project}/meta")
-async def get_meta(project: str, etag: Optional[str] = None) -> dict[str, Any]:
+async def get_meta(project: str, etag: str | None = None) -> dict[str, Any]:
     _project_ok(project)
-    from features.roles import api as roles_api
+    # Imported here: the router import stays as light as before.
+    from features.roles import api as roles_api  # noqa: PLC0415
 
     result = await asyncio.to_thread(team.read_team, project, etag)
     lead = await asyncio.to_thread(roles_api.can, project, "team_channels")
@@ -50,12 +52,11 @@ async def get_meta(project: str, etag: Optional[str] = None) -> dict[str, Any]:
         user = config.get_current_user() or ""
         hidden = await asyncio.to_thread(team.hidden_channels, project, user, result["records"])
         if hidden:
-            result = {
-                **result,
-                "records": [
-                    r for r in result["records"] if not (r.get("kind") == "channel" and r.get("name") in hidden)
-                ],
-            }
+            seen: list[dict[str, Any]] = []
+            for record in result["records"]:
+                if record.get("kind") != "channel" or record.get("name") not in hidden:
+                    seen.append(record)
+            result = {**result, "records": seen}
     return {**result, "lead": lead, "files_dir": str(team.files_dir(project))}
 
 
@@ -78,7 +79,7 @@ async def put_mutes(project: str, body: MutesBody) -> dict[str, Any]:
             team.write_mutes_of, config.get_current_user() or "", project, body.channels, body.groups
         )
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 class MetaBody(BaseModel):
@@ -88,7 +89,8 @@ class MetaBody(BaseModel):
 @router.post("/{project}/meta")
 async def post_meta(project: str, body: MetaBody) -> dict[str, Any]:
     _project_ok(project)
-    from features.roles import api as roles_api
+    # Imported here: the router import stays as light as before.
+    from features.roles import api as roles_api  # noqa: PLC0415
 
     user = config.get_current_user() or ""
 
@@ -98,11 +100,11 @@ async def post_meta(project: str, body: MetaBody) -> dict[str, Any]:
     try:
         return await asyncio.to_thread(work)
     except FlowStoreError as exc:
-        raise _store_error(exc)
+        raise _store_error(exc) from exc
 
 
 class AttachBody(BaseModel):
-    path: str  # a local file the artist picked or dropped (copied, never uploaded: ADR 0005)
+    path: str  # a local file the artist picked or dropped (copied, never uploaded)
 
 
 @router.post("/{project}/files")
@@ -111,7 +113,7 @@ async def post_file(project: str, body: AttachBody) -> dict[str, Any]:
     try:
         return await asyncio.to_thread(team.attach_file, project, body.path)
     except FlowStoreError as exc:
-        raise _store_error(exc)
+        raise _store_error(exc) from exc
 
 
 @router.get("/{project}/files/{name}")
@@ -120,5 +122,5 @@ async def get_file(project: str, name: str) -> FileResponse:
     try:
         path = await asyncio.to_thread(team.attached_file_path, project, name)
     except FlowStoreError as exc:
-        raise _store_error(exc)
+        raise _store_error(exc) from exc
     return FileResponse(path)

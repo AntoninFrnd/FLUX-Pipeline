@@ -1,10 +1,11 @@
-# routers/shelf.py — DCC shelf install/remove endpoints.
+"""DCC shelf install/remove endpoints."""
 
 from __future__ import annotations
 
 import asyncio
+from typing import Any, cast
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport]  # puts flux_runtime on sys.path
 from fastapi import APIRouter, HTTPException
 from features.shelf_manager.api import (
     get_installed_versions,
@@ -22,6 +23,7 @@ from features.shelf_manager.api import (
 from features.shelf_manager.api import (
     stale_files as list_stale_files,
 )
+from flux_runtime.logs import get_logger
 from pydantic import BaseModel
 
 log = get_logger(__name__)
@@ -46,28 +48,22 @@ class ToolsApplyRequest(BaseModel):
 
 
 @router.get("")
-async def get_shelves() -> dict:
+async def get_shelves() -> dict[str, Any]:
     """Return shelf + HDA status for all supported DCCs and their installed versions."""
     loop = asyncio.get_running_loop()
-    result = {}
+    result: dict[str, Any] = {}
     for dcc in _SUPPORTED_DCCS:
         versions = await loop.run_in_executor(None, lambda d=dcc: get_installed_versions(d))
-        installed: dict[str, bool] = {
-            v: await loop.run_in_executor(None, lambda d=dcc, ver=v: is_shelf_installed(d, ver))
-            for v in versions
-        }
+        installed = {v: await asyncio.to_thread(is_shelf_installed, dcc, v) for v in versions}
         hdas: dict[str, bool] = {}
         if dcc == "Houdini":
-            hdas = {
-                v: await loop.run_in_executor(None, lambda ver=v: is_hda_installed(ver))
-                for v in versions
-            }
+            hdas = {v: await asyncio.to_thread(is_hda_installed, v) for v in versions}
         result[dcc] = {"versions": versions, "installed": installed, "hdas_installed": hdas}
     return result
 
 
 @router.post("/install")
-async def install(req: ShelfInstallRequest) -> dict:
+async def install(req: ShelfInstallRequest) -> dict[str, Any]:
     """Install the Flux shelf for a given DCC + version."""
     if req.dcc not in _SUPPORTED_DCCS:
         raise HTTPException(status_code=400, detail=f"DCC non supporté : {req.dcc}")
@@ -79,7 +75,7 @@ async def install(req: ShelfInstallRequest) -> dict:
 
 
 @router.delete("")
-async def remove(req: ShelfRemoveRequest) -> dict:
+async def remove(req: ShelfRemoveRequest) -> dict[str, Any]:
     """Remove the Flux shelf for a given DCC + version."""
     if req.dcc not in _SUPPORTED_DCCS:
         raise HTTPException(status_code=400, detail=f"DCC non supporté : {req.dcc}")
@@ -92,33 +88,30 @@ async def remove(req: ShelfRemoveRequest) -> dict:
 
 # ── Maya tools → single Flux shelf (checkable, selection persisted) ───────────
 @router.get("/tools")
-async def get_tools() -> dict:
+async def get_tools() -> dict[str, Any]:
     """Return the Maya tools, their persisted selection, and shelf install status."""
     loop = asyncio.get_running_loop()
     versions = await loop.run_in_executor(None, lambda: get_installed_versions("Maya"))
     selection = await loop.run_in_executor(None, get_shelf_tool_selection)
-    tools = list_tools()
+    tools = cast("list[dict[str, Any]]", list_tools())
     for t in tools:
         t["selected"] = t["id"] in selection
-    installed = {
-        v: await loop.run_in_executor(None, lambda ver=v: is_shelf_installed("Maya", ver))
-        for v in versions
-    }
+    installed = {v: await asyncio.to_thread(is_shelf_installed, "Maya", v) for v in versions}
     return {"versions": versions, "tools": tools, "installed": installed}
 
 
 @router.post("/tools/apply")
-async def apply_tools(req: ToolsApplyRequest) -> dict:
+async def apply_tools(req: ToolsApplyRequest) -> dict[str, Any]:
     """Install the single Flux shelf with the selected tools (persists the choice)."""
     loop = asyncio.get_running_loop()
-    ok, msg = await loop.run_in_executor(
-        None, lambda: install_flux_shelf(req.version, req.tool_ids))
+    ok, msg = await loop.run_in_executor(None, lambda: install_flux_shelf(req.version, req.tool_ids))
     if not ok:
         raise HTTPException(status_code=500, detail=msg)
     return {"success": True, "message": msg}
 
 
 # ── Old FLUX files after a reinstall (flux_shelves brick, StaleFiles) ──
+
 
 class StaleRemoveRequest(BaseModel):
     dcc: str
@@ -127,7 +120,7 @@ class StaleRemoveRequest(BaseModel):
 
 
 @router.get("/stale")
-async def stale_files(dcc: str, version: str) -> dict:
+async def stale_files(dcc: str, version: str) -> dict[str, Any]:
     """FLUX files of *dcc* *version* that are no longer the real install, with why.
     Only FLUX's own files are ever listed (never an artist's HDA or shelf)."""
     loop = asyncio.get_running_loop()
@@ -135,7 +128,7 @@ async def stale_files(dcc: str, version: str) -> dict:
 
 
 @router.post("/stale/remove")
-async def remove_stale_files(req: StaleRemoveRequest) -> dict:
+async def remove_stale_files(req: StaleRemoveRequest) -> dict[str, Any]:
     """Delete the ticked files; a path a fresh scan does not list is skipped."""
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, lambda: delete_stale_files(req.dcc, req.version, req.paths))
