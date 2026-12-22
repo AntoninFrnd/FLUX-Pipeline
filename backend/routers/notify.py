@@ -1,5 +1,5 @@
 # notify.py - notification settings (ADR 0062, Discord only since ADR 0091). The webhook
-# comes out masked.
+# comes out masked. Everything goes through the notify door (features/notify/api.py).
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from core import config
 from core.logger import get_logger
-from features.notify import dispatch, outbox, store
+from features.notify import api as notify
 from utils import project_utils
 
 log = get_logger(__name__)
@@ -43,6 +43,10 @@ async def _io(fn):
     return await asyncio.get_running_loop().run_in_executor(None, fn)
 
 
+async def _settings(store, project: str) -> dict:
+    return await _io(lambda: store.read_project(project)) if project else dict(notify.PROJECT_DEFAULTS)
+
+
 # ── person ────────────────────────────────────────────────────────────────────
 
 class UserPatch(BaseModel):
@@ -54,12 +58,13 @@ class UserPatch(BaseModel):
 @router.get("/me")
 async def get_me(project: str = "") -> dict:
     user = _user()
-    cfg = await _io(lambda: store.read_project(project)) if project else dict(store.PROJECT_DEFAULTS)
+    store = notify.kit().store
+    cfg = await _settings(store, project)
     prefs = await _io(lambda: store.read_user(user))
-    return {"user": user, "prefs": store.public_user(prefs),
+    return {"user": user, "prefs": dict(prefs),
             "project_has_webhook": bool(cfg.get("discord_webhook")),
-            "project_has_bot": bool(cfg.get("discord_bot")), "discord_linked": store.is_linked(prefs),
-            "has_channel": store.has_channel(prefs, cfg)}
+            "project_has_bot": bool(cfg.get("discord_bot")), "discord_linked": notify.is_linked(prefs),
+            "has_channel": notify.has_channel(prefs, cfg)}
 
 
 class LinkRequest(BaseModel):
@@ -71,6 +76,7 @@ async def link_discord(req: LinkRequest, project: str) -> dict:
     """A /link code from the project's bot proves the Discord id (ADR 0073)."""
     user = _user()
     _ensure_project(project)
+    store = notify.kit().store
     try:
         prefs = await _io(lambda: store.link_discord(project, user, req.code, time.time()))
     except ValueError as exc:
@@ -78,21 +84,22 @@ async def link_discord(req: LinkRequest, project: str) -> dict:
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     log.info("discord account linked for %s", user)
-    cfg = await _io(lambda: store.read_project(project))
-    return {"prefs": store.public_user(prefs), "has_channel": store.has_channel(prefs, cfg)}
+    cfg = await _settings(store, project)
+    return {"prefs": dict(prefs), "has_channel": notify.has_channel(prefs, cfg)}
 
 
 @router.put("/me")
 async def put_me(patch: UserPatch, project: str = "") -> dict:
     user = _user()
+    store = notify.kit().store
     try:
         prefs = await _io(lambda: store.write_user(user, patch.model_dump()))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
-    cfg = await _io(lambda: store.read_project(project)) if project else dict(store.PROJECT_DEFAULTS)
-    return {"prefs": store.public_user(prefs), "has_channel": store.has_channel(prefs, cfg)}
+    cfg = await _settings(store, project)
+    return {"prefs": dict(prefs), "has_channel": notify.has_channel(prefs, cfg)}
 
 
 @router.post("/me/test")
@@ -100,7 +107,7 @@ async def test_me(project: str = "") -> dict:
     user = _user()
     if project:
         _ensure_project(project)
-    return await _io(lambda: dispatch.send_test(project, user))
+    return await _io(lambda: notify.kit().dispatcher.send_test(project, user))
 
 
 # ── project ───────────────────────────────────────────────────────────────────
@@ -112,40 +119,25 @@ class ProjectPatch(BaseModel):
     include_text: bool | None = None
 
 
-def _without_channel(cfg: dict) -> list[str]:
+def _without_channel(store, cfg: dict) -> list[str]:
     from utils.user_utils import list_users
-    return [name for name in list_users() if not store.has_channel(store.read_user(name), cfg)]
+    return [name for name in list_users() if not notify.has_channel(store.read_user(name), cfg)]
+
+
+def _bot_status(project: str, cfg: dict) -> dict:
+    return notify.bot_status(project, cfg, time.time())
 
 
 @router.get("/project/{project}")
 async def get_project(project: str) -> dict:
     _ensure_project(project)
     from features.roles import api as roles_api
+    store = notify.kit().store
     cfg = await _io(lambda: store.read_project(project))
-    missing = await _io(lambda: _without_channel(cfg))
-    return {"settings": store.public_project(cfg), "without_channel": missing,
+    missing = await _io(lambda: _without_channel(store, cfg))
+    return {"settings": notify.public_project(cfg), "without_channel": missing,
             "can_edit": roles_api.can(project, "project_settings"),
             "bot": await _io(lambda: _bot_status(project, cfg))}
-
-
-def _bot_status(project: str, cfg: dict) -> dict:
-    from features.notify import bot_host, bot_secret, discord_bot
-    info = cfg.get("discord_bot") or {}
-    if not info:
-        return {"configured": False}
-    # hosted_here = the token is on this PC (the bot may run in this FLUX or headless, ADR 0076).
-    # ADR 0082: several PCs may hold the token; host = the one answering now (else the first
-    # that registered the bot), candidates = the others ready to take over.
-    now = time.time()
-    host_now = store.bot_host_now(project, now)
-    return {"configured": True, "name": info.get("name", ""), "host": host_now or info.get("host", ""),
-            "hosted_here": project in bot_secret.hosted_projects(),
-            "online": bool(host_now),
-            "is_host": discord_bot.is_host(project),
-            "this_pc": discord_bot.host_name(),
-            "candidates": [h for h in store.bot_candidates(project, now) if h != host_now],
-            "invite_url": discord_bot.invite_url(info.get("app_id", "")),
-            **bot_host.status()}
 
 
 class BotRequest(BaseModel):
@@ -159,25 +151,25 @@ async def put_bot(project: str, req: BotRequest) -> dict:
     _ensure_project(project)
     _require_role(project)
     user = _user()
-    from features.notify import bot_secret, discord_bot
+    kit = notify.kit()
     token = req.token.strip()
     try:
-        info = await _io(lambda: discord_bot.check_token(token))
-        current = (await _io(lambda: store.read_project(project))).get("discord_bot") or {}
+        info = await _io(lambda: notify.check_token(token))
+        current = (await _io(lambda: kit.store.read_project(project))).get("discord_bot") or {}
         if current and current.get("app_id") and current.get("app_id") != info.get("app_id"):
             raise HTTPException(status_code=409, detail=f"Ce jeton est celui d'un autre bot que {current.get('name') or 'celui du projet'} : "
                                                         "colle le jeton du meme bot, ou retire d'abord le bot du projet")
-        await _io(lambda: bot_secret.save_token(project, token))
-    except (ValueError, bot_secret.SecretError) as exc:
+        await _io(lambda: kit.vault.save(project, token))
+    except (ValueError, notify.SecretError) as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
-    discord_bot.stop(project)
+    kit.host.stop(project)
     if current:
-        cfg = await _io(lambda: store.read_project(project))
+        cfg = await _io(lambda: kit.store.read_project(project))
     else:
-        cfg = await _io(lambda: store.set_bot(project, {**info, "host": discord_bot.host_name()}, user))
-    discord_bot.start(project)
+        cfg = await _io(lambda: kit.store.set_bot(project, {**info, "host": notify.host_name()}, user))
+    kit.host.start(project)
     log.info("discord bot of %s %s, set by %s", project, "candidate here" if current else "hosted here", user)
     return {"bot": await _io(lambda: _bot_status(project, cfg))}
 
@@ -191,23 +183,23 @@ async def put_bot_background(project: str, req: BackgroundRequest) -> dict:
     """Keep the bots of THIS PC online when FLUX is closed (ADR 0076): a shortcut in the
     user's Startup folder runs `--discord-bot`. Only on the PC that holds the token."""
     _ensure_project(project)
-    from features.notify import bot_host, bot_secret, discord_bot
-    if project not in bot_secret.hosted_projects():
+    kit = notify.kit()
+    if project not in kit.vault.projects():
         raise HTTPException(status_code=400, detail="Le bot de ce projet n'est pas heberge sur ce PC")
     try:
         if req.enabled:
-            await _io(bot_host.install_startup)
-            discord_bot.stop_all()              # hand over to the headless process
-            await _io(bot_host.spawn)
+            await _io(kit.shortcut.install)
+            kit.host.stop_all()                 # hand over to the headless process
+            await _io(kit.shortcut.spawn)
         else:
-            await _io(bot_host.remove_startup)
-            await _io(bot_host.stop_headless)
-            discord_bot.start_all()             # back in this FLUX
+            await _io(kit.shortcut.remove)
+            await _io(kit.process_lock.stop_headless)
+            kit.host.start_all()                # back in this FLUX
     except (OSError, subprocess.SubprocessError) as exc:
         log.warning("discord bot background %s failed: %s", "on" if req.enabled else "off", type(exc).__name__)
         raise HTTPException(status_code=500, detail="FLUX n'a pas pu changer le demarrage du bot sur ce PC")
     log.info("discord bot background %s on this PC", "on" if req.enabled else "off")
-    cfg = await _io(lambda: store.read_project(project))
+    cfg = await _io(lambda: kit.store.read_project(project))
     return {"bot": await _io(lambda: _bot_status(project, cfg))}
 
 
@@ -218,15 +210,15 @@ async def delete_bot(project: str, this_pc_only: bool = False) -> dict:
     _ensure_project(project)
     _require_role(project)
     user = _user()
-    from features.notify import bot_secret, discord_bot
-    discord_bot.stop(project)
-    await _io(lambda: bot_secret.delete_token(project))
+    kit = notify.kit()
+    kit.host.stop(project)
+    await _io(lambda: kit.vault.delete(project))
     if this_pc_only:
-        await _io(lambda: store.drop_candidate(project, discord_bot.host_name()))
+        await _io(lambda: kit.store.drop_candidate(project, notify.host_name()))
         log.info("discord bot of %s: this PC is no longer a host (%s)", project, user)
-        cfg = await _io(lambda: store.read_project(project))
+        cfg = await _io(lambda: kit.store.read_project(project))
         return {"bot": await _io(lambda: _bot_status(project, cfg))}
-    cfg = await _io(lambda: store.set_bot(project, None, user))
+    cfg = await _io(lambda: kit.store.set_bot(project, None, user))
     log.info("discord bot of %s removed by %s", project, user)
     return {"bot": _bot_status(project, cfg)}
 
@@ -236,6 +228,7 @@ async def put_project(project: str, patch: ProjectPatch) -> dict:
     _ensure_project(project)
     _require_role(project)
     user = _user()
+    store = notify.kit().store
     try:
         cfg = await _io(lambda: store.write_project(project, patch.model_dump(), user))
     except ValueError as exc:
@@ -243,10 +236,10 @@ async def put_project(project: str, patch: ProjectPatch) -> dict:
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     log.info("notify settings of %s changed by %s", project, user)
-    return {"settings": store.public_project(cfg)}
+    return {"settings": notify.public_project(cfg)}
 
 
 @router.get("/status")
 async def status() -> dict:
-    items = await _io(outbox.load)
-    return {"queued": len(items), "enabled": dispatch.enabled()}
+    items = await _io(notify.load_outbox)
+    return {"queued": len(items), "enabled": notify.notify_enabled()}

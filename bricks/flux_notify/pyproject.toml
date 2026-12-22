@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-notify"
+version = "0.1.0"
+description = "FLUX phone notifications: events, the local send queue, the Discord webhook and the project's Discord bot (DM, slash commands, action buttons, host election)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+dependencies = ["flux-runtime"]
+
+[project.optional-dependencies]
+bot = ["websockets"]
+
+[project.scripts]
+flux-notify = "flux_notify.ui.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

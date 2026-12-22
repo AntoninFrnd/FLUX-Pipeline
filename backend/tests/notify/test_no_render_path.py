@@ -11,6 +11,8 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
 NOTIFY = BACKEND / "features" / "notify"
+BRICK = BACKEND.parent / "bricks" / "flux_notify" / "src" / "flux_notify"
+SOURCES = [*NOTIFY.rglob("*.py"), *BRICK.rglob("*.py")]
 
 # Anything that can submit, cancel, relaunch or kill a job or a DCC process.
 FORBIDDEN = ("features.render", "flux_render", "features.dispatcher", "features.usd_assembler", "features.launcher",
@@ -51,10 +53,10 @@ class NoRenderPathTests(unittest.TestCase):
     def test_bot_action_modules_load_no_render_module(self):
         # Transitive: everything a button, a slash command or its notifications import.
         mods: set[str] = set()
-        for name in ("dm_actions", "discord_bot", "dispatch", "hooks"):
-            mods.add(f"features.notify.{name}")
-            mods.update(m for m in _imports(NOTIFY / f"{name}.py")
-                        if m.startswith(("features.", "utils.", "core.")))
+        # The door builds every bot service on ports that import FLUX at call time: load them all.
+        mods.add("features.notify.api")
+        mods.update(f"flux_notify.services.{name}" for name in ("bot_desk", "discord_bot", "dispatcher", "hooks"))
+        mods.update(m for m in _imports(NOTIFY / "api.py") if m.startswith(("features.", "utils.", "core.")))
         code = (
             "import importlib, sys\n"
             f"for m in {sorted(mods)!r}:\n"

@@ -21,7 +21,7 @@ _BRICK_SOURCES = [
     for name in ("flux_naming", "flux_runtime", "flux_dispatcher", "flux_activity", "flux_launcher", "flux_production",
                  "flux_review", "flux_calendar", "flux_roles", "flux_team", "flux_accounts", "flux_settings",
                  "flux_system", "flux_publisher", "flux_importer", "flux_shelves", "flux_houdini_work",
-                 "flux_folders", "flux_render")
+                 "flux_folders", "flux_render", "flux_notify")
 ]
 _RUNNER = (
     "import sys\n"

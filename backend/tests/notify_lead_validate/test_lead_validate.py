@@ -7,7 +7,10 @@ import copy
 import unittest
 from unittest import mock
 
-from features.notify import dm_actions, store
+from features.notify import api as notify_api
+from flux_notify.core.dm_buttons import make_id
+
+LINKED = {"notify": {"channel": "discord", "discord_id": "111", "discord_linked_at": "2026-12-01"}}
 
 
 def _production() -> dict:
@@ -21,12 +24,12 @@ class LeadValidateTests(unittest.TestCase):
     def setUp(self):
         self.role: str | None = "artist"
         patches = [
-            mock.patch.object(store, "user_for_discord", return_value="LEA"),
+            mock.patch("utils.user_utils.read_user_data", side_effect=lambda n: dict(LINKED) if n == "LEA" else {}),
             mock.patch("features.production.api.load_production", side_effect=lambda p: _production()),
             mock.patch("features.production.api.save_production", return_value=True),
             mock.patch("features.roles.api.role_of", side_effect=lambda p, u: self.role),
             mock.patch("utils.user_utils.list_users", return_value=["LEA", "MAX"]),
-            mock.patch("features.notify.hooks.on_production"),
+            mock.patch("features.notify.api.on_production"),
         ]
         mocks = [p.start() for p in patches]
         for p in patches:
@@ -34,7 +37,7 @@ class LeadValidateTests(unittest.TestCase):
         self.save, self.notify = mocks[2], mocks[-1]
 
     def _click(self, op: str, values: list | None = None) -> tuple[str, bool]:
-        return dm_actions.handle("PROJ", "111", dm_actions.make_id(op, "PROJ", "s_1", "ANIM"), values)
+        return notify_api.kit().desk.click("PROJ", "111", make_id(op, "PROJ", "s_1", "ANIM"), values)
 
     def _saved(self) -> dict:
         return copy.deepcopy(self.save.call_args.args[1]["shots"][0]["step_details"]["anim"])

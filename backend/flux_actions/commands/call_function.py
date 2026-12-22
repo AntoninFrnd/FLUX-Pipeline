@@ -101,6 +101,18 @@ MOVED_MODULES = {
     "features.render.studio_env": "features.render.api",
     "features.render.team_settings": "features.render.api",
     "features.render.tractor_bridge": "features.render.api",
+    "features.notify.bot_host": "features.notify.api",
+    "features.notify.bot_secret": "features.notify.api",
+    "features.notify.channels": "features.notify.api",
+    "features.notify.channels.discord": "features.notify.api",
+    "features.notify.discord_bot": "features.notify.api",
+    "features.notify.dispatch": "features.notify.api",
+    "features.notify.dm_actions": "features.notify.api",
+    "features.notify.events": "features.notify.api",
+    "features.notify.hooks": "features.notify.api",
+    "features.notify.outbox": "features.notify.api",
+    "features.notify.relay_secrets": "features.notify.api",
+    "features.notify.store": "features.notify.api",
 }
 
 log = logging.getLogger(__name__)
