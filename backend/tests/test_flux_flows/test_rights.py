@@ -60,7 +60,7 @@ class Rights(unittest.TestCase):
             self.assertFalse(rights.current_rights()["td"])
 
     def test_route_summary(self) -> None:
-        from routers import flows as flows_router
+        from flux_flows import router as flows_router
 
         with mock.patch.object(rights, "current_rights", return_value=rights.rights_from_data("ADAM", {"flows_td": True})):
             body = asyncio.run(flows_router.get_rights())

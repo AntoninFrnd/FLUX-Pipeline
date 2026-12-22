@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from flux_flows import engine, locations, rights, runs, scheduler, store
 from flux_flows.model import parse_flow
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 
 
 def _flow():

@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from flux_flows import resolver, rights
 from flux_flows.nodes.contract import NodeError
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 
 CTX = {"user": "ADAM", "host": "PC1", "flow": "daily", "run_id": "r1", "date": "2026-10-23",
        "time": "10-30-00", "project": "DEMO", "project_path": "D:/P/DEMO", "shot": "SH010"}

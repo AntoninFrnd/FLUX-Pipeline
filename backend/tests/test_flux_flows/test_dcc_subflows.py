@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from flux_flows import dcc_nodes, locations, rights, store
 from flux_flows.nodes import registry
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 
 setUpModule = h.setUpModule        # noqa: N816

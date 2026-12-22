@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from flux_flows import locations, rights, runs
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._flow_helpers import flow, run_flow, setUpModule, tearDownModule  # noqa: F401
 

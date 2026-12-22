@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from flux_flows import locations, page_inputs, page_store, pages, rights, runs, scheduler, store, validate
 from flux_flows.model import parse_flow
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 
 
 def _page() -> dict:

@@ -1,4 +1,8 @@
-# routers/flows.py — Flows v2 endpoints (01_ARCHITECTURE §14, ADR 0057 / 0058).
+# router.py — Flows v2 endpoints (01_ARCHITECTURE §14, ADR 0057 / 0058).
+#
+# Mounted on /flows by the FLUX backend (backend/brick_table.py) or served alone by serve.py. What only the pipe
+# knows (roles, Team chat) comes from ports.py; without a host every route answers 503. Needs fastapi, which the
+# rest of the brick does not. POST /flows/migrate (v1) is FLUX's own: backend/routers/flows_migrate.py.
 #
 # Static routes are declared before /{name} so a flow can never shadow them
 # (their names are reserved by flux_flows.model.RESERVED_NAMES).
@@ -31,10 +35,10 @@ import socket
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.requests import HTTPConnection
 from pydantic import BaseModel, Field
 
-from flux_actions import migrate_v1
 from flux_flows import (engine, events, locations, page_data, page_inputs, page_links, page_store, pages,
                         patterns,
                         resolver, rights, runs, scheduler, store, team_commands, validate)
@@ -42,8 +46,20 @@ from flux_flows.model import Flow, FlowSchemaError, parse_flow, to_document, v1_
 from flux_flows.store import FlowStoreError
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
+from flux_flows.ports import PortsNotPluggedError, plugged_ports
 
-router = APIRouter()
+
+async def _require_host(connection: HTTPConnection) -> None:
+    """503 while no host plugged its ports: almost every route needs a folder or a right."""
+    if connection.scope["type"] == "websocket":
+        return   # the run messages need no port, and a refused handshake has no body to say why
+    try:
+        plugged_ports()
+    except PortsNotPluggedError as exc:
+        raise HTTPException(status_code=503, detail={"message": str(exc)}) from exc
+
+
+router = APIRouter(dependencies=[Depends(_require_host)])
 _WATCHERS: set = set()      # tasks of _reply_when_failed, kept until they end (no garbage collection)
 TEAM_NODE_RE = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
 
@@ -111,20 +127,6 @@ async def post_team_node(body: TeamNodeBody) -> dict[str, Any]:
 async def get_rights() -> dict[str, Any]:
     """TD / Team TD boxes of the current user and what they allow (01 §7). A guard, not security."""
     return rights.summary(await asyncio.to_thread(rights.current_rights))
-
-
-class MigrateBody(BaseModel):
-    dry_run: bool = True
-
-
-@router.post("/migrate")
-async def post_migrate(body: MigrateBody) -> dict[str, Any]:
-    """v1 team actions -> team flows (01 §15). dry_run = report only; originals untouched."""
-    current = await _require(rights.ADMIN, "team")
-    try:
-        return await asyncio.to_thread(migrate_v1.migrate_team_config, user=current["user"] or "", dry_run=body.dry_run)
-    except FlowStoreError as exc:
-        raise _http(exc) from exc
 
 
 class PreviewBody(BaseModel):
@@ -387,11 +389,7 @@ def _viewer(user: Optional[str], project: Optional[str]) -> Optional[str]:
     """Role of *user* on *project* (None without a project)."""
     if not user or not project:
         return None
-    from features.roles import api as roles_api
-    from utils import project_utils
-    if not project_utils.project_exists(project):
-        return None
-    return roles_api.role_of(project, user)
+    return plugged_ports().roles.role_of(project, user)
 
 
 def _mark_for_me(listed: list[dict[str, Any]], user: Optional[str], role: Optional[str]) -> None:
@@ -536,22 +534,12 @@ class TeamCommandBody(BaseModel):
 
 def _channel_audience(project: str, channel: str, user: str):
     """(sees, audience) of a channel for *user*: audience None = everyone (general)."""
-    from features.team import api as team
-
-    if channel == "general":
-        return True, None
-    try:
-        records = team.read_team(project)["records"]
-    except (OSError, RuntimeError):
-        records = []
-    sees = channel not in team.hidden_channels(project, user, records)
-    return sees, (lambda who: channel not in team.hidden_channels(project, who, records))
+    audience = plugged_ports().chat.channel_audience(project, channel)
+    return audience is None or audience(user), audience
 
 
 async def _reply_when_failed(run: "engine.Run", project: str, cmd: dict[str, Any], audience) -> None:
     """A FLUX answer in the thread when a command run does not end ok (ADR 0081)."""
-    from features.activity.api import post_message
-
     if run.task is not None:
         try:
             await run.task
@@ -562,7 +550,7 @@ async def _reply_when_failed(run: "engine.Run", project: str, cmd: dict[str, Any
         return
     why = {"cancelled": "annule", "skipped": "deja en cours"}.get(status or "", error or status or "erreur")
     text = f"/{cmd['command']} : le flow {run.flow_name} n'a pas abouti ({why})"
-    await asyncio.to_thread(post_message, team_commands.REPLY_NAME, text, project, channel=cmd["channel"],
+    await asyncio.to_thread(plugged_ports().chat.post_message, team_commands.REPLY_NAME, text, project, channel=cmd["channel"],
                             reply_to=cmd["thread"], via=cmd["user"], audience=audience)
 
 
@@ -570,8 +558,6 @@ async def _reply_when_failed(run: "engine.Run", project: str, cmd: dict[str, Any
 async def run_team_command(body: TeamCommandBody) -> dict[str, Any]:
     """`/name args` typed in the Team chat: the message is posted (the team sees it), then
     every active flow with a TeamCommand of that name runs on THIS backend (409 when none)."""
-    from features.activity.api import post_message
-
     parsed = team_commands.parse(body.text)
     if parsed is None:
         raise HTTPException(status_code=400, detail={"message": "Une commande commence par / suivi de son nom"})
@@ -588,8 +574,8 @@ async def run_team_command(body: TeamCommandBody) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail={
             "message": f"Aucun flow actif ne repond a /{name} dans #{channel} : un TD pose un TeamCommand "
                        "dans un flow et l'active"})
-    message_id = await asyncio.to_thread(post_message, user, body.text, body.project, channel=channel,
-                                         reply_to=body.reply_to, audience=audience)
+    message_id = await asyncio.to_thread(plugged_ports().chat.post_message, user, body.text, body.project,
+                                         channel=channel, reply_to=body.reply_to, audience=audience)
     if message_id is None:
         raise HTTPException(status_code=500, detail={"message": "Impossible d'envoyer le message"})
     cmd = {"command": name, "args": args, "text": rest, "user": user, "channel": channel,

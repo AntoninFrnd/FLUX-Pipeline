@@ -18,7 +18,7 @@ from flux_flows import locations, pages, rights, runs, scheduler, store
 from flux_flows.bridges import extension
 from flux_flows.model import parse_flow
 from flux_flows.pages import FlowInfo
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 
 
 def _flow(event: str = "event.publish_request"):

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib
 import re
 import sys
 import tempfile
@@ -79,7 +80,12 @@ class RealBricksTests(unittest.TestCase):
                    if p.stem != "__init__"}
         in_table = [row[1] for row in brick_table.ROUTERS]
         self.assertEqual(len(in_table), len(set(in_table)), "duplicate module in the table")
-        self.assertEqual(on_disk, set(in_table), "router module missing from brick_table.ROUTERS")
+        in_bricks = {name for name in in_table if not name.startswith("routers.")}
+        self.assertEqual(on_disk, set(in_table) - in_bricks, "router module missing from brick_table.ROUTERS")
+        for name in in_bricks:
+            brick = name.split(".")[0]
+            source = Path(importlib.import_module(name).__file__)
+            self.assertTrue(source.is_relative_to(_BACKEND.parent / "bricks" / brick / "src"), name)
 
     def test_spec_bundles_the_table(self) -> None:
         text = _SPEC.read_text(encoding="utf-8")

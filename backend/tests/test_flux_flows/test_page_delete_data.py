@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from flux_flows import locations, page_data, page_store, pages, rights
 from flux_flows.store import FlowStoreError
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 
 
 def _board_page(per: str = "project", collection: str = "wall") -> pages.Page:
