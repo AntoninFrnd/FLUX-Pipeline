@@ -17,24 +17,25 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
 from flux_naming.constants import DEFAULT_VARIANT
 from flux_naming.naming import format_token
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 
 def build_export_config(
     export_path: str | Path,
-    graphs: list[dict] | None,
+    graphs: list[dict[str, Any]] | None,
     file_format: str = "png",
     size: int | None = None,
     bit_depth: str | None = None,
     maps: bool = True,
     sbsar: bool = False,
     sbs: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Return the bridge export config (pure, testable structure).
 
     *graphs*: [{"package": .sbs path, "graph": identifier, "outputs": [ids] | None}]
@@ -42,13 +43,15 @@ def build_export_config(
     graph open in Designer. *size*: output width in pixels (the
     graph's $outputsize), None = the graph's own size. *bit_depth*: 8 / 16 / 16f /
     32f (the graph's $format), None = the graph's own format."""
+    wanted: list[dict[str, Any]] = []
+    for g in graphs or []:
+        if not g.get("graph"):
+            continue
+        outputs = list(g["outputs"]) if g.get("outputs") is not None else None
+        wanted.append({"package": str(g.get("package") or ""), "graph": str(g["graph"]), "outputs": outputs})
     return {
         "exportPath": str(export_path).replace("\\", "/"),
-        "graphs": [
-            {"package": str(g.get("package") or ""), "graph": str(g["graph"]),
-             "outputs": list(g["outputs"]) if g.get("outputs") is not None else None}
-            for g in (graphs or []) if g.get("graph")
-        ],
+        "graphs": wanted,
         "fileFormat": file_format.lstrip("."),
         "size": int(size) if size else None,
         "bitDepth": bit_depth or None,
@@ -70,9 +73,9 @@ def variant_for(variant: str, item: str, several: bool) -> str:
 
 def publish_designer(
     project: str,
-    asset: dict,
+    asset: dict[str, Any],
     variant: str = DEFAULT_VARIANT,
-    graphs: list[dict] | None = None,
+    graphs: list[dict[str, Any]] | None = None,
     file_format: str = "png",
     size: int | None = None,
     bit_depth: str | None = None,
@@ -83,12 +86,13 @@ def publish_designer(
     description: str = "",
     user: str = "unknown",
     tx_only: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Export Designer maps / .sbsar / .sbs and ingest them into FLUX.
 
     Returns {ok, published:[paths], tx:[paths], warnings} or {ok: False, error}."""
-    from core.paths import get_project_path
-    from dcc.substance_designer.client import designer_client
+    from core.paths import get_project_path  # noqa: PLC0415  loaded on use
+
+    from dcc.substance_designer.client import designer_client  # noqa: PLC0415  loaded on use
 
     if not (maps or sbsar or sbs):
         return {"ok": False, "error": "Rien a publier : coche les maps, le .sbsar ou le .sbs"}
@@ -104,8 +108,9 @@ def publish_designer(
         log.warning("Designer export failed: %s", result.get("error"))
         return {"ok": False, "error": result.get("error", "Designer export failed")}
 
-    from dcc.texture_publish import convert_to_tx, publish_maps, texture_target
-    from features.publisher.api import publish_file
+    from features.publisher.api import publish_file  # noqa: PLC0415  loaded on use
+
+    from dcc.texture_publish import convert_to_tx, publish_maps, texture_target  # noqa: PLC0415  loaded on use
 
     warnings: list[str] = list(result.get("warnings") or [])
     published: list[str] = []
@@ -120,18 +125,32 @@ def publish_designer(
         if tx_only:
             files, tx_warns = convert_to_tx(files, "Designer")
             warnings.extend(f"{gdir.name} : {w}" for w in tx_warns)
-        done, warns = publish_maps(files, project_path, project, asset, variant_for(variant, gdir.name, len(graph_dirs) > 1),
-                                   description, user, soft="designer")
+        done, warns = publish_maps(
+            files,
+            project_path,
+            project,
+            asset,
+            variant_for(variant, gdir.name, len(graph_dirs) > 1),
+            description,
+            user,
+            soft="designer",
+        )
         published.extend(done)
         warnings.extend(f"{gdir.name} : {w}" for w in warns)
         if tx_only:
             tx_paths.extend(done)
         elif conform_tx and done:
-            from dcc.substance_painter.substance_export import _conform_published
+            from dcc.substance_painter.substance_export import (  # noqa: PLC0415  loaded on use
+                _conform_published,  # pyright: ignore[reportPrivateUsage]
+            )
+
             tx_paths.extend(_conform_published(done, "Designer"))
 
     # .sbsar / .sbs: one publish per package file.
-    pkg_files = sorted(p for p in export_dir.iterdir() if p.is_file() and p.suffix.lower() in (".sbsar", ".sbs"))
+    pkg_files: list[Path] = []
+    for p in sorted(export_dir.iterdir()):
+        if p.is_file() and p.suffix.lower() in (".sbsar", ".sbs"):
+            pkg_files.append(p)
     for kind in (".sbsar", ".sbs"):
         of_kind = [p for p in pkg_files if p.suffix.lower() == kind]
         for f in of_kind:
@@ -145,6 +164,8 @@ def publish_designer(
     for w in warnings:
         log.warning("Designer publish: %s", w)
     if not published:
-        return {"ok": False, "error": "Aucune sortie Designer n'a pu etre publiee"
-                + (f" : {'; '.join(warnings)}" if warnings else "")}
+        return {
+            "ok": False,
+            "error": "Aucune sortie Designer n'a pu etre publiee" + (f" : {'; '.join(warnings)}" if warnings else ""),
+        }
     return {"ok": True, "published": published, "tx": tx_paths or None, "warnings": warnings}

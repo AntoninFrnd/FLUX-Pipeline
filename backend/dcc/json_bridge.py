@@ -7,12 +7,20 @@ from __future__ import annotations
 
 import json
 import socket
+from typing import Any, cast
 
 from core.constants import CONNECT_TIMEOUT_S
 
 
-def send_json_line(host: str, port: int, payload: dict, timeout: float, *,
-                   status_to_ok: bool = True, protocol_error_prefix: str = "") -> dict:
+def send_json_line(
+    host: str,
+    port: int,
+    payload: dict[str, Any],
+    timeout: float,
+    *,
+    status_to_ok: bool = True,
+    protocol_error_prefix: str = "",
+) -> dict[str, Any]:
     """Send *payload*, return the bridge's JSON answer, or {"ok": False, "error"}.
 
     *status_to_ok*: bridges that answer {"status": "ok"} also get {"ok": True}.
@@ -40,6 +48,7 @@ def send_json_line(host: str, port: int, payload: dict, timeout: float, *,
         return {"ok": False, "error": f"{protocol_error_prefix}{exc}"}
     if not isinstance(result, dict):
         return {"ok": False, "error": f"{protocol_error_prefix}not a JSON object"}
+    result = cast("dict[str, Any]", result)
     if status_to_ok and "ok" not in result:
         result["ok"] = result.get("status") == "ok"
     # Bridges report failures as {"status": "error", "msg": ...}: expose it as "error"

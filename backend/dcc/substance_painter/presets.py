@@ -11,8 +11,10 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.user_dirs import documents_dir
 
 log = get_logger(__name__)
@@ -64,7 +66,6 @@ def install_presets() -> list[str]:
     return installed
 
 
-
 def find_installed_presets() -> list[Path]:
     """FLUX presets present in Painter AND still identical to the shipped copy."""
     dest_dir = painter_presets_dir()
@@ -91,14 +92,17 @@ def remove_presets() -> list[str]:
             log.warning("Painter preset %s not removed: %s", f.name, exc)
     return removed
 
+
 def project_presets(project_path: str | Path) -> list[str]:
     """Export presets the project uses (empty = no choice made: every preset)."""
-    from features.folder_manager.api import read_project_config
+    from features.folder_manager.api import read_project_config  # noqa: PLC0415  loaded on use
 
     cfg = read_project_config(Path(project_path)) or {}
-    names = (cfg.get("texturing") or {}).get("painter_presets") or []
+    texturing = cast("dict[str, Any]", cfg.get("texturing") or {})
+    names = cast("list[object]", texturing.get("painter_presets") or [])
     out: list[str] = []
-    for n in (str(n).strip() for n in names):
+    for raw in names:
+        n = str(raw).strip()
         n = _RENAMED.get(n, n)
         if n and n not in out:
             out.append(n)

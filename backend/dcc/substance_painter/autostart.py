@@ -11,8 +11,10 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.user_dirs import documents_dir
 
 log = get_logger(__name__)
@@ -54,7 +56,7 @@ def get_startup_file(exe_path: str | None = None) -> Path | None:
 
 
 def is_installed(exe_path: str | None = None) -> bool:
-    f = get_startup_file()
+    f = cast("Path", get_startup_file())
     return bool(f and f.exists())
 
 
@@ -67,32 +69,35 @@ def _remove_legacy() -> None:
                 log.warning("Could not remove old Painter bridge %s: %s", legacy, exc)
 
 
-def install(exe_path: str | None = None) -> dict:
-    dest = get_startup_file()
+def install(exe_path: str | None = None) -> dict[str, Any]:
+    dest = cast("Path", get_startup_file())
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_PLUGIN_SRC, dest)
         # The machine secret gating the bridge's `run` action (dcc/bridge_secret.py).
-        from dcc.bridge_secret import write_sidecar
+        from dcc.bridge_secret import write_sidecar  # noqa: PLC0415  loaded on use
+
         write_sidecar(dest)
     except OSError as exc:
         return {"success": False, "message": str(exc), "path": None}
     _remove_legacy()
     log.info("Substance Painter bridge installed -> %s", dest)
     # The studio export presets come with the bridge (2026-09-26).
-    from dcc.substance_painter.presets import install_presets
+    from dcc.substance_painter.presets import install_presets  # noqa: PLC0415  loaded on use
+
     presets = install_presets()
     msg = f"installed -> {dest}" + (f" | {len(presets)} preset(s) d'export" if presets else "")
     return {"success": True, "message": msg, "path": str(dest)}
 
 
-def uninstall(exe_path: str | None = None) -> dict:
-    f = get_startup_file()
+def uninstall(exe_path: str | None = None) -> dict[str, Any]:
+    f = cast("Path", get_startup_file())
     try:
         if f and f.exists():
             f.unlink()
         if f:
-            from dcc.bridge_secret import remove_sidecar
+            from dcc.bridge_secret import remove_sidecar  # noqa: PLC0415  loaded on use
+
             remove_sidecar(f)
     except OSError as exc:
         return {"success": False, "message": str(exc)}
@@ -102,9 +107,12 @@ def uninstall(exe_path: str | None = None) -> dict:
 
 def diagnose(max_lines: int = 4) -> str:
     """Why Painter may not answer, in words: where the bridge is and its last log lines."""
-    f = get_startup_file()
-    parts = [f"Bridge installe dans : {f}" if f and f.exists()
-             else "Bridge non installe (bouton Plug de Painter dans la barre de gauche)"]
+    f = cast("Path", get_startup_file())
+    parts = [
+        f"Bridge installe dans : {f}"
+        if f and f.exists()
+        else "Bridge non installe (bouton Plug de Painter dans la barre de gauche)"
+    ]
     try:
         lines = _BRIDGE_LOG.read_text(encoding="utf-8", errors="replace").strip().splitlines()
     except OSError:
@@ -112,6 +120,9 @@ def diagnose(max_lines: int = 4) -> str:
     if lines:
         parts.append("Log du bridge : " + " / ".join(lines[-max_lines:]))
     elif f and f.exists():
-        parts.append("Painter n'a jamais lance le bridge (aucun log " + str(_BRIDGE_LOG)
-                     + ") : relance Painter, regarde le menu Python (flux_substance_bridge coche)")
+        parts.append(
+            "Painter n'a jamais lance le bridge (aucun log "
+            + str(_BRIDGE_LOG)
+            + ") : relance Painter, regarde le menu Python (flux_substance_bridge coche)"
+        )
     return ". ".join(parts)

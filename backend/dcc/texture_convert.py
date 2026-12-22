@@ -7,12 +7,19 @@
 # OpenImageIO (already used for the .tx conform). One table of what each format holds,
 # shared with the Publisher (GET /dcc/texture/formats).
 
+# ruff: noqa: ANN401  OpenImageIO ships no types
+
+# Pyright: OpenImageIO is untyped.
+# pyright: reportUnknownMemberType=false, reportUnnecessaryComparison=false
+
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -49,7 +56,7 @@ def pick_depth(fmt: str, wanted: str | None, source: str | None = None) -> str:
     return min(allowed, key=lambda d: abs(order.index(d) - rank))
 
 
-def source_depth(spec) -> str:
+def source_depth(spec: Any) -> str:
     """Depth of an OIIO ImageSpec as "8" / "16" / "16f" / "32f"."""
     name = str(spec.format).lower()
     if "half" in name:
@@ -61,10 +68,10 @@ def source_depth(spec) -> str:
     return "8"
 
 
-def convert_map(src: Path, dst: Path, *, depth: str | None = None, size: int | None = None) -> dict:
+def convert_map(src: Path, dst: Path, *, depth: str | None = None, size: int | None = None) -> dict[str, Any]:
     """Write *src* as *dst* (format = dst's extension) at *depth* / *size* (width, height
     keeps the ratio). Returns {"path", "depth", "size", "note"}; raises on failure."""
-    import OpenImageIO as oiio
+    import OpenImageIO as oiio  # noqa: N813, PLC0415  heavy optional dependency
 
     buf = oiio.ImageBuf(str(src))
     if buf.has_error:
@@ -96,21 +103,27 @@ def needs_convert(src: Path, fmt: str, depth: str | None, size: int | None) -> b
     if not depth and not size:
         return False
     try:
-        import OpenImageIO as oiio
+        import OpenImageIO as oiio  # noqa: N813, PLC0415  heavy optional dependency
+
         inp = oiio.ImageInput.open(str(src))
         if inp is None:
             return True
         spec = inp.spec()
         inp.close()
-    except Exception:  # noqa: BLE001 - unreadable header: let convert_map report it
+    except Exception:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         return True
     if depth and pick_depth(fmt, depth, source_depth(spec)) != source_depth(spec):
         return True
     return bool(size) and int(size) != spec.width
 
 
-def convert_maps(files: list[Path], out_dir: Path, params: dict[str, dict], default_format: str,
-                 key_of) -> tuple[list[Path], list[str]]:
+def convert_maps(
+    files: list[Path],
+    out_dir: Path,
+    params: dict[str, dict[str, Any]],
+    default_format: str,
+    key_of: Callable[[Path], str],
+) -> tuple[list[Path], list[str]]:
     """Convert every exported file to the settings of its map.
 
     *params*: {map key: {"format", "bit_depth", "size"}}; *key_of(path)* gives a file's
@@ -133,7 +146,7 @@ def convert_maps(files: list[Path], out_dir: Path, params: dict[str, dict], defa
             continue
         try:
             res = convert_map(f, dst, depth=p.get("bit_depth") or None, size=size)
-        except Exception as exc:  # noqa: BLE001 - one map never aborts the others
+        except Exception as exc:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
             warnings.append(f"{key} : conversion impossible ({exc})")
             continue
         if res["note"] and (key, res["note"]) not in notes:

@@ -22,8 +22,10 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.user_dirs import documents_dir
 
 log = get_logger(__name__)
@@ -60,7 +62,7 @@ def _strip_block(text: str) -> str:
         return text
     end = text.find(_BLOCK_END, start)
     end = len(text) if end < 0 else end + len(_BLOCK_END)
-    if text[end:end + 1] == "\n":
+    if text[end : end + 1] == "\n":
         end += 1
     if start > 0 and text[start - 1] == "\n":
         start -= 1
@@ -110,8 +112,11 @@ def _scripts_dirs() -> list[Path]:
     dirs.append(Path.home() / "Documents" / "Mari" / "Scripts")
     dirs.append(Path.home() / "Mari" / "Scripts")
     unique: list[Path] = []
+    seen: set[str] = set()
     for d in dirs:
-        if not any(os.path.normcase(str(d)) == os.path.normcase(str(u)) for u in unique):
+        key = os.path.normcase(str(d))
+        if key not in seen:
+            seen.add(key)
             unique.append(d)
     return unique
 
@@ -136,7 +141,7 @@ def is_installed(exe_path: str | None = None) -> bool:
     return bool(dirs) and all(_init_ok(d) for d in dirs)
 
 
-def install(exe_path: str | None = None) -> dict:
+def install(exe_path: str | None = None) -> dict[str, Any]:
     written: list[str] = []
     errors: list[str] = []
     for d in _scripts_dirs():
@@ -144,11 +149,12 @@ def install(exe_path: str | None = None) -> dict:
         try:
             d.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(_PLUGIN_SRC, dest)
-            from dcc.bridge_secret import write_sidecar   # secret of the `run` action
+            from dcc.bridge_secret import write_sidecar  # secret of the `run` action  # noqa: PLC0415  loaded on use
+
             write_sidecar(dest)
             _write_init_block(d)
             written.append(str(dest))
-        except OSError as exc:              # e.g. a read-only studio MARI_SCRIPT_PATH
+        except OSError as exc:  # e.g. a read-only studio MARI_SCRIPT_PATH
             errors.append(f"{dest}: {exc}")
     if not written:
         return {"success": False, "message": "; ".join(errors), "path": None}
@@ -159,7 +165,7 @@ def install(exe_path: str | None = None) -> dict:
     return {"success": True, "message": msg, "path": written[0]}
 
 
-def uninstall(exe_path: str | None = None) -> dict:
+def uninstall(exe_path: str | None = None) -> dict[str, Any]:
     errors: list[str] = []
     for d in _scripts_dirs():
         f = d / _PLUGIN_NAME
@@ -167,7 +173,8 @@ def uninstall(exe_path: str | None = None) -> dict:
         try:
             if f.exists():
                 f.unlink()
-            from dcc.bridge_secret import remove_sidecar
+            from dcc.bridge_secret import remove_sidecar  # noqa: PLC0415  loaded on use
+
             remove_sidecar(f)
             if init.is_file():
                 text = init.read_text(encoding="utf-8", errors="replace")
@@ -183,7 +190,7 @@ def uninstall(exe_path: str | None = None) -> dict:
 def diagnose(max_lines: int = 4) -> str:
     """Why Mari may not answer, in words: where the bridge is and its last log lines."""
     installed = [str(d / _PLUGIN_NAME) for d in _scripts_dirs() if (d / _PLUGIN_NAME).exists()]
-    parts = []
+    parts: list[str] = []
     if installed:
         parts.append("Bridge installe dans : " + ", ".join(installed))
     else:
@@ -195,6 +202,7 @@ def diagnose(max_lines: int = 4) -> str:
     if lines:
         parts.append("Log du bridge : " + " / ".join(lines[-max_lines:]))
     elif installed:
-        parts.append("Mari n'a jamais lance le bridge (aucun log " + str(_BRIDGE_LOG)
-                     + ") : relance Mari apres l'installation")
+        parts.append(
+            "Mari n'a jamais lance le bridge (aucun log " + str(_BRIDGE_LOG) + ") : relance Mari apres l'installation"
+        )
     return ". ".join(parts)

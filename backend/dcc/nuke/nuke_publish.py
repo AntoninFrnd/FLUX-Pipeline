@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any, cast
 
 from core.constants import DEFAULT_PADDING
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.nuke.client import nuke_client
 
 log = get_logger(__name__)
@@ -37,6 +39,7 @@ def _norm_ext(extension: str) -> str:
 
 # ── output path (mirrors Houdini's build_rop_output_path) ─────────────────────
 
+
 def build_nuke_output_path(
     project_path: Path | str,
     filename: str,
@@ -50,11 +53,13 @@ def build_nuke_output_path(
     Sequence    : dest/<base>_vNNN/<base>_vNNN.%0Nd.ext  (Nuke printf frame token)
     Returns (path, version) or (None, None).
     """
-    from flux_naming.naming import get_base_name
-    from core.publish_store.resolve import resolve_publish_path
-    from core.publish_store.publish_layout import (
-        flat_version_path, reserve_version, sequence_folder,
+    from core.publish_store.publish_layout import (  # noqa: PLC0415  loaded on use
+        flat_version_path,
+        reserve_version,
+        sequence_folder,
     )
+    from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415  loaded on use
+    from flux_naming.naming import get_base_name  # noqa: PLC0415  loaded on use
 
     project_path = Path(project_path)
     ext = _norm_ext(extension)
@@ -82,9 +87,10 @@ def build_nuke_output_path(
 
 # ── Nuke code builders (pure) ─────────────────────────────────────────────────
 
+
 def build_write_export_code(
     file_path: str,
-    options: dict | None = None,
+    options: dict[str, Any] | None = None,
     first: int | None = None,
     last: int | None = None,
     node_name: str | None = None,
@@ -96,11 +102,7 @@ def build_write_export_code(
     opts = dict(options or {})
     fp = json.dumps(str(file_path).replace("\\", "/"))
     cs = json.dumps(colorspace)
-    src = (
-        f"nuke.toNode({json.dumps(node_name)})"
-        if node_name
-        else "(nuke.selectedNodes() or [None])[0]"
-    )
+    src = f"nuke.toNode({json.dumps(node_name)})" if node_name else "(nuke.selectedNodes() or [None])[0]"
     lines = [
         f"_src = {src}",
         "if _src is None:",
@@ -133,30 +135,32 @@ def build_script_save_code(file_path: str) -> str:
 
 # ── orchestration ─────────────────────────────────────────────────────────────
 
+
 def publish_from_nuke(
     project: str,
     filename: str,
     extension: str,
-    options: dict | None = None,
+    options: dict[str, Any] | None = None,
     is_sequence: bool = False,
     frame_range: tuple[int, int] | None = None,
     node_name: str | None = None,
     description: str = "",
     user: str = "unknown",
     colorspace: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Publish from Nuke by rendering a Write into the FLUX layout.
 
     Returns {ok, path, version, version_str} or {ok: False, error}.
     """
-    from features.activity.api import log_publish
-    from flux_naming.naming import format_version, get_base_name
-    from core.publish_store.modif_log import append_log
-    from core.publish_store.resolve import resolve_publish_path
-    from core.publish_store.publish_layout import (
-        discard_rendered_version, finalize_rendered_version,
+    from core.paths import get_project_path  # noqa: PLC0415  loaded on use
+    from core.publish_store.modif_log import append_log  # noqa: PLC0415  loaded on use
+    from core.publish_store.publish_layout import (  # noqa: PLC0415  loaded on use
+        discard_rendered_version,
+        finalize_rendered_version,
     )
-    from core.paths import get_project_path
+    from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415  loaded on use
+    from features.activity.api import log_publish  # noqa: PLC0415  loaded on use
+    from flux_naming.naming import format_version, get_base_name  # noqa: PLC0415  loaded on use
 
     ext = _norm_ext(extension)
     project_path = get_project_path(project)
@@ -168,11 +172,12 @@ def publish_from_nuke(
         return {"ok": False, "error": f"Chemin de publication introuvable pour : {filename}{ext}"}
 
     full_name = f"{filename}{ext}"
-    dest_folder = resolve_publish_path(project_path, full_name)
+    # build_nuke_output_path resolved the folder and reserved the version: neither is None here.
+    dest_folder = cast("Path", resolve_publish_path(project_path, full_name))
     base_name = get_base_name(full_name)
 
-    # The Write renders straight into the reserved immutable version (ADR 0017).
-    effective_ver = next_ver
+    # The Write renders straight into the reserved immutable version.
+    effective_ver = cast("int", next_ver)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     cs = colorspace or DEFAULT_WRITE_COLORSPACE
@@ -191,16 +196,24 @@ def publish_from_nuke(
         discard_rendered_version(dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence)
         return {"ok": False, "error": res.get("error", "Nuke run failed")}
 
-    active = finalize_rendered_version(
-        dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence,
-        pattern=output_path.name if is_sequence else None, user=user,
-    ) or output_path
+    active = (
+        finalize_rendered_version(
+            dest_folder,
+            base_name,
+            ext,
+            effective_ver,
+            is_sequence=is_sequence,
+            pattern=output_path.name if is_sequence else None,
+            user=user,
+        )
+        or output_path
+    )
 
     ver_str = format_version(effective_ver, DEFAULT_PADDING)
     try:
         log_publish(user, f"{base_name}_{ver_str}{ext}", project, dest_folder=output_path.parent, soft="nuke")
         append_log(dest_folder, base_name, ver_str, description, user)
-    except Exception as exc:  # logging must never fail a publish
+    except Exception as exc:  # noqa: BLE001  logging must never fail a publish
         log.warning("Nuke publish logging failed (non-fatal): %s", exc)
 
     return {
