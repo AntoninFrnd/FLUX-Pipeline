@@ -7,7 +7,8 @@ artist.
 What only the pipe knows is plugged by the host with ``use_calendar``: the publish journal with its archives, and
 the expansion of the portable folder tokens stored in the journal. Alone, the pack has no journal: the node says
 so instead of inventing one. This is the only module of the brick that imports Flows: the node registry, the node
-contract and the pattern matcher. The node id stays ``flux.find_publishes`` (saved flows keep working).
+contract, the pattern matcher and the publish record. The node id stays ``flux.find_publishes`` (saved flows keep
+working).
 """
 
 from __future__ import annotations
@@ -17,9 +18,9 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from flux_flows.nodes.contract import NodeContext, NodeError
-from flux_flows.nodes.flux import publish_record  # the publish record is shared with the other publish nodes
 from flux_flows.nodes.registry import flow_node, port
 from flux_flows.patterns import PatternError, mask
+from flux_flows.publish_records import publish_record
 
 from flux_calendar.core.ports import Event
 

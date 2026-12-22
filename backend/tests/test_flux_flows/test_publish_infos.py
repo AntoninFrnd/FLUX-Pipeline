@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
-from flux_flows.nodes.flux import PUBLISH_INFO_KEYS, publish_infos
+from flux_flows.publish_records import PUBLISH_INFO_KEYS, publish_infos
 
 
 def _call(node_type, ctx, inputs=None, params=None):

@@ -9,6 +9,7 @@ import it inside Maya 2024.
 | `logs` | `get_logger(name)` for the "flux" tree: console, daily file in APPDATA/Flux/logs, ring buffer for the UI console (`get_recent_logs`, `clear_logs`) |
 | `json_files` | atomic JSON writes, JSONL append under a cross-machine lock (`append_lock`), short read cache, stat validators for ETags |
 | `files` | exists that survives a slow share, deletes that clear read-only bits (`force_remove`, `force_rmtree`) |
+| `file_operations` | copy, move, list, JSON / text write, zip, image conversion of the v1 actions and the Flows nodes (OpenImageIO imported on use) |
 | `pools` | `HEAVY` and `FLOWS` thread pools |
 | `host_lock` | `HostLock`: one holder among the workstations through a JSON file on the share |
 

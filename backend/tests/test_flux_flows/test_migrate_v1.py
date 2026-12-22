@@ -13,7 +13,8 @@ from unittest import mock
 from fastapi import HTTPException
 
 from flux_actions import commands  # noqa: F401 - registers the v1 commands
-from flux_flows import locations, migrate_v1, rights, store
+from flux_actions import migrate_v1
+from flux_flows import locations, rights, store
 from flux_flows.model import load_flow_text
 
 CUSTOM = """# my_tool.yml - team tool.

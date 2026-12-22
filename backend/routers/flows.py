@@ -34,7 +34,8 @@ from typing import Any, Optional
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from flux_flows import (engine, events, locations, migrate_v1, page_data, page_inputs, page_links, page_store, pages,
+from flux_actions import migrate_v1
+from flux_flows import (engine, events, locations, page_data, page_inputs, page_links, page_store, pages,
                         patterns,
                         resolver, rights, runs, scheduler, store, team_commands, validate)
 from flux_flows.model import Flow, FlowSchemaError, parse_flow, to_document, v1_limit_issues

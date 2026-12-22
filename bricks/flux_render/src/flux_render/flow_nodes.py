@@ -1,14 +1,16 @@
-"""RenderShot node (ADR 0067): render a shot or a published USD through the dispatcher of the pipe.
+"""Flows node pack of the farm renders (ADR 0067, ADR 0100 point 2): RenderShot renders a shot or a published USD.
 
-The other Dispatcher nodes left with their brick (flux_dispatcher.flow_nodes). This one stays in Flows
-because its planner (freeze LAST -> vNNN, frame chunks, husk command lines) is the backend's render
-code, which leaves with the render / USD rewrite. It goes through the dispatcher door.
+Flows loads this module when the host names it (``registry.use_packs``). The render is planned (LAST frozen to its
+vNNN, chunks of frames, husk command lines) and sent by the host, plugged with ``use_render_host``: the FLUX backend
+goes through the dispatcher of the pipe. Alone, the pack has nobody to plan a shot: the node says so. This is the only
+module of the brick that imports Flows: the node registry and the node contract.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from flux_flows.nodes.contract import NodeContext, NodeError
 from flux_flows.nodes.registry import flow_node, port
@@ -18,6 +20,34 @@ ERROR_CODE = "E_DISPATCH"
 RENDERERS = ("karma", "renderman")
 
 Values = dict[str, Any]
+
+
+class RenderRefusedError(Exception):
+    """The host cannot plan or send this render; its text is shown on the node."""
+
+
+class RenderHost(Protocol):
+    """What the pipe plugs into RenderShot. Both methods raise RenderRefusedError."""
+
+    def plan(self, request: Values) -> tuple[Any, Values]:
+        """The job (title, tasks) and what it renders: usd, output, frames, backend, warnings.
+
+        *request*: project, project_path, user and the values of the node; with ``dry`` nothing is written.
+        """
+        ...
+
+    def submit(self, job: Any, project_path: Path | None) -> Mapping[str, Any]:  # noqa: ANN401 - the host's own job
+        """Send a job made by ``plan``; the answer holds job_id and backend."""
+        ...
+
+
+_host: RenderHost | None = None
+
+
+def use_render_host(host: RenderHost) -> None:
+    """Plug the host that plans and sends the renders."""
+    global _host
+    _host = host
 
 
 def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -132,47 +162,50 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 )
 def render_shot(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """Plan the render (freezing LAST), then send its job to the dispatcher."""
-    from features.dispatcher import api as dispatcher  # noqa: PLC0415 - Flows loads its nodes before the features
-
     job, info = _render_plan(ctx, inputs, params, dry=False)
     for warning in info["warnings"]:
         ctx.log(warning, "warn")
 
     try:
-        report = dispatcher.submit(job, _project_path(ctx))
-    except dispatcher.DispatchError as exc:
+        report = _plugged_host().submit(job, _project_path(ctx))
+    except RenderRefusedError as exc:
         raise NodeError(str(exc), code=ERROR_CODE) from exc
     ctx.log(f"rendu {job.title} : job {report['job_id']} ({report['backend']}, {len(job.tasks)} tache(s))")
     return _render_outputs(info, report["job_id"])
 
 
 def _render_plan(ctx: NodeContext, inputs: Values, params: Values, dry: bool) -> tuple[Any, Values]:
-    from features.dispatcher import api as dispatcher  # noqa: PLC0415 - Flows loads its nodes before the features
-
     path = _project_path(ctx)
     if path is None:
         raise NodeError("RenderShot : pas de projet, lance le flow dans un projet")
     # A linked input wins over the param of the same name.
     values = {**params, **{key: value for key, value in inputs.items() if value is not None}}
     context = ctx.context or {}
+    request = {
+        "project": str(context.get("project") or ""),
+        "project_path": path,
+        "user": str(context.get("user") or ""),
+        "seq": str(values.get("seq") or ""),
+        "shot": str(values.get("shot") or ""),
+        "usd": str(values.get("usd") or ""),
+        "renderer": str(values.get("renderer") or "karma"),
+        "frame_start": values.get("frame_start"),
+        "frame_end": values.get("frame_end"),
+        "chunk_size": values.get("chunk_size"),
+        "priority": values.get("priority"),
+        "freeze": values.get("freeze", True) is not False,
+        "dry": dry,
+    }
     try:
-        return dispatcher.plan_render_shot(
-            project=str(context.get("project") or ""),
-            project_path=path,
-            user=str(context.get("user") or ""),
-            seq=str(values.get("seq") or ""),
-            shot=str(values.get("shot") or ""),
-            usd=str(values.get("usd") or ""),
-            renderer=str(values.get("renderer") or "karma"),
-            frame_start=values.get("frame_start"),
-            frame_end=values.get("frame_end"),
-            chunk_size=values.get("chunk_size"),
-            priority=values.get("priority"),
-            freeze=values.get("freeze", True) is not False,
-            dry=dry,
-        )
-    except dispatcher.DispatchError as exc:
+        return _plugged_host().plan(request)
+    except RenderRefusedError as exc:
         raise NodeError(str(exc), code=ERROR_CODE) from exc
+
+
+def _plugged_host() -> RenderHost:
+    if _host is None:
+        raise NodeError("RenderShot : aucun dispatcher branche pour preparer le rendu", code=ERROR_CODE)
+    return _host
 
 
 def _render_outputs(info: Values, job_id: str) -> Values:

@@ -4,7 +4,7 @@ Farm renders through Tractor (ADR 0015): the Alfred job script of a husk render 
 denoise), the external Python 2.7 bridge that talks to the engine, blade states and machine targeting, the farm
 Shares of the engine's limits.config, the team settings of render.json over the studio environment file (ADR 0063),
 the exit codes seen on failed renders, and the freeze of LAST pointers before a submit (ADR 0009 / 0017).
-Imports only `flux_runtime` from FLUX (import-linter contract `flux-render-imports-only-runtime`).
+Imports only `flux_runtime` from FLUX (import-linter contract `flux-render-imports-only-runtime`), plus Flows in its node pack.
 
 | Layer | Holds |
 | --- | --- |
@@ -23,6 +23,7 @@ Imports only `flux_runtime` from FLUX (import-linter contract `flux-render-impor
 | `services/exit_code_log.py` | the exit codes store beside render.json |
 | `services/freeze.py` | freeze of a USD or a shot stage, render version folders |
 | `farm_scripts/` | the bridge and the freeze-at-start script: data run by Tractor's / Houdini's Python, Python 2.7 and 3, out of the style gate |
+| `flow_nodes.py` | Flows node pack: `dispatcher.render_shot` (RenderShot); `use_render_host` plugs who plans and sends the render, alone it says there is none. The only module that imports Flows |
 | `ui/cli.py` | `flux-render alf SPEC.json`, `sequence PATH`, `env FILE`, `shares LIMITS_CONFIG` |
 
 The FLUX backend (`backend/features/render/api.py`) plugs in where render.json and the studio environment file live

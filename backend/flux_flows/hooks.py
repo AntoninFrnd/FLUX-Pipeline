@@ -9,23 +9,23 @@
 # by the Publisher (log_publish soft=...), else deduced from the extension;
 # the filters soft / type / name are Houdini style patterns, empty = everything.
 # R1 retake 10: also mode / task / class / asset / seq / shot / project, read from the FLUX
-# name (flux.publish_infos); log_publish itself is unchanged.
+# name (publish_records.publish_infos); log_publish itself is unchanged.
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from flux_flows.patterns import PatternError, mask
+from flux_flows.publish_records import NAME_INFO_KEYS, publish_infos, publish_record, type_tags
+
 ON_PUBLISH = "event.on_publish"
 
 
 def publish_payload(signal: Dict[str, Any]) -> Dict[str, Any]:
     """Payload of event.on_publish for the publish_done *signal* of events.py."""
-    from flux_flows.nodes.flux import publish_record
-
     folder, name = signal.get("dest_folder") or "", signal.get("filename") or ""
     path = Path(folder) / name if folder else Path(name)
-    from flux_flows.nodes.flux import publish_infos
 
     record = publish_record(path, user=signal.get("user") or "")
     if signal.get("soft"):
@@ -41,14 +41,11 @@ def wants(params: Dict[str, Any], record: Dict[str, Any], infos: Optional[Dict[s
     any run: a publish that does not match creates nothing. A broken pattern = no. Filters: mode
     (any, asset, shot), the name tokens (type, name, ep, seq, shot, step, task, variant), project,
     soft, file_type (also matches "capture") and file."""
-    from flux_flows.nodes.flux import NAME_INFO_KEYS, _type_tags, publish_infos
-    from flux_flows.patterns import PatternError, mask
-
     infos = infos if infos is not None else publish_infos(record.get("file") or "", path=record.get("path") or "")
     mode = str(params.get("mode") or "any").strip().lower()
     if mode in ("asset", "shot") and infos.get("mode") != mode:
         return False
-    checks = [("soft", [record.get("soft") or ""]), ("file_type", _type_tags(record)),
+    checks = [("soft", [record.get("soft") or ""]), ("file_type", type_tags(record)),
               ("file", [record.get("file") or ""])]
     checks += [(key, [str(infos.get(key) or "")]) for key in (*NAME_INFO_KEYS, "project")]
     for key, values in checks:

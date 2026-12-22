@@ -11,11 +11,13 @@ import asyncio
 import fnmatch
 import json
 import logging
-import shutil
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict
 
 from flux_core import CommandBase, register
+from flux_runtime.file_operations import (
+    convert_image_file, copy_path, list_paths, make_dir, move_path, write_json_atomic, write_text_file, zip_dir,
+)
 
 
 def _ctx(action_query: Any) -> Dict[str, Any]:
@@ -27,98 +29,6 @@ def _path(value: Any, action_query: Any) -> Path:
     p = Path(str(value))
     root = _ctx(action_query).get("project_path")
     return p if p.is_absolute() or not root else Path(root) / p
-
-
-# -- shared file helpers (plain functions, also used by the Flows v2 action nodes) --
-
-def make_dir(path: Path) -> Path:
-    """Create *path* and its parents; nothing happens when it exists."""
-    path = Path(path)
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def copy_target(src: Path, dst: Path) -> Path:
-    """Where a copy of *src* to *dst* lands: a file copied onto a folder keeps its name."""
-    src, dst = Path(src), Path(dst)
-    return dst / src.name if dst.is_dir() and src.is_file() else dst
-
-
-def copy_path(src: Path, dst: Path, overwrite: bool = False) -> Path:
-    """Copy a file or a folder. Refuses to overwrite unless *overwrite*."""
-    src = Path(src)
-    dst = copy_target(src, dst)
-    if dst.exists() and not overwrite:
-        raise ValueError(f"existe deja : {dst}")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if src.is_dir():
-        shutil.copytree(src, dst, dirs_exist_ok=bool(overwrite))
-    else:
-        shutil.copy2(src, dst)
-    return dst
-
-
-def move_target(src: Path, dst: Path) -> Path:
-    """Where a move of *src* to *dst* lands: onto a folder = into it (keeps the name)."""
-    src, dst = Path(src), Path(dst)
-    return dst / src.name if dst.is_dir() else dst
-
-
-def move_path(src: Path, dst: Path) -> Path:
-    """Move (or rename) a file or a folder. Never overwrites."""
-    src = Path(src)
-    dst = move_target(src, dst)
-    if dst.exists():
-        raise ValueError(f"existe deja : {dst}")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(src), str(dst))
-    return dst
-
-
-def list_paths(folder: Path, recursive: bool = False, kind: str = "file",
-               match: Optional[Callable[[str], bool]] = None) -> List[str]:
-    """Sorted entries of *folder* (kind: file, dir or both) whose name passes *match*."""
-    folder = Path(folder)
-    walk = folder.rglob("*") if recursive else folder.glob("*")
-    keep = {"file": Path.is_file, "dir": Path.is_dir}.get(kind)
-    return sorted(str(p) for p in walk
-                  if (keep(p) if keep else (p.is_file() or p.is_dir())) and (match is None or match(p.name)))
-
-
-def write_json_atomic(path: Path, data: Any) -> Path:
-    """Write *data* as JSON next to *path* first, then swap it in."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
-    return path
-
-
-def write_text_file(path: Path, text: Any, append: bool = False) -> Path:
-    """Write (or append) a UTF-8 text file."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a" if append else "w", encoding="utf-8") as fh:
-        fh.write(str(text or ""))
-    return path
-
-
-def zip_dir(folder: Path, dest_base: Path) -> str:
-    """Zip *folder* into ``<dest_base>.zip``. Returns the zip path."""
-    return shutil.make_archive(str(dest_base), "zip", str(folder))
-
-
-def convert_image_file(src: Path, dst: Path) -> Path:
-    """Convert an image with OpenImageIO (the extension of *dst* picks the format)."""
-    import OpenImageIO as oiio
-
-    src, dst = Path(src), Path(dst)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    buf = oiio.ImageBuf(str(src))
-    if buf.has_error or not buf.write(str(dst)):
-        raise ValueError(f"conversion impossible : {buf.geterror() or src}")
-    return dst
 
 
 @register("project_context")

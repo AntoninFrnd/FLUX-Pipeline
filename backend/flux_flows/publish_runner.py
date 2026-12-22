@@ -14,7 +14,7 @@
 #             response and a log line here.
 #   error     the run failed AFTER the core started (or was cancelled): never a fallback,
 #             a second publish could write a second vNNN. The route raises the error.
-# "Before / after the core" = the probe dict of the run context (dcc_publish.PROBE_KEY),
+# "Before / after the core" = the probe dict of the run context (publish_records.PROBE_KEY),
 # set by core_starting() right before the Publisher function. Bridges are untouched: the
 # cores call the same functions as v1.
 
@@ -27,7 +27,7 @@ from typing import Any, Dict, Optional
 
 from flux_flows import engine, locations, runs, store
 from flux_flows.model import Flow
-from flux_flows.nodes.dcc_publish import PROBE_KEY
+from flux_flows.publish_records import PROBE_KEY
 
 log = logging.getLogger("flux.flows.publish")
 
