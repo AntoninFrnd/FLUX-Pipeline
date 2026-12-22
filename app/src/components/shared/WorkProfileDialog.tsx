@@ -162,7 +162,7 @@ export function WorkProfileDialog() {
                 <option value="">{tr('Par défaut (Maya)', 'Default (Maya)')}</option>
                 {/* Only the software enabled in Settings > Logiciels (+ local file). */}
                 {PUBLISHER_SOFTS.filter(n => { const key = SOFTWARE.find(x => x.name === n)?.key; return !key || isDccEnabled(key) || n === prefs.publisherSoft })
-                  .map(s => <option key={s} value={s}>{s}</option>)}
+                  .map(s => <option key={s} value={s}>{s === 'Fichier local' ? tr(s, 'Local file') : s}</option>)}
               </select>
             </label>
             {/* The launcher has a single mode since ADR 0044 (logo + Play menu): the old
