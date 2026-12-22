@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import stat
@@ -35,7 +36,8 @@ def force_remove(path: Path | str) -> None:
 def force_rmtree(path: Path | str) -> None:
     """Delete the folder *path*, clearing the read-only bits; nothing to do when it does not exist.
 
-    An entry held open by another program stays, without an error: a caller that must know checks the folder after.
+    Raises OSError on the first entry that cannot be deleted (held open by another program), with its path in
+    `filename`; what was deleted before it is gone.
 
     On Windows shutil.rmtree stops with "access denied" at the first read-only entry, common in archived publishes.
     """
@@ -52,9 +54,7 @@ def force_rmtree(path: Path | str) -> None:
 
 def _clear_read_only_and_retry(operation: Callable[[str], object], path: str, _error: object) -> None:
     """Make the entry writable, then run again the delete that failed on it."""
-    try:
+    # Someone else deleted the entry meanwhile: that is what the caller wanted.
+    with contextlib.suppress(FileNotFoundError):
         os.chmod(path, stat.S_IWRITE)
         operation(path)
-    except OSError:
-        # Really held by another program: the entry stays on disk and the caller is not told.
-        pass

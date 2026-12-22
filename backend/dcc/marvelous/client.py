@@ -25,6 +25,7 @@ ALIVE_MAX_AGE_S = 3.0   # the bridge beats every second; older = blocked or gone
 BUSY_MAX_AGE_S = 2 * 3600.0
 CLAIM_TIMEOUT_S = 10.0  # a request nobody picks up in that time: the bridge is not serving
 POLL_S = 0.05
+ALIVE_READ_TRIES = 5
 NOT_RUNNING = "bridge Marvelous non lance"
 BLOCKED = ("Marvelous est occupe (une fenetre ouverte ou une simulation bloque le bridge) : "
            "ferme-la, le bridge reprend tout seul")
@@ -40,11 +41,18 @@ def mailbox_dir(name: str = MAILBOX_NAME) -> Path:
 
 
 def _read_alive(box: Path | None = None) -> dict | None:
-    try:
-        data = json.loads(((box or mailbox_dir()) / "alive.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+    alive = (box or mailbox_dir()) / "alive.json"
+    for _ in range(ALIVE_READ_TRIES):
+        try:
+            data = json.loads(alive.read_text(encoding="utf-8"))
+        except PermissionError:
+            # Windows refuses the read during the instant the bridge replaces the file: it is beating, not gone.
+            time.sleep(POLL_S)
+            continue
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+    return None
 
 
 def heartbeat(box: Path | None = None) -> dict | None:
