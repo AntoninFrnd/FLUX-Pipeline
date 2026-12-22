@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { api } from '../../api/client'
+import { useTr } from '../../i18n'
 
 type Schema = {
   type?: string
@@ -56,6 +57,7 @@ function BlurText({ value, onCommit, multiline, placeholder }: { value: string; 
 }
 
 function Field({ name, schema, value, onChange }: { name: string; schema: Schema; value: unknown; onChange: (v: unknown) => void }) {
+  const { tr } = useTr()
   const s = Object.keys(schema).length ? schema : inferSchema(value)
   const title = label(name, s)
   if (s.enum) {
@@ -100,7 +102,7 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
   }
   if (s.type === 'object' && isObject(s.additionalProperties) && s.additionalProperties.type === 'string') {
     const obj = isObject(value) ? value : {}
-    return <label>{title}<BlurText multiline placeholder="CLE=valeur (une par ligne)" value={Object.entries(obj).map(([k, v]) => `${k}=${String(v)}`).join('\n')}
+    return <label>{title}<BlurText multiline placeholder={tr('CLE=valeur (une par ligne)', 'KEY=value (one per line)')} value={Object.entries(obj).map(([k, v]) => `${k}=${String(v)}`).join('\n')}
       onCommit={text => onChange(Object.fromEntries(text.split('\n').map(l => l.trim()).filter(l => l.includes('=')).map(l => {
         const at = l.indexOf('='); return [l.slice(0, at).trim(), l.slice(at + 1).trim()]
       }).filter(([k]) => k)))} /></label>
@@ -114,6 +116,7 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
 // onClose: settings kept (Enregistrer / Passer). onCancel: the cross or Escape, the caller
 // cancels the creation; without it (existing project) they only close.
 export function ProjectSettingsDialog({ project, onClose, onCancel }: { project: string; onClose: () => void; onCancel?: () => Promise<void> }) {
+  const { tr } = useTr()
   const creating = Boolean(onCancel)
   const [schema, setSchema] = useState<Schema | null>(null)
   const [draft, setDraft] = useState<Json>({})
@@ -140,16 +143,16 @@ export function ProjectSettingsDialog({ project, onClose, onCancel }: { project:
   return (
     <Dialog.Root open onOpenChange={open => { if (!open && !busy) void cancel() }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog project-settings-dialog"
       onPointerDownOutside={e => e.preventDefault()}>
-      <div className="production-dialog-heading"><Dialog.Title>Paramètres avancés · {project}</Dialog.Title><Dialog.Close disabled={busy} aria-label={creating ? 'Annuler la création du projet' : 'Fermer'} title={creating ? 'Annuler la création du projet' : 'Fermer'}><X size={16} /></Dialog.Close></div>
-      <Dialog.Description>{creating ? 'Valeurs par défaut du projet. Modifiez ce qui doit changer ou passez pour les garder.' : 'Réglages partagés par toute l’équipe du projet.'}</Dialog.Description>
+      <div className="production-dialog-heading"><Dialog.Title>{tr('Paramètres avancés ·', 'Advanced settings ·')} {project}</Dialog.Title><Dialog.Close disabled={busy} aria-label={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')} title={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
+      <Dialog.Description>{creating ? tr('Valeurs par défaut du projet. Modifiez ce qui doit changer ou passez pour les garder.', 'Project default values. Change what needs to or skip to keep them.') : tr('Réglages partagés par toute l’équipe du projet.', 'Settings shared by the whole project team.')}</Dialog.Description>
       <div className="project-settings-form">
         {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>Chargement...</span>}
         {keys.map(k => <Field key={k} name={k} schema={schema?.properties?.[k] ?? {}} value={draft[k]} onChange={v => setDraft(prev => ({ ...prev, [k]: v }))} />)}
       </div>
       {error && <div role="alert" style={{ marginTop: 10 }}>{error}</div>}
       <div className="project-settings-actions">
-        <button className="btn primary" disabled={busy || !schema} onClick={() => void save()}>Enregistrer</button>
-        <button disabled={busy} onClick={onClose}>{creating ? 'Passer' : 'Fermer'}</button>
+        <button className="btn primary" disabled={busy || !schema} onClick={() => void save()}>{tr('Enregistrer', 'Save')}</button>
+        <button disabled={busy} onClick={onClose}>{creating ? 'Passer' : tr('Fermer', 'Close')}</button>
       </div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
   )
