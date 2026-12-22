@@ -30,6 +30,7 @@ from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.dcc_houdini import _exists_guard, _increment, run_script_node
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.ports import plugged_ports
 from dcc import api as dcc_api
 
 _OVERWRITE = port("overwrite", "bool", "Ecraser un fichier existant", "Overwrite an existing file", False,
@@ -585,10 +586,9 @@ def sd_info(ctx, inputs, params):
 def find_sbscooker() -> Optional[Path]:
     """sbscooker next to the Designer executable (configured or detected)."""
     name = "sbscooker.exe" if os.name == "nt" else "sbscooker"
+    programs = plugged_ports().programs
     try:
-        from features.launcher.api import resolve_exe
-
-        exe = resolve_exe("substance_designer")
+        exe = programs.dcc_exe("substance_designer")
     except Exception:  # noqa: BLE001 - no config yet
         exe = None
     if not exe:

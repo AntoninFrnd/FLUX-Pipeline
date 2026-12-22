@@ -107,25 +107,22 @@ def archive_rel(ctx, path: Path) -> Tuple[Path, str]:
 
 def archive_preview(ctx, path: Path) -> Path:
     """Where *path* would land in ARCHIVE/<date>_<ARTIST>/ (dry run: moves nothing)."""
-    from features.production.api import archive_destination
-
     root, rel = archive_rel(ctx, path)
-    destination = archive_destination(root, rel, (ctx.context or {}).get("user") or None)
+    destination = plugged_ports().archive.destination(root, rel, (ctx.context or {}).get("user") or None)
     if destination is None:
         raise NodeError(f"Refus d'archiver `{rel}` (racine du projet ou dossier ARCHIVE)", code="E_PATH_OUTSIDE")
     return destination
 
 
 def archive_into_project(ctx, path: Path) -> Path:
-    """Move *path* into the project ARCHIVE (features.production.api:archive_folder).
+    """Move *path* into the project ARCHIVE (through the host's archive port).
     Returns the archived path. Never erases."""
-    from features.production.api import archive_folder
-
     root, rel = archive_rel(ctx, path)
     if not path.exists():
         raise NodeError(f"Chemin introuvable : {path}")
+    archive = plugged_ports().archive
     try:
-        archived = archive_folder(root, rel, (ctx.context or {}).get("user") or None)
+        archived = archive.archive(root, rel, (ctx.context or {}).get("user") or None)
     except ValueError:
         raise NodeError(f"Refus d'archiver `{rel}` (racine du projet ou dossier ARCHIVE)",
                         code="E_PATH_OUTSIDE") from None

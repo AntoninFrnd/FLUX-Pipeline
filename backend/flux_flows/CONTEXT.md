@@ -10,14 +10,17 @@ ZBrush, Mari (voir "Autres logiciels"). P6c (2026-10-23) : bridges d'extension, 
 "Bridges d'extension").
 
 Imports (etape 7 des briques, 2026-12-14) : contrat `flux-flows-imports-only-contracts-naming-runtime-dcc-api` de
-`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 41
-aretes restantes (nodes, sessions DCC, launcher / dispatcher, flux_actions / flux_core v1) y sont listees et gelees, par
+`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 21
+aretes restantes (publish : `core.publish_store`, `core.tokens_store`, publisher ; `nodes/render.py` ; flux_actions /
+flux_core v1) y sont listees et gelees, par
 destination. Toute nouvelle arete casse run_tests : passer par un port, flux_runtime, dcc.api ou le pack de nodes de la brique.
 
-Ports (2026-12-22) : le moteur demande dossiers, reglages (project.json, ports TCP des DCC), artistes et mentions a son
-hote par `ports.py` (`plugged_ports()`). FLUX les implemente dans `backend/flow_ports.py`, branches par
+Ports (2026-12-22) : le moteur demande dossiers, reglages (project.json, ports TCP des DCC), artistes, mentions,
+programmes (lancer un DCC, hython / mayapy), archive projet et envoi de jobs a son hote par `ports.py` (`plugged_ports()`). FLUX les implemente dans `backend/flow_ports.py`, branches par
 `node_packs.plug_node_packs` (main.py, `flux flows`) et par `backend/tests/__init__.py` pour les tests. Sans hote :
 `PortsNotPluggedError`, qui n'est pas une RuntimeError (celle-ci veut dire "pas de FLUX_ROOT", portee indisponible).
+Les instances DCC ouvertes passent par `dcc.api` (`scan_instances`, `resolve_instance_port`, `instance_context`), les outils
+de fichiers par `flux_runtime.files`.
 
 ## Fichiers
 
@@ -28,7 +31,7 @@ hote par `ports.py` (`plugged_ports()`). FLUX les implemente dans `backend/flow_
 | `nodes/registry.py` | Tout node FLUX ajoute ici doit avoir sa section dans `docs/user/flows/03_INDEX_NODES.md` (bouton (i) de l'editeur, test `test_nodes_doc.py`). `@flow_node` (doc fr / en, exemple par port, shelf, alias, `effect`), 10 familles, chargeur des nodes d'equipe (`CONFIG/extensions/nodes/`, seulement les fichiers qui contiennent `@flow_node`, portee team seulement). P3 : rechargement **par fichier** (mtime + taille ; seul le fichier change est reimporte, un fichier supprime retire ses nodes), builtins charges avant (un fichier d'equipe ne peut pas prendre un type FLUX : erreur du fichier), fichier casse = `node_errors` du catalogue, les autres marchent. Le moteur recharge l'equipe avant de refuser un type inconnu. Modele : `shipped/team_node_template.py` (`GET /flows/nodes/template`). Un node a effet (`effect=True` ou destructif) sans `simulate` est refuse. `ensure_builtin()` importe les modules FLUX (`BUILTIN_MODULES`). |
 | `resolver.py` | Resolveur de texte unique (01 §11) : `{token}`, `{date:%Y%m%d}`, `${var}`, `$FLUX` en tete d'un champ path / dir, `{{ }}`. Token inconnu = `E_UNKNOWN_TOKEN` + suggestion Levenshtein <= 2 ; `tokens_in` pour le validateur (P4). Applique par le moteur aux params et litteraux non lies (`spec.raw` les exclut), jamais a une valeur arrivee par un lien. |
 | `patterns.py` | Motifs facon Houdini (01 §11) : `*`, `**`, `?`, `[abc]`, `^` / `!`, gauche a droite ; motif vide = ne garde rien. |
-| `nodes/common.py` | `as_path`, `in_project`, `check_destructive_target` (erase / overwrite seulement sous FLUX_ROOT, jamais une racine ni un dossier projet), archive projet de `action.delete` (`archive_preview`, `archive_into_project`, via `archive_folder`). |
+| `nodes/common.py` | `as_path`, `in_project`, `check_destructive_target` (erase / overwrite seulement sous FLUX_ROOT, jamais une racine ni un dossier projet), archive projet de `action.delete` (`archive_preview`, `archive_into_project`, via le port `archive`). |
 | `nodes/contract.py` | Contrat d'un corps de node : `body(ctx, inputs, params) -> {port: valeur}`, `simulate(...) -> {lines, outputs}`, `NodeError` (message affiche sur le node), `NodeContext` (`context`, `interface`, `cancelled`, `log`, `notify`, variables), `EXEC_KEY` (`_exec`) pour choisir la sortie exec. |
 | `nodes/event.py`, `data.py`, `logic.py`, `operator.py`, `action.py`, `flux.py`, `subflow.py` | Nodes P2 + P3 (02 §11, liste exacte). P3 : data (path, python_value lu par AST sans executer, json_value, template, context), logic (8), operator (26, dont sequence, for, while au plafond 1000, break_loop), action (12 ; Run est dans le pack de la brique `flux_launcher.flow_nodes`, id `action.run` garde ; logique partagee avec les commandes v1 de `flux_actions/commands/utility.py` ; `delete` archive par defaut, `erase` destructif), flux (12 ; ProjectInfo, AssetInfo, ShotInfo, ListAssets, ListShots et Archive sont dans le pack de la brique `flux_production.flow_nodes`, Notify, Ping, LogActivity et TeamReply dans celui de `flux_activity.flow_nodes`, FindPublishes dans celui de `flux_calendar.flow_nodes`, branches par `backend/node_packs.py`, ids `flux.*` gardes : `find_publishes` (pack calendrier) deduit soft / type / version du nom et de l'extension, une capture sans soft connu passe le filtre soft ; `publish_file` appelle `run_publish_action`, `publish_core` non modifie ; `call_function` v2 reutilise la garde v1 `features`, `core`, `dcc`), subflow (`flow_call` profondeur 8 + cycle, `flow_output`). Chaque node a effet a un `simulate` qui n'ecrit rien. |
 | `validate.py` | P4 : validation (01 §8), fait foi a l'enregistrement, au lancement, a l'activation et pour `POST /flows/validate`. `validate(flow, Env)` -> `Issue {level, code, node, port, message_fr/en, why_fr/en, fix {kind, args}, link}` ; tous les codes de 01 §8 ; `unconfirmed_destructive` (E_DESTRUCTIVE_UNCONFIRMED, compare au fichier de travail) ; `errors(issues, dry_run)` (un E_TYPE_MISMATCH ne bloque pas l'essai a blanc, ADR 0058). Voir "Validation" ci-dessous. |
@@ -208,7 +211,7 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   scan `os.scandir` dans `HEAVY`, 1er scan = base (`runs/<flow>/seen_<node>.json`, cle dossier + motif + recursif) ;
   fichier nouveau tire quand sa taille est stable sur 2 scans (`wait_stable`) ; un run par fichier.
 * **when** : `condition` evaluee toutes les `every_s` ; tir sur faux -> vrai ; 1re valeur = base ; erreur = notee, pas de tir.
-* **scene_opened** : un scruteur par logiciel (`scan_instances` + `core/dcc_context.instance_context`), periode = le plus
+* **scene_opened** : un scruteur par logiciel (`scan_instances` + `dcc.api.instance_context`), periode = le plus
   petit `every_s` (min 2 s) ; 1re scrutation = base ; scene changee ou nouvelle instance avec scene = tir. `session` =
   `{soft, port, pid}` jusqu'a P6. `POST /flows/events/scene_opened` pour un script du logiciel.
 * **on_publish** : `log_publish` -> `events.publish_done` -> `Scheduler._on_publish` -> `hooks.matching` (filtres soft, type,
@@ -225,10 +228,10 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   ferme ; FLUX ne ferme jamais un logiciel Live). `HoudiniLiveSession` (HoudiniClient du port), `MayaLiveSession` (commandPort :
   le code tourne dans un espace avec `cmds`, aller en base64 sur une ligne, retour par un fichier JSON), `TcpJsonSession`
   (`{"cmd": "run"}`, P6b), `headless.WorkerSession`. `find_instance` (pick `active` = `resolve_port`, `scene` par
-  `core/dcc_context.instance_context`, `pid`), `connect_live` (sans instance : `live_connect_only` echoue,
+  `dcc.api.instance_context`, `pid`), `connect_live` (sans instance : `live_connect_only` echoue,
   `live_connect_or_open` lance puis `wait_ready` sur toute la plage).
 * **Worker headless** (`bridges/headless.py`) : script stdlib `WORKER_SOURCE` ecrit dans le temp (rien a ajouter au bundle),
-  lance par `hython` (`features.launcher.api.find_next_to`) ou `mayapy` (a cote de `maya.exe`), env nettoye (`features.launcher.api.clean_environment` : pas de
+  lance par `hython` (port `programs.program_next_to`) ou `mayapy` (a cote de `maya.exe`), env nettoye (port `programs.clean_environment` : pas de
   `PYTHONPATH`, le `usd-core` de FLUX n'atteint pas Houdini). Une ligne JSON par requete, prints vers un journal, timeout =
   worker tue (session morte). Ferme par `Run.add_cleanup` a la fin du run (partage avec les sous-flows).
 * **Nodes** : `bridge.*` (9, `nodes/bridge.py`), `dcc_common.py` (Instance, helpers : `need_session`, `skip_read`, `sim`),

@@ -52,7 +52,7 @@ from flux_flows.nodes.operator import (BLOCK_ENDS, BREAK_LOOP, CONDITION_KEY, FO
                                        ITEMS_KEY, LIMIT_KEY, SEQUENCE_KEY, WHILE_BEGIN)
 from flux_flows.nodes.subflow import FLOW_CALL, FLOW_OUTPUT
 from flux_flows.page_inputs import PAGE_NODE
-from flux_flows.ports import plugged_ports
+from flux_flows.ports import FlowJob, JobRefusedError, plugged_ports
 
 log = logging.getLogger("flux.flows.engine")
 
@@ -692,18 +692,15 @@ class Run:
             self.record["report"].append({"node": end, "kind": "dispatch",
                                           "text_fr": f"enverrait un job de {len(tasks)} tache(s) au dispatcher"})
             return f"dry:{end}"
-        from features.dispatcher import api
-        from features.dispatcher.api import DispatchError, DispatchJob
-
         c = self.context
-        job = DispatchJob(title=str(batch.get("title") or self.flow_name), user=str(c.get("user") or ""),
-                          project=str(c.get("project") or ""), tasks=tasks,
-                          priority=int(batch.get("priority") or 100),
-                          metadata={"flow": self.flow_name, "run": self.run_id})
         path = c.get("project_path")
+        job = FlowJob(title=str(batch.get("title") or self.flow_name), user=str(c.get("user") or ""),
+                      project=str(c.get("project") or ""), project_path=Path(path) if path else None, tasks=tasks,
+                      priority=int(batch.get("priority") or 100),
+                      metadata={"flow": self.flow_name, "run": self.run_id})
         try:
-            result = await asyncio.to_thread(api.submit, job, Path(path) if path else None)
-        except DispatchError as exc:
+            result = await asyncio.to_thread(plugged_ports().jobs.send, job)
+        except JobRefusedError as exc:
             raise NodeError(str(exc), code="E_DISPATCH") from None
         self.node_log(end, "info", f"job {result['job_id']} envoye ({result['backend']}, {len(tasks)} tache(s))")
         return result["job_id"]
