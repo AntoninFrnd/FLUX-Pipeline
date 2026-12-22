@@ -5,12 +5,14 @@
 #   project  <project>/_flux_setup/flows/            + history.jsonl, ../pages/
 #   perso    <FLUX_ROOT>/USER/<NAME>/flows/          drafts in _drafts/ (P4)
 #
-# core is imported lazily so flux_flows stays importable without a FLUX_ROOT (tests).
+# The folders come from the host (ports.py); without a FLUX_ROOT they raise RuntimeError.
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Optional
+
+from flux_flows.ports import plugged_ports
 
 SCOPES = ("perso", "project", "team", "shipped")   # resolution order, narrowest first
 WRITABLE_SCOPES = ("perso", "project", "team")
@@ -22,9 +24,7 @@ def shipped_dir() -> Path:
 
 
 def extensions_dir() -> Path:
-    from core.paths import get_config_dir
-
-    return get_config_dir() / "extensions"
+    return plugged_ports().folders.config_dir() / "extensions"
 
 
 def team_nodes_dir() -> Optional[Path]:
@@ -35,16 +35,11 @@ def team_nodes_dir() -> Optional[Path]:
 
 
 def project_flows_dir(project: str) -> Path:
-    from core.constants import SETUP_DIR
-    from core.paths import get_project_path
-
-    return get_project_path(project) / SETUP_DIR / "flows"
+    return plugged_ports().folders.project_setup_dir(project) / "flows"
 
 
 def user_flows_dir(user: str) -> Path:
-    from core.paths import get_user_dir
-
-    return get_user_dir(user) / "flows"
+    return plugged_ports().folders.user_dir(user) / "flows"
 
 
 def scope_dir(scope: str, *, project: Optional[str] = None, user: Optional[str] = None) -> Path:

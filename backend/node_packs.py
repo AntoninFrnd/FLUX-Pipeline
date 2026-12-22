@@ -6,14 +6,17 @@ and project settings, with the Tractor backend; the project folders, plannings a
 production; the feed, chat, artists and Team channel rights of the activity; the launch with the exe
 paths of the user settings; the publish journal of the calendar with the FLUX folder tokens). Becomes part of the
 pipe.yaml manifest with brick_table.py (bricks step 7, point 5).
-main.py calls plug_node_packs at startup, the Flows tests in their setup; importing this module does
-nothing.
+It also plugs the ports of the Flows engine itself (flow_ports.py), so a process that calls plug_node_packs has
+all Flows needs. main.py calls it at startup, flux_cli.py before `flux flows`, the Flows tests in their setup;
+importing this module does nothing.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from flow_ports import plug_flow_ports
 
 if TYPE_CHECKING:
     from flux_activity import Audience
@@ -29,6 +32,9 @@ NODE_PACKS: tuple[str, ...] = (
 
 def plug_node_packs() -> None:
     """Wire each pack to the FLUX backend, then hand the pack list to the Flows node registry."""
+    # First, so a pack that fails to load leaves the engine usable.
+    plug_flow_ports()
+
     from features.dispatcher import api as dispatcher_door  # noqa: PLC0415 - wiring happens on call, not on import
     from flux_activity import flow_nodes as activity_nodes  # noqa: PLC0415
     from flux_calendar import flow_nodes as calendar_nodes  # noqa: PLC0415

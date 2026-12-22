@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from flux_flows import events, hosts, runs
+from flux_flows.ports import plugged_ports
 
 log = logging.getLogger("flux.flows.scheduler")
 
@@ -186,13 +187,10 @@ def scan_active(user: Optional[str]) -> List[ActiveFlow]:
         folders.append(("team", None, locations.scope_dir("team")))
         if user:
             folders.append(("perso", None, locations.scope_dir("perso", user=user)))
-        from core.constants import SETUP_DIR
-        from core.paths import get_projects_dir
-
-        projects = get_projects_dir()
+        projects = plugged_ports().folders.projects_dir()
         if projects.is_dir():
             for entry in sorted(projects.iterdir()):
-                flows_dir = entry / SETUP_DIR / "flows"
+                flows_dir = locations.project_flows_dir(entry.name)
                 if entry.is_dir() and flows_dir.is_dir():
                     folders.append(("project", entry.name, flows_dir))
     except (RuntimeError, OSError) as exc:
@@ -805,23 +803,19 @@ def page_data_folders(page: str, collection: str, project: Optional[str]) -> Lis
     spec = page_data.spec_of(page_store.read_page(roots, scope, page)["page"], collection)
     if spec.per == "team":
         return [(None, page_data.collection_dir(roots, scope, page, spec))]
-    from core.constants import SETUP_DIR
-    from core.paths import get_projects_dir
-
     out: List[Tuple[Optional[str], Path]] = []
-    projects = get_projects_dir()
+    folders = plugged_ports().folders
+    projects = folders.projects_dir()
     if projects.is_dir():
         for entry in sorted(projects.iterdir()):
-            folder = entry / SETUP_DIR / "pages_data" / page / spec.id
+            folder = folders.project_setup_dir(entry.name) / "pages_data" / page / spec.id
             if entry.is_dir() and folder.is_dir():
                 out.append((entry.name, folder))
     return out
 
 
 def _current_user() -> Optional[str]:
-    from core import config
-
-    return config.get_current_user()
+    return plugged_ports().artists.current_user()
 
 
 def _scan_instances(dcc: str) -> List[dict]:

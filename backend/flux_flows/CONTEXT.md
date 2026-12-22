@@ -10,9 +10,14 @@ ZBrush, Mari (voir "Autres logiciels"). P6c (2026-10-23) : bridges d'extension, 
 "Bridges d'extension").
 
 Imports (etape 7 des briques, 2026-12-14) : contrat `flux-flows-imports-only-contracts-naming-runtime-dcc-api` de
-`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 68
-aretes restantes (core, portes features, flux_actions / flux_core v1) y sont listees et gelees, par destination. Toute
-nouvelle arete casse run_tests : passer par un contrat, flux_runtime, dcc.api ou le pack de nodes de la brique.
+`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 41
+aretes restantes (nodes, sessions DCC, launcher / dispatcher, flux_actions / flux_core v1) y sont listees et gelees, par
+destination. Toute nouvelle arete casse run_tests : passer par un port, flux_runtime, dcc.api ou le pack de nodes de la brique.
+
+Ports (2026-12-22) : le moteur demande dossiers, reglages (project.json, ports TCP des DCC), artistes et mentions a son
+hote par `ports.py` (`plugged_ports()`). FLUX les implemente dans `backend/flow_ports.py`, branches par
+`node_packs.plug_node_packs` (main.py, `flux flows`) et par `backend/tests/__init__.py` pour les tests. Sans hote :
+`PortsNotPluggedError`, qui n'est pas une RuntimeError (celle-ci veut dire "pas de FLUX_ROOT", portee indisponible).
 
 ## Fichiers
 

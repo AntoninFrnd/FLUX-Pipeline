@@ -23,6 +23,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from flux_flows.model import FIELD_ID_RE, NAME_RE, Flow, _flow_style, _scalar
+from flux_flows.ports import plugged_ports
 
 PAGE_FORMAT = 1
 MAX_BYTES = 512 * 1024
@@ -296,12 +297,11 @@ def page_for(access: Optional[Access], user: Optional[str], role: Optional[str] 
         return True
     if user and access.users:
         # A person picked before a rename keeps access under the new name (ADR 0079).
-        from features.accounts import api as accounts
         try:
-            table = accounts.load_aliases()
+            renamed = plugged_ports().artists.renamed()
         except (OSError, RuntimeError):
-            table = {}
-        if any(accounts.resolve_user(u, table) == user for u in access.users if u in table):
+            renamed = {}
+        if any(renamed.get(picked) == user for picked in access.users):
             return True
     return bool(role and role in access.roles)
 

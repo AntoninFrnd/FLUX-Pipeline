@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from flux_flows.ports import plugged_ports
 from flux_flows.store import SCOPE_ORDER, FlowStoreError
 
 TD_KEY = "flows_td"
@@ -47,11 +48,9 @@ def rights_from_data(user: Optional[str], data: Optional[Dict[str, Any]]) -> Dic
 
 def current_rights() -> Dict[str, Any]:
     """Rights of the user of the local config (no user = no box)."""
-    from core import config
-    from utils import user_utils
-
-    user = config.get_current_user()
-    return rights_from_data(user, user_utils.read_user_data(user) if user else None)
+    artists = plugged_ports().artists
+    user = artists.current_user()
+    return rights_from_data(user, artists.user_settings(user) if user else None)
 
 
 def required(action: str, scope: str) -> Optional[str]:

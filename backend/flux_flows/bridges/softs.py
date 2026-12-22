@@ -1,7 +1,7 @@
 # softs.py — the softs the Flows talk to (02_NODES §1, §8; 01 §12).
 #
-# One entry per soft id of the flows (maya, houdini, nuke...): its key in
-# core/constants.py (DCC_PORT_RANGES) and the launcher's install names, its key for the launcher
+# One entry per soft id of the flows (maya, houdini, nuke...): its key in the
+# host's port table (ports.py, dcc_port_ranges) and the launcher's install names, its key for the launcher
 # (features/launcher/api.launch_dcc), its node prefix and its transport.
 # P6a uses maya and houdini, P6b the six others; the extension bridges (P6c, bridge.yml in
 # CONFIG/extensions/bridges/) are looked up after them (extension.py).
@@ -11,13 +11,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
 
+from flux_flows.ports import plugged_ports
+
 
 @dataclass(frozen=True)
 class Soft:
     soft: str               # id used in params and session types (session[maya])
     label: str              # Maya, Houdini...
     prefix: str             # node prefix (may, hou...)
-    dcc_key: str            # core/constants.py key (Maya, Houdini, SubstanceP...)
+    dcc_key: str            # key in the host's port table (Maya, Houdini, SubstanceP...)
     launcher_key: str       # launch_dcc key (maya, houdini, substance_painter...)
     transport: str          # command_port | http | tcp_json | file_mailbox | com
     ping: Dict[str, str] = field(default_factory=dict)   # tcp_json ping payload
@@ -67,11 +69,10 @@ def _extension(soft: str) -> Optional[Soft]:
 
 
 def port_range(soft: str) -> range:
-    from core.constants import dcc_port_range
-
     spec = get(soft)
     if spec.extension:
         from flux_flows.bridges import extension
 
         return extension.get(spec.soft).manifest.ports
-    return dcc_port_range(spec.dcc_key)
+    base, count = plugged_ports().settings.dcc_port_ranges().get(spec.dcc_key, (0, 0))   # unknown = no port
+    return range(base, base + count)

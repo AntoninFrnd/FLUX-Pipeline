@@ -29,6 +29,7 @@ from flux_flows.model import SUBNET_TYPE, Flow, FlowSchemaError, Link, Node, par
 from flux_flows.nodes import registry
 from flux_flows.nodes.data import VALUE_TYPES, cast_literal
 from flux_flows.nodes.registry import NodeSpec, Port, flag_on
+from flux_flows.ports import plugged_ports
 from flux_flows.types import can_connect
 
 ERROR, WARNING = "error", "warning"
@@ -94,12 +95,11 @@ class Env:
 def default_env(project: Optional[str] = None, **extra: Any) -> Env:
     """Env with this machine's FLUX_ROOT and projects folder (None without config)."""
     root = projects = None
+    folders = plugged_ports().folders
     try:
-        from core.paths import get_flux_root, get_projects_dir
-
-        found = get_flux_root()
+        found = folders.root()
         if found:
-            root, projects = str(found), str(get_projects_dir())
+            root, projects = str(found), str(folders.projects_dir())
     except Exception:   # no config (tests, first launch)
         pass
     return Env(project=project, flux_root=root, projects_dir=projects, **extra)
