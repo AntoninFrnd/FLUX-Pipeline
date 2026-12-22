@@ -52,6 +52,7 @@ from flux_flows.nodes.operator import (BLOCK_ENDS, BREAK_LOOP, CONDITION_KEY, FO
                                        ITEMS_KEY, LIMIT_KEY, SEQUENCE_KEY, WHILE_BEGIN)
 from flux_flows.nodes.subflow import FLOW_CALL, FLOW_OUTPUT
 from flux_flows.page_inputs import PAGE_NODE
+from flux_flows.ports import plugged_ports
 
 log = logging.getLogger("flux.flows.engine")
 
@@ -104,10 +105,9 @@ def base_context(user: Optional[str], project: Optional[str], flow: str, run_id:
     now = datetime.now()
     project_path = None
     if project:
+        folders = plugged_ports().folders
         try:
-            from core.paths import get_project_path
-
-            project_path = str(get_project_path(project))
+            project_path = str(folders.project_dir(project))
         except Exception:   # no FLUX_ROOT (tests, first launch)
             project_path = None
     return {"project": project, "project_path": project_path, "user": user, "host": socket.gethostname(),

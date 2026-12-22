@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from flux_flows.nodes.contract import NodeError
+from flux_flows.ports import plugged_ports
 
 UNKNOWN_TOKEN = "E_UNKNOWN_TOKEN"
 PARAM_INVALID = "E_PARAM_INVALID"
@@ -79,10 +80,9 @@ def _run_datetime(context: Mapping[str, Any]) -> datetime:
 
 
 def _flux_root(path_text: str) -> str:
-    from core.paths import from_flux_token
-
+    folders = plugged_ports().folders
     try:
-        return str(from_flux_token(path_text))
+        return str(folders.expand_root(path_text))
     except Exception as exc:  # FLUX_ROOT not set
         raise NodeError(f"`$FLUX` ne peut pas etre resolu sur ce poste : {exc}", code=PARAM_INVALID) from None
 
