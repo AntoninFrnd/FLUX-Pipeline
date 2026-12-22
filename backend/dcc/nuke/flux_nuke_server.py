@@ -9,11 +9,16 @@
 #   → {"cmd": "run", "code": "…"}  ← {"ok": true, "result": <value of `result`>}
 # Code runs on Nuke's main thread; assign to a local `result` to return a value.
 
+# Pyright: `nuke` only exist inside the software and have no types.
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportMissingImports=false, reportMissingModuleSource=false, reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import threading
+from typing import Any
 
 try:
     import nuke  # only present inside Nuke
@@ -24,10 +29,10 @@ _DEFAULT_PORT = 7003
 _server_sock: socket.socket | None = None
 
 
-def _run_code(code: str):
+def _run_code(code: str) -> object:
     g = {"nuke": nuke}
-    loc: dict = {}
-    exec(code, g, loc)  # noqa: S102 — trusted local hub only (127.0.0.1)
+    loc: dict[str, Any] = {}
+    exec(code, g, loc)
     return loc.get("result")
 
 
@@ -49,24 +54,19 @@ def _handle(conn: socket.socket) -> None:
             resp = {"ok": True, "version": ver}
         elif cmd == "run":
             code = req.get("code", "")
-            if nuke is not None:
-                res = nuke.executeInMainThreadWithResult(_run_code, (code,))
-            else:
-                res = _run_code(code)
+            res = nuke.executeInMainThreadWithResult(_run_code, (code,)) if nuke is not None else _run_code(code)
             resp = {"ok": True, "result": res}
         else:
             resp = {"ok": False, "error": f"unknown cmd: {cmd!r}"}
-    except Exception as exc:  # never let a bad request kill the server
+    except Exception as exc:  # noqa: BLE001  never let a bad request kill the server
         resp = {"ok": False, "error": str(exc)}
     try:
         conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
     except OSError:
         pass
     finally:
-        try:
+        with contextlib.suppress(OSError):
             conn.close()
-        except OSError:
-            pass
 
 
 def _serve(sock: socket.socket) -> None:
@@ -89,4 +89,4 @@ def start(port: int = _DEFAULT_PORT) -> None:
     sock.listen(5)
     _server_sock = sock
     threading.Thread(target=_serve, args=(sock,), daemon=True).start()
-    print(f"[FLUX] Nuke bridge listening on 127.0.0.1:{port}")
+    print(f"[FLUX] Nuke bridge listening on 127.0.0.1:{port}")  # noqa: T201  Nuke script editor

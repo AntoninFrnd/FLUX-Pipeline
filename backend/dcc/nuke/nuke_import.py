@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import json
+from typing import Any, cast
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.nuke.client import nuke_client
 
 log = get_logger(__name__)
@@ -55,13 +57,13 @@ def import_path_into_nuke(
     first: int | None = None,
     last: int | None = None,
     colorspace: str = DEFAULT_READ_COLORSPACE,
-) -> dict:
+) -> dict[str, Any]:
     """Create a Read node in Nuke for a project-relative file path.
 
     Used by the Folder Manager right-click ("Envoyer vers Nuke"), which has a
     concrete file rather than tokens. Returns {ok, node, path} or {ok: False, error}.
     """
-    from core.paths import get_project_path
+    from core.paths import get_project_path  # noqa: PLC0415  loaded on use
 
     project_path = get_project_path(project)
     file_path = project_path / rel_path.replace("/", "\\")
@@ -77,21 +79,21 @@ def import_path_into_nuke(
 
 def import_into_nuke(
     project: str,
-    entity: dict,
+    entity: dict[str, Any],
     version: str = "last",
     first: int | None = None,
     last: int | None = None,
     colorspace: str = DEFAULT_READ_COLORSPACE,
-) -> dict:
+) -> dict[str, Any]:
     """Resolve a published file from an entity (importer_resolve.ENTITY_KEYS) at
     *version* ('last' or vNNN) and create a Read node in Nuke.
 
     Returns {ok, node, path} on success, or {ok: False, error}.
     """
-    from core.paths import get_project_path
-    from features.importer.api import resolve_import_path
+    from core.paths import get_project_path  # noqa: PLC0415  loaded on use
+    from features.importer.api import resolve_import_path  # noqa: PLC0415  loaded on use
 
-    resolved = resolve_import_path(get_project_path(project), entity, version)
+    resolved = cast("dict[str, Any]", resolve_import_path(get_project_path(project), entity, version))
     if not resolved.get("ok"):
         return {"ok": False, "error": resolved.get("error", "path not resolved")}
 
