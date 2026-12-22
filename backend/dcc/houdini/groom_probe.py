@@ -15,25 +15,39 @@ asset value that looks like a prim path, and whether it still exists in that sta
 reference remaps relationships, never prim paths stored as text). Nothing is changed.
 """
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
+# ruff: noqa: UP031  report lines keep their % layout
+
+from __future__ import annotations
+
 import os
 import tempfile
+from typing import Any, TextIO
 
 REPORT_PATH = os.path.join(tempfile.gettempdir(), "flux_groom_probe.txt")
 _MAX_PRIMS = 120
 
 
-def _out(fh, msg=""):
+def _out(fh: TextIO, msg: str = "") -> None:
     fh.write(msg + "\n")
-    print(msg)
+    print(msg)  # noqa: T201 - the Houdini console
 
 
-def _is_groom(prim):
+def _is_groom(prim: Any) -> bool:  # noqa: ANN401 - a pxr Usd.Prim, no stubs
     schemas = " ".join(prim.GetAppliedSchemas()).lower()
-    return ("procedural" in schemas or prim.GetTypeName() in ("BasisCurves", "HoudiniProceduralAPI")
-            or "groom" in str(prim.GetPath()).lower() or "procedural" in prim.GetTypeName().lower())
+    return (
+        "procedural" in schemas
+        or prim.GetTypeName() in ("BasisCurves", "HoudiniProceduralAPI")
+        or "groom" in str(prim.GetPath()).lower()
+        or "procedural" in prim.GetTypeName().lower()
+    )
 
 
-def _path_like(value):
+def _path_like(value: object) -> list[str]:
     """Prim paths hidden in a value (string, token, asset path, arrays of them)."""
     vals = value if isinstance(value, (list, tuple)) else [value]
     out = []
@@ -44,15 +58,25 @@ def _path_like(value):
     return out
 
 
-def _describe(fh, stage, prim):
-    from pxr import Sdf, UsdGeom
+def _describe(fh: TextIO, stage: Any, prim: Any) -> None:  # noqa: ANN401 - pxr objects, no stubs
+    from pxr import Sdf, UsdGeom  # noqa: PLC0415 - heavy optional dependency
 
     img = UsdGeom.Imageable(prim)
     purpose = img.GetPurposeAttr().Get() if img else None
     vis = img.GetVisibilityAttr().Get() if img else None
-    _out(fh, "  %s  type=%s  schemas=%s  purpose=%s  active=%s  visibility=%s  children=%d" % (
-        prim.GetPath(), prim.GetTypeName() or "-", list(prim.GetAppliedSchemas()) or "-", purpose,
-        prim.IsActive(), vis, len(prim.GetChildren())))
+    _out(
+        fh,
+        "  %s  type=%s  schemas=%s  purpose=%s  active=%s  visibility=%s  children=%d"
+        % (
+            prim.GetPath(),
+            prim.GetTypeName() or "-",
+            list(prim.GetAppliedSchemas()) or "-",
+            purpose,
+            prim.IsActive(),
+            vis,
+            len(prim.GetChildren()),
+        ),
+    )
     layers = []
     for spec in prim.GetPrimStack():
         name = os.path.basename(spec.layer.identifier) if spec.layer else "?"
@@ -61,7 +85,9 @@ def _describe(fh, stage, prim):
     _out(fh, "    layers: %s" % ", ".join(layers[:8]))
     # Files this prim references (.bgeo / .abc / .usd): found on disk or not.
     for spec in prim.GetPrimStack():
-        for ref in list(spec.referenceList.GetAddedOrExplicitItems()) + list(spec.payloadList.GetAddedOrExplicitItems()):
+        for ref in list(spec.referenceList.GetAddedOrExplicitItems()) + list(
+            spec.payloadList.GetAddedOrExplicitItems()
+        ):
             if not ref.assetPath:
                 continue
             try:
@@ -69,7 +95,9 @@ def _describe(fh, stage, prim):
             except Exception:  # noqa: BLE001
                 full = ref.assetPath
             ok = os.path.exists(full) if full and not full.startswith("$") else None
-            _out(fh, "    fichier %s -> %s %s" % (ref.assetPath, full, {True: "OK", False: "INTROUVABLE", None: "?"}[ok]))
+            _out(
+                fh, "    fichier %s -> %s %s" % (ref.assetPath, full, {True: "OK", False: "INTROUVABLE", None: "?"}[ok])
+            )
     for rel in prim.GetRelationships():
         for target in rel.GetTargets():
             ok = stage.GetPrimAtPath(target.GetPrimPath()).IsValid()
@@ -92,8 +120,8 @@ def _describe(fh, stage, prim):
             _out(fh, "    attr %s = %s %s" % (attr.GetName(), text, "OK" if ok else "INTROUVABLE (chemin en texte)"))
 
 
-def _probe_node(fh, node_path):
-    import hou
+def _probe_node(fh: TextIO, node_path: str) -> None:
+    import hou  # noqa: PLC0415 - only inside Houdini
 
     node = hou.node(node_path)
     if node is None:
@@ -123,7 +151,9 @@ def _probe_node(fh, node_path):
         _out(fh, "  ... %d de plus" % (len(grooms) - _MAX_PRIMS))
 
 
-def flux_groom_probe(reference_node="/stage/assetreference1", flux_node="/stage/flux_import_UTAH"):
+def flux_groom_probe(
+    reference_node: str = "/stage/assetreference1", flux_node: str = "/stage/flux_import_UTAH"
+) -> None:
     with open(REPORT_PATH, "w", encoding="utf-8") as fh:
         for path in dict.fromkeys(p for p in (reference_node, flux_node) if p):
             try:
