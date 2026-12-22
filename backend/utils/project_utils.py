@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import config, paths
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -53,4 +53,3 @@ def project_exists(name: str) -> bool:
 def get_project_path(name: str) -> Path:
     """Return the absolute path for *name* inside DOSSIER_PROJETS."""
     return paths.get_project_path(name)
-
