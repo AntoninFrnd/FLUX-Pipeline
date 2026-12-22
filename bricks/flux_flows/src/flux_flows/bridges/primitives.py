@@ -36,16 +36,23 @@ class BridgeError(Exception):
     """A transport failure, message shown on the node."""
 
 
-
-def tcp_json_call(port: int, payload: Response, *, host: str = LOCAL_HOST, timeout: float = 60.0,
-                  raise_on_error: bool = True) -> Response:
+def tcp_json_call(
+    port: int, payload: Response, *, host: str = LOCAL_HOST, timeout: float = 60.0, raise_on_error: bool = True
+) -> Response:
     """One JSON line to a TCP bridge, its JSON answer."""
     resp = dcc_api.send_json_line(host, int(port), dict(payload), float(timeout))
     return _check(resp, f"TCP {host}:{port}") if raise_on_error else resp
 
 
-def http_call(port: int, path: str, body: Response | None = None, *, method: str = "POST", timeout: float = 60.0,
-              raise_on_error: bool = True) -> Response:
+def http_call(
+    port: int,
+    path: str,
+    body: Response | None = None,
+    *,
+    method: str = "POST",
+    timeout: float = 60.0,
+    raise_on_error: bool = True,
+) -> Response:
     """GET or POST on a Houdini style HTTP bridge (HoudiniClient transport)."""
     if not str(path).startswith("/"):
         raise BridgeError(f"chemin HTTP `{path}` : doit commencer par /")
@@ -65,8 +72,9 @@ def command_port_call(port: int, code: str, *, timeout: float = 60.0) -> str:
     return str(resp).strip().strip("\x00")
 
 
-def file_mailbox_call(payload: Response, *, mailbox_dir: str | None = None, timeout: float = 60.0,
-                      raise_on_error: bool = True) -> Response:
+def file_mailbox_call(
+    payload: Response, *, mailbox_dir: str | None = None, timeout: float = 60.0, raise_on_error: bool = True
+) -> Response:
     """One request through a file mailbox (Marvelous protocol). mailbox_dir None = Marvelous'."""
     box = Path(mailbox_dir) if mailbox_dir else None
     resp = dcc_api.marvelous_call(dict(payload), float(timeout), box=box)
@@ -152,10 +160,18 @@ def ping(soft: str, port: int | None = None) -> Response:
     return {"ok": False, "version": "", "port": port, "error": f"transport {spec.transport} sans ping"}
 
 
-def wait_ready(soft: str, port: int | None = None, *, timeout: float = 60.0, poll: float = 1.0,
-               cancelled: threading.Event | None = None, ping_fn: Callable[..., Response] | None = None,
-               sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
-               any_port: bool = False) -> Response:
+def wait_ready(
+    soft: str,
+    port: int | None = None,
+    *,
+    timeout: float = 60.0,
+    poll: float = 1.0,
+    cancelled: threading.Event | None = None,
+    ping_fn: Callable[..., Response] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    any_port: bool = False,
+) -> Response:
     """Ping until the bridge answers (backoff from *poll* to 5 s).
 
     *any_port* takes the first port of the soft's range that answers: a soft just launched

@@ -83,8 +83,10 @@ def install(ext: Extension, exe: str | None = None, *, overwrite: bool = False) 
         if row["state"] == "conflict":
             conflicts.append(name)
     if conflicts and not overwrite:
-        message = (f"{len(conflicts)} fichier(s) different(s) deja present(s) dans {target} : "
-                   f"{', '.join(conflicts)}. Confirmer pour les remplacer (une sauvegarde est faite).")
+        message = (
+            f"{len(conflicts)} fichier(s) different(s) deja present(s) dans {target} : "
+            f"{', '.join(conflicts)}. Confirmer pour les remplacer (une sauvegarde est faite)."
+        )
         return {"success": False, "target": str(target), "conflicts": conflicts, "backups": [], "message": message}
 
     receipt = _receipt(target, ext.soft)
@@ -107,8 +109,13 @@ def install(ext: Extension, exe: str | None = None, *, overwrite: bool = False) 
         receipt.update(soft=ext.soft, installed_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
         _write_receipt(target, ext.soft, receipt)
     except OSError as exc:
-        return {"success": False, "message": f"installation interrompue : {exc}", "target": str(target),
-                "conflicts": conflicts, "backups": backups}
+        return {
+            "success": False,
+            "message": f"installation interrompue : {exc}",
+            "target": str(target),
+            "conflicts": conflicts,
+            "backups": backups,
+        }
 
     message = f"{_manifest(ext).label} : bridge installe dans {target}"
     if backups:
@@ -146,8 +153,13 @@ def uninstall(ext: Extension, exe: str | None = None) -> dict[str, Any]:
         message += f", {len(report.restored)} restaure(s)"
     if report.kept:
         message += f", garde(s) car modifie(s) depuis l'installation : {', '.join(report.kept)}"
-    return {"success": True, "message": message, "removed": report.removed, "kept": report.kept,
-            "restored": report.restored}
+    return {
+        "success": True,
+        "message": message,
+        "removed": report.removed,
+        "kept": report.kept,
+        "restored": report.restored,
+    }
 
 
 def install_all_entries() -> tuple[dict[str, str], dict[str, _Adapter]]:
@@ -209,8 +221,13 @@ def target_dir(ext: Extension, exe: str | None = None) -> Path:
 def config_for(ext: Extension) -> dict[str, Any]:
     """What the template script reads in the <script>.json copied next to it."""
     manifest = _manifest(ext)
-    config: dict[str, Any] = {"soft": manifest.soft, "label": manifest.label, "transport": manifest.transport,
-                              "port_base": manifest.port_range[0], "port_count": manifest.port_range[1]}
+    config: dict[str, Any] = {
+        "soft": manifest.soft,
+        "label": manifest.label,
+        "transport": manifest.transport,
+        "port_base": manifest.port_range[0],
+        "port_count": manifest.port_range[1],
+    }
     if manifest.mailbox:
         config["mailbox"] = manifest.mailbox
     return config
@@ -304,9 +321,9 @@ def _states(ext: Extension, target: Path) -> list[dict[str, str]]:
         elif current == _sha(data):
             state = "same"
         elif (owned.get(name) or {}).get("sha256") == current:
-            state = "outdated"          # FLUX's own older copy: updated without asking
+            state = "outdated"  # FLUX's own older copy: updated without asking
         else:
-            state = "conflict"          # not FLUX's: never replaced silently
+            state = "conflict"  # not FLUX's: never replaced silently
         rows.append({"name": name, "path": str(destination), "state": state})
     return rows
 

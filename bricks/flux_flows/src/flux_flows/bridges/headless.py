@@ -40,7 +40,7 @@ from flux_flows.ports import plugged_ports
 
 READY_TIMEOUT_S = 180.0
 
-WORKER_SOURCE = r'''# flux_worker.py — FLUX Flows headless worker (written by flux_flows/bridges/headless.py).
+WORKER_SOURCE = r"""# flux_worker.py — FLUX Flows headless worker (written by flux_flows/bridges/headless.py).
 import json, os, sys, traceback
 
 _OUT = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", buffering=1)
@@ -112,7 +112,7 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-'''
+"""
 
 
 def worker_script() -> Path:
@@ -153,8 +153,15 @@ class WorkerSession(Session):
 
     mode = "headless"
 
-    def __init__(self, soft: str, command: list[str], *, env: dict[str, str] | None = None,
-                 ready_timeout: float = READY_TIMEOUT_S, cancelled: threading.Event | None = None) -> None:
+    def __init__(
+        self,
+        soft: str,
+        command: list[str],
+        *,
+        env: dict[str, str] | None = None,
+        ready_timeout: float = READY_TIMEOUT_S,
+        cancelled: threading.Event | None = None,
+    ) -> None:
         self.soft = softs.get(soft).soft
         self._lines: queue.Queue[str | None] = queue.Queue()
         self._lock = threading.Lock()
@@ -163,8 +170,16 @@ class WorkerSession(Session):
         self.log_path = Path(tempfile.mkstemp(prefix=f"flux_flows_{self.soft}_", suffix=".log")[1])
         self._log = open(self.log_path, "w", encoding="utf-8", errors="replace")  # noqa: SIM115  <closed by close()>
         try:
-            self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._log,
-                                         env=env, text=True, encoding="utf-8", bufsize=1)
+            self.proc = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=self._log,
+                env=env,
+                text=True,
+                encoding="utf-8",
+                bufsize=1,
+            )
         except OSError as exc:
             self._log.close()
             raise BridgeError(f"worker {self.soft} non lance : {exc}") from None
@@ -265,9 +280,14 @@ class WorkerSession(Session):
             self.proc.kill()
 
 
-def start_worker(soft: str, scene: str = "", *, cancelled: threading.Event | None = None,
-                 exe_fn: Callable[[str], Path | None] = find_exe,
-                 ready_timeout: float = READY_TIMEOUT_S) -> WorkerSession:
+def start_worker(
+    soft: str,
+    scene: str = "",
+    *,
+    cancelled: threading.Event | None = None,
+    exe_fn: Callable[[str], Path | None] = find_exe,
+    ready_timeout: float = READY_TIMEOUT_S,
+) -> WorkerSession:
     """A headless session of *soft* (hython / mayapy), optionally on *scene*."""
     spec = softs.get(soft)
     if not spec.headless:

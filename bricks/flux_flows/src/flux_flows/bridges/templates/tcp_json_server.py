@@ -31,8 +31,12 @@ class Bridge:
     """``executor(fn)`` runs fn() where the soft allows its API (default: right here);
     ``extra_globals`` are given to the code (e.g. {"rt": pymxs.runtime})."""
 
-    def __init__(self, executor: Callable[[Callable[[], None]], object] | None = None,
-                 extra_globals: dict[str, Any] | None = None, soft_version: str = "") -> None:
+    def __init__(
+        self,
+        executor: Callable[[Callable[[], None]], object] | None = None,
+        extra_globals: dict[str, Any] | None = None,
+        soft_version: str = "",
+    ) -> None:
         self.cfg = load_config()
         self.executor = executor or _run_here
         self.extra_globals: dict[str, Any] = dict(extra_globals or {})
@@ -129,8 +133,11 @@ class Bridge:
         return outcome.get("out") or {"ok": False, "error": "le code n'a pas ete execute"}
 
 
-def start(executor: Callable[[Callable[[], None]], object] | None = None,
-          extra_globals: dict[str, Any] | None = None, soft_version: str = "") -> Bridge:
+def start(
+    executor: Callable[[Callable[[], None]], object] | None = None,
+    extra_globals: dict[str, Any] | None = None,
+    soft_version: str = "",
+) -> Bridge:
     """Start a bridge and return it, for the soft's own startup script."""
     bridge = Bridge(executor, extra_globals, soft_version)
     bridge.start()

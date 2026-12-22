@@ -33,7 +33,7 @@ from flux_flows.ports import plugged_ports
 SOFT_RE = re.compile(r"^[a-z][a-z0-9_]{1,20}$")
 PREFIX_RE = re.compile(r"^[a-z]{2,4}$")
 MAILBOX_RE = re.compile(r"^[A-Za-z0-9_.-]{3,64}$")
-MIN_PORT = 7100            # proposition 01 §12: extension ranges start here by default
+MIN_PORT = 7100  # proposition 01 §12: extension ranges start here by default
 MAX_PORTS = 16
 MANIFEST = "bridge.yml"
 RESCAN_S = 2.0
@@ -44,8 +44,8 @@ class _Strict(BaseModel):
 
 
 class InstallSpec(_Strict):
-    target: str            # folder of the soft that loads the script (~, %VAR%, $VAR expanded; {exe_dir})
-    files: list[str]       # files of dcc_side/ copied there
+    target: str  # folder of the soft that loads the script (~, %VAR%, $VAR expanded; {exe_dir})
+    files: list[str]  # files of dcc_side/ copied there
 
     @field_validator("files")
     @classmethod
@@ -122,8 +122,13 @@ class Extension:
 
     def to_dict(self) -> dict[str, Any]:
         manifest = self.manifest
-        return {"soft": self.soft, "folder": str(self.folder), "ok": self.ok, "errors": self.errors,
-                "manifest": manifest.model_dump() if manifest else None}
+        return {
+            "soft": self.soft,
+            "folder": str(self.folder),
+            "ok": self.ok,
+            "errors": self.errors,
+            "manifest": manifest.model_dump() if manifest else None,
+        }
 
 
 @dataclass

@@ -104,8 +104,9 @@ notes:
 KINDS = {"session": INSTANCE, "publish": PUBLISH}
 
 
-def create_flows(ext: Extension, roots: Mapping[str, Path | None], *, user: str, scene_ext: str = ".scene",
-                 overwrite: bool = False) -> list[dict[str, str | None]]:
+def create_flows(
+    ext: Extension, roots: Mapping[str, Path | None], *, user: str, scene_ext: str = ".scene", overwrite: bool = False
+) -> list[dict[str, str | None]]:
     """Write the session and publish flows of *ext* into the team scope.
 
     An existing flow is kept unless *overwrite* (its revision is then bumped like any save).

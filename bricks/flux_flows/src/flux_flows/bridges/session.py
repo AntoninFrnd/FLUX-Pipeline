@@ -43,7 +43,7 @@ class Session:
     """One instance of a soft, live or headless: the only contract the dcc.* nodes see."""
 
     soft: str = ""
-    mode: str = "live"          # live | headless
+    mode: str = "live"  # live | headless
     port: int | None = None
     pid: int | None = None
     scene: str = ""
@@ -69,10 +69,16 @@ class Session:
         return f"{softs.get(self.soft).label}{where} ({kind})"
 
     def to_dict(self) -> Response:
-        return {"soft": self.soft, "mode": self.mode, "port": self.port, "pid": self.pid, "scene": self.scene,
-                "version": self.version}
+        return {
+            "soft": self.soft,
+            "mode": self.mode,
+            "port": self.port,
+            "pid": self.pid,
+            "scene": self.scene,
+            "version": self.version,
+        }
 
-    def __repr__(self) -> str:   # what a link preview shows
+    def __repr__(self) -> str:  # what a link preview shows
         return f"<session {self.label}{' ' + self.scene if self.scene else ''}>"
 
     def call(self, code: str, timeout: float = 600.0) -> object:
@@ -99,7 +105,7 @@ class HoudiniLiveSession(Session):
         return self.client.state()
 
 
-_MAYA_WRAPPER = '''
+_MAYA_WRAPPER = """
 import json as _json, traceback as _tb
 _flux_ns = {"__name__": "__flux_flows__", "cmds": __import__("maya.cmds", fromlist=["cmds"])}
 try:
@@ -114,7 +120,7 @@ except (TypeError, ValueError):
                               "error": _flux_out.get("error")})
 with open(%(out)r, "w", encoding="utf-8") as _fh:
     _fh.write(_flux_text)
-'''
+"""
 
 
 def maya_wrapped(code: str, out_path: str) -> str:
@@ -250,9 +256,15 @@ def scene_of(soft: str, port: int) -> str:
         return ""
 
 
-def find_instance(soft: str, *, pick: str = "active", scene: str = "", pid: object = None,
-                  instances: list[Response] | None = None,
-                  scene_fn: Callable[[str, int], str] = scene_of) -> Response | None:
+def find_instance(
+    soft: str,
+    *,
+    pick: str = "active",
+    scene: str = "",
+    pid: object = None,
+    instances: list[Response] | None = None,
+    scene_fn: Callable[[str, int], str] = scene_of,
+) -> Response | None:
     """The running instance a flow targets, or None.
 
     ``active`` is the one chosen in FLUX, ``scene`` the one whose open scene is *scene*,
@@ -286,7 +298,7 @@ def find_instance(soft: str, *, pick: str = "active", scene: str = "", pid: obje
                 return instance
         return None
 
-    if spec.extension:          # no instance chosen in FLUX for an extension: the first one
+    if spec.extension:  # no instance chosen in FLUX for an extension: the first one
         return found[0]
     try:
         port = dcc_api.resolve_instance_port(spec.dcc_key, found)
@@ -298,9 +310,17 @@ def find_instance(soft: str, *, pick: str = "active", scene: str = "", pid: obje
     return found[0]
 
 
-def connect_live(soft: str, *, mode: str = "live_connect_or_open", pick: str = "active", scene: str = "",
-                 pid: object = None, wait_s: float = DEFAULT_WAIT_S, cancelled: threading.Event | None = None,
-                 log: Callable[[str], None] = lambda text: None) -> Session:
+def connect_live(
+    soft: str,
+    *,
+    mode: str = "live_connect_or_open",
+    pick: str = "active",
+    scene: str = "",
+    pid: object = None,
+    wait_s: float = DEFAULT_WAIT_S,
+    cancelled: threading.Event | None = None,
+    log: Callable[[str], None] = lambda text: None,
+) -> Session:
     """The Instance node, live modes: connect to the instance if it exists, else open the
     soft (with *scene*) and wait for its bridge."""
     spec = softs.get(soft)

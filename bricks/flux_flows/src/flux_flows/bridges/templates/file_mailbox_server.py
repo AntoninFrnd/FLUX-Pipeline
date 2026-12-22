@@ -27,8 +27,12 @@ VERSION = "flux-extension-mailbox 1"
 _last_beat = [0.0]
 
 
-def serve_forever(extra_globals: dict[str, Any] | None = None, soft_version: str = "", interval: float = 0.05,
-                  should_stop: Callable[[], bool] | None = None) -> None:
+def serve_forever(
+    extra_globals: dict[str, Any] | None = None,
+    soft_version: str = "",
+    interval: float = 0.05,
+    should_stop: Callable[[], bool] | None = None,
+) -> None:
     """Poll until *should_stop* says so, then remove the heartbeat."""
     try:
         while not (should_stop and should_stop()):

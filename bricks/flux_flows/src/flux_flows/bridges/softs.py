@@ -17,26 +17,28 @@ from flux_flows.ports import plugged_ports
 
 @dataclass(frozen=True)
 class Soft:
-    soft: str               # id used in params and session types (session[maya])
-    label: str              # Maya, Houdini...
-    prefix: str             # node prefix (may, hou...)
-    dcc_key: str            # key in the host's port table (Maya, Houdini, SubstanceP...)
-    launcher_key: str       # launch_dcc key (maya, houdini, substance_painter...)
-    transport: str          # command_port | http | tcp_json | file_mailbox | com
-    ping: dict[str, str] = field(default_factory=dict[str, str])   # tcp_json ping payload
-    headless: str | None = None                           # hython | mayapy (P6a)
-    extension: bool = False                               # a bridge.yml soft (P6c)
-    mailbox: str | None = None                            # file_mailbox folder name (extension)
+    soft: str  # id used in params and session types (session[maya])
+    label: str  # Maya, Houdini...
+    prefix: str  # node prefix (may, hou...)
+    dcc_key: str  # key in the host's port table (Maya, Houdini, SubstanceP...)
+    launcher_key: str  # launch_dcc key (maya, houdini, substance_painter...)
+    transport: str  # command_port | http | tcp_json | file_mailbox | com
+    ping: dict[str, str] = field(default_factory=dict[str, str])  # tcp_json ping payload
+    headless: str | None = None  # hython | mayapy (P6a)
+    extension: bool = False  # a bridge.yml soft (P6c)
+    mailbox: str | None = None  # file_mailbox folder name (extension)
 
 
 SOFTS: dict[str, Soft] = {
     "maya": Soft("maya", "Maya", "may", "Maya", "maya", "command_port", headless="mayapy"),
     "houdini": Soft("houdini", "Houdini", "hou", "Houdini", "houdini", "http", headless="hython"),
     "nuke": Soft("nuke", "Nuke", "nk", "Nuke", "nuke", "tcp_json", {"cmd": "ping"}),
-    "painter": Soft("painter", "Substance Painter", "sp", "SubstanceP", "substance_painter", "tcp_json",
-                    {"action": "ping"}),
-    "designer": Soft("designer", "Substance Designer", "sd", "SubstanceD", "substance_designer", "tcp_json",
-                     {"action": "ping"}),
+    "painter": Soft(
+        "painter", "Substance Painter", "sp", "SubstanceP", "substance_painter", "tcp_json", {"action": "ping"}
+    ),
+    "designer": Soft(
+        "designer", "Substance Designer", "sd", "SubstanceD", "substance_designer", "tcp_json", {"action": "ping"}
+    ),
     "marvelous": Soft("marvelous", "Marvelous Designer", "mvd", "Marvelous", "marvelous", "file_mailbox"),
     "zbrush": Soft("zbrush", "ZBrush", "zb", "ZBrush", "zbrush", "tcp_json", {"action": "ping"}),
     "mari": Soft("mari", "Mari", "mari", "Mari", "mari", "tcp_json", {"action": "ping"}),
@@ -83,5 +85,14 @@ def _extension(soft: str) -> Soft | None:
 
     manifest = ext.manifest
     ping = {"cmd": "ping"} if manifest.transport == "tcp_json" else {}
-    return Soft(manifest.soft, manifest.label, manifest.prefix, f"ext:{manifest.soft}", "", manifest.transport,
-                ping, extension=True, mailbox=manifest.mailbox)
+    return Soft(
+        manifest.soft,
+        manifest.label,
+        manifest.prefix,
+        f"ext:{manifest.soft}",
+        "",
+        manifest.transport,
+        ping,
+        extension=True,
+        mailbox=manifest.mailbox,
+    )
