@@ -65,7 +65,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
 
   return (
     <div style={{ marginBottom: 20 }}>
-      <SecTitle>Backups Houdini</SecTitle>
+      <SecTitle>{tr('Backups Houdini', 'Houdini backups')}</SecTitle>
       <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 10, lineHeight: 1.5 }}>
         {tr('Projet actif : backups Houdini des travaux FLUX Work (backup/, *_bak*) et copies d autosave de ce poste, plus vieux que le reglage avance. Le plus recent de chaque scene reste, les versions wNNN ne sont jamais touchees. Suppression definitive.', 'Active project: Houdini backups of FLUX Work files (backup/, *_bak*) and autosave copies of this machine, older than the advanced setting. The most recent of each scene stays, wNNN versions are never touched. Permanent deletion.')}
       </div>
@@ -85,7 +85,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
         <div style={{ border: '1px solid var(--rule-2)', borderRadius: 6, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', fontSize: 11,
                         background: 'var(--paper-2)', borderBottom: '1px solid var(--rule)' }}>
-            <span><b>{items.length}</b> backup(s) de plus de {scan.days} j · {humanSize(scan.total_size)}</span>
+            <span><b>{items.length}</b> {tr('backup(s) de plus de', 'backup(s) older than')} {scan.days} j · {humanSize(scan.total_size)}</span>
             <span style={{ color: 'var(--ink-3)' }}>{scan.kept} {tr('gardé(s)', 'kept')}</span>
             <div style={{ flex: 1 }} />
             <Btn ghost sm onClick={() => setPicked(new Set(items.map(i => i.id)))}>{tr('Tout', 'All')}</Btn>

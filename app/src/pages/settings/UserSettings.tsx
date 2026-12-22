@@ -97,7 +97,7 @@ export function UserSettings({ username }: { username: string }) {
       <OwnAccount username={username} />
       {project && <div><Btn sm ghost onClick={openWelcome}>{tr('Revoir l\'accueil (nom, profil, Discord)', 'See the welcome screen again (name, profile, Discord)')}</Btn></div>}
 
-      <SecTitle>Profil de travail</SecTitle>
+      <SecTitle>{tr('Profil de travail', 'Work profile')}</SecTitle>
       <div className="card" style={{ ...card, flexDirection: 'row', alignItems: 'center', cursor: 'pointer' }} role="button" tabIndex={0}
         onClick={openWorkProfile} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWorkProfile() } }}>
         <UserRound size={13} strokeWidth={1.75} />
@@ -301,7 +301,7 @@ function OwnAccount({ username }: { username: string }) {
               style={{ ...inputStyle, width: 180, textTransform: 'uppercase' }} />
             <datalist id="flux-other-users">{others.map(u => <option key={u} value={u} />)}</datalist>
           </label>
-          <label style={row}>Tape <code style={{ fontFamily: 'var(--mono)' }}>{username}</code> {tr('pour confirmer', 'to confirm')}
+          <label style={row}>{tr('Tape', 'Type')} <code style={{ fontFamily: 'var(--mono)' }}>{username}</code> {tr('pour confirmer', 'to confirm')}
             <input value={typed} onChange={e => setTyped(e.target.value)} spellCheck={false}
               style={{ ...inputStyle, width: 180, borderColor: typed === username ? 'var(--err)' : 'var(--rule-2)' }} />
           </label>

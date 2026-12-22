@@ -950,7 +950,7 @@ function UsdAssembledNode({ name }: { name: string }) {
             )}
             <button onClick={() => navigate('/usd', { state: { openUsd: name } })} style={_miniBtn}>{tr('Ouvrir la page USD', 'Open the USD page')}</button>
             <button onClick={() => { void load() }} disabled={busy} style={{ ..._miniBtn, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <RefreshCw size={10} strokeWidth={2} />{busy ? 'Lecture…' : tr('Relire', 'Reload')}
+              <RefreshCw size={10} strokeWidth={2} />{busy ? tr('Lecture…', 'Reading…') : tr('Relire', 'Reload')}
             </button>
           </div>
         </div>

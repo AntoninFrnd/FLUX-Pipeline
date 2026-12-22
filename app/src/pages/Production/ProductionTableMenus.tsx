@@ -39,7 +39,7 @@ export function ProductionShowMenu({ filter, onChange, sequences, departments, d
         })}
       </Menu.SubContent></Menu.Portal></Menu.Sub>
       <Menu.Separator className="production-menu-separator" />
-      <Menu.Item className="production-menu-item" onSelect={openWorkProfile}><UserRound size={13} />Profil de travail…</Menu.Item>
+      <Menu.Item className="production-menu-item" onSelect={openWorkProfile}><UserRound size={13} />{tr('Profil de travail…', 'Work profile…')}</Menu.Item>
     </>}
   </Menu.Content></Menu.Portal></Menu.Root>
 }

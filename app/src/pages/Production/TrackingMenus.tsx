@@ -45,10 +45,11 @@ export function DepartmentSortMenu({ department, sort, onSort, setState, state }
 }
 
 export function SequenceEditMenu({ sequence, onEdit }: { sequence: ProductionSequence; onEdit: () => void }) {
+  const { tr } = useTr()
   const [open, setOpen] = useState(false)
   const [anchor, setAnchor] = useState({ x: 0, y: 0 })
   return <>
-    <span role="button" tabIndex={0} className="tracking-sequence-name" aria-label={`Actions de ${sequence.name}`}
+    <span role="button" tabIndex={0} className="tracking-sequence-name" aria-label={tr(`Actions de ${sequence.name}`, `Actions of ${sequence.name}`)}
       onContextMenu={e => { e.preventDefault(); setAnchor({ x: e.clientX, y: e.clientY }); setOpen(true) }}
       onKeyDown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rect = viewportRect(e.currentTarget); setAnchor({ x: rect.left, y: rect.bottom }); setOpen(true) } }}>{sequence.name}</span>
     <Menu.Root open={open} onOpenChange={setOpen} modal={false}>{createPortal(<Menu.Trigger tabIndex={-1} aria-hidden style={{ position: 'fixed', left: anchor.x, top: anchor.y, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />, document.body)}

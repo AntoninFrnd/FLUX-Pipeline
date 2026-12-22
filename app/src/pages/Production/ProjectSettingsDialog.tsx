@@ -146,7 +146,7 @@ export function ProjectSettingsDialog({ project, onClose, onCancel }: { project:
       <div className="production-dialog-heading"><Dialog.Title>{tr('Paramètres avancés ·', 'Advanced settings ·')} {project}</Dialog.Title><Dialog.Close disabled={busy} aria-label={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')} title={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
       <Dialog.Description>{creating ? tr('Valeurs par défaut du projet. Modifiez ce qui doit changer ou passez pour les garder.', 'Project default values. Change what needs to or skip to keep them.') : tr('Réglages partagés par toute l’équipe du projet.', 'Settings shared by the whole project team.')}</Dialog.Description>
       <div className="project-settings-form">
-        {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>Chargement...</span>}
+        {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>{tr('Chargement...', 'Loading...')}</span>}
         {keys.map(k => <Field key={k} name={k} schema={schema?.properties?.[k] ?? {}} value={draft[k]} onChange={v => setDraft(prev => ({ ...prev, [k]: v }))} />)}
       </div>
       {error && <div role="alert" style={{ marginTop: 10 }}>{error}</div>}
