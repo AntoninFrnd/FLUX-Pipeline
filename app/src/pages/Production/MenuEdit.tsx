@@ -158,7 +158,7 @@ function SplitNumInputs({ main, sub, setMain, setSub, onEnter, onEscape, busy }:
   }
   return (
     <>
-      <input value={main} disabled={busy} maxLength={3} placeholder="N°" title="Numero (3 chiffres) : 1 -> 0010"
+      <input value={main} disabled={busy} maxLength={3} placeholder="N°" title={tr('Numero (3 chiffres) : 1 -> 0010', 'Number (3 digits): 1 -> 0010')}
              onChange={e => setMain(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} onKeyDown={keys}
              style={{ ..._input, width: 52 }} />
       <input value={sub} disabled={busy} maxLength={1} placeholder="+" title={tr('Numero secondaire (1 chiffre) : 1 et 5 -> 0015', 'Secondary number (1 digit): 1 and 5 -> 0015')}
@@ -233,7 +233,7 @@ function ArchiveConfirm({ label, info, busy, slide, onCancel, onConfirm }: {
           fontSize: 13, fontWeight: 600, color: 'var(--ink)',
         }}>
           <Trash2 size={15} strokeWidth={1.9} color="var(--err)" />
-          Archiver {label} ?
+          {tr('Archiver', 'Archive')} {label} ?
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: slide ? 12 : 16, lineHeight: 1.5 }}>
           {analyzing
@@ -248,14 +248,14 @@ function ArchiveConfirm({ label, info, busy, slide, onCancel, onConfirm }: {
         {slide && (
           <div style={{ marginBottom: 14 }}>
             <SlideToConfirm width="fill" height={40} tone="danger" disabled={!canConfirm}
-              label={busy ? 'Archivage…' : t('confirm.slideToArchive')} onConfirm={onConfirm} />
+              label={busy ? tr('Archivage…', 'Archiving…') : t('confirm.slideToArchive')} onConfirm={onConfirm} />
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <ProdBtn variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{tr('Annuler', 'Cancel')}</ProdBtn>
           {!slide && (
             <ProdBtn variant="danger" size="sm" onClick={() => { void onConfirm() }} disabled={!canConfirm}>
-              <Trash2 size={10} strokeWidth={1.75} /> {busy ? 'Archivage…' : 'Archiver'}
+              <Trash2 size={10} strokeWidth={1.75} /> {busy ? tr('Archivage…', 'Archiving…') : tr('Archiver', 'Archive')}
             </ProdBtn>
           )}
         </div>
@@ -305,7 +305,7 @@ function LockControl({ project, kind, seqName, shotName, own, inherited, onChang
   if (!own) {
     return (
       <ProdBtn full variant="ghost" onClick={() => { void call(true) }} disabled={busy} style={{ marginTop: 6 }}>
-        <Lock size={11} strokeWidth={1.75} /> Verrouiller
+        <Lock size={11} strokeWidth={1.75} /> {tr('Verrouiller', 'Lock')}
       </ProdBtn>
     )
   }
@@ -693,6 +693,7 @@ function GroupSection({ group, setState, setSelection }: {
   setState:     (patch: (prev: ProductionState) => ProductionState) => void
   setSelection: (s: Selection) => void
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const rename = (v: string) => {
     const n = v
@@ -711,7 +712,7 @@ function GroupSection({ group, setState, setSelection }: {
   }
   return (
     <div style={_pad}>
-      <div style={_lbl}>{group.type} · GROUPE</div>
+      <div style={_lbl}>{group.type} {tr('· GROUPE', '· GROUP')}</div>
       <input value={group.name} onChange={e => rename(e.target.value)} style={{ ..._input, width: '100%' }} />
       <ProdBtn full variant="danger" onClick={remove} style={{ marginTop: 8 }}>
         <Trash2 size={11} strokeWidth={1.75} /> {t('prod.delete')}
@@ -748,6 +749,7 @@ function ShotCreateSection({ state, setState, setSelection }: {
   setState:     (patch: (prev: ProductionState) => ProductionState) => void
   setSelection: (s: Selection) => void
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const [num, setNum] = useState('')
   const [sub, setSub] = useState('')
@@ -782,7 +784,7 @@ function ShotCreateSection({ state, setState, setSelection }: {
         <SplitNumInputs main={num} sub={sub} setMain={setNum} setSub={setSub} onEnter={create} />
         <input
           value={label}
-          placeholder="Label (optionnel)"
+          placeholder={tr('Label (optionnel)', 'Label (optional)')}
           onChange={e => setLabel(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') create() }}
           style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
@@ -951,7 +953,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
           <input
             value={seq.label ?? ''}
             onChange={e => patchSeq({ label: e.target.value || undefined })}
-            placeholder="Label (optionnel)"
+            placeholder={tr('Label (optionnel)', 'Label (optional)')}
             style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
           />
           <SeqColorPicker seq={seq} onPick={c => patchSeq({ color: c })} onReset={() => patchSeq({ color: undefined })} />
@@ -970,7 +972,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
       </div>
 
       <div style={_pad}>
-        <div style={_lbl}>RENDU</div>
+        <div style={_lbl}>{tr('RENDU', 'RENDER')}</div>
         <ProdBtn full onClick={() => { void makeRenderScene() }} disabled={renderBusy}>
           <Clapperboard size={12} strokeWidth={1.75} /> {renderBusy ? tr('Création en cours…', 'Creating…') : tr('Scène de rendu Houdini', 'Houdini render scene')}
         </ProdBtn>
@@ -995,7 +997,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
           <SplitNumInputs main={shotNum} sub={shotSub} setMain={setShotNum} setSub={setShotSub} onEnter={createShot} />
           <input
             value={shotLabelInput}
-            placeholder="Label (optionnel)"
+            placeholder={tr('Label (optionnel)', 'Label (optional)')}
             onChange={e => setShotLabelInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') createShot() }}
             style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
@@ -1018,7 +1020,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
         <datalist id="prod-shot-task-tokens">
           {shotStepTokens.map(x => <option key={x} value={x} />)}
         </datalist>
-        <div style={{ ..._lbl, marginTop: 6 }}>SUBTASK (optionnel)</div>
+        <div style={{ ..._lbl, marginTop: 6 }}>{tr('SUBTASK (optionnel)', 'SUBTASK (optional)')}</div>
         <input
           value={taskSubtask}
           onChange={e => setTaskSubtask(e.target.value)}
@@ -1137,21 +1139,21 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
           <input
             value={shot.label ?? ''}
             onChange={e => patchShot({ label: e.target.value || undefined })}
-            placeholder="Label (optionnel)"
+            placeholder={tr('Label (optionnel)', 'Label (optional)')}
             style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
           />
         </div>
-        <div style={{ ..._lbl, marginTop: 8 }}>Plage d'images (stage USD)</div>
+        <div style={{ ..._lbl, marginTop: 8 }}>{tr('Plage d\'images (stage USD)', 'Frame range (USD stage)')}</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <input
             value={shot.frame_start ?? ''}
             onChange={e => patchShot({ frame_start: parseFrame(e.target.value) })}
-            placeholder="Debut" style={{ ..._input, flex: 1 }}
+            placeholder={tr('Debut', 'Start')} style={{ ..._input, flex: 1 }}
           />
           <input
             value={shot.frame_end ?? ''}
             onChange={e => patchShot({ frame_end: parseFrame(e.target.value) })}
-            placeholder="Fin" style={{ ..._input, flex: 1 }}
+            placeholder={tr('Fin', 'End')} style={{ ..._input, flex: 1 }}
           />
         </div>
         </fieldset>
@@ -1201,7 +1203,7 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
           <datalist id="prod-shot-task-tokens">
             {shotStepTokens.map(x => <option key={x} value={x} />)}
           </datalist>
-          <div style={{ ..._lbl, marginTop: 6 }}>TASK (optionnel)</div>
+          <div style={{ ..._lbl, marginTop: 6 }}>{tr('TASK (optionnel)', 'TASK (optional)')}</div>
           <input
             value={taskSubtask}
             onChange={e => setTaskSubtask(e.target.value)}

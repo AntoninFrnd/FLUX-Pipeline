@@ -351,7 +351,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
-      <div role="tablist" aria-label="Onglets de production" style={{
+      <div role="tablist" aria-label={tr('Onglets de production', 'Production tabs')} style={{
         display: 'flex', alignItems: 'flex-end',
         padding: '2px 6px 0',
         borderBottom: '1px solid var(--rule)', background: 'var(--paper)',
@@ -886,7 +886,7 @@ function UsdAssembledNode({ name }: { name: string }) {
     }}>
       <div
         onClick={() => setOpen(o => !o)}
-        title="Component / assembly USD de l'asset"
+        title={tr('Component / assembly USD de l\'asset', 'USD component / assembly of the asset')}
         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', cursor: 'pointer' }}
       >
         <Layers size={12} strokeWidth={2} style={{ color, flexShrink: 0 }} />
@@ -950,7 +950,7 @@ function UsdAssembledNode({ name }: { name: string }) {
             )}
             <button onClick={() => navigate('/usd', { state: { openUsd: name } })} style={_miniBtn}>{tr('Ouvrir la page USD', 'Open the USD page')}</button>
             <button onClick={() => { void load() }} disabled={busy} style={{ ..._miniBtn, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <RefreshCw size={10} strokeWidth={2} />{busy ? 'Lecture…' : 'Relire'}
+              <RefreshCw size={10} strokeWidth={2} />{busy ? 'Lecture…' : tr('Relire', 'Reload')}
             </button>
           </div>
         </div>
@@ -1021,7 +1021,7 @@ function SeqRenderSceneNode({ seq }: { seq: string }) {
           title={file ?? ''}>{file ?? `${seq}_render.hip`}</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button onClick={() => { void open() }} disabled={busy || !project} style={_miniBtn}>
-            {busy ? (exists ? 'Ouverture…' : tr('Création…', 'Creating…')) : tr('Ouvrir dans Houdini', 'Open in Houdini')}
+            {busy ? (exists ? tr('Ouverture…', 'Opening…') : tr('Création…', 'Creating…')) : tr('Ouvrir dans Houdini', 'Open in Houdini')}
           </button>
         </div>
       </div>

@@ -86,7 +86,7 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
       </div></label>
     }
     if (!s.items || ['string', 'number', 'integer'].includes(s.items.type ?? '')) {
-      return <label>{title}<BlurText value={list.join(', ')} placeholder="valeur, valeur" onCommit={text => {
+      return <label>{title}<BlurText value={list.join(', ')} placeholder={tr('valeur, valeur', 'value, value')} onCommit={text => {
         const items = text.split(',').map(t => t.trim()).filter(Boolean)
         onChange(numeric ? items.map(Number) : items)
       }} /></label>
@@ -152,7 +152,7 @@ export function ProjectSettingsDialog({ project, onClose, onCancel }: { project:
       {error && <div role="alert" style={{ marginTop: 10 }}>{error}</div>}
       <div className="project-settings-actions">
         <button className="btn primary" disabled={busy || !schema} onClick={() => void save()}>{tr('Enregistrer', 'Save')}</button>
-        <button disabled={busy} onClick={onClose}>{creating ? 'Passer' : tr('Fermer', 'Close')}</button>
+        <button disabled={busy} onClick={onClose}>{creating ? tr('Passer', 'Skip') : tr('Fermer', 'Close')}</button>
       </div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
   )

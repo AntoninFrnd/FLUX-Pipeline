@@ -128,7 +128,7 @@ export function TaskDetail({
     if (!p.dest_folder) return
     void navigator.clipboard.writeText(expandFluxPath(p.dest_folder, workspace)).then(
       () => toast.success(tr('Chemin copié', 'Path copied')),
-      () => toast.error('Copie impossible'),
+      () => toast.error(tr('Copie impossible', 'Could not copy')),
     )
   }
 
@@ -140,7 +140,7 @@ export function TaskDetail({
     if (!taskFolderAbs) { toast.error(tr('Chemin non résolu', 'Path not resolved')); return }
     void navigator.clipboard.writeText(taskFolderAbs).then(
       () => toast.success(tr('Chemin copié', 'Path copied')),
-      () => toast.error('Copie impossible'),
+      () => toast.error(tr('Copie impossible', 'Could not copy')),
     )
   }
   const openTaskFolder = () => {
@@ -172,7 +172,7 @@ export function TaskDetail({
   const headerControls = <div className="production-retake-actions">
         {headerActions}
         {/* publish here — opens the Publisher with the composer pre-filled */}
-        <button onClick={goPublishHere} title="Faire un publish ici" style={_headerBtn}>
+        <button onClick={goPublishHere} title={tr('Faire un publish ici', 'Publish here')} style={_headerBtn}>
           <UploadCloud size={12} strokeWidth={1.75} color="var(--accent-hi)" />
         </button>
         <button onClick={copyTaskFolder} title={tr('Copier le chemin du dossier', 'Copy the folder path')} style={_headerBtn}>
@@ -199,7 +199,7 @@ export function TaskDetail({
         <div className="task-panel-summary">
           <div className="task-panel-row"><span>{tr('Artiste', 'Artist')}</span><strong>{artist || tr('Non assigné', 'Unassigned')}</strong></div>
           <div className="task-panel-row">
-            <span>Dernier publish</span>
+            <span>{tr('Dernier publish', 'Last publish')}</span>
             {latestPublish
               ? <strong title={latestPublish.file}>{publishVersion(latestPublish.file) || latestPublish.file} · {latestPublish.user} · {latestPublish.date}</strong>
               : <em>{t('prod.noPublishes')}</em>}
@@ -245,7 +245,7 @@ export function TaskDetail({
           </div>
         </Fold>
 
-        <Fold id="comments" label="Commentaires" count={comments.length} defaultOpen>
+        <Fold id="comments" label={tr('Commentaires', 'Comments')} count={comments.length} defaultOpen>
           <textarea
             value={commentInput}
             onChange={e => setCommentInput(e.target.value)}
@@ -295,7 +295,7 @@ export function TaskDetail({
                     <span style={{ flex: 1 }} />
                     <button
                       onClick={() => void readState.setRead(c.id, !read)}
-                      title={read ? 'Marquer non lu' : 'Marquer lu'}
+                      title={read ? tr('Marquer non lu', 'Mark unread') : tr('Marquer lu', 'Mark read')}
                       style={{
                         ..._miniIconBtn,
                         borderColor: read ? 'var(--ok)' : 'var(--rule-2)',
@@ -381,7 +381,7 @@ export function TaskDetail({
         </Fold>
 
         {/* Stays mounted when folded: it resolves the folder of the Folder Manager button and of the media. */}
-        <Fold id="path" label="Chemin" keepMounted>
+        <Fold id="path" label={tr('Chemin', 'Path')} keepMounted>
           <PathBrowser
             project={project || ''}
             asset={asset}
@@ -520,7 +520,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
                     display: 'flex', flexDirection: 'column', gap: 6 }}>
         {/* This task's own department layer. */}
         <div style={line}>
-          <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>Couche</span>
+          <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Couche', 'Layer')}</span>
           {layer
             ? <span style={cut} title={layer.file}>{layer.file}</span>
             : <span style={{ ...cut, color: 'var(--ink-4)' }}>{tr('aucun publish USD pour cette tâche', 'no USD publish for this task')}</span>}
@@ -564,7 +564,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
           )}
           {shot?.render && (
             <div style={line} title={tr('Couche render du stage : ce que Tractor rend (ADR 0060)', 'Render layer of the stage: what Tractor renders (ADR 0060)')}>
-              <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>Rendu</span>
+              <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Rendu', 'Render')}</span>
               <span style={{ ...cut, color: shot.render.camera ? 'var(--ink-4)' : 'var(--warn)' }}>
                 {shot.render.camera || tr('aucune caméra dans le layout', 'no camera in the layout')} · {shot.render.resolution.join('x')}
               </span>
@@ -575,7 +575,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
               {busy ? tr('Génération…', 'Generating…') : tr('Régénérer le stage', 'Regenerate the stage')}
             </button>
             <button style={btn} disabled={busy} onClick={() => { void generate(true) }}
-              title={tr('Chaque couche vise son vNNN (rendu farm)', 'Each layer points at its vNNN (farm render)')}>Figer</button>
+              title={tr('Chaque couche vise son vNNN (rendu farm)', 'Each layer points at its vNNN (farm render)')}>{tr('Figer', 'Freeze')}</button>
           </div>
         </>)}
       </div>
@@ -619,7 +619,7 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
           <span style={{
             display: 'block', marginBottom: 2, fontFamily: 'var(--mono)', fontSize: 10,
             color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '0.06em',
-          }}>Commentaire</span>
+          }}>{tr('Commentaire', 'Comment')}</span>
           {comment}
         </div>
       )}
@@ -643,7 +643,7 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
       <button style={_miniIconBtn} title="Folder Manager" onClick={e => { e.stopPropagation(); onOpen() }}>
         <FolderTree size={9} strokeWidth={1.75} />
       </button>
-      <button style={_miniIconBtn} title="Explorateur" onClick={e => { e.stopPropagation(); onExplorer() }}>
+      <button style={_miniIconBtn} title={tr('Explorateur', 'Explorer')} onClick={e => { e.stopPropagation(); onExplorer() }}>
         <FolderOpen size={9} strokeWidth={1.75} />
       </button>
     </div>
@@ -1068,7 +1068,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
     <>
       <div style={{ ..._lbl, marginTop: 14, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
         <span>{tr('Références', 'References')}</span>
-        {uploading && <span style={{ fontSize: 10, color: 'var(--ink-4)', textTransform: 'none' }}>envoi…</span>}
+        {uploading && <span style={{ fontSize: 10, color: 'var(--ink-4)', textTransform: 'none' }}>{tr('envoi…', 'sending…')}</span>}
       </div>
 
       <div
@@ -1147,7 +1147,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
             ) : shown && (
               <>
                 <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: shown.old ? 'var(--warn)' : 'var(--ink)' }}>{shown.version || 'LAST'}</span>
-                <span style={{ color: 'var(--ink-4)' }}>{shown.old ? 'ancienne version' : tr('dernière version', 'latest version')}</span>
+                <span style={{ color: 'var(--ink-4)' }}>{shown.old ? tr('ancienne version', 'old version') : tr('dernière version', 'latest version')}</span>
               </>
             )}
             {(shown?.old || lostVersion) && (
@@ -1224,7 +1224,7 @@ function VersionList({ project, relPath, versions, current, onPick, onKeyframe, 
     }}>
       {versions.map(v => {
         const isCurrent = v.file === current
-        const status = !v.available ? 'Inaccessible' : !v.playable ? 'Non lisible ici' : v.latest ? tr('Dernière', 'Latest') : ''
+        const status = !v.available ? 'Inaccessible' : !v.playable ? tr('Non lisible ici', 'Not readable here') : v.latest ? tr('Dernière', 'Latest') : ''
         return (
           <div key={v.file} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <button
