@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from flux_flows import locations, rights, runs, scheduler
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 
 setUpModule = h.setUpModule        # noqa: N816

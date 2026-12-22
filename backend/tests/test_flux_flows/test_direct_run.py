@@ -136,10 +136,18 @@ class FlowsCommandLine(unittest.TestCase):
 class FluxEntry(unittest.TestCase):
     def test_flows_plugs_the_node_packs_then_hands_over_the_line(self) -> None:
         with mock.patch("node_packs.plug_node_packs") as plug, \
+                mock.patch.object(flux_cli, "use_saved_artist") as artist, \
                 mock.patch.object(cli, "main", return_value=7) as flows_main:
             self.assertEqual(flux_cli.main(["flows", "run", NAME, "--dry"]), 7)
         plug.assert_called_once_with()
+        artist.assert_called_once_with()
         flows_main.assert_called_once_with(["run", NAME, "--dry"])
+
+    def test_the_saved_artist_becomes_the_current_one(self) -> None:
+        with mock.patch("core.config.get", return_value="OLD"), mock.patch("core.config.set_current_user") as use, \
+                mock.patch("features.accounts.api.follow_rename", side_effect=lambda name: {"OLD": "NEW"}.get(name)):
+            flux_cli.use_saved_artist()
+        use.assert_called_once_with("NEW")
 
     def test_unknown_brick_is_refused(self) -> None:
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

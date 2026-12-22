@@ -1,5 +1,6 @@
 # brick_table.py — the HTTP bricks the backend mounts, in mount order.
 #
+# A module is in routers/, or in the brick that ships its own routes (flux_flows.router).
 # Data only, no logic: main.py imports each module by name and mounts its `router`, one
 # try/except per row, so one broken brick never stops the backend. scripts/backend.spec
 # reads the same rows for PyInstaller (a module imported by name is invisible to its
@@ -14,7 +15,8 @@ ROUTERS: tuple[tuple[str, str, str, str], ...] = (
     ("houdini_work", "routers.houdini_work", "/dcc/houdini/work", "HoudiniWork"),
     ("publish", "routers.publish", "/publish", "Publisher"),
     ("actions", "routers.actions", "/actions", "Actions"),
-    ("flows", "routers.flows", "/flows", "Flows"),
+    ("flows_migrate", "routers.flows_migrate", "/flows", "Flows"),
+    ("flows", "flux_flows.router", "/flows", "Flows"),
     ("activity", "routers.activity", "/activity", "Activity"),
     ("files", "routers.files", "/files", "Files"),
     ("settings", "routers.settings", "/settings", "Settings"),

@@ -12,6 +12,9 @@ license = "MPL-2.0"
 # Not listed because no package ships it yet: dcc.api, still in backend/ (see README.md).
 dependencies = ["flux-runtime", "flux-naming", "pydantic", "PyYAML"]
 
+[project.optional-dependencies]
+serve = ["fastapi", "uvicorn[standard]"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

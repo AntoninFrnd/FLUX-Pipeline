@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from flux_flows import locations, rights
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 
 
 def _doc(name: str = "daily", erase: bool = False, broken: bool = False) -> dict:

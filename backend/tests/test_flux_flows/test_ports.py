@@ -63,7 +63,8 @@ class HostWithoutFlux(unittest.TestCase):
             project_config=lambda project: {"publish_engine": "v2"}, dcc_port_ranges=lambda: {"Maya": (9000, 2)}
         )
         unused = mock.Mock()
-        host = ports.FlowPorts(folders, settings, artists, mentions=unused, programs=unused, archive=unused, jobs=unused)
+        others = dict.fromkeys(("mentions", "programs", "archive", "jobs", "roles", "chat"), unused)
+        host = ports.FlowPorts(folders, settings, artists, **others)
         with mock.patch.object(ports, "_plugged", host):
             roots = locations.roots_for(user="LEA", project="DEMO")
             self.assertEqual(roots["team"], root / "team" / "extensions" / "flows")

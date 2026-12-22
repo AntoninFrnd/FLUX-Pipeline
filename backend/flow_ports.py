@@ -13,7 +13,7 @@ from typing import Any
 
 # Imported first for its effect: it puts the src folder of each brick on sys.path in dev (core/__init__.py).
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport]
-from flux_flows.ports import FlowJob, FlowPorts, JobRefusedError, use_ports
+from flux_flows.ports import Audience, FlowJob, FlowPorts, JobRefusedError, use_ports
 
 
 def plug_flow_ports() -> None:
@@ -27,8 +27,18 @@ def plug_flow_ports() -> None:
             programs=FluxPrograms(),
             archive=FluxArchive(),
             jobs=FluxJobs(),
+            roles=FluxRoles(),
+            chat=FluxTeamChat(),
+            guard=guard_api,
         )
     )
+
+
+def guard_api(app: Any) -> Any:  # noqa: ANN401 - any ASGI app
+    """*app* behind the API token of the FLUX backend, the rule main.py applies."""
+    from core.api_auth import ApiAuthMiddleware  # noqa: PLC0415 - read at call time (see module docstring)
+
+    return ApiAuthMiddleware(app)
 
 
 class FluxFolders:
@@ -207,3 +217,49 @@ class FluxJobs:
             return dispatcher_door.submit(dispatched, job.project_path)
         except dispatcher_door.DispatchError as exc:
             raise JobRefusedError(str(exc)) from exc
+
+
+class FluxRoles:
+    """The roles door, for the projects that exist."""
+
+    def role_of(self, project: str, user: str) -> str | None:
+        """The role of the artist, None on an unknown project."""
+        from features.roles import api as roles_door  # noqa: PLC0415
+        from utils import project_utils  # noqa: PLC0415
+
+        if not project_utils.project_exists(project):
+            return None
+        return roles_door.role_of(project, user)
+
+
+class FluxTeamChat:
+    """The Team chat: messages through the activity door, channels through the team door."""
+
+    def post_message(
+        self,
+        user: str,
+        message: str,
+        project: str,
+        *,
+        channel: str | None = None,
+        reply_to: str | None = None,
+        via: str | None = None,
+        audience: Audience | None = None,
+    ) -> str | None:
+        """A message in the project chat through the activity door; its id, None on failure."""
+        from features.activity import api as activity_door  # noqa: PLC0415
+
+        return activity_door.post_message(
+            user, message, project, channel=channel, reply_to=reply_to, via=via, audience=audience
+        )
+
+    def channel_audience(self, project: str, channel: str) -> Audience | None:
+        """In a restricted channel, only those who see it are mentioned; None for general."""
+        if channel == "general":
+            return None
+        from features.team import api as team_door  # noqa: PLC0415
+
+        def sees_channel(user: str) -> bool:
+            return channel not in team_door.hidden_channels(project, user)
+
+        return sees_channel

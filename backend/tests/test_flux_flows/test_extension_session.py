@@ -21,7 +21,7 @@ from flux_flows import dcc_nodes, locations, rights, store
 from flux_flows.bridges import extension, flow_templates
 from flux_flows.bridges.templates import TEMPLATES_DIR
 from flux_flows.nodes import registry
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._ext_helpers import MAX_YML, ExtFolder
 from tests.test_flux_flows.test_bridge_templates import _free_base

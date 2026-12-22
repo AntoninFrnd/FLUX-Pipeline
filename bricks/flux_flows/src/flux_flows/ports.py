@@ -1,4 +1,4 @@
-"""What Flows asks of the pipe it runs in: folders, settings, artists, programs, archive, jobs (ADR 0100 point 1).
+"""What Flows asks of the pipe it runs in: folders, artists, programs, jobs, roles, chat (ADR 0100 point 1).
 
 The engine knows no FLUX module: it calls these contracts, and its host plugs one implementation of each at
 startup with ``use_ports`` (the FLUX backend: ``backend/flow_ports.py``). Several calls raise RuntimeError while
@@ -7,10 +7,16 @@ the pipe has no root folder yet; the engine reads that as "this scope is not ava
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+
+# Who may be told about a message: True for the artists who see its channel.
+Audience = Callable[[str], bool]
+
+# Wraps an ASGI app so that only the callers of the pipe reach it, WebSockets included.
+ApiGuard = Callable[[Any], Any]
 
 
 class PortsNotPluggedError(Exception):
@@ -154,6 +160,36 @@ class JobSender(Protocol):
         ...
 
 
+class ProjectRoles(Protocol):
+    """The job of each artist on a project."""
+
+    def role_of(self, project: str, user: str) -> str | None:
+        """The role of *user* on *project*; None without one, or when the project does not exist."""
+        ...
+
+
+class TeamChat(Protocol):
+    """The chat of a project, one thread per channel."""
+
+    def channel_audience(self, project: str, channel: str) -> Audience | None:
+        """Who sees *channel*; None when everyone does."""
+        ...
+
+    def post_message(
+        self,
+        user: str,
+        message: str,
+        project: str,
+        *,
+        channel: str | None = None,
+        reply_to: str | None = None,
+        via: str | None = None,
+        audience: Audience | None = None,
+    ) -> str | None:
+        """Post a message as *user*, on behalf of *via*; its id, None on failure."""
+        ...
+
+
 @dataclass(frozen=True)
 class FlowPorts:
     """One implementation of each contract, plugged together."""
@@ -165,6 +201,10 @@ class FlowPorts:
     programs: ProgramLauncher
     archive: ProjectArchive
     jobs: JobSender
+    roles: ProjectRoles
+    chat: TeamChat
+    # Needed by serve.py alone, which refuses to start without one: these routes run code.
+    guard: ApiGuard | None = None
 
 
 _plugged: FlowPorts | None = None

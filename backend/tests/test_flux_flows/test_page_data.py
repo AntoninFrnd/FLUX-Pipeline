@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from flux_flows import locations, page_data, page_store, pages, rights
 from flux_flows.store import FlowStoreError
-from routers import flows as flows_router
+from flux_flows import router as flows_router
 
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201"
                     "a5d6f0e60000000049454e44ae426082")

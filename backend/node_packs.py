@@ -16,12 +16,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from flow_ports import FluxPrograms, plug_flow_ports
-
-if TYPE_CHECKING:
-    from flux_activity import Audience
+from flow_ports import FluxPrograms, FluxTeamChat, plug_flow_ports
 
 NODE_PACKS: tuple[str, ...] = (
     "flux_dispatcher.flow_nodes",
@@ -139,8 +136,8 @@ class FluxProduction:
             return ""
 
 
-class FluxActivity:
-    """The activity nodes' host: the activity door (feed, chat, artists) and the Team channels.
+class FluxActivity(FluxTeamChat):
+    """The activity nodes' host: the activity door (feed, artists), the chat shared with the Flows routes.
 
     Each method looks its FLUX function up at call time, so the tests' patches of the door are followed.
     """
@@ -151,37 +148,8 @@ class FluxActivity:
 
         return activity_door.log_event(user, action, project, filename=filename, dest_folder=dest_folder)
 
-    def post_message(
-        self,
-        user: str,
-        message: str,
-        project: str,
-        *,
-        channel: str | None = None,
-        reply_to: str | None = None,
-        via: str | None = None,
-        audience: Audience | None = None,
-    ) -> str | None:
-        """A message in the project chat through the activity door; its id, None on failure."""
-        from features.activity import api as activity_door  # noqa: PLC0415
-
-        return activity_door.post_message(
-            user, message, project, channel=channel, reply_to=reply_to, via=via, audience=audience
-        )
-
     def users(self) -> list[str]:
         """The artists of the pipe (FLUX_ROOT/USER folders)."""
         from features.activity import api as activity_door  # noqa: PLC0415
 
         return activity_door.get_user_list()
-
-    def channel_audience(self, project: str, channel: str) -> Audience | None:
-        """In a restricted channel, only those who see it are mentioned; None for general."""
-        if channel == "general":
-            return None
-        from features.team import api as team_door  # noqa: PLC0415
-
-        def sees_channel(user: str) -> bool:
-            return channel not in team_door.hidden_channels(project, user)
-
-        return sees_channel

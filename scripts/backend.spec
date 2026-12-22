@@ -132,7 +132,7 @@ app_datas = [
 # bricks/flux_houdini_work/src: FLUX Work versions, autosave, backup cleaner behind features.houdini_work.api (step 7).
 # bricks/flux_folders/src: project folders, project.json, presets, render scenes behind features.folder_manager.api.
 # bricks/flux_render/src: Tractor jobs, bridge, farm Shares, render settings, freeze behind features.render.api (step 7).
-# bricks/flux_flows/src: the flow engine, its nodes and shipped flows, behind routers.flows (bricks step 7).
+# bricks/flux_flows/src: the flow engine, its nodes and shipped flows, its routes and server (bricks step 7).
 # bricks/flux_notify/src: notify settings, send queue, Discord bots and headless bot behind features.notify.api.
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),

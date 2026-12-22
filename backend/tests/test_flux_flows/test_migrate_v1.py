@@ -160,17 +160,17 @@ class Team(unittest.TestCase):
 
 class Route(unittest.TestCase):
     def test_migrate_needs_team_td(self) -> None:
-        from routers import flows as flows_router
+        from routers import flows_migrate
 
         td = rights.rights_from_data("BOB", {"flows_td": True})
         with mock.patch.object(rights, "current_rights", return_value=td):
             with self.assertRaises(HTTPException) as ctx:
-                asyncio.run(flows_router.post_migrate(flows_router.MigrateBody(dry_run=True)))
+                asyncio.run(flows_migrate.post_migrate(flows_migrate.MigrateBody(dry_run=True)))
         self.assertEqual(ctx.exception.status_code, 403)
         team = rights.rights_from_data("ADAM", {"flows_team_td": True})
         with mock.patch.object(rights, "current_rights", return_value=team), \
              mock.patch.object(migrate_v1, "migrate_team_config", return_value={"dry_run": True}) as run:
-            out = asyncio.run(flows_router.post_migrate(flows_router.MigrateBody()))
+            out = asyncio.run(flows_migrate.post_migrate(flows_migrate.MigrateBody()))
         run.assert_called_once_with(user="ADAM", dry_run=True)
         self.assertEqual(out, {"dry_run": True})
 
