@@ -24,7 +24,7 @@ import shutil
 import socket
 import tempfile
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Tuple
 
@@ -408,6 +408,21 @@ def revert_flow(roots: Mapping[str, Optional[Path]], scope: str, name: str, vers
     return {"state": state, "created": created}
 
 
+def free_stamp(is_taken: Callable[[str], bool]) -> str:
+    """The trash stamp (%Y%m%d_%H%M%S) of something being deleted: now, or the first later second that *is_taken* does not refuse.
+
+    Two deletions of the same name in one second would share a stamp, so the second would overwrite the
+    first one's trashed file. The stamp keeps its one-second format; a taken second moves to the next free one.
+    Deleted flows and deleted pages both use it.
+    """
+    moment = datetime.now()
+    while True:
+        stamp = moment.strftime("%Y%m%d_%H%M%S")
+        if not is_taken(stamp):
+            return stamp
+        moment += timedelta(seconds=1)
+
+
 def delete_flow(roots: Mapping[str, Optional[Path]], scope: str, name: str, *, user: str) -> Dict[str, Any]:
     """Move the working file and the folder to <scope>/_trash/<name>_<date>/.
     On a team copy of a shipped flow this is "Revenir au defaut"."""
@@ -415,7 +430,8 @@ def delete_flow(roots: Mapping[str, Optional[Path]], scope: str, name: str, *, u
     root = _root(roots, scope)
     if not working_file(root, name).is_file():
         raise FlowStoreError(f"flow {name} introuvable ({scope})", 404)
-    trash = root / "_trash" / f"{name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    stamp = free_stamp(lambda candidate: (root / "_trash" / f"{name}_{candidate}").exists())
+    trash = root / "_trash" / f"{name}_{stamp}"
     with _flow_lock(root, name):
         trash.mkdir(parents=True, exist_ok=True)
         os.replace(working_file(root, name), trash / f"{name}{SUFFIX}")

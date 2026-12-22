@@ -14,7 +14,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, page_data, page_store, pages, rights
+from flux_flows import locations, page_data, page_store, pages, rights, store
 from flux_flows.store import FlowStoreError
 from flux_flows import router as flows_router
 
@@ -152,7 +152,7 @@ class DeleteMovesData(unittest.TestCase):
 
     def test_same_second_delete_in_two_scopes_keeps_each_pages_data(self) -> None:
         # A project page and a team page with the same id, deleted in the same second: one trash name each.
-        with mock.patch.object(page_store, "datetime", _FrozenClock):
+        with mock.patch.object(store, "datetime", _FrozenClock):
             project_file = self._deleted("project")
             team_file = self._deleted("team")
             self.assertNotEqual(project_file, team_file)
@@ -165,7 +165,7 @@ class DeleteMovesData(unittest.TestCase):
             self.assertEqual(self._records("team", _board_page("team"))[0]["text"], "old")
 
     def test_same_second_delete_of_a_recreated_page_keeps_both_trashes(self) -> None:
-        with mock.patch.object(page_store, "datetime", _FrozenClock):
+        with mock.patch.object(store, "datetime", _FrozenClock):
             first = self._deleted("project")
             second = self._deleted("project")
         self.assertNotEqual(first, second)
