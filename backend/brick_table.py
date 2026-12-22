@@ -1,4 +1,4 @@
-# brick_table.py — the HTTP bricks the backend mounts, in mount order (ADR 0099 point 2).
+# brick_table.py — the HTTP bricks the backend mounts, in mount order.
 #
 # Data only, no logic: main.py imports each module by name and mounts its `router`, one
 # try/except per row, so one broken brick never stops the backend. scripts/backend.spec

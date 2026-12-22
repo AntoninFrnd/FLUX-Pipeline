@@ -1,4 +1,4 @@
-# dcc/api.py — the one door from features/ to the DCC drivers (bricks step 5, ADR 0096).
+# dcc/api.py — the one door from features/ to the DCC drivers (bricks step 5).
 #
 # Features and flux_flows never import dcc.<soft>.* themselves (import-linter contract
 # features-reach-dcc-through-api). Every driver is resolved at call time, by name:
@@ -108,7 +108,7 @@ def documents_dir() -> Path:
     return importlib.import_module("dcc.user_dirs").documents_dir()
 
 
-# ── flux_flows: bridges, sessions and DCC nodes (bricks step 6, ADR 0100) ─────
+# ── flux_flows: bridges, sessions and DCC nodes (bricks step 6) ─────
 # Forwards take the driver's own arguments (*args, **kwargs) and resolve it at call time:
 # its signature and defaults stay written once, in the driver.
 

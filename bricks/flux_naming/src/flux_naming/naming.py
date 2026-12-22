@@ -1,6 +1,6 @@
 # naming.py — token formatting, filename building / parsing / validation (pure, stdlib only).
 #
-# Convention (ADR 0097, amended by USD design D61): a value is letters and digits only, camelCase
+# Convention: a value is letters and digits only, camelCase
 # for several words ("oldTree"), so it is the same string in a file name, a folder, a USD prim and
 # a Maya node, and a filename has fixed slots joined by '_':
 #   asset: {project}_{type}_{name}_{step}_{task}_{variant}_{version}.ext
@@ -192,7 +192,7 @@ def build_product_filename(
     version: str = LAST_LABEL,
     extension: str = "usda",
 ) -> str:
-    """Generated USD product (ADR 0097 point 3): {project}_{entity}_{product}_{version}.ext.
+    """Generated USD product: {project}_{entity}_{product}_{version}.ext.
 
     *tokens* holds project plus type/name (asset), seq/shot[/ep] (shot) or seq[/ep] (sequence).
     """

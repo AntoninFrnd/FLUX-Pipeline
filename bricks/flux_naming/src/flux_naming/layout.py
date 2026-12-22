@@ -1,4 +1,4 @@
-# layout.py — project folder template (ADR 0097), pure path building, no I/O.
+# layout.py — project folder template, pure path building, no I/O.
 #
 #   asset: {root}/assets/{type}/{name}/{step}/{task}/{variant}/{version}/<filename>
 #          {root}/assets/{type}/{name}/usd/
@@ -67,7 +67,7 @@ def file_path(root: Path, tokens: FileTokens, extension: str = "", version: str 
     return version_dir(root, file_tokens) / file_name
 
 
-# ── generated USD products (ADR 0097 point 3) ─────────────────────────────────
+# ── generated USD products ─────────────────────────────────
 #   {entity}/usd/{product}/{vNNN|last}/{project}_{entity}_{product}_{version}.usda
 # entity = asset root, shot root, or sequence root (tokens without "shot").
 
@@ -100,7 +100,7 @@ def product_file(
     version: str | None = None,
     extension: str = "usda",
 ) -> Path:
-    """Full path of a product layer; the last/ file is the ADR 0017 pointer layer."""
+    """Full path of a product layer; the last/ file is the pointer layer to the active version."""
     label = version or LAST_LABEL
     file_name = build_product_filename(tokens, product, label, extension)
     return product_version_dir(root, tokens, product, label) / file_name
