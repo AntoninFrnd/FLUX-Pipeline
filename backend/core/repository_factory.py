@@ -17,11 +17,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Any, cast
 
+from flux_core import StorageLocator
+from flux_runtime.logs import get_logger
+
+from core.constants import JSON_LOCKS, JSON_MODIF_LOG, JSON_TOKENS, JSON_USER_SETTINGS
 from core.json_repository import JsonFileRepository
-from flux_core import MetadataRepository, StorageLocator
+from core.paths import get_prefs_path, get_project_calendar_path, get_project_production_path, get_user_dir
+from core.project_setup import setup_path
+
+if TYPE_CHECKING:
+    from core.doc_keys import LogicalKeyRepository
+    from core.sqlite_repository import RekeyReport, SqliteRepository
 
 # resolver(doc_id) -> Path. doc_id is None for a collection's append-only log file.
 _Resolver = Callable[[str | None], Path]
@@ -42,87 +52,53 @@ def _locate(collection: str, doc_id: str | None) -> Path:
 
 
 # ── built-in collections ──────────────────────────────────────────────────────
-# read_state: the companion set-file is addressed by its own path for now, so the
-# store can pass the path it already computes. Path building moves here in Phase 1c.
+# Paths that depend on FLUX_ROOT are resolved on each call, so a runtime paths.set_flux_root wins.
+
+# read_state: the companion set-file is addressed by its own path, the store already computes it.
 register_collection("read_state", lambda doc_id: Path(str(doc_id)))
 
-# modif_log: one JSON-array file per publish folder. doc_id = the folder path; the
-# filename join lives here (a first step of moving path building off the feature).
-from core.constants import JSON_MODIF_LOG, JSON_TOKENS  # noqa: E402  (kept next to use)
-
+# One JSON file per folder: doc_id is the publish folder or the project folder.
 register_collection("modif_log", lambda doc_id: Path(str(doc_id)) / JSON_MODIF_LOG)
-
-# tokens: one tokens.json per project folder. doc_id = the project path.
-from core.project_setup import setup_path  # noqa: E402  (kept next to use)
-
 register_collection("tokens", lambda doc_id: setup_path(str(doc_id), JSON_TOKENS))
-
-# locks: one locks.json per project folder (the folder lock registry). doc_id =
-# the project path; the filename join lives here, like tokens/modif_log.
-from core.constants import JSON_LOCKS  # noqa: E402  (kept next to use)
-
 register_collection("locks", lambda doc_id: setup_path(str(doc_id), JSON_LOCKS))
 
-# config: the single per-user prefs file (config.json next to the exe). doc_id is a
-# fixed label; the path is get_prefs_path() resolved fresh each call, so a runtime
-# paths.set_flux_root still wins (matches the old direct read_json(get_prefs_path())).
-from core.paths import get_prefs_path  # noqa: E402  (kept next to use)
-
+# config: the single per-user prefs file, doc_id is a fixed label.
 register_collection("config", lambda doc_id: get_prefs_path())
 
-# production: one production.json per project. doc_id = the project name; the path
-# is resolved fresh each call (get_project_production_path), so a runtime
-# set_flux_root still wins (matches the old direct read/write_json).
-from core.paths import get_project_production_path  # noqa: E402  (kept next to use)
-
+# One file per project, keyed by the project name.
 register_collection("production", lambda doc_id: get_project_production_path(str(doc_id)))
-
-# calendar: one calendar.json per project (team commitments, 2026-09-30), keyed
-# like production by the project name.
-from core.paths import get_project_calendar_path  # noqa: E402  (kept next to use)
-
 register_collection("calendar", lambda doc_id: get_project_calendar_path(str(doc_id)))
 
-# user_settings: one User.json per artist, at USER/<name>/UserSettings/User.json.
-# doc_id = the user name; the path is resolved fresh each call (get_user_dir), so a
-# runtime set_flux_root still wins (matches the old direct read/write_json).
-from core.constants import JSON_USER_SETTINGS  # noqa: E402  (kept next to use)
-from core.paths import get_user_dir  # noqa: E402  (kept next to use)
+# One User.json per artist, doc_id is the user name.
+register_collection("user_settings", lambda doc_id: get_user_dir(str(doc_id)) / "UserSettings" / JSON_USER_SETTINGS)
 
-register_collection(
-    "user_settings",
-    lambda doc_id: get_user_dir(str(doc_id)) / "UserSettings" / JSON_USER_SETTINGS,
-)
-
-# feed logs (append-only JSONL: chat, mentions, activity) + their cold archives.
-# Addressed by their own path for now (doc_id IS the log/archive path the store
-# already computes, incl. the test-injected one), like the read_state pilot. The
-# collections stay distinct so a SQLite backend keys each feed by its own table.
+# Append-only feeds and their cold archives, addressed by their own path (tests inject theirs).
+# Distinct collections let a SQLite base key each feed apart.
 register_collection("chat_log", lambda doc_id: Path(str(doc_id)))
 register_collection("mentions_log", lambda doc_id: Path(str(doc_id)))
 register_collection("activity_log", lambda doc_id: Path(str(doc_id)))
 register_collection("feed_archive", lambda doc_id: Path(str(doc_id)))
 
 
-_repository: MetadataRepository | None = None
+_repository: JsonFileRepository | LogicalKeyRepository | None = None
 
 
 def _sqlite_db_path() -> Path:
     """The configured SQLite base, or CONFIG/metadata.db (needs FLUX_ROOT)."""
-    from core import paths
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
     db_path = paths.get_sqlite_path()
     return db_path if db_path is not None else paths.get_config_dir() / "metadata.db"
 
 
 def sqlite_refusal_reason() -> str | None:
-    """Why SQLite must not be used here, or None when it is safe (V8 U0).
+    """Why SQLite must not be used here, or None when it is safe.
 
     SQLite is one local disk, one writer. Refused when the base sits in a synced or
     network folder (corruption), and when the workspace itself is shared that way:
     a local base would hide this machine's writes from the rest of the team.
     """
-    from core import paths
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
     reason = paths.shared_location_reason(paths.get_flux_root())
     if reason:
@@ -137,59 +113,65 @@ def sqlite_refusal_reason() -> str | None:
     return None
 
 
-def _build_repository() -> MetadataRepository:
-    """Build the backend the config selects. Default "json" keeps today's
-    behaviour; "sqlite" / "remote" are explicit opt-ins.
+def _build_repository() -> JsonFileRepository | LogicalKeyRepository:
+    """Build the backend the config selects, "sqlite" and "remote" being explicit opt-ins.
 
-    The selection is read from config.json directly (core.paths), NOT through the
-    repository - the config store itself asks get_repository(), so reading it here
-    via a repository would recurse.
+    The selection is read from config.json directly (core.paths): the config store itself asks
+    get_repository(), so reading it through a repository would recurse.
     """
-    from core import paths  # local: avoid a bootstrap import cycle
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
     backend = paths.get_metadata_backend()
 
     if backend == "sqlite":
         reason = sqlite_refusal_reason()
         if reason is None:
-            from core.doc_keys import LogicalKeyRepository
-            from core.sqlite_repository import SqliteRepository
+            from core.doc_keys import LogicalKeyRepository  # noqa: PLC0415 - only for this backend
+            from core.sqlite_repository import SqliteRepository  # noqa: PLC0415 - only for this backend
+
             base = SqliteRepository(_sqlite_db_path())
             rekey_logical(base)
             return LogicalKeyRepository(base)
         # Never crash the startup: fall back to the file backend and say why.
         # Export the base first (core.export_sqlite_to_json) or its writes stay hidden.
-        from core.logger import get_logger
         get_logger(__name__).warning(
-            "metadata_backend=sqlite refused (%s); using json. "
-            "Run: python -m core.export_sqlite_to_json", reason,
+            "metadata_backend=sqlite refused (%s); using json. Run: python -m core.export_sqlite_to_json",
+            reason,
         )
 
     if backend == "remote":
-        from core.doc_keys import LogicalKeyRepository
-        from core.remote_repository import RemoteRepository
-        base_url = paths._read_config_json().get("remote_url", "")
-        return LogicalKeyRepository(RemoteRepository(base_url))
+        from core.doc_keys import LogicalKeyRepository  # noqa: PLC0415 - only for this backend
+        from core.remote_repository import RemoteRepository  # noqa: PLC0415 - only for this backend
+
+        return LogicalKeyRepository(RemoteRepository(_remote_url()))
 
     # Default and explicit "json": the file backend with the registered resolvers.
     return JsonFileRepository(_locate)
 
 
-def rekey_logical(base) -> dict | None:
-    """Automatic, idempotent key migration of a SQLite base: store keys -> logical
-    keys (ADR 0004, V8 U2). Non destructive (JSON files untouched, conflicts kept and
-    logged). Never raises: a failure only logs, the stores keep working.
-    """
-    from core.logger import get_logger
+def _remote_url() -> str:
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
+    # paths is not typed yet, hence the cast
+    config = cast("dict[str, Any]", paths._read_config_json())  # pyright: ignore
+    return config.get("remote_url", "")
+
+
+def rekey_logical(base: SqliteRepository) -> RekeyReport | None:
+    """Automatic, idempotent key migration of a SQLite base: store keys -> logical keys.
+
+    Non destructive (JSON files untouched, conflicts kept and logged). Never raises: a failure
+    only logs, the stores keep working.
+    """
     log = get_logger(__name__)
-    rekey = getattr(base, "rekey", None)
+    rekey = getattr(base, "rekey", None)  # a backend without rekey has nothing to move
     if rekey is None:
         return None
     try:
-        from core.doc_keys import to_logical
-        report = rekey(to_logical)
-    except Exception as exc:  # noqa: BLE001
+        from core.doc_keys import to_logical  # noqa: PLC0415 - import cycle
+
+        report: RekeyReport = rekey(to_logical)
+    except Exception as exc:  # noqa: BLE001 - startup must survive a failed migration
         log.warning("Logical key migration skipped: %s", exc)
         return None
     if report["moved"]:
@@ -200,14 +182,13 @@ def rekey_logical(base) -> dict | None:
 
 
 def on_project_identity_created() -> None:
-    """A project.json was just created: move that project's keys (U1 -> U2)."""
-    repo = _repository
-    inner = getattr(repo, "inner", None)
+    """A project.json was just created: move that project's keys to its project_id."""
+    inner = getattr(_repository, "inner", None)
     if inner is not None:
         rekey_logical(inner)
 
 
-def get_repository() -> MetadataRepository:
+def get_repository() -> JsonFileRepository | LogicalKeyRepository:
     """Return the process-wide active repository, chosen by config (default JSON)."""
     global _repository
     if _repository is None:
@@ -225,28 +206,23 @@ def reset_repository() -> None:
 
 
 # ── storage frontier (big files) ──────────────────────────────────────────────
-# Sibling of the metadata repository, second axis: where the heavy bytes live.
-# get_storage() picks the StorageLocator from config ("storage_backend"): the local
-# backend (default), or the object-store backend (skeleton). One point flips local
-# -> web; no feature is touched. Default "local" rooted at the projects dir keeps
-# today's paths byte-for-byte.
+# Sibling of the metadata repository, second axis: where the heavy bytes live ("storage_backend").
 
 _storage: StorageLocator | None = None
 
 
 def _build_storage() -> StorageLocator:
-    from core import paths  # local: avoid a bootstrap import cycle
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
-    backend = paths.get_storage_backend()
+    if paths.get_storage_backend() == "object":
+        from core.object_storage import ObjectStorage  # noqa: PLC0415 - only for this backend
 
-    if backend == "object":
-        from core.object_storage import ObjectStorage
-        base_url = paths._read_config_json().get("remote_url", "")
-        return ObjectStorage(base_url)
+        return ObjectStorage(_remote_url())
 
     # Default and explicit "local": rooted at the configured root, or the projects
-    # dir (root=None) so the resolved paths match today's layout exactly.
-    from core.local_storage import LocalStorage
+    # dir (root=None) so the resolved paths match the usual layout.
+    from core.local_storage import LocalStorage  # noqa: PLC0415 - import cycle
+
     return LocalStorage(paths.get_storage_root())
 
 

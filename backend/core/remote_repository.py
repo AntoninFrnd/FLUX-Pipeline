@@ -11,8 +11,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Iterator
+
+from flux_runtime.json_files import JsonDocument, JsonEntry
 
 _NOT_YET = "RemoteRepository is a V5 skeleton: no server backend is implemented yet."
 
@@ -25,13 +27,13 @@ class RemoteRepository:
 
     # ── document ops ────────────────────────────────────────────────────────────
 
-    def get(self, collection: str, doc_id: str) -> dict | list | None:
+    def get(self, collection: str, doc_id: str) -> JsonDocument | None:
         raise NotImplementedError(_NOT_YET)
 
-    def set(self, collection: str, doc_id: str, data: dict | list) -> bool:
+    def set(self, collection: str, doc_id: str, data: JsonDocument) -> bool:
         raise NotImplementedError(_NOT_YET)
 
-    def update(self, collection: str, doc_id: str, patch: dict) -> bool:
+    def update(self, collection: str, doc_id: str, patch: JsonEntry) -> bool:
         raise NotImplementedError(_NOT_YET)
 
     def delete(self, collection: str, doc_id: str) -> None:
@@ -46,17 +48,17 @@ class RemoteRepository:
         *,
         fresh: bool = False,
         sig: tuple[int, int] | None = None,
-    ) -> list[dict]:
+    ) -> list[JsonEntry]:
         raise NotImplementedError(_NOT_YET)
 
-    def append_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def append_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
         raise NotImplementedError(_NOT_YET)
 
-    def replace_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def replace_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
         raise NotImplementedError(_NOT_YET)
 
     @contextmanager
-    def log_transaction(self, collection: str, doc_id: str) -> Iterator[None]:
+    def log_transaction(self, collection: str, doc_id: str) -> Generator[None, None, None]:
         raise NotImplementedError(_NOT_YET)
         yield  # pragma: no cover - unreachable; keeps this a generator/CM
 
