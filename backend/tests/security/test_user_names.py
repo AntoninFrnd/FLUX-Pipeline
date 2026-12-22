@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -72,6 +73,16 @@ class UserNameGuardTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertFalse((self.users / "ÉLODIE").exists())
         self.assertTrue((self.root / "keep.txt").is_file())
+
+    @unittest.skipUnless(os.name == "nt", "only Windows refuses to delete an open file")
+    def test_delete_with_a_held_file_is_a_failure(self):
+        held = self.users / "ALICE" / "settings.json"
+        held.write_text("{}", encoding="utf-8")
+        with held.open():
+            ok, message = uu.delete_user("ALICE")
+        self.assertFalse(ok)
+        self.assertIn("settings.json", message)
+        self.assertTrue(held.exists())
 
 
 if __name__ == "__main__":

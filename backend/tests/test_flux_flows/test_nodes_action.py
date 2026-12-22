@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -130,6 +131,15 @@ class ActionNodesTest(unittest.TestCase):
         out = self.call("action.delete", {"path": "tmp"}, {"mode": "erase"})
         self.assertIsNone(out["archived_to"])
         self.assertFalse((self.project / "tmp").exists())
+
+    @unittest.skipUnless(os.name == "nt", "only Windows refuses to delete an open file")
+    def test_erase_with_a_held_file_fails_the_node(self):
+        self.write("tmp/held.ma")
+        held = self.project / "tmp" / "held.ma"
+        with held.open(), self.assertRaises(NodeError) as caught:
+            self.call("action.delete", {"path": "tmp"}, {"mode": "erase"})
+        self.assertIn("held.ma", str(caught.exception))
+        self.assertTrue(held.exists())
 
     def test_erase_containment(self):
         outside = Path(tempfile.mkdtemp(prefix="flux_outside_"))

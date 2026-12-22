@@ -46,6 +46,34 @@ class ForceRemoveReadOnly(unittest.TestCase):
     def test_force_rmtree_missing_path_is_noop(self):
         files.force_rmtree(self.root / "does_not_exist")  # must not raise
 
+    @unittest.skipUnless(os.name == "nt", "only Windows refuses to delete an open file")
+    def test_a_held_file_is_named_in_the_error(self):
+        held = self.root / "SHOT" / "held.ma"
+        held.parent.mkdir()
+        held.write_text("x")
+        for target in (held.parent, held):
+            with self.subTest(target=target.name), held.open(), self.assertRaises(OSError) as caught:
+                files.force_remove(target)
+            self.assertEqual(Path(caught.exception.filename), held)
+            self.assertTrue(held.exists())
+
+        files.force_rmtree(held.parent)
+        self.assertFalse(held.parent.exists())
+
+    def test_an_entry_gone_meanwhile_is_not_a_failure(self):
+        folder = self.root / "SHOT"
+        folder.mkdir()
+        (folder / "a.ma").write_text("x")
+        real_unlink = os.unlink
+
+        def unlink_after_someone_else(path, **kwargs):
+            real_unlink(path, **kwargs)
+            raise PermissionError(13, "being deleted", str(path))
+
+        with mock.patch("os.unlink", unlink_after_someone_else):
+            files.force_rmtree(folder)
+        self.assertFalse(folder.exists())
+
     def test_exists_is_false_when_the_share_fails(self):
         self.assertTrue(files.path_exists_safe(self.root))
         with mock.patch.object(Path, "exists", side_effect=OSError("share")):
