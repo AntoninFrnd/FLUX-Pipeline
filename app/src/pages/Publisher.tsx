@@ -373,23 +373,23 @@ const ANIM_STAGES = ['block', 'spline', 'polish']
 // ADR 0019): one table, no copy to drift. This is only the fallback used while the
 // request is in flight or when the backend is unreachable.
 const USD_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
-  geo:  { department: 'model', label: 'model', what: 'géométrie seule (points, faces, normales, UV)', writer: 'light',
+  geo:  { department: 'model', label: 'model', what: 'géométrie seule (points, faces, normales, UV)', whatEn: 'geometry only (points, faces, normals, UVs)', writer: 'light',
           include: { geo: true,  skel: false, anim: false, weights: false, uv: true } },
-  rig:  { department: 'rig',   label: 'rig', what: 'squelette en rest pose + poids de skin (boneCapture)', writer: 'light',
+  rig:  { department: 'rig',   label: 'rig', what: 'squelette en rest pose + poids de skin (boneCapture)', whatEn: 'skeleton in rest pose + skin weights (boneCapture)', writer: 'light',
           include: { geo: true,  skel: true,  anim: false, weights: true,  uv: false } },
-  anim: { department: 'clip',  label: 'anim', what: 'rotations des joints animés', writer: 'light',
+  anim: { department: 'clip',  label: 'anim', what: 'rotations des joints animés', whatEn: 'rotations of the animated joints', writer: 'light',
           include: { geo: false, skel: true,  anim: true,  weights: false, uv: false } },
-  shading: { department: 'look', label: 'look', what: 'matériaux et assignations (sans géométrie)', writer: 'look',
+  shading: { department: 'look', label: 'look', what: 'matériaux et assignations (sans géométrie)', whatEn: 'materials and assignments (no geometry)', writer: 'look',
              include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
 }
 // Shot steps FLUX writes itself (2026-09-18): an anim = the motion of one character,
 // the task slot is the character.
 const USD_SHOT_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
-  anim: { department: 'animation', label: 'anim', what: "mouvement du squelette d'un perso (seulement les joints qui bougent)",
+  anim: { department: 'animation', label: 'anim', what: "mouvement du squelette d'un perso (seulement les joints qui bougent)", whatEn: "a character's skeleton motion (only the joints that move)",
           writer: 'light', include: { geo: false, skel: true, anim: true, weights: false, uv: false } },
-  layout: { department: 'layout', label: 'camera', what: 'caméras du plan (animées), sans géométrie ni lumière',
+  layout: { department: 'layout', label: 'camera', what: 'caméras du plan (animées), sans géométrie ni lumière', whatEn: 'shot cameras (animated), no geometry or lights',
             writer: 'light', include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
-  light: { department: 'lighting', label: 'light', what: 'lumières du plan (animées), sans géométrie ni caméra',
+  light: { department: 'lighting', label: 'light', what: 'lumières du plan (animées), sans géométrie ni caméra', whatEn: 'shot lights (animated), no geometry or camera',
            writer: 'light', include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
 }
 
@@ -2330,7 +2330,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                     active={usdLayers && sel.step === task
                       && ['.usd', '.usda', '.usdc'].includes(exportExt)}
                     style={{ cursor: 'pointer' }}>
-                    <span title={info.what}
+                    <span title={tr(info.what, info.whatEn ?? info.what)}
                       onClick={() => {
                         handleSelect(mode === 'asset' ? 'task' : 'name', task)
                         setExportExt('.usd'); setFluxWriter(null)
@@ -2879,7 +2879,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                     <PopoverContent side="bottom" align="start" style={{ width: 320, fontSize: 11, color: 'var(--ink-2)', lineHeight: 1.5, display: 'block' }}>
                   {usdOk && mode === 'shot' && (usdPreset === 'camera' || usdPreset === 'light') ? (<>
                     {tr(`Step ${sel.step} du plan : ${contribution.what}, avec la plage d'images et les fps.`,
-                        `Shot step ${sel.step}: ${contribution.what}, with the frame range and the fps.`)}
+                        `Shot step ${sel.step}: ${contribution.whatEn ?? contribution.what}, with the frame range and the fps.`)}
                     {on
                       ? (usdPreset === 'camera'
                         ? tr(' FLUX écrit les caméras sous /cameras (persp / top / front / side ignorées), rien d\'autre.', ' FLUX writes the cameras under /cameras (persp / top / front / side ignored), nothing else.')
@@ -2887,7 +2887,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                       : tr(` ${dcc} écrit le fichier tel quel (structure non garantie).`, ` ${dcc} writes the file as is (structure not guaranteed).`)}
                   </>) : usdOk && mode === 'shot' ? (<>
                     {tr(`Step ${sel.step} du plan : ${contribution.what}, avec la plage d'images et les fps.`,
-                        `Shot step ${sel.step}: ${contribution.what}, with the frame range and the fps.`)}
+                        `Shot step ${sel.step}: ${contribution.whatEn ?? contribution.what}, with the frame range and the fps.`)}
                     {' '}{tr('La task est le perso animé', 'The task is the animated character')} (<span style={{ fontFamily: 'var(--mono)' }}>proj_sq010_sh0010_anim_dingo_block</span>){tr(' ;', ';')}
                     {' '}{tr(`sélectionne son rig dans ${dcc}.`, `select its rig in ${dcc}.`)}
                     {on
@@ -2895,7 +2895,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                       : tr(` ${dcc} écrit le fichier tel quel (structure non garantie).`, ` ${dcc} writes the file as is (structure not guaranteed).`)}
                   </>) : usdOk ? (<>
                     {tr(`TASK ${sel.task} : département `, `TASK ${sel.task}: `)}<span style={{ fontFamily: 'var(--mono)' }}>{contribution.department}</span>
-                    {tr(` de l'asset, ${contribution.what}. La task décide de ce qui est exporté.`, ` department of the asset, ${contribution.what}. The task decides what is exported.`)}
+                    {tr(` de l'asset, ${contribution.what}. La task décide de ce qui est exporté.`, ` department of the asset, ${contribution.whatEn ?? contribution.what}. The task decides what is exported.`)}
                     {on
                       ? (contribution.writer === 'look'
                         ? tr(` FLUX lit les matériaux de ${dcc === 'Houdini' ? 'Solaris (LOP affiché ou chemin du node)' : 'la scène'} et écrit /NAME/mtl + les assignations sur /NAME/geo/render (textures .tx si converties).`,

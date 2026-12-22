@@ -16,6 +16,7 @@ import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import type { CreateKind } from './CreateMenu'
 import { usePipe } from '../../hooks/usePipe'
 import { ProductionContracts } from './ProductionContracts'
+import { useTr } from '../../i18n'
 
 export type Selection = { kind: 'none' } | { kind: 'asset' | 'group' | 'seq' | 'shot'; id: string }
 // What to open in Production (favorite, home lists, USD page). A shot is given as
@@ -42,6 +43,7 @@ export function Production() {
 }
 
 function ProductionNative() {
+  const { tr } = useTr()
   const { project } = useProject()
   const location = useLocation()
   const navigate = useNavigate()
@@ -95,7 +97,7 @@ function ProductionNative() {
       timeline={mode === 'shot' ? <div style={{ flex: 1, overflow: 'auto' }}><ProductionShot state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} onEntityClicked={() => setDialog('edit')} onCreate={openCreate} /></div> : undefined} />
     {dialog === 'new' && <NewProductionDialog key={`${project}:${mode}:${createKind ?? ''}`} initialKind={createKind} project={project} mode={mode} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} onClose={() => setDialog(null)} />}
     <Dialog.Root open={dialog === 'edit'} onOpenChange={open => { if (!open) setDialog(null) }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog production-entity-dialog">
-      <div className="production-dialog-heading"><Dialog.Title>Éditer l’entité</Dialog.Title><Dialog.Close aria-label="Fermer"><X size={16} /></Dialog.Close></div><Dialog.Description>Configuration de l’entité sélectionnée</Dialog.Description>
+      <div className="production-dialog-heading"><Dialog.Title>{tr('Éditer l’entité', 'Edit the entity')}</Dialog.Title><Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div><Dialog.Description>{tr('Configuration de l’entité sélectionnée', 'Configuration of the selected entity')}</Dialog.Description>
       <MenuEdit project={project} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} mode={selection.kind === 'asset' || selection.kind === 'group' ? 'asset' : 'shot'} activeCategory={null} publishesByTask={prod.publishesByTask} sequencesOnDisk={prod.sequencesOnDisk} shotsOnDisk={prod.shotsOnDisk} />
     </Dialog.Content></Dialog.Portal></Dialog.Root>
   </div>
@@ -103,6 +105,7 @@ function ProductionNative() {
 
 // Shown when FLUX has no active project: create one here (also from Create > Projet and the Folder Manager root).
 function NoProject() {
+  const { tr } = useTr()
   const { projects, setProject, refreshProjects } = useProject()
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -122,14 +125,14 @@ function NoProject() {
     {created && <ProjectSettingsDialog project={created} onClose={() => setProject(created)}
       onCancel={async () => { await api.deleteProject(created); await refreshProjects(); setCreated('') }} />}
     <div style={{ width: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{projects.length ? 'Aucun projet actif' : 'Aucun projet'}</div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{projects.length ? tr('Aucun projet actif', 'No active project') : tr('Aucun projet', 'No project')}</div>
       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-        {projects.length ? 'Choisissez un projet dans la barre latérale ou créez-en un nouveau.' : 'Créez votre premier projet pour commencer.'}
+        {projects.length ? tr('Choisissez un projet dans la barre latérale ou créez-en un nouveau.', 'Choose a project in the sidebar or create a new one.') : tr('Créez votre premier projet pour commencer.', 'Create your first project to start.')}
       </div>
-      <input autoFocus style={{ padding: '6px 8px', borderRadius: 5, border: '1px solid var(--rule-2)', background: 'var(--bg-deep)', color: 'var(--ink)', fontSize: 12 }} value={name} placeholder="Nom du projet" onChange={e => setName(e.target.value)}
+      <input autoFocus style={{ padding: '6px 8px', borderRadius: 5, border: '1px solid var(--rule-2)', background: 'var(--bg-deep)', color: 'var(--ink)', fontSize: 12 }} value={name} placeholder={tr('Nom du projet', 'Project name')} onChange={e => setName(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') void create() }} />
       {error && <div style={{ fontSize: 11, color: 'var(--err)' }}>{error}</div>}
-      <button className="btn primary" disabled={!name.trim() || busy} onClick={() => void create()}>Créer le projet</button>
+      <button className="btn primary" disabled={!name.trim() || busy} onClick={() => void create()}>{tr('Créer le projet', 'Create the project')}</button>
     </div>
   </div>
 }

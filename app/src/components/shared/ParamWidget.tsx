@@ -7,6 +7,7 @@
 import type { CSSProperties } from 'react'
 import { FolderOpen } from 'lucide-react'
 import { Btn, Check } from './ui'
+import { useTr } from '../../i18n'
 
 export type ParamKind = 'bool' | 'int' | 'float' | 'text' | 'path' | 'dir' | 'list' | 'select' | 'str'
 
@@ -38,6 +39,7 @@ export interface ParamWidgetProps {
 }
 
 export function ParamWidget({ kind, value, onChange, tip, placeholder, options, optionLabels, disabledOptions, disabled, onPickPath }: ParamWidgetProps) {
+  const { tr } = useTr()
   switch (kind) {
     case 'bool':
       return (
@@ -82,10 +84,10 @@ export function ParamWidget({ kind, value, onChange, tip, placeholder, options, 
       return (
         <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 0 }}>
           <input value={text(value)} title={tip} disabled={disabled}
-                 placeholder={placeholder ?? (kind === 'dir' ? 'chemin du dossier' : 'chemin du fichier')}
+                 placeholder={placeholder ?? (kind === 'dir' ? tr('chemin du dossier', 'folder path') : tr('chemin du fichier', 'file path'))}
                  onChange={e => onChange(e.target.value)} style={paramInputStyle} />
           {onPickPath && !disabled && (
-            <Btn sm ghost onClick={onPickPath} title="Parcourir">
+            <Btn sm ghost onClick={onPickPath} title={tr('Parcourir', 'Browse')}>
               <FolderOpen size={13} />
             </Btn>
           )}

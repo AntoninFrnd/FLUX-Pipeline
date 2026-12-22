@@ -18,7 +18,7 @@ import type {
   UsdComponentResult, UsdComponentRules, UsdComposition, UsdCrowdCompat, UsdLibrary as Library, UsdLinkArc,
   UsdPrimNode, UsdProposedFile,
 } from '../../api/client'
-import { useI18n } from '../../i18n'
+import { useI18n, trNow } from '../../i18n'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { ExpandPicker } from '../../components/shared/ExpandPicker'
 import { useSessionState } from '../../hooks/useSessionState'
@@ -103,7 +103,7 @@ export function UsdLibrary({ project, projects, onProject }: {
     if (!pendingOpen || !lib) return
     if (lib.components.some(c => c.name === pendingOpen)) goTo('components', pendingOpen)
     else if (lib.assemblies.some(a => a.name === pendingOpen)) goTo('assemblies', pendingOpen)
-    else toast.info(`${pendingOpen} : pas encore de component, crée-le dans la liste`)
+    else toast.info(trNow(`${pendingOpen} : pas encore de component, crée-le dans la liste`, `${pendingOpen}: no component yet, create it in the list`))
     setPendingOpen(null)
   }, [pendingOpen, lib])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -772,7 +772,7 @@ function ComponentDetail({ project, comp, steps, rules, onChanged, onOpenAssembl
               .filter(d => !draft.blocks.some(b => b.name.toLowerCase() === blockOfStep(rules, d).toLowerCase()))
               .map(d => (
                 <Pill key={d} style={{ cursor: 'pointer' }}>
-                  <span title={`Block ${blockOfStep(rules, d)} pour le step ${d}`}
+                  <span title={trNow(`Block ${blockOfStep(rules, d)} pour le step ${d}`, `Block ${blockOfStep(rules, d)} for the step ${d}`)}
                     onClick={() => {
                       const name = cleanId(blockOfStep(rules, d))
                       setDraft(dr => ({ ...dr, blocks: [...dr.blocks, { name, choice: '' }] }))

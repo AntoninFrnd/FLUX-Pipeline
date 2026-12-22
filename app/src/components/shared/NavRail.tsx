@@ -2,6 +2,7 @@
 // routes and the DCC state and hands them over, so removing one of the two bars stays easy.
 import { useEffect, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
+import { useTr } from '../../i18n'
 
 export interface RailItem {
   id: string
@@ -32,6 +33,7 @@ export function detachIfOutside(e: React.DragEvent, route: string) {
 }
 
 export function NavRail({ sections, launcher, launcherState }: Props) {
+  const { tr } = useTr()
   const [tip, setTip] = useState<{ group?: string; label: string; top: number } | null>(null)
   const [open, setOpen] = useState(false)
   const flyout = useRef<HTMLDivElement>(null)
@@ -62,7 +64,7 @@ export function NavRail({ sections, launcher, launcherState }: Props) {
   }
 
   return (
-    <nav className="nav-rail" aria-label="Navigation principale">
+    <nav className="nav-rail" aria-label={tr('Navigation principale', 'Main navigation')}>
       <div className="nav-rail-items">
         {sections.map((items, i) => (
           <div key={items[0]?.id ?? i} className="nav-rail-section">

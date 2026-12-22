@@ -9,6 +9,7 @@ import { Check, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import { notifyApi, type NotifyMe } from '../../api/notify'
+import { useTr } from '../../i18n'
 import { useProject } from '../../ProjectContext'
 import { useWorkProfile } from '../../WorkProfileContext'
 import { BUILTIN_PROFILES, type ProfileRef, type WorkProfile } from '../../lib/workProfiles'
@@ -33,6 +34,7 @@ const field = { display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWi
 function ProfileChips({ title, profiles, source, active, onApply }: {
   title?: string; profiles: WorkProfile[]; source: ProfileRef['source']; active: ProfileRef; onApply: (ref: ProfileRef) => void
 }) {
+  const { tr } = useTr()
   if (!profiles.length) return null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -40,7 +42,7 @@ function ProfileChips({ title, profiles, source, active, onApply }: {
       <div className="work-profile-seg">
         {profiles.map(p => {
           const on = active.source === source && active.id === p.id
-          return <button key={p.id} role="radio" aria-checked={on} data-on={on || undefined} onClick={() => onApply({ source, id: p.id })}>{p.name}</button>
+          return <button key={p.id} role="radio" aria-checked={on} data-on={on || undefined} onClick={() => onApply({ source, id: p.id })}>{tr(p.name, p.nameEn ?? p.name)}</button>
         })}
       </div>
     </div>
@@ -48,6 +50,7 @@ function ProfileChips({ title, profiles, source, active, onApply }: {
 }
 
 export function WelcomeDialog() {
+  const { tr } = useTr()
   const { project } = useProject()
   const wp = useWorkProfile()
   const [open, setOpen] = useState(false)
@@ -109,11 +112,11 @@ export function WelcomeDialog() {
         <Dialog.Content className="work-profile-dialog" style={{ width: 'min(460px, calc(100vw - 32px))' }} aria-describedby={undefined}
           onInteractOutside={e => e.preventDefault()}>
           <div className="work-profile-heading">
-            <Dialog.Title>Bienvenue sur {project}</Dialog.Title>
-            <Dialog.Close aria-label="Fermer"><X size={16} /></Dialog.Close>
+            <Dialog.Title>{tr('Bienvenue sur', 'Welcome to')} {project}</Dialog.Title>
+            <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, margin: '12px 0 16px' }} aria-label={`Étape ${step + 1} sur ${steps.length}`}>
+          <div style={{ display: 'flex', gap: 6, margin: '12px 0 16px' }} aria-label={tr(`Étape ${step + 1} sur ${steps.length}`, `Step ${step + 1} of ${steps.length}`)}>
             {steps.map((s, i) => (
               <span key={s} style={{ flex: 1, height: 3, borderRadius: 2, background: i <= step ? 'var(--accent)' : 'var(--rule-2)' }} />
             ))}
@@ -121,40 +124,40 @@ export function WelcomeDialog() {
 
           {key === 'name' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontWeight: 600 }}>Ton nom</div>
+              <div style={{ fontWeight: 600 }}>{tr('Ton nom', 'Your name')}</div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <label style={field}>Prénom<input autoFocus value={first} onChange={e => setFirst(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && first.trim()) void next() }} /></label>
-                <label style={field}>Nom<input value={last} onChange={e => setLast(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && first.trim()) void next() }} /></label>
+                <label style={field}>{tr('Prénom', 'First name')}<input autoFocus value={first} onChange={e => setFirst(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && first.trim()) void next() }} /></label>
+                <label style={field}>{tr('Nom', 'Last name')}<input value={last} onChange={e => setLast(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && first.trim()) void next() }} /></label>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>Visible par l'équipe (Team, Production, chat).</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr("Visible par l'équipe (Team, Production, chat).", 'Visible to the team (Team, Production, chat).')}</div>
             </div>
           )}
 
           {key === 'profile' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontWeight: 600 }}>Ton profil de travail</div>
-              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>Règle ta page d'accueil, tes colonnes et tes notifications. Généraliste si tu touches à tout.</div>
+              <div style={{ fontWeight: 600 }}>{tr('Ton profil de travail', 'Your work profile')}</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr("Règle ta page d'accueil, tes colonnes et tes notifications. Généraliste si tu touches à tout.", 'Sets your home page, your columns and your notifications. Pick Generalist if you do a bit of everything.')}</div>
               <ProfileChips profiles={BUILTIN_PROFILES} source="builtin" active={wp.active} onApply={wp.applyProfile} />
-              <ProfileChips title={`Projet ${project}`} profiles={wp.projectProfiles} source="project" active={wp.active} onApply={wp.applyProfile} />
-              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>Modifiable à tout moment : Paramètres &gt; User &gt; Profil de travail.</div>
+              <ProfileChips title={tr(`Projet ${project}`, `Project ${project}`)} profiles={wp.projectProfiles} source="project" active={wp.active} onApply={wp.applyProfile} />
+              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Modifiable à tout moment : Paramètres > User > Profil de travail.', 'You can change it at any time: Settings > User > Work profile.')}</div>
             </div>
           )}
 
           {key === 'discord' && me && project && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontWeight: 600 }}>Lier ton Discord</div>
-              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>Pour recevoir tes mentions et tâches en message privé du bot.</div>
+              <div style={{ fontWeight: 600 }}>{tr('Lier ton Discord', 'Link your Discord')}</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Pour recevoir tes mentions et tâches en message privé du bot.', 'To get your mentions and tasks as a private message from the bot.')}</div>
               <DiscordLink project={project} me={me} onChange={setMe} />
             </div>
           )}
 
           <div className="work-profile-actions" style={{ marginTop: 20 }}>
-            {step > 0 && <button onClick={() => setStep(step - 1)}>Retour</button>}
+            {step > 0 && <button onClick={() => setStep(step - 1)}>{tr('Retour', 'Back')}</button>}
             <span style={{ flex: 1 }} />
-            {key === 'discord' && !me?.discord_linked && <button onClick={close}>Plus tard</button>}
+            {key === 'discord' && !me?.discord_linked && <button onClick={close}>{tr('Plus tard', 'Later')}</button>}
             <button disabled={busy || (key === 'name' && !first.trim())} onClick={() => void next()}
               style={{ background: 'var(--accent)', borderColor: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 600 }}>
-              {isLast ? <><Check size={13} /> Terminer</> : 'Suivant'}
+              {isLast ? <><Check size={13} /> {tr('Terminer', 'Finish')}</> : tr('Suivant', 'Next')}
             </button>
           </div>
         </Dialog.Content>

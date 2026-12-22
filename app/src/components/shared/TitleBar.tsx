@@ -9,7 +9,7 @@ import { FluxLogo } from './Logo'
 import { Console } from './Console'
 import { SlideToConfirm } from './SlideToConfirm'
 import { runCloseGuards } from './closeGuard'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { useShareLatency } from '../../lib/adaptivePoll'
 
 interface Props {
@@ -46,6 +46,7 @@ const IS_DETACHED_WINDOW = new URLSearchParams(window.location.search).get('deta
 
 
 export function TitleBar({ username, unreadCount, onUserChange }: Props) {
+  const { tr } = useTr()
   const [settingsHov,  setSettingsHov]  = useState(false)
   const [bellHov,      setBellHov]      = useState(false)
   const [bellOpen,     setBellOpen]     = useState(false)
@@ -107,14 +108,14 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
       {share.slow && (
         <span
           className="no-drag"
-          title="Le serveur de fichiers répond lentement ; FLUX ralentit ses rafraîchissements."
+          title={tr('Le serveur de fichiers répond lentement ; FLUX ralentit ses rafraîchissements.', 'The file server is responding slowly; FLUX is refreshing less often.')}
           style={{
             fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-3)',
             padding: '2px 7px', border: '1px solid var(--rule-2)', borderRadius: 999,
             background: 'var(--paper-2)', whiteSpace: 'nowrap', cursor: 'default',
           }}
         >
-          Partage lent ({(share.medianMs / 1000).toFixed(1)} s)
+          {tr('Partage lent (', 'Slow share (')}{(share.medianMs / 1000).toFixed(1)} s)
         </span>
       )}
 

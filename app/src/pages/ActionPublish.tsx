@@ -14,6 +14,7 @@ import { api } from '../api/client'
 import { useProject } from '../ProjectContext'
 import { useSettings } from '../hooks/useSettings'
 import type { ActionField } from '../types'
+import { useTr } from '../i18n'
 
 // Find a field by its parameter name (the form is small and names are unique
 // enough here). Returns its addressing key for the values map.
@@ -23,6 +24,7 @@ function keyForName(fields: ActionField[], name: string): string | null {
 }
 
 export function ActionPublish() {
+  const { tr } = useTr()
   const { project } = useProject()
   const { settings } = useSettings()
   const user = settings?.username ?? undefined
@@ -42,7 +44,7 @@ export function ActionPublish() {
         for (const f of r.fields) seed[fieldKey(f)] = f.value ?? ''
         setValues(seed)
       })
-      .catch(e => toast.error(`Formulaire indisponible : ${e.message}`))
+      .catch(e => toast.error(tr(`Formulaire indisponible : ${e.message}`, `Form unavailable: ${e.message}`)))
   }, [])
 
   const sourceKey = useMemo(() => keyForName(fields, 'source_path'), [fields])
@@ -99,7 +101,7 @@ export function ActionPublish() {
         description,
         user,
       })
-      if (r.success) toast.success(`Publié : ${r.dest_path}`)
+      if (r.success) toast.success(tr(`Publié : ${r.dest_path}`, `Published: ${r.dest_path}`))
       else toast.error(r.message)
     } catch (e) {
       toast.error((e as Error).message)
@@ -113,7 +115,7 @@ export function ActionPublish() {
       <div style={{ padding: '12px 20px 10px', borderBottom: '1px solid var(--rule)', flexShrink: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>Publish (action)</div>
         <div className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>
-          Formulaire généré depuis l'action publish
+          {tr('Formulaire généré depuis l\'action publish', 'Form generated from the publish action')}
         </div>
       </div>
 
@@ -121,11 +123,11 @@ export function ActionPublish() {
         <div style={{ maxWidth: 620 }}>
           {!project && (
             <div className="lbl" style={{ fontSize: 11, color: 'var(--err)', marginBottom: 10 }}>
-              Aucun projet actif. Choisis un projet dans la barre de gauche.
+              {tr('Aucun projet actif. Choisis un projet dans la barre de gauche.', 'No active project. Choose a project in the left bar.')}
             </div>
           )}
 
-          <SecTitle>Paramètres</SecTitle>
+          <SecTitle>{tr('Paramètres', 'Settings')}</SecTitle>
           <ActionForm fields={fields} values={values} onChange={onChange} onPickPath={pickPath} />
 
           <SecTitle>Destination</SecTitle>
@@ -133,12 +135,12 @@ export function ActionPublish() {
             className="subcard"
             style={{ padding: '10px 12px', fontSize: 12, color: dest ? 'var(--ink)' : 'var(--ink-4)', wordBreak: 'break-all' }}
           >
-            {dest ?? (destMsg || 'Renseigne un fichier pour voir la destination')}
+            {dest ?? (destMsg || tr('Renseigne un fichier pour voir la destination', 'Enter a file to see the destination'))}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
             <Btn primary disabled={!canPublish} onClick={publish}>
-              {busy ? 'Publication...' : 'Publier'}
+              {busy ? tr('Publication...', 'Publishing...') : tr('Publier', 'Publish')}
             </Btn>
           </div>
         </div>

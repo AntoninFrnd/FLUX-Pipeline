@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { StartPageRedirect, WorkProfileProvider, useWorkProfile } from './WorkProfileContext'
-import { notificationReason, REASON_LABEL } from './lib/activityNotify'
+import { notificationReason, REASON_LABEL, REASON_LABEL_EN } from './lib/activityNotify'
 import { useProject } from './ProjectContext'
 import { WorkProfileDialog } from './components/shared/WorkProfileDialog'
 import { WelcomeDialog } from './components/shared/WelcomeDialog'
@@ -36,13 +36,14 @@ import { FirstLaunch }   from './pages/FirstLaunch'
 import { Login }         from './pages/Login'
 import type { Settings } from './types'
 import { applyAccentPreset, followAccentFromOtherWindows } from './lib/accentPresets'
-import { useI18n } from './i18n'
+import { useI18n, useTr } from './i18n'
 import { Toaster, toast } from 'sonner'
 
 // Watches the current user's unread @mentions and pops a floating toast
 // (bottom-right) whenever a NEW one arrives. Silent on first load so it never
 // replays the backlog. Must live inside the router (uses navigate).
 function MentionWatcher() {
+  const { tr } = useTr()
   const navigate = useNavigate()
   const { mentions, loaded } = useMentionsFeed()
   const { prefs } = useWorkProfile()
@@ -58,15 +59,15 @@ function MentionWatcher() {
       seen.current.add(m.id)
       if (m.read) continue   // already-read history that scrolled in — don't toast
       if (!enabled.current) continue   // turned off in the work profile (ADR 0043)
-      toast(`${m.from_user} t'a mentionné`, {
+      toast(tr(`${m.from_user} t'a mentionné`, `${m.from_user} mentioned you`), {
         description: m.text,
         position: 'bottom-right',
         duration: 6000,
-        action: { label: 'Voir', onClick: () => navigate('/') },
+        action: { label: tr('Voir', 'View'), onClick: () => navigate('/') },
       })
       // Native Windows notification (bottom-right + system sound), even when
       // FLUX isn't the focused window.
-      void window.electronAPI?.showNotification?.(`${m.from_user} t'a mentionné`, m.text)
+      void window.electronAPI?.showNotification?.(tr(`${m.from_user} t'a mentionné`, `${m.from_user} mentioned you`), m.text)
     }
   }, [mentions, loaded, navigate])
   return null
@@ -78,6 +79,7 @@ function MentionWatcher() {
 // profile adds publishes / comments / errors of other artists (ADR 0043).
 // Silent on the first snapshot of a project so its backlog isn't replayed.
 function FavoriteWatcher() {
+  const { tr } = useTr()
   const { events, loaded, project: feedProject } = useActivityFeed()
   const { prefs } = useWorkProfile()
   const { project } = useProject()
@@ -98,16 +100,16 @@ function FavoriteWatcher() {
       if (!e.file || !e.project) continue
       const reason = notificationReason(e, { ...ctxRef.current, followed: !!e.reason })
       if (!reason) continue
-      const why = e.reason ? REASON_LABEL[e.reason] : ''
+      const why = e.reason ? tr(REASON_LABEL[e.reason], REASON_LABEL_EN[e.reason]) : ''
       const title = reason === 'followed'
         ? `${e.user} · ${e.action === 'comment' ? 'commentaire' : e.action} · ${why}`
-        : reason === 'error' ? `${e.user} · erreur` : `${e.user} · ${e.action}`
+        : reason === 'error' ? tr(`${e.user} · erreur`, `${e.user} · error`) : `${e.user} · ${e.action}`
       const body  = e.file
       toast(title, {
         description: body,
         position: 'bottom-right',
         duration: 6000,
-        action: { label: 'Voir', onClick: () => window.dispatchEvent(new Event('flux:open-activity')) },
+        action: { label: tr('Voir', 'View'), onClick: () => window.dispatchEvent(new Event('flux:open-activity')) },
       })
       void window.electronAPI?.showNotification?.(title, body)
     }
@@ -254,6 +256,7 @@ function BackendDownScreen() {
 }
 
 export function App() {
+  const { tr } = useTr()
   const { settings, loading } = useSettings()
   // Apply theme CSS vars from settings
   useEffect(() => {
@@ -272,7 +275,7 @@ export function App() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <span className="text-sm text-gray-500">Chargement…</span>
+        <span className="text-sm text-gray-500">{tr('Chargement…', 'Loading…')}</span>
       </div>
     )
   }

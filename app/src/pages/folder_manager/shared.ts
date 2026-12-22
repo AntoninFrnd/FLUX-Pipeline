@@ -4,6 +4,7 @@
 import { createContext, useContext } from 'react'
 import type { MutableRefObject } from 'react'
 import type { DccStatusMap } from '../../types'
+import { trNow } from '../../i18n'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -25,10 +26,7 @@ export interface ExplorerItem { name: string; isDir: boolean; legacy?: boolean }
 
 export const USD_EXTS = new Set(['.usd', '.usda', '.usdc', '.usdz'])
 
-// FR/EN pick for code outside React (toasts, menu builders). LanguageProvider keeps
-// <html lang> in sync with the UI language, so this follows useTr() without a hook.
-export const trNow = (fr: string, en: string): string =>
-  (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? en : fr)
+export { trNow }
 
 export interface SavedItem {
   label:   string

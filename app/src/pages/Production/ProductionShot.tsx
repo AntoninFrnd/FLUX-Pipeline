@@ -38,7 +38,7 @@ import { REF_CHANGE_EVENT, usePreviewOrigin, usePreviewSource } from './previewS
 import { openInKeyframe } from '../../lib/keyframe'
 import { api } from '../../api/client'
 import { useProject } from '../../ProjectContext'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import type {
   ProductionSequence, ProductionShot as Shot, ProductionState,
 } from '../../types'
@@ -158,6 +158,7 @@ function useLocalNumber(key: string, def: number, clampMin: number, clampMax: nu
 }
 
 export function ProductionShot({ state, setState, selection, setSelection, onEntityClicked, onCreate }: Props) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const { project } = useProject()
 
@@ -529,9 +530,9 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
           <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)', minWidth: 34 }}>{Math.round(vZoom * 100)}%</span>
         </div>
 
-        <button onClick={fitAll} disabled={sequences.length === 0} title="Tout voir"
+        <button onClick={fitAll} disabled={sequences.length === 0} title={tr('Tout voir', 'See all')}
           style={{ ..._zoomBtn, width: 'auto', padding: '0 8px', gap: 5, fontSize: 11 }}>
-          <Maximize2 size={11} strokeWidth={2} /> Tout voir
+          <Maximize2 size={11} strokeWidth={2} /> {tr('Tout voir', 'See all')}
         </button>
 
         {/* Bookmarks */}
@@ -539,13 +540,13 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
           <button
             onClick={() => gotoBookmark(-1)}
             disabled={bookmarkPositions.length === 0}
-            title="Bookmark précédent"
+            title={tr('Bookmark précédent', 'Previous bookmark')}
             style={{ ..._zoomBtn, opacity: bookmarkPositions.length === 0 ? 0.4 : 1 }}
           ><ChevronLeft size={12} strokeWidth={2} /></button>
           <button
             onClick={() => gotoBookmark(1)}
             disabled={bookmarkPositions.length === 0}
-            title="Bookmark suivant"
+            title={tr('Bookmark suivant', 'Next bookmark')}
             style={{ ..._zoomBtn, opacity: bookmarkPositions.length === 0 ? 0.4 : 1 }}
           ><ChevronRight size={12} strokeWidth={2} /></button>
           <button
@@ -553,8 +554,8 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
             disabled={!canBookmark}
             title={
               !canBookmark
-                ? 'Sélectionne une séquence ou un shot pour poser un bookmark'
-                : bookmarkActive ? 'Retirer le bookmark' : 'Poser un bookmark'
+                ? tr('Sélectionne une séquence ou un shot pour poser un bookmark', 'Select a sequence or a shot to set a bookmark')
+                : bookmarkActive ? tr('Retirer le bookmark', 'Remove the bookmark') : tr('Poser un bookmark', 'Set a bookmark')
             }
             style={{
               ..._zoomBtn,
@@ -643,7 +644,7 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
                       for (let f = Math.ceil(f0 / rulerStep) * rulerStep; f <= f0 + seqFrames[i]; f += rulerStep) ticks.push(f)
                     }
                     return (
-                      <div key={seq.id} title={`${seq.name} : ${seqFrames[i]} images, ${formatSeconds(seqFrames[i], fps)} a ${fps} fps`} style={{
+                      <div key={seq.id} title={tr(`${seq.name} : ${seqFrames[i]} images, ${formatSeconds(seqFrames[i], fps)} a ${fps} fps`, `${seq.name}: ${seqFrames[i]} frames, ${formatSeconds(seqFrames[i], fps)} to ${fps} fps`)} style={{
                         width: colWidths[i] - gap, marginRight: gap, position: 'relative', overflow: 'hidden',
                         borderLeft: i === 0 ? 'none' : '2px solid var(--rule-3)',
                         fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)',
@@ -712,7 +713,7 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
               {/* Vertical drag handle between tracks */}
               <div
                 onMouseDown={onHandleDown}
-                title="Redimensionner les rangées"
+                title={tr('Redimensionner les rangées', 'Resize the rows')}
                 style={{
                   height: 3, cursor: 'ns-resize',
                   background: 'var(--rule)',
@@ -794,13 +795,13 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
             const marked = bookmarkExistsFor(ctx.kind, ctx.id)
             return <>
               <Dropdown.Label className="production-menu-artist">{shot ? `${seq?.name ?? ''} ${shot.name}` : seq?.name}</Dropdown.Label>
-              <Dropdown.Item className="production-menu-item" onSelect={() => onEntityClicked?.()}>Éditer</Dropdown.Item>
-              <Dropdown.Item className="production-menu-item" onSelect={() => setMontage({ seqId })}>Montage de {seq?.name}</Dropdown.Item>
-              {shot && <Dropdown.Item className="production-menu-item" onSelect={() => keyframeShot(shot)}>Ouvrir dans Keyframe Pro</Dropdown.Item>}
-              <Dropdown.Item className="production-menu-item" onSelect={() => keyframeSeq(seqId)}>Montage de {seq?.name} dans Keyframe Pro</Dropdown.Item>
+              <Dropdown.Item className="production-menu-item" onSelect={() => onEntityClicked?.()}>{tr('Éditer', 'Edit')}</Dropdown.Item>
+              <Dropdown.Item className="production-menu-item" onSelect={() => setMontage({ seqId })}>{tr('Montage de', 'Edit of')} {seq?.name}</Dropdown.Item>
+              {shot && <Dropdown.Item className="production-menu-item" onSelect={() => keyframeShot(shot)}>{tr('Ouvrir dans Keyframe Pro', 'Open in Keyframe Pro')}</Dropdown.Item>}
+              <Dropdown.Item className="production-menu-item" onSelect={() => keyframeSeq(seqId)}>{tr('Montage de', 'Edit of')} {seq?.name} {tr('dans Keyframe Pro', 'in Keyframe Pro')}</Dropdown.Item>
               <Dropdown.Item className="production-menu-item" onSelect={() => persistBookmarks(marked
                 ? bookmarks.filter(b => !(b.kind === ctx.kind && b.entityId === ctx.id))
-                : [...bookmarks, { kind: ctx.kind, entityId: ctx.id }])}>{marked ? 'Retirer le bookmark' : 'Poser un bookmark'}</Dropdown.Item>
+                : [...bookmarks, { kind: ctx.kind, entityId: ctx.id }])}>{marked ? tr('Retirer le bookmark', 'Remove the bookmark') : tr('Poser un bookmark', 'Set a bookmark')}</Dropdown.Item>
             </>
           })()}
         </Dropdown.Content></Dropdown.Portal>
@@ -899,6 +900,7 @@ function SeqClip({ seq, width, height, active, onClick, onContextMenu, onDragSta
   onDrop:      React.DragEventHandler
   shotCount:   number
 }) {
+  const { tr } = useTr()
   const num = parseNum(seq.name)
   const numStr = Number.isNaN(num) ? seq.name : seq.name
   const seqColor = effectiveSeqColor(seq)
@@ -915,7 +917,7 @@ function SeqClip({ seq, width, height, active, onClick, onContextMenu, onDragSta
       onDragStart={onDragStart}
       onDrop={onDrop}
       acceptType="text/flux-seq-id"
-      title={`${seq.name}${seq.label ? ` — ${seq.label}` : ''} · ${shotCount} shot${shotCount > 1 ? 's' : ''}${seq.locked ? ' · verrouillée' : ''}`}
+      title={`${seq.name}${seq.label ? ` — ${seq.label}` : ''} · ${shotCount} shot${shotCount > 1 ? 's' : ''}${seq.locked ? tr(' · verrouillée', ' · locked') : ''}`}
       badge={seq.locked ? 'LOCK' : undefined}
     />
   )
@@ -938,13 +940,14 @@ function ShotClip({ shot, frames, fps, onResizeDown, width, height, active, play
   onDrop:      React.DragEventHandler
   seqColor:    string
 }) {
+  const { tr } = useTr()
   const num = parseNum(shot.name)
   const numStr = Number.isNaN(num) ? shot.name : shot.name
   // Shots that override (don't inherit tasks or assets from the parent seq)
   // get a distinct fill — accent hue instead of the seq-derived color.
   const override = !shot.inherit_steps || !shot.inherit_assets
   const base = shotColorFromSeqColor(seqColor)
-  const range = hasRange(shot) ? `${shot.frame_start}-${shot.frame_end}` : 'sans plage, defaut'
+  const range = hasRange(shot) ? `${shot.frame_start}-${shot.frame_end}` : tr('sans plage, defaut', 'no range, default')
   return (
     <Clip
       width={width} height={height}
@@ -962,10 +965,10 @@ function ShotClip({ shot, frames, fps, onResizeDown, width, height, active, play
       acceptType="text/flux-shot-id"
       title={
         `${shot.name}${shot.label ? ` — ${shot.label}` : ''}\n${frames} images, ${formatSeconds(frames, fps)} (${range})` +
-        (hasMedia ? '\nAperçu disponible' : '\nRien de publié en Production') +
-        '\nBord droit : glisser pour changer la duree' +
+        (hasMedia ? tr('\nAperçu disponible', '\nPreview available') : tr('\nRien de publié en Production', '\nNothing published in Production')) +
+        tr('\nBord droit : glisser pour changer la duree', '\nRight edge: drag to change the duration') +
         (override ? '\nOverrides seq' : '') +
-        (locked ? '\nVerrouillé' : '')
+        (locked ? tr('\nVerrouillé', '\nLocked') : '')
       }
       badge={locked ? 'LOCK' : override ? 'OVR' : undefined}
     />
@@ -991,6 +994,7 @@ function Clip({ width, height, color, big, small, active, playing, dot, onClick,
   title:       string
   badge?:      string
 }) {
+  const { tr } = useTr()
   const [dragOver, setDragOver] = useState(false)
   // A press on the resize grip must not start the reorder drag of the clip.
   const resizingRef = useRef(false)
@@ -1065,7 +1069,7 @@ function Clip({ width, height, color, big, small, active, playing, dot, onClick,
       )}
       {onResizeDown && width >= 8 && (
         <div
-          title="Glisser : duree du shot"
+          title={tr('Glisser : duree du shot', 'Drag: shot duration')}
           onMouseDown={e => {
             resizingRef.current = true
             const release = () => { resizingRef.current = false; window.removeEventListener('mouseup', release) }

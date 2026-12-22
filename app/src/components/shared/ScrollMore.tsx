@@ -5,12 +5,14 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState,
   type CSSProperties, type ReactNode, type UIEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { useTr } from '../../i18n'
 
 export const ScrollMore = forwardRef<HTMLDivElement, {
   children: ReactNode
   style?: CSSProperties
   onScroll?: (e: UIEvent<HTMLDivElement>) => void
 }>(function ScrollMore({ children, style, onScroll }, ref) {
+  const { tr } = useTr()
   const inner = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => inner.current as HTMLDivElement)
   const [more, setMore] = useState(false)
@@ -39,7 +41,7 @@ export const ScrollMore = forwardRef<HTMLDivElement, {
         {children}
       </div>
       {more && (
-        <button type="button" aria-label="Descendre" title="Il y a la suite plus bas"
+        <button type="button" aria-label={tr('Descendre', 'Scroll down')} title={tr('Il y a la suite plus bas', 'There is more below')}
           onClick={() => inner.current?.scrollBy({ top: inner.current.clientHeight * 0.8, behavior: 'smooth' })}
           style={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', width: 28, height: 22,
             display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 11, cursor: 'pointer',

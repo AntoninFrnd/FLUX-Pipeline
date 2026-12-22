@@ -1,5 +1,7 @@
 # FLUX avec Rez
 
+[English version](REZ.en.md)
+
 > Statut : `package.py` n'a **pas** été résolu ni construit avec un vrai Rez (non installé).
 > Les commandes `rez-*` ci-dessous suivent la doc Rez et restent à vérifier.
 

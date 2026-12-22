@@ -41,12 +41,12 @@ export interface WorkPrefs {
 
 export type NotifyKey = 'notifyMention' | 'notifyFollowed' | 'notifyPublish' | 'notifyComment' | 'notifyError'
 
-export const NOTIFY_OPTIONS: { key: NotifyKey; label: string; hint: string }[] = [
-  { key: 'notifyMention', label: 'Mentions', hint: 'Quand un artiste vous mentionne dans le chat' },
-  { key: 'notifyFollowed', label: 'Tâches suivies', hint: 'Publish ou commentaire sur une tâche en favori' },
-  { key: 'notifyPublish', label: 'Publishs du projet', hint: 'Chaque publish d\'un autre artiste du projet actif' },
-  { key: 'notifyComment', label: 'Commentaires du projet', hint: 'Chaque commentaire d\'un autre artiste du projet actif' },
-  { key: 'notifyError', label: 'Erreurs', hint: 'Échecs de publish ou d\'export du projet actif' },
+export const NOTIFY_OPTIONS: { key: NotifyKey; label: string; labelEn: string; hint: string; hintEn: string }[] = [
+  { key: 'notifyMention', label: 'Mentions', labelEn: 'Mentions', hint: 'Quand un artiste vous mentionne dans le chat', hintEn: 'When an artist mentions you in the chat' },
+  { key: 'notifyFollowed', label: 'Tâches suivies', labelEn: 'Followed tasks', hint: 'Publish ou commentaire sur une tâche en favori', hintEn: 'Publish or comment on a favorite task' },
+  { key: 'notifyPublish', label: 'Publishs du projet', labelEn: 'Project publishes', hint: 'Chaque publish d\'un autre artiste du projet actif', hintEn: 'Every publish of another artist of the active project' },
+  { key: 'notifyComment', label: 'Commentaires du projet', labelEn: 'Project comments', hint: 'Chaque commentaire d\'un autre artiste du projet actif', hintEn: 'Every comment of another artist of the active project' },
+  { key: 'notifyError', label: 'Erreurs', labelEn: 'Errors', hint: 'Échecs de publish ou d\'export du projet actif', hintEn: 'Publish or export failures of the active project' },
 ]
 
 export type ProfileSource = 'builtin' | 'project' | 'user'
@@ -54,6 +54,7 @@ export type ProfileSource = 'builtin' | 'project' | 'user'
 export interface WorkProfile {
   id: string
   name: string
+  nameEn?: string   // built-in profiles only; a saved profile keeps the name the artist typed
   prefs: Partial<WorkPrefs>
 }
 
@@ -65,8 +66,8 @@ export interface UserWorkProfile {
   custom: WorkProfile[]
 }
 
-export const START_PAGES: { value: StartPage; label: string }[] = [
-  { value: '/', label: 'Accueil' },
+export const START_PAGES: { value: StartPage; label: string; labelEn?: string }[] = [
+  { value: '/', label: 'Accueil', labelEn: 'Home' },
   { value: '/production?mode=shot', label: 'Production · Shots' },
   { value: '/production?mode=asset', label: 'Production · Assets' },
   { value: '/publisher', label: 'Publisher' },
@@ -93,7 +94,7 @@ export const DEFAULT_PREFS: WorkPrefs = {
 // Department names match the default Production departments (tracking.ts); a project
 // with other names simply shows every column until the artist ticks its own.
 export const BUILTIN_PROFILES: WorkProfile[] = [
-  { id: 'generalist', name: 'Généraliste', prefs: {} },
+  { id: 'generalist', name: 'Généraliste', nameEn: 'Generalist', prefs: {} },
   { id: 'modeling', name: 'Modeling', prefs: { startPage: '/production?mode=asset', publisherSoft: 'Maya', productionDepartments: 'MODELING' } },
   { id: 'rigging', name: 'Rigging', prefs: { startPage: '/production?mode=asset', publisherSoft: 'Maya', productionDepartments: 'MODELING,RIGGING' } },
   { id: 'texturing', name: 'Texturing / Lookdev', prefs: { startPage: '/production?mode=asset', publisherSoft: 'Painter', productionDepartments: 'MODELING,LOOK,GROOM' } },
@@ -101,7 +102,7 @@ export const BUILTIN_PROFILES: WorkProfile[] = [
   { id: 'fx_lighting', name: 'FX / Lighting', prefs: { startPage: '/production?mode=shot', publisherSoft: 'Houdini', productionDepartments: 'ANIMATION,FX,LIGHTING,RENDERING,LOOK' } },
   { id: 'compositing', name: 'Compositing', prefs: { startPage: '/production?mode=shot', publisherSoft: 'Nuke', productionDepartments: 'LIGHTING,RENDERING,COMPOSITING' } },
   { id: 'production', name: 'Production', prefs: { startPage: '/production?mode=shot', notifyPublish: true, notifyComment: true, notifyError: true } },
-  { id: 'td', name: 'TD / Avancé', prefs: { launcher: 'full', notifyError: true } },
+  { id: 'td', name: 'TD / Avancé', nameEn: 'TD / Advanced', prefs: { launcher: 'full', notifyError: true } },
 ]
 
 export const DEFAULT_REF: ProfileRef = { source: 'builtin', id: 'generalist' }
