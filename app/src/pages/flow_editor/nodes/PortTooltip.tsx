@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { portColor, type Connection } from '../portTypes'
 import type { PortSpec } from '../types'
 import { formatValue, useTr } from '../useTr'
+import { trNow } from '../../../i18n'
 
 export interface PortHover { port: PortSpec; side: 'in' | 'out'; rect: DOMRect; refusal?: Connection | null }
 
@@ -116,16 +117,16 @@ function typeHint(type: string, tr: (fr: string, en: string) => string): string 
   if (type.startsWith('list[')) return tr(`Une liste (${type}) : relie une liste, ou une valeur par ligne.`, `A list (${type}): link a list, or one value per line.`)
   if (type.startsWith('session[')) return tr(`Une session de logiciel (${type}) : relie la sortie session d'un node Instance.`, `A software session (${type}): link the session output of an Instance node.`)
   const hints: Record<string, [string, string]> = {
-    str: ['Du texte.', 'Text.'],
+    str: [trNow('Du texte.', 'Text.'), 'Text.'],
     int: ['Un nombre entier.', 'A whole number.'],
     float: ['Un nombre (decimales acceptees).', 'A number (decimals accepted).'],
-    bool: ['Vrai ou faux (case a cocher).', 'True or false (checkbox).'],
-    path: ['Un chemin de fichier ($FLUX/... accepte).', 'A file path ($FLUX/... accepted).'],
-    dir: ['Un chemin de dossier ($FLUX/... accepte).', 'A folder path ($FLUX/... accepted).'],
+    bool: [trNow('Vrai ou faux (case a cocher).', 'True or false (checkbox).'), 'True or false (checkbox).'],
+    path: [trNow('Un chemin de fichier ($FLUX/... accepte).', 'A file path ($FLUX/... accepted).'), 'A file path ($FLUX/... accepted).'],
+    dir: [trNow('Un chemin de dossier ($FLUX/... accepte).', 'A folder path ($FLUX/... accepted).'), 'A folder path ($FLUX/... accepted).'],
     dict: ['Un dictionnaire de valeurs (JSON).', 'A dictionary of values (JSON).'],
-    pattern: ['Un motif facon Houdini : *.png ^*_old*, vide = tout.', 'A Houdini style pattern: *.png ^*_old*, empty = all.'],
+    pattern: [trNow('Un motif facon Houdini : *.png ^*_old*, vide = tout.', 'A Houdini-style pattern: *.png ^*_old*, empty = everything.'), 'A Houdini style pattern: *.png ^*_old*, empty = all.'],
     publish: ['Un publish (FindPublishes, OnPublish, PublishFile).', 'A publish (FindPublishes, OnPublish, PublishFile).'],
-    dcc_node: ['Un node de logiciel (Maya, Houdini...).', 'A software node (Maya, Houdini...).'],
+    dcc_node: [trNow('Un node de logiciel (Maya, Houdini...).', 'A software node (Maya, Houdini...).'), 'A software node (Maya, Houdini...).'],
   }
   const h = hints[type]
   return h ? `${tr(h[0], h[1])} (${type})` : type

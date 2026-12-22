@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Info } from 'lucide-react'
-import { useI18n } from '../../i18n'
+import { useI18n, trNow } from '../../i18n'
 import type { RenderBladeState, RenderJob } from '../../api/client'
 
 export type Tr = (fr: string, en: string) => string
@@ -50,14 +50,14 @@ export const BLADE_COLOR: Record<RenderBladeState, string> = {
 
 export function bladeStateLabel(state: RenderBladeState, tr: Tr): string {
   const l: Record<RenderBladeState, [string, string]> = {
-    free: ['Libre', 'Free'], busy: ['Occupe', 'Busy'], nimby: ['Poste utilise', 'In use (NIMBY)'], offline: ['Eteint', 'Offline'],
+    free: [trNow('Libre', 'Free'), 'Free'], busy: [trNow('Occupe', 'Busy'), 'Busy'], nimby: [trNow('Poste utilise', 'Machine in use'), 'In use (NIMBY)'], offline: ['Eteint', 'Offline'],
   }
   return tr(...l[state])
 }
 
 export function stateLabel(state: string, tr: Tr): string {
   const labels: Record<string, [string, string]> = {
-    active: ['En cours', 'Running'], error: ['Erreur', 'Error'], done: ['Fini', 'Done'],
+    active: ['En cours', 'Running'], error: [trNow('Erreur', 'Error'), 'Error'], done: [trNow('Fini', 'Done'), 'Done'],
     paused: ['Pause', 'Paused'], waiting: ['En attente', 'Waiting'], deleted: ['Supprime', 'Deleted'],
   }
   const l = labels[state]
