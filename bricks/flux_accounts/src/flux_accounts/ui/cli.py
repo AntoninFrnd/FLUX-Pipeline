@@ -16,9 +16,11 @@ import json
 import sys
 from pathlib import Path
 
+from flux_runtime.json_files import FilePrefs
+
 from flux_accounts.core.errors import AccountError
 from flux_accounts.core.ports import any_non_empty_name
-from flux_accounts.infrastructure.account_folder import ALIASES_FILE_NAME, PREFS_FILE_NAME, FilePrefs, FolderRecords
+from flux_accounts.infrastructure.account_folder import ALIASES_FILE_NAME, PREFS_FILE_NAME, FolderRecords
 from flux_accounts.services.aliases import Aliases
 from flux_accounts.services.artist_rename import ArtistRename
 from flux_accounts.services.local_identity import LocalIdentity

@@ -16,9 +16,11 @@ import sys
 from pathlib import Path
 from typing import cast
 
+from flux_runtime.json_files import FilePrefs
+
 from flux_settings.core.errors import SettingError
 from flux_settings.core.switches import SWITCHES
-from flux_settings.infrastructure.settings_files import FilePrefs, FolderProjectFiles
+from flux_settings.infrastructure.settings_files import FolderProjectFiles
 from flux_settings.services.machine_switches import MachineSwitches
 from flux_settings.services.project_settings import ProjectSettings
 

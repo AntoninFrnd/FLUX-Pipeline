@@ -15,7 +15,9 @@ import os
 import sys
 from pathlib import Path
 
-from flux_shelves.infrastructure.standalone import FilePrefs, NoBridges, NoHoudini, no_build
+from flux_runtime.json_files import FilePrefs
+
+from flux_shelves.infrastructure.standalone import NoBridges, NoHoudini, no_build
 from flux_shelves.infrastructure.user_dirs import machine_dirs, staging_dir
 from flux_shelves.services.kit import ShelfKit, assemble
 from flux_shelves.services.shelves import SUPPORTED_DCCS

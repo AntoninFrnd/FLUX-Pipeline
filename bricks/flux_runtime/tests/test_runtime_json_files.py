@@ -61,6 +61,19 @@ class JsonFilesTest(unittest.TestCase):
         self.assertIsNone(json_files.file_validator(self.dir / "missing"))
         self.assertEqual(json_files.sig_token((255, 16)), "ff-10")
 
+    def test_file_prefs_reads_and_writes_one_key_at_a_time(self):
+        prefs = json_files.FilePrefs(self.dir / "prefs.json")
+        self.assertIsNone(prefs.get("theme"))
+        prefs.set("theme", "dark")
+        prefs.set("lang", "fr")
+        self.assertEqual((prefs.get("theme"), prefs.get("lang")), ("dark", "fr"))
+
+    def test_file_prefs_set_raises_when_the_file_cannot_be_written(self):
+        blocker = self.dir / "blocker"
+        blocker.write_text("a file, not a folder", encoding="utf-8")
+        with self.assertRaises(OSError):
+            json_files.FilePrefs(blocker / "prefs.json").set("theme", "dark")
+
 
 if __name__ == "__main__":
     unittest.main()
