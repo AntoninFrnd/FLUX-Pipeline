@@ -134,11 +134,11 @@ export function DiskUsage() {
       )}
 
       <div style={{ display: 'flex', gap: 20, marginBottom: 16, flexWrap: 'wrap' }}>
-        <Stat label="Racine" value={data?.root || '-'} mono />
+        <Stat label={tr('Racine', 'Root')} value={data?.root || '-'} mono />
         <Stat label={tr('Fichiers scannés', 'Scanned files')} value={fileCount.toLocaleString('fr')} />
         <Stat label="Total" value={humanSize(total)} />
-        <Stat label={byProject.length > 1 ? tr('Scan le plus ancien', 'Oldest scan') : 'Dernier scan'}
-          value={data?.scanned_at ? `${scanDate(data.scanned_at)} par ${data.scanned_by}` : tr('jamais', 'never')} />
+        <Stat label={byProject.length > 1 ? tr('Scan le plus ancien', 'Oldest scan') : tr('Dernier scan', 'Last scan')}
+          value={data?.scanned_at ? tr(`${scanDate(data.scanned_at)} par ${data.scanned_by}`, `${scanDate(data.scanned_at)} by ${data.scanned_by}`) : tr('jamais', 'never')} />
       </div>
 
       {byProject.length > 0 && (

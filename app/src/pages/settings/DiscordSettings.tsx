@@ -63,7 +63,7 @@ export function DiscordUser({ project }: { project: string | null }) {
   const on = me.prefs.channel === 'discord'
   return (
     <>
-      <SecTitle>Notifications Discord</SecTitle>
+      <SecTitle>{tr('Notifications Discord', 'Discord notifications')}</SecTitle>
       <div className="card" style={card}>
         <label style={{ ...row, cursor: 'pointer' }}>
           <BellRing size={13} strokeWidth={1.75} color="var(--ink-3)" />
@@ -76,7 +76,7 @@ export function DiscordUser({ project }: { project: string | null }) {
         {on && !me.project_has_bot && (
           <>
             <div style={row}>
-              <input style={inputStyle} value={discordId} placeholder="Identifiant Discord (nombre)" disabled={busy}
+              <input style={inputStyle} value={discordId} placeholder={tr('Identifiant Discord (nombre)', 'Discord ID (number)')} disabled={busy}
                 onChange={e => setDiscordId(e.target.value.replace(/\D/g, ''))} />
               <Btn sm ghost disabled={busy || discordId === me.prefs.discord_id}
                 onClick={() => void save({ discord_id: discordId }, tr('Identifiant Discord enregistré', 'Discord ID saved'))}>{tr('Enregistrer', 'Save')}</Btn>
@@ -90,7 +90,7 @@ export function DiscordUser({ project }: { project: string | null }) {
 
         {on && (
           <div style={{ ...row, flexWrap: 'wrap', gap: 10 }}>
-            <span style={{ fontSize: 11, color: 'var(--ink-2)' }}>Recevoir :</span>
+            <span style={{ fontSize: 11, color: 'var(--ink-2)' }}>{tr('Recevoir :', 'Receive:')}</span>
             {TYPES.map(t => {
               const muted = me.prefs.muted ?? []
               const checked = !muted.includes(t.id)
@@ -153,8 +153,8 @@ function BotBody({ project, bot, ro, reload }: { project: string; bot: NotifyBot
         <Bot size={13} strokeWidth={1.75} color="var(--ink-3)" />
         <span style={{ flex: 1, fontSize: 11, color: 'var(--ink-2)' }}>
           {bot.name} {tr('sur', 'on')} {bot.host}{hereIsHost ? tr(' (ce PC)', '(this PC)') : ''} :{' '}
-          <b style={{ color: bot.online ? 'var(--ok)' : 'var(--warn)' }}>{bot.online ? 'en ligne' : 'hors ligne'}</b>
-          {others.length > 0 && <span style={hint}> · secours : {others.join(', ')}</span>}
+          <b style={{ color: bot.online ? 'var(--ok)' : 'var(--warn)' }}>{bot.online ? tr('en ligne', 'online') : tr('hors ligne', 'offline')}</b>
+          {others.length > 0 && <span style={hint}> {tr('· secours :', '· backup:')} {others.join(', ')}</span>}
         </span>
         <Btn sm ghost disabled={off} onClick={() => void run(() => notifyApi.removeBot(project), tr('Bot retiré du projet', 'Bot removed from the project'))}>{tr('Retirer le bot', 'Remove the bot')}</Btn>
       </div>
@@ -220,7 +220,7 @@ export function DiscordProjectSettings({ project }: { project: string }) {
   const missing = data.without_channel.length
   return (
     <>
-      <SecTitle>Notifications Discord</SecTitle>
+      <SecTitle>{tr('Notifications Discord', 'Discord notifications')}</SecTitle>
       <div className="card" style={card}>
         {!data.can_edit && <div style={hint}>{tr('Modifiable par un lead ou un supervisor.', 'Editable by a lead or a supervisor.')}</div>}
 
@@ -236,7 +236,7 @@ export function DiscordProjectSettings({ project }: { project: string }) {
         <div style={hint}>{tr('Salon partagé : tout le salon lit la notification (mention de la personne), sans boutons.', 'Shared channel: the whole channel reads the notification (mention of the person), without buttons.')}</div>
 
         <div style={{ ...row, flexWrap: 'wrap', borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
-          <span style={label}>Regroupement</span>
+          <span style={label}>{tr('Regroupement', 'Grouping')}</span>
           <select value={s.digest_minutes} disabled={ro} onChange={e => void save({ digest_minutes: Number(e.target.value) }, tr('Délai enregistré', 'Delay saved'))} style={selectStyle}>
             {[1, 5, 10, 15, 30, 60].map(m => <option key={m} value={m}>{m} min</option>)}
           </select>

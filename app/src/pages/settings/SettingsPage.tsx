@@ -245,11 +245,11 @@ function OtherUsers({ currentUser }: { currentUser: string }) {
             <Btn sm ghost title={tr('Annuler', 'Cancel')} onClick={() => setRenaming(null)}><X size={11} /></Btn>
           </> : confirm === u ? <>
             <span style={{ fontSize: 11, color: 'var(--err)' }}>{tr('Supprimer', 'Delete')} {u} {tr('et ses données ?', 'and their data?')}</span>
-            <Btn sm ghost title="Confirmer" onClick={() => void run(() => api.deleteUser(u, proj))} style={{ color: 'var(--err)' }}><Check size={11} /></Btn>
+            <Btn sm ghost title={tr('Confirmer', 'Confirm')} onClick={() => void run(() => api.deleteUser(u, proj))} style={{ color: 'var(--err)' }}><Check size={11} /></Btn>
             <Btn sm ghost title={tr('Annuler', 'Cancel')} onClick={() => setConfirm(null)}><X size={11} /></Btn>
           </> : confirmReset === u ? <>
             <span style={{ fontSize: 11, color: 'var(--err)' }}>{tr('Réinitialiser le mot de passe de', 'Reset the password of')} {u} ?</span>
-            <Btn sm ghost title="Confirmer"
+            <Btn sm ghost title={tr('Confirmer', 'Confirm')}
               onClick={() => void run(async () => { await api.resetUserPassword(u, proj ?? ''); return { message: tr(`Mot de passe de ${u} réinitialisé`, `Password of ${u} reset`) } })}
               style={{ color: 'var(--err)' }}><Check size={11} /></Btn>
             <Btn sm ghost title={tr('Annuler', 'Cancel')} onClick={() => setConfirmReset(null)}><X size={11} /></Btn>

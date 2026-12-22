@@ -50,7 +50,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
     setBusy(true)
     try {
       const r = await api.applyHoudiniBackups(activeProject, [...picked])
-      toast.success(`${r.deleted} backup(s) supprime(s), ${humanSize(r.freed)} liberes`)
+      toast.success(tr(`${r.deleted} backup(s) supprime(s), ${humanSize(r.freed)} liberes`, `${r.deleted} backup(s) deleted, ${humanSize(r.freed)} freed`))
       r.errors.slice(0, 3).forEach(e => toast.warning(e))
       await analyse()
     } catch (e) {
@@ -73,7 +73,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
         <Btn onClick={() => { void analyse() }} disabled={!activeProject || busy}
           title={activeProject ? undefined : tr('Aucun projet actif', 'No active project')}>
           <Search size={12} strokeWidth={2} />
-          {busy ? 'Analyse…' : 'Analyser'}
+          {busy ? tr('Analyse…', 'Scanning…') : tr('Analyser', 'Scan')}
         </Btn>
         {!activeProject && <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>{tr('Aucun projet actif.', 'No active project.')}</span>}
       </div>
@@ -92,7 +92,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
             <Btn ghost sm onClick={() => setPicked(new Set())}>{tr('Aucun', 'None')}</Btn>
             <Btn primary sm onClick={() => { void clean() }} disabled={busy || picked.size === 0}>
               <Trash2 size={11} strokeWidth={2} />
-              Nettoyer ({picked.size} · {humanSize(pickedSize)})
+              {tr('Nettoyer (', 'Clean (')}{picked.size} · {humanSize(pickedSize)})
             </Btn>
           </div>
           {items.length === 0 && (
