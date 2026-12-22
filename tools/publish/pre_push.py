@@ -5,6 +5,7 @@ refuses the push when a private path, a private string, an unknown author or a s
 Without PRIVATE/ (a plain public clone) only the secret scan runs. Exit 0 = allow, 1 = refuse.
 """
 
+# ruff: noqa: T201  a command line tool: print is its output
 from __future__ import annotations
 
 import sys
@@ -12,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import checks  # noqa: E402
+import checks
 
 
 def main(argv: list[str], stdin_text: str) -> int:

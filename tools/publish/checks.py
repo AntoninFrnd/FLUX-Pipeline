@@ -15,14 +15,17 @@ checkout (``PRIVATE/`` at the repo root, ignored by git):
 A finding never prints the private string itself, only the rule file and line number.
 """
 
+# ruff: noqa: T201  the findings on stdout are what the guard shows
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,9 +44,9 @@ class CheckError(RuntimeError):
 
 @dataclass
 class Finding:
-    kind: str          # "path", "content", "message", "author", "secret"
-    where: str         # file path or commit
-    detail: str        # rule reference, never the private string
+    kind: str  # "path", "content", "message", "author", "secret"
+    where: str  # file path or commit
+    detail: str  # rule reference, never the private string
 
     def __str__(self) -> str:
         return f"[{self.kind}] {self.where}: {self.detail}"
@@ -51,23 +54,26 @@ class Finding:
 
 @dataclass
 class ContentRule:
-    source: str        # "replace_text.txt:12"
-    regex: re.Pattern
+    source: str  # "replace_text.txt:12"
+    regex: re.Pattern[bytes]
 
 
 @dataclass
 class Rules:
-    path_globs: list[tuple[str, str]] = field(default_factory=list)   # (glob, source)
-    content: list[ContentRule] = field(default_factory=list)
-    authors: set[str] = field(default_factory=set)
+    path_globs: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])  # (glob, source)
+    content: list[ContentRule] = field(default_factory=list[ContentRule])
+    authors: set[str] = field(default_factory=set[str])
 
 
 # --------------------------------------------------------------------------- git
 
+
 def git(args: list[str], cwd: Path, *, input_bytes: bytes | None = None, check: bool = True) -> bytes:
     proc = subprocess.run(
-        ["git", *args], cwd=str(cwd), input=input_bytes,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        ["git", *args],
+        cwd=str(cwd),
+        input=input_bytes,
+        capture_output=True,
     )
     if check and proc.returncode != 0:
         raise CheckError(f"git {' '.join(args)} failed: {proc.stderr.decode('utf-8', 'replace').strip()}")
@@ -79,8 +85,12 @@ def git_text(args: list[str], cwd: Path) -> str:
 
 
 def sha_exists(sha: str, repo: Path) -> bool:
-    proc = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=str(repo),
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.run(
+        ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
+        cwd=str(repo),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     return proc.returncode == 0
 
 
@@ -92,7 +102,7 @@ def range_args(local_sha: str, remote_sha: str, repo: Path, remote: str = "origi
     args = [local_sha]
     if remote_sha and remote_sha != ZERO_SHA and sha_exists(remote_sha, repo):
         args.append(f"^{remote_sha}")
-    return args + ["--not", f"--remotes={remote}"]
+    return [*args, "--not", f"--remotes={remote}"]
 
 
 def commits_in(rev_args: list[str], repo: Path) -> list[str]:
@@ -102,8 +112,9 @@ def commits_in(rev_args: list[str], repo: Path) -> list[str]:
 
 # --------------------------------------------------------------------------- rules
 
+
 def _read_lines(path: Path) -> list[tuple[int, bytes]]:
-    rows = []
+    rows: list[tuple[int, bytes]] = []
     for number, raw in enumerate(path.read_bytes().splitlines(), start=1):
         rows.append((number, raw.rstrip(b"\r")))
     return rows
@@ -111,7 +122,7 @@ def _read_lines(path: Path) -> list[tuple[int, bytes]]:
 
 def parse_replace_text(path: Path) -> list[ContentRule]:
     """Left side of each git-filter-repo --replace-text line, compiled to a bytes regex."""
-    rules = []
+    rules: list[ContentRule] = []
     for number, line in _read_lines(path):
         if not line:
             continue
@@ -119,9 +130,9 @@ def parse_replace_text(path: Path) -> list[ContentRule]:
         if not old:
             continue
         if old.startswith(b"regex:"):
-            pattern = old[len(b"regex:"):]
+            pattern = old[len(b"regex:") :]
         elif old.startswith(b"glob:"):
-            pattern = re.escape(old[len(b"glob:"):]).replace(rb"\*", b".*").replace(rb"\?", b".")
+            pattern = re.escape(old[len(b"glob:") :]).replace(rb"\*", b".*").replace(rb"\?", b".")
         else:
             pattern = re.escape(old)
         try:
@@ -147,7 +158,7 @@ def load_rules(private_dir: Path) -> Rules:
         text = line.decode("utf-8").strip()
         if text and not text.startswith("#"):
             rules.path_globs.append((text, f"{paths_file.name}:{number}"))
-    for number, line in _read_lines(authors_file):
+    for _number, line in _read_lines(authors_file):
         text = line.decode("utf-8").strip()
         if text and not text.startswith("#"):
             rules.authors.add(text)
@@ -157,9 +168,10 @@ def load_rules(private_dir: Path) -> Rules:
 
 # --------------------------------------------------------------------------- checks
 
+
 def check_paths(tip: str, repo: Path, rules: Rules) -> list[Finding]:
     """Every file tracked at `tip` against the private path globs."""
-    findings = []
+    findings: list[Finding] = []
     names = git(["ls-tree", "-r", "-z", "--name-only", tip], repo).split(b"\0")
     for raw in names:
         if raw:
@@ -185,8 +197,11 @@ def check_commits(commits: list[str], repo: Path, rules: Rules) -> list[Finding]
 
     # Identities and messages (merges included).
     sep = "\x1e"
-    log = git(["log", "--no-walk=unsorted", "--stdin",
-               f"--format=%H%x1f%an <%ae>%x1f%cn <%ce>%x1f%B{sep}"], repo, input_bytes=stdin)
+    log = git(
+        ["log", "--no-walk=unsorted", "--stdin", f"--format=%H%x1f%an <%ae>%x1f%cn <%ce>%x1f%B{sep}"],
+        repo,
+        input_bytes=stdin,
+    )
     for record in log.split(sep.encode()):
         record = record.strip(b"\n")
         if not record:
@@ -201,9 +216,22 @@ def check_commits(commits: list[str], repo: Path, rules: Rules) -> list[Finding]
             findings.append(Finding("message", short, f"private string ({rule.source})"))
 
     # Added lines (merge commits skipped: their content comes from the merged commits).
-    diff = git(["log", "--no-walk=unsorted", "--stdin", "--no-merges", "-p", "-U0",
-                "--no-color", "--no-ext-diff", "--no-textconv", "--format=\x1fCOMMIT %H"],
-               repo, input_bytes=stdin)
+    diff = git(
+        [
+            "log",
+            "--no-walk=unsorted",
+            "--stdin",
+            "--no-merges",
+            "-p",
+            "-U0",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--format=\x1fCOMMIT %H",
+        ],
+        repo,
+        input_bytes=stdin,
+    )
     findings += _added_line_findings(diff, rules)
     return findings
 
@@ -248,7 +276,7 @@ def check_staged(repo: Path, rules: Rules) -> list[Finding]:
     diff = git(["diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--no-textconv"], repo)
     findings += _added_line_findings(diff, rules, sha="staged")
     ident = git_text(["var", "GIT_AUTHOR_IDENT"], repo)
-    author = ident[:ident.rfind(">") + 1] if ">" in ident else ident
+    author = ident[: ident.rfind(">") + 1] if ">" in ident else ident
     if author not in rules.authors:
         findings.append(Finding("author", "staged", "author not in allowed_authors.txt"))
     return findings
@@ -262,6 +290,7 @@ def check_message(message: bytes, rules: Rules) -> list[Finding]:
 
 
 # --------------------------------------------------------------------------- gitleaks
+
 
 def find_gitleaks(private_dir: Path | None) -> Path | None:
     found = shutil.which("gitleaks")
@@ -304,24 +333,39 @@ def run_gitleaks_staged(exe: Path, repo: Path, ignore_file: Path | None = None) 
 def _gitleaks(exe: Path, repo: Path, mode_args: list[str], ignore_file: Path | None) -> list[Finding]:
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "report.json"
-        cmd = [str(exe), "git", str(repo), *mode_args, "--redact",
-               "--no-banner", "--exit-code", "2", "--report-format", "json",
-               "--report-path", str(report)]
+        cmd = [
+            str(exe),
+            "git",
+            str(repo),
+            *mode_args,
+            "--redact",
+            "--no-banner",
+            "--exit-code",
+            "2",
+            "--report-format",
+            "json",
+            "--report-path",
+            str(report),
+        ]
         if ignore_file:
             cmd += ["--gitleaks-ignore-path", str(ignore_file)]
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = subprocess.run(cmd, capture_output=True)
         if proc.returncode == 0:
             return []
         if proc.returncode != 2:
             err = proc.stderr.decode("utf-8", "replace").strip()[-500:]
             raise CheckError(f"gitleaks failed (exit {proc.returncode}): {err}")
         leaks = json.loads(report.read_text(encoding="utf-8") or "[]")
-    return [Finding("secret", f"{leak.get('Commit', '')[:9]} {leak.get('File', '')}:{leak.get('StartLine', '')}",
-                    f"gitleaks rule {leak.get('RuleID', '?')}, fingerprint {leak.get('Fingerprint', '?')}")
-            for leak in leaks]
+    findings: list[Finding] = []
+    for leak in leaks:
+        where = f"{leak.get('Commit', '')[:9]} {leak.get('File', '')}:{leak.get('StartLine', '')}"
+        detail = f"gitleaks rule {leak.get('RuleID', '?')}, fingerprint {leak.get('Fingerprint', '?')}"
+        findings.append(Finding("secret", where, detail))
+    return findings
 
 
 # --------------------------------------------------------------------------- helpers
+
 
 def repo_root(start: Path | None = None) -> Path:
     return Path(git_text(["rev-parse", "--show-toplevel"], start or Path.cwd()))
@@ -341,8 +385,6 @@ def print_findings(findings: list[Finding], limit: int = 50) -> None:
 
 def utf8_stdout() -> None:
     for stream in ("stdout", "stderr"):
-        try:
-            getattr(__import__("sys"), stream).reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
-            pass
+        with contextlib.suppress(AttributeError, ValueError):
+            getattr(sys, stream).reconfigure(encoding="utf-8", errors="replace")
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")

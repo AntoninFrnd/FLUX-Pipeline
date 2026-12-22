@@ -11,6 +11,7 @@ everything if dirty, push.
 Usage: python tools/publish/publish.py [--branches main dev] [--dry-run]
 """
 
+# ruff: noqa: T201  a command line tool: print is its output
 from __future__ import annotations
 
 import argparse
@@ -20,10 +21,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import checks  # noqa: E402
+import checks
 
 REMOTE = "origin"
 
@@ -44,8 +46,13 @@ def run_backend_tests(repo: Path, sha: str) -> bool:
         link_node_modules(repo / "node_modules", node_modules)
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
         with log_path.open("wb") as log:
-            proc = subprocess.run([sys.executable, "tests/run_tests.py"], cwd=str(tree / "backend"),
-                                  stdout=log, stderr=subprocess.STDOUT, env=env)
+            proc = subprocess.run(
+                [sys.executable, "tests/run_tests.py"],
+                cwd=str(tree / "backend"),
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=env,
+            )
         output = log_path.read_text(encoding="utf-8", errors="replace")
         verdict = [line for line in output.splitlines() if "verdict:" in line]
         print(f"  {verdict[-1].strip() if verdict else 'no verdict line'} (exit {proc.returncode})")
@@ -100,7 +107,7 @@ def private_commit_and_push(private_dir: Path, dry_run: bool) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     checks.utf8_stdout()
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=cast("str", __doc__).splitlines()[0])
     parser.add_argument("--branches", nargs="+", default=["main", "dev"])
     parser.add_argument("--dry-run", action="store_true", help="run every check, push and commit nothing")
     args = parser.parse_args(argv)
@@ -125,19 +132,27 @@ def main(argv: list[str] | None = None) -> int:
         refused = False
         for branch in args.branches:
             step(f"branch {branch}")
-            local = checks.git(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repo,
-                               check=False).decode().strip()
+            local = (
+                checks.git(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repo, check=False)
+                .decode()
+                .strip()
+            )
             if not local:
                 print(f"  REFUSED: no local branch {branch}")
                 refused = True
                 continue
-            remote = checks.git(["rev-parse", "--verify", "--quiet", f"refs/remotes/{REMOTE}/{branch}"],
-                                repo, check=False).decode().strip()
+            remote = (
+                checks.git(["rev-parse", "--verify", "--quiet", f"refs/remotes/{REMOTE}/{branch}"], repo, check=False)
+                .decode()
+                .strip()
+            )
             if remote == local:
                 print("  up to date, nothing to push")
                 continue
-            if remote and subprocess.run(["git", "merge-base", "--is-ancestor", remote, local],
-                                         cwd=str(repo)).returncode != 0:
+            if (
+                remote
+                and subprocess.run(["git", "merge-base", "--is-ancestor", remote, local], cwd=str(repo)).returncode != 0
+            ):
                 print(f"  REFUSED: {REMOTE}/{branch} is not an ancestor (no forced push from this script)")
                 refused = True
                 continue

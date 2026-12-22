@@ -25,8 +25,10 @@ import os
 import sys
 import warnings
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
-from typing import Iterable
+from io import TextIOWrapper
+from typing import Any, cast
 
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _DEFAULT_BACKEND = os.path.join(_REPO, "backend")
@@ -39,7 +41,7 @@ class Edge:
     dst_module: str  # dotted target, e.g. features.publisher.api
     path: str  # posix path relative to backend/
     line: int
-    names: list[str] = field(default_factory=list)  # names taken by `from x import a, b`
+    names: list[str] = field(default_factory=list[str])  # names taken by `from x import a, b`
 
     @property
     def src_feature(self) -> str | None:
@@ -85,9 +87,17 @@ def _resolve_relative(module: str, is_pkg: bool, level: int, target: str | None)
     return ".".join(base + ([target] if target else []))
 
 
+def _scanned(folders: list[str]) -> list[str]:
+    kept: list[str] = []
+    for name in folders:
+        if name not in _SKIP_DIRS and not name.startswith("."):
+            kept.append(name)
+    return kept
+
+
 def iter_py_files(backend: str) -> Iterable[str]:
     for root, dirs, files in os.walk(backend):
-        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS and not d.startswith("."))
+        dirs[:] = sorted(_scanned(dirs))
         for name in sorted(files):
             if name.endswith(".py"):
                 yield os.path.relpath(os.path.join(root, name), backend).replace(os.sep, "/")
@@ -95,7 +105,7 @@ def iter_py_files(backend: str) -> Iterable[str]:
 
 def scan_file(backend: str, rel_path: str, known_modules: set[str]) -> list[Edge]:
     module, is_pkg = _module_name(rel_path)
-    with open(os.path.join(backend, rel_path), "r", encoding="utf-8", errors="replace") as fh:
+    with open(os.path.join(backend, rel_path), encoding="utf-8", errors="replace") as fh:
         source = fh.read()
     try:
         with warnings.catch_warnings():
@@ -109,10 +119,9 @@ def scan_file(backend: str, rel_path: str, known_modules: set[str]) -> list[Edge
             for alias in node.names:
                 edges.append(Edge(module, alias.name, rel_path, node.lineno))
         elif isinstance(node, ast.ImportFrom):
+            target = node.module or ""
             if node.level:
                 target = _resolve_relative(module, is_pkg, node.level, node.module)
-            else:
-                target = node.module or ""
             names = [a.name for a in node.names]
             # `from features.x import submodule` targets the submodule itself.
             subs = [n for n in names if f"{target}.{n}" in known_modules]
@@ -135,10 +144,12 @@ def scan(backend: str) -> list[Edge]:
 
 def feature_list(backend: str) -> list[str]:
     root = os.path.join(backend, "features")
-    return sorted(
-        d for d in os.listdir(root)
-        if os.path.isfile(os.path.join(root, d, "__init__.py")) or _has_py(os.path.join(root, d))
-    )
+    found: list[str] = []
+    for name in os.listdir(root):
+        folder = os.path.join(root, name)
+        if os.path.isfile(os.path.join(folder, "__init__.py")) or _has_py(folder):
+            found.append(name)
+    return sorted(found)
 
 
 def _has_py(path: str) -> bool:
@@ -146,10 +157,13 @@ def _has_py(path: str) -> bool:
 
 
 def cross_feature(edges: list[Edge]) -> list[Edge]:
-    return [
-        e for e in edges
-        if e.src_feature and e.dst_feature and e.src_feature != e.dst_feature
-    ]
+    crossing: list[Edge] = []
+    for edge in edges:
+        if not edge.src_feature or not edge.dst_feature:
+            continue
+        if edge.src_feature != edge.dst_feature:
+            crossing.append(edge)
+    return crossing
 
 
 def strongly_connected(graph: dict[str, set[str]]) -> list[list[str]]:
@@ -160,8 +174,10 @@ def strongly_connected(graph: dict[str, set[str]]) -> list[list[str]]:
     on_stack: set[str] = set()
     groups: list[list[str]] = []
     counter = 0
-    nodes = sorted(set(graph) | {d for ds in graph.values() for d in ds})
-    for start in nodes:
+    nodes = set(graph)
+    for targets in graph.values():
+        nodes |= targets
+    for start in sorted(nodes):
         if start in index:
             continue
         work = [(start, iter(sorted(graph.get(start, ()))))]
@@ -189,7 +205,7 @@ def strongly_connected(graph: dict[str, set[str]]) -> list[list[str]]:
             if work:
                 low[work[-1][0]] = min(low[work[-1][0]], low[node])
             if low[node] == index[node]:
-                group = []
+                group: list[str] = []
                 while True:
                     member = stack.pop()
                     on_stack.discard(member)
@@ -201,19 +217,20 @@ def strongly_connected(graph: dict[str, set[str]]) -> list[list[str]]:
     return sorted(groups)
 
 
-def build_report(backend: str) -> dict:
+def build_report(backend: str) -> dict[str, Any]:
     edges = scan(backend)
     features = feature_list(backend)
     cross = cross_feature(edges)
     pair_count: dict[tuple[str, str], int] = defaultdict(int)
     for e in cross:
-        pair_count[(e.src_feature, e.dst_feature)] += 1
+        pair_count[(cast("str", e.src_feature), cast("str", e.dst_feature))] += 1
     graph: dict[str, set[str]] = defaultdict(set)
     for src, dst in pair_count:
         graph[src].add(dst)
-    cycles_2 = sorted(
-        (a, b) for (a, b) in pair_count if a < b and (b, a) in pair_count
-    )
+    cycles_2: list[tuple[str, str]] = []
+    for a, b in sorted(pair_count):
+        if a < b and (b, a) in pair_count:
+            cycles_2.append((a, b))
     inbound_outside: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for e in edges:
         if e.dst_feature and not e.src_feature:
@@ -234,7 +251,11 @@ def build_report(backend: str) -> dict:
     }
 
 
-def render_markdown(report: dict, label: str = "") -> str:
+def _counts(items: list[tuple[str, int]]) -> str:
+    return ", ".join(f"{k}:{v}" for k, v in items) or "-"
+
+
+def render_markdown(report: dict[str, Any], label: str = "") -> str:
     feats = report["features"]
     cross: list[Edge] = report["cross"]
     pairs = report["pair_count"]
@@ -257,10 +278,9 @@ def render_markdown(report: dict, label: str = "") -> str:
         outs = sorted(((d, n) for (s, d), n in pairs.items() if s == f), key=lambda x: (-x[1], x[0]))
         ins = sorted(((s, n) for (s, d), n in pairs.items() if d == f), key=lambda x: (-x[1], x[0]))
         outside = report["inbound_outside"].get(f, {})
-        fmt = lambda items: ", ".join(f"{k}:{v}" for k, v in items) or "-"
         out.append(
-            f"| {f} | {fmt(outs)} | {fmt(ins)} | "
-            f"{fmt(sorted(outside.items(), key=lambda x: (-x[1], x[0])))} |"
+            f"| {f} | {_counts(outs)} | {_counts(ins)} | "
+            f"{_counts(sorted(outside.items(), key=lambda x: (-x[1], x[0])))} |"
         )
     out.append("")
 
@@ -295,7 +315,7 @@ def render_markdown(report: dict, label: str = "") -> str:
     out.append("## Cross-feature imports to cut (by source feature)")
     by_src: dict[str, list[Edge]] = defaultdict(list)
     for e in cross:
-        by_src[e.src_feature].append(e)
+        by_src[cast("str", e.src_feature)].append(e)
     for f in sorted(by_src):
         out.append(f"### {f} ({len(by_src[f])})")
         for e in sorted(by_src[f], key=lambda e: (e.dst_feature, e.path, e.line)):
@@ -305,8 +325,8 @@ def render_markdown(report: dict, label: str = "") -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def render_json(report: dict) -> str:
-    def edge(e: Edge) -> dict:
+def render_json(report: dict[str, Any]) -> str:
+    def edge(e: Edge) -> dict[str, Any]:
         d = asdict(e)
         d.update(src_feature=e.src_feature, dst_feature=e.dst_feature, private_names=e.private_names)
         return d
@@ -326,7 +346,7 @@ def render_json(report: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=cast("str", __doc__).splitlines()[0])
     parser.add_argument("--backend", default=_DEFAULT_BACKEND, help="backend/ folder to scan")
     parser.add_argument("--out", help="write the report to this file instead of stdout")
     parser.add_argument("--json", action="store_true", help="JSON instead of markdown")
@@ -338,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     else:
-        sys.stdout.reconfigure(encoding="utf-8")
+        cast("TextIOWrapper", sys.stdout).reconfigure(encoding="utf-8")
         sys.stdout.write(text)
     return 0
 
