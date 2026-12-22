@@ -1,8 +1,6 @@
 # action.py — file and system effects (02_NODES §6). P3.
 #
-# The file logic is shared with the v1 commands (flux_actions/commands/utility.py:
-# copy_path, move_path, list_paths, write_json_atomic, write_text_file, zip_dir,
-# convert_image_file, make_dir). This module adds what v2 asks on top of it:
+# The file logic is shared with the v1 commands (flux_runtime.file_operations). This module adds what v2 asks on top of it:
 # never overwrite by default, containment of every erase / overwrite
 # (common.check_destructive_target), a dry run (simulate) that writes nothing,
 # Houdini style patterns for list_files.
@@ -20,15 +18,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Tuple
 
-from flux_actions.commands.utility import (
-    convert_image_file, copy_path, list_paths, make_dir, move_path, move_target, write_json_atomic,
-    write_text_file, zip_dir,
-)
 from flux_flows.nodes.common import (
     archive_into_project, archive_preview, as_bool, as_path, check_destructive_target,
 )
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_runtime.file_operations import (
+    convert_image_file, copy_path, list_paths, make_dir, move_path, move_target, write_json_atomic,
+    write_text_file, zip_dir,
+)
 from flux_runtime.files import force_remove
 
 _EXEC = port("exec", "exec", required=True)

@@ -10,7 +10,7 @@ ZBrush, Mari (voir "Autres logiciels"). P6c (2026-10-23) : bridges d'extension, 
 "Bridges d'extension").
 
 Imports (etape 7 des briques, 2026-12-14) : contrat `flux-flows-imports-only-contracts-naming-runtime-dcc-api` de
-`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 21
+`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; les 20
 aretes restantes (publish : `core.publish_store`, `core.tokens_store`, publisher ; `nodes/render.py` ; flux_actions /
 flux_core v1) y sont listees et gelees, par
 destination. Toute nouvelle arete casse run_tests : passer par un port, flux_runtime, dcc.api ou le pack de nodes de la brique.
