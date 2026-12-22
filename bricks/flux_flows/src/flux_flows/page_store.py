@@ -20,7 +20,7 @@ import hashlib
 import shutil
 import socket
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional
 
@@ -272,6 +272,33 @@ def _free(path: Path) -> Path:
     return out
 
 
+def _free_stamp(roots: Mapping[str, Optional[Path]], page_id: str) -> str:
+    """The trash stamp of a page being deleted: no deleted page of this id has it in any base.
+
+    A page and its data are found back by "<id>_<stamp>" in the trash of every base, so two deleted pages
+    (a team and a project page of the same id, or one page deleted, recreated and deleted again) must never
+    share a stamp: restoring one would take the other's data, or the second delete would overwrite the first.
+    The stamp keeps its one-second format; a taken second moves to the next free one.
+    """
+    moment = datetime.now()
+    while True:
+        stamp = moment.strftime("%Y%m%d_%H%M%S")
+        if not _stamp_taken(roots, f"{page_id}_{stamp}"):
+            return stamp
+        moment += timedelta(seconds=1)
+
+
+def _stamp_taken(roots: Mapping[str, Optional[Path]], stem: str) -> bool:
+    """True when a deleted page or its data folder named *stem* sits in the trash of any base."""
+    for root in roots.values():
+        if root is None:
+            continue
+        trash = Path(root) / "_trash"
+        if (trash / f"{stem}{SUFFIX}").exists() or (trash / f"{stem}_data").exists():
+            return True
+    return False
+
+
 def delete_page(roots: Mapping[str, Optional[Path]], scope: str, page_id: str, *, user: str) -> Dict[str, Any]:
     """Move the page to <scope>/_trash/<id>_<stamp>.yml and its shared data (board, chat,
     tables) to <pages>/_trash/<id>_<stamp>_data/ of each base it used: a page recreated
@@ -282,7 +309,7 @@ def delete_page(roots: Mapping[str, Optional[Path]], scope: str, page_id: str, *
         path = page_file(root, page_id)
         if not path.is_file():
             raise FlowStoreError(f"page {page_id} introuvable ({scope})", 404)
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        stamp = _free_stamp(roots, page_id)
         moved: List[tuple] = []
         try:
             for source, sub, target in _data_moves(roots, scope, page_id, _read(path)["page"]):
