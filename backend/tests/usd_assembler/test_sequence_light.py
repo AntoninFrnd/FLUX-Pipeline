@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -78,6 +79,21 @@ class SequenceLight(unittest.TestCase):
         self.assertEqual(stage.GetPrimAtPath("/World/Lighting/key").GetAttribute("inputs:intensity").Get(), 7.0)
         published = Sdf.Layer.FindOrOpen(str(res["root"]))
         self.assertEqual(list(published.subLayerPaths), [])            # flat, standalone
+
+    def test_editing_the_rig_through_a_folder_alias_keeps_its_lights(self) -> None:
+        # The same project has several spellings (junction, short 8.3 name): the rig must be
+        # recognised whichever one the scene was saved with.
+        alias = Path(self._tmp.name) / "alias"
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(alias), str(self.project)], check=True, capture_output=True)
+        sl.publish_sequence_light(_lights(Path(self._tmp.name) / "a.usda"), self.project, "010")
+        last = alias / sl.seq_light_last(self.project, "010").relative_to(self.project)
+
+        edited = _lights(Path(self._tmp.name) / "b.usda", over_of=last, intensity=7.0)
+        res = sl.publish_sequence_light(edited, self.project, "010")
+
+        stage = Usd.Stage.Open(str(res["root"]))
+        self.assertTrue(stage.GetPrimAtPath("/World/Lighting/dome"))
+        self.assertEqual(res["warnings"], [])
 
     def test_nothing_to_publish_is_refused(self) -> None:
         empty = Path(self._tmp.name) / "empty.usda"
