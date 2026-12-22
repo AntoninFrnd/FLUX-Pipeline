@@ -1,4 +1,4 @@
-# api_auth.py — protect the local API from web pages (security, S1).
+# api_auth.py — protect the local API from web pages (security).
 #
 # The backend listens on 127.0.0.1, but any web page open in a browser can still send
 # requests to it (and CORS allows Origin "null", which sandboxed iframes also use).
@@ -25,6 +25,10 @@ import json
 import os
 import re
 import secrets
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from starlette.types import ASGIApp, Receive, Scope, Send
 
 TOKEN_HEADER = "x-flux-token"
 TOKEN_PATH = "/auth/token"
@@ -48,12 +52,19 @@ def is_local_host(hosts: list[str]) -> bool:
     return len(hosts) == 1 and _LOCAL_HOST.fullmatch(hosts[0]) is not None
 
 
-def _host_headers(scope: dict) -> list[str]:
-    return [v.decode("latin-1") for k, v in scope.get("headers", []) if k.lower() == b"host"]
+def _host_headers(scope: Scope) -> list[str]:
+    hosts: list[str] = []
+    for name, value in scope.get("headers", []):
+        if name.lower() == b"host":
+            hosts.append(value.decode("latin-1"))
+    return hosts
 
 
-def _headers(scope: dict) -> dict[str, str]:
-    return {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+def _headers(scope: Scope) -> dict[str, str]:
+    headers: dict[str, str] = {}
+    for name, value in scope.get("headers", []):
+        headers[name.decode("latin-1").lower()] = value.decode("latin-1")
+    return headers
 
 
 def is_browser_request(headers: dict[str, str]) -> bool:
@@ -62,10 +73,12 @@ def is_browser_request(headers: dict[str, str]) -> bool:
 
 
 def has_valid_token(headers: dict[str, str]) -> bool:
+    """True when the request carries this backend's token, compared in constant time."""
     return hmac.compare_digest(headers.get(TOKEN_HEADER, ""), API_TOKEN)
 
 
-def is_allowed(scope: dict) -> bool:
+def is_allowed(scope: Scope) -> bool:
+    """Apply the rules of the module header to one ASGI request."""
     if not is_local_host(_host_headers(scope)):
         return False
     headers = _headers(scope)
@@ -82,10 +95,10 @@ def is_allowed(scope: dict) -> bool:
 class ApiAuthMiddleware:
     """Pure ASGI middleware so it guards WebSockets as well as HTTP."""
 
-    def __init__(self, app) -> None:
+    def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
-    async def __call__(self, scope, receive, send) -> None:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket") or is_allowed(scope):
             await self.app(scope, receive, send)
             return
@@ -93,10 +106,9 @@ class ApiAuthMiddleware:
             await send({"type": "websocket.close", "code": 4403})
             return
         body = json.dumps({"detail": "Forbidden: FLUX API token required"}).encode()
-        await send({
-            "type": "http.response.start",
-            "status": 403,
-            "headers": [(b"content-type", b"application/json"),
-                        (b"content-length", str(len(body)).encode())],
-        })
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+        ]
+        await send({"type": "http.response.start", "status": 403, "headers": headers})
         await send({"type": "http.response.body", "body": body})
