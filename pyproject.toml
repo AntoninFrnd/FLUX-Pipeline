@@ -30,6 +30,10 @@ paths = [
     "backend/features/activity/api.py",
     "backend/node_packs.py",
     "backend/flow_ports.py",
+    "backend/flux_actions/__init__.py",
+    "backend/flux_actions/commands",
+    "backend/flux_actions/runner.py",
+    "backend/flux_actions/switch.py",
     "backend/flux_cli.py",
     "backend/features/calendar/api.py",
     "backend/features/review/api.py",
@@ -90,6 +94,8 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # Tests: unittest method names, and fakes stay short (no types required; pyright skips tests too).
 "**/tests/**" = ["N802", "ANN"]
+# v1 commands fill the class attributes their base declares (flux_core CommandBase).
+"backend/flux_actions/commands/*.py" = ["RUF012"]
 
 [tool.pyright]
 typeCheckingMode = "strict"

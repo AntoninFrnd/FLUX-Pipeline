@@ -1,30 +1,31 @@
-# copy_publish.py — the copy half of a publish, reusing the legacy core.
-#
-# Single responsibility: archive the previous version, copy the source into the
-# ALREADY-RESOLVED destination folder, and write the logs. It does not resolve
-# the path: it consumes the folder that build_output_path produced. This is what
-# removes the double resolution the Phase 1 publish_file command still had.
-#
-# Production context (project_path, user, project_name) comes from the action's
-# context snapshot; the per-publish inputs arrive as parameters, most of them by
-# named reference from the earlier select / resolve steps.
+"""copy_publish.py — the copy half of a publish, reusing the legacy core.
+
+Single responsibility: archive the previous version, copy the source into the
+ALREADY-RESOLVED destination folder, and write the logs. It does not resolve
+the path: it consumes the folder that build_output_path produced. This is what
+removes the double resolution the Phase 1 publish_file command still had.
+
+Production context (project_path, user, project_name) comes from the action's
+context snapshot; the per-publish inputs arrive as parameters, most of them by
+named reference from the earlier select / resolve steps.
+"""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict
-
-from flux_core import CommandBase, register
+from typing import Any
 
 # Alias the reused function so the class name and the module stay unambiguous.
 from features.publisher.api import copy_publish as run_copy_publish
+from flux_core import ActionQuery, CommandBase, register
 
 
 @register("copy_publish")
 class CopyPublish(CommandBase):
     """Copy the selected file into the resolved folder, reusing the legacy core."""
-    doc_fr = 'Copie le fichier choisi dans le dossier resolu : vNNN, LAST, logs, puis les hooks USD.'
+
+    doc_fr = "Copie le fichier choisi dans le dossier resolu : vNNN, LAST, logs, puis les hooks USD."
 
     required_metadata = ["project_path", "user"]
 
@@ -55,8 +56,8 @@ class CopyPublish(CommandBase):
     }
 
     async def run(
-        self, parameters: Dict[str, Any], action_query: Any, logger: logging.Logger
-    ) -> Dict[str, Any]:
+        self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
+    ) -> dict[str, Any]:
         context = action_query.buffer.context
         project_path = Path(context["project_path"])
         user: str = context["user"]
