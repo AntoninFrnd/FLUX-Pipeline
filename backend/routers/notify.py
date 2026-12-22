@@ -237,9 +237,3 @@ async def put_project(project: str, patch: ProjectPatch) -> dict:
         raise HTTPException(status_code=500, detail=str(exc))
     log.info("notify settings of %s changed by %s", project, user)
     return {"settings": notify.public_project(cfg)}
-
-
-@router.get("/status")
-async def status() -> dict:
-    items = await _io(notify.load_outbox)
-    return {"queued": len(items), "enabled": notify.notify_enabled()}

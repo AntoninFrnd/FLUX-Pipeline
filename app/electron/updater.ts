@@ -51,7 +51,7 @@ export function pickLatestInstaller(dir: string, fileNames: string[]): Installer
 /** Same location as backend/core/paths.py get_config_json_path(). */
 function configJsonPath(): string {
   if (app.isPackaged) return path.join(app.getPath('appData'), 'FluxPipeline', 'config.json')
-  return path.join(__dirname, '..', 'config.json')   // dev: project root
+  return path.join(__dirname, '..', '..', 'config.json')   // dev: project root
 }
 
 function readWorkspace(): string | null {

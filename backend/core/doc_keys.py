@@ -1,4 +1,4 @@
-# doc_keys.py - logical document keys for shared metadata backends (ADR 0004, V8 U2).
+# doc_keys.py - logical document keys for shared metadata backends.
 #
 # The stores address documents by what they already compute: an absolute path
 # (project folder, publish folder, CONFIG file) or a project name. A path is only
@@ -22,20 +22,25 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import TYPE_CHECKING, Any, cast
+
+from flux_runtime.json_files import JsonDocument, JsonEntry
 
 from core.constants import JSON_PROJECT
 from core.project_setup import setup_path
+
+if TYPE_CHECKING:
+    from core.remote_repository import RemoteRepository
+    from core.sqlite_repository import SqliteRepository
 
 WS_PREFIX = "ws:"
 PROJECT_PATH_COLLECTIONS = frozenset({"tokens", "locks"})
 PROJECT_NAME_COLLECTIONS = frozenset({"production", "calendar"})
 FOLDER_COLLECTIONS = frozenset({"modif_log"})
-WORKSPACE_COLLECTIONS = frozenset(
-    {"read_state", "activity_log", "chat_log", "mentions_log", "feed_archive"}
-)
+WORKSPACE_COLLECTIONS = frozenset({"read_state", "activity_log", "chat_log", "mentions_log", "feed_archive"})
 
 # project dir (normcased) -> (project.json mtime_ns, project_id)
 _pid_cache: dict[str, tuple[int, str]] = {}
@@ -43,9 +48,10 @@ _pid_cache: dict[str, tuple[int, str]] = {}
 
 # ── roots ─────────────────────────────────────────────────────────────────────
 
+
 def _default_roots() -> tuple[Path | None, Path | None]:
     """(flux_root, projects_dir) of this machine, or (None, None) when unset."""
-    from core import paths  # local: avoid a bootstrap import cycle
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
     root = paths.get_flux_root()
     if root is None:
@@ -68,7 +74,7 @@ def _rel_under(path: Path | str, root: Path | str) -> str | None:
     if not np.startswith(nr.rstrip(os.sep) + os.sep):
         return None
     original = os.path.normpath(os.path.abspath(str(path)))
-    return original[len(nr.rstrip(os.sep)) + 1:].replace(os.sep, "/")
+    return original[len(nr.rstrip(os.sep)) + 1 :].replace(os.sep, "/")
 
 
 def _looks_like_path(doc_id: str) -> bool:
@@ -76,6 +82,7 @@ def _looks_like_path(doc_id: str) -> bool:
 
 
 # ── project identity ──────────────────────────────────────────────────────────
+
 
 def project_id_of(project_dir: Path) -> str | None:
     """project_id read from the project.json of *project_dir* (cached on mtime), or None."""
@@ -92,7 +99,7 @@ def project_id_of(project_dir: Path) -> str | None:
         data = json.loads(cfg.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    pid = data.get("project_id") if isinstance(data, dict) else None
+    pid = cast("dict[str, Any]", data).get("project_id") if isinstance(data, dict) else None
     if not isinstance(pid, str) or not pid:
         return None
     _pid_cache[key] = (mtime, pid)
@@ -107,6 +114,7 @@ def project_dir_of(project_id: str, projects_dir: Path | None) -> Path | None:
         children = [p for p in Path(projects_dir).iterdir() if p.is_dir()]
     except OSError:
         return None
+
     for child in children:
         if project_id_of(child) == project_id:
             return child
@@ -114,6 +122,7 @@ def project_dir_of(project_id: str, projects_dir: Path | None) -> Path | None:
 
 
 # ── translation ───────────────────────────────────────────────────────────────
+
 
 def to_logical(
     collection: str,
@@ -179,7 +188,7 @@ def to_store(
     if collection in WORKSPACE_COLLECTIONS:
         if flux_root is None or not key.startswith(WS_PREFIX):
             return key
-        return str(Path(flux_root) / key[len(WS_PREFIX):])
+        return str(Path(flux_root) / key[len(WS_PREFIX) :])
 
     if _looks_like_path(key):
         return key
@@ -204,6 +213,7 @@ def to_store(
 
 # ── repository wrapper ────────────────────────────────────────────────────────
 
+
 class LogicalKeyRepository:
     """MetadataRepository that stores logical keys in *inner* (SQLite / remote).
 
@@ -211,42 +221,56 @@ class LogicalKeyRepository:
     Other attributes (backend specific helpers) are forwarded untouched.
     """
 
-    def __init__(self, inner, key_fn: Callable[[str, str], str] = to_logical) -> None:
+    def __init__(
+        self, inner: SqliteRepository | RemoteRepository, key_fn: Callable[[str, str], str] = to_logical
+    ) -> None:
         self._inner = inner
         self._key = key_fn
 
     @property
-    def inner(self):
+    def inner(self) -> SqliteRepository | RemoteRepository:
+        """The backend that receives the logical keys."""
         return self._inner
 
-    def get(self, collection: str, doc_id: str):
+    def get(self, collection: str, doc_id: str) -> JsonDocument | None:
+        """The document under the logical key of *doc_id*."""
         return self._inner.get(collection, self._key(collection, doc_id))
 
-    def set(self, collection: str, doc_id: str, data) -> bool:
+    def set(self, collection: str, doc_id: str, data: JsonDocument) -> bool:
+        """Replace the document under the logical key of *doc_id*."""
         return self._inner.set(collection, self._key(collection, doc_id), data)
 
-    def update(self, collection: str, doc_id: str, patch: dict) -> bool:
+    def update(self, collection: str, doc_id: str, patch: JsonEntry) -> bool:
+        """Shallow-merge *patch* into the document under the logical key."""
         return self._inner.update(collection, self._key(collection, doc_id), patch)
 
     def delete(self, collection: str, doc_id: str) -> None:
+        """Remove the document under the logical key."""
         return self._inner.delete(collection, self._key(collection, doc_id))
 
-    def read_log(self, collection: str, doc_id: str, *, fresh: bool = False, sig=None) -> list[dict]:
+    def read_log(
+        self, collection: str, doc_id: str, *, fresh: bool = False, sig: tuple[int, int] | None = None
+    ) -> list[JsonEntry]:
+        """Entries of the log under the logical key, oldest first."""
         return self._inner.read_log(collection, self._key(collection, doc_id), fresh=fresh, sig=sig)
 
-    def append_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def append_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
+        """Append to the log under the logical key."""
         return self._inner.append_log(collection, self._key(collection, doc_id), entries)
 
-    def replace_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def replace_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
+        """Rewrite the log under the logical key."""
         return self._inner.replace_log(collection, self._key(collection, doc_id), entries)
 
     @contextmanager
-    def log_transaction(self, collection: str, doc_id: str) -> Iterator[None]:
+    def log_transaction(self, collection: str, doc_id: str) -> Generator[None, None, None]:
+        """Atomic scope of the backend over the log under the logical key."""
         with self._inner.log_transaction(collection, self._key(collection, doc_id)):
             yield
 
     def version_token(self, collection: str, doc_id: str) -> str:
+        """Change token of the data under the logical key."""
         return self._inner.version_token(collection, self._key(collection, doc_id))
 
-    def __getattr__(self, name: str):
+    def __getattr__(self, name: str) -> Any:  # noqa: ANN401 - forwards whatever the backend has
         return getattr(self._inner, name)

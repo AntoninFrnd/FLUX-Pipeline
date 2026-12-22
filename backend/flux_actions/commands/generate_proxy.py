@@ -1,21 +1,21 @@
-# generate_proxy.py - author lightweight USD proxy geometry (purpose=proxy).
-#
-# Single responsibility: run the publish-time USD proxy generation and report
-# the proxy layer path + triangle counts. Thin wrapper over the feature core
-# (features.usd.proxy); no geometry logic lives here.
-#
-# Sister of conform_texture: same family of headless, no-token optimisation
-# actions (pxr + fast-simplification, never Houdini).
+"""generate_proxy.py - author lightweight USD proxy geometry (purpose=proxy).
+
+Single responsibility: run the publish-time USD proxy generation and report
+the proxy layer path + triangle counts. Thin wrapper over the feature core
+(features.usd.proxy); no geometry logic lives here.
+
+Sister of conform_texture: same family of headless, no-token optimisation
+actions (pxr + fast-simplification, never Houdini).
+"""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict
-
-from flux_core import CommandBase, register
+from typing import Any
 
 from features.usd.api import DEFAULT_MIN_TRIS, DEFAULT_REDUCTION, generate_proxy
+from flux_core import ActionQuery, CommandBase, register
 
 
 @register("generate_proxy")
@@ -23,7 +23,11 @@ class GenerateProxy(CommandBase):
     """Generate a decimated purpose=proxy sibling for each render mesh in a USD.
     Done by FLUX itself in Python (pxr + fast-simplification): no Houdini, no DCC
     opened, no license token."""
-    doc_fr = "Cree un proxy decime (purpose=proxy) pour chaque mesh de rendu d'un USD. Fait par FLUX en Python (pxr + fast-simplification) : pas de Houdini, aucun logiciel ouvert, aucune licence."
+
+    doc_fr = (
+        "Cree un proxy decime (purpose=proxy) pour chaque mesh de rendu d'un USD. Fait par FLUX en Python (pxr + "
+        "fast-simplification) : pas de Houdini, aucun logiciel ouvert, aucune licence."
+    )
 
     parameters = {
         "source": {
@@ -58,8 +62,8 @@ class GenerateProxy(CommandBase):
     }
 
     async def run(
-        self, parameters: Dict[str, Any], action_query: Any, logger: logging.Logger
-    ) -> Dict[str, Any]:
+        self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
+    ) -> dict[str, Any]:
         source: Path = parameters["source"]
         out_raw: str = parameters.get("out") or ""
         out = Path(out_raw) if out_raw else None
@@ -76,9 +80,14 @@ class GenerateProxy(CommandBase):
 
         logger.info(
             "generate_proxy: %s -> %s (%d meshes, %d -> %d tris, %d grooms, %d -> %d curves)",
-            result.src.name, result.dst.name,
-            result.meshes, result.tris_in, result.tris_out,
-            result.grooms, result.curves_in, result.curves_out,
+            result.src.name,
+            result.dst.name,
+            result.meshes,
+            result.tris_in,
+            result.tris_out,
+            result.grooms,
+            result.curves_in,
+            result.curves_out,
         )
         return {
             "proxy_path": str(result.dst),

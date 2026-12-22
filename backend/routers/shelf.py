@@ -66,19 +66,6 @@ async def get_shelves() -> dict:
     return result
 
 
-@router.get("/{dcc}/{version}/status")
-async def get_shelf_status(dcc: str, version: str) -> dict:
-    """Return shelf + HDA install status for a specific DCC version."""
-    if dcc not in _SUPPORTED_DCCS:
-        raise HTTPException(status_code=400, detail=f"DCC non supporté : {dcc}")
-    loop = asyncio.get_running_loop()
-    shelf = await loop.run_in_executor(None, lambda: is_shelf_installed(dcc, version))
-    hdas = False
-    if dcc == "Houdini":
-        hdas = await loop.run_in_executor(None, lambda: is_hda_installed(version))
-    return {"dcc": dcc, "version": version, "shelf": shelf, "hdas": hdas}
-
-
 @router.post("/install")
 async def install(req: ShelfInstallRequest) -> dict:
     """Install the Flux shelf for a given DCC + version."""

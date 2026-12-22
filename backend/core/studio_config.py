@@ -1,4 +1,4 @@
-# studio_config.py - the studio's own settings: FLUX_ROOT/CONFIG/studio.json (ADR 0063).
+# studio_config.py - the studio's own settings: FLUX_ROOT/CONFIG/studio.json.
 #
 # A workspace (FLUX_ROOT) is one studio. studio.json holds what belongs to that studio and
 # not to FLUX, so nothing of a given school or studio is written in the code:
@@ -6,22 +6,24 @@
 #                         tags...), FLUX_ROOT-relative or absolute (UNC). Changing the link
 #                         switches the whole environment at once. Empty = no environment.
 #   * legacy_supervisors  supervisors of the projects created before roles existed (no
-#                         roles.json, ADR 0064).
-# FLUX ships it empty. Keys are stable (ADR 0004): only add new ones.
+#                         roles.json).
+# FLUX ships it empty. Keys are stable: only add new ones.
 
 from __future__ import annotations
 
 import copy
+from contextlib import suppress
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+from flux_runtime.json_files import read_json, read_json_for_update, write_json
 
 from core import paths
 from core.constants import JSON_STUDIO
-from core.json_manager import read_json, read_json_for_update, write_json
 
 SCHEMA_VERSION = 1
 
-DEFAULTS: dict = {
+DEFAULTS: dict[str, Any] = {
     "schema_version": SCHEMA_VERSION,
     "environment": "",
     "legacy_supervisors": [],
@@ -33,13 +35,18 @@ def studio_path() -> Path:
     return paths.get_config_dir() / JSON_STUDIO
 
 
-def _check_names(value) -> list[str]:
-    from utils.user_utils import is_valid_user_name
+def _check_names(value: object) -> list[str]:
+    from utils.user_utils import is_valid_user_name  # noqa: PLC0415 - import cycle
 
-    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-        raise ValueError("legacy_supervisors doit etre une liste de noms d'artistes")
-    names = []
-    for raw in value:
+    message = "legacy_supervisors doit etre une liste de noms d'artistes"
+    if not isinstance(value, list):
+        raise ValueError(message)
+    raw_names = cast("list[object]", value)
+    if not all(isinstance(raw, str) for raw in raw_names):
+        raise ValueError(message)
+
+    names: list[str] = []
+    for raw in cast("list[str]", raw_names):
         name = raw.strip().upper()
         if not is_valid_user_name(name):
             raise ValueError(f"Nom d'artiste invalide : {raw!r}")
@@ -48,7 +55,7 @@ def _check_names(value) -> list[str]:
     return names
 
 
-def _check_value(key: str, value):
+def _check_value(key: str, value: object) -> str | list[str]:
     if key == "environment":
         if not isinstance(value, str):
             raise ValueError("environment doit etre un chemin (texte)")
@@ -58,31 +65,30 @@ def _check_value(key: str, value):
     raise ValueError(f"Reglage du studio inconnu : {key}")
 
 
-def read_studio(path: Path | None = None) -> dict:
+def read_studio(path: Path | None = None) -> dict[str, Any]:
     """Stored settings merged over DEFAULTS. Never raises (no FLUX_ROOT = defaults)."""
-    out = copy.deepcopy(DEFAULTS)
+    settings = copy.deepcopy(DEFAULTS)
     try:
         raw = read_json(path or studio_path())
     except RuntimeError:
-        return out
+        return settings
     if not isinstance(raw, dict):
-        return out
+        return settings
     for key in ("environment", "legacy_supervisors"):
         if key in raw:
-            try:
-                out[key] = _check_value(key, raw[key])
-            except ValueError:
-                pass  # keep the default
-    return out
+            # a value that does not pass the check keeps the default
+            with suppress(ValueError):
+                settings[key] = _check_value(key, raw[key])
+    return settings
 
 
-def write_studio(patch: dict, path: Path | None = None) -> dict:
+def write_studio(patch: dict[str, Any], path: Path | None = None) -> dict[str, Any]:
     """Validate and merge *patch* into studio.json. Raises ValueError."""
     if not isinstance(patch, dict):
         raise ValueError("Reglages du studio : objet attendu")
     target = path or studio_path()
     try:
-        read_json_for_update(target)   # refused: the defaults would erase the stored settings
+        read_json_for_update(target)  # refused: the defaults would erase the stored settings
     except OSError as exc:
         raise ValueError(f"Reglages du studio illisibles, rien n'est change : {target}") from exc
     merged = read_studio(target)
@@ -108,10 +114,11 @@ def resolve_link(link: str) -> Path | None:
     return (Path(root) / target) if root else None
 
 
-def environment_path(studio: dict | None = None) -> Path | None:
+def environment_path(studio: dict[str, Any] | None = None) -> Path | None:
     """The environment file the studio links to, None when there is none."""
     return resolve_link((studio or read_studio())["environment"])
 
 
 def legacy_supervisors(studio: dict[str, Any] | None = None) -> list[str]:
+    """Supervisors of the projects created before roles existed."""
     return list((studio or read_studio())["legacy_supervisors"])

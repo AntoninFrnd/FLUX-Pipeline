@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
+from contextlib import suppress
 from pathlib import Path
 
 from core.constants import (
@@ -37,6 +38,7 @@ SETUP_NAMES: frozenset[str] = frozenset((SETUP_DIR, *SETUP_FILES, *SETUP_DIRS))
 
 
 def setup_dir(project: Path | str) -> Path:
+    """The _flux_setup folder of *project*, existing or not."""
     return Path(project) / SETUP_DIR
 
 
@@ -63,9 +65,11 @@ def resolve_project_rel(project: Path | str, rel: str) -> Path:
 def is_project_root(folder: Path | str) -> bool:
     """True when *folder* is a FLUX project (project.json or tokens.json, either place)."""
     folder = Path(folder)
-    return any((base / name).is_file()
-               for base in (folder / SETUP_DIR, folder)
-               for name in (JSON_PROJECT, JSON_TOKENS))
+    for base in (folder / SETUP_DIR, folder):
+        for name in (JSON_PROJECT, JSON_TOKENS):
+            if (base / name).is_file():
+                return True
+    return False
 
 
 def is_setup_rel(rel: str) -> bool:
@@ -110,10 +114,8 @@ def migrate_project_setup(project: Path | str) -> list[str]:
         # Stale lock companion of a moved JSON file: recreated next to the new one.
         lock = project / f"{name}.lock"
         if lock.is_file():
-            try:
+            with suppress(OSError):
                 lock.unlink()
-            except OSError:
-                pass
     if moved:
         log.info("setup migration %s: moved %s into %s/", project.name, ", ".join(moved), SETUP_DIR)
     return moved

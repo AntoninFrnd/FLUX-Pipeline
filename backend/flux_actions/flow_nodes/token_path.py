@@ -1,31 +1,32 @@
-# token_path.py — data.token_path: a project path composed from the tokens, with the same folders as the
-# Publisher (ADR 0097, flux_naming.layout):
-#   entity  = assets/{type}/{name} | shots/[{ep}/]{seq}/{shot}
-#   publish = {entity}/{step}/{task}/{variant}  (holds vNNN/ and last/)
-#   last    = the file last/<base>_last.<ext> points at (publish_layout.find_last_file)
-# The episode of a shot comes from its seq token; task defaults to the step's default task.
+"""token_path.py — data.token_path: a project path composed from the tokens, with the same folders as the
+Publisher (ADR 0097, flux_naming.layout):
+  entity  = assets/{type}/{name} | shots/[{ep}/]{seq}/{shot}
+  publish = {entity}/{step}/{task}/{variant}  (holds vNNN/ and last/)
+  last    = the file last/<base>_last.<ext> points at (publish_layout.find_last_file)
+The episode of a shot comes from its seq token; task defaults to the step's default task.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Tuple
 
 from core import tokens_store
 from core.publish_store import last_pointer
 from core.publish_store.publish_layout import find_last_file
-from flux_actions.flow_nodes.pipeline import _project
-from flux_flows.nodes.contract import NodeError
+from flux_flows.nodes.contract import NodeContext, NodeError
 from flux_flows.nodes.registry import flow_node, port
 from flux_naming import layout
 from flux_naming.constants import DEFAULT_VARIANT
 from flux_naming.naming import build_filename, format_token, get_base_name, project_token
 from flux_naming.tokens import default_task, ep_of_seq, type_of_name
 
+from flux_actions.flow_nodes.pipeline import Values, flow_project
+
 TOKEN_PATH_MODES = ("asset", "shot")
 TOKEN_PATH_LEVELS = ("publish", "last", "entity")
 
 
-def _token(value: Any) -> str:
+def _token(value: object) -> str:
     return "" if value is None else format_token(str(value).strip())
 
 
@@ -35,7 +36,7 @@ def _need(value: str, name: str, mode: str) -> str:
     return value
 
 
-def _seq_shot(values) -> Tuple[str, str]:
+def _seq_shot(values: Values) -> tuple[str, str]:
     """seq and shot; a shot token key "010/0010" gives both."""
     seq = _token(values.get("seq"))
     shot_text = "" if values.get("shot") is None else str(values.get("shot")).strip().replace("\\", "/")
@@ -45,10 +46,10 @@ def _seq_shot(values) -> Tuple[str, str]:
     return _need(seq, "seq", "shot"), _need(_token(shot_text), "shot", "shot")
 
 
-def _token_entity(project: Path, tokens, values) -> Tuple[Dict[str, Any], Path]:
+def _token_entity(project: Path, tokens: Values, values: Values) -> tuple[Values, Path]:
     """(parse_filename-shaped tokens, entity folder) of the node values."""
     mode = str(values.get("mode") or "asset").strip().lower()
-    toks: Dict[str, Any] = {"project": project_token(project), "is_shot": mode == "shot"}
+    toks: Values = {"project": project_token(project), "is_shot": mode == "shot"}
     if mode == "asset":
         name = _need(_token(values.get("name")), "name", mode)
         typ = _token(values.get("type")) or type_of_name(tokens, name) or ""
@@ -65,7 +66,7 @@ def _token_entity(project: Path, tokens, values) -> Tuple[Dict[str, Any], Path]:
     return toks, layout.shot_root(project, seq, shot, ep)
 
 
-def _token_folders(project: Path, tokens, values) -> Tuple[Path, Path, str]:
+def _token_folders(project: Path, tokens: Values, values: Values) -> tuple[Path, Path, str]:
     """(entity folder, publish folder, base name) for the token values."""
     toks, entity = _token_entity(project, tokens, values)
     level = str(values.get("level") or "publish").strip().lower()
@@ -73,58 +74,123 @@ def _token_folders(project: Path, tokens, values) -> Tuple[Path, Path, str]:
         return entity, entity, ""
     mode = "shot" if toks["is_shot"] else "asset"
     step = _need(_token(values.get("step")), "step", mode)
-    toks.update(step=step, task=_token(values.get("task")) or default_task(tokens, step, toks["is_shot"]),
-                variant=_token(values.get("variant")) or DEFAULT_VARIANT)
+    task = _token(values.get("task")) or default_task(tokens, step, toks["is_shot"])
+    toks.update(step=step, task=task, variant=_token(values.get("variant")) or DEFAULT_VARIANT)
     return entity, layout.variant_dir(project, toks), get_base_name(build_filename(toks))
 
 
-@flow_node("data.token_path", "TokenPath", icon="Waypoints",
-           outputs=[port("path", "path", "Chemin resolu (dossier du publish, fichier last ou dossier de l'entite)",
-                         "Resolved path (publish folder, last file or entity folder)",
-                         "D:/FLUX/DOSSIER_PROJETS/demo/assets/char/hero/geo/modeling/main"),
-                    port("dir", "dir", "Le meme chemin si c'est un dossier existant, sinon vide",
-                         "The same path when it is an existing folder, else empty"),
-                    port("exists", "bool", "Le chemin existe", "The path exists", True)],
-           params=[port("mode", "str", "asset (type, nom) ou shot (sequence, plan) : change les entrees du node",
-                        "asset (type, name) or shot (sequence, shot): changes the inputs of the node", "asset",
-                        default="asset", choices=TOKEN_PATH_MODES,
-                        labels={"asset": ("Asset (type, nom)", "Asset (type, name)"),
-                                "shot": ("Shot (sequence, plan)", "Shot (sequence, shot)")}),
-                   port("project", "str", "Projet (vide : celui du flow)", "Project (empty: the flow's one)", "demo"),
-                   port("type", "str", "Type de l'asset (token type : char, props...) ; vide : celui du nom",
-                        "Asset type (type token: char, props...); empty: the name's one", "char", tokens="type",
-                        when={"mode": ["asset"]}),
-                   port("name", "str", "Nom de l'asset (token name)", "Asset name (name token)", "hero",
-                        tokens="name", when={"mode": ["asset"]}),
-                   port("seq", "str", "Sequence (token seq)", "Sequence (seq token)", "010", tokens="seq",
-                        when={"mode": ["shot"]}),
-                   port("shot", "str", "Plan (token shot, 010/0010 accepte)",
-                        "Shot (shot token, 010/0010 accepted)", "0010", tokens="shot", when={"mode": ["shot"]}),
-                   port("step", "str", "Step (token step ou step_shot : geo, rig, anim...)",
-                        "Step (step or step_shot token: geo, rig, anim...)", "geo"),
-                   port("task", "str", "Task (vide : la task par defaut du step)",
-                        "Task (empty: the step's default task)", "modeling"),
-                   port("variant", "str", "Variante (main par defaut)", "Variant (main by default)", "main",
-                        default="main"),
-                   port("level", "str", "publish (dossier du publish), last (fichier last) ou entity "
-                        "(dossier de l'asset ou du plan)",
-                        "publish (publish folder), last (last file) or entity (asset or shot folder)", "publish",
-                        default="publish", choices=TOKEN_PATH_LEVELS),
-                   port("ext", "str", "Format du last (level last ; vide : le premier trouve)",
-                        "Format of the last (level last; empty: the first found)", "usd", when={"level": ["last"]})],
-           shelf=19, aliases=["tokens", "chemin tokens", "publish path", "chemin publish", "dossier publish"],
-           doc_fr="Compose un chemin du projet avec les tokens (type, nom, sequence, plan, step, task, variante), "
-                  "comme le Publisher : dossier du publish, fichier last ou dossier de l'entite. Lecture.",
-           doc_en="Builds a project path from the tokens (type, name, sequence, shot, step, task, variant), like the "
-                  "Publisher: publish folder, last file or entity folder. Read only.")
-def token_path(ctx, inputs, params):
+@flow_node(
+    "data.token_path",
+    "TokenPath",
+    icon="Waypoints",
+    outputs=[
+        port(
+            "path",
+            "path",
+            "Chemin resolu (dossier du publish, fichier last ou dossier de l'entite)",
+            "Resolved path (publish folder, last file or entity folder)",
+            "D:/FLUX/DOSSIER_PROJETS/demo/assets/char/hero/geo/modeling/main",
+        ),
+        port(
+            "dir",
+            "dir",
+            "Le meme chemin si c'est un dossier existant, sinon vide",
+            "The same path when it is an existing folder, else empty",
+        ),
+        port("exists", "bool", "Le chemin existe", "The path exists", True),
+    ],
+    params=[
+        port(
+            "mode",
+            "str",
+            "asset (type, nom) ou shot (sequence, plan) : change les entrees du node",
+            "asset (type, name) or shot (sequence, shot): changes the inputs of the node",
+            "asset",
+            default="asset",
+            choices=TOKEN_PATH_MODES,
+            labels={
+                "asset": ("Asset (type, nom)", "Asset (type, name)"),
+                "shot": ("Shot (sequence, plan)", "Shot (sequence, shot)"),
+            },
+        ),
+        port("project", "str", "Projet (vide : celui du flow)", "Project (empty: the flow's one)", "demo"),
+        port(
+            "type",
+            "str",
+            "Type de l'asset (token type : char, props...) ; vide : celui du nom",
+            "Asset type (type token: char, props...); empty: the name's one",
+            "char",
+            tokens="type",
+            when={"mode": ["asset"]},
+        ),
+        port(
+            "name",
+            "str",
+            "Nom de l'asset (token name)",
+            "Asset name (name token)",
+            "hero",
+            tokens="name",
+            when={"mode": ["asset"]},
+        ),
+        port(
+            "seq", "str", "Sequence (token seq)", "Sequence (seq token)", "010", tokens="seq", when={"mode": ["shot"]}
+        ),
+        port(
+            "shot",
+            "str",
+            "Plan (token shot, 010/0010 accepte)",
+            "Shot (shot token, 010/0010 accepted)",
+            "0010",
+            tokens="shot",
+            when={"mode": ["shot"]},
+        ),
+        port(
+            "step",
+            "str",
+            "Step (token step ou step_shot : geo, rig, anim...)",
+            "Step (step or step_shot token: geo, rig, anim...)",
+            "geo",
+        ),
+        port(
+            "task",
+            "str",
+            "Task (vide : la task par defaut du step)",
+            "Task (empty: the step's default task)",
+            "modeling",
+        ),
+        port("variant", "str", "Variante (main par defaut)", "Variant (main by default)", "main", default="main"),
+        port(
+            "level",
+            "str",
+            "publish (dossier du publish), last (fichier last) ou entity (dossier de l'asset ou du plan)",
+            "publish (publish folder), last (last file) or entity (asset or shot folder)",
+            "publish",
+            default="publish",
+            choices=TOKEN_PATH_LEVELS,
+        ),
+        port(
+            "ext",
+            "str",
+            "Format du last (level last ; vide : le premier trouve)",
+            "Format of the last (level last; empty: the first found)",
+            "usd",
+            when={"level": ["last"]},
+        ),
+    ],
+    shelf=19,
+    aliases=["tokens", "chemin tokens", "publish path", "chemin publish", "dossier publish"],
+    doc_fr="Compose un chemin du projet avec les tokens (type, nom, sequence, plan, step, task, variante), "
+    "comme le Publisher : dossier du publish, fichier last ou dossier de l'entite. Lecture.",
+    doc_en="Builds a project path from the tokens (type, name, sequence, shot, step, task, variant), like the "
+    "Publisher: publish folder, last file or entity folder. Read only.",
+)
+def token_path(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     values = {**params, **inputs}
-    _name, project = _project(ctx, values.get("project"))
+    _name, project = flow_project(ctx, values.get("project"))
     for name, allowed in (("mode", TOKEN_PATH_MODES), ("level", TOKEN_PATH_LEVELS)):
         got = str(values.get(name) or allowed[0]).strip().lower()
         if got not in allowed:
             raise NodeError(f"{name} inconnu '{got}' ({', '.join(allowed)})", code="E_PARAM_INVALID")
-    project = Path(project)
     entity, folder, base = _token_folders(project, tokens_store.load_tokens(project), values)
     level = str(values.get("level") or "publish").strip().lower()
     path = entity if level == "entity" else folder

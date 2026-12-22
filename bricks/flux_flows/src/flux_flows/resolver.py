@@ -1,22 +1,24 @@
-# resolver.py — the one text resolver of the Flows (01_ARCHITECTURE §11).
-#
-#   {key}, {date:%Y%m%d}   context value; strftime format for date and time only
-#   ${name}                flow variable, else interface value (lower case names)
-#   $FLUX, ${FLUX}         pipe root (core.paths.from_flux_token), at the head of a
-#                          path or dir field only; elsewhere left as typed
-#   {{ }}                  literal braces; any other $NAME ($HIP, $SHOT) left as is
-#
-# Called by the engine when a node runs, on its params and unlinked literals. A
-# value that came through a link is never resolved again (a file name holding
-# "{x}" stays literal). Unknown key = E_UNKNOWN_TOKEN with the closest available
-# key (Levenshtein <= 2); a known key without value (``{shot}`` outside a shot
-# event) says when it is available.
+"""The one text resolver of the Flows (01_ARCHITECTURE §11).
+
+  {key}, {date:%Y%m%d}   context value; strftime format for date and time only
+  ${name}                flow variable, else interface value (lower case names)
+  $FLUX, ${FLUX}         pipe root (core.paths.from_flux_token), at the head of a
+                         path or dir field only; elsewhere left as typed
+  {{ }}                  literal braces; any other $NAME ($HIP, $SHOT) left as is
+
+Called by the engine when a node runs, on its params and unlinked literals. A
+value that came through a link is never resolved again (a file name holding
+"{x}" stays literal). Unknown key = E_UNKNOWN_TOKEN with the closest available
+key (Levenshtein <= 2); a known key without value (``{shot}`` outside a shot
+event) says when it is available.
+"""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any
 
 from flux_flows.nodes.contract import NodeError
 from flux_flows.ports import plugged_ports
@@ -27,7 +29,7 @@ MAX_DISTANCE = 2
 
 ALWAYS_KEYS = ("user", "host", "flow", "run_id", "date", "time")
 PROJECT_KEYS = ("project", "project_path")
-# Naming tokens of a FLUX file name (ADR 0097, flux_naming.constants ASSET/SHOT_TOKEN_KEYS).
+# Naming tokens of a FLUX file name (flux_naming.constants ASSET/SHOT_TOKEN_KEYS).
 NAME_KEYS = ("type", "name", "ep", "seq", "shot", "step", "task", "variant", "version")
 CONTEXT_KEYS = ALWAYS_KEYS + PROJECT_KEYS + NAME_KEYS
 FORMAT_KEYS = ("date", "time")
@@ -38,6 +40,7 @@ _FLUX_HEAD_RE = re.compile(r"^(\$FLUX|\$\{FLUX\})(?=$|[/\\])")
 
 
 def levenshtein(a: str, b: str) -> int:
+    """Number of single character edits from *a* to *b*."""
     if a == b:
         return 0
     prev = list(range(len(b) + 1))
@@ -49,9 +52,9 @@ def levenshtein(a: str, b: str) -> int:
     return prev[-1]
 
 
-def suggest_token(name: str, available: Iterable[str]) -> Optional[str]:
+def suggest_token(name: str, available: Iterable[str]) -> str | None:
     """Closest key of *available* within MAX_DISTANCE edits, ties by order given."""
-    best: Optional[Tuple[int, str]] = None
+    best: tuple[int, str] | None = None
     low = name.lower()
     for key in available:
         d = levenshtein(low, key.lower())
@@ -61,13 +64,13 @@ def suggest_token(name: str, available: Iterable[str]) -> Optional[str]:
 
 
 def _unknown(kind: str, name: str, available: Iterable[str]) -> NodeError:
-    wrap = (lambda k: "{" + k + "}") if kind == "token" else (lambda k: "${" + k + "}")
+    opening = "{" if kind == "token" else "${"
     hint = suggest_token(name, available)
     label = "Token inconnu" if kind == "token" else "Variable inconnue"
-    msg = f"{label} `{wrap(name)}`"
-    details: Dict[str, Any] = {"token": name}
+    msg = f"{label} `{opening}{name}}}`"
+    details: dict[str, Any] = {"token": name}
     if hint:
-        msg += f" : tu voulais `{wrap(hint)}` ?"
+        msg += f" : tu voulais `{opening}{hint}}}` ?"
         details.update({"suggestion": hint, "fix": "replace_token"})
     return NodeError(msg, code=UNKNOWN_TOKEN, details=details)
 
@@ -83,21 +86,18 @@ def _flux_root(path_text: str) -> str:
     folders = plugged_ports().folders
     try:
         return str(folders.expand_root(path_text))
-    except Exception as exc:  # FLUX_ROOT not set
+    except Exception as exc:  # noqa: BLE001 - whatever the host raises when FLUX_ROOT is not set
         raise NodeError(f"`$FLUX` ne peut pas etre resolu sur ce poste : {exc}", code=PARAM_INVALID) from None
 
 
-def _context_token(match: "re.Match[str]", context: Mapping[str, Any]) -> str:
+def _context_token(match: re.Match[str], context: Mapping[str, Any]) -> str:
     key, fmt = match.group(1), match.group(2)
     if key not in context and key.lower() in context:
         key = key.lower()
     if key not in context:
-        available = [k for k in CONTEXT_KEYS if context.get(k) not in (None, "")]
-        available += [k for k in context if k not in CONTEXT_KEYS and context.get(k) not in (None, "")]
-        available += [k for k in CONTEXT_KEYS if k not in available]   # filled keys win the ties
         if key.lower() in CONTEXT_KEYS:
             raise _unavailable(key.lower())
-        raise _unknown("token", key, available)
+        raise _unknown("token", key, _suggestable_keys(context))
     value = context.get(key)
     if value in (None, ""):
         raise _unavailable(key)
@@ -111,6 +111,16 @@ def _context_token(match: "re.Match[str]", context: Mapping[str, Any]) -> str:
     return str(value)
 
 
+def _suggestable_keys(context: Mapping[str, Any]) -> list[str]:
+    """Every key to suggest from. The order decides ties, so the filled keys come first."""
+    keys: list[str] = []
+    for key in (*CONTEXT_KEYS, *(k for k in context if k not in CONTEXT_KEYS)):
+        if context.get(key) not in (None, ""):
+            keys.append(key)
+    keys += [k for k in CONTEXT_KEYS if k not in keys]
+    return keys
+
+
 def _unavailable(key: str) -> NodeError:
     if key in PROJECT_KEYS:
         why = "disponible seulement pour un flow de projet ou un evenement qui donne le projet"
@@ -121,9 +131,15 @@ def _unavailable(key: str) -> NodeError:
     return NodeError(f"Token `{{{key}}}` : {why}", code=UNKNOWN_TOKEN, details={"token": key})
 
 
-def resolve(text: Any, context: Mapping[str, Any],
-            variable: Optional[Callable[[str], Any]] = None,
-            variable_names: Iterable[str] = (), *, path_field: bool = False) -> Any:
+# Any on the way in and out: a parameter holds any YAML value and only its texts are resolved.
+def resolve(
+    text: Any,  # noqa: ANN401
+    context: Mapping[str, Any],
+    variable: Callable[[str], Any] | None = None,
+    variable_names: Iterable[str] = (),
+    *,
+    path_field: bool = False,
+) -> Any:  # noqa: ANN401
     """Resolve *text* (non strings are returned as is). ``variable(name)`` gives a
     ``${name}`` value or raises KeyError; ``variable_names`` feeds the suggestion."""
     if not isinstance(text, str) or not any(c in text for c in "{}$"):
@@ -133,8 +149,8 @@ def resolve(text: Any, context: Mapping[str, Any],
     if path_field:
         m = _FLUX_HEAD_RE.match(s)
         if m:
-            head, s = m.group(1), s[m.end():]
-    out: List[str] = []
+            head, s = m.group(1), s[m.end() :]
+    out: list[str] = []
     i, n = 0, len(s)
     while i < n:
         c = s[i]
@@ -145,14 +161,15 @@ def resolve(text: Any, context: Mapping[str, Any],
         if c == "{":
             m = _TOKEN_RE.match(s, i)
             if not m:
-                raise NodeError(f"Accolade `{{` sans token valide dans `{text}` : ecris `{{{{` pour une accolade",
-                                code=PARAM_INVALID)
+                raise NodeError(
+                    f"Accolade `{{` sans token valide dans `{text}` : ecris `{{{{` pour une accolade",
+                    code=PARAM_INVALID,
+                )
             out.append(_context_token(m, context))
             i = m.end()
             continue
         if c == "}":
-            raise NodeError(f"Accolade `}}` seule dans `{text}` : ecris `}}}}` pour une accolade",
-                            code=PARAM_INVALID)
+            raise NodeError(f"Accolade `}}` seule dans `{text}` : ecris `}}}}` pour une accolade", code=PARAM_INVALID)
         if c == "$":
             m = _VAR_RE.match(s, i)
             if m and m.group(1) != "FLUX":
@@ -171,7 +188,7 @@ def resolve(text: Any, context: Mapping[str, Any],
     return _flux_root(head + body) if head else body
 
 
-def tokens_in(text: Any) -> List[str]:
+def tokens_in(text: object) -> list[str]:
     """Context keys and ${variables} a text uses (validator, P4): ["shot", "$dest"]."""
     if not isinstance(text, str):
         return []

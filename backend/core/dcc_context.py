@@ -7,37 +7,76 @@
 
 from __future__ import annotations
 
-_MAYA_CONTEXT_EXPR = ("'\\n'.join([__import__('maya.cmds', fromlist=['cmds']).file(q=True, sceneName=True) or '']"
-                      " + (__import__('maya.cmds', fromlist=['cmds']).ls(sl=True) or [])[:50])")
+from typing import Any, cast
+
+SELECTION_LIMIT = 50
+_MAYA_CONTEXT_EXPR = (
+    "'\\n'.join([__import__('maya.cmds', fromlist=['cmds']).file(q=True, sceneName=True) or '']"
+    " + (__import__('maya.cmds', fromlist=['cmds']).ls(sl=True) or [])[:50])"
+)
+_NUKE_CONTEXT_CODE = "result = [nuke.root().name()] + [n.fullName() for n in nuke.selectedNodes()]"
 
 
-def instance_context(dcc: str, port: int) -> dict:
-    """{"scene", "selection"} of one running instance (best effort, empty when unknown):
-    Maya selected objects, Houdini selected nodes (2026-09-26: with two Maya /
-    Houdini open, the Publisher shows what each one would publish)."""
+def instance_context(dcc: str, port: int) -> dict[str, Any]:
+    """{"scene", "selection"} of one running instance, empty when unknown.
+
+    With two Maya or Houdini open, the Publisher shows what each one would publish: Maya selected
+    objects, Houdini and Nuke selected nodes.
+    """
     try:
         if dcc == "Maya":
-            from dcc.maya.maya_connection import send_command_direct
-
-            res = send_command_direct(_MAYA_CONTEXT_EXPR, timeout=2.0, port=port)
-            lines = [ln.strip() for ln in (res or "").strip("\x00").splitlines()]
-            scene = lines[0] if lines else ""
-            return {"scene": scene, "selection": [ln for ln in lines[1:] if ln]}
+            return _maya_context(port)
         if dcc == "Houdini":
-            from dcc.houdini.client import HoudiniClient
-
-            state = HoudiniClient(port=port)._get("/state")
-            return {"scene": str(state.get("hip_file") or ""),
-                    "selection": [str(n) for n in (state.get("selected_nodes") or [])][:50]}
+            return _houdini_context(port)
         if dcc == "Nuke":
-            from dcc.nuke.client import NukeClient
-
-            res = NukeClient(port=port).run("result = [nuke.root().name()] + [n.fullName() for n in nuke.selectedNodes()]",
-                                            timeout=2.0)
-            names = res.get("result") if res.get("ok") else None
-            if isinstance(names, list) and names:
-                scene = str(names[0] or "")
-                return {"scene": "" if scene == "Root" else scene, "selection": [str(n) for n in names[1:]][:50]}
-    except Exception:                       # noqa: BLE001 - a label is best effort
+            context = _nuke_context(port)
+            if context:
+                return context
+    except Exception:  # noqa: BLE001 - a label is best effort
         pass
     return {"scene": "", "selection": []}
+
+
+def _maya_context(port: int) -> dict[str, Any]:
+    from dcc.maya.maya_connection import send_command_direct  # noqa: PLC0415 - only for this software
+
+    answer = send_command_direct(_MAYA_CONTEXT_EXPR, timeout=2.0, port=port)
+    lines: list[str] = []
+    for line in (answer or "").strip("\x00").splitlines():
+        lines.append(line.strip())
+    scene = lines[0] if lines else ""
+    selection: list[str] = []
+    for name in lines[1:]:
+        if name:
+            selection.append(name)
+    return {"scene": scene, "selection": selection}
+
+
+def _houdini_context(port: int) -> dict[str, Any]:
+    from dcc.houdini.client import HoudiniClient  # noqa: PLC0415 - only for this software
+
+    # the DCC clients are not typed yet, hence the casts
+    client = HoudiniClient(port=port)
+    state = cast("dict[str, Any]", client._get("/state"))  # pyright: ignore[reportPrivateUsage, reportUnknownMemberType]
+    selection: list[str] = []
+    for node in cast("list[object]", state.get("selected_nodes") or []):
+        selection.append(str(node))
+    return {"scene": str(state.get("hip_file") or ""), "selection": selection[:SELECTION_LIMIT]}
+
+
+def _nuke_context(port: int) -> dict[str, Any] | None:
+    """None when Nuke did not answer with the script name and its selection."""
+    from dcc.nuke.client import NukeClient  # noqa: PLC0415 - only for this software
+
+    client = NukeClient(port=port)
+    answer = cast("dict[str, Any]", client.run(_NUKE_CONTEXT_CODE, timeout=2.0))  # pyright: ignore[reportUnknownMemberType]
+    names = answer.get("result") if answer.get("ok") else None
+    if not isinstance(names, list) or not names:
+        return None
+    names = cast("list[object]", names)
+    scene = str(names[0] or "")
+    selection: list[str] = []
+    for name in names[1:]:
+        selection.append(str(name))
+    # an unsaved Nuke script is called "Root"
+    return {"scene": "" if scene == "Root" else scene, "selection": selection[:SELECTION_LIMIT]}

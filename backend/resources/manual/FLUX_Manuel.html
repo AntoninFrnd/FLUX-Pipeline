@@ -795,8 +795,8 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <h3>Modules backend</h3>
 <table>
 <tr><th>Package</th><th>Contenu clé</th></tr>
-<tr><td><code>features/folder_manager</code></td><td><code>project_init</code>, <code>asset_creator</code>, <code>seq_shot_creator</code>, <code>preset_manager</code>, <code>locks</code>, <code>project_config</code>, <code>sequence_template</code>, <code>houdini_render_scene</code>, <code>houdini_scene_template</code></td></tr>
-<tr><td><code>features/publisher</code></td><td><code>publish_core</code>, <code>publish_layout</code>, <code>resolve_publish_path</code>, <code>last_pointer</code>, <code>texture_conform</code>, <code>usd_proxy</code>, <code>usd_publish_hooks</code>, <code>publish_note</code></td></tr>
+<tr><td><code>bricks/flux_folders</code> (porte <code>features/folder_manager/api.py</code>)</td><td><code>projects</code>, <code>assets</code>, <code>sequences</code>, <code>preset_library</code>, <code>locks</code>, <code>project_config</code>, <code>render_scenes</code></td></tr>
+<tr><td><code>bricks/flux_publisher</code> (porte <code>features/publisher/api.py</code>)</td><td><code>publisher</code>, <code>destination</code>, <code>notes</code>, <code>texture_tx</code> ; dans <code>core/publish_store</code> : <code>publish_layout</code>, <code>resolve_publish_path</code>, <code>last_pointer</code> ; dans <code>features/usd</code> : <code>proxy</code>, <code>publish_hooks</code></td></tr>
 <tr><td><code>features/importer</code></td><td>navigation des publishs, <code>load_target</code>, <code>usd_probe</code></td></tr>
 <tr><td><code>bricks/flux_production</code> (porte <code>features/production/api.py</code>)</td><td><code>disk_sync</code>, <code>reconcile</code>, <code>disk_scan</code>, archive, <code>locks</code></td></tr>
 <tr><td><code>features/usd_assembler</code></td><td><code>component_auto</code>, <code>assembly_v2</code>, <code>shot_stage</code>, <code>crowd</code>, <code>library</code>, <code>inspect</code>, <code>validate/publish_check</code>, <code>composer</code></td></tr>
@@ -894,7 +894,7 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 </ol>
 <h3>Contrôle USD au publish (<code>usd_assembler/validate/publish_check.py</code>)</h3>
 <p>Sur la version immuable : <code>defaultPrim</code> présent et égal au name, aucun chemin absolu, antislash ni <code>$VAR</code>, unités / fps conformes à <code>project.json</code>, <code>extent</code> sur les meshes, pas de géo dans une couche look. Toujours en warning, jamais bloquant.</p>
-<div class="warn">Zone à risque : <code>publish_core.py</code>, <code>publish_layout.py</code>, <code>resolve_publish_path</code> touchent tous les publishs de tous les DCC et la compatibilité des projets V3.</div>
+<div class="warn">Zone à risque : <code>publisher.py</code> (flux_publisher), <code>publish_layout.py</code>, <code>resolve_publish_path</code> touchent tous les publishs de tous les DCC et la compatibilité des projets V3.</div>
 </section>
 
 <section class="chap" id="b9">
@@ -984,7 +984,7 @@ last/&lt;base&gt;_last.usda            pointeur</pre>
 
 <section class="chap" id="b13">
 <h1>B13. Textures (.tx) et proxies</h1>
-<h3>Conversion .tx (<code>texture_conform.py</code>)</h3>
+<h3>Conversion .tx (<code>texture_tx.py</code>, brique flux_publisher)</h3>
 <p>OpenImageIO <code>make_texture</code> : mip-maps, tuiles, colorspace selon le rôle de la map et le conteneur, hash de la source dans <code>ImageDescription</code> (pas de reconversion inutile), UDIM, parallèle. Karma lit le .tx. Pas d'<code>imaketx</code> (licence Houdini), pas de <code>.rat</code>.</p>
 <h3>Conversion par map (<code>dcc/texture_convert.py</code>)</h3>
 <p><code>FORMAT_DEPTHS</code> : profondeurs possibles par format ; <code>needs_convert</code> : si le logiciel a déjà écrit le bon format, le fichier est gardé tel quel.</p>

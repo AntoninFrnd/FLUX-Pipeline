@@ -1,7 +1,7 @@
 // EnvPanel.tsx: "Settings avances environnement" (2026-10-23), bottom of the Avance tab.
 // The studio's farm config (engine limits.config: teams and their Shares), used very rarely.
 // Locked: the project role (lead or supervisor, checked by the backend) and the typed phrase "Understand",
-// sent on every call (features/render/farm_limits.py). The phrase is a guard against mistakes.
+// sent on every call (flux_render, core/limits_config.py). The phrase is a guard against mistakes.
 // Writes go to the network folder only if it holds the very file the engine serves; backup first.
 
 import { useState } from 'react'

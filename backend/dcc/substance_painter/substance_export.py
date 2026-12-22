@@ -2,7 +2,7 @@
 #
 # Level 2: FLUX tells the in-app bridge to export the project textures (an export
 # preset) into a temp dir, then ingests each produced map under FLUX naming, and
-# optionally conforms it to .tx (reusing the existing texture_conform brick) so
+# optionally conforms it to .tx (reusing the flux_publisher texture_tx) so
 # Karma stops re-mipmapping at render time.
 #
 # The export-config builder + the map-token derivation are pure and unit-testable;

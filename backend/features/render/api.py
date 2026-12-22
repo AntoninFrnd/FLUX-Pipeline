@@ -33,6 +33,7 @@ from flux_render.core.job_spec import (
 from flux_render.core.studio_env import DEFAULTS as STUDIO_ENV_DEFAULTS
 from flux_render.core.studio_env import FARM_DEFAULTS, StudioEnvError
 from flux_render.infrastructure import engine_config, farm_paths, image_sequence, tractor_bridge
+from flux_render.infrastructure.farm_paths import to_farm_path
 from flux_render.infrastructure.tractor_bridge import BridgeError as TractorBridgeError
 from flux_render.infrastructure.tractor_bridge import call as call_tractor_bridge
 from flux_render.infrastructure.tractor_bridge import job_state as tractor_job_state
@@ -109,11 +110,6 @@ def environment_file() -> Path | None:
         return studio_config.environment_path()  # pyright: ignore[reportUnknownMemberType]
     except RuntimeError:
         return None
-
-
-def to_farm_path(path: str | Path) -> str | None:
-    """UNC path with forward slashes, or None when the path is on a local disk."""
-    return farm_paths.to_farm_path(path)
 
 
 # ── Settings: render.json over the studio environment ──────────────────────────

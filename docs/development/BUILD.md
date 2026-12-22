@@ -97,7 +97,7 @@ sur `/flows/catalog`). Le build s'arrete si ces listes sont vides.
 `app_datas` liste les fichiers non Python lus a cote du code (`Path(__file__)`) : YAML `flux_actions/config/*.yml`,
 `schema.json` des recettes USD, sources des plugins DCC copies dans les logiciels. Tout nouveau fichier de ce type
 doit y etre ajoute (sinon FileNotFoundError -> HTTP 500 en build seulement ; test `tests/system/test_frozen_bundle.py`).
-En mode frozen, `shelf_core.py` retrouve `resources/` via `sys._MEIPASS` ; `config.json` vit dans `%APPDATA%/FluxPipeline/`.
+En mode frozen, `features/shelf_manager/api.py` retrouve `resources/` via `sys._MEIPASS` ; `config.json` vit dans `%APPDATA%/FluxPipeline/`.
 
 ### 3. `build:electron` (tsc)
 
@@ -114,7 +114,7 @@ Cible `nsis` x64, `oneClick: false`, `perMachine: false`, hooks `packaging/insta
 
 Desinstallation : `Uninstall FLUX.exe` (pose par NSIS a cote de `FLUX.exe`, aussi lance par Reglages > Desinstaller FLUX,
 phrase `Understand`). Hook `customUnInstall` de `installer.nsh`, saute pendant une MAJ : tue
-`flux_backend.exe`, lance `flux_backend.exe --uninstall-cleanup` (`backend/features/system/uninstall.py` : blocs FLUX
+`flux_backend.exe`, lance `flux_backend.exe --uninstall-cleanup` (`bricks/flux_system`, `services/uninstaller.py` : blocs FLUX
 dans 123.py / 456.py / pythonrc.py / userSetup.py / init.py, fichier supprime s'il ne contenait que FLUX, bridges,
 plugins, HDA `flux_*`, shelves, package `flux.json`, entree PYTHONPATH ZBrush, UI ZBrush, presets Painter non modifies,
 temp `flux_*`), puis supprime `%APPDATA%\FLUX`, `%APPDATA%\FluxPipeline`, `%LOCALAPPDATA%\FLUX`. Jamais touches : Python

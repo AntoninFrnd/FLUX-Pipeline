@@ -29,7 +29,7 @@ FLUX_Pipeline/
 │   ├── core/                 config, paths, constants, api_auth, logger, repository json/sqlite/remote,
 │   │                         storage local/object, dcc_instances, dcc_context, socket_manager, migration JSON->SQLite
 │   ├── features/             activity, calendar, folder_manager, houdini_work (FLUX Work, ADR 0051), importer, launcher, production, publisher,
-│   │                         render (job_builder, freeze, team_settings, exit_codes, farm_paths, farm_targets, farm_limits, image_sequence, tractor_bridge, bridge/flux_tractor_bridge.py, blade/flux_freeze_at_start.py ; router routers/render.py, page pages/Render.tsx + onglets pages/render/* (EnvPanel = config farm verrouillee), HDA flux_render_submit_hda.py),
+│   │                         render (porte de bricks/flux_render, scripts farm dans farm_scripts/ ; router routers/render.py, page pages/Render.tsx + onglets pages/render/* (EnvPanel = config farm verrouillee), HDA flux_render_submit_hda.py),
 │   │                         review (Keyframe Pro, ADR 0047), settings, shelf_manager, system, usd_assembler, usd_export, usd (public door: usd/api.py)
 │   ├── flux_core/            moteur d'actions (zero dependance FLUX/DCC)
 │   ├── flux_actions/         commandes + config/*.yml (publish, publish_maya, publish_houdini,
@@ -40,8 +40,8 @@ FLUX_Pipeline/
 │   ├── routers/              couche HTTP
 │   ├── utils/                project_utils, user_utils
 │   ├── resources/            bundles dans le sidecar : shelves/ (maya, houdini), scenes/ (template Houdini), rigs/maya/ (Camera Rig, Light Rig),
-│   │                         manual/FLUX_Manuel.html (copie dans <FLUX_ROOT>/FLUX_DOC au demarrage, features/system/manual.py, ADR 0049)
-│   │                         manual/FLUX_Flows.html (genere depuis docs/user/flows/ : python -m features.system.flows_doc, meme copie)
+│   │                         manual/FLUX_Manuel.html (copie dans <FLUX_ROOT>/FLUX_DOC au demarrage, bricks/flux_system services/manual_shelf.py, ADR 0049)
+│   │                         manual/FLUX_Flows.html (genere depuis docs/user/flows/ : python backend/flux_cli.py system flows-manual, meme copie)
 │   └── tests/                run_tests.py + une suite par dossier (test_flux_core, test_flux_actions, security...) ;
 │                             run_tests.py lance aussi bricks/*/tests
 │
@@ -92,10 +92,10 @@ Chaque dossier important a un `CONTEXT.md` court (role + pieges).
 | `package.json` | `"main": "out/electron/main.js"`, scripts `build:*` | Entree Electron, `python -m PyInstaller`. |
 | `index.html` | `/app/src/main.tsx` | Entree Vite. |
 | `tailwind.config.js`, `tsconfig.json`, `vite.config.ts` | `app/src/**`, alias `@` | Contenu CSS et resolution TS. |
-| `packaging/backend.spec` (datas) | `backend/features/render/bridge/flux_tractor_bridge.py` -> `features/render/bridge` | Script bridge Tractor embarque en donnees dans le sidecar. |
-| `packaging/backend.spec` (datas) | `backend/features/render/blade/flux_freeze_at_start.py` -> `features/render/blade` | Gel au demarrage d'un rendu programme, copie dans `_job/` et lance sur la blade par le python de Houdini. |
+| `packaging/backend.spec` (datas) | `bricks/flux_render/src/flux_render/farm_scripts/flux_tractor_bridge.py` -> `flux_render/farm_scripts` | Script bridge Tractor embarque en donnees dans le sidecar. |
+| `packaging/backend.spec` (datas) | `bricks/flux_render/src/flux_render/farm_scripts/flux_freeze_at_start.py` -> `flux_render/farm_scripts` | Gel au demarrage d'un rendu programme, copie dans `_job/` et lance sur la blade par le python de Houdini. |
 | `packaging/backend.spec` (hiddenimports) | `collect_submodules("flux_flows.nodes")`, `collect_submodules("features.dispatcher")` | Modules de nodes importes par nom (`registry.BUILTIN_MODULES`) et dispatcher importe a la demande (ADR 0067) : invisibles pour l'analyse statique. |
-| `backend/resources/` | 3 niveaux de parent depuis `shelf_core.py`, `sys._MEIPASS` en frozen | Shelves et templates. |
+| `backend/resources/` | `parents[2]` depuis `features/shelf_manager/api.py`, `sys._MEIPASS` en frozen | Shelves et templates. |
 | `backend/flux_actions/config/*.yml` | exception `!backend/flux_actions/config/*.yml` dans `.gitignore` | Sinon un nouveau YAML n'est pas tracke (piege V4). |
 
 Doivent rester a la racine : `index.html`, `vite.config.ts`, `postcss.config.js`, `tailwind.config.js`, `tsconfig*.json`, `package*.json`.

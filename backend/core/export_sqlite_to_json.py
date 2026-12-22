@@ -1,4 +1,4 @@
-# export_sqlite_to_json.py — one-shot SQLite -> JSON metadata export (V8 U0).
+# export_sqlite_to_json.py — one-shot SQLite -> JSON metadata export.
 #
 # Reverse of migrate_json_to_sqlite. A workspace shared by a team on OneDrive must
 # run on the JSON backend (SQLite is refused there by the factory). Writes made
@@ -20,30 +20,38 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import sys
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any, cast
 
-from core.doc_keys import to_store
-from core.json_manager import invalidate_cache, read_jsonl, write_json, write_jsonl
-from core.logger import get_logger
+from flux_runtime.json_files import JsonDocument, JsonEntry, invalidate_cache, read_jsonl, write_json, write_jsonl
+from flux_runtime.logs import get_logger
+
 from core.constants import SETUP_DIR
-from core.migrate_json_to_sqlite import _json_locate_factory
+from core.doc_keys import to_store
+from core.migrate_json_to_sqlite import json_locator
 
 log = get_logger(__name__)
 
 _LOG_COLLECTIONS = ("activity_log", "chat_log", "mentions_log")
+
+# (collection, doc_id) -> the raw JSON text, or the entries of a log.
+_Documents = list[tuple[str, str, str]]
+_Logs = dict[tuple[str, str], list[JsonEntry]]
 
 
 @dataclass
 class ExportReport:
     """What the export wrote, left alone or skipped. Paths as strings."""
 
-    written: list[str] = field(default_factory=list)
-    unchanged: list[str] = field(default_factory=list)
-    backed_up: list[str] = field(default_factory=list)
-    skipped_stale: list[str] = field(default_factory=list)
-    skipped_foreign: list[str] = field(default_factory=list)
+    written: list[str] = field(default_factory=list[str])
+    unchanged: list[str] = field(default_factory=list[str])
+    backed_up: list[str] = field(default_factory=list[str])
+    skipped_stale: list[str] = field(default_factory=list[str])
+    skipped_foreign: list[str] = field(default_factory=list[str])
     merged_entries: int = 0
 
     def __str__(self) -> str:
@@ -69,32 +77,37 @@ def _read_disk_json(path: Path) -> object | None:
 
 
 def _backup(path: Path, stamp: str) -> Path:
-    dst = path.with_name(f"{path.name}.bak-sqlite-{stamp}")
-    shutil.copy2(path, dst)
-    return dst
+    copy = path.with_name(f"{path.name}.bak-sqlite-{stamp}")
+    shutil.copy2(path, copy)
+    return copy
 
 
-def _merge_log(disk: list[dict], base: list[dict]) -> tuple[list[dict], int]:
+def _merge_log(disk: list[JsonEntry], base: list[JsonEntry]) -> tuple[list[JsonEntry], int]:
     """Union by "id" (disk version wins on a shared id). Entries without an id are
     deduplicated on their canonical JSON. Sorted by id when every entry has one:
     ids start with a UTC-like timestamp, so this is chronological."""
 
-    def key(entry: dict) -> str:
-        eid = entry.get("id")
-        return f"id:{eid}" if eid else "raw:" + json.dumps(entry, sort_keys=True)
-
-    seen = {key(e) for e in disk}
+    seen = {_entry_key(entry) for entry in disk}
     merged = list(disk)
     added = 0
     for entry in base:
-        k = key(entry)
-        if k not in seen:
-            seen.add(k)
+        key = _entry_key(entry)
+        if key not in seen:
+            seen.add(key)
             merged.append(entry)
             added += 1
-    if merged and all(e.get("id") for e in merged):
-        merged.sort(key=lambda e: str(e["id"]))
+    if merged and all(entry.get("id") for entry in merged):
+        merged.sort(key=_id_of)
     return merged, added
+
+
+def _entry_key(entry: JsonEntry) -> str:
+    entry_id = entry.get("id")
+    return f"id:{entry_id}" if entry_id else "raw:" + json.dumps(entry, sort_keys=True)
+
+
+def _id_of(entry: JsonEntry) -> str:
+    return str(entry["id"])
 
 
 def _in_scope(target: Path, workspace_root: Path | None, report: ExportReport) -> bool:
@@ -123,85 +136,94 @@ def export_to_json(
     workspace_root: Path | None = None,
 ) -> ExportReport:
     """Export every document/log of the base at *db_path* back to JSON files.
-    With *workspace_root*, targets outside it (another workspace) are skipped."""
-    json_locate = _json_locate_factory(Path(projects_dir), Path(users_dir), Path(prefs_path))
 
-    # Logical keys (V8 U2) back to this machine's store keys; legacy path keys pass through.
-    def locate(coll: str, doc_id: str) -> Path:
-        store_key = to_store(coll, doc_id, flux_root=Path(projects_dir).parent, projects_dir=Path(projects_dir))
-        return json_locate(coll, store_key)
+    With *workspace_root*, targets outside it (another workspace) are skipped.
+    """
+    json_locate = json_locator(Path(projects_dir), Path(users_dir), Path(prefs_path))
+
+    # Logical keys back to this machine's store keys; legacy path keys pass through.
+    def locate(collection: str, doc_id: str) -> Path:
+        store_key = to_store(collection, doc_id, flux_root=Path(projects_dir).parent, projects_dir=Path(projects_dir))
+        return json_locate(collection, store_key)
 
     report = ExportReport()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    documents, logs = _read_base(Path(db_path))
 
-    # Read-only: never create, migrate or checkpoint the base we export from.
-    conn = sqlite3.connect(f"{Path(db_path).as_uri()}?mode=ro", uri=True)
-    try:
-        docs = conn.execute("SELECT collection, doc_id, data FROM documents").fetchall()
-        logs: dict[tuple[str, str], list[dict]] = {}
-        for coll, doc_id, raw in conn.execute(
-            "SELECT collection, doc_id, entry FROM logs ORDER BY collection, doc_id, seq"
-        ):
-            try:
-                entry = json.loads(raw)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(entry, dict):
-                logs.setdefault((coll, doc_id), []).append(entry)
-    finally:
-        conn.close()
-
-    for coll, doc_id, raw in docs:
-        if coll == "config":
+    for collection, doc_id, raw in documents:
+        if collection == "config":
             continue  # bootstrap file of this machine, see module header
-        if coll == "modif_log" and not include_modif_log:
+        if collection == "modif_log" and not include_modif_log:
             continue
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
             continue
-        target = locate(coll, doc_id)
-        if not _in_scope(target, workspace_root, report):
-            continue
-        if target.exists():
-            if _read_disk_json(target) == data:
-                report.unchanged.append(str(target))
-                continue
-            if apply:
-                report.backed_up.append(str(_backup(target, stamp)))
-        if apply and not write_json(target, data):
-            log.error("Export failed for %s", target)
-            continue
-        report.written.append(str(target))
+        target = locate(collection, doc_id)
+        if _in_scope(target, workspace_root, report):
+            _export_document(target, data, report, stamp, apply=apply)
 
-    for (coll, doc_id), entries in logs.items():
-        if coll not in _LOG_COLLECTIONS:
+    for (collection, doc_id), entries in logs.items():
+        if collection not in _LOG_COLLECTIONS:
             continue
-        target = locate(coll, doc_id)
-        if not _in_scope(target, workspace_root, report):
-            continue
-        invalidate_cache(target)
-        disk = read_jsonl(target) if target.exists() else []
-        merged, added = _merge_log(disk, entries)
-        if added == 0:
-            report.unchanged.append(str(target))
-            continue
-        report.merged_entries += added
-        if apply:
-            if target.exists():
-                report.backed_up.append(str(_backup(target, stamp)))
-            if not write_jsonl(target, merged):
-                log.error("Export failed for %s", target)
-                continue
-        report.written.append(str(target))
+        target = locate(collection, doc_id)
+        if _in_scope(target, workspace_root, report):
+            _export_log(target, entries, report, stamp, apply=apply)
 
     return report
+
+
+def _read_base(db_path: Path) -> tuple[_Documents, _Logs]:
+    # Read-only: never create, migrate or checkpoint the base we export from.
+    logs: _Logs = {}
+    with closing(sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True)) as conn:
+        documents = conn.execute("SELECT collection, doc_id, data FROM documents").fetchall()
+        rows = conn.execute("SELECT collection, doc_id, entry FROM logs ORDER BY collection, doc_id, seq")
+        for collection, doc_id, raw in rows:
+            try:
+                entry = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(entry, dict):
+                logs.setdefault((collection, doc_id), []).append(cast("JsonEntry", entry))
+    return documents, logs
+
+
+def _export_document(target: Path, data: JsonDocument, report: ExportReport, stamp: str, *, apply: bool) -> None:
+    if target.exists():
+        if _read_disk_json(target) == data:
+            report.unchanged.append(str(target))
+            return
+        if apply:
+            report.backed_up.append(str(_backup(target, stamp)))
+    if apply and not write_json(target, data):
+        log.error("Export failed for %s", target)
+        return
+    report.written.append(str(target))
+
+
+def _export_log(target: Path, entries: list[JsonEntry], report: ExportReport, stamp: str, *, apply: bool) -> None:
+    invalidate_cache(target)
+    disk = read_jsonl(target) if target.exists() else []
+    merged, added = _merge_log(disk, entries)
+    if added == 0:
+        report.unchanged.append(str(target))
+        return
+    report.merged_entries += added
+    if apply:
+        if target.exists():
+            report.backed_up.append(str(_backup(target, stamp)))
+        if not write_jsonl(target, merged):
+            log.error("Export failed for %s", target)
+            return
+    report.written.append(str(target))
 
 
 def _switch_config_to_json(config_path: Path) -> None:
     data = _read_disk_json(config_path)
     if not isinstance(data, dict):
         return
+    data = cast("dict[str, Any]", data)
     data["metadata_backend"] = "json"
     config_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -212,10 +234,8 @@ def main(argv: list[str] | None = None) -> int:
     Usage: python -m core.export_sqlite_to_json [db_path] [--apply] [--no-modif-log]
     Dry run without --apply. db_path defaults to the configured base.
     """
-    import sys
-
-    from core import paths
-    from core.repository_factory import _sqlite_db_path
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
+    from core.repository_factory import _sqlite_db_path  # noqa: PLC0415  # pyright: ignore[reportPrivateUsage]
 
     args = list(sys.argv[1:] if argv is None else argv)
     apply = "--apply" in args
@@ -228,13 +248,13 @@ def main(argv: list[str] | None = None) -> int:
         users_dir = paths.get_users_dir()
         prefs_path = paths.get_prefs_path()
     except RuntimeError as exc:
-        print(f"Cannot export: {exc}")
+        sys.stdout.write(f"Cannot export: {exc}\n")
         return 1
     if not db_path.exists():
-        print(f"No base at {db_path}")
+        sys.stdout.write(f"No base at {db_path}\n")
         return 1
 
-    print(f"{'EXPORT' if apply else 'DRY RUN'} SQLite -> JSON from {db_path}")
+    sys.stdout.write(f"{'EXPORT' if apply else 'DRY RUN'} SQLite -> JSON from {db_path}\n")
     report = export_to_json(
         db_path,
         projects_dir=projects_dir,
@@ -244,12 +264,12 @@ def main(argv: list[str] | None = None) -> int:
         include_modif_log=include_modif_log,
         workspace_root=paths.get_flux_root(),
     )
-    print(report)
+    sys.stdout.write(f"{report}\n")
     if apply:
         _switch_config_to_json(paths.get_config_json_path())
-        print("config.json: metadata_backend=json. The base is left untouched.")
+        sys.stdout.write("config.json: metadata_backend=json. The base is left untouched.\n")
     else:
-        print("Nothing written. Re-run with --apply.")
+        sys.stdout.write("Nothing written. Re-run with --apply.\n")
     return 0
 
 
