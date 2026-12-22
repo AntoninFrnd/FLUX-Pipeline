@@ -222,7 +222,8 @@ def _flatten_rig(src: Path, base: str, previous: Path | None, dest: Path) -> lis
     layer = Sdf.Layer.OpenAsAnonymous(str(src))
     keep, dropped = [], []
     for sub in list(layer.subLayerPaths):
-        target = (src.parent / sub).resolve() if not Path(sub).is_absolute() else Path(sub)
+        # Resolved even when absolute: a junction or a short 8.3 name must still match the rig.
+        target = (src.parent / sub).resolve()
         # A rig file: last/<base>_last.usda or vNNN/<base>_vNNN.usda of the same product.
         is_rig = Path(sub).name.startswith(f"{base}_") and (
             previous is None or target == previous.resolve()
