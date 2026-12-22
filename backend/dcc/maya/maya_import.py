@@ -1,25 +1,33 @@
-# maya_import.py — import / reference files into the current Maya scene.
-# Runs inside Maya (Python 3.10). Also exposes open_importer() for shelf button.
+"""Import / reference files into the current Maya scene.
+Runs inside Maya (Python 3.10). Also exposes open_importer() for shelf button.
+"""
+
+# pyright: reportMissingImports=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from __future__ import annotations
 
+import json
+import logging
 import re
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 try:
-    import maya.cmds as cmds  # type: ignore[import]
-    _IN_MAYA = True
+    import maya.cmds as cmds
 except ImportError:
-    cmds = None
-    _IN_MAYA = False
+    cmds = cast("Any", None)
+
+_IN_MAYA = cmds is not None
 
 _FILE_TYPES: dict[str, str] = {
-    ".mb":  "mayaBinary",
-    ".ma":  "mayaAscii",
+    ".mb": "mayaBinary",
+    ".ma": "mayaAscii",
     ".fbx": "FBX",
     ".obj": "OBJ",
 }
@@ -27,28 +35,6 @@ _FILE_TYPES: dict[str, str] = {
 # USD container extensions, imported via the mayaUsd "USD Import" translator.
 _USD_EXTS: frozenset[str] = frozenset({".usd", ".usda", ".usdc", ".usdz"})
 
-
-def _load_usd_plugin() -> bool:
-    """Load the Maya USD plugin (provides the 'USD Import' file translator)."""
-    for plugin in ("mayaUsdPlugin", "mayaUsdImport"):
-        if _ensure_plugin(plugin):
-            return True
-    return False
-
-
-# ── helpers ───────────────────────────────────────────────────────────────────
-
-def _ensure_plugin(plugin: str) -> bool:
-    try:
-        if not cmds.pluginInfo(plugin, q=True, loaded=True):  # type: ignore[union-attr]
-            cmds.loadPlugin(plugin, quiet=True)  # type: ignore[union-attr]
-        return True
-    except Exception as exc:
-        log.error("Cannot load plugin %s: %s", plugin, exc)
-        return False
-
-
-# ── public API ────────────────────────────────────────────────────────────────
 
 def import_file(file_path: str | Path) -> list[str] | None:
     """Import *file_path* into the current Maya scene.
@@ -72,13 +58,16 @@ def import_file(file_path: str | Path) -> list[str] | None:
             # the same path as File > Import in Maya. Both mel.eval('AbcImport ...')
             # and cmds.AbcImport() reported empty groups because they share the same
             # underlying MEL command; cmds.file goes through a different code path.
-            nodes: list[str] = cmds.file(  # type: ignore[union-attr]
-                path_fwd,
-                i=True,
-                type="Alembic",
-                ignoreVersion=True,
-                returnNewNodes=True,
-            ) or []
+            nodes: list[str] = (
+                cmds.file(
+                    path_fwd,
+                    i=True,
+                    type="Alembic",
+                    ignoreVersion=True,
+                    returnNewNodes=True,
+                )
+                or []
+            )
             log.info("Imported (ABC) %s → %d nodes", src.name, len(nodes))
             return nodes
 
@@ -89,21 +78,27 @@ def import_file(file_path: str | Path) -> list[str] | None:
             try:
                 # Read the published look (UsdPreviewSurface -> standardSurface): the
                 # plain translator imports every mesh on the default grey material.
-                nodes = cmds.mayaUSDImport(  # type: ignore[union-attr]
-                    file=str(src),
-                    shadingMode=[["useRegistry", "UsdPreviewSurface"]],
-                    preferredMaterial="standardSurface",
-                    readAnimData=True,
-                ) or []
+                nodes = (
+                    cmds.mayaUSDImport(
+                        file=str(src),
+                        shadingMode=[["useRegistry", "UsdPreviewSurface"]],
+                        preferredMaterial="standardSurface",
+                        readAnimData=True,
+                    )
+                    or []
+                )
             except (TypeError, RuntimeError) as exc:
                 log.warning("USD import with materials failed (%s), plain import", exc)
-                nodes = cmds.file(  # type: ignore[union-attr]
-                    str(src),
-                    i=True,
-                    type="USD Import",
-                    ignoreVersion=True,
-                    returnNewNodes=True,
-                ) or []
+                nodes = (
+                    cmds.file(
+                        str(src),
+                        i=True,
+                        type="USD Import",
+                        ignoreVersion=True,
+                        returnNewNodes=True,
+                    )
+                    or []
+                )
             log.info("Imported (USD) %s → %d nodes", src.name, len(nodes))
             return nodes
 
@@ -114,7 +109,7 @@ def import_file(file_path: str | Path) -> list[str] | None:
         if file_type is None:
             log.error("Unsupported import extension: %s", ext)
             return None
-        nodes = cmds.file(  # type: ignore[union-attr]
+        nodes = cmds.file(
             str(src),
             i=True,
             type=file_type,
@@ -124,7 +119,7 @@ def import_file(file_path: str | Path) -> list[str] | None:
         nodes = nodes or []
         log.info("Imported %s → %d nodes", src.name, len(nodes))
         return nodes
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
         log.error("import_file failed for %s: %s", src.name, exc)
         return None
 
@@ -146,7 +141,7 @@ def open_proxy(file_path: str | Path) -> list[str] | None:
             cmds.connectAttr("time1.outTime", f"{shape}.time", force=True)
         log.info("proxy USD: %s -> %s", src.name, shape)
         return [tr, shape]
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
         log.error("proxy USD failed for %s: %s", src.name, exc)
         return None
 
@@ -159,16 +154,14 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
     the import and writes ``{ok, nodes, logs:[{level,msg}]}`` to *result_path*, so
     the hub can tell whether the import actually succeeded and surface the reason.
     """
-    import json
-    import logging
 
-    records: list[dict] = []
+    records: list[dict[str, str]] = []
 
     class _Collector(logging.Handler):
         def emit(self, record: logging.LogRecord) -> None:
             try:
                 msg = record.getMessage()
-            except Exception:
+            except Exception:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
                 msg = str(record.msg)
             records.append({"level": record.levelname, "msg": msg})
 
@@ -182,9 +175,10 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
         nodes = open_proxy(file_path) if mode == "proxy" else import_file(file_path)
         if nodes is not None and tag_json:
             # Where the import comes from: the shelf button "MAJ" follows LAST (X4).
-            from dcc.maya.maya_update import tag_nodes
+            from dcc.maya.maya_update import tag_nodes  # noqa: PLC0415 - only inside Maya
+
             tag_nodes(nodes, json.loads(tag_json))
-    except Exception as exc:  # pragma: no cover - defensive; import_file already guards
+    except Exception as exc:  # noqa: BLE001 - defensive, the import already guards
         records.append({"level": "ERROR", "msg": f"import raised: {exc!r}"})
     finally:
         flux_root.removeHandler(collector)
@@ -213,7 +207,7 @@ def reference_file(file_path: str | Path) -> str | None:
         if ext == ".fbx":
             _ensure_plugin("fbxmaya")
 
-        nodes = cmds.file(  # type: ignore[union-attr]
+        nodes = cmds.file(
             str(src),
             reference=True,
             ignoreVersion=True,
@@ -222,13 +216,28 @@ def reference_file(file_path: str | Path) -> str | None:
         ref_node = nodes[0] if nodes else None
         log.info("Referenced %s → %s", src.name, ref_node)
         return ref_node
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
         log.error("reference_file failed for %s: %s", src.name, exc)
         return None
 
 
 def open_importer() -> None:
     """Launch the Flux Hub to use its importer. Called from Maya shelf button."""
-    from dcc.maya.maya_connection import open_hub
+    from dcc.maya.maya_connection import open_hub  # noqa: PLC0415 - only inside Maya
+
     open_hub()
 
+
+def _load_usd_plugin() -> bool:
+    """Load the Maya USD plugin (provides the 'USD Import' file translator)."""
+    return any(_ensure_plugin(plugin) for plugin in ("mayaUsdPlugin", "mayaUsdImport"))
+
+
+def _ensure_plugin(plugin: str) -> bool:
+    try:
+        if not cmds.pluginInfo(plugin, q=True, loaded=True):
+            cmds.loadPlugin(plugin, quiet=True)
+        return True
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
+        log.error("Cannot load plugin %s: %s", plugin, exc)
+        return False
