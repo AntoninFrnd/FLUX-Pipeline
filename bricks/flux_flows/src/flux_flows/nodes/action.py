@@ -334,7 +334,10 @@ def _simulate_copy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     files = _files_of(src)
     size = sum(f.stat().st_size for f in files if f.exists())
     if src.is_dir():
-        clash = sum(1 for f in files if (target / f.relative_to(src)).exists())
+        clash = 0
+        for file in files:
+            if (target / file.relative_to(src)).exists():
+                clash += 1
     else:
         clash = 1 if target.is_file() else 0
     text = f"copierait {len(files)} fichiers ({_size_text(size)}) vers {target}"
@@ -818,7 +821,10 @@ def list_files(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     pattern = "*" if pattern is None or str(pattern).strip() == "" else str(pattern)
     with _fs_errors("Lecture du dossier"):
         found = list_paths(folder, as_bool(params.get("recursive"), False), kind)
-    rels = [Path(p).relative_to(folder).as_posix() for p in found]
+    rels: list[str] = []
+    for path in found:
+        relative = Path(path).relative_to(folder)
+        rels.append(relative.as_posix())
     try:
         keep = mask(pattern, rels)
     except PatternError as exc:

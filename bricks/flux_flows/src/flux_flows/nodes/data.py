@@ -246,7 +246,7 @@ def _module_value(source: str, name: str) -> tuple[bool, Any]:
             targets, node = stmt.targets, stmt.value
         elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
             targets, node = [stmt.target], stmt.value
-        if node and any(isinstance(t, ast.Name) and t.id == name for t in targets):
+        if node and _assigns(targets, name):
             try:
                 value, found = ast.literal_eval(node), True
             except ValueError:
@@ -255,6 +255,12 @@ def _module_value(source: str, name: str) -> tuple[bool, Any]:
                     "le fichier n'est jamais execute"
                 ) from None
     return found, value
+
+
+def _assigns(targets: list[ast.expr], name: str) -> bool:
+    """Is *name* one of the plain names assigned to?"""
+    plain = [target.id for target in targets if isinstance(target, ast.Name)]
+    return name in plain
 
 
 @flow_node(

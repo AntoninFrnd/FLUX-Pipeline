@@ -413,7 +413,7 @@ async def publish_request(ctx: NodeContext, inputs: Values, params: Values) -> V
     return {**values, "values": values, "soft": soft, "infos": infos}
 
 
-# -- ADR 0081: a command typed in the Team chat (`/zip "<folder>"`) ---------------------------
+# -- A command typed in the Team chat (`/zip "<folder>"`) ---------------------------
 
 _COMMAND_EXAMPLE = {
     "command": "zip",

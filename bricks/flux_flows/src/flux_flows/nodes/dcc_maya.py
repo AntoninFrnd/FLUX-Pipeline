@@ -589,7 +589,10 @@ def may_find_nodes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     kind = str(params.get("type") or "").strip()
     typed = f", type={kind!r}" if kind else ""
     rows: list[str] = dc.call(s, f"result = cmds.ls(long=True{typed}) or []\n", 120) or []
-    short = [str(row).rsplit("|", 1)[-1].rsplit(":", 1)[-1] for row in rows]
+    short: list[str] = []
+    for row in rows:
+        leaf = str(row).rsplit("|", 1)[-1]
+        short.append(leaf.rsplit(":", 1)[-1])
     keep = dc.name_mask(pattern, short)
     found: list[str] = [str(r) for r, k in zip(rows, keep, strict=True) if k]
     return {"nodes": found, "count": len(found)}

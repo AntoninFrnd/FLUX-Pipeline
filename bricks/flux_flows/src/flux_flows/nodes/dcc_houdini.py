@@ -336,7 +336,11 @@ def _find(ctx: NodeContext, inputs: Values, params: Values) -> list[str]:
     keep_type = [True] * len(rows)
     if type_pattern:
         keep_type = dc.name_mask(type_pattern, [row[2] for row in rows])
-    return [row[0] for row, a, b in zip(rows, keep, keep_type, strict=True) if a and b]
+    found: list[str] = []
+    for row, name_kept, type_kept in zip(rows, keep, keep_type, strict=True):
+        if name_kept and type_kept:
+            found.append(row[0])
+    return found
 
 
 _FIND_PARAMS = [
@@ -489,7 +493,11 @@ def hou_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         "result = [] if _p is None else sorted({_p.evalAtFrame(_f) for _f in range(_r[0], _r[1] + 1, _r[2] or 1)})\n"
     )
     files = dc.texts(dc.call(s, code))
-    return {"files": [f for f in files if Path(f).exists()] or files}
+    written: list[str] = []
+    for file in files:
+        if Path(file).exists():
+            written.append(file)
+    return {"files": written or files}
 
 
 @flow_node(

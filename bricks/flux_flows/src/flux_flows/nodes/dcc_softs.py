@@ -381,7 +381,8 @@ def nk_find_nodes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     code = "result = [[n.fullName(), n.Class()] for n in nuke.allNodes(recurseGroups=True)]\n"
     rows: list[list[str]] = dc.call(s, code) or []
     kind = str(params.get("class") or "").strip()
-    rows = [row for row in rows if not kind or row[1] == kind]
+    if kind:
+        rows = [row for row in rows if row[1] == kind]
     keep = dc.name_mask(dc.text_param(ctx, params.get("pattern"), "pattern"), [row[0] for row in rows])
     found = [row[0] for row, kept in zip(rows, keep, strict=True) if kept]
     return {"nodes": found, "count": len(found)}

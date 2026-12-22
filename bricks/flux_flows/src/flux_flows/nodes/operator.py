@@ -39,7 +39,7 @@ CONDITION_KEY = "_condition"
 LIMIT_KEY = "_limit"
 SEQUENCE_KEY = "_sequence"
 LOOP_MODES = ("sequential",)  # ``mode`` of For / While (V2 adds work items)
-FOREACH_MODES = ("sequential", "dispatch")  # dispatch: the Submit of the body fill one job (ADR 0067)
+FOREACH_MODES = ("sequential", "dispatch")  # dispatch: the Submit of the body fill one job
 MATCH_ON = ("name", "path")  # operator.list_filter
 SORT_KEYS = ("natural", "name", "date", "size")  # operator.list_sort
 
@@ -403,7 +403,10 @@ async def null(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 )
 async def str_join(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     items = as_list(inputs.get("items"), "items")
-    return {"text": str(params.get("sep") or "").join("" if i is None else str(i) for i in items)}
+    texts: list[str] = []
+    for item in items:
+        texts.append("" if item is None else str(item))
+    return {"text": str(params.get("sep") or "").join(texts)}
 
 
 @flow_node(

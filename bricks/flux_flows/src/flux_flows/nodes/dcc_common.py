@@ -171,7 +171,10 @@ def frame_range(value: Value) -> tuple[int, int, int] | None:
 
     invalid = f"frame_range invalide `{value}` (ex. 1001-1050)"
     try:
-        numbers = [int(float(part)) for part in parts]
+        numbers: list[int] = []
+        for part in parts:
+            number = float(part)
+            numbers.append(int(number))
     except (TypeError, ValueError):
         raise NodeError(invalid) from None
     if len(numbers) == 2:
