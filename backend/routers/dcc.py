@@ -72,14 +72,14 @@ from features.importer import api as importer_api
 from features.launcher.api import find_dcc_exe, get_installed_dccs, install_all_bridges, launch_dcc, set_custom_exe_path
 from features.publisher import api as publisher_api
 from features.shelf_manager import api as shelf_api
-from flux_actions import runner
-from flux_actions import switch as actions_switch
 from flux_flows import publish_runner
 from flux_flows import switch as flows_switch
 from flux_flows.bridges import installer
 from flux_naming import naming
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel
+
+# flux_actions is imported at each call: it loads pxr, and a broken one must not take every DCC route down.
 
 # A JSON object: what the bridges answer and what the routes return.
 JsonDict = dict[str, Any]
@@ -599,6 +599,8 @@ async def houdini_import_lop(req: HoudiniLopImportRequest) -> JsonDict:
         raise HTTPException(status_code=404, detail=f"Fichier introuvable : {req.rel_path}")
 
     file_value = str(target)
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.portable_paths_enabled():
         file_value = paths.to_flux_token(file_value)
 
@@ -639,6 +641,8 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
 
     # F2: store portable "$FLUX/..." tokens on the created / re-pathed node so the
     # scene stays portable. Opt-in; Houdini expands $FLUX (F1 package) at cook.
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.portable_paths_enabled():
         if resolved_path:
             resolved_path = paths.to_flux_token(resolved_path)
@@ -818,7 +822,11 @@ async def houdini_publish(req: HoudiniPublishRequest) -> JsonDict:
     # Engine path (default; FLUX_LEGACY_PUBLISH falls back to legacy). Same UI,
     # same endpoint, same response shape — only the logic underneath changes.
     # The runner reuses publish_houdini_rop whole, so both paths cook identically.
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.engine_publish_enabled("houdini"):
+        from flux_actions import runner  # noqa: PLC0415  loads pxr
+
         result = await loop.run_in_executor(
             None,
             lambda: runner.run_houdini_publish_action(
@@ -1482,7 +1490,11 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
     # paths export and land identically. version_str stays the pre-flight number
     # the legacy path returns. Placed before the legacy temp dir so nothing leaks.
 
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.engine_publish_enabled("maya"):
+        from flux_actions import runner  # noqa: PLC0415  loads pxr
+
         scope = "scene" if req.scope == "scene" else "selection"
         target_port = await _maya_target(req.port)
         # One animated file over the range (abc / USD): independent of is_sequence.
@@ -2572,6 +2584,8 @@ async def houdini_importer_resolve(q: Annotated[ImporterEntityQuery, Depends()],
     # F2: hand Houdini a portable "$FLUX/..." path so the HDA stores a token the
     # scene can carry across machines. Houdini expands $FLUX (F1 package) at cook.
     # Opt-in; the resolver itself stays absolute for backend-internal use.
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.portable_paths_enabled() and result.get("ok") and result.get("path"):
         result["path"] = paths.to_flux_token(str(result["path"]))
     return result
@@ -2598,6 +2612,8 @@ async def houdini_importer_library_resolve(project: str, key: str, version: str 
     project_path = _existing_project(project)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(None, lambda: importer_api.resolve_library_item(project_path, key, version))
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.portable_paths_enabled() and result.get("ok"):
         result["path"] = paths.to_flux_token(result["path"])
     return result
@@ -2873,6 +2889,8 @@ async def houdini_shot_switch_shots(project: str) -> JsonDict:
     project_path = _existing_project(project)
     loop = asyncio.get_running_loop()
     shots = await loop.run_in_executor(None, lambda: list_stage_shots(project_path))
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.portable_paths_enabled():
         for s in shots:
             s["last"] = paths.to_flux_token(s["last"])
@@ -2994,6 +3012,8 @@ async def houdini_crowd_build(req: CrowdBuildRequest) -> JsonDict:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     path = str(res["path"])
+    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
+
     if actions_switch.portable_paths_enabled():
         path = paths.to_flux_token(path)
     return {
