@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 _BLOCK_BEGIN = "# >>> FLUX autostart — do not edit manually"
-_BLOCK_END   = "# <<< FLUX autostart"
+_BLOCK_END = "# <<< FLUX autostart"
 
 
 def _nuke_home() -> Path:
@@ -41,7 +42,8 @@ def is_installed(nuke_exe_path: str | None = None) -> bool:
 def _block() -> str:
     flux_backend = str(Path(__file__).resolve().parent.parent.parent)
     try:
-        from core.constants import DCC_PORTS
+        from core.constants import DCC_PORTS  # noqa: PLC0415  loaded on use
+
         port = DCC_PORTS.get("Nuke", 7003)
     except ImportError:
         port = 7003
@@ -87,7 +89,9 @@ def _write_block(target: Path, block: str) -> None:
     if _BLOCK_BEGIN in existing:
         existing = re.sub(
             rf"\n?{re.escape(_BLOCK_BEGIN)}.*?{re.escape(_BLOCK_END)}\n?",
-            "", existing, flags=re.DOTALL,
+            "",
+            existing,
+            flags=re.DOTALL,
         )
     new = (existing.rstrip() + "\n\n" + block + "\n") if existing.strip() else (block + "\n")
     target.write_text(new, encoding="utf-8")
@@ -102,18 +106,20 @@ def _strip_block(target: Path) -> None:
         return
     cleaned = re.sub(
         rf"\n?{re.escape(_BLOCK_BEGIN)}.*?{re.escape(_BLOCK_END)}\n?",
-        "", content, flags=re.DOTALL,
+        "",
+        content,
+        flags=re.DOTALL,
     )
     target.write_text(cleaned, encoding="utf-8")
 
 
-def install(nuke_exe_path: str | None = None) -> dict:
+def install(nuke_exe_path: str | None = None) -> dict[str, Any]:
     """Write the FLUX blocks into ~/.nuke/init.py (server) and menu.py (menu). Idempotent."""
     home = _nuke_home()
     try:
         home.mkdir(parents=True, exist_ok=True)
-        _write_block(home / "init.py", _block())        # socket bridge
-        _write_block(home / "menu.py", _menu_block())    # FLUX menu (GUI)
+        _write_block(home / "init.py", _block())  # socket bridge
+        _write_block(home / "menu.py", _menu_block())  # FLUX menu (GUI)
     except OSError as exc:
         return {"success": False, "message": str(exc), "path": None}
     f = home / "init.py"
@@ -121,7 +127,7 @@ def install(nuke_exe_path: str | None = None) -> dict:
     return {"success": True, "message": f"installed → {f}", "path": str(f)}
 
 
-def uninstall(nuke_exe_path: str | None = None) -> dict:
+def uninstall(nuke_exe_path: str | None = None) -> dict[str, Any]:
     """Remove the FLUX blocks from ~/.nuke/init.py and menu.py."""
     home = _nuke_home()
     try:

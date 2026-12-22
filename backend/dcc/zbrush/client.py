@@ -35,7 +35,7 @@ class ZBrushClient:
     # Connection
     # ------------------------------------------------------------------
 
-    def ping(self) -> dict:
+    def ping(self) -> dict[str, Any]:
         """Alive check. Returns {"ok": True, "version": "ZBrush 2026"} or {"error": ...}."""
         return self._send({"action": "ping"}, timeout=2.0)
 
@@ -46,7 +46,7 @@ class ZBrushClient:
     # Mesh info
     # ------------------------------------------------------------------
 
-    def get_mesh_info(self) -> dict:
+    def get_mesh_info(self) -> dict[str, Any]:
         """Return basic mesh metadata (point/poly count) from the active tool."""
         return self._send({"action": "get_mesh_info"})
 
@@ -54,30 +54,28 @@ class ZBrushClient:
     # Export actions
     # ------------------------------------------------------------------
 
-    def export_ztl(self, path: str) -> dict:
+    def export_ztl(self, path: str) -> dict[str, Any]:
         """Save active tool as ZTL to *path*."""
         return self._send({"action": "export_ztl", "path": path}, timeout=_EXPORT_TIMEOUT_S)
 
-    def export_obj(self, path: str, options: dict[str, Any] | None = None) -> dict:
+    def export_obj(self, path: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
         """Export active tool as OBJ to *path* with optional export options."""
-        return self._send({"action": "export_obj", "path": path, "options": options or {}},
-                          timeout=_EXPORT_TIMEOUT_S)
+        return self._send({"action": "export_obj", "path": path, "options": options or {}}, timeout=_EXPORT_TIMEOUT_S)
 
-    def export_fbx(self, path: str, options: dict[str, Any] | None = None) -> dict:
+    def export_fbx(self, path: str, options: dict[str, Any] | None = None) -> dict[str, Any]:
         """Export active tool as FBX to *path* with optional export options."""
-        return self._send({"action": "export_fbx", "path": path, "options": options or {}},
-                          timeout=_EXPORT_TIMEOUT_S)
+        return self._send({"action": "export_fbx", "path": path, "options": options or {}}, timeout=_EXPORT_TIMEOUT_S)
 
-    def stop(self) -> dict:
+    def stop(self) -> dict[str, Any]:
         """Send stop command to release ZBrush from the freeze loop."""
         return self._send({"action": "stop"})
 
-    def cancel(self) -> dict:
+    def cancel(self) -> dict[str, Any]:
         """Send cancel command — same effect as stop but with a shorter timeout.
         Used for user-initiated cancels so the UI doesn't hang if ZBrush isn't frozen."""
         return self._send({"action": "cancel"}, timeout=3.0)
 
-    def release(self, timeout: float = 3.0) -> dict:
+    def release(self, timeout: float = 3.0) -> dict[str, Any]:
         """Force-release ZBrush from the freeze loop by sending 'stop'.
 
         Used by the user-initiated cancel and by the app-close release hook. Sends
@@ -90,15 +88,14 @@ class ZBrushClient:
     # Low-level
     # ------------------------------------------------------------------
 
-    def verb(self, payload: dict, timeout: float = 600.0) -> dict:
+    def verb(self, payload: dict[str, Any], timeout: float = 600.0) -> dict[str, Any]:
         """Flows "bridge+" verbs (open, save, save_as, import, run; P6b step 9). Served only
         while ZBrush waits for FLUX (Export FLUX clicked); "Unknown action" = old bridge."""
         return self._send(dict(payload), timeout=timeout)
 
-    def _send(self, payload: dict, timeout: float = 10.0) -> dict:
+    def _send(self, payload: dict[str, Any], timeout: float = 10.0) -> dict[str, Any]:
         """Send a JSON command and receive the JSON response (newline-framed)."""
-        return send_json_line(self.host, self.port, payload, timeout,
-                              protocol_error_prefix="Protocol error: ")
+        return send_json_line(self.host, self.port, payload, timeout, protocol_error_prefix="Protocol error: ")
 
 
 # Module-level singleton

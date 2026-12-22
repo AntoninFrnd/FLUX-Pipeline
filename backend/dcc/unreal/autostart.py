@@ -1,9 +1,10 @@
-# autostart.py — FLUX host project + bridge plugin for Unreal Engine (ADR 0052).
+# autostart.py — FLUX host project + bridge plugin for Unreal Engine.
 #
 # Unreal has no per-user startup folder like Maya / Nuke / Mari: Python startup scripts
 # are found per project (Content/Python of the project and of its plugins, init_unreal.py
 # runs at editor startup). So FLUX owns ONE Unreal project per machine, the "host" project
-# FluxRender, kept local (%USERPROFILE%/FluxPipeline/unreal, see flux_unreal_root: Unreal writes heavy caches next to the .uproject,
+# FluxRender, kept local (%USERPROFILE%/FluxPipeline/unreal, see flux_unreal_root: Unreal writes
+# heavy caches next to the .uproject,
 # never on OneDrive). The bridge lives in a content-only plugin of that project (no C++,
 # nothing to compile). Unreal is the renderer: the shots come from the FLUX USD stages, the
 # host project holds no artist work.
@@ -19,8 +20,9 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -34,14 +36,14 @@ _BRIDGE_LOG = Path(tempfile.gettempdir()) / "flux_unreal_bridge.log"
 # Engine plugins the host project needs: USD stage, editor Python, Movie Render Queue (U4).
 _PROJECT_PLUGINS = ("USDImporter", "PythonScriptPlugin", "EditorScriptingUtilities", "MovieRenderPipeline")
 
-_INIT_SOURCE = '''# init_unreal.py - FLUX bridge autostart (written by FLUX, overwritten on install).
+_INIT_SOURCE = """# init_unreal.py - FLUX bridge autostart (written by FLUX, overwritten on install).
 try:
     import flux_unreal_bridge
     flux_unreal_bridge.start()
 except Exception as _flux_exc:
     import unreal
     unreal.log_error("[FLUX] Unreal bridge autostart error: %s" % _flux_exc)
-'''
+"""
 
 _UE_VERSION_RE = re.compile(r"UE_(\d+\.\d+)", re.IGNORECASE)
 
@@ -74,12 +76,12 @@ def _python_dir() -> Path:
 
 
 def engine_association(exe_path: str | None) -> str:
-    """"5.6" from ...\\UE_5.6\\Engine\\Binaries\\Win64\\UnrealEditor.exe, "" when unknown."""
+    """ "5.6" from ...\\UE_5.6\\Engine\\Binaries\\Win64\\UnrealEditor.exe, "" when unknown."""
     match = _UE_VERSION_RE.search(exe_path or "")
     return match.group(1) if match else ""
 
 
-def _uproject_data(association: str) -> dict:
+def _uproject_data(association: str) -> dict[str, Any]:
     return {
         "FileVersion": 3,
         "EngineAssociation": association,
@@ -89,7 +91,7 @@ def _uproject_data(association: str) -> dict:
     }
 
 
-def _uplugin_data() -> dict:
+def _uplugin_data() -> dict[str, Any]:
     return {
         "FileVersion": 3,
         "Version": 1,
@@ -111,7 +113,7 @@ def project_engine() -> str:
         return ""
 
 
-def _write_json(path: Path, data: dict) -> None:
+def _write_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent="\t") + "\n", encoding="utf-8")
 
@@ -126,14 +128,14 @@ def ensure_project(exe_path: str | None = None) -> Path:
     data = _uproject_data(association)
     if uproject.is_file():
         try:
-            current = json.loads(uproject.read_text(encoding="utf-8"))
+            current = cast("dict[str, Any]", json.loads(uproject.read_text(encoding="utf-8")))
         except (OSError, ValueError):
-            current = {}
+            current = dict[str, Any]()
         # Keep plugins the artist may have added, make sure FLUX's are enabled.
-        names = {p.get("Name") for p in current.get("Plugins", []) if isinstance(p, dict)}
+        names = {p.get("Name") for p in current.get("Plugins", []) if isinstance(p, dict)}  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         plugins = list(current.get("Plugins", [])) + [p for p in data["Plugins"] if p["Name"] not in names]
         for plugin in plugins:
-            if isinstance(plugin, dict) and plugin.get("Name") in (*_PROJECT_PLUGINS, _PLUGIN_NAME):
+            if isinstance(plugin, dict) and plugin.get("Name") in (*_PROJECT_PLUGINS, _PLUGIN_NAME):  # pyright: ignore[reportUnknownMemberType]
                 plugin["Enabled"] = True
         current["Plugins"] = plugins
         current.setdefault("FileVersion", 3)
@@ -170,7 +172,7 @@ def is_installed(exe_path: str | None = None) -> bool:
         return False
 
 
-def install(exe_path: str | None = None) -> dict:
+def install(exe_path: str | None = None) -> dict[str, Any]:
     try:
         uproject = ensure_project(exe_path)
     except OSError as exc:
@@ -179,7 +181,7 @@ def install(exe_path: str | None = None) -> dict:
     return {"success": True, "message": f"installed -> {uproject}", "path": str(get_startup_file())}
 
 
-def uninstall(exe_path: str | None = None) -> dict:
+def uninstall(exe_path: str | None = None) -> dict[str, Any]:
     """Remove the bridge plugin only: the host project folder may hold Unreal caches the
     artist wants to keep (it is deleted by hand when no longer wanted)."""
     plugin_root = project_dir() / "Plugins" / _PLUGIN_NAME
@@ -193,7 +195,7 @@ def uninstall(exe_path: str | None = None) -> dict:
 
 def diagnose(max_lines: int = 4) -> str:
     """Why Unreal may not answer, in words: where the bridge is and its last log lines."""
-    parts = []
+    parts: list[str] = []
     if is_installed():
         parts.append(f"Bridge installe dans le projet {project_file()}")
     else:
@@ -205,6 +207,8 @@ def diagnose(max_lines: int = 4) -> str:
     if lines:
         parts.append("Log du bridge : " + " / ".join(lines[-max_lines:]))
     else:
-        parts.append("Unreal n'a jamais lance le bridge : ouvrir le projet FluxRender depuis FLUX "
-                     "(plugins Python Editor Script et USD Importer actives)")
+        parts.append(
+            "Unreal n'a jamais lance le bridge : ouvrir le projet FluxRender depuis FLUX "
+            "(plugins Python Editor Script et USD Importer actives)"
+        )
     return ". ".join(parts)

@@ -23,21 +23,28 @@ Like every command, only served inside the freeze loop (the artist clicked Expor
   {"action": "run", "code", "secret"}  -> {"ok": true, "result", "trace"} (machine secret,
   read from %APPDATA%/FluxPipeline/bridge_secret.txt: no sidecar file in ZPlugs64)
 """
+# ZBrush's objects have no types.
+# Imports beside the code they serve, prints for the software's console, host API names.
+# ruff: noqa: ANN401, T201, N806
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false, reportAttributeAccessIssue=false, reportOptionalMemberAccess=false, reportMissingTypeArgument=false, reportUnknownLambdaType=false, reportConstantRedefinition=false, reportPossiblyUnboundVariable=false, reportGeneralTypeIssues=false, reportUnusedVariable=false, reportArgumentType=false, reportCallIssue=false
 
 from __future__ import annotations
 
+import contextlib
 import json
-import re
 import os
+import re
 import select
 import socket
 import sys
 import threading
 import time
 import traceback
+from typing import Any
 
 try:
     from zbrush import commands as zbc
+
     _ZBRUSH_AVAILABLE = True
     _ZBRUSH_IMPORT_ERR = None
 except ImportError as _e:
@@ -51,7 +58,7 @@ PORT = int(os.environ.get("FLUX_ZBRUSH_PORT", "9876"))
 # Writes to a file at %USERPROFILE%\flux_zbrush_bridge.log so the user can read
 # the full output without relying on ZBrush's no-copy-paste Python console.
 
-_LOG_FILE    = os.path.join(os.path.expanduser("~"), "flux_zbrush_bridge.log")
+_LOG_FILE = os.path.join(os.path.expanduser("~"), "flux_zbrush_bridge.log")
 _BG_LOG_FILE = os.path.join(os.path.expanduser("~"), "flux_zbrush_bridge_bg.log")
 _MAIN_THREAD = threading.current_thread()
 
@@ -65,7 +72,7 @@ try:
         _BG_LOG_FILE,
         os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
     )
-except Exception:
+except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
     _BG_LOG_FD = None
 
 
@@ -74,20 +81,17 @@ def _log(msg: str) -> None:
     line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n"
     if not is_main:
         if _BG_LOG_FD is not None:
-            try:
+            with contextlib.suppress(Exception):
                 os.write(_BG_LOG_FD, line.encode("utf-8"))
-            except Exception:
-                pass
         return
-    try:
+    with contextlib.suppress(Exception):
         print(line.rstrip("\n"), flush=True)
-    except Exception:
-        pass
     try:
         with open(_LOG_FILE, "a", encoding="utf-8") as _f:
             _f.write(line)
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
+
 
 # Keep the previous loads in the log (a double load or an earlier session holding the
 # port must stay visible), only reset it once it grows past 256 KB.
@@ -95,7 +99,7 @@ try:
     if os.path.getsize(_LOG_FILE) > 256 * 1024:
         with open(_LOG_FILE, "w", encoding="utf-8") as _f:
             _f.write("")
-except Exception:
+except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
     pass
 
 _log("=== PLUGIN FILE LOAD ===")
@@ -109,38 +113,27 @@ _log(f"current thread={threading.current_thread().name}  pid={os.getpid()}")
 
 # ── OBJ export helpers ────────────────────────────────────────────────────────
 
-def _apply_obj_options(options: dict) -> None:
+
+def _apply_obj_options(options: dict[str, Any]) -> None:
     if "uvs" in options:
-        try:
+        with contextlib.suppress(Exception):
             zbc.set_slider("Tool:Export:Mrg", 1 if options["uvs"] else 0)
-        except Exception:
-            pass
     if "flip_v" in options:
-        try:
+        with contextlib.suppress(Exception):
             zbc.set_slider("Tool:Export:Flp", 1 if options["flip_v"] else 0)
-        except Exception:
-            pass
     if "groups" in options:
-        try:
+        with contextlib.suppress(Exception):
             zbc.set_slider("Tool:Export:Grp", 1 if options["groups"] else 0)
-        except Exception:
-            pass
     if "materials" in options:
-        try:
+        with contextlib.suppress(Exception):
             zbc.set_slider("Tool:Export:Mat", 1 if options["materials"] else 0)
-        except Exception:
-            pass
     scope = options.get("scope", "selected")
     if scope == "all":
-        try:
+        with contextlib.suppress(Exception):
             zbc.press("Tool:Export:All")
-        except Exception:
-            pass
     elif scope == "visible":
-        try:
+        with contextlib.suppress(Exception):
             zbc.press("Tool:Export:Visible")
-        except Exception:
-            pass
     # "selected" is ZBrush's default — no button press needed
 
 
@@ -148,43 +141,35 @@ def _apply_obj_options(options: dict) -> None:
 
 _FBX_VERSION_MAP = {"2019": 1, "2020": 2, "2022": 3}
 
-def _apply_fbx_options(options: dict) -> None:
+
+def _apply_fbx_options(options: dict[str, Any]) -> None:
     if "fbx_version" in options:
         ver_idx = _FBX_VERSION_MAP.get(str(options["fbx_version"]), 1)
-        try:
+        with contextlib.suppress(Exception):
             zbc.set_slider("FBXExportImport:FBXVersion", ver_idx)
-        except Exception:
-            pass
     if "animation" in options:
-        try:
-            zbc.set_slider("FBXExportImport:AnimExportGrp:ExportAnim",
-                           1 if options["animation"] else 0)
-        except Exception:
-            pass
+        with contextlib.suppress(Exception):
+            zbc.set_slider("FBXExportImport:AnimExportGrp:ExportAnim", 1 if options["animation"] else 0)
     if "materials" in options:
-        try:
-            zbc.set_slider("FBXExportImport:MatExportGrp:ExportMat",
-                           1 if options["materials"] else 0)
-        except Exception:
-            pass
+        with contextlib.suppress(Exception):
+            zbc.set_slider("FBXExportImport:MatExportGrp:ExportMat", 1 if options["materials"] else 0)
     scope = options.get("scope", "all")
     _FBX_SCOPE_BUTTONS = {
-        "all":      f"{_FBX_PALETTE}:All",
+        "all": f"{_FBX_PALETTE}:All",
         "selected": f"{_FBX_PALETTE}:Selected",
-        "visible":  f"{_FBX_PALETTE}:Visible",
+        "visible": f"{_FBX_PALETTE}:Visible",
     }
     btn = _FBX_SCOPE_BUTTONS.get(scope)
     if btn:
-        try:
+        with contextlib.suppress(Exception):
             zbc.press(btn)
-        except Exception:
-            pass
 
 
 # ── Command dispatcher ────────────────────────────────────────────────────────
 
+
 # The verbs run inside the freeze loop, already on ZBrush's main thread.
-def _on_main_thread(fn, timeout: float = 600.0) -> dict:
+def _on_main_thread(fn: Any, timeout: float = 600.0) -> dict[str, Any]:
     return fn()
 
 
@@ -192,6 +177,7 @@ _diag = _log
 
 
 # ── Flows verbs (P6b step 9) ─────────────────────────────────────────────────
+
 
 def _secret() -> str:
     """The machine secret: <script>.json written next to this script at install, else
@@ -211,22 +197,25 @@ def _secret() -> str:
         return ""
 
 
-def _run_code(cmd: dict, namespace: dict, soft: str) -> dict:
+def _run_code(cmd: dict[str, Any], namespace: dict[str, Any], soft: str) -> dict[str, Any]:
     """`run`: free Python in the soft, refused without the machine secret."""
-    import hmac
-    import traceback
+    import hmac  # noqa: PLC0415  loaded on use
+    import traceback  # noqa: PLC0415  loaded on use
 
     expected = _secret()
     if not expected or not hmac.compare_digest(str(cmd.get("secret") or ""), expected):
-        return {"ok": False, "status": "error",
-                "error": "secret du bridge refuse : reinstalle le bridge %s depuis FLUX" % soft}
+        return {
+            "ok": False,
+            "status": "error",
+            "error": f"secret du bridge refuse : reinstalle le bridge {soft} depuis FLUX",
+        }
     code = str(cmd.get("code") or "")
 
-    def job():
+    def job() -> dict[str, Any]:
         ns = dict(namespace, __name__="__flux_flow__")
         try:
             exec(compile(code, "<flux flow>", "exec"), ns)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"ok": False, "status": "error", "error": str(exc), "trace": traceback.format_exc()}
         result = ns.get("result")
         try:
@@ -238,13 +227,14 @@ def _run_code(cmd: dict, namespace: dict, soft: str) -> dict:
     return _on_main_thread(job, timeout=float(cmd.get("timeout") or 600.0))
 
 
-def _verb(fn, timeout: float = 600.0) -> dict:
+def _verb(fn: Any, timeout: float = 600.0) -> dict[str, Any]:
     """fn() on the main thread, errors as {"status": "error"}."""
-    def job():
+
+    def job() -> Any:
         try:
             return fn()
-        except Exception as exc:  # noqa: BLE001
-            _diag("verb failed: %r" % (exc,))
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+            _diag(f"verb failed: {exc!r}")
             return {"status": "error", "msg": str(exc)}
 
     return _on_main_thread(job, timeout=timeout)
@@ -255,7 +245,7 @@ def _zb_press_file(button: str, path: str) -> None:
     zbc.press(button)
 
 
-def _do_open(cmd: dict) -> dict:
+def _do_open(cmd: dict[str, Any]) -> dict[str, Any]:
     """.zpr = the whole project (File:Open, replaces the scene); .ztl = a tool added (Tool:Load).
     ZBrush does not tell whether the project is modified: a .zpr needs discard_changes."""
     global _last_project
@@ -264,12 +254,15 @@ def _do_open(cmd: dict) -> dict:
     if not low.endswith((".zpr", ".ztl")):
         return {"status": "error", "msg": "open : un .zpr (projet) ou un .ztl (tool) attendu"}
     if not os.path.isfile(path):
-        return {"status": "error", "msg": "fichier introuvable : %s" % path}
+        return {"status": "error", "msg": f"fichier introuvable : {path}"}
     if low.endswith(".zpr") and not discard:
-        return {"status": "error", "msg": "ZBrush ne dit pas si le projet est modifie : coche discard_changes "
-                                          "pour ouvrir un .zpr (le travail non enregistre est perdu)"}
+        return {
+            "status": "error",
+            "msg": "ZBrush ne dit pas si le projet est modifie : coche discard_changes "
+            "pour ouvrir un .zpr (le travail non enregistre est perdu)",
+        }
 
-    def fn():
+    def fn() -> dict[str, Any]:
         global _last_project
         if low.endswith(".zpr"):
             _zb_press_file("File:Open", path)
@@ -281,8 +274,8 @@ def _do_open(cmd: dict) -> dict:
     return _verb(fn)
 
 
-def _do_save(cmd: dict) -> dict:
-    def fn():
+def _do_save(cmd: dict[str, Any]) -> dict[str, Any]:
+    def fn() -> dict[str, Any]:
         last = _remember_project()
         if not last.lower().endswith(".zpr"):
             return {"status": "error", "msg": "projet jamais enregistre : utilise zbSaveAs"}
@@ -292,7 +285,7 @@ def _do_save(cmd: dict) -> dict:
     return _verb(fn)
 
 
-def _do_save_as(cmd: dict) -> dict:
+def _do_save_as(cmd: dict[str, Any]) -> dict[str, Any]:
     """.zpr = the project (File:Save As, becomes the current project); .ztl = the active tool,
     always a copy (its path is restored, the artist's next save goes to their own file)."""
     path, copy = str(cmd.get("path") or ""), bool(cmd.get("copy"))
@@ -302,7 +295,7 @@ def _do_save_as(cmd: dict) -> dict:
     if low.endswith(".zpr") and copy:
         return {"status": "error", "msg": "save_as : copie d'un .zpr non geree par ZBrush (decoche copy)"}
 
-    def fn():
+    def fn() -> Any:
         global _last_project
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         if low.endswith(".zpr"):
@@ -318,26 +311,31 @@ def _do_save_as(cmd: dict) -> dict:
     return _verb(fn)
 
 
-def _do_import(cmd: dict) -> dict:
+def _do_import(cmd: dict[str, Any]) -> dict[str, Any]:
     """mesh = into the active tool (Tool:Import, obj / fbx...); tool = a .ztl loaded as a new tool."""
     kind, path = str(cmd.get("kind") or "mesh"), str(cmd.get("path") or "")
     if not os.path.isfile(path):
-        return {"status": "error", "msg": "fichier introuvable : %s" % path}
+        return {"status": "error", "msg": f"fichier introuvable : {path}"}
     if kind not in ("mesh", "tool"):
-        return {"status": "error", "msg": "import : kind inconnu %s (mesh, tool)" % kind}
+        return {"status": "error", "msg": f"import : kind inconnu {kind} (mesh, tool)"}
 
-    def fn():
+    def fn() -> dict[str, Any]:
         _zb_press_file("Tool:Import" if kind == "mesh" else "Tool:Load", path)
         return {"status": "ok"}
 
     return _verb(fn)
 
 
-_VERBS = {"open": _do_open, "save": _do_save, "save_as": _do_save_as, "import": _do_import,
-          "run": lambda cmd: _run_code(cmd, {"zbc": zbc}, "ZBrush")}
+_VERBS = {
+    "open": _do_open,
+    "save": _do_save,
+    "save_as": _do_save_as,
+    "import": _do_import,
+    "run": lambda cmd: _run_code(cmd, {"zbc": zbc}, "ZBrush"),
+}
 
 
-def _dispatch(cmd: dict) -> dict:
+def _dispatch(cmd: dict[str, Any]) -> dict[str, Any]:
     action = cmd.get("action", "")
 
     if action == "ping":
@@ -355,10 +353,10 @@ def _dispatch(cmd: dict) -> dict:
     elif action == "get_mesh_info":
         try:
             points = int(zbc.query_mesh3d(0)[0])
-            polys  = int(zbc.query_mesh3d(1)[0])
-            tool   = zbc.get_active_tool_path()
+            polys = int(zbc.query_mesh3d(1)[0])
+            tool = zbc.get_active_tool_path()
             return {"status": "ok", "data": {"points": points, "polys": polys, "tool": tool}}
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"status": "error", "msg": str(exc)}
 
     elif action == "export_ztl":
@@ -368,11 +366,11 @@ def _dispatch(cmd: dict) -> dict:
         try:
             _save_tool_to(path)
             return _written(path, "ZTL")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"status": "error", "msg": str(exc)}
 
     elif action == "export_obj":
-        path    = cmd.get("path", "")
+        path = cmd.get("path", "")
         options = cmd.get("options", {})
         if not path:
             return {"status": "error", "msg": "Missing path"}
@@ -381,11 +379,11 @@ def _dispatch(cmd: dict) -> dict:
             zbc.set_next_filename(path)
             zbc.press("Tool:Export")
             return _written(path, "OBJ")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"status": "error", "msg": str(exc)}
 
     elif action == "export_fbx":
-        path    = cmd.get("path", "")
+        path = cmd.get("path", "")
         options = cmd.get("options", {})
         if not path:
             return {"status": "error", "msg": "Missing path"}
@@ -398,7 +396,7 @@ def _dispatch(cmd: dict) -> dict:
             zbc.set_next_filename(path)
             zbc.press("Tool:Export")
             return _written(path, "FBX", wait=15.0)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"status": "error", "msg": str(exc)}
 
     return {"status": "error", "msg": f"Unknown action: {action}"}
@@ -408,7 +406,7 @@ def _dispatch(cmd: dict) -> dict:
 _FBX_PALETTE = "Zplugin:FBX ExportImport"
 
 
-def _written(path: str, label: str, wait: float = 3.0) -> dict:
+def _written(path: str, label: str, wait: float = 3.0) -> dict[str, Any]:
     """ok only if ZBrush really wrote the file (a press can silently do nothing).
     Waits a little: some exporters finish writing just after press() returns."""
     deadline = time.time() + wait
@@ -439,7 +437,7 @@ def _save_tool_to(path: str) -> None:
             if old:
                 zbc.set_tool_path(tid, old)
             zbc.update(redraw_ui=True)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             _log(f"Restoring tool path {old!r} failed: {exc!r}")
 
 
@@ -447,7 +445,7 @@ def _save_tool_to(path: str) -> None:
 # Bound once on the main thread at plugin init. Reused across ZBrush sessions
 # without rebinding (prevents WSAEADDRINUSE / CLOSE_WAIT accumulation).
 
-_server_sock: "socket.socket | None" = None
+_server_sock: socket.socket | None = None
 # Safety deadline for the freeze loop: ZBrush never stays frozen past this even if
 # every stop/release fails. Kept short (3 min) so a stuck publish self-releases.
 FREEZE_TIMEOUT = int(os.environ.get("FLUX_ZBRUSH_TIMEOUT", "180"))  # 3 min default
@@ -459,7 +457,7 @@ def _init_server_socket(attempts: int = 1, delay: float = 0.5) -> bool:
     Retries *attempts* times: at ZBrush startup the port can still be held for a
     moment by a previous ZBrush that is closing (WSAEADDRINUSE 10048)."""
     global _server_sock
-    existing: "socket.socket | None" = getattr(sys, "_flux_zbrush_sock", None)
+    existing: socket.socket | None = getattr(sys, "_flux_zbrush_sock", None)
     if existing is not None:
         try:
             existing.fileno()  # raises OSError if socket is closed
@@ -490,16 +488,15 @@ def _start_bg_responder() -> None:
     """Start the idle ping responder once (survives plugin reload via the sys guard)."""
     try:
         if not getattr(sys, "_flux_zbrush_bg_started", False):
-            threading.Thread(
-                target=_bg_accept_loop, daemon=True, name="flux-zbrush-ping"
-            ).start()
+            threading.Thread(target=_bg_accept_loop, daemon=True, name="flux-zbrush-ping").start()
             sys._flux_zbrush_bg_started = True
             _log("Background ping responder thread started")
-    except Exception as _te:
+    except Exception as _te:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"BG ping thread start failed (non-critical): {_te!r}")
 
 
 # ── Connection handler ────────────────────────────────────────────────────────
+
 
 def _recv_and_dispatch(conn: socket.socket) -> bool:
     """Read one JSON command, dispatch it, send response.
@@ -532,10 +529,8 @@ def _recv_and_dispatch(conn: socket.socket) -> bool:
                 _log(f"Command {action!r} -> {resp!r}")
         conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        try:
+        with contextlib.suppress(OSError):
             conn.sendall((json.dumps({"status": "error", "msg": str(exc)}) + "\n").encode("utf-8"))
-        except OSError:
-            pass
     except OSError as exc:
         _log(f"Connection error on {action or 'command'}: {exc!r}")
     finally:
@@ -545,14 +540,10 @@ def _recv_and_dispatch(conn: socket.socket) -> bool:
 
 def _close_gracefully(conn: socket.socket) -> None:
     """Send FIN and close, so the answer already sent always reaches the client."""
-    try:
+    with contextlib.suppress(OSError):
         conn.shutdown(socket.SHUT_WR)
-    except OSError:
-        pass
-    try:
+    with contextlib.suppress(OSError):
         conn.close()
-    except OSError:
-        pass
 
 
 # ── Background ping responder (served OUTSIDE the freeze loop) ─────────────────
@@ -563,7 +554,8 @@ def _close_gracefully(conn: socket.socket) -> None:
 # It only ever does socket I/O + a static ping reply: NO zbc.* call runs off the
 # main thread. It yields to the freeze loop via the _in_freeze guard.
 
-def _serve_idle(conn: "socket.socket") -> None:
+
+def _serve_idle(conn: socket.socket) -> None:
     """Answer one request while idle. Only ping (and a stop/cancel ack) are safe;
     a real export received while idle is refused so the client fails fast."""
     conn.settimeout(2.0)
@@ -582,7 +574,7 @@ def _serve_idle(conn: "socket.socket") -> None:
         else:
             resp = {"status": "error", "msg": "ZBrush idle: click Publish to FLUX first"}
         conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
     finally:
         _close_gracefully(conn)
@@ -602,11 +594,12 @@ def _bg_accept_loop() -> None:
             if ready and not _in_freeze:
                 conn, _addr = _server_sock.accept()
                 _serve_idle(conn)
-        except Exception:
+        except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             time.sleep(0.2)
 
 
 # ── Freeze loop (T3) ──────────────────────────────────────────────────────────
+
 
 def _listen_loop() -> None:
     """Runs on ZBrush main thread inside zbc.freeze().
@@ -625,7 +618,7 @@ def _listen_loop() -> None:
                 if _recv_and_dispatch(conn):
                     _log("Stop received — exiting freeze loop")
                     break
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             _log(f"Freeze loop error: {exc!r}")
             _log(traceback.format_exc())
         time.sleep(0.05)
@@ -647,8 +640,9 @@ def _focus_flux_window() -> None:
     if sys.platform != "win32":
         return
     try:
-        import ctypes
-        import ctypes.wintypes as _wt
+        import ctypes  # noqa: PLC0415  loaded on use
+        import ctypes.wintypes as _wt  # noqa: PLC0415  loaded on use
+
         _u32 = ctypes.windll.user32
         _k32 = ctypes.windll.kernel32
         PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -670,7 +664,7 @@ def _focus_flux_window() -> None:
             proc_path = ""
             hproc = _k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
             if hproc:
-                pbuf  = ctypes.create_unicode_buffer(1024)
+                pbuf = ctypes.create_unicode_buffer(1024)
                 psize = _wt.DWORD(1024)
                 _k32.QueryFullProcessImageNameW(hproc, 0, pbuf, ctypes.byref(psize))
                 _k32.CloseHandle(hproc)
@@ -687,12 +681,12 @@ def _focus_flux_window() -> None:
         if candidates:
             candidates.sort(reverse=True)
             _, hwnd, title, proc_path = candidates[0]
-            _u32.ShowWindow(hwnd, 9)        # SW_RESTORE
+            _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
             _u32.SetForegroundWindow(hwnd)
             _log(f"FLUX window focused hwnd={hwnd} title={title!r} proc={proc_path!r}")
         else:
             _log("FLUX window not found — is FLUX running?")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"_focus_flux_window error: {exc!r}")
 
 
@@ -702,12 +696,13 @@ def _focus_zbrush_window() -> None:
     if sys.platform != "win32":
         return
     try:
-        import ctypes
-        import ctypes.wintypes as _wt
+        import ctypes  # noqa: PLC0415  loaded on use
+        import ctypes.wintypes as _wt  # noqa: PLC0415  loaded on use
+
         _u32 = ctypes.windll.user32
 
         cur_pid = os.getpid()
-        found: "list[int]" = []  # [hwnd] — mutable container avoids nonlocal in callback
+        found: list[int] = []  # [hwnd] — mutable container avoids nonlocal in callback
 
         @ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
         def _enum(hwnd: int, _: int) -> bool:
@@ -726,12 +721,12 @@ def _focus_zbrush_window() -> None:
         _u32.EnumWindows(_enum, 0)
         if found:
             hwnd = found[0]
-            _u32.ShowWindow(hwnd, 9)   # SW_RESTORE
+            _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
             _u32.SetForegroundWindow(hwnd)
             _log(f"ZBrush window refocused hwnd={hwnd}")
         else:
             _log("ZBrush main window not found")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"_focus_zbrush_window error: {exc!r}")
 
 
@@ -743,7 +738,7 @@ def _on_publish_click(*args: object, **kwargs: object) -> None:
     try:
         with open(_LOG_FILE, "a", encoding="utf-8") as _f:
             _f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] _on_publish_click ENTERED args={args!r}\n")
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
     if _in_freeze:
         if _ZBRUSH_AVAILABLE:
@@ -755,10 +750,12 @@ def _on_publish_click(*args: object, **kwargs: object) -> None:
             _start_bg_responder()
         else:
             if _ZBRUSH_AVAILABLE:
-                zbc.show_note(f"Bridge FLUX indisponible : le port {PORT} est pris par un autre programme.\n"
-                              "Ferme les autres ZBrush puis reclique.")
+                zbc.show_note(
+                    f"Bridge FLUX indisponible : le port {PORT} est pris par un autre programme.\n"
+                    "Ferme les autres ZBrush puis reclique."
+                )
             return
-    _autosave_ztl()     # option 2: a .ztl at each FLUX click, before the publish
+    _autosave_ztl()  # option 2: a .ztl at each FLUX click, before the publish
     _in_freeze = True
     _focus_flux_window()
     _log("Entering zbc.freeze()")
@@ -809,7 +806,7 @@ def _remember_project() -> str:
         last = (zbc.get_last_used_filename() or "").replace("\\", "/")
         if last.lower().endswith(".zpr"):
             _last_project = last
-    except Exception:
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
     return _last_project
 
@@ -824,7 +821,7 @@ def _autosave_ztl() -> None:
         os.makedirs(os.path.dirname(target), exist_ok=True)
         _save_tool_to(target)
         _log(f"Auto-save ztl -> {target} (written={os.path.isfile(target)})")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"Auto-save ztl failed (non-critical): {exc!r}")
 
 
@@ -838,7 +835,7 @@ def _on_save_increment_click(*args: object, **kwargs: object) -> None:
         last = _remember_project()
         if last.lower().endswith(".zpr") and os.path.isdir(os.path.dirname(last)):
             target = next_increment_path(last)
-            while os.path.exists(target):          # never overwrite an existing version
+            while os.path.exists(target):  # never overwrite an existing version
                 target = next_increment_path(target)
         else:
             target = zbc.ask_filename("*.zpr", "", "Sauvegarder le projet")
@@ -850,7 +847,7 @@ def _on_save_increment_click(*args: object, **kwargs: object) -> None:
         zbc.set_notebar_text(f"FLUX : sauvegarde {os.path.basename(target)}")
         _log(f"Save +1 -> {target}")
         _autosave_ztl()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"Save +1 failed: {exc!r}")
         zbc.show_note(f"Sauvegarde impossible : {exc}")
 
@@ -874,7 +871,7 @@ def _apply_autosave_interval() -> None:
                 zbc.set(item, AUTOSAVE_MINUTES)
                 _log(f"QuickSave interval {AUTOSAVE_MINUTES} min via {item}")
                 return
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             _log(f"QuickSave interval via {item} failed: {exc!r}")
     _log("QuickSave interval item not found (non-critical)")
 
@@ -900,7 +897,7 @@ def _register_zbrush_ui() -> None:
             _on_save_increment_click,
         )
         _log(f"add_button Save +1 → {ok3}")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"UI registration failed (non-critical): {exc!r}")
     # Top-level FLUX menu (2026-09-30): appended to the menu bar (after Help) and
     # docked in the right tray with an always-open sub-palette, so the two buttons are
@@ -910,10 +907,14 @@ def _register_zbrush_ui() -> None:
         if zbc.add_palette("FLUX", docking_bar=1):
             zbc.add_subpalette("FLUX:Bridge", title_mode=2)
             zbc.add_button("FLUX:Bridge:Export FLUX", "Publier le tool actif via FLUX", _on_publish_click, width=1.0)
-            zbc.add_button("FLUX:Bridge:Save +1", "Sauvegarde le projet en version suivante (v004 -> v005)",
-                           _on_save_increment_click, width=1.0)
+            zbc.add_button(
+                "FLUX:Bridge:Save +1",
+                "Sauvegarde le projet en version suivante (v004 -> v005)",
+                _on_save_increment_click,
+                width=1.0,
+            )
             _log("FLUX palette registered (menu bar + right tray)")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"FLUX palette registration failed (non-critical): {exc!r}")
     _apply_autosave_interval()
 

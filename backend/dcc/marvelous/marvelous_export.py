@@ -2,7 +2,7 @@
 #
 # Same flow as Painter / Designer: FLUX tells the bridge to export the open project
 # into a temp dir (Alembic, OBJ, FBX, USD, GLB, and optionally the .zprj source), then
-# ingests each written file under the name the Publisher composed (ADR 0097: asset
+# ingests each written file under the name the Publisher composed (asset
 # {project}_{type}_{name}_{step}_{task}_{variant} or shot {project}_sq{seq}_sh{shot}_{step}_{task}_{variant}),
 # through the tested publish_file. Side files an OBJ drags along (.mtl, textures) are
 # left out: FLUX publishes one file per format.
@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -25,9 +26,9 @@ def build_export_config(
     export_path: str | Path,
     name: str,
     file_format: str = "abc",
-    options: dict | None = None,
+    options: dict[str, Any] | None = None,
     with_zprj: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Return the bridge export config (pure, testable structure)."""
     fmt = file_format.lstrip(".").lower()
     if fmt == "usdc" or fmt == "usda":
@@ -63,17 +64,18 @@ def publish_marvelous(
     project: str,
     target_name: str,
     file_format: str = "abc",
-    options: dict | None = None,
+    options: dict[str, Any] | None = None,
     with_zprj: bool = False,
     description: str = "",
     user: str = "unknown",
-) -> dict:
+) -> dict[str, Any]:
     """Export the open Marvelous project and publish it under *target_name*.
 
     Returns {ok, published:[paths], warnings} or {ok: False, error}."""
-    from core.paths import get_project_path
-    from dcc.marvelous.client import marvelous_client
-    from features.publisher.api import publish_file
+    from core.paths import get_project_path  # noqa: PLC0415  loaded on use
+    from features.publisher.api import publish_file  # noqa: PLC0415  loaded on use
+
+    from dcc.marvelous.client import marvelous_client  # noqa: PLC0415  loaded on use
 
     project_path = get_project_path(project)
     if not project_path.exists():
@@ -91,7 +93,10 @@ def publish_marvelous(
 
     written = sorted(p for p in export_dir.rglob("*") if p.is_file())
     if not written:
-        written = [Path(f) for f in result.get("files", []) if Path(f).is_file()]
+        written: list[Path] = []
+        for f in result.get("files", []):
+            if Path(f).is_file():
+                written.append(Path(f))
     formats = [config["format"]] + (["zprj"] if config["zprj"] else [])
     chosen, warnings = pick_published(written, target_name, formats)
     warnings = list(result.get("warnings") or []) + warnings
@@ -105,6 +110,8 @@ def publish_marvelous(
     for w in warnings:
         log.warning("Marvelous publish: %s", w)
     if not published:
-        return {"ok": False, "error": "Rien n'a pu etre publie depuis Marvelous"
-                + (f" : {'; '.join(warnings)}" if warnings else "")}
+        return {
+            "ok": False,
+            "error": "Rien n'a pu etre publie depuis Marvelous" + (f" : {'; '.join(warnings)}" if warnings else ""),
+        }
     return {"ok": True, "published": published, "warnings": warnings}

@@ -24,6 +24,10 @@ source. No FLUX Export node = the channels, as before.
 NOTE: Mari's export API is version-specific; the export below (current geo channels
 -> exportImages) is defensive and must be verified against the installed Mari.
 """
+# Mari's objects have no types.
+# Imports beside the code they serve, prints for the software's console, host API names.
+# ruff: noqa: ANN401, E402, T201, N806, B007
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false, reportAttributeAccessIssue=false, reportOptionalMemberAccess=false, reportMissingTypeArgument=false, reportUnknownLambdaType=false, reportConstantRedefinition=false, reportPossiblyUnboundVariable=false, reportGeneralTypeIssues=false, reportUnusedVariable=false, reportArgumentType=false, reportCallIssue=false
 
 from __future__ import annotations
 
@@ -31,13 +35,15 @@ import json
 import os
 import socket
 import threading
+from typing import Any
 
 try:
     import mari
+
     # Any package named "mari" imports (backend/tests/mari during run_tests.py): only
     # Mari's own API counts, or the bridge binds the real port and FLUX shows Mari open.
     _MARI_AVAILABLE = hasattr(mari, "app")
-except Exception:  # noqa: BLE001 - importable from the backend for a syntax check
+except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
     mari = None
     _MARI_AVAILABLE = False
 if not _MARI_AVAILABLE:
@@ -48,7 +54,7 @@ HOST = "127.0.0.1"
 # multi-instance. Must match the backend client / status scan port.
 PORT = int(os.environ.get("FLUX_MARI_PORT", "7070"))
 
-_server_sock: "socket.socket | None" = None
+_server_sock: socket.socket | None = None
 
 
 # ── main-thread execution + diagnostic log (2026-09-24) ──────────────────────
@@ -56,12 +62,13 @@ _server_sock: "socket.socket | None" = None
 # thread through a queue polled by a QTimer (created at startup, on the main
 # thread). Without Qt the work runs inline. Every step is appended to
 # %TEMP%/flux_mari_bridge.log so "bridge ne repond pas" can be diagnosed without the DCC console.
+import contextlib
 import queue as _queue
 import tempfile as _tempfile
 import time as _time
 
 _LOG_PATH = os.path.join(_tempfile.gettempdir(), "flux_mari_bridge.log")
-_jobs: "_queue.Queue" = _queue.Queue()
+_jobs: _queue.Queue = _queue.Queue()
 _timer = None
 
 
@@ -99,7 +106,7 @@ def _drain() -> None:
             _diag(f"main thread: {name} start")
             try:
                 box["result"] = fn()
-            except Exception as exc:  # noqa: BLE001 - reported to the backend
+            except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 box["result"] = {"status": "error", "msg": str(exc)}
             _diag(f"main thread: {name} done")
             done.set()
@@ -116,7 +123,7 @@ def _start_main_thread_pump() -> None:
         try:
             QtCore = __import__(mod + ".QtCore", fromlist=["QtCore"])
             break
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             continue
     if QtCore is None:
         _diag("Qt not found: DCC calls run in the socket thread")
@@ -126,11 +133,11 @@ def _start_main_thread_pump() -> None:
     _timer.start(50)
 
 
-def _on_main_thread(fn, timeout: float = 600.0) -> dict:
+def _on_main_thread(fn: Any, timeout: float = 600.0) -> dict[str, Any]:
     """Run fn() on the DCC main thread and return its result."""
     if _timer is None:
         return fn()
-    box: dict = {}
+    box: dict[str, Any] = {}
     done = threading.Event()
     _jobs.put((fn, box, done))
     if not done.wait(timeout):
@@ -139,23 +146,23 @@ def _on_main_thread(fn, timeout: float = 600.0) -> dict:
     return box["result"]
 
 
-def _is_hidden(channel) -> bool:
+def _is_hidden(channel: Any) -> bool:
     """Channels Mari keeps for itself (not in the Channels palette) are not offered."""
     for attr in ("isHidden", "hidden"):
         fn = getattr(channel, attr, None)
         if callable(fn):
             try:
                 return bool(fn())
-            except Exception:  # noqa: BLE001 - API differs between versions
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 return False
     return False
 
 
-def _channel_ids(channels) -> list:
+def _channel_ids(channels: Any) -> list:
     """[(id, channel)]: a geo can hold two channels of one name (2026-09-26: two
     "Ambient Occlusion"); the second one is "Ambient Occlusion (2)", in the Publisher
     list and in its file name, so they never overwrite each other."""
-    seen: dict = {}
+    seen: dict[str, Any] = {}
     out = []
     for ch in channels:
         if _is_hidden(ch):
@@ -166,7 +173,7 @@ def _channel_ids(channels) -> list:
     return out
 
 
-def _do_info() -> dict:
+def _do_info() -> dict[str, Any]:
     """Channels of the current geo (Publisher: choose what to export)."""
     if not _MARI_AVAILABLE:
         return {"status": "error", "msg": "mari module not available"}
@@ -179,8 +186,7 @@ def _do_info() -> dict:
             items = []
             for nid, node, _fmap in _node_ids(nodes):
                 src = _input_of(node)
-                item = {"name": nid, "node": _node_name(node),
-                        "input": _node_name(src) if src is not None else ""}
+                item = {"name": nid, "node": _node_name(node), "input": _node_name(src) if src is not None else ""}
                 if src is not None and _is_bake_point(src):
                     item["baked"] = _baked_ok(src)
                 items.append(item)
@@ -190,40 +196,39 @@ def _do_info() -> dict:
             item = {"name": cid, "depth": _depth(channel)}
             try:
                 item["size"] = int(channel.width())
-            except Exception:  # noqa: BLE001 - optional detail
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 item["size"] = 0
-            try:
+            with contextlib.suppress(Exception):
                 item["layers"] = len(channel.layerList())
-            except Exception:  # noqa: BLE001 - optional detail
-                pass
             chans.append(item)
         return {"status": "ok", "geo": geo.name(), "channels": chans, "mode": "channels"}
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return {"status": "error", "msg": str(exc)}
 
 
-def _depth(channel) -> int:
+def _depth(channel: Any) -> int:
     """Bit depth of a channel: 8 (byte), 16 (half) or 32 (float)."""
     try:
         return int(channel.depth())
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return 8
 
 
-def _describe(geo, channel) -> str:
+def _describe(geo: Any, channel: Any) -> str:
     """Tiles / size / layers of a channel, for the log (where a slow export spends time)."""
     bits = []
-    for label, fn in (("tuiles", lambda: len(geo.patchList())), ("px", lambda: int(channel.width())),
-                      ("calques", lambda: len(channel.layerList()))):
-        try:
+    for label, fn in (
+        ("tuiles", lambda: len(geo.patchList())),
+        ("px", lambda: int(channel.width())),
+        ("calques", lambda: len(channel.layerList())),
+    ):
+        with contextlib.suppress(Exception):
             bits.append(f"{fn()} {label}")
-        except Exception:  # noqa: BLE001 - informative only
-            pass
     return ", ".join(bits)
 
 
-def _container(channel, file_format: str, wanted: str = "") -> str:
-    """"auto": the map's own format (*wanted*) when it holds the channel's depth, so FLUX
+def _container(channel: Any, file_format: str, wanted: str = "") -> str:
+    """ "auto": the map's own format (*wanted*) when it holds the channel's depth, so FLUX
     keeps the file as is (2026-09-26: publish too slow); otherwise a lossless file
     FLUX converts after: tif for 8 bits, exr for float."""
     if file_format != "auto":
@@ -235,12 +240,17 @@ def _container(channel, file_format: str, wanted: str = "") -> str:
     return "exr"
 
 
-def _do_export(export_path: str, file_format: str, channels: list | None = None,
-               formats: dict | None = None, sizes: dict | None = None) -> dict:
+def _do_export(
+    export_path: str,
+    file_format: str,
+    channels: list | None = None,
+    formats: dict[str, Any] | None = None,
+    sizes: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     if not _MARI_AVAILABLE:
         return {"status": "error", "msg": "mari module not available"}
     try:
-        import glob
+        import glob  # noqa: PLC0415  loaded on use
 
         geo = mari.geo.current()
         if geo is None:
@@ -266,7 +276,7 @@ def _do_export(export_path: str, file_format: str, channels: list | None = None,
                     channel.exportImagesFlattened(out)
                 else:
                     channel.exportImages(out)
-            except Exception as exc:  # noqa: BLE001 - one bad channel never aborts all
+            except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 errors.append(f"{name} : {exc}")
                 _diag(f"Mari channel export failed ({name}): {exc!r}")
                 continue
@@ -283,17 +293,20 @@ def _do_export(export_path: str, file_format: str, channels: list | None = None,
                     tiles = len(written) - len(literal)
                     if not literal and tiles < patches:
                         errors.append(f"{name} : {tiles} tuile(s) ecrite(s) pour {patches} patch(s)")
-                except Exception:  # noqa: BLE001 - informative only
+                except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                     pass
             else:
                 errors.append(f"{name} : aucun fichier ecrit en .{fmt}")
         _diag(f"Mari export: {len(files)} file(s), errors={errors}")
         if not files:
-            hint = " (un channel 16 / 32 bits flottant ne passe pas en .png / .jpg / .tga : essaie .exr ou .tif)" \
-                if file_format.lower() in ("png", "jpg", "jpeg", "tga") else ""
+            hint = (
+                " (un channel 16 / 32 bits flottant ne passe pas en .png / .jpg / .tga : essaie .exr ou .tif)"
+                if file_format.lower() in ("png", "jpg", "jpeg", "tga")
+                else ""
+            )
             return {"status": "error", "msg": "Mari n'a ecrit aucun fichier : " + " ; ".join(errors[:4]) + hint}
         return {"status": "ok", "files": files, "errors": errors}
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _diag(f"Mari export failed: {exc!r}")
         return {"status": "error", "msg": str(exc)}
 
@@ -303,15 +316,52 @@ def _do_export(export_path: str, file_format: str, channels: list | None = None,
 # shows them. Must match the keys of
 # backend/dcc/texture_publish.py MAP_ALIASES (test_mari_flux_node); the bridge runs
 # inside Mari and cannot import the backend.
-FLUX_MAPS = ["bcol", "rough", "metal", "spec", "norm", "bump", "disp", "zdisp", "ao", "opacity",
-             "emiss", "sss", "gloss", "trans", "cavity", "curv", "iso"]
+FLUX_MAPS = [
+    "bcol",
+    "rough",
+    "metal",
+    "spec",
+    "norm",
+    "bump",
+    "disp",
+    "zdisp",
+    "ao",
+    "opacity",
+    "emiss",
+    "sss",
+    "gloss",
+    "trans",
+    "cavity",
+    "curv",
+    "iso",
+]
 # A few aliases to guess the map from the node it is plugged after ("BAKE_COL" -> bcol).
-_MAP_HINTS = [("zdisp", "zdisp"), ("disp", "disp"), ("height", "disp"), ("rough", "rough"),
-              ("metal", "metal"), ("spec", "spec"), ("norm", "norm"), ("nrm", "norm"), ("bump", "bump"),
-              ("occl", "ao"), ("opac", "opacity"), ("alpha", "opacity"), ("emi", "emiss"),
-              ("sss", "sss"), ("subsurf", "sss"), ("gloss", "gloss"), ("trans", "trans"),
-              ("cavity", "cavity"), ("curv", "curv"), ("iso", "iso"), ("col", "bcol"),
-              ("albedo", "bcol"), ("diff", "bcol"), ("ao", "ao")]
+_MAP_HINTS = [
+    ("zdisp", "zdisp"),
+    ("disp", "disp"),
+    ("height", "disp"),
+    ("rough", "rough"),
+    ("metal", "metal"),
+    ("spec", "spec"),
+    ("norm", "norm"),
+    ("nrm", "norm"),
+    ("bump", "bump"),
+    ("occl", "ao"),
+    ("opac", "opacity"),
+    ("alpha", "opacity"),
+    ("emi", "emiss"),
+    ("sss", "sss"),
+    ("subsurf", "sss"),
+    ("gloss", "gloss"),
+    ("trans", "trans"),
+    ("cavity", "cavity"),
+    ("curv", "curv"),
+    ("iso", "iso"),
+    ("col", "bcol"),
+    ("albedo", "bcol"),
+    ("diff", "bcol"),
+    ("ao", "ao"),
+]
 NODE_ID = "FLUX_Export"
 NODE_REG_NAME = "FLUX/FLUX Export"
 META_MAP = "FLUX_MAP"
@@ -361,20 +411,20 @@ def guess_map(name: str) -> str:
     return "bcol"
 
 
-def _node_name(node) -> str:
+def _node_name(node: Any) -> str:
     try:
         return node.name()
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return "?"
 
 
-def _node_type(node) -> str:
+def _node_type(node: Any) -> str:
     for attr in ("typeID", "nodeType", "type"):
         fn = getattr(node, attr, None)
         if callable(fn):
             try:
                 return str(fn())
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 continue
     return type(node).__name__
 
@@ -384,12 +434,12 @@ def is_flux_node(type_id: str) -> bool:
     return "flux_export" in low
 
 
-def _input_of(node):
+def _input_of(node: Any) -> Any:
     """The node plugged into the FLUX Export node, or None."""
     for call in (lambda: node.inputNode("Input"), lambda: node.inputNode(0)):
         try:
             got = call()
-        except Exception:  # noqa: BLE001 - API differs between versions
+        except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             continue
         if isinstance(got, (tuple, list)):
             got = got[0] if got else None
@@ -398,18 +448,23 @@ def _input_of(node):
     try:
         got = node.inputNodes()
         got = list(got.values()) if isinstance(got, dict) else list(got)
-        got = [g[0] if isinstance(g, (tuple, list)) and g else g for g in got]
+        unpacked = []
+        for g in got:
+            if isinstance(g, (tuple, list)) and g:
+                g = g[0]
+            unpacked.append(g)
+        got = unpacked
         return next((g for g in got if g is not None), None)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return None
 
 
-def _is_bake_point(node) -> bool:
+def _is_bake_point(node: Any) -> bool:
     low = (_node_type(node) + " " + type(node).__name__).lower()
     return "bake" in low
 
 
-def _baked_ok(node) -> bool:
+def _baked_ok(node: Any) -> bool:
     """A Bake Point holding an up to date baked result (export it as is, nothing evaluated)."""
     for name in ("isBakedResultUpToDate", "hasBakedResult"):
         fn = getattr(node, name, None)
@@ -417,24 +472,24 @@ def _baked_ok(node) -> bool:
             try:
                 if not fn():
                     return False
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 return False
         elif name == "hasBakedResult":
             return False
     return True
 
 
-def _map_of(node) -> str:
+def _map_of(node: Any) -> str:
     try:
         value = str(node.metadata(META_MAP) or "").strip().lower()
         if value in FLUX_MAPS:
             return value
-    except Exception:  # noqa: BLE001 - no metadata yet
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
     return ""
 
 
-def _ensure_map_meta(node, default: str = "") -> str:
+def _ensure_map_meta(node: Any, default: str = "") -> str:
     """Give the node its "Map FLUX" list when it has none (a node made from the
     palette); return its map."""
     current = _map_of(node)
@@ -445,26 +500,29 @@ def _ensure_map_meta(node, default: str = "") -> str:
     try:
         node.setMetadata(META_MAP, value)
         node.setMetadataItemList(META_MAP, list(FLUX_MAPS))
-        try:
+        with contextlib.suppress(Exception):
             node.setMetadataDisplayName(META_MAP, "Map FLUX")
-        except Exception:  # noqa: BLE001 - optional
-            pass
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _diag(f"FLUX Export {_node_name(node)}: map list not set ({exc!r})")
     return value
 
 
-def _flux_nodes(geo) -> list:
+def _flux_nodes(geo: Any) -> list:
     try:
         nodes = list(geo.nodeGraph().nodeList())
-    except Exception:  # noqa: BLE001 - no node graph API
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return []
-    return [n for n in nodes if is_flux_node(_node_type(n))]
+    found = []
+    for n in nodes:
+        kind = _node_type(n)
+        if is_flux_node(kind):
+            found.append(n)
+    return found
 
 
-def _node_ids(nodes) -> list:
+def _node_ids(nodes: Any) -> list:
     """[(id, node, map)]: id = the map, "bcol (2)" for a second node on the same map."""
-    seen: dict = {}
+    seen: dict[str, Any] = {}
     out = []
     # Plugged nodes first: the one that exports keeps the plain map name ("bcol"), a
     # forgotten unplugged node becomes "bcol (2)" (2026-09-26).
@@ -488,25 +546,25 @@ def _register_flux_node() -> None:
         mari.gl_render.registerCustomNodeFromXMLFile(NODE_REG_NAME, xml)
         _node_registered = True
         _diag(f"FLUX Export node registered ({NODE_REG_NAME})")
-    except Exception as exc:  # noqa: BLE001 - already registered in this session, or no API
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _diag(f"FLUX Export node registration: {exc!r}")
     try:
-        import builtins
+        import builtins  # noqa: PLC0415  loaded on use
+
         builtins._flux_mari_new_export_node = new_export_node
-        action = mari.actions.create(
-            "FLUX Export", "import builtins; builtins._flux_mari_new_export_node()")
+        action = mari.actions.create("FLUX Export", "import builtins; builtins._flux_mari_new_export_node()")
         mari.menus.addAction(action, "MainWindow/FLUX")
         _diag("FLUX menu added (FLUX > FLUX Export)")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _diag(f"FLUX menu not added: {exc!r}")
 
 
-def _create_flux_node(graph):
+def _create_flux_node(graph: Any) -> Any:
     errors = []
     for type_name in (NODE_REG_NAME, "Custom/" + NODE_REG_NAME, NODE_ID, "FLUX Export"):
         try:
             return graph.createNode(type_name)
-        except Exception as exc:  # noqa: BLE001 - type naming differs between versions
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             errors.append(f"{type_name}: {exc}")
     raise RuntimeError("creation du node FLUX Export impossible : " + " | ".join(errors[:4]))
 
@@ -523,28 +581,30 @@ def new_export_node() -> None:
             return
         graph = geo.nodeGraph()
         try:
-            selected = [n for n in graph.selectedNodeList() if not is_flux_node(_node_type(n))]
-        except Exception:  # noqa: BLE001
+            selected = []
+            for n in graph.selectedNodeList():
+                kind = _node_type(n)
+                if not is_flux_node(kind):
+                    selected.append(n)
+        except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             selected = []
         for src in selected or [None]:
             node = _create_flux_node(graph)
             if src is not None:
                 try:
                     node.setInputNode("Input", src)
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                     _diag(f"FLUX Export: not plugged after {_node_name(src)} ({exc!r})")
                 try:
                     pos = src.nodeGraphPosition()
                     node.setNodeGraphPosition(type(pos)(pos.x(), pos.y() + 80))
-                except Exception:  # noqa: BLE001 - cosmetic
+                except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                     pass
             fmap = _ensure_map_meta(node, guess_map(_node_name(src)) if src is not None else "bcol")
-            try:
+            with contextlib.suppress(Exception):
                 node.setName(f"FLUX_{fmap}")
-            except Exception:  # noqa: BLE001 - cosmetic
-                pass
             _diag(f"FLUX Export node created ({fmap}, after {_node_name(src) if src is not None else 'rien'})")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _diag(f"FLUX Export: {exc!r}")
 
 
@@ -555,30 +615,28 @@ def _node_container(wanted: str) -> str:
     return "exr" if wanted == "exr" else "tif"
 
 
-def tile_indices(geo) -> list:
+def tile_indices(geo: Any) -> list:
     """UV indices (0 = 1001) of every patch of the geo. exportBakedResult writes only the
     tiles it is given: an empty list wrote nothing (2026-09-26)."""
     out = []
     try:
         patches = list(geo.patchList())
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return out
     for i, patch in enumerate(patches):
         try:
             out.append(int(patch.uvIndex()))
-        except Exception:  # noqa: BLE001 - older API: patches in UV order
+        except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             out.append(i)
     return out
 
 
-def _export_baked(bake, out_template: str, tiles: list) -> None:
+def _export_baked(bake: Any, out_template: str, tiles: list) -> None:
     """exportBakedResult of a Bake Point into *out_template* for *tiles*; its own Export
     Path is restored after."""
     old = None
-    try:
+    with contextlib.suppress(Exception):
         old = bake.exportPath()
-    except Exception:  # noqa: BLE001
-        pass
     try:
         bake.setExportPath(out_template)
         errors = []
@@ -586,24 +644,22 @@ def _export_baked(bake, out_template: str, tiles: list) -> None:
         for args in ((False, opts, tiles), (False, opts, tiles, {}), (False,), ()):
             try:
                 ret = bake.exportBakedResult(*args)
-                _diag(f"exportBakedResult{(args[0],) + tuple(args[2:3])} -> {ret!r}, "
-                      f"export path {out_template}")
+                _diag(f"exportBakedResult{(args[0], *tuple(args[2:3]))} -> {ret!r}, export path {out_template}")
                 return
             except TypeError as exc:
                 errors.append(str(exc))
         raise RuntimeError("exportBakedResult : " + " | ".join(errors[:3]))
     finally:
         if old is not None:
-            try:
+            with contextlib.suppress(Exception):
                 bake.setExportPath(old)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 def claim_new_files(folder: str, before: set, stem: str) -> list:
     """Files written in *folder* since *before*, renamed "<stem>.<tile>.<ext>" when Mari
     named them its own way (FLUX finds the map by that stem)."""
-    import re
+    import re  # noqa: PLC0415  loaded on use
+
     out = []
     try:
         names = sorted(os.listdir(folder))
@@ -629,7 +685,7 @@ def claim_new_files(folder: str, before: set, stem: str) -> list:
     return out
 
 
-def _em_remove(item, geo) -> None:
+def _em_remove(item: Any, geo: Any) -> None:
     for name in ("removeExportItem", "removeExportItems", "deleteExportItem", "deleteExportItems"):
         fn = getattr(mari.exports, name, None)
         if not callable(fn):
@@ -638,12 +694,12 @@ def _em_remove(item, geo) -> None:
             try:
                 fn(*args)
                 return
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 continue
     _diag("FLUX Export: Export Manager item not removed (FLUX_* item to delete by hand)")
 
 
-def _export_manager(geo, node, template: str, out_dir: str, size: int = 0) -> None:
+def _export_manager(geo: Any, node: Any, template: str, out_dir: str, size: int = 0) -> None:
     """Export *node* through the Export Manager (item added to the geo, removed after).
     The size is asked to Mari when given; a refused override retries at full size
     (FLUX resizes after anyway)."""
@@ -657,13 +713,13 @@ def _export_manager(geo, node, template: str, out_dir: str, size: int = 0) -> No
             try:
                 mari.exports.exportTextures([item], out_dir, {"RESOLUTION": f"{size} x {size}"}, False)
                 done = True
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 _diag(f"FLUX Export: size {size} refused by Mari ({exc!r}), full size")
         if not done:
             mari.exports.exportTextures([item], out_dir)
         try:
             errs = list(item.errorStringList())
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             errs = []
         if errs:
             raise RuntimeError("; ".join(str(e) for e in errs[:3]))
@@ -671,7 +727,9 @@ def _export_manager(geo, node, template: str, out_dir: str, size: int = 0) -> No
         _em_remove(item, geo)
 
 
-def _do_export_nodes(geo, export_path: str, wanted: set, formats: dict, sizes: dict) -> dict:
+def _do_export_nodes(
+    geo: Any, export_path: str, wanted: set, formats: dict[str, Any], sizes: dict[str, Any]
+) -> dict[str, Any]:
 
     files: list = []
     errors: list = []
@@ -708,7 +766,7 @@ def _do_export_nodes(geo, export_path: str, wanted: set, formats: dict, sizes: d
                     _export_manager(geo, src, template, export_path, size)
             else:
                 _export_manager(geo, node, template, export_path, size)
-        except Exception as exc:  # noqa: BLE001 - one bad node never aborts all
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             failure = str(exc)
             _diag(f"Mari node export failed ({nid}, {how}): {exc!r}")
         written = written or claim_new_files(export_path, before, stem)
@@ -719,12 +777,15 @@ def _do_export_nodes(geo, export_path: str, wanted: set, formats: dict, sizes: d
             errors.append(f"{nid} : " + (failure or f"aucun fichier ecrit ({how}, {len(tiles)} tuile(s))"))
     _diag(f"Mari export (FLUX Export nodes): {len(files)} file(s), errors={errors}")
     if not files:
-        return {"status": "error", "msg": "Mari n'a ecrit aucun fichier depuis les nodes FLUX Export : "
-                + " ; ".join(errors[:4])}
+        return {
+            "status": "error",
+            "msg": "Mari n'a ecrit aucun fichier depuis les nodes FLUX Export : " + " ; ".join(errors[:4]),
+        }
     return {"status": "ok", "files": files, "errors": errors, "mode": "nodes"}
 
 
 # ── Flows verbs (P6b step 9) ─────────────────────────────────────────────────
+
 
 def _secret() -> str:
     """The machine secret: <script>.json written next to this script at install, else
@@ -744,22 +805,25 @@ def _secret() -> str:
         return ""
 
 
-def _run_code(cmd: dict, namespace: dict, soft: str) -> dict:
+def _run_code(cmd: dict[str, Any], namespace: dict[str, Any], soft: str) -> dict[str, Any]:
     """`run`: free Python in the soft, refused without the machine secret."""
-    import hmac
-    import traceback
+    import hmac  # noqa: PLC0415  loaded on use
+    import traceback  # noqa: PLC0415  loaded on use
 
     expected = _secret()
     if not expected or not hmac.compare_digest(str(cmd.get("secret") or ""), expected):
-        return {"ok": False, "status": "error",
-                "error": "secret du bridge refuse : reinstalle le bridge %s depuis FLUX" % soft}
+        return {
+            "ok": False,
+            "status": "error",
+            "error": f"secret du bridge refuse : reinstalle le bridge {soft} depuis FLUX",
+        }
     code = str(cmd.get("code") or "")
 
-    def job():
+    def job() -> dict[str, Any]:
         ns = dict(namespace, __name__="__flux_flow__")
         try:
             exec(compile(code, "<flux flow>", "exec"), ns)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"ok": False, "status": "error", "error": str(exc), "trace": traceback.format_exc()}
         result = ns.get("result")
         try:
@@ -771,39 +835,42 @@ def _run_code(cmd: dict, namespace: dict, soft: str) -> dict:
     return _on_main_thread(job, timeout=float(cmd.get("timeout") or 600.0))
 
 
-def _verb(fn, timeout: float = 600.0) -> dict:
+def _verb(fn: Any, timeout: float = 600.0) -> dict[str, Any]:
     """fn() on the main thread, errors as {"status": "error"}."""
-    def job():
+
+    def job() -> Any:
         try:
             return fn()
-        except Exception as exc:  # noqa: BLE001
-            _diag("verb failed: %r" % (exc,))
+        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+            _diag(f"verb failed: {exc!r}")
             return {"status": "error", "msg": str(exc)}
 
     return _on_main_thread(job, timeout=timeout)
 
 
-def _project():
+def _project() -> Any:
     return mari.projects.current()
 
 
-def _is_modified(proj) -> bool:
+def _is_modified(proj: Any) -> bool:
     """Unknown (no isModified in this Mari) counts as modified: never lose work silently."""
     fn = getattr(proj, "isModified", None)
     return True if fn is None else bool(fn())
 
 
-def _do_open(cmd: dict) -> dict:
+def _do_open(cmd: dict[str, Any]) -> dict[str, Any]:
     path, mesh, discard = str(cmd.get("path") or ""), str(cmd.get("mesh") or ""), bool(cmd.get("discard"))
     if not path and not mesh:
         return {"status": "error", "msg": "open : path (nom de projet ou .mra) ou mesh attendu"}
 
-    def fn():
+    def fn() -> dict[str, Any]:
         proj = _project()
         if proj is not None:
             if _is_modified(proj) and not discard:
-                return {"status": "error",
-                        "msg": "projet modifie non enregistre : enregistre-le ou coche discard_changes"}
+                return {
+                    "status": "error",
+                    "msg": "projet modifie non enregistre : enregistre-le ou coche discard_changes",
+                }
             mari.projects.close()
         if mesh:
             name = os.path.splitext(os.path.basename(mesh))[0]
@@ -819,8 +886,8 @@ def _do_open(cmd: dict) -> dict:
     return _verb(fn, timeout=1800.0)
 
 
-def _do_save(cmd: dict) -> dict:
-    def fn():
+def _do_save(cmd: dict[str, Any]) -> dict[str, Any]:
+    def fn() -> dict[str, Any]:
         proj = _project()
         if proj is None:
             return {"status": "error", "msg": "Aucun projet ouvert dans Mari"}
@@ -830,14 +897,14 @@ def _do_save(cmd: dict) -> dict:
     return _verb(fn, timeout=1800.0)
 
 
-def _do_save_as(cmd: dict) -> dict:
+def _do_save_as(cmd: dict[str, Any]) -> dict[str, Any]:
     """Mari keeps its projects in its own cache: the file of a project is its .mra archive.
     The project is saved, closed (archive works on a closed project), archived, reopened."""
     path = str(cmd.get("path") or "")
     if not path.lower().endswith(".mra"):
         return {"status": "error", "msg": "save_as : un fichier .mra attendu (archive Mari)"}
 
-    def fn():
+    def fn() -> dict[str, Any]:
         proj = _project()
         if proj is None:
             return {"status": "error", "msg": "Aucun projet ouvert dans Mari"}
@@ -855,12 +922,12 @@ def _do_save_as(cmd: dict) -> dict:
     return _verb(fn, timeout=4 * 3600.0)
 
 
-def _do_import(cmd: dict) -> dict:
+def _do_import(cmd: dict[str, Any]) -> dict[str, Any]:
     kind, path = str(cmd.get("kind") or "image"), str(cmd.get("path") or "")
     if not path:
         return {"status": "error", "msg": "import : path attendu"}
 
-    def fn():
+    def fn() -> dict[str, Any]:
         if _project() is None:
             return {"status": "error", "msg": "Aucun projet ouvert dans Mari"}
         if kind == "image":
@@ -873,17 +940,22 @@ def _do_import(cmd: dict) -> dict:
                 return {"status": "error", "msg": "aucun objet courant dans Mari"}
             geo.addVersion(path, os.path.splitext(os.path.basename(path))[0])
         else:
-            return {"status": "error", "msg": "import : kind inconnu %s (image, object, version)" % kind}
+            return {"status": "error", "msg": f"import : kind inconnu {kind} (image, object, version)"}
         return {"status": "ok"}
 
     return _verb(fn, timeout=1800.0)
 
 
-_VERBS = {"open": _do_open, "save": _do_save, "save_as": _do_save_as, "import": _do_import,
-          "run": lambda cmd: _run_code(cmd, {"mari": mari}, "Mari")}
+_VERBS = {
+    "open": _do_open,
+    "save": _do_save,
+    "save_as": _do_save_as,
+    "import": _do_import,
+    "run": lambda cmd: _run_code(cmd, {"mari": mari}, "Mari"),
+}
 
 
-def _dispatch(cmd: dict) -> dict:
+def _dispatch(cmd: dict[str, Any]) -> dict[str, Any]:
     action = cmd.get("action", "")
     if action in _VERBS:
         if not _MARI_AVAILABLE:
@@ -900,9 +972,11 @@ def _dispatch(cmd: dict) -> dict:
         chans = cmd.get("channels") or None
         fmts = cmd.get("formats") or None
         sizes = cmd.get("sizes") or None
+
         # A big UDIM export takes long: never answer "busy" while Mari is still writing.
-        def export():
+        def export() -> Any:
             return _do_export(path, fmt, chans, fmts, sizes)
+
         return _on_main_thread(export, timeout=4 * 3600.0)
     return {"status": "error", "msg": f"unknown action: {action}"}
 
@@ -917,13 +991,11 @@ def _handle(conn: socket.socket) -> None:
             buf += chunk
         resp = _dispatch(json.loads(buf.split(b"\n")[0].decode("utf-8")))
         conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         pass
     finally:
-        try:
+        with contextlib.suppress(OSError):
             conn.close()
-        except OSError:
-            pass
 
 
 def _listen(host: str, port: int) -> socket.socket:
@@ -961,7 +1033,7 @@ def _read_version() -> str:
         ver = mari.app.version()
         # mari.app.version() is an AppVersion object: show "7.1v2", not its repr.
         return ver.string() if hasattr(ver, "string") else str(ver)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return ""
 
 
@@ -971,7 +1043,8 @@ def start() -> None:
         return
     # FLUX installs the bridge in every folder Mari may read: when Mari runs two
     # copies, the second one must not try to bind the port again.
-    import builtins
+    import builtins  # noqa: PLC0415  loaded on use
+
     if getattr(builtins, "_flux_mari_bridge_started", False):
         _diag(f"Mari bridge already running, copy ignored ({globals().get('__file__', '?')})")
         return
@@ -989,7 +1062,10 @@ def start() -> None:
         _start_main_thread_pump()
         _diag(f"Mari bridge listening on {HOST}:{PORT} (api={_MARI_AVAILABLE}, file={here})")
     except OSError as exc:
-        _diag(f"Mari bridge bind failed on {HOST}:{PORT}: {exc} (port pris : un autre Mari ouvert ? netstat -ano | findstr {PORT})")
+        _diag(
+            f"Mari bridge bind failed on {HOST}:{PORT}: {exc} (port pris : un autre Mari ouvert ? "
+            f"netstat -ano | findstr {PORT})"
+        )
 
 
 # Mari imports every script of its Scripts folders at startup: start the server on

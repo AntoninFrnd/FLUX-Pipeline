@@ -8,19 +8,21 @@ Supported formats: .ztl  .obj  .fbx
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 from pathlib import Path
 from typing import Any
 
 from core.constants import DEFAULT_PADDING
-from core.logger import get_logger
 from core.paths import ensure_dir
-from dcc.zbrush.client import zbrush_client
+from core.publish_store.modif_log import append_log
+from core.publish_store.publish_layout import publish_into_layout
+from core.publish_store.resolve import resolve_publish_path
 from features.activity.api import log_publish
 from flux_naming.naming import format_version, get_base_name
-from core.publish_store.modif_log import append_log
-from core.publish_store.resolve import resolve_publish_path
-from core.publish_store.publish_layout import publish_into_layout
+from flux_runtime.logs import get_logger
+
+from dcc.zbrush.client import zbrush_client
 
 log = get_logger(__name__)
 
@@ -37,7 +39,7 @@ def publish_zbrush(
     project_name: str = "",
     keep_local: bool = False,
     local_dir: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Full ZBrush publish pipeline.
 
     Steps:
@@ -70,7 +72,7 @@ def publish_zbrush(
     # path that was just renamed away — which causes a spurious "unable to open"
     # dialog even when the export succeeds.
     temp_path = dest_folder / f"{base_name}_FLUX_TMP{ext}"
-    temp_str  = str(temp_path)
+    temp_str = str(temp_path)
 
     # ── 3. Export from ZBrush → temp ─────────────────────────────────────────
     if ext == ".ztl":
@@ -87,20 +89,16 @@ def publish_zbrush(
         err = result.get("error") or result.get("msg", "Unknown error from ZBrush")
         log.error("ZBrush export failed: %s", err)
         # Release ZBrush too, otherwise it stays frozen until the freeze timeout.
-        try:
+        with contextlib.suppress(Exception):
             zbrush_client.stop()
-        except Exception:
-            pass
         return {"ok": False, "error": err}
 
     # Release ZBrush from freeze ASAP, before any file I/O
-    try:
+    with contextlib.suppress(Exception):
         zbrush_client.stop()
-    except Exception:
-        pass
 
     # ── 4. Versioning (after export — temp path is safe to consume) ────────────
-    # ADR 0017: immutable <base>_vNNN.ext, then LAST derived from it.
+    # Immutable <base>_vNNN.ext, then LAST derived from it.
     try:
         dest_path, new_ver = publish_into_layout(temp_path, dest_folder, base_name, user=user)
     except OSError as exc:
@@ -109,7 +107,7 @@ def publish_zbrush(
         return {"ok": False, "error": f"File move failed: {exc}"}
     temp_path.unlink(missing_ok=True)  # temp is disposable once copied into the layout
 
-    ver_str   = format_version(new_ver, DEFAULT_PADDING)
+    ver_str = format_version(new_ver, DEFAULT_PADDING)
     dest_name = dest_path.name
 
     # ── 5. Keep Local ─────────────────────────────────────────────────────────
@@ -131,7 +129,7 @@ def publish_zbrush(
             modification=description or "ZBrush publish",
             user=user,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         log.warning("modif_log failed: %s", exc)
 
     try:
@@ -143,13 +141,13 @@ def publish_zbrush(
             dest_folder=dest_path.parent,
             soft="zbrush",
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         log.warning("activity log failed: %s", exc)
 
     log.info("ZBrush publish OK: %s (v%s)", dest_path, ver_str)
     return {
-        "ok":          True,
-        "path":        str(dest_path),
-        "version":     new_ver,
+        "ok": True,
+        "path": str(dest_path),
+        "version": new_ver,
         "version_str": ver_str,
     }

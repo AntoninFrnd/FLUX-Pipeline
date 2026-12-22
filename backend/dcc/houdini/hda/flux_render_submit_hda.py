@@ -14,9 +14,19 @@ Same bootstrap as FLUX Render: the real module is fetched from
 GET /dcc/houdini/flux_render_submit/module, so a fix needs no HDA rebuild.
 """
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+
+# ruff: noqa: E501  lines of the code sent to Houdini stay as they are
+
 from __future__ import annotations
 
-from core.logger import get_logger
+from typing import Any
+
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from flux_runtime.logs import get_logger
+
 from dcc.houdini.client import houdini_client
 
 log = get_logger(__name__)
@@ -24,7 +34,7 @@ log = get_logger(__name__)
 NODE_NAME = "flux_render_submit"
 LABEL = "FLUX Render Submit"
 
-BOOTSTRAP: str = '''
+BOOTSTRAP: str = """
 import json, os, urllib.request
 
 def _flux_port():
@@ -51,7 +61,7 @@ except Exception:
     def submit(node): _offline(node, "submit")
     def on_created(node): pass
     def on_loaded(node): pass
-'''
+"""
 
 # Served by GET /dcc/houdini/flux_render_submit/module, exec()'d by the bootstrap (inside Houdini).
 MODULE_FUNCTIONS: str = '''
@@ -202,11 +212,12 @@ def on_loaded(node):
 
 
 def _build_code(hda_path: str) -> str:
-    from dcc.houdini.hda.hda_common import FINALIZE as _finalize, ICON_PATH as icon_path
-    from dcc.houdini.hda.preserve_instances import RESTORE, snapshot
+    from dcc.houdini.hda.hda_common import FINALIZE as _finalize  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.hda_common import ICON_PATH as icon_path  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.preserve_instances import RESTORE, snapshot  # noqa: PLC0415 - loaded when used
 
-    _snapshot = snapshot('hou.lopNodeTypeCategory()', NODE_NAME).replace("{{", "{").replace("}}", "}")
-    return f'''
+    _snapshot = snapshot("hou.lopNodeTypeCategory()", NODE_NAME).replace("{{", "{").replace("}}", "}")
+    return f"""
 import hou
 {_snapshot}
 
@@ -259,10 +270,10 @@ _asset = _sub.createDigitalAsset(name=_NAME, hda_file_name=_HDA_PATH, descriptio
 {_finalize}
 {RESTORE}
 result = {{"ok": True, "path": _HDA_PATH, "node_type": "Lop/" + _NAME}}
-'''
+"""
 
 
-def build_hda(hda_path: str) -> dict:
+def build_hda(hda_path: str) -> dict[str, Any]:
     """Build the FLUX Render Submit LOP HDA in the running Houdini."""
     log.info("Building FLUX Render Submit HDA -> %s", hda_path)
     resp = houdini_client.run(_build_code(hda_path))
