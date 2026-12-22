@@ -2,7 +2,7 @@
 #
 # The backend listens on 127.0.0.1, but any web page open in a browser can still send
 # requests to it (and CORS allows Origin "null", which sandboxed iframes also use).
-# Routes like /dcc/execute run Python inside the DCCs, so browser requests must prove
+# Routes like /dcc/launch run Python inside the DCCs, so browser requests must prove
 # they come from the FLUX window.
 #
 # Rule:

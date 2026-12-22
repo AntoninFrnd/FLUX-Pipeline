@@ -11,15 +11,9 @@ from pathlib import Path
 from typing import Any, cast
 
 from flux_runtime.files import (
-    force_remove as force_remove,
-)
-from flux_runtime.files import (
-    force_rmtree as force_rmtree,
-)
-from flux_runtime.files import (
-    path_exists_safe as path_exists_safe,
-)
-from flux_runtime.files import (
+    force_remove,
+    force_rmtree,
+    path_exists_safe,
     read_shared_text,
     replace_text,
 )
@@ -37,6 +31,13 @@ from core.constants import (
     JSON_RENDER,
 )
 from core.project_setup import setup_path
+
+# re-exported for the callers that take these from here
+__all__ = [
+    "force_remove",
+    "force_rmtree",
+    "path_exists_safe",
+]
 
 # ── Exe-relative bootstrap (config.json next to the exe) ─────────────────────
 
@@ -321,7 +322,7 @@ def get_update_dir() -> Path:
 
 
 def get_doc_dir() -> Path:
-    """<FLUX_ROOT>/FLUX_DOC: the FLUX manual, kept with the workspace ."""
+    """<FLUX_ROOT>/FLUX_DOC: the FLUX manual, kept with the workspace."""
     return _root_subdir("FLUX_DOC")
 
 

@@ -3,44 +3,37 @@
 import os
 
 from flux_naming.constants import (
-    ASSET_TOKEN_KEYS as ASSET_TOKEN_KEYS,
+    ASSET_TOKEN_KEYS,
+    DEFAULT_ASSET_STEPS,
+    DEFAULT_ASSET_TASKS,
+    DEFAULT_PADDING,
+    DEFAULT_SHOT_STEPS,
+    DEFAULT_SHOT_TASKS,
+    DEFAULT_TYPES,
+    DEFAULT_VARIANT,
+    EP_PADDING,
+    LAST_LABEL,
+    SEQ_PADDING,
+    SHOT_PADDING,
+    SHOT_TOKEN_KEYS,
 )
-from flux_naming.constants import (
-    DEFAULT_ASSET_STEPS as DEFAULT_ASSET_STEPS,
-)
-from flux_naming.constants import (
-    DEFAULT_ASSET_TASKS as DEFAULT_ASSET_TASKS,
-)
-from flux_naming.constants import (
-    DEFAULT_PADDING as DEFAULT_PADDING,
-)
-from flux_naming.constants import (
-    DEFAULT_SHOT_STEPS as DEFAULT_SHOT_STEPS,
-)
-from flux_naming.constants import (
-    DEFAULT_SHOT_TASKS as DEFAULT_SHOT_TASKS,
-)
-from flux_naming.constants import (
-    DEFAULT_TYPES as DEFAULT_TYPES,
-)
-from flux_naming.constants import (
-    DEFAULT_VARIANT as DEFAULT_VARIANT,
-)
-from flux_naming.constants import (
-    EP_PADDING as EP_PADDING,
-)
-from flux_naming.constants import (
-    LAST_LABEL as LAST_LABEL,
-)
-from flux_naming.constants import (
-    SEQ_PADDING as SEQ_PADDING,
-)
-from flux_naming.constants import (
-    SHOT_PADDING as SHOT_PADDING,
-)
-from flux_naming.constants import (
-    SHOT_TOKEN_KEYS as SHOT_TOKEN_KEYS,
-)
+
+# re-exported for the callers that take these from here
+__all__ = [
+    "ASSET_TOKEN_KEYS",
+    "DEFAULT_ASSET_STEPS",
+    "DEFAULT_ASSET_TASKS",
+    "DEFAULT_PADDING",
+    "DEFAULT_SHOT_STEPS",
+    "DEFAULT_SHOT_TASKS",
+    "DEFAULT_TYPES",
+    "DEFAULT_VARIANT",
+    "EP_PADDING",
+    "LAST_LABEL",
+    "SEQ_PADDING",
+    "SHOT_PADDING",
+    "SHOT_TOKEN_KEYS",
+]
 
 # ── DCC local ports ───────────────────────────────────────────────────────────
 # Multi-instance (cluster C): each DCC owns a *range* of ports, not a single port,
