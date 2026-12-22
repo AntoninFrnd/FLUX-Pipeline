@@ -26,6 +26,8 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
+from flux_flows.ports import plugged_ports
+
 SOFT_RE = re.compile(r"^[a-z][a-z0-9_]{1,20}$")
 PREFIX_RE = re.compile(r"^[a-z]{2,4}$")
 MAILBOX_RE = re.compile(r"^[A-Za-z0-9_.-]{3,64}$")
@@ -144,9 +146,8 @@ def parse_manifest(text: str) -> BridgeManifest:
 
 
 def _taken_ranges() -> List[Tuple[str, int, int]]:
-    from core.constants import DCC_PORT_RANGES
-
-    return [(name, base, base + count) for name, (base, count) in DCC_PORT_RANGES.items()]
+    ranges = plugged_ports().settings.dcc_port_ranges()
+    return [(name, base, base + count) for name, (base, count) in ranges.items()]
 
 
 def _validate_all(found: List[Extension]) -> None:

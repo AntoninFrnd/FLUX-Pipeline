@@ -9,10 +9,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Optional
 
 from flux_runtime.logs import get_logger
+
+from flux_flows.ports import plugged_ports
 
 log = get_logger(__name__)
 
@@ -28,11 +29,9 @@ def publish_engine(project: Optional[str]) -> str:
     name = str(project or "").strip()
     if not name:
         return DEFAULT_ENGINE
+    settings = plugged_ports().settings
     try:
-        from core.paths import get_project_path
-        from features.folder_manager.api import read_project_config
-
-        cfg = read_project_config(Path(get_project_path(name))) or {}
+        cfg = settings.project_config(name) or {}
     except Exception as exc:  # noqa: BLE001 - a broken project.json never blocks a publish
         log.warning("publish_engine: project.json of %s unreadable, v1 used: %s", name, exc)
         return DEFAULT_ENGINE

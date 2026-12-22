@@ -935,7 +935,7 @@ allow_indirect_imports = true
 # flux_flows target (bricks step 7, P0.5 point 4): it imports only flux_contracts, flux_naming, flux_runtime and
 # dcc.api (dcc children: contract above); the bricks reach Flows through their node packs, never the reverse.
 # Direct imports only: dcc.api reaches core at call time, which is the door's job.
-# The 51 edges below are what is left (68 on 2026-12-14, 59 before the engine got its ports, flux_flows/ports.py,
+# The 44 edges below are what is left (68 on 2026-12-14, 59 before the engine got its ports, flux_flows/ports.py,
 # on 2026-12-22; grimp, module pairs): frozen, any NEW edge breaks the
 # contract. Each group says where it goes (ADR 0100 point 2); a line is deleted when its edge goes.
 [importlinter:contract:flux-flows-imports-only-contracts-naming-runtime-dcc-api]
@@ -972,11 +972,6 @@ forbidden_modules =
 allow_indirect_imports = true
 ignore_imports =
     # paths / tokens / publish layout / config -> flux_contracts (locations, runs, rights, engine base context)
-    flux_flows.rights -> core.config
-    flux_flows.rights -> utils.user_utils
-    flux_flows.switch -> core.paths
-    flux_flows.bridges.extension -> core.constants
-    flux_flows.bridges.softs -> core.constants
     flux_flows.nodes.action -> core.paths
     flux_flows.nodes.common -> core.paths
     flux_flows.nodes.data -> core.paths
@@ -1014,8 +1009,6 @@ ignore_imports =
     flux_flows.nodes.dcc_softs -> features.launcher.api
     flux_flows.nodes.flux -> features.publisher.api
     flux_flows.nodes.render -> features.dispatcher.api
-    flux_flows.pages -> features.accounts.api
-    flux_flows.switch -> features.folder_manager.api
     # actions v1 (flux_actions, flux_core) -> legacy_command, migrate_v1 and the publish runner
     flux_flows.migrate_v1 -> flux_actions.catalog
     flux_flows.migrate_v1 -> flux_actions.commands
