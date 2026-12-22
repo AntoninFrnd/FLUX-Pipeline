@@ -17,7 +17,7 @@ CONFIG/extensions/bridges/max/
   flows/                   optionnel : session.flow.yml, publish.flow.yml (sinon les modeles)
 ```
 
-* Modeles : `backend/flux_flows/bridges/templates/tcp_json_server.py` (TCP, un objet JSON par
+* Modeles : `bricks/flux_flows/src/flux_flows/bridges/templates/tcp_json_server.py` (TCP, un objet JSON par
   ligne, 127.0.0.1) et `file_mailbox_server.py` (dossier boite aux lettres, protocole Marvelous,
   pour un Python sans `_socket`). Stdlib seulement, Python 3.7+.
 * **Securite** : le script execute le Python que FLUX lui envoie. Il a la meme confiance que les
@@ -123,7 +123,7 @@ Les verifications avant publish se placent entre `save` et `publish`.
 ## 6. Verification live
 
 Sans 3ds Max (possible tout de suite) :
-1. `python backend/flux_flows/bridges/templates/tcp_json_server.py` dans un terminal (faux logiciel).
+1. `python bricks/flux_flows/src/flux_flows/bridges/templates/tcp_json_server.py` dans un terminal (faux logiciel).
 2. `bridge.yml` ci-dessus avec `port_range: [7100, 8]` et un `target` dans un dossier de test ;
    Flows > Bridges : le bridge apparait sans erreur ; Installer puis Desinstaller.
 3. Creer les nodes ; flow `3dsMaxInstance (live_connect_only)` > `ExtRunScript` (`result = 1 + 1`) :

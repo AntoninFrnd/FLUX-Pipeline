@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+# Imported first for its effect: it puts the src folder of each brick on sys.path in dev (core/__init__.py).
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from flux_flows.ports import FlowJob, FlowPorts, JobRefusedError, use_ports
 
 

@@ -1,6 +1,6 @@
 # locations.py — where each scope keeps its flows (01_ARCHITECTURE §6, ADR 0057, 5).
 #
-#   shipped  backend/flux_flows/shipped/            read only, inside the exe
+#   shipped  bricks/flux_flows/src/flux_flows/shipped/            read only, inside the exe
 #   team     <FLUX_ROOT>/CONFIG/extensions/flows/   + nodes/ pages/ icons/ bridges/ runs/ history.jsonl
 #   project  <project>/_flux_setup/flows/            + history.jsonl, ../pages/
 #   perso    <FLUX_ROOT>/USER/<NAME>/flows/          drafts in _drafts/ (P4)

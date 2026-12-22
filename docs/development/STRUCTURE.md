@@ -33,14 +33,6 @@ FLUX_Pipeline/
 │   │                         render (job_builder, freeze, team_settings, exit_codes, farm_paths, farm_targets, farm_limits, image_sequence, tractor_bridge, bridge/flux_tractor_bridge.py, blade/flux_freeze_at_start.py ; router routers/render.py, page pages/Render.tsx + onglets pages/render/* (EnvPanel = config farm verrouillee), HDA flux_render_submit_hda.py),
 │   │                         review (Keyframe Pro, ADR 0047), settings, shelf_manager, system, usd_assembler, usd_export, usd (public door: usd/api.py)
 │   ├── flux_core/            moteur d'actions (zero dependance FLUX/DCC)
-│   ├── flux_flows/           Flows v2 : model, types, store, rights, publish_records, engine, runs, events, scheduler, hosts, hooks, dcc_nodes,
-│   │                         pages, page_store, page_links, page_data (pages TOOL, P7), shipped/pages/ (modeles de pages), board_templates + shipped/boards/ (modeles de board),
-│   │                         bridges/ (softs, primitives, session, headless, extension, installer, flow_templates,
-│   │                         templates/*_server.py : script cote logiciel des bridges d'extension, embarque par backend.spec),
-│   │                         nodes/ (registry, contract, event, data, logic, operator, action, bridge, dcc_common, dcc_houdini, dcc_maya,
-│   │                         dcc_softs, dcc_extension, headless, page_nodes),
-│   │                         shipped/*.flow.yml (legacy_*, example_*, publish_maya / publish_houdini, team_*) + shipped/dcc/<soft>/ (nodes DCC
-│   │                         verrouilles) ; embarque par backend.spec, dossier recursif
 │   ├── flux_actions/         commandes + config/*.yml (publish, publish_maya, publish_houdini,
 │   │                         conform_texture, generate_proxy) + switch.py (flags env) + graph.py
 │   ├── dcc/                  maya, houdini, zbrush, nuke, substance_painter, substance_designer, marvelous, mari, photoshop, unreal
@@ -59,6 +51,14 @@ FLUX_Pipeline/
 │   │                         stdlib seule, Python 3.10 (Maya 2024), I/O de tokens.json dans backend/core/tokens_store.py
 │   ├── flux_runtime/src, flux_dispatcher/src, flux_activity/src, flux_launcher/src, flux_production/src : briques sorties de backend/ (etape 7),
 │   │                         chacune derriere la porte features/<feature>/api.py ; src/ mis au sys.path par backend/core/__init__.py
+│   ├── flux_flows/src/       Flows v2 : model, types, store, rights, publish_records, engine, runs, events, scheduler, hosts, hooks, dcc_nodes,
+│   │                         pages, page_store, page_links, page_data (pages TOOL, P7), shipped/pages/ (modeles de pages), board_templates + shipped/boards/ (modeles de board),
+│   │                         bridges/ (softs, primitives, session, headless, extension, installer, flow_templates,
+│   │                         templates/*_server.py : script cote logiciel des bridges d'extension, embarque par backend.spec),
+│   │                         nodes/ (registry, contract, event, data, logic, operator, action, bridge, dcc_common, dcc_houdini, dcc_maya,
+│   │                         dcc_softs, dcc_extension, headless, page_nodes),
+│   │                         shipped/*.flow.yml (legacy_*, example_*, publish_maya / publish_houdini, team_*) + shipped/dcc/<soft>/ (nodes DCC
+│   │                         verrouilles) ; embarque par backend.spec, dossier recursif
 │   └── flux_contracts/       contrats seulement (Profile, Entities, Locations), stdlib, sans I/O ; tests/ test_flux_contracts_*.py ;
 │                             flux_contracts/testing.py : tests de contrat reutilisables par chaque provider ; au pathex de backend.spec
 │

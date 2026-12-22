@@ -1,7 +1,7 @@
 // portTypes.ts — port types of the Flows (01_ARCHITECTURE §3): colour and shape.
-// P4: TS mirror of backend/flux_flows/types.py (SCALARS, IMPLICIT, can_connect) for the
+// P4: TS mirror of bricks/flux_flows/src/flux_flows/types.py (SCALARS, IMPLICIT, can_connect) for the
 // check while dragging a link (03 §5); the backend validation stays the reference.
-// backend/tests/flux_flows/test_catalog_types.py keeps SCALARS / IMPLICIT equal to types.py.
+// backend/tests/test_flux_flows/test_catalog_types.py keeps SCALARS / IMPLICIT equal to types.py.
 // One editor choice (P4 decision): an output still typed `any` is not checked (no false
 // refusal: its real type is only known at run time).
 

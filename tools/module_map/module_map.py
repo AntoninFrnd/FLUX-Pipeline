@@ -8,7 +8,7 @@ and keeps the ones that leave a feature:
 - private names crossed: `from features.B.mod import _name` from outside B, or an import of a
   private module (`features.B._mod`);
 - feature cycles: pairs and longer strongly connected groups in the feature graph;
-- inbound hubs: imports of a feature from outside features/ (routers, flux_flows, core, utils...).
+- inbound hubs: imports of a feature from outside features/ (routers, core, utils...).
 
 Usage (from the repo root):
     python tools/module_map/module_map.py                 # markdown report on stdout

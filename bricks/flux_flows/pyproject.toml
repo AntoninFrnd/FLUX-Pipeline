@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flux-flows"
+version = "0.1.0"
+description = "Flows: node graphs of the pipe (format, store, engine, scheduler, DCC bridges, node registry, TOOL pages)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+# Not listed because no package ships it yet: dcc.api, still in backend/ (see README.md).
+dependencies = ["flux-runtime", "flux-naming", "pydantic", "PyYAML"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+flux_flows = ["shipped/**/*"]

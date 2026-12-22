@@ -5,7 +5,7 @@
 # ports (``select`` inputs = settings with choices), its interface outputs the node's
 # outputs; the engine runs it inline like a FlowCall (working file, started at its
 # event.manual). Double click in the editor = enter it, read only.
-#   shipped  backend/flux_flows/shipped/dcc/<soft>/<name>.flow.yml   (in the exe, never written)
+#   shipped  bricks/flux_flows/src/flux_flows/shipped/dcc/<soft>/<name>.flow.yml   (in the exe, never written)
 #   team     CONFIG/extensions/flows/<name>.flow.yml with the same node_type = "Deverrouiller"
 #            (POST /flows/{name}/unlock, Team TD): it replaces the shipped node for the whole
 #            team; deleting it ("Revenir au defaut") brings the shipped one back.

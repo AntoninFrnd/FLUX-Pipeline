@@ -66,3 +66,7 @@ def _parse_values(pairs: list[str]) -> dict[str, str]:
             raise SystemExit(f"--set attend KEY=VALUE, recu `{pair}`")
         values[key.strip()] = text
     return values
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

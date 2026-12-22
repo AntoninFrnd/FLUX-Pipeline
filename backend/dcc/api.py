@@ -108,6 +108,14 @@ def documents_dir() -> Path:
     return importlib.import_module("dcc.user_dirs").documents_dir()
 
 
+# ── what a DCC needs to import the package ────────────────────────────────────
+
+
+def import_root() -> Path:
+    """The folder a DCC must have on its sys.path to import dcc.<soft>.<module>."""
+    return Path(__file__).resolve().parents[1]
+
+
 # ── running instances of a DCC ────────────────────────────────────────────────
 
 
