@@ -1,5 +1,5 @@
 // MachinePicker.tsx: pick farm machines by room or one by one (submit targeting, team groups, exclusions).
-// Rooms come from the studio's room_pattern (studio environment), see backend features/render/farm_targets.py.
+// Rooms come from the studio's room_pattern (studio environment), see brick flux_render, core/farm_targets.py.
 
 import { useMemo, useState } from 'react'
 import type { RenderBlade, RenderBladeState } from '../../api/client'

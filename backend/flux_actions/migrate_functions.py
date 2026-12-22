@@ -24,7 +24,7 @@ from pathlib import Path
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - puts the bricks on sys.path
 import yaml
-from flux_flows import store
+from flux_runtime.files import replace_text
 
 from flux_actions.commands.call_function import ALLOWED_PACKAGES, resolve_function
 
@@ -63,7 +63,10 @@ def main(argv: list[str] | None = None) -> int:
 
     reports = migrate_pipe(root, write=arguments.write)
     sys.stdout.write(_summary(root, reports, written=arguments.write))
-    return 1 if any(report.unresolved or report.error for report in reports) else 0
+    for report in reports:
+        if report.unresolved or report.error:
+            return 1
+    return 0
 
 
 def migrate_pipe(root: Path, *, write: bool) -> list[FileReport]:
@@ -79,6 +82,23 @@ def migrate_pipe(root: Path, *, write: bool) -> list[FileReport]:
         if report.changes or report.unresolved or report.error:
             reports.append(report)
     return reports
+
+
+def current_reference(reference: str) -> str | None:
+    """*reference* when it still runs, else the same function on the door of its feature, else None."""
+    module_name, _, function_name = reference.partition(":")
+    candidates = [reference]
+    package, feature = module_name.split(".")[:2]
+    if package == "features":
+        candidates.append(f"features.{feature}.api:{function_name}")
+
+    for candidate in candidates:
+        try:
+            resolve_function(candidate)
+        except (ValueError, ImportError):
+            continue
+        return candidate
+    return None
 
 
 def _saved_files(root: Path) -> Iterator[Path]:
@@ -102,7 +122,8 @@ def _migrate_file(report: FileReport, backup: Path | None) -> None:
         text = re.sub(rf"(?<![\w.]){re.escape(old)}(?!\w)", new, text)
     backup.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(report.path, backup)
-    store._write_text(report.path, text)  # pyright: ignore[reportPrivateUsage]
+    # No newline translation: the line ends read above are written back as they were.
+    replace_text(report.path, text, newline="\n")
 
 
 def _references(value: object) -> Iterator[str]:
@@ -115,23 +136,6 @@ def _references(value: object) -> Iterator[str]:
     elif isinstance(value, list):
         for item in value:  # pyright: ignore[reportUnknownVariableType]
             yield from _references(item)  # pyright: ignore[reportUnknownArgumentType]
-
-
-def current_reference(reference: str) -> str | None:
-    """*reference* when it still runs, else the same function on the door of its feature, else None."""
-    module_name, _, function_name = reference.partition(":")
-    candidates = [reference]
-    package, feature = module_name.split(".")[:2]
-    if package == "features":
-        candidates.append(f"features.{feature}.api:{function_name}")
-
-    for candidate in candidates:
-        try:
-            resolve_function(candidate)
-        except (ValueError, ImportError):
-            continue
-        return candidate
-    return None
 
 
 def _summary(root: Path, reports: list[FileReport], *, written: bool) -> str:
