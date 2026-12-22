@@ -38,8 +38,10 @@ def _case(module: str, name: str) -> unittest.TestCase:
     return case_class(name)
 
 
-def _verdict(run: int, discovered: int, success: bool = True) -> dict[str, int | bool]:
-    return {"success": success, "run": run, "failures": 0, "errors": 0, "discovered": discovered}
+def _verdict(share: int, discovered: int, run: int | None = None) -> dict[str, int | bool]:
+    """What a shard reports: its share of the tests, the total it discovered, and how many it ran."""
+    ran = share if run is None else run
+    return {"success": True, "run": ran, "failures": 0, "errors": 0, "discovered": discovered, "share": share}
 
 
 def _shard_with(verdict: dict[str, int | bool] | None) -> run_tests._Shard:
@@ -75,8 +77,13 @@ class VerdictTests(unittest.TestCase):
     def test_shards_that_add_up_agree(self) -> None:
         self.assertTrue(run_tests._agrees([_shard_with(_verdict(6, 10)), _shard_with(_verdict(4, 10))]))
 
-    def test_fewer_tests_run_than_discovered_is_a_failure(self) -> None:
+    def test_shares_that_miss_tests_are_a_failure(self) -> None:
         self.assertFalse(run_tests._agrees([_shard_with(_verdict(6, 10)), _shard_with(_verdict(3, 10))]))
+
+    def test_a_class_skipped_in_set_up_class_is_not_a_failure(self) -> None:
+        # unittest does not count the tests of a class skipped by SkipTest in setUpClass: ran < share.
+        skipped = _shard_with(_verdict(4, 10, run=1))
+        self.assertTrue(run_tests._agrees([_shard_with(_verdict(6, 10)), skipped]))
 
     def test_shards_that_disagree_on_the_total_fail(self) -> None:
         self.assertFalse(run_tests._agrees([_shard_with(_verdict(6, 10)), _shard_with(_verdict(4, 9))]))

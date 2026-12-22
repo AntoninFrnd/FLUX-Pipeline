@@ -45,6 +45,7 @@ class _SentinelResult(unittest.TextTestResult):
     """Persist the verdict at run end, before USD's flaky teardown can abort."""
 
     discovered = 0  # tests found by this process, set before the run
+    share = 0  # tests this process was given (a class skipped in setUpClass is not counted in testsRun)
 
     def stopTestRun(self) -> None:  # noqa: N802 (unittest API)
         super().stopTestRun()
@@ -57,6 +58,7 @@ class _SentinelResult(unittest.TextTestResult):
             "failures": len(self.failures),
             "errors": len(self.errors),
             "discovered": self.discovered,
+            "share": self.share,
         }
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(payload, fh)
@@ -141,7 +143,9 @@ def _run_child(index: int, count: int) -> None:
     tests = _flatten(suite)
 
     _SentinelResult.discovered = len(tests)
-    shard = unittest.TestSuite(_share_of_shard(tests, index, count))
+    share = _share_of_shard(tests, index, count)
+    _SentinelResult.share = len(share)
+    shard = unittest.TestSuite(share)
     result = unittest.TextTestRunner(verbosity=2, resultclass=_SentinelResult).run(shard)
     sys.stdout.flush()
     sys.stderr.flush()
@@ -246,13 +250,13 @@ def _total_of(shards: list[_Shard], key: str) -> int:
 
 
 def _agrees(shards: list[_Shard]) -> bool:
-    """True when every shard has a verdict, all counted the same discovered total, and together ran all of it."""
+    """True when every shard has a verdict, all counted the same discovered total, and the shares add up to it."""
     discovered: set[int] = set()
     for shard in shards:
         if shard.verdict is None:
             return False
         discovered.add(int(shard.verdict["discovered"]))
-    return len(discovered) == 1 and _total_of(shards, "run") == discovered.pop()
+    return len(discovered) == 1 and _total_of(shards, "share") == discovered.pop()
 
 
 def _default_jobs() -> int:
@@ -281,17 +285,18 @@ def _run_parent(jobs: int) -> int:
     if not ok:
         _print_failures(shards)
     exits = [shard.process.returncode for shard in shards if shard.process]
+    print(f"\n[run_tests] {jobs} process(es), {time.time() - started:.0f} s")
+    if ok:
+        shutil.rmtree(folder, ignore_errors=True)
+    else:
+        print(f"[run_tests] logs kept in {folder}")
+    # The verdict stays the last line: CONTRIBUTING says a run must end with it.
     print(
-        f"\n[run_tests] verdict: {'PASS' if ok else 'FAIL'} "
+        f"[run_tests] verdict: {'PASS' if ok else 'FAIL'} "
         f"(ran={_total_of(shards, 'run')} failures={_total_of(shards, 'failures')} "
         f"errors={_total_of(shards, 'errors')}; child_exit={max(exits, default=0)})"
     )
-    print(f"[run_tests] {jobs} process(es), {time.time() - started:.0f} s")
-    if ok:
-        shutil.rmtree(folder, ignore_errors=True)
-        return 0
-    print(f"[run_tests] logs kept in {folder}")
-    return 1
+    return 0 if ok else 1
 
 
 def main() -> int:
