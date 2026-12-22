@@ -8,9 +8,8 @@
 
 from __future__ import annotations
 
-from flux_contracts import Person
-
 from features.accounts.api import FIRST_NAME_KEY, LAST_NAME_KEY
+from flux_contracts import Person
 from utils import user_utils
 from utils.project_utils import list_projects
 
@@ -24,7 +23,8 @@ class NativePersons:
             if not user_utils.is_valid_user_name(user):
                 continue
             data = user_utils.read_user_data(user)
-            full = " ".join(str(data.get(k) or "").strip()
-                            for k in (FIRST_NAME_KEY, LAST_NAME_KEY)).strip()
+            first = str(data.get(FIRST_NAME_KEY) or "").strip()
+            last = str(data.get(LAST_NAME_KEY) or "").strip()
+            full = f"{first} {last}".strip()
             people.append(Person(key=user, full_name=full, id=user))
         return people

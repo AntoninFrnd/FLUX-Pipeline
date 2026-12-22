@@ -1,4 +1,4 @@
-# Native provider (ADR 0096): the flux_contracts interfaces over FLUX's own stores
+# Native provider: the flux_contracts interfaces over FLUX's own stores
 # (production.json, tokens.json, publish folders). Read only in bricks milestone 1.
 
 from __future__ import annotations

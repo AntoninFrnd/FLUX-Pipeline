@@ -14,8 +14,12 @@ from flux_contracts import Profile, ProfileEntry, make_key
 from .client import KitsuClient
 from .vocab import KitsuVocab
 
-_ENTITY = (("asset", "Asset", "Assets"), ("episode", "Episode", "Episodes"),
-           ("sequence", "Sequence", "Sequences"), ("shot", "Shot", "Shots"))
+_ENTITY = (
+    ("asset", "Asset", "Assets"),
+    ("episode", "Episode", "Episodes"),
+    ("sequence", "Sequence", "Sequences"),
+    ("shot", "Shot", "Shots"),
+)
 
 
 class KitsuProfile:
@@ -28,15 +32,16 @@ class KitsuProfile:
         for order, (value, label, plural) in enumerate(_ENTITY):
             key = make_key("entity", value)
             entries[key] = ProfileEntry(key, label, plural, order=order)
-        sources = (("type", "data/asset-types"), ("step", "data/task-types"),
-                   ("status", "data/task-status"))
+        sources = (("type", "data/asset-types"), ("step", "data/task-types"), ("status", "data/task-status"))
         for domain, path in sources:
             for index, row in enumerate(self.client.get_list(path)):
                 key = self.vocab.key(domain, row)
                 if key is None or key in entries:
                     continue
                 entries[key] = ProfileEntry(
-                    key, str(row.get("name") or key.split(":", 1)[1]),
+                    key,
+                    str(row.get("name") or key.split(":", 1)[1]),
                     color=str(row.get("color") or ""),
-                    order=int(row.get("priority") or index) if domain == "step" else index)
+                    order=int(row.get("priority") or index) if domain == "step" else index,
+                )
         return Profile(entries)

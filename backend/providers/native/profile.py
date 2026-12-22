@@ -2,17 +2,18 @@
 # steps, statuses).
 #
 # Keys come from flux_naming/constants.py (default types and asset / shot steps) and, for
-# a project, from its tokens.json (type, step, step_shot lists; ADR 0097, values lowercase).
+# a project, from its tokens.json (type, step, step_shot lists, values lowercase).
 # Labels, colors and order are the ones the front hardcodes today (Production/util.ts,
 # tracking.ts, i18n.tsx), moved here so step 5 can drop the TS copies. A key with no
 # display data shows its own value. Statuses are upper-case codes, not token values.
 
 from __future__ import annotations
 
-from flux_contracts import Profile, ProfileEntry, make_key
+from collections.abc import Iterable
 
 from core.paths import get_project_path
 from core.tokens_store import load_tokens
+from flux_contracts import Profile, ProfileEntry, make_key
 from flux_naming.constants import DEFAULT_ASSET_STEPS, DEFAULT_SHOT_STEPS, DEFAULT_TYPES
 
 # Unknown keys sort after the known ones, by key.
@@ -79,15 +80,16 @@ def _base_entries() -> dict[str, ProfileEntry]:
     return entries
 
 
-def _add_tokens(entries: dict[str, ProfileEntry], types, steps) -> None:
+def _add_tokens(entries: dict[str, ProfileEntry], types: Iterable[object], steps: Iterable[object]) -> None:
     """Add a bare entry for every token value that has no display data yet."""
-    def bare(domain: str, value: str) -> None:
-        value = str(value).strip().lower()
-        if not value:
+
+    def bare(domain: str, value: object) -> None:
+        token = str(value).strip().lower()
+        if not token:
             return
-        key = make_key(domain, value)
+        key = make_key(domain, token)
         if key not in entries:
-            entries[key] = ProfileEntry(key, value, order=_UNKNOWN_ORDER)
+            entries[key] = ProfileEntry(key, token, order=_UNKNOWN_ORDER)
 
     for value in types:
         bare("type", value)
@@ -102,6 +104,7 @@ class NativeProfile:
         entries = _base_entries()
         if project:
             tokens = load_tokens(get_project_path(project))
-            _add_tokens(entries, tokens.get("type") or [],
-                        (*(tokens.get("step") or []), *(tokens.get("step_shot") or [])))
+            _add_tokens(
+                entries, tokens.get("type") or [], (*(tokens.get("step") or []), *(tokens.get("step_shot") or []))
+            )
         return Profile(entries)

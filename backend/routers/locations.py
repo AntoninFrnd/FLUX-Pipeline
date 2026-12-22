@@ -11,8 +11,6 @@ injects (native today). Paths only: bytes never go through the API.
 
 from __future__ import annotations
 
-# providers.wire returns bare dicts and is not in the style gate yet.
-# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownParameterType=false
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException

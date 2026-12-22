@@ -11,10 +11,18 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from flux_contracts import Person
 
-from .client import KitsuClient
-from .entities import _by_id, _person_name, _same
+from .client import KitsuClient, Row
+from .entities import person_name, rows_by_id, same_name
+
+
+def _first_and_last(row: Row) -> str:
+    first = str(row.get("first_name") or "").strip()
+    last = str(row.get("last_name") or "").strip()
+    return f"{first} {last}".strip()
 
 
 class KitsuPersons:
@@ -22,22 +30,45 @@ class KitsuPersons:
         self.client = client
 
     def list_persons(self, project: str) -> list[Person]:
-        if not any(_same(p.get("name"), project) for p in self.client.get_list("data/projects")):
+        if not self._knows(project):
             return []
-        rows = [r for r in self.client.get_list("data/persons") if r.get("id") and not r.get("is_bot")]
-        departments = (_by_id(self.client.get_list("data/departments"))
-                       if any(r.get("departments") for r in rows) else {})
+        rows: list[Row] = []
+        for row in self.client.get_list("data/persons"):
+            if row.get("id") and not row.get("is_bot"):
+                rows.append(row)
+        departments = (
+            rows_by_id(self.client.get_list("data/departments")) if any(r.get("departments") for r in rows) else {}
+        )
         people: list[Person] = []
         seen: set[str] = set()
         for row in rows:
-            key = _person_name(row)
+            key = person_name(row)
             if key.casefold() in seen:
                 continue
             seen.add(key.casefold())
-            full = str(row.get("full_name") or "").strip() or " ".join(
-                str(row.get(k) or "").strip() for k in ("first_name", "last_name")).strip()
-            labels = tuple(str(departments[str(d)].get("name") or "").strip()
-                           for d in row.get("departments") or [] if str(d) in departments)
-            people.append(Person(key=key, full_name=full, email=str(row.get("email") or "").strip(),
-                                 departments=tuple(x for x in labels if x), id=str(row["id"])))
+            full = str(row.get("full_name") or "").strip() or _first_and_last(row)
+
+            labels: list[str] = []
+            for department in cast("list[object]", row.get("departments") or []):
+                if str(department) not in departments:
+                    continue
+                label = str(departments[str(department)].get("name") or "").strip()
+                if label:
+                    labels.append(label)
+
+            people.append(
+                Person(
+                    key=key,
+                    full_name=full,
+                    email=str(row.get("email") or "").strip(),
+                    departments=tuple(labels),
+                    id=str(row["id"]),
+                )
+            )
         return people
+
+    def _knows(self, project: str) -> bool:
+        for row in self.client.get_list("data/projects"):  # noqa: SIM110 - two calls a row
+            if same_name(row.get("name"), project):
+                return True
+        return False

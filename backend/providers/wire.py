@@ -8,11 +8,16 @@
 
 from __future__ import annotations
 
-# providers first: it puts the flux_contracts brick on sys.path in dev.
-import providers  # noqa: F401
+from typing import Any
 
-from flux_contracts import (  # noqa: E402,I001
-    Entity, EntityRef, Location, Person, Task, Version, make_key,
+from flux_contracts import (
+    Entity,
+    EntityRef,
+    Location,
+    Person,
+    Task,
+    Version,
+    make_key,
 )
 
 ENTITY_KINDS = ("asset", "episode", "sequence", "shot")
@@ -57,33 +62,48 @@ def ref_of(project: str, kind: str, name: str, parent: str | None = None) -> Ent
     return EntityRef(project, key, name, parent_ref(project, kind, parent))
 
 
-def ref_json(ref: EntityRef | None) -> dict | None:
+def ref_json(ref: EntityRef | None) -> dict[str, Any] | None:
     if ref is None:
         return None
     return {"project": ref.project, "kind": ref.kind, "name": ref.name, "parent": ref_json(ref.parent)}
 
 
-def entity_json(entity: Entity) -> dict:
-    return {"ref": ref_json(entity.ref), "id": entity.id, "type": entity.type,
-            "attributes": dict(entity.attributes)}
+def entity_json(entity: Entity) -> dict[str, Any]:
+    return {"ref": ref_json(entity.ref), "id": entity.id, "type": entity.type, "attributes": dict(entity.attributes)}
 
 
-def task_json(task: Task) -> dict:
-    return {"entity": ref_json(task.entity), "name": task.name, "steps": list(task.steps),
-            "id": task.id, "order": task.order, "status": task.status,
-            "assignees": list(task.assignees),
-            "attributes": dict(task.attributes)}
+def task_json(task: Task) -> dict[str, Any]:
+    return {
+        "entity": ref_json(task.entity),
+        "name": task.name,
+        "steps": list(task.steps),
+        "id": task.id,
+        "order": task.order,
+        "status": task.status,
+        "assignees": list(task.assignees),
+        "attributes": dict(task.attributes),
+    }
 
 
-def person_json(person: Person) -> dict:
-    return {"key": person.key, "full_name": person.full_name, "display_name": person.display_name,
-            "email": person.email, "departments": list(person.departments), "id": person.id}
+def person_json(person: Person) -> dict[str, Any]:
+    return {
+        "key": person.key,
+        "full_name": person.full_name,
+        "display_name": person.display_name,
+        "email": person.email,
+        "departments": list(person.departments),
+        "id": person.id,
+    }
 
 
-def version_json(version: Version, padding: int = 3) -> dict:
+def version_json(version: Version, padding: int = 3) -> dict[str, Any]:
     return {"number": version.number, "label": version.label(padding)}
 
 
-def location_json(location: Location, padding: int = 3) -> dict:
-    return {"ref": ref_json(location.ref), "traits": dict(location.traits.values),
-            "path": location.path, "version": version_json(location.version, padding)}
+def location_json(location: Location, padding: int = 3) -> dict[str, Any]:
+    return {
+        "ref": ref_json(location.ref),
+        "traits": dict(location.traits.values),
+        "path": location.path,
+        "version": version_json(location.version, padding),
+    }
