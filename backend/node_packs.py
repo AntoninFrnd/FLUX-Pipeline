@@ -1,12 +1,11 @@
-"""The Flows node packs of the active bricks, and the FLUX wiring each pack needs (ADR 0100 point 2).
+"""The FLUX wiring each Flows node pack needs (ADR 0100 point 2).
 
 A brick ships its nodes in its own package; Flows loads only the packs its host names. The backend
-names them here and first plugs into each pack what only FLUX knows (the dispatcher built on the pipe
+names them in brick_table.py and first plugs into each pack what only FLUX knows (the dispatcher built on the pipe
 and project settings, with the Tractor backend; the project folders, plannings and token books of the
 production; the feed, chat, artists and Team channel rights of the activity; the launch with the exe
 paths of the user settings; the publish journal of the calendar with the FLUX folder tokens; the plan and the
 sending of a render through the dispatcher). The packs of flux_actions are backend code and need no wiring.
-Becomes part of the pipe.yaml manifest with brick_table.py (bricks step 7, point 5).
 It also plugs the ports of the Flows engine itself (flow_ports.py), so a process that calls plug_node_packs has
 all Flows needs. main.py calls it at startup, flux_cli.py before `flux flows`, the Flows tests in their setup;
 importing this module does nothing.
@@ -18,19 +17,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from brick_table import NODE_PACKS
 from flow_ports import FluxPrograms, FluxTeamChat, plug_flow_ports
-
-NODE_PACKS: tuple[str, ...] = (
-    "flux_dispatcher.flow_nodes",
-    "flux_production.flow_nodes",
-    "flux_activity.flow_nodes",
-    "flux_launcher.flow_nodes",
-    "flux_calendar.flow_nodes",
-    "flux_render.flow_nodes",
-    "flux_actions.flow_nodes.pipeline",
-    "flux_actions.flow_nodes.dcc_publish",
-    "flux_actions.flow_nodes.token_path",
-)
 
 
 def plug_node_packs() -> None:

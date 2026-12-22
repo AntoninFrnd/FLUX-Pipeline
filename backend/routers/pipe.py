@@ -1,5 +1,5 @@
-# GET /pipe/{project}: which provider serves each contract for a project (bricks, the maintainer
-# 2026-11-29). The front reads it to switch a non-native project to a read-only view.
+# GET /pipe/{project}: which provider serves each contract for a project, and its active bricks
+# (bricks, the maintainer 2026-11-29). The front reads it to switch a non-native project to a read-only view.
 #
 # Always 200 for a valid project name: an unusable pipe.yaml (invalid file, Kitsu token
 # missing from the environment) comes back in ``error`` instead of a 503, so the front can
@@ -46,6 +46,7 @@ def get_pipe(project: str) -> dict:
         "manifest": has_file,
         "providers": providers,
         "native": error is None and all(v == "native" for v in providers.values()),
+        "bricks": list(manifest.bricks),
         "kitsu": kitsu,
         "error": error,
     }

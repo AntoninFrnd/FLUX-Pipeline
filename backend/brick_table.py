@@ -1,41 +1,105 @@
-# brick_table.py — the HTTP bricks the backend mounts, in mount order.
-#
-# A module is in routers/, or in the brick that ships its own routes (flux_flows.router).
-# Data only, no logic: main.py imports each module by name and mounts its `router`, one
-# try/except per row, so one broken brick never stops the backend. scripts/backend.spec
-# reads the same rows for PyInstaller (a module imported by name is invisible to its
-# static analysis). Becomes the pipe.yaml manifest at bricks step 7.
-# Only main.py, scripts/backend.spec and the tests import this module.
+"""The bricks installed in FLUX: one row each, with its routes, its Flows nodes and its command.
+
+Data only, nothing is imported here: main.py mounts the routers one by one (a broken one never stops the others),
+node_packs.py gives the node packs to Flows, flux_cli.py finds the commands, and scripts/backend.spec bundles all
+these modules, which PyInstaller cannot see because they are imported by name. What a project uses of it is its own
+choice, the `bricks` key of its pipe.yaml (providers/manifest.py).
+"""
 
 from __future__ import annotations
 
-# (name, module, prefix, tag). /dcc/houdini/work stays right after /dcc.
-ROUTERS: tuple[tuple[str, str, str, str], ...] = (
-    ("dcc", "routers.dcc", "/dcc", "DCC"),
-    ("houdini_work", "routers.houdini_work", "/dcc/houdini/work", "HoudiniWork"),
-    ("publish", "routers.publish", "/publish", "Publisher"),
-    ("actions", "routers.actions", "/actions", "Actions"),
-    ("flows_migrate", "routers.flows_migrate", "/flows", "Flows"),
-    ("flows", "flux_flows.router", "/flows", "Flows"),
-    ("activity", "routers.activity", "/activity", "Activity"),
-    ("files", "routers.files", "/files", "Files"),
-    ("settings", "routers.settings", "/settings", "Settings"),
-    ("accounts", "routers.accounts", "/settings", "Accounts"),
-    ("folder_manager", "routers.folder_manager", "/folder", "FolderManager"),
-    ("shelf", "routers.shelf", "/shelf", "Shelf"),
-    ("usd_assembler", "routers.usd_assembler", "/usd", "UsdAssembler"),
-    ("logs", "routers.logs", "/logs", "Logs"),
-    ("project", "routers.project", "/project", "Project"),
-    ("production", "routers.production", "/production", "Production"),
-    ("profile", "routers.profile", "/profile", "Profile"),
-    ("entities", "routers.entities", "/entities", "Entities"),
-    ("locations", "routers.locations", "/locations", "Locations"),
-    ("pipe", "routers.pipe", "/pipe", "Pipe"),
-    ("team_calendar", "routers.team_calendar", "/calendar", "Calendar"),
-    ("team", "routers.team", "/team", "Team"),
-    ("notify", "routers.notify", "/notify", "Notify"),
-    ("render", "routers.render", "/render", "Render"),
-    ("review", "routers.review", "/review", "Review"),
-    ("roles", "routers.roles", "/roles", "Roles"),
-    ("system", "routers.system", "/system", "System"),
+from dataclasses import dataclass
+from itertools import chain
+from typing import NamedTuple
+
+
+class Router(NamedTuple):
+    """HTTP routes to mount. *name* is their key in GET /health."""
+
+    name: str
+    module: str
+    prefix: str
+    tag: str
+
+
+@dataclass(frozen=True)
+class Brick:
+    """One brick. A row without a *package* is a part of FLUX itself, not a brick a project can name."""
+
+    name: str
+    package: str = ""
+    routers: tuple[Router, ...] = ()
+    node_packs: tuple[str, ...] = ()
+    cli: str = "ui.cli"  # module of the package that holds its `main(argv) -> int`
+    required: bool = False  # a project cannot switch it off
+
+
+def _route(name: str, tag: str, prefix: str = "", module: str = "") -> Router:
+    """The usual case: routers/<name>.py served on /<name>."""
+    return Router(name, module or f"routers.{name}", prefix or f"/{name}", tag)
+
+
+# In mount order: /dcc/houdini/work stays right after /dcc.
+#
+# Required, because the rest of the pipe asks them at every step: accounts (who works), roles (what each may do),
+# folders (where the files go, and the project settings file), production (the assets and shots everything is
+# attached to), settings (the options of the team and of the workstation), system (logs, updates, cleanup).
+BRICKS: tuple[Brick, ...] = (
+    Brick("dcc", routers=(_route("dcc", "DCC"),)),
+    Brick("houdini_work", "flux_houdini_work", (_route("houdini_work", "HoudiniWork", "/dcc/houdini/work"),)),
+    Brick("publisher", "flux_publisher", (_route("publish", "Publisher"),), ("flux_actions.flow_nodes.dcc_publish",)),
+    Brick(
+        "actions",
+        "",
+        (_route("actions", "Actions"),),
+        ("flux_actions.flow_nodes.pipeline", "flux_actions.flow_nodes.token_path"),
+    ),
+    Brick(
+        "flows",
+        "flux_flows",
+        (_route("flows_migrate", "Flows", "/flows"), _route("flows", "Flows", module="flux_flows.router")),
+        cli="cli",
+    ),
+    Brick("activity", "flux_activity", (_route("activity", "Activity"),), ("flux_activity.flow_nodes",)),
+    Brick("files", routers=(_route("files", "Files"),)),
+    Brick("settings", "flux_settings", (_route("settings", "Settings"),), required=True),
+    Brick("accounts", "flux_accounts", (_route("accounts", "Accounts", "/settings"),), required=True),
+    Brick("folders", "flux_folders", (_route("folder_manager", "FolderManager", "/folder"),), required=True),
+    Brick("shelves", "flux_shelves", (_route("shelf", "Shelf"),)),
+    Brick("usd_assembler", routers=(_route("usd_assembler", "UsdAssembler", "/usd"),)),
+    Brick("logs", routers=(_route("logs", "Logs"),)),
+    Brick("project", routers=(_route("project", "Project"),)),
+    Brick(
+        "production",
+        "flux_production",
+        (_route("production", "Production"),),
+        ("flux_production.flow_nodes",),
+        required=True,
+    ),
+    Brick("profile", routers=(_route("profile", "Profile"),)),
+    Brick("entities", routers=(_route("entities", "Entities"),)),
+    Brick("locations", routers=(_route("locations", "Locations"),)),
+    Brick("pipe", routers=(_route("pipe", "Pipe"),)),
+    Brick(
+        "calendar", "flux_calendar", (_route("team_calendar", "Calendar", "/calendar"),), ("flux_calendar.flow_nodes",)
+    ),
+    Brick("team", "flux_team", (_route("team", "Team"),)),
+    Brick("notify", "flux_notify", (_route("notify", "Notify"),)),
+    Brick("render", "flux_render", (_route("render", "Render"),), ("flux_render.flow_nodes",)),
+    Brick("review", "flux_review", (_route("review", "Review"),)),
+    Brick("roles", "flux_roles", (_route("roles", "Roles"),), required=True),
+    Brick("system", "flux_system", (_route("system", "System"),), required=True),
+    Brick("dispatcher", "flux_dispatcher", node_packs=("flux_dispatcher.flow_nodes",)),
+    Brick("importer", "flux_importer"),
+    Brick("launcher", "flux_launcher", node_packs=("flux_launcher.flow_nodes",)),
 )
+
+# The same rows, as each reader needs them.
+ROUTERS = tuple(chain.from_iterable(brick.routers for brick in BRICKS))
+CLI_MODULES = {brick.name.replace("_", "-"): f"{brick.package}.{brick.cli}" for brick in BRICKS if brick.package}
+BRICK_NAMES = tuple(brick.name for brick in BRICKS if brick.package)
+REQUIRED_BRICKS = tuple(brick.name for brick in BRICKS if brick.required)
+
+NODE_PACKS: dict[str, str] = {}  # {module: name of its brick}
+for _brick in BRICKS:
+    NODE_PACKS.update(dict.fromkeys(_brick.node_packs, _brick.name))

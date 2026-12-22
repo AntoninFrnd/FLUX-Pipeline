@@ -46,7 +46,7 @@ from flux_flows.model import Flow, FlowSchemaError, parse_flow, to_document, v1_
 from flux_flows.store import FlowStoreError
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
-from flux_flows.ports import PortsNotPluggedError, plugged_ports
+from flux_flows.ports import PortsNotPluggedError, ProjectSetupError, plugged_ports
 
 
 async def _require_host(connection: HTTPConnection) -> None:
@@ -81,9 +81,17 @@ async def _require(action: str, scope: str) -> dict[str, Any]:
 
 
 @router.get("/catalog")
-async def get_catalog() -> dict[str, Any]:
-    """Node types, families, port types and the team node files that failed to load."""
-    return await asyncio.to_thread(registry.catalog, locations.team_nodes_dir())
+async def get_catalog(project: Optional[str] = None) -> dict[str, Any]:
+    """Node types, families, port types and the team node files that failed to load.
+    With *project*, without the nodes of the bricks its pipe.yaml leaves out."""
+    def work() -> dict[str, Any]:
+        inactive = plugged_ports().settings.inactive_bricks(project) if project else frozenset()
+        return registry.catalog(locations.team_nodes_dir(), inactive)
+
+    try:
+        return await asyncio.to_thread(work)
+    except ProjectSetupError as exc:
+        raise HTTPException(status_code=503, detail={"message": str(exc)}) from exc
 
 
 @router.get("/nodes/template")

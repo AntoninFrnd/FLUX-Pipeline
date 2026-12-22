@@ -19,5 +19,5 @@ project and two backends: this brick's `LocalBackend` and its own Tractor backen
 script, Tractor bridge), which leaves with the render brick. The RenderShot job planner stays there too (it needs
 render and USD).
 
-The backend names the pack in `backend/node_packs.py`, which plugs the door's dispatcher into it before Flows loads
+The backend names the pack in `backend/brick_table.py`; `backend/node_packs.py` plugs the door's dispatcher into it before Flows loads
 it. Without a host, the nodes use a local-only dispatcher with no settings files.

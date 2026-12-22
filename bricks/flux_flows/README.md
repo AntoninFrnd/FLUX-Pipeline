@@ -13,7 +13,7 @@ else (import-linter contract `flux-flows-imports-only-contracts-naming-runtime-d
 
 What it asks of its host goes through `ports.py`: folders, settings, artists, mentions, programs, project archive, job
 sending, project roles, Team chat, and the guard of the routes. FLUX answers in `backend/flow_ports.py`. The nodes that need a feature live in the packs of the other bricks,
-named by the host with `registry.use_packs` (`backend/node_packs.py`).
+named by the host with `registry.use_packs` (`backend/brick_table.py`, wired by `backend/node_packs.py`).
 
 | Folder or module | Holds |
 | --- | --- |
