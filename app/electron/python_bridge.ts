@@ -120,7 +120,9 @@ async function fetchApiTokenOnceUp(): Promise<string> {
     await new Promise((r) => setTimeout(r, 150))
     token = await fetchApiToken(PYTHON_PORT)
   }
-  return token
+
+  // The backend can become ready while the last request fails: the loop ends without a token, so ask once more.
+  return token || fetchApiToken(PYTHON_PORT)
 }
 
 export async function getApiToken(): Promise<string> {
