@@ -11,6 +11,7 @@ from typing import Any
 from flux_flows.nodes.common import as_path
 from flux_flows.nodes.contract import EXEC_KEY, NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_runtime.files import path_exists_safe
 
 MAX_CASES = 8
 
@@ -184,8 +185,6 @@ async def is_empty(ctx, inputs, params):
            shelf=27, aliases=["existe", "exists", "fichier"], doc_fr="Le fichier ou le dossier existe-t-il ?",
            doc_en="Does the file or folder exist?")
 def exists(ctx, inputs, params):
-    from core.paths import path_exists_safe
-
     path = as_path(ctx, inputs.get("path"))
     found = path_exists_safe(path)
     return {"result": found, "is_dir": found and path.is_dir()}

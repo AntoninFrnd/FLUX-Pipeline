@@ -26,10 +26,10 @@ from flux_naming import layout
 from flux_naming.constants import USD_DIR
 from flux_naming.naming import format_token
 from flux_naming.tokens import ep_of_seq
+from flux_runtime.files import path_exists_safe
 
 from flux_production.core.ports import ProjectFolders, TokenBook
 from flux_production.core.tombstones import NUMBER_PATTERN
-from flux_production.infrastructure.entity_folders import path_exists_safe
 from flux_production.services.entity_archive import EntityArchive
 
 GENERATED_DIR = USD_DIR

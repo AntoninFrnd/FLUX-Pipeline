@@ -9,12 +9,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from flux_runtime.files import path_exists_safe
 from flux_runtime.logs import get_logger
 
 from flux_production.core.entity_paths import normalize_rel, resolve_entity_rel, token_keys_under
 from flux_production.core.ports import Document, TokenBook
 from flux_production.core.tombstones import remove_entity
-from flux_production.infrastructure.entity_folders import archive_folder, path_exists_safe
+from flux_production.infrastructure.entity_folders import archive_folder
 
 log = get_logger(__name__)
 

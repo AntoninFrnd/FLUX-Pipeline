@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from flux_runtime.files import path_exists_safe
 from flux_runtime.logs import get_logger
 
 from flux_production.core.entity_paths import normalize_rel
@@ -28,14 +29,6 @@ UNKNOWN_ARTIST = "INCONNU"
 _NOT_IN_A_FOLDER_NAME = re.compile(r"[^A-Za-z0-9_-]+")
 
 log = get_logger(__name__)
-
-
-def path_exists_safe(path: Path) -> bool:
-    """True when *path* exists; False on OS errors too (slow network share, permissions)."""
-    try:
-        return path.exists()
-    except OSError:
-        return False
 
 
 def is_inside(child: Path, parent: Path) -> bool:
