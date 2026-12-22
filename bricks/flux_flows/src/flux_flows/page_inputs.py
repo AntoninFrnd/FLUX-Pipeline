@@ -11,10 +11,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, cast
 
-from flux_flows import page_store, store
+from flux_flows import locations, page_store, store
 from flux_flows.model import Flow, Node
 from flux_flows.nodes.contract import EXEC_KEY
 from flux_flows.pages import VALUE_KINDS, Page, iter_widgets
@@ -25,16 +26,24 @@ PAGE_NODE = "event.page_inputs"
 # clicked button is not a data output: it is the exec output that fires (2026-10-25).
 OWN_OUTPUTS = ("values",)
 # Field kind -> type of its output on the node (04 §3).
-TYPE_FOR_KIND = {"float": "float", "int": "int", "text": "str", "path": "path", "dir": "dir", "toggle": "bool",
-                 "select": "str", "list": "list[str]"}
+TYPE_FOR_KIND = {
+    "float": "float",
+    "int": "int",
+    "text": "str",
+    "path": "path",
+    "dir": "dir",
+    "toggle": "bool",
+    "select": "str",
+    "list": "list[str]",
+}
 
-Roots = Mapping[str, Optional[Path]]
+Roots = Mapping[str, Path | None]
 
 
-def ports_of(page: Page) -> Dict[str, Any]:
+def ports_of(page: Page) -> dict[str, Any]:
     """params.ports of a Page node on *page*: {outputs: {id: type}, labels: {id: label}}."""
-    outputs: Dict[str, str] = {}
-    labels: Dict[str, str] = {}
+    outputs: dict[str, str] = {}
+    labels: dict[str, str] = {}
     for w in iter_widgets(page):
         if w.id in OWN_OUTPUTS:
             continue
@@ -48,40 +57,62 @@ def ports_of(page: Page) -> Dict[str, Any]:
     return {"outputs": outputs, "labels": labels}
 
 
-def defaults_of(page: Page) -> Dict[str, Any]:
-    return {w.id: w.default for w in iter_widgets(page) if w.kind in VALUE_KINDS and w.id not in OWN_OUTPUTS}
+def defaults_of(page: Page) -> dict[str, Any]:
+    defaults: dict[str, Any] = {}
+    for widget in iter_widgets(page):
+        if widget.kind in VALUE_KINDS and widget.id not in OWN_OUTPUTS:
+            defaults[widget.id] = widget.default
+    return defaults
 
 
-def load_page(page_id: str, project: Optional[str]) -> Optional[Page]:
+def load_page(page_id: str, project: str | None) -> Page | None:
     """The winning page *page_id* (project > team), None when absent or unreadable."""
-    from flux_flows import locations
-
     if not page_id:
         return None
     try:
         roots = locations.page_roots(project)
         scope = page_store.resolve(roots, page_id)
-        if scope is None and roots.get("shipped") is not None                 and page_store.page_file(Path(roots["shipped"]), page_id).is_file():
-            scope = "shipped"   # a template: its defaults stay readable (shipped example flows)
+        shipped = roots.get("shipped")
+        # A template: its defaults stay readable (shipped example flows).
+        if scope is None and shipped is not None and page_store.page_file(shipped, page_id).is_file():
+            scope = "shipped"
         return page_store.read_page(roots, scope, page_id)["page"] if scope else None
     except (FlowStoreError, ValueError, OSError):
         return None
 
 
-def page_nodes(flow: Flow, page_id: Optional[str] = None) -> List[Tuple[str, Node]]:
-    return [(nid, n) for nid, n in sorted(flow.nodes.items())
-            if n.type == PAGE_NODE and (page_id is None or str(n.params.get("page") or "") == page_id)]
+def page_nodes(flow: Flow, page_id: str | None = None) -> list[tuple[str, Node]]:
+    found: list[tuple[str, Node]] = []
+    for nid, node in sorted(flow.nodes.items()):
+        if node.type != PAGE_NODE:
+            continue
+        if page_id is None or str(node.params.get("page") or "") == page_id:
+            found.append((nid, node))
+    return found
 
 
-def linked_buttons(flow: Flow, nid: str) -> List[str]:
+def port_types(node: Node) -> dict[str, str]:
+    """{port: type} of the outputs a Page node copied from its page."""
+    ports = cast("dict[str, Any]", node.params.get("ports") or {})
+    return cast("dict[str, str]", ports.get("outputs") or {})
+
+
+def _wired_ports(flow: Flow, nid: str) -> set[str]:
+    """Output ports of the node *nid* a link leaves from."""
+    return {link.from_.split(".", 1)[1] for link in flow.links if link.from_.split(".", 1)[0] == nid}
+
+
+def linked_buttons(flow: Flow, nid: str) -> list[str]:
     """Buttons of the Page node *nid* that start something (a link out of their exec port)."""
-    node = flow.nodes[nid]
-    ports = ((node.params.get("ports") or {}).get("outputs") or {})
-    out = {link.from_.split(".", 1)[1] for link in flow.links if link.from_.split(".", 1)[0] == nid}
-    return [p for p, t in ports.items() if t == "exec" and p in out]
+    wired = _wired_ports(flow, nid)
+    buttons: list[str] = []
+    for port, kind in port_types(flow.nodes[nid]).items():
+        if kind == "exec" and port in wired:
+            buttons.append(port)
+    return buttons
 
 
-def node_outputs(node: Node, page: Optional[Page], payload: Mapping[str, Any]) -> Dict[str, Any]:
+def node_outputs(node: Node, page: Page | None, payload: Mapping[str, Any]) -> dict[str, Any]:
     """Outputs of a Page node: the values of the click and the exec output of the clicked
     button (EXEC_KEY) when the run was started by a click on its page, else the page defaults."""
     page_id = str(node.params.get("page") or "")
@@ -93,19 +124,19 @@ def node_outputs(node: Node, page: Optional[Page], payload: Mapping[str, Any]) -
     if page is not None:
         values = defaults_of(page)
     else:
-        snap = (node.params.get("ports") or {}).get("defaults") or {}
+        ports = cast("dict[str, Any]", node.params.get("ports") or {})
+        snap = cast("dict[str, Any]", ports.get("defaults") or {})
         values = dict(snap)
     return {**values, "values": values}
 
 
-def broken_links(flow: Flow, nid: str, page: Optional[Page]) -> List[Tuple[str, str]]:
+def broken_links(flow: Flow, nid: str, page: Page | None) -> list[tuple[str, str]]:
     """(port, reason) for each linked output of the Page node *nid* the page no longer has."""
     if page is None:
         return []
     have = ports_of(page)["outputs"]
-    out: List[Tuple[str, str]] = []
-    used = {link.from_.split(".", 1)[1] for link in flow.links if link.from_.split(".", 1)[0] == nid}
-    for port in sorted(used):
+    out: list[tuple[str, str]] = []
+    for port in sorted(_wired_ports(flow, nid)):
         if port in OWN_OUTPUTS:
             continue
         if port not in have:
@@ -115,9 +146,10 @@ def broken_links(flow: Flow, nid: str, page: Optional[Page]) -> List[Tuple[str, 
 
 # -- who listens to a page -------------------------------------------------------
 
-def _active_flows(flow_roots: Roots) -> List[Tuple[str, str, int]]:
+
+def _active_flows(flow_roots: Roots) -> list[tuple[str, str, int]]:
     """(scope, name, active_version) of every active flow of the readable scopes."""
-    out: List[Tuple[str, str, int]] = []
+    out: list[tuple[str, str, int]] = []
     for scope in ("perso", "team", "project"):
         root = flow_roots.get(scope)
         if root is None or not Path(root).is_dir():
@@ -127,10 +159,10 @@ def _active_flows(flow_roots: Roots) -> List[Tuple[str, str, int]]:
     return out
 
 
-def listeners(flow_roots: Roots, page_id: str) -> Dict[str, List[Dict[str, Any]]]:
+def listeners(flow_roots: Roots, page_id: str) -> dict[str, list[dict[str, Any]]]:
     """{button: [{flow, scope, version, node}]}: the active flows a click on *button* runs.
     A flow hidden by a higher scope of the same name is skipped (store.resolve)."""
-    out: Dict[str, List[Dict[str, Any]]] = {}
+    out: dict[str, list[dict[str, Any]]] = {}
     for scope, name, version in _active_flows(flow_roots):
         if store.resolve(flow_roots, name) != scope:
             continue
@@ -144,10 +176,10 @@ def listeners(flow_roots: Roots, page_id: str) -> Dict[str, List[Dict[str, Any]]
     return out
 
 
-def uses(flow_roots: Roots, page_id: str) -> List[Dict[str, Any]]:
+def uses(flow_roots: Roots, page_id: str) -> list[dict[str, Any]]:
     """Flows (working file) with a Page node on *page_id*, active or not, for the page
     editor ("lance par") : [{flow, scope, label, active, buttons, fields}]."""
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     for entry in store.list_flows(flow_roots):
         scope, name = entry.get("scope"), entry.get("name")
         if not scope or not name or entry.get("error") or entry.get("shadowed"):
@@ -157,16 +189,23 @@ def uses(flow_roots: Roots, page_id: str) -> List[Dict[str, Any]]:
         except FlowStoreError:
             continue
         for nid, node in page_nodes(flow, page_id):
-            used = {link.from_.split(".", 1)[1] for link in flow.links if link.from_.split(".", 1)[0] == nid}
-            ports = ((node.params.get("ports") or {}).get("outputs") or {})
-            out.append({"flow": name, "scope": scope, "label": entry.get("label") or name,
-                        "active": bool(entry.get("active")), "node": nid,
-                        "buttons": sorted(p for p in used if ports.get(p) == "exec"),
-                        "fields": sorted(p for p in used if p in ports and ports[p] != "exec")})
+            used = _wired_ports(flow, nid)
+            ports = port_types(node)
+            fields = used & ports.keys()
+            out.append(
+                {
+                    "flow": name,
+                    "scope": scope,
+                    "label": entry.get("label") or name,
+                    "active": bool(entry.get("active")),
+                    "node": nid,
+                    "buttons": sorted(p for p in used if ports.get(p) == "exec"),
+                    "fields": sorted(p for p in fields if ports[p] != "exec"),
+                }
+            )
     return out
 
 
 def first_button(node: Node) -> str:
     """Editor Run without a click: the first button of the node."""
-    ports = ((node.params.get("ports") or {}).get("outputs") or {})
-    return next((p for p, t in ports.items() if t == "exec"), "")
+    return next((p for p, t in port_types(node).items() if t == "exec"), "")

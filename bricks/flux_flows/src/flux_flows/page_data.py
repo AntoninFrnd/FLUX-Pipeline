@@ -31,45 +31,96 @@ import re
 import secrets
 import shutil
 import time
+from collections.abc import Mapping
 from contextlib import suppress
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, cast
 
-from flux_flows.model import FIELD_ID_RE
-from flux_flows.pages import BOARD_FIELDS, DataField, DataSpec
-from flux_flows.store import FlowStoreError
 from flux_runtime.files import read_shared_text, replace_text
+from flux_runtime.json_files import append_lock
+
+from flux_flows import locations, page_store
+from flux_flows.model import FIELD_ID_RE
+from flux_flows.pages import BOARD_FIELDS, DataField, DataSpec, Page
+from flux_flows.store import FlowStoreError
 
 SUFFIX = ".jsonl"
 MEDIA = "media"
 RID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 AUTHOR_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 MAX_TEXT = 10_000
-MAX_OPS = 200                       # per request
+MAX_OPS = 200  # per request
 MAX_RECORDS = 20_000
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 MAX_IMAGE = 20 * 1024 * 1024
 COMPACT_BYTES = 256 * 1024
-BOARD_TYPES = ("card", "note", "image", "link", "shape", "text", "frame", "ink", "flux", "comment", "reaction", "timer",
-               "shotboard", "shot")
-BOARD_TYPED = {"x": "float", "y": "float", "w": "float", "h": "float", "z": "float", "text": "text", "color": "str",
-               "image": "image", "from": "str", "to": "str", "type": "str", "shape": "str", "stroke": "str",
-               "font_size": "float", "bold": "bool", "label": "text", "dash": "str", "arrow_start": "bool",
-               "arrow_end": "bool", "group": "str", "locked": "bool", "points": "str", "stroke_width": "float",
-               "highlight": "bool", "ref": "str", "target": "str", "emoji": "str", "ends_at": "datetime",
-               "seconds": "float", "text_locked": "bool", "frame_at": "float", "frame_at2": "float"}
+BOARD_TYPES = (
+    "card",
+    "note",
+    "image",
+    "link",
+    "shape",
+    "text",
+    "frame",
+    "ink",
+    "flux",
+    "comment",
+    "reaction",
+    "timer",
+    "shotboard",
+    "shot",
+)
+BOARD_TYPED = {
+    "x": "float",
+    "y": "float",
+    "w": "float",
+    "h": "float",
+    "z": "float",
+    "text": "text",
+    "color": "str",
+    "image": "image",
+    "from": "str",
+    "to": "str",
+    "type": "str",
+    "shape": "str",
+    "stroke": "str",
+    "font_size": "float",
+    "bold": "bool",
+    "label": "text",
+    "dash": "str",
+    "arrow_start": "bool",
+    "arrow_end": "bool",
+    "group": "str",
+    "locked": "bool",
+    "points": "str",
+    "stroke_width": "float",
+    "highlight": "bool",
+    "ref": "str",
+    "target": "str",
+    "emoji": "str",
+    "ends_at": "datetime",
+    "seconds": "float",
+    "text_locked": "bool",
+    "frame_at": "float",
+    "frame_at2": "float",
+}
 POINTS_RE = re.compile(r"^-?\d+(\.\d+)?,-?\d+(\.\d+)?( -?\d+(\.\d+)?,-?\d+(\.\d+)?)*$")
 # A FLUX card names an entity, never copies it: asset:<class>/<name>, shot:<seq>/<shot>,
 # publish:asset:<class>/<name>/<task> or publish:shot:<seq>/<shot>/<task>.
 REF_RE = re.compile(r"^(asset|shot|publish:asset|publish:shot):[^/\n]{1,120}/[^/\n]{1,120}(/[^/\n]{1,120})?$")
-BOARD_CHOICES = {"type": BOARD_TYPES, "shape": ("rect", "round", "ellipse", "diamond"),
-                 "dash": ("solid", "dashed", "dotted"), "emoji": ("like", "love", "laugh", "question", "check")}
+BOARD_CHOICES = {
+    "type": BOARD_TYPES,
+    "shape": ("rect", "round", "ellipse", "diamond"),
+    "dash": ("solid", "dashed", "dotted"),
+    "emoji": ("like", "love", "laugh", "question", "check"),
+}
 
 
 # -- where --------------------------------------------------------------------
 
-def data_base(page_roots: Mapping[str, Optional[Path]], page_scope: str, per: str) -> Path:
+
+def data_base(page_roots: Mapping[str, Path | None], page_scope: str, per: str) -> Path:
     """Folder that holds pages_data/: next to the pages folder of the right scope."""
     target = "project" if page_scope == "project" or per == "project" else "team"
     root = page_roots.get(target)
@@ -79,8 +130,7 @@ def data_base(page_roots: Mapping[str, Optional[Path]], page_scope: str, per: st
     return Path(root).parent
 
 
-def collection_dir(page_roots: Mapping[str, Optional[Path]], page_scope: str, page_id: str,
-                   spec: DataSpec) -> Path:
+def collection_dir(page_roots: Mapping[str, Path | None], page_scope: str, page_id: str, spec: DataSpec) -> Path:
     if not FIELD_ID_RE.match(spec.id) or not FIELD_ID_RE.match(page_id):
         raise FlowStoreError("id de page ou de collection invalide")
     return data_base(page_roots, page_scope, spec.per) / "pages_data" / page_id / spec.id
@@ -92,14 +142,18 @@ def _author_file(folder: Path, user: str) -> Path:
     return folder / f"{user}{SUFFIX}"
 
 
-def _journals(folder: Path) -> List[Path]:
+def _journals(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
-    return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix == SUFFIX and AUTHOR_RE.match(p.stem))
+    journals: list[Path] = []
+    for path in folder.iterdir():
+        if path.is_file() and path.suffix == SUFFIX and AUTHOR_RE.match(path.stem):
+            journals.append(path)
+    return sorted(journals)
 
 
 def etag(folder: Path) -> str:
-    parts = []
+    parts: list[str] = []
     for path in _journals(folder):
         try:
             st = path.stat()
@@ -111,7 +165,8 @@ def etag(folder: Path) -> str:
 
 # -- values -------------------------------------------------------------------
 
-def _check_value(name: str, kind: str, value: Any, field: Optional[DataField] = None) -> Any:
+
+def _check_value(name: str, kind: str, value: object, field: DataField | None = None) -> object:
     if value is None:
         return None
     bad = FlowStoreError(f"champ `{name}` : valeur invalide pour le type {kind}", 422)
@@ -153,11 +208,11 @@ def _check_value(name: str, kind: str, value: Any, field: Optional[DataField] = 
     raise bad
 
 
-def check_fields(spec: DataSpec, fields: Dict[str, Any]) -> Dict[str, Any]:
+def check_fields(spec: DataSpec, fields: dict[str, Any]) -> dict[str, Any]:
     """Fields of a put, typed against the collection (board: its fixed fields)."""
     if not isinstance(fields, dict):
         raise FlowStoreError("fields doit etre un objet", 422)
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     if spec.kind == "board":
         for name, value in fields.items():
             if name not in BOARD_FIELDS:
@@ -195,39 +250,43 @@ def check_fields(spec: DataSpec, fields: Dict[str, Any]) -> Dict[str, Any]:
 
 # -- read ---------------------------------------------------------------------
 
-def _op_key(op: Dict[str, Any]):
+
+def _op_key(op: dict[str, Any]) -> tuple[str, str, int]:
     return (str(op.get("at", "")), op["user"], int(op.get("seq", 0) or 0))
 
 
-def _read_file(path: Path) -> List[Dict[str, Any]]:
+def _read_file(path: Path) -> list[dict[str, Any]]:
     try:
         return _parse_ops(path, read_shared_text(path))
     except OSError:
         return []
 
 
-def _parse_ops(path: Path, text: str) -> List[Dict[str, Any]]:
-    ops = []
+def _parse_ops(path: Path, text: str) -> list[dict[str, Any]]:
+    ops: list[dict[str, Any]] = []
     for line in text.splitlines():
         try:
-            op = json.loads(line)
-        except ValueError:   # a line cut by a crash or a sync in progress: skipped
+            decoded = json.loads(line)
+        except ValueError:  # a line cut by a crash or a sync in progress: skipped
             continue
-        if isinstance(op, dict) and op.get("op") in ("put", "del") and RID_RE.match(str(op.get("rid", ""))):
-            op["user"] = path.stem           # the file names the author, not the line
+        op = cast("dict[str, Any]", decoded) if isinstance(decoded, dict) else {}
+        if op.get("op") in ("put", "del") and RID_RE.match(str(op.get("rid", ""))):
+            op["user"] = path.stem  # the file names the author, not the line
             ops.append(op)
     return ops
 
 
-def _read_ops(folder: Path) -> List[Dict[str, Any]]:
-    ops = [op for path in _journals(folder) for op in _read_file(path)]
+def _read_ops(folder: Path) -> list[dict[str, Any]]:
+    ops: list[dict[str, Any]] = []
+    for path in _journals(folder):
+        ops.extend(_read_file(path))
     ops.sort(key=_op_key)
     return ops
 
 
-def merge(ops: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def merge(ops: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Records from ordered operations: {rid, <fields>, _created_by, _created_at, _by, _at}."""
-    records: Dict[str, Dict[str, Any]] = {}
+    records: dict[str, dict[str, Any]] = {}
     for op in ops:
         rid = op["rid"]
         if op["op"] == "del":
@@ -236,14 +295,14 @@ def merge(ops: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         rec = records.get(rid)
         if rec is None:
             rec = records[rid] = {"rid": rid, "_created_by": op["user"], "_created_at": op.get("at")}
-        for key, value in (op.get("fields") or {}).items():
+        for key, value in cast("dict[str, Any]", op.get("fields") or {}).items():
             if isinstance(key, str) and not key.startswith("_") and key != "rid":
                 rec[key] = value
         rec["_by"], rec["_at"] = op["user"], op.get("at")
     return sorted(records.values(), key=lambda r: (str(r.get("_created_at") or ""), r["rid"]))
 
 
-def read_records(folder: Path, known_etag: Optional[str] = None) -> Dict[str, Any]:
+def read_records(folder: Path, known_etag: str | None = None) -> dict[str, Any]:
     tag = etag(folder)
     if known_etag is not None and known_etag == tag:
         return {"etag": tag, "unchanged": True}
@@ -252,6 +311,7 @@ def read_records(folder: Path, known_etag: Optional[str] = None) -> Dict[str, An
 
 
 # -- write --------------------------------------------------------------------
+
 
 def new_rid(user: str) -> str:
     stem = re.sub(r"[^A-Za-z0-9]", "", user or "x")[:12] or "x"
@@ -262,15 +322,16 @@ def _now() -> str:
     return datetime.now().isoformat(timespec="milliseconds")
 
 
-def write_ops(folder: Path, spec: DataSpec, ops: List[Dict[str, Any]], *, user: str) -> Dict[str, Any]:
+def write_ops(folder: Path, spec: DataSpec, ops: list[dict[str, Any]], *, user: str) -> dict[str, Any]:
     """Append *ops* to the journal of *user*: {rids, etag}. A new record (put without rid)
     gets one; its required fields must be there."""
     if not ops or len(ops) > MAX_OPS:
         raise FlowStoreError(f"1 a {MAX_OPS} operations par envoi", 422)
     path = _author_file(folder, user)
-    existing = None
-    known: Optional[set] = None
-    lines, rids = [], []
+    existing: set[str] | None = None
+    known: set[str] | None = None
+    lines: list[dict[str, Any]] = []
+    rids: list[str] = []
     base_seq = time.time_ns()
     for k, op in enumerate(ops):
         kind = op.get("op")
@@ -295,7 +356,10 @@ def write_ops(folder: Path, spec: DataSpec, ops: List[Dict[str, Any]], *, user: 
                 raise FlowStoreError(f"enregistrement {rid} jamais vu : rien a restaurer", 404)
         elif rid is None:
             rid = new_rid(user)
-            missing = [f.id for f in spec.fields if f.required and fields.get(f.id) in (None, "")]
+            missing: list[str] = []
+            for field in spec.fields:
+                if field.required and fields.get(field.id) in (None, ""):
+                    missing.append(field.id)
             if missing:
                 raise FlowStoreError(f"champ(s) obligatoire(s) : {', '.join(missing)}", 422)
         else:
@@ -307,9 +371,7 @@ def write_ops(folder: Path, spec: DataSpec, ops: List[Dict[str, Any]], *, user: 
         rids.append(rid)
     folder.mkdir(parents=True, exist_ok=True)
     text = "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
-    from flux_runtime.json_files import append_lock
-
-    with append_lock(path):   # only this user writes this file; the lock covers two requests of this machine
+    with append_lock(path):  # only this user writes this file; the lock covers two requests of this machine
         with open(path, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         try:
@@ -317,36 +379,36 @@ def write_ops(folder: Path, spec: DataSpec, ops: List[Dict[str, Any]], *, user: 
         except OSError:
             big = False
         if big:
-            with suppress(OSError):   # the lines are saved: the next write compacts
+            with suppress(OSError):  # the lines are saved: the next write compacts
                 compact_journal(path)
     return {"rids": rids, "etag": etag(folder)}
 
 
-def compact_ops(ops: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def compact_ops(ops: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The operations of ONE author that still decide something, unchanged (at, seq kept):
     per record, its last del, the first put after it (creation stamp) and, per field, the
     last put that sets it. Everything older than this author's last del is dead for anyone."""
     ops = sorted(ops, key=_op_key)
-    by_rid: Dict[str, List[int]] = {}
+    by_rid: dict[str, list[int]] = {}
     for i, op in enumerate(ops):
         by_rid.setdefault(op["rid"], []).append(i)
-    keep: Dict[int, Optional[Dict[str, Any]]] = {}   # index -> trimmed fields (None for a del)
+    keep: dict[int, dict[str, Any] | None] = {}  # index -> trimmed fields (None for a del)
     for idx in by_rid.values():
         last_del = max((i for i in idx if ops[i]["op"] == "del"), default=None)
-        live = [i for i in idx if last_del is None or i > last_del]
+        live = idx if last_del is None else [i for i in idx if i > last_del]
         if last_del is not None:
             keep[last_del] = None
-        winner: Dict[str, int] = {}
+        winner: dict[str, int] = {}
         for i in live:
-            for key in (ops[i].get("fields") or {}):
+            for key in cast("dict[str, Any]", ops[i].get("fields") or {}):
                 winner[key] = i
-        if live:   # first put = creation stamp, last one = _by / _at
+        if live:  # first put = creation stamp, last one = _by / _at
             keep.setdefault(live[0], {})
             keep.setdefault(live[-1], {})
         for key, i in winner.items():
             keep.setdefault(i, {})
-            keep[i][key] = ops[i]["fields"][key]
-    out = []
+            cast("dict[str, Any]", keep[i])[key] = ops[i]["fields"][key]
+    out: list[dict[str, Any]] = []
     for i in sorted(keep):
         op = {k: v for k, v in ops[i].items() if k not in ("user", "fields")}
         if ops[i]["op"] == "put":
@@ -366,6 +428,7 @@ def compact_journal(path: Path) -> int:
 
 
 # -- media --------------------------------------------------------------------
+
 
 def add_image(folder: Path, source: str) -> str:
     """Copy a local image into media/ (named by its content hash): 'media/<hash>.<ext>'."""
@@ -404,13 +467,12 @@ def media_file(folder: Path, name: str) -> Path:
 
 def media_type(name: str) -> str:
     return {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}.get(
-        Path(name).suffix.lower(), "application/octet-stream")
+        Path(name).suffix.lower(), "application/octet-stream"
+    )
 
 
-def locate(page_id: str, collection: str, project: Optional[str]):
+def locate(page_id: str, collection: str, project: str | None) -> tuple[Path, DataSpec, str]:
     """(folder, spec, page scope) of a collection of the winning page *page_id* (project > team)."""
-    from flux_flows import locations, page_store
-
     roots = locations.page_roots(project)
     scope = page_store.resolve(roots, page_id)
     if scope is None:
@@ -420,13 +482,12 @@ def locate(page_id: str, collection: str, project: Optional[str]):
     return collection_dir(roots, scope, page_id, spec), spec, scope
 
 
-def spec_of(page, collection: str) -> DataSpec:
+def spec_of(page: Page, collection: str) -> DataSpec:
     spec = next((d for d in page.data if d.id == collection), None)
     if spec is None:
         raise FlowStoreError(f"la page {page.id} n'a pas de collection `{collection}`", 404)
     return spec
 
 
-def can_write(spec: DataSpec, current_rights: Dict[str, Any]) -> bool:
+def can_write(spec: DataSpec, current_rights: dict[str, Any]) -> bool:
     return spec.write == "all" or bool(current_rights.get("team_td"))
-

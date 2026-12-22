@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, cast
 
 import yaml
 
@@ -34,14 +34,16 @@ def templates_dir() -> Path:
     return locations.shipped_dir() / "boards"
 
 
-def parse_template(data: Any, name: str = "?") -> Dict[str, Any]:
+def parse_template(data: object, name: str = "?") -> dict[str, Any]:
     """A checked template: {id, label, label_en, description, description_en, items}."""
-    if not isinstance(data, dict) or data.get("board") != 1 or not isinstance(data.get("items"), list):
+    document = cast("dict[str, Any]", data) if isinstance(data, dict) else {}
+    if document.get("board") != 1 or not isinstance(document.get("items"), list):
         raise FlowStoreError(f"modele de board {name} : 'board: 1' et 'items' attendus", 422)
-    keys = set()
-    items: List[Dict[str, Any]] = []
-    for raw in data["items"]:
-        if not isinstance(raw, dict) or not isinstance(raw.get("key"), str) or raw["key"] in keys:
+    keys: set[str] = set()
+    items: list[dict[str, Any]] = []
+    for entry in cast("list[object]", document["items"]):
+        raw = cast("dict[str, Any]", entry) if isinstance(entry, dict) else {}
+        if not isinstance(raw.get("key"), str) or raw["key"] in keys:
             raise FlowStoreError(f"modele de board {name} : chaque objet a une cle unique (key)", 422)
         keys.add(raw["key"])
         fields = check_fields(_SPEC, {k: v for k, v in raw.items() if k not in _META})
@@ -53,17 +55,21 @@ def parse_template(data: Any, name: str = "?") -> Dict[str, Any]:
     for item in items:
         if item.get("type") == "link" and not (item.get("from") in keys and item.get("to") in keys):
             raise FlowStoreError(f"modele de board {name} : lien {item['key']} vers une cle inconnue", 422)
-    return {"id": str(data.get("id") or name), "label": str(data.get("label") or name),
-            "label_en": str(data.get("label_en") or data.get("label") or name),
-            "description": str(data.get("description") or ""),
-            "description_en": str(data.get("description_en") or data.get("description") or ""), "items": items}
+    return {
+        "id": str(document.get("id") or name),
+        "label": str(document.get("label") or name),
+        "label_en": str(document.get("label_en") or document.get("label") or name),
+        "description": str(document.get("description") or ""),
+        "description_en": str(document.get("description_en") or document.get("description") or ""),
+        "items": items,
+    }
 
 
-def list_templates() -> List[Dict[str, Any]]:
+def list_templates() -> list[dict[str, Any]]:
     folder = templates_dir()
     if not folder.is_dir():
         return []
-    out = []
+    out: list[dict[str, Any]] = []
     for path in sorted(folder.glob("*.yml")):
         out.append(parse_template(yaml.safe_load(path.read_text(encoding="utf-8")), path.stem))
     return out

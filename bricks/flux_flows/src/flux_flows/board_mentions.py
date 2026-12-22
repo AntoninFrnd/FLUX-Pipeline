@@ -4,22 +4,23 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, cast
+
+from flux_runtime.logs import get_logger
 
 from flux_flows.ports import plugged_ports
-from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 
-def notify_comments(ops: List[Dict[str, Any]], author: str, project: Optional[str], page_label: str) -> int:
+def notify_comments(ops: list[dict[str, Any]], author: str, project: str | None, page_label: str) -> int:
     """Notify the artists named in the NEW comments of *ops* (put without rid): count of notified comments."""
     if not project:
         return 0
     mentions = plugged_ports().mentions
     sent = 0
     for op in ops:
-        fields = op.get("fields") or {}
+        fields = cast("dict[str, Any]", op.get("fields") or {})
         if op.get("op") != "put" or op.get("rid") or fields.get("type") != "comment":
             continue
         try:
