@@ -8,6 +8,7 @@ An existing hook that is not ours is kept as <name>.bak.
 Usage: python tools/publish/install_hook.py [--ws-py <path to ws.py>]
 """
 
+# ruff: noqa: T201  a command line tool: print is its output
 from __future__ import annotations
 
 import argparse
@@ -16,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import checks  # noqa: E402
+import checks
 
 MARKER = "# flux-publish-hook"
 
@@ -95,8 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     hooks = common / "hooks"
     hooks.mkdir(exist_ok=True)
     fallback = (main_checkout / "tools" / "publish" / "pre_push.py").as_posix()
-    write_hook(hooks, "pre-push", HOOK.format(marker=MARKER, fallback=fallback,
-                                              ws_py=ws_py.as_posix() if ws_py else ""))
+    write_hook(
+        hooks, "pre-push", HOOK.format(marker=MARKER, fallback=fallback, ws_py=ws_py.as_posix() if ws_py else "")
+    )
     commit_fallback = (main_checkout / "tools" / "publish" / "pre_commit.py").as_posix()
     for name, mode_args in (("pre-commit", ""), ("commit-msg", "msg ")):
         write_hook(hooks, name, COMMIT_HOOK.format(marker=MARKER, fallback=commit_fallback, mode_args=mode_args))

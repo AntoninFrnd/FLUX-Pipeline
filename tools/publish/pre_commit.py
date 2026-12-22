@@ -11,6 +11,7 @@ Without PRIVATE/ (a plain public clone) only the secret scan runs. Without gitle
 skipped with a warning (the pre-push hook still refuses). Exit 0 = allow, 1 = refuse.
 """
 
+# ruff: noqa: T201  a command line tool: print is its output
 from __future__ import annotations
 
 import sys
@@ -18,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import checks  # noqa: E402
+import checks
 
 
 def main(argv: list[str]) -> int:
