@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from flux_naming.tokens import TOKEN_SECTIONS, build_default_tokens, normalize_tokens
+from flux_runtime.logs import get_logger
 
-from core.logger import get_logger
 from core.repository_factory import get_repository
 
 log = get_logger(__name__)
@@ -50,6 +50,7 @@ def add_token(project_path: Path, section: str, value: str, attach: object = Non
     tokens = load_tokens(project_path)
     current = tokens.get(section)
     if isinstance(current, list):
+        current = cast("list[str]", current)
         if value in current:
             return True
         current.append(value)
@@ -66,17 +67,18 @@ def remove_token(project_path: Path, section: str, value: str) -> bool:
     if not current or value not in current:
         return False
     if isinstance(current, list):
-        current.remove(value)
+        cast("list[str]", current).remove(value)
     else:
         del current[value]
     return save_tokens(project_path, tokens)
 
 
 def shot_keys(project_path: Path) -> list[tuple[str, str]]:
-    """(seq, shot) of the shot tokens of the project, sorted ("010/0010" keys, ADR 0097)."""
-    out = []
-    for key in sorted(((load_tokens(Path(project_path)) or {}).get("shot") or {})):
+    """(seq, shot) of the shot tokens of the project, sorted ("010/0010" keys)."""
+    tokens = load_tokens(Path(project_path)) or {}
+    pairs: list[tuple[str, str]] = []
+    for key in sorted(tokens.get("shot") or {}):
         seq, _, shot = str(key).partition("/")
         if seq and shot:
-            out.append((seq, shot))
-    return out
+            pairs.append((seq, shot))
+    return pairs

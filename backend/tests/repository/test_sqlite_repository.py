@@ -76,5 +76,15 @@ class SqliteRepositorySpecificTests(unittest.TestCase):
             repo.update("logs", "a", {"x": 1})
 
 
+class RefusedReplaceTests(unittest.TestCase):
+    def test_refused_entry_keeps_the_log_inside_a_transaction(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            repository = SqliteRepository(Path(folder) / "base.db")
+            repository.append_log("chat_log", "feed", [{"id": 1}])
+            with repository.log_transaction("chat_log", "feed"):
+                self.assertFalse(repository.replace_log("chat_log", "feed", [{"id": object()}]))
+            self.assertEqual(repository.read_log("chat_log", "feed"), [{"id": 1}])
+
+
 if __name__ == "__main__":
     unittest.main()

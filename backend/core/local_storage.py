@@ -32,17 +32,17 @@ class LocalStorage:
     def _project_path(self, project: str) -> Path:
         root = self._root
         if root is None:
-            from core.paths import get_projects_dir  # lazy: needs FLUX_ROOT set
+            from core.paths import get_projects_dir  # noqa: PLC0415 - needs FLUX_ROOT set
+
             root = get_projects_dir()
         return root / project
 
     def resolve_dir(self, project: str, filename: str, kind: str = _PUBLISH_KIND) -> str:
+        """Publish folder of *filename* in *project*, ValueError when the name does not resolve."""
         if kind != _PUBLISH_KIND:
-            raise NotImplementedError(
-                f"LocalStorage only resolves kind='publish' for now, got {kind!r}."
-            )
-        # lazy: resolve -> tokens_store -> repository_factory would cycle at import
-        from core.publish_store.resolve import resolve_publish_path
+            raise NotImplementedError(f"LocalStorage only resolves kind='publish' for now, got {kind!r}.")
+        # a top-level import would cycle: resolve -> tokens_store -> repository_factory
+        from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415 - import cycle
 
         dest = resolve_publish_path(self._project_path(project), filename)
         if dest is None:
@@ -50,8 +50,11 @@ class LocalStorage:
         return str(dest)
 
     def resolve_path(self, project: str, filename: str, kind: str = _PUBLISH_KIND) -> str:
+        """Where the logical file sits, before the versioned layout."""
         return str(Path(self.resolve_dir(project, filename, kind)) / filename)
 
     def exists(self, path: str) -> bool:
-        from core.paths import path_exists_safe  # lazy: keep import surface small
+        """True if *path* exists, False when the storage refuses to answer."""
+        from core.paths import path_exists_safe  # noqa: PLC0415 - keeps the import surface small
+
         return path_exists_safe(Path(path))

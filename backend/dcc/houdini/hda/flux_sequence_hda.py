@@ -17,7 +17,7 @@ node whose name holds shotnnn (``cam_shot003``, ``graft_env_shot003``) or shot_n
 carries the shot (bare number, ``0040``).
 
 The PythonModule is fetched from GET /dcc/houdini/flux_sequence/module (no rebuild on
-fix); the scene generator (houdini_render_scene.py) runs the same code in hython.
+fix); the scene generator (flux_folders core/scene_scripts.py) runs the same code in hython.
 """
 
 from __future__ import annotations

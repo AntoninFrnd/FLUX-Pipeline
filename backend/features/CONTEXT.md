@@ -19,11 +19,11 @@ Metadonnees via `core.repository_factory.get_repository()`, octets via filesyste
 
 `review/api.py` (ADR 0047), porte de la brique `bricks/flux_review` : client du protocole de l'API externe de Keyframe Pro (port 18181,
 entete 10 caracteres + JSON), projet = une timeline dans l'ordre + autres videos du dossier ; repli
-ligne de commande (premiere video) en mode Demo. `production/ref_media.py` : chaque depot `/ref` est
-journalise dans `ref/modif_logs.json` (versions, auteur), `versions()` et `shot_previews()` (zone `/ref` d'abord, sinon dernier publish image/video `last/*_last.ext` du dossier de la task ou d'une variante, `source: publish`). `production/montage_export.py` : export du montage
+ligne de commande (premiere video) en mode Demo. `flux_production/services/ref_media.py` : chaque depot `/ref` est
+journalise dans `ref/modif_logs.json` (versions, auteur), `versions()` et `shot_previews()` (zone `/ref` d'abord, sinon dernier publish image/video `last/*_last.ext` du dossier de la task ou d'une variante, `source: publish`). `flux_production/services/montage.py` : export du montage
 de la Timeline (medias + `.otio` + `.edl`, `.mov` H.264 par ffmpeg externe, ADR 0053).
 Racine d'un step / d'une task (`resolve_ref_root`, ADR 0097) : `{entite}/{step}[/{task}]/ref` sur le gabarit
 `flux_naming/layout.py` (asset `assets/{type}/{name}`, plan `shots/[{ep}/]{seq}/{shot}`).
-`production/sync.py` (Production -> disque, create-only) : le resume renvoye/loggue compte ce qui est
+`flux_production/services/disk_sync.py` (Production -> disque, create-only) : le resume renvoye/loggue compte ce qui est
 vraiment cree (`assets`, `sequences`, `shots`, `tasks`, `subtasks`, 0 partout si rien) ; le token
 d'une tache de plan = `type_tokens[0]` s'il est connu des maps, sinon `name`.

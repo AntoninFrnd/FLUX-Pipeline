@@ -19,7 +19,7 @@ from core.repository_factory import get_repository
 from features.activity.api import (
     ARCHIVE_STEM_ACTIVITY, ARCHIVE_STEM_MENTIONS,
     delete_message, edit_message, get_events_and_unread, get_mentions_and_unread, get_messages, get_user_list,
-    mark_all_as_read, mark_as_read, mark_mentions_read, read_archive_events, resolve_chat_path, send_message,
+    mark_all_as_read, mark_mentions_read, read_archive_events, resolve_chat_path, send_message,
 )
 
 log = get_logger(__name__)
@@ -73,10 +73,6 @@ class ChatMessage(BaseModel):
     reply_to: str | None = Field(default=None, max_length=80)
     attachments: list[ChatAttachment] = Field(default_factory=list, max_length=10)
     notify_all: bool = False
-
-
-class MarkReadRequest(BaseModel):
-    event_id: str
 
 
 class MentionsReadRequest(BaseModel):
@@ -198,15 +194,6 @@ async def get_activity_history(limit: int = 200, offset: int = 0, kind: str = "a
     except RuntimeError:
         return {"events": [], "has_more": False}
     return {"events": events, "has_more": has_more}
-
-
-@router.post("/read")
-async def mark_read(req: MarkReadRequest) -> dict:
-    loop = asyncio.get_running_loop()
-    ok = await loop.run_in_executor(None, lambda: mark_as_read(req.event_id))
-    if not ok:
-        raise HTTPException(status_code=404, detail="Événement introuvable")
-    return {"success": True}
 
 
 @router.post("/read-all")

@@ -1,4 +1,4 @@
-# migrate_json_to_sqlite.py — one-shot JSON -> SQLite metadata migration (V5).
+# migrate_json_to_sqlite.py — one-shot JSON -> SQLite metadata migration.
 #
 # Reads every existing JSON/JSONL document through the JSON backend and writes it
 # into a SqliteRepository, so the same (collection, doc_id) keys the stores use at
@@ -20,26 +20,29 @@
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from flux_runtime.logs import get_logger
 
 from core.constants import (
     ARCHIVE_DIRNAME,
     JSON_ACTIVITY,
     JSON_ACTIVITY_READ,
+    JSON_CALENDAR,
     JSON_CHAT,
     JSON_LOCKS,
     JSON_MENTIONS,
     JSON_MENTIONS_READ,
     JSON_MODIF_LOG,
     JSON_PRODUCTION,
-    JSON_CALENDAR,
     JSON_TOKENS,
     JSON_USER_SETTINGS,
 )
-from core.json_repository import JsonFileRepository
-from core.logger import get_logger
 from core.doc_keys import to_logical
+from core.json_repository import JsonFileRepository
 from core.project_setup import setup_path
 from core.sqlite_repository import SqliteRepository
 
@@ -61,31 +64,32 @@ _READ_STATE_FILES = (JSON_ACTIVITY_READ, JSON_MENTIONS_READ)
 class MigrationReport:
     """What the migration moved, per collection. Counts documents and logs."""
 
-    documents: dict[str, int] = field(default_factory=dict)
-    logs: dict[str, int] = field(default_factory=dict)
+    documents: dict[str, int] = field(default_factory=dict[str, int])
+    logs: dict[str, int] = field(default_factory=dict[str, int])
 
-    def _bump(self, bucket: dict[str, int], collection: str) -> None:
+    def count(self, bucket: dict[str, int], collection: str) -> None:
+        """Add one moved item of *collection* to *bucket*."""
         bucket[collection] = bucket.get(collection, 0) + 1
 
     def total_documents(self) -> int:
+        """Documents moved, all collections."""
         return sum(self.documents.values())
 
     def total_logs(self) -> int:
+        """Logs moved, all collections."""
         return sum(self.logs.values())
 
     def __str__(self) -> str:
         lines = ["JSON -> SQLite migration report:"]
-        for coll, n in sorted(self.documents.items()):
-            lines.append(f"  doc  {coll:<16} {n}")
-        for coll, n in sorted(self.logs.items()):
-            lines.append(f"  log  {coll:<16} {n}")
-        lines.append(
-            f"  total: {self.total_documents()} documents, {self.total_logs()} logs"
-        )
+        for collection, count in sorted(self.documents.items()):
+            lines.append(f"  doc  {collection:<16} {count}")
+        for collection, count in sorted(self.logs.items()):
+            lines.append(f"  log  {collection:<16} {count}")
+        lines.append(f"  total: {self.total_documents()} documents, {self.total_logs()} logs")
         return "\n".join(lines)
 
 
-def _json_locate_factory(projects_dir: Path, users_dir: Path, prefs_path: Path):
+def json_locator(projects_dir: Path, users_dir: Path, prefs_path: Path) -> Callable[[str, str | None], Path]:
     """Return a locate(collection, doc_id) -> Path that MIRRORS the runtime
     resolvers in repository_factory, parametrised by the roots to scan. Reading
     through it means the migration reads exactly what the stores read."""
@@ -119,67 +123,73 @@ def _subdirs(parent: Path) -> list[Path]:
         return []
 
 
-def _scan(
-    projects_dir: Path,
-    users_dir: Path,
-    config_dir: Path,
-    prefs_path: Path,
-    include_modif_log: bool,
-) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """Return (document_items, log_items) as lists of (collection, doc_id)."""
-    docs: list[tuple[str, str]] = []
-    logs: list[tuple[str, str]] = []
+# A document or log to migrate: (collection, doc_id).
+_Item = tuple[str, str]
 
-    # per-project documents: tokens/locks keyed by path, production keyed by name.
-    for project in _subdirs(projects_dir):
-        if setup_path(project, JSON_TOKENS).exists():
-            docs.append(("tokens", str(project)))
-        if setup_path(project, JSON_LOCKS).exists():
-            docs.append(("locks", str(project)))
-        if setup_path(project, JSON_PRODUCTION).exists():
-            docs.append(("production", project.name))
-        if setup_path(project, JSON_CALENDAR).exists():
-            docs.append(("calendar", project.name))
-        chat = setup_path(project, JSON_CHAT)
-        if chat.exists():   # per-project team chat (feed log)
-            logs.append(("chat_log", str(chat)))
+
+def _scan(
+    projects_dir: Path, users_dir: Path, config_dir: Path, prefs_path: Path, include_modif_log: bool
+) -> tuple[list[_Item], list[_Item]]:
+    """Return (document_items, log_items) as lists of (collection, doc_id)."""
+    documents: list[_Item] = []
+    logs: list[_Item] = []
+    _scan_projects(projects_dir, documents, logs)
 
     # per-user settings, keyed by user name.
     for user in _subdirs(users_dir):
         if (user / "UserSettings" / JSON_USER_SETTINGS).exists():
-            docs.append(("user_settings", user.name))
+            documents.append(("user_settings", user.name))
 
     # the single per-user prefs document.
     if prefs_path.exists():
-        docs.append(("config", "prefs"))
+        documents.append(("config", "prefs"))
 
-    # read-status companions, keyed by their own path.
-    for fname in _READ_STATE_FILES:
-        p = config_dir / fname
-        if p.exists():
-            docs.append(("read_state", str(p)))
-
-    # cold archives (JSON arrays), keyed by their own path.
-    archive_dir = config_dir / ARCHIVE_DIRNAME
-    if archive_dir.exists():
-        for f in sorted(archive_dir.glob("*.json")):
-            docs.append(("feed_archive", str(f)))
-
-    # hot feeds (append-only JSONL), keyed by their own path.
-    for fname, collection in _FEED_FILES.items():
-        p = config_dir / fname
-        if p.exists():
-            logs.append((collection, str(p)))
+    _scan_config(config_dir, documents, logs)
 
     # opt-in: modif_logs are buried one-per-publish-folder (deep recursive scan).
     if include_modif_log:
         try:
-            for f in projects_dir.rglob(JSON_MODIF_LOG):
-                docs.append(("modif_log", str(f.parent)))
+            for path in projects_dir.rglob(JSON_MODIF_LOG):
+                documents.append(("modif_log", str(path.parent)))
         except OSError:
             log.warning("modif_log scan hit an OS error; skipping the rest")
 
-    return docs, logs
+    return documents, logs
+
+
+def _scan_projects(projects_dir: Path, documents: list[_Item], logs: list[_Item]) -> None:
+    for project in _subdirs(projects_dir):
+        if setup_path(project, JSON_TOKENS).exists():
+            documents.append(("tokens", str(project)))
+        if setup_path(project, JSON_LOCKS).exists():
+            documents.append(("locks", str(project)))
+        if setup_path(project, JSON_PRODUCTION).exists():
+            documents.append(("production", project.name))
+        if setup_path(project, JSON_CALENDAR).exists():
+            documents.append(("calendar", project.name))
+        chat = setup_path(project, JSON_CHAT)
+        if chat.exists():
+            logs.append(("chat_log", str(chat)))
+
+
+def _scan_config(config_dir: Path, documents: list[_Item], logs: list[_Item]) -> None:
+    """The workspace files of CONFIG/, each keyed by its own path."""
+    for name in _READ_STATE_FILES:
+        path = config_dir / name
+        if path.exists():
+            documents.append(("read_state", str(path)))
+
+    # cold archives (JSON arrays)
+    archive_dir = config_dir / ARCHIVE_DIRNAME
+    if archive_dir.exists():
+        for path in sorted(archive_dir.glob("*.json")):
+            documents.append(("feed_archive", str(path)))
+
+    # hot feeds (append-only JSONL)
+    for name, collection in _FEED_FILES.items():
+        path = config_dir / name
+        if path.exists():
+            logs.append((collection, str(path)))
 
 
 def migrate_to_sqlite(
@@ -192,39 +202,38 @@ def migrate_to_sqlite(
     include_modif_log: bool = False,
     dst: SqliteRepository | None = None,
 ) -> MigrationReport:
-    """Migrate every JSON document/log under the given roots into the SQLite base
-    at *db_path*. Idempotent and non-destructive. Returns a MigrationReport."""
+    """Migrate every JSON document/log under the given roots into the SQLite base at *db_path*.
+
+    Idempotent and non-destructive.
+    """
     projects_dir = Path(projects_dir)
     users_dir = Path(users_dir)
     config_dir = Path(config_dir)
     prefs_path = Path(prefs_path)
 
-    src = JsonFileRepository(_json_locate_factory(projects_dir, users_dir, prefs_path))
-    dst = dst or SqliteRepository(Path(db_path))
+    source = JsonFileRepository(json_locator(projects_dir, users_dir, prefs_path))
+    target = dst or SqliteRepository(Path(db_path))
     report = MigrationReport()
+    documents, logs = _scan(projects_dir, users_dir, config_dir, prefs_path, include_modif_log)
 
-    doc_items, log_items = _scan(
-        projects_dir, users_dir, config_dir, prefs_path, include_modif_log
-    )
-
-    # The base stores logical keys (ADR 0004, V8 U2), like the runtime wrapper does.
+    # The base stores logical keys, like the runtime wrapper does.
     def key(collection: str, doc_id: str) -> str:
         return to_logical(collection, doc_id, flux_root=config_dir.parent, projects_dir=projects_dir)
 
-    for collection, doc_id in doc_items:
-        data = src.get(collection, doc_id)
+    for collection, doc_id in documents:
+        data = source.get(collection, doc_id)
         if data is None:
             continue  # unreadable / vanished between scan and read: skip, never crash
-        if dst.set(collection, key(collection, doc_id), data):  # INSERT OR REPLACE -> idempotent
-            report._bump(report.documents, collection)
+        if target.set(collection, key(collection, doc_id), data):  # INSERT OR REPLACE -> idempotent
+            report.count(report.documents, collection)
         else:
             log.error("Failed to migrate document %s/%s", collection, doc_id)
 
-    for collection, doc_id in log_items:
-        entries = src.read_log(collection, doc_id)
+    for collection, doc_id in logs:
+        entries = source.read_log(collection, doc_id)
         # REPLACE, not append: a second run mirrors the source with no duplicates.
-        if dst.replace_log(collection, key(collection, doc_id), entries):
-            report._bump(report.logs, collection)
+        if target.replace_log(collection, key(collection, doc_id), entries):
+            report.count(report.logs, collection)
         else:
             log.error("Failed to migrate log %s/%s", collection, doc_id)
 
@@ -237,9 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     Usage: python -m core.migrate_json_to_sqlite [db_path] [--with-modif-log]
     db_path defaults to CONFIG/metadata.db. Roots come from the resolved FLUX_ROOT.
     """
-    import sys
-
-    from core import paths
+    from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
     args = list(sys.argv[1:] if argv is None else argv)
     include_modif_log = "--with-modif-log" in args
@@ -251,15 +258,15 @@ def main(argv: list[str] | None = None) -> int:
         config_dir = paths.get_config_dir()
         prefs_path = paths.get_prefs_path()
     except RuntimeError as exc:
-        print(f"Cannot migrate: {exc}")
+        sys.stdout.write(f"Cannot migrate: {exc}\n")
         return 1
 
     db_path = Path(args[0]) if args else config_dir / "metadata.db"
 
-    print(f"Migrating JSON -> SQLite into {db_path}")
-    print(f"  projects: {projects_dir}\n  users: {users_dir}\n  config: {config_dir}")
+    sys.stdout.write(f"Migrating JSON -> SQLite into {db_path}\n")
+    sys.stdout.write(f"  projects: {projects_dir}\n  users: {users_dir}\n  config: {config_dir}\n")
     if include_modif_log:
-        print("  (including modif_log deep scan)")
+        sys.stdout.write("  (including modif_log deep scan)\n")
 
     report = migrate_to_sqlite(
         db_path,
@@ -269,8 +276,8 @@ def main(argv: list[str] | None = None) -> int:
         prefs_path=prefs_path,
         include_modif_log=include_modif_log,
     )
-    print(report)
-    print("Done. JSON files left untouched (safety net).")
+    sys.stdout.write(f"{report}\n")
+    sys.stdout.write("Done. JSON files left untouched (safety net).\n")
     return 0
 
 

@@ -235,12 +235,11 @@ class RouterTests(_RouterDoor):
         self.assertEqual(res.json()["without_channel"], ["LEA"])
         self.assertEqual(res.json()["bot"], {"configured": False})
 
-    def test_me_and_status(self):
+    def test_me(self):
         self.users = {"LEA": {"notify": {"channel": "discord", "discord_id": "111"}}}
         me = self.client.get("/notify/me", params={"project": "PROJ"}).json()
         self.assertTrue(me["project_has_webhook"])
         self.assertFalse(me["discord_linked"])  # typed by hand, never proven by /link
-        self.assertEqual(self.client.get("/notify/status").json()["queued"], 0)
 
     def test_background_refused_without_a_token_here(self):
         res = self.client.put("/notify/project/PROJ/bot/background", json={"enabled": True})
