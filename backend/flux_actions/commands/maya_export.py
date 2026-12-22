@@ -1,33 +1,37 @@
-# maya_export.py — export the open Maya scene to a temp file (engine command).
-#
-# Single responsibility: run a Maya export and hand the produced file to the next
-# step as source_path. It does NOT resolve the destination and does NOT copy: the
-# copy step consumes this source_path together with the resolved output_path.
-#
-# The export logic itself is not reimplemented here. This command dispatches to
-# dcc.maya.maya_export_client.run_maya_export, which drives the SAME
-# run_publish_export the legacy publish endpoint uses, over the Maya commandPort.
-#
-# The produced file lives in a temp dir; the temp dir is returned as export_dir
-# so the caller (runner) can delete it once the copy has read the bytes.
+"""maya_export.py — export the open Maya scene to a temp file (engine command).
+
+Single responsibility: run a Maya export and hand the produced file to the next
+step as source_path. It does NOT resolve the destination and does NOT copy: the
+copy step consumes this source_path together with the resolved output_path.
+
+The export logic itself is not reimplemented here. This command dispatches to
+dcc.maya.maya_export_client.run_maya_export, which drives the SAME
+run_publish_export the legacy publish endpoint uses, over the Maya commandPort.
+
+The produced file lives in a temp dir; the temp dir is returned as export_dir
+so the caller (runner) can delete it once the copy has read the bytes.
+"""
 
 from __future__ import annotations
 
 import logging
 import tempfile
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
-from flux_core import CommandBase, register
-
-from dcc.maya.maya_export_client import run_maya_export
+from dcc.maya.maya_export_client import run_maya_export  # pyright: ignore[reportUnknownVariableType]
+from flux_core import ActionQuery, CommandBase, register
 
 
 @register("maya_export")
 class MayaExport(CommandBase):
     """Export the open Maya scene/selection to a temp file, reusing the legacy core.
     Runs in the Maya the artist has open (commandPort bridge), not in a background mayapy."""
-    doc_fr = 'Exporte la scene / selection Maya ouverte dans un fichier temporaire. Tourne dans le Maya ouvert (commandPort), pas dans un mayapy en arriere-plan.'
+
+    doc_fr = (
+        "Exporte la scene / selection Maya ouverte dans un fichier temporaire. Tourne dans le Maya ouvert "
+        "(commandPort), pas dans un mayapy en arriere-plan."
+    )
 
     parameters = {
         # Logical FLUX filename (from select), names the temp export file.
@@ -72,8 +76,8 @@ class MayaExport(CommandBase):
     }
 
     async def run(
-        self, parameters: Dict[str, Any], action_query: Any, logger: logging.Logger
-    ) -> Dict[str, Any]:
+        self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
+    ) -> dict[str, Any]:
         filename: str = parameters["filename"]
         extension: str = parameters["extension"]
         scope: str = parameters.get("scope") or "scene"
@@ -88,7 +92,7 @@ class MayaExport(CommandBase):
         export_dir = Path(tempfile.mkdtemp(prefix="flux_maya_export_"))
         out_path = export_dir / filename
 
-        exported, export_logs = run_maya_export(
+        exported, export_logs = run_maya_export(  # pyright: ignore[reportUnknownVariableType]
             out_path,
             extension,
             scope,

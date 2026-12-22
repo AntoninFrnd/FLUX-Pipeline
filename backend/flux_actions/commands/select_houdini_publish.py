@@ -1,34 +1,35 @@
-# select_houdini_publish.py — pick what a Houdini publish will produce.
-#
-# Single responsibility: turn the scene identity (a FLUX base name + a target
-# format) into a validated base name, and carry the cook intent (which ROP,
-# single file or sequence) forward. No side effect, no disk write, no DCC call.
-#
-# Unlike select_dcc_publish (Maya), the cook step here writes DIRECTLY to the
-# resolved destination, so there is no copy step and no temp file. publish_houdini_rop
-# takes the base name WITHOUT extension (it appends the format itself), so this
-# emits the stem, not the full filename.
-#
-# Outputs feed the cook step by named reference:
-#   base_name     -> the FLUX stem (resolves the destination, names the output)
-#   extension     -> the target format, selects the ROP output parameter
-#   rop_node_path -> the node to cook; None means "use the selected node"
-#   is_sequence   -> single vNNN file (LAST derived) vs a per-version frame sequence folder
+"""select_houdini_publish.py — pick what a Houdini publish will produce.
+
+Single responsibility: turn the scene identity (a FLUX base name + a target
+format) into a validated base name, and carry the cook intent (which ROP,
+single file or sequence) forward. No side effect, no disk write, no DCC call.
+
+Unlike select_dcc_publish (Maya), the cook step here writes DIRECTLY to the
+resolved destination, so there is no copy step and no temp file. publish_houdini_rop
+takes the base name WITHOUT extension (it appends the format itself), so this
+emits the stem, not the full filename.
+
+Outputs feed the cook step by named reference:
+  base_name     -> the FLUX stem (resolves the destination, names the output)
+  extension     -> the target format, selects the ROP output parameter
+  rop_node_path -> the node to cook; None means "use the selected node"
+  is_sequence   -> single vNNN file (LAST derived) vs a per-version frame sequence folder
+"""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
-from flux_core import CommandBase, register
-
+from flux_core import ActionQuery, CommandBase, register
 from flux_naming.naming import parse_filename
 
 
 @register("select_houdini_publish")
 class SelectHoudiniPublish(CommandBase):
     """Validate a Houdini publish target and carry the cook intent forward."""
+
     doc_fr = "Verifie la cible d'un publish Houdini et transmet ce qu'il faut cuire."
 
     parameters = {
@@ -62,8 +63,8 @@ class SelectHoudiniPublish(CommandBase):
     }
 
     async def run(
-        self, parameters: Dict[str, Any], action_query: Any, logger: logging.Logger
-    ) -> Dict[str, Any]:
+        self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
+    ) -> dict[str, Any]:
         base_name: str = str(parameters["base_name"]).strip()
         extension: str = str(parameters.get("extension") or ".abc").strip()
         rop_node_path = parameters.get("rop_node_path")

@@ -1,33 +1,37 @@
-# houdini_export.py — publish the open Houdini scene direct-to-dest (engine command).
-#
-# Single responsibility: cook the selected ROP straight into the resolved
-# pipeline destination and return the published path. Unlike Maya, there is NO
-# temp file and NO copy step: Houdini writes big caches (muscle sims) and copying
-# them twice would be slow for nothing, so the cook targets the final path itself.
-#
-# The publish logic is NOT reimplemented here. This command dispatches to
-# dcc.houdini.houdini_export.publish_houdini_rop, which already resolves the
-# immutable vNNN path, sets the output parm on the ROP, cooks into it, derives LAST
-# and logs — all over the HTTP client that runs on Houdini's main thread.
-# Keeping that one block whole avoids double resolution and any drift from the
-# legacy path (routers/dcc.py), which calls the same function.
+"""houdini_export.py — publish the open Houdini scene direct-to-dest (engine command).
+
+Single responsibility: cook the selected ROP straight into the resolved
+pipeline destination and return the published path. Unlike Maya, there is NO
+temp file and NO copy step: Houdini writes big caches (muscle sims) and copying
+them twice would be slow for nothing, so the cook targets the final path itself.
+
+The publish logic is NOT reimplemented here. This command dispatches to
+dcc.houdini.houdini_export.publish_houdini_rop, which already resolves the
+immutable vNNN path, sets the output parm on the ROP, cooks into it, derives LAST
+and logs — all over the HTTP client that runs on Houdini's main thread.
+Keeping that one block whole avoids double resolution and any drift from the
+legacy path (routers/dcc.py), which calls the same function.
+"""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, cast
 
-from flux_core import CommandBase, register
-
-from dcc.houdini.houdini_export import publish_houdini_rop
+from dcc.houdini.houdini_export import publish_houdini_rop  # pyright: ignore[reportUnknownVariableType]
+from flux_core import ActionQuery, CommandBase, register
 
 
 @register("houdini_export")
 class HoudiniExport(CommandBase):
     """Cook the selected Houdini ROP straight into the resolved destination.
     Runs in the Houdini the artist has open (FLUX bridge), not in a background hython."""
-    doc_fr = "Cuit le ROP Houdini choisi directement dans la destination. Tourne dans le Houdini ouvert par l'artiste (bridge FLUX), pas dans un hython en arriere-plan."
+
+    doc_fr = (
+        "Cuit le ROP Houdini choisi directement dans la destination. Tourne dans le Houdini ouvert par l'artiste "
+        "(bridge FLUX), pas dans un hython en arriere-plan."
+    )
 
     # project_path comes from the production context snapshot, not from a param.
     required_metadata = ["project_path"]
@@ -98,8 +102,8 @@ class HoudiniExport(CommandBase):
     }
 
     async def run(
-        self, parameters: Dict[str, Any], action_query: Any, logger: logging.Logger
-    ) -> Dict[str, Any]:
+        self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
+    ) -> dict[str, Any]:
         context = action_query.buffer.context
         project_path = Path(context["project_path"])
         user: str = str(context.get("user") or "")
@@ -121,17 +125,18 @@ class HoudiniExport(CommandBase):
         # Forward the padding only when the caller set one; None lets the publish
         # block apply its own default (FRAME_PADDING), keeping a single source.
         frame_padding = parameters.get("frame_padding")
-        extra: Dict[str, Any] = {}
+        extra: dict[str, Any] = {}
         if frame_padding is not None:
             extra["frame_padding"] = int(frame_padding)
 
-        resp = publish_houdini_rop(
+        # dcc.houdini is not typed yet: its answer is the dict of the Publisher endpoint.
+        resp: dict[str, Any] = publish_houdini_rop(  # pyright: ignore[reportUnknownVariableType]
             project_path,
             base_name,
             extension,
             rop_node_path=rop_node_path,
             is_sequence=is_sequence,
-            frame_range=fr,
+            frame_range=cast("tuple[int, int, int] | None", fr),
             description=description,
             user=user,
             options=options,
