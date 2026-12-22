@@ -126,6 +126,7 @@ paths = [
     "bricks/flux_flows/src/flux_flows/switch.py",
     "bricks/flux_flows/src/flux_flows/team_commands.py",
     "bricks/flux_flows/src/flux_flows/types.py",
+    "backend/routers/dcc.py",
     "backend/routers/flows_migrate.py",
     "backend/features/notify/api.py",
     "bricks/flux_accounts",
