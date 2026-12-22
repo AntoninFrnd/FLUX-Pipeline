@@ -17,6 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from flux_runtime.files import retry_refused
 from flux_runtime.json_files import JsonEntry
 from flux_runtime.logs import get_logger
 
@@ -73,7 +74,7 @@ class ProcessLock:
             temporary = self.path.with_suffix(f".{os.getpid()}.tmp")
             record = {"pid": os.getpid(), "mode": self.mode, "at": time.time()}
             temporary.write_text(json.dumps(record), encoding="utf-8")
-            os.replace(temporary, self.path)
+            retry_refused(lambda: os.replace(temporary, self.path))
         except OSError as exc:
             log.warning("discord bot lock not written: %s", exc)
             return True  # no lock possible: behave as before the lock existed
