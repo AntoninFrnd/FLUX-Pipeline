@@ -78,7 +78,7 @@ These files affect every user or the installer. Check every caller before changi
 
 | Area | Why |
 |---|---|
-| `backend/features/publisher/publish_core.py`, `publish_layout.py`, `resolve_publish_path` | Every publish of every DCC, compatibility with existing projects. |
+| `bricks/flux_publisher/src/flux_publisher/services/publisher.py`, `backend/core/publish_store/publish_layout.py`, `resolve_publish_path` | Every publish of every DCC, compatibility with existing projects. |
 | `backend/core/paths.py`, `backend/core/config.py` | Workspace root and installed mode: an app that no longer starts. |
 | Metadata document keys, stores, `migrate_json_to_sqlite.py` | Data of existing projects. |
 | `backend/dcc/*/autostart.py`, `backend/dcc/houdini/flux_houdini_server.py`, HDA sources | Code copied into the DCC preferences. |

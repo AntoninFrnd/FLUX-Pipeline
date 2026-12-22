@@ -193,14 +193,14 @@ export interface PainterChannel { id: string; label: string; gray: boolean }
 export interface DesignerGraph { id: string; current?: boolean; outputs: { id: string; label: string }[] }
 export interface DesignerPackage { path: string; name: string; graphs: DesignerGraph[] }
 
-// Houdini backups / autosave copies to delete (backend features/houdini_work/backup_cleaner.py, ADR 0092).
+// Houdini backups / autosave copies to delete (brick flux_houdini_work, services/backup_cleaner.py, ADR 0092).
 export interface HoudiniBackupItem {
   id: string; where: 'projet' | 'autosave'; scene: string; name: string; path: string
   size: number; mtime: number; age_days: number
 }
 export interface HoudiniBackupScan { enabled: boolean; days: number; items: HoudiniBackupItem[]; kept: number; total_size: number }
 
-// One DCC of "Installer tous les bridges" (backend features/launcher/bridges.py).
+// One DCC of "Installer tous les bridges" (brick flux_launcher, services/bridges.py).
 export interface BridgeInstallResult { dcc: string; status: 'ok' | 'skip' | 'error'; message: string }
 
 // The manual as HTML, for the Settings > Doc iframe (the Electron main process adds
@@ -208,7 +208,7 @@ export interface BridgeInstallResult { dcc: string; status: 'ok' | 'skip' | 'err
 export const MANUAL_URL = `${BASE_URL}/system/manual`
 export const FLOWS_MANUAL_URL = `${BASE_URL}/system/manual?doc=flows`
 
-// Tractor farm render (backend features/render/team_settings.py, routers/render.py).
+// Tractor farm render (brick flux_render, routers/render.py).
 export interface RenderSettings {
   tractor_project: string; priority: number; maxactive: number; chunk_size: number
   max_task_minutes: number; retry_exit_codes: number[]   // per render chunk: kill past N min (0 = none), retry on codes

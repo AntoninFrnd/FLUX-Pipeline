@@ -3,7 +3,7 @@
 # shipped/dcc/<soft>/<p>_publish.flow.yml (node_type dcc.<p>_publish, dcc_nodes.py).
 #
 # They call the SAME code as the Publisher, nothing is cut: run_maya_publish_action /
-# run_houdini_publish_action (flux_actions/runner.py, publish_core.py untouched). The runner
+# run_houdini_publish_action (flux_actions/runner.py, the publisher untouched). The runner
 # calls asyncio.run: the body is a plain function, run in the FLOWS pool, never on the loop.
 # log_publish (inside) emits event.on_publish (P5). Never destructive (immutable vNNN + LAST).
 # Live only: the Maya action talks to the commandPort of the session; the Houdini action

@@ -3,7 +3,7 @@
 // Four tabs (pages/render/*): "Lancer" (a shot or published USD; farm share, machines and start time
 // folded), "Jobs" (every Tractor job like the Dashboard, actions on FLUX jobs only), "Farm" (who uses
 // the farm: blade states, team cap, per team, per room) and "Avance" (team settings in render.json).
-// Backend: routers/render.py, features/render/*. Jobs poll every 15 s, the farm every 30 s (the farm
+// Backend: routers/render.py, features/render/api.py (brick flux_render). Jobs poll every 15 s, the farm every 30 s (the farm
 // poll also runs the team cap balancer), only while this page is mounted.
 
 import { useCallback, useEffect, useState } from 'react'
