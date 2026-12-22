@@ -112,10 +112,23 @@ export function invalidateApiToken(): void {
   apiToken = ''
 }
 
+/** The token, asked again while the backend boots: a page request sent without it gets a 403 that the page
+ *  never retries (the project list stayed empty after every start of the installed app). */
+async function fetchApiTokenOnceUp(): Promise<string> {
+  let token = await fetchApiToken(PYTHON_PORT)
+  while (!token && currentStatus === 'starting') {
+    await new Promise((r) => setTimeout(r, 150))
+    token = await fetchApiToken(PYTHON_PORT)
+  }
+
+  // The backend can become ready while the last request fails: the loop ends without a token, so ask once more.
+  return token || fetchApiToken(PYTHON_PORT)
+}
+
 export async function getApiToken(): Promise<string> {
   if (apiToken) return apiToken
   if (!apiTokenPending) {
-    apiTokenPending = fetchApiToken(PYTHON_PORT).finally(() => { apiTokenPending = null })
+    apiTokenPending = fetchApiTokenOnceUp().finally(() => { apiTokenPending = null })
   }
   apiToken = await apiTokenPending
   return apiToken
