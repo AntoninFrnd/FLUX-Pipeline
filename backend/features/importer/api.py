@@ -114,23 +114,11 @@ def path_to_tokens(project_path: Path, rel_parts: Sequence[str]) -> dict[str, st
 
 def get_file_info(file_path: Path, project_path: Path, logs_cache: LogsCache | None = None) -> dict[str, object]:
     """The newest modif-log entry of *file_path*, empty values when it has none."""
-    return FileBrowser(_read_modif_logs).file_info(file_path, project_path, logs_cache)
+    return FileBrowser(modif_log.read_logs).file_info(file_path, project_path, logs_cache)
 
 
 def _resolver() -> ImportResolver:
-    return ImportResolver(_FluxPublishStore(), _load_tokens, _projects_dir, _CACHE)
-
-
-def _projects_dir() -> Path:
-    return paths.get_projects_dir()
-
-
-def _load_tokens(project_path: Path) -> TokensDocument:
-    return tokens_store.load_tokens(project_path)
-
-
-def _read_modif_logs(folder: Path) -> list[dict[str, object]]:
-    return modif_log.read_logs(folder)
+    return ImportResolver(_FluxPublishStore(), tokens_store.load_tokens, paths.get_projects_dir, _CACHE)
 
 
 class _FluxPublishStore:

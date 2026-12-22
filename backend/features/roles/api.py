@@ -125,7 +125,7 @@ def _roles() -> ProjectRoles:
     return ProjectRoles(
         location=roles_path,
         active_user=config.get_current_user,
-        legacy_supervisors=_legacy_supervisors,
+        legacy_supervisors=studio_config.legacy_supervisors,
         current_name=_current_name(),
         entry_refusal=accounts.sup_entry_refusal,
         valid_name=is_valid_user_name,
@@ -152,10 +152,6 @@ def _current_name() -> CurrentName:
         return str(accounts.resolve_user(name, aliases))
 
     return current_name
-
-
-def _legacy_supervisors() -> list[str]:
-    return studio_config.legacy_supervisors()
 
 
 def _same_name(name: str) -> str:

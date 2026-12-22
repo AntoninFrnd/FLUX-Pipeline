@@ -37,6 +37,7 @@ from flux_houdini_work.infrastructure.work_store import (
 )
 from flux_houdini_work.services import backup_cleaner
 from flux_houdini_work.services.backup_cleaner import keep_days as backup_keep_days
+from flux_houdini_work.services.backup_cleaner import apply as delete_backups
 from flux_naming import layout
 from flux_naming.naming import validate_token
 from flux_naming.tokens import ep_of_seq
@@ -161,19 +162,6 @@ def scan_backups(
 ) -> Document:
     """The old Houdini backups and autosaves the cleaner would delete; task folders from the pipeline index."""
     return backup_cleaner.scan(project_path, project_name, days=days, now=now, root=root, indexed_dirs=_indexed_dirs)
-
-
-def delete_backups(
-    project_path: str | Path,
-    project_name: str,
-    ids: list[str],
-    *,
-    days: int | None = None,
-    now: float | None = None,
-    root: str | Path | None = None,
-) -> Document:
-    """Delete the validated ids that a fresh walk still lists (final); a journal is written."""
-    return backup_cleaner.apply(project_path, project_name, ids, days=days, now=now, root=root)
 
 
 def production_ranges(production: Document, seq: str) -> dict[str, tuple[int, int] | None]:

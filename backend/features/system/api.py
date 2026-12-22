@@ -54,7 +54,6 @@ __all__ = [
     "run_cleanup_cli",
     "scan_disk_usage",
     "uninstall_plan",
-    "write_flows_manual",
     "write_pipeline_index",
 ]
 
@@ -123,11 +122,6 @@ def manual_path(doc: str = "flux") -> Path | None:
 def build_flows_manual() -> str:
     """The Flows manual page built from docs/user/flows (dev tree only)."""
     return FlowsManual(FLOWS_DOCS_DIR, MANUAL_DIR).build_html()
-
-
-def write_flows_manual() -> Path:
-    """Rebuild resources/manual/FLUX_Flows.html from docs/user/flows and return its path."""
-    return FlowsManual(FLOWS_DOCS_DIR, MANUAL_DIR).write()
 
 
 # ── Uninstall ─────────────────────────────────────────────────────────────────
