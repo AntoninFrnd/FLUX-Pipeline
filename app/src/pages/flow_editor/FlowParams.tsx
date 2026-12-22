@@ -100,7 +100,7 @@ function Orphans({ ids, label, onSelect, onAdd, disabled }: {
     <div style={{ marginTop: 6, padding: '4px 6px', borderRadius: 4, background: 'color-mix(in oklch, var(--warn) 10%, transparent)', fontSize: 11 }}>
       <div style={{ color: 'var(--warn)', marginBottom: 2 }}>{label}</div>
       {ids.map(([key, nodes]) => (
-        <div key={key || '(vide)'} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <div key={key || tr('(vide)', '(empty)')} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           {nodes.map(id => <button key={id} type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => onSelect(id)}>{id}</button>)}
           <span style={{ fontFamily: 'var(--mono)', flex: 1 }}>{key || tr('(id vide)', '(empty id)')}</span>
           {key && <button type="button" className="flow-tool" disabled={disabled} onClick={() => onAdd(key)} style={{ width: 'auto', padding: '0 6px', fontSize: 11 }}>{tr('Ajouter a l\'interface', 'Add to the interface')}</button>}

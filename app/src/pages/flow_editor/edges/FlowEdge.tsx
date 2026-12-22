@@ -8,11 +8,13 @@ import { memo } from 'react'
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, getStraightPath, type Edge, type EdgeProps } from '@xyflow/react'
 import { baseType, portColor } from '../portTypes'
 import type { PortType } from '../types'
+import { useTr } from '../../../i18n'
 
 export type FlowEdgeData = { kind: 'exec' | 'data'; type: PortType; dim: boolean; straight: boolean; conversion?: boolean; bad?: boolean }
 export type FlowRfEdge = Edge<FlowEdgeData, 'flow'>
 
 function FlowEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, selected }: EdgeProps<FlowRfEdge>) {
+  const { tr } = useTr()
   const [path, lx, ly] = data?.straight
     ? getStraightPath({ sourceX, sourceY, targetX, targetY })
     : getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
@@ -32,7 +34,7 @@ function FlowEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, 
       {data?.conversion && !data.dim && (
         <EdgeLabelRenderer>
           <div
-            title="Conversion implicite"
+            title={tr('Conversion implicite', 'Implicit conversion')}
             style={{
               position: 'absolute', transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: 'all',
               fontSize: 10, lineHeight: '12px', padding: '0 4px', borderRadius: 4, color: 'var(--ink-2)',

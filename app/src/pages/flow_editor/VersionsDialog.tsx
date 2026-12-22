@@ -69,7 +69,7 @@ export function VersionsDialog({ open, name, scope, project, canRevert, onView, 
   }, [open, name, scope, project])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const kinds: Record<string, [string, string]> = {
-    save: ['enregistre', 'saved'], increment: ['version figee', 'version frozen'], revert: ['retour a une version', 'reverted'],
+    save: ['enregistre', 'saved'], increment: ['version figee', 'version frozen'], revert: [tr('retour a une version', 'back to a version'), 'reverted'],
     activate: ['active', 'activated'], deactivate: ['desactive', 'deactivated'], migrate: ['migre de v1', 'migrated from v1'],
     delete: ['supprime', 'deleted'], copy: ['copie', 'copied'],
   }

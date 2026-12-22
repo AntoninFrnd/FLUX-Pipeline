@@ -44,7 +44,7 @@ export function ActionPublish() {
         for (const f of r.fields) seed[fieldKey(f)] = f.value ?? ''
         setValues(seed)
       })
-      .catch(e => toast.error(`Formulaire indisponible : ${e.message}`))
+      .catch(e => toast.error(tr(`Formulaire indisponible : ${e.message}`, `Form unavailable: ${e.message}`)))
   }, [])
 
   const sourceKey = useMemo(() => keyForName(fields, 'source_path'), [fields])
@@ -140,7 +140,7 @@ export function ActionPublish() {
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
             <Btn primary disabled={!canPublish} onClick={publish}>
-              {busy ? 'Publication...' : tr('Publier', 'Publish')}
+              {busy ? tr('Publication...', 'Publishing...') : tr('Publier', 'Publish')}
             </Btn>
           </div>
         </div>

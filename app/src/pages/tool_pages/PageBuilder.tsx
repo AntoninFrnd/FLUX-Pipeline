@@ -268,7 +268,7 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
     const taken = new Set(doc.data.map(d => d.id))
     let id = 'donnees'
     for (let n = 2; taken.has(id); n++) id = `donnees_${n}`
-    apply(d => addData(d, { id, fields: [{ id: 'name', type: 'str', label: 'Nom' }] }))
+    apply(d => addData(d, { id, fields: [{ id: 'name', type: 'str', label: tr('Nom', 'Name') }] }))
     setSel({ kind: 'data', id })
   }
 

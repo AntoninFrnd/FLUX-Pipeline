@@ -8,6 +8,7 @@
 
 import { toast } from 'sonner'
 import { api, type KeyframeOpenResult } from '../api/client'
+import { trNow } from '../i18n'
 
 export interface KeyframeItem {
   rel_path?: string     // project-relative file
@@ -20,27 +21,27 @@ export async function openInKeyframe(project: string, items: KeyframeItem[], opt
   siblings?: boolean
   fallbackPath?: string   // absolute file for the system player when Keyframe is absent
 } = {}): Promise<KeyframeOpenResult | null> {
-  if (!project || items.length === 0) { toast.error('Aucune vidéo à ouvrir'); return null }
-  const pending = toast.loading('Ouverture dans Keyframe Pro…')
+  if (!project || items.length === 0) { toast.error(trNow('Aucune vidéo à ouvrir', 'No video to open')); return null }
+  const pending = toast.loading(trNow('Ouverture dans Keyframe Pro…', 'Opening in Keyframe Pro…'))
   try {
     const res = await api.keyframeOpen(project, items, opts.title ?? 'FLUX', opts.siblings ?? true)
     const skipped = res.skipped.length
-      ? ` · ${res.skipped.length} ignorée${res.skipped.length > 1 ? 's' : ''} (${[...new Set(res.skipped.map(s => s.reason))].join(', ')})`
+      ? trNow(` · ${res.skipped.length} ignorée${res.skipped.length > 1 ? 's' : ''} (${[...new Set(res.skipped.map(s => s.reason))].join(', ')})`, `· ${res.skipped.length} skipped${res.skipped.length > 1 ? 's' : ''} (${[...new Set(res.skipped.map(s => s.reason))].join(', ')})`)
       : ''
     if (res.mode === 'api') {
-      const sib = res.siblings ? ` + ${res.siblings} du même dossier` : ''
-      toast.success(`Keyframe Pro : ${res.opened.length} vidéo${res.opened.length > 1 ? 's' : ''}${sib}${skipped}`, { duration: 5000 })
+      const sib = res.siblings ? trNow(` + ${res.siblings} du même dossier`, `+ ${res.siblings} from the same folder`) : ''
+      toast.success(trNow(`Keyframe Pro : ${res.opened.length} vidéo${res.opened.length > 1 ? 's' : ''}${sib}${skipped}`, `Keyframe Pro: ${res.opened.length} video${res.opened.length > 1 ? 's' : ''}${sib}${skipped}`), { duration: 5000 })
     } else if (res.mode === 'cli') {
-      toast.warning(`Keyframe ouvert en ligne de commande. ${res.message}${skipped}`, { duration: 9000 })
+      toast.warning(trNow(`Keyframe ouvert en ligne de commande. ${res.message}${skipped}`, `Keyframe opened from the command line. ${res.message}${skipped}`), { duration: 9000 })
     } else if (res.code === 'not_installed' && opts.fallbackPath && window.electronAPI?.openPath) {
       await window.electronAPI.openPath(opts.fallbackPath)
-      toast.warning(`${res.message} : ouvert dans le lecteur du système`, { duration: 7000 })
+      toast.warning(trNow(`${res.message} : ouvert dans le lecteur du système`, `${res.message}: opened in the system player`), { duration: 7000 })
     } else {
       toast.error(`${res.message}${skipped}`, { duration: 8000 })
     }
     return res
   } catch (e) {
-    toast.error(`Keyframe Pro : ${e instanceof Error ? e.message : 'erreur d’ouverture'}`)
+    toast.error(`Keyframe Pro : ${e instanceof Error ? e.message : trNow('erreur d’ouverture', 'open error')}`)
     return null
   } finally {
     toast.dismiss(pending)
