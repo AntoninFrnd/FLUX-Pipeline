@@ -21,7 +21,7 @@ class ApiAuthTests(unittest.TestCase):
         self.assertEqual(self.client.get("/health", headers=_BROWSER).status_code, 200)
 
     def test_browser_without_token_is_refused(self):
-        r = self.client.post("/dcc/execute", json={"dcc": "maya", "command": "x"}, headers=_BROWSER)
+        r = self.client.post("/dcc/launch", json={"dcc": "maya"}, headers=_BROWSER)
         self.assertEqual(r.status_code, 403)
 
     def test_sec_fetch_site_alone_marks_a_browser(self):
@@ -47,7 +47,7 @@ class ApiAuthTests(unittest.TestCase):
         self.assertEqual(r.status_code, 403)
 
     def test_cors_preflight_is_open(self):
-        r = self.client.options("/dcc/execute", headers={
+        r = self.client.options("/dcc/launch", headers={
             "Origin": "null", "Access-Control-Request-Method": "POST"})
         self.assertNotEqual(r.status_code, 403)
 
@@ -85,7 +85,7 @@ class HostCheckTests(unittest.TestCase):
         self.assertEqual(r.status_code, 403)
 
     def test_a_foreign_host_preflight_is_refused(self):
-        r = self.client.options("/dcc/execute", headers={
+        r = self.client.options("/dcc/launch", headers={
             "Host": "evil.example", "Origin": "null", "Access-Control-Request-Method": "POST"})
         self.assertEqual(r.status_code, 403)
 

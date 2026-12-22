@@ -488,12 +488,6 @@ export const api = {
     target_name?: string
   }) => apiCall<ActionPreviewResponse>('POST', '/actions/publish/preview', payload),
 
-  // The old YAML action editor (P4-P8) is gone; the backend /actions/* routes stay as a fallback.
-  getNodeTemplate: (name: string) =>
-    apiCall<{ code: string }>('GET', `/actions/nodes/template?name=${encodeURIComponent(name)}`),
-  saveNode: (name: string, code: string) =>
-    apiCall<{ path: string; error: string }>('POST', '/actions/nodes', { name, code }),
-
   getHoudiniState: () =>
     apiCall<HoudiniState>('GET', '/dcc/houdini/state'),
 
