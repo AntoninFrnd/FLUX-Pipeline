@@ -19,7 +19,7 @@ import { productionRowGroups, type DepartmentSort, type PersonalSort } from './t
 import { entityDeadline } from './taskPriority'
 import { previewCandidates, previewSources, type PreviewSource } from './previewEdit'
 import { usePreviewSource } from './previewSourceStore'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { useProfile } from '../../hooks/useProfile'
 import { ProductionShowMenu, ProductionRelatedMenu } from './ProductionTableMenus'
 import { useProductionShow } from './useProductionShow'
@@ -67,6 +67,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   }
   const [previewSource, setPreviewSource] = usePreviewSource()
   const { t } = useI18n()
+  const { tr } = useTr()
   const [taskSelection, setTaskSelection] = useState(emptyTaskSelection)
   // Shift + press and drag across badges adds every crossed task to the selection.
   const dragSelect = useRef<{ moved: boolean; start: string; base: string[] } | null>(null)
@@ -164,7 +165,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   return <div className="production-tracking">
     <div className="tracking-toolbar">
       <ProjectPicker width={170} />
-      <label className="tracking-search"><Search size={14} /><input aria-label="Rechercher dans la production" placeholder={mode === 'shot' ? 'Rechercher un shot, un asset...' : 'Rechercher un asset...'} value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <label className="tracking-search"><Search size={14} /><input aria-label={tr('Rechercher dans la production', 'Search the production')} placeholder={mode === 'shot' ? tr('Rechercher un shot, un asset...', 'Search a shot, an asset...') : tr('Rechercher un asset...', 'Search an asset...')} value={query} onChange={e => setQuery(e.target.value)} /></label>
       <span className="tracking-count">{entities.length} / {mode === 'shot' ? state.shots.length : state.assets.length}</span>
       <div className="tracking-spacer" />
       <button className="tracking-sort-toggle" aria-pressed={deadlineMine} title={t('prod.sort.deadlineMineHint')} onClick={() => setDeadlineMine(!deadlineMine)}><CalendarClock size={13} /> {t('prod.sort.deadlineMine')}</button>
@@ -173,7 +174,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
       <button onClick={onSettings}><Settings2 size={13} /> Settings</button>
       <CreateMenu mode={mode} hasSequences={state.sequences.length > 0} onCreate={beginCreate} />
     </div>
-    <div ref={scrollRef} className="tracking-scroll" tabIndex={0} aria-label="Tableau de suivi de production" onKeyDown={e => {
+    <div ref={scrollRef} className="tracking-scroll" tabIndex={0} aria-label={tr('Tableau de suivi de production', 'Production tracking table')} onKeyDown={e => {
       if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node)) { setTaskSelection(emptyTaskSelection()); return }
       if (e.target !== e.currentTarget || (!e.ctrlKey && !e.metaKey)) return
       if (['+', '=', '-', '0'].includes(e.key)) { e.preventDefault(); changeZoom(e.key === '0' ? 1 : zoom + (e.key === '-' ? -0.1 : 0.1)) }
@@ -181,7 +182,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
       <table className="tracking-table" style={{ zoom, minWidth: IDENTITY_WIDTH + (mode === 'shot' ? TIMING_WIDTH : 0) + CASTING_WIDTH + departments.length * DEPARTMENT_MIN_WIDTH }}>
         {/* Fixed layout: Shot / Timing / Casting keep their width, hidden departments widen the department columns. */}
         <colgroup><col style={{ width: IDENTITY_WIDTH }} />{mode === 'shot' && <col style={{ width: TIMING_WIDTH }} />}<col style={{ width: CASTING_WIDTH }} />{departments.map(d => <col key={d.id} />)}</colgroup>
-        <thead><tr><th className="tracking-identity">{mode === 'shot' ? 'Shot' : 'Asset'}</th>{mode === 'shot' && <th>Timing</th>}<th>{mode === 'shot' ? 'Casting' : 'Shots liés'}</th>{departments.map(d => <th key={d.id} className="tracking-department-column"><DepartmentSortMenu department={d} sort={sort} onSort={setSort} setState={setState} state={state} /></th>)}</tr></thead>
+        <thead><tr><th className="tracking-identity">{mode === 'shot' ? 'Shot' : 'Asset'}</th>{mode === 'shot' && <th>Timing</th>}<th>{mode === 'shot' ? 'Casting' : tr('Shots liés', 'Linked shots')}</th>{departments.map(d => <th key={d.id} className="tracking-department-column"><DepartmentSortMenu department={d} sort={sort} onSort={setSort} setState={setState} state={state} /></th>)}</tr></thead>
         {groups.map(group => <tbody key={group.id} className="tracking-sequence-block">
           {mode === 'asset' && <>
             <tr className="tracking-sequence-gap" aria-hidden><td colSpan={columnCount} /></tr>
@@ -194,8 +195,8 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           {mode === 'shot' && <>
             <tr className="tracking-sequence-gap" aria-hidden><td colSpan={columnCount} /></tr>
             <tr className="tracking-sequence-heading"><td colSpan={columnCount}><div className="tracking-sequence-bar">
-              <button aria-label={`${collapsed.has(group.id) ? 'Déplier' : 'Replier'} ${group.sequence?.name ?? 'Séquence manquante'}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
-              {group.sequence ? <SequenceEditMenu sequence={group.sequence} onEdit={() => { setSelection({ kind: 'seq', id: group.sequence!.id }); onEdit() }} /> : <span>Séquence manquante</span>}
+              <button aria-label={`${collapsed.has(group.id) ? t('prod.table.expand') : t('prod.table.collapse')} ${group.sequence?.name ?? tr('Séquence manquante', 'Missing sequence')}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
+              {group.sequence ? <SequenceEditMenu sequence={group.sequence} onEdit={() => { setSelection({ kind: 'seq', id: group.sequence!.id }); onEdit() }} /> : <span>{tr('Séquence manquante', 'Missing sequence')}</span>}
               {group.sequence?.label && <span className="tracking-muted">{group.sequence.label}</span>}<span className="tracking-sequence-count">{group.entities.length} shots</span>
             </div></td></tr>
           </>}
@@ -241,12 +242,12 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                   onMouseDownCapture={event => { if (event.button === 0 && event.shiftKey) { event.preventDefault(); dragSelect.current = { moved: false, start: taskKey, base: taskSelection.keys } } }}
                   onMouseEnter={() => dragTo(taskKey)}>
                   <div className="tracking-task-meta">{visible.length > 1 && <span className="tracking-muted">{task.name}</span>}
-                    {status && blocked.length > 0 && <Tooltip scale={0.9 * zoom}><TooltipTrigger asChild><button className="tracking-need" aria-label={`Dépendances requises : ${blocked.join(', ')}`}><span className="tracking-need-label">NEED {blocked[0]}</span>{new Set(blocked).size > 1 && <span>+{new Set(blocked).size - 1}</span>}</button></TooltipTrigger><TooltipContent>{[...new Set(blocked)].map(label => <div key={label}>{label}</div>)}</TooltipContent></Tooltip>}
+                    {status && blocked.length > 0 && <Tooltip scale={0.9 * zoom}><TooltipTrigger asChild><button className="tracking-need" aria-label={`${tr('Dépendances requises :', 'Required dependencies:')} ${blocked.join(', ')}`}><span className="tracking-need-label">NEED {blocked[0]}</span>{new Set(blocked).size > 1 && <span>+{new Set(blocked).size - 1}</span>}</button></TooltipTrigger><TooltipContent>{[...new Set(blocked)].map(label => <div key={label}>{label}</div>)}</TooltipContent></Tooltip>}
                   </div>
                   <TaskStatusBadge project={project} state={state} setState={setState} entity={entity} task={task} status={status} statuses={dep.statuses}
                   tooltipScale={0.9 * zoom}
                   actionTargets={taskSelected ? selectedTargets : undefined}
-                  selectionControl={{ label: `Sélection de ${entity.name} · ${task.name}`, selected: taskSelected, onClick: event => {
+                  selectionControl={{ label: `${tr('Sélection de', 'Selection of')} ${entity.name} · ${task.name}`, selected: taskSelected, onClick: event => {
                     const additive = event.ctrlKey || event.metaKey
                     if (dragSelect.current?.moved) return
                     if (additive || event.shiftKey) setTaskSelection(prev => selectProductionTask(prev, visibleTargets, taskKey, additive, event.shiftKey))
@@ -254,7 +255,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                   } }}
                   onContextTask={() => { if (!taskSelected) setTaskSelection({ keys: [taskKey], anchor: taskKey }) }}
                   onClick={editable ? () => openCell(entity, task) : undefined} />
-                  <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label="Cette tâche vous est assignée" />}</div>
+                  <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette tâche vous est assignée', 'This task is assigned to you')} />}</div>
                 </div>
               })}</div></td>
             })}
@@ -269,16 +270,16 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                   <TaskStatusBadge project={project} state={state} setState={setState} entity={entity} task={row.task} subtask={row.subtask}
                     statuses={dep.statuses} tooltipScale={0.9 * zoom}
                     onClick={editable ? () => { setState(prev => ensureTrackingTask(prev, entity.id, row.task)); onOpenDetail(selectEntity(entity), row.task, row.subtask) } : undefined} />
-                  <div className="tracking-task-artist">{assigneeIncludes(entity.step_details?.[`${row.task.name}|${row.subtask}`]?.assignee, username) && <UserRound size={12} className="tracking-assigned-user" aria-label="Cette sous-tâche vous est assignée" />}</div>
+                  <div className="tracking-task-artist">{assigneeIncludes(entity.step_details?.[`${row.task.name}|${row.subtask}`]?.assignee, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette sous-tâche vous est assignée', 'This subtask is assigned to you')} />}</div>
                 </div></div>}</td>)}
             </tr>
           })}
           </Fragment>
         })}</tbody>)}
       </table>
-      {!entities.length && <div className="tracking-empty"><strong>{loading ? 'Chargement...' : 'Aucun résultat'}</strong><span>{filter.kind === 'mine' ? 'Aucun job assigné à votre artiste.' : 'Modifiez la recherche ou le filtre Show.'}</span>{!loading && filter.kind === 'all' && !query && !onlyEntityId && <button onClick={() => beginCreate(mode === 'asset' ? 'asset' : state.sequences.length ? 'shot' : 'seq')}>Create</button>}</div>}
+      {!entities.length && <div className="tracking-empty"><strong>{loading ? tr('Chargement...', 'Loading...') : tr('Aucun résultat', 'No result')}</strong><span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Show.', 'Change the search or the Show filter.')}</span>{!loading && filter.kind === 'all' && !query && !onlyEntityId && <button onClick={() => beginCreate(mode === 'asset' ? 'asset' : state.sequences.length ? 'shot' : 'seq')}>Create</button>}</div>}
     </div>
-    <div className="tracking-footer"><span>Ctrl + molette pour zoomer · Ctrl / Shift + clic sur un badge pour sélectionner</span><span>{selectedTargets.length ? 'Clic droit pour les actions · Clic dans le vide ou Échap pour effacer' : 'Clic droit sur un statut ou un shot pour les actions'}</span></div>
+    <div className="tracking-footer"><span>{tr('Ctrl + molette pour zoomer · Ctrl / Shift + clic sur un badge pour sélectionner', 'Ctrl + wheel to zoom · Ctrl / Shift + click a badge to select')}</span><span>{selectedTargets.length ? tr('Clic droit pour les actions · Clic dans le vide ou Échap pour effacer', 'Right-click for actions · Click an empty area or press Esc to clear') : tr('Clic droit sur un statut ou un shot pour les actions', 'Right-click a status or a shot for actions')}</span></div>
   </div>
 }
 
@@ -307,6 +308,7 @@ interface PreviewMenu {
 }
 
 function Thumbnail({ project, entity, locked, onChange, previewMenu }: { project: string; entity: TrackingEntity; locked: boolean; onChange: (thumbnail: ProductionThumbnail) => void; previewMenu?: PreviewMenu }) {
+  const { tr } = useTr()
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [broken, setBroken] = useState(false)
@@ -315,19 +317,19 @@ function Thumbnail({ project, entity, locked, onChange, previewMenu }: { project
   useEffect(() => setBroken(false), [thumb?.file, thumb?.rel_path])
   const upload = async (file?: File) => {
     if (!file || busy || locked) return
-    if (!/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.name)) { toast.error('Choisissez une image PNG, JPEG, WebP, GIF, AVIF ou BMP'); return }
+    if (!/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.name)) { toast.error(tr('Choisissez une image PNG, JPEG, WebP, GIF, AVIF ou BMP', 'Choose a PNG, JPEG, WebP, GIF, AVIF or BMP image')); return }
     setBusy(true)
     try {
       const rel_path = `_production/thumbnails/${entity.id}`
       const result = await api.depositRef(project, rel_path, file)
       onChange({ rel_path, file: `${result.version}${result.ext}` })
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Import de miniature impossible') }
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Import de miniature impossible', 'Could not import the thumbnail')) }
     finally { setBusy(false); if (input.current) input.current.value = '' }
   }
-  const baseTitle = locked ? 'Shot ou séquence verrouillé' : busy ? 'Import en cours…' : 'Choisir ou glisser une miniature'
+  const baseTitle = locked ? tr('Shot ou séquence verrouillé', 'Shot or sequence locked') : busy ? tr('Import en cours…', 'Importing…') : tr('Choisir ou glisser une miniature', 'Choose or drop a thumbnail')
   return <div className="tracking-thumbnail" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void upload(e.dataTransfer.files[0]) }}
     onContextMenu={previewMenu ? e => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }) } : undefined}>
-    <button disabled={busy || locked} aria-label={`Miniature de ${entity.name}`} title={previewMenu ? `${baseTitle}\n${previewMenu.hint}` : baseTitle} onClick={() => input.current?.click()}>
+    <button disabled={busy || locked} aria-label={`${tr('Miniature de', 'Thumbnail of')} ${entity.name}`} title={previewMenu ? `${baseTitle}\n${previewMenu.hint}` : baseTitle} onClick={() => input.current?.click()}>
       {thumb && !broken ? <img src={api.refFileUrl(project, thumb.rel_path, thumb.file)} alt={entity.name} loading="lazy" onError={() => setBroken(true)} /> : <ImagePlus size={18} />}
     </button><input ref={input} type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif,.bmp" hidden onChange={e => void upload(e.target.files?.[0])} />
     {previewMenu && menu && <Dropdown.Root open onOpenChange={open => { if (!open) setMenu(null) }} modal={false}>
@@ -343,15 +345,16 @@ function Thumbnail({ project, entity, locked, onChange, previewMenu }: { project
 }
 
 export function DependencySettings({ state, entity, onChange }: { state: ProductionState; entity: TrackingEntity; onChange: (deps: ProductionDependency[]) => void }) {
+  const { tr } = useTr()
   const [target, setTarget] = useState('')
   const [task, setTask] = useState('')
   const targets = [...state.assets, ...state.shots].filter(e => e.id !== entity.id)
   const targetEntity = targets.find(e => e.id === target)
-  return <fieldset disabled={trackingLocked(state, entity)} className="tracking-dependency-editor" aria-label="Relations de production">
-    <strong>Dépendances de {entity.name}</strong>
-    {(entity.dependencies ?? []).map((d, i) => <span key={`${d.entity_id}:${d.step}:${i}`}>{dependencyLabel(state, d)}<button aria-label={`Retirer ${dependencyLabel(state, d)}`} onClick={() => onChange((entity.dependencies ?? []).filter((_, n) => n !== i))}><X size={12} /></button></span>)}
-    <select aria-label="Entité requise" value={target} onChange={e => { setTarget(e.target.value); setTask('') }}><option value="">Choisir un asset ou shot</option>{targets.map(e => <option key={e.id} value={e.id}>{dependencyLabel(state, { entity_id: e.id })}</option>)}</select>
-    <select aria-label="Tâche requise" value={task} onChange={e => setTask(e.target.value)}><option value="">Toutes les tâches</option>{targetEntity && effectiveTasks(state, targetEntity).map(t => <option key={t.id}>{t.name}</option>)}</select>
-    <button disabled={!target} onClick={() => { if (!(entity.dependencies ?? []).some(d => d.entity_id === target && (d.step ?? '') === task)) onChange([...(entity.dependencies ?? []), { entity_id: target, ...(task ? { task } : {}) }]); setTarget(''); setTask('') }}>Ajouter</button>
+  return <fieldset disabled={trackingLocked(state, entity)} className="tracking-dependency-editor" aria-label={tr('Relations de production', 'Production relations')}>
+    <strong>{tr('Dépendances de', 'Dependencies of')} {entity.name}</strong>
+    {(entity.dependencies ?? []).map((d, i) => <span key={`${d.entity_id}:${d.step}:${i}`}>{dependencyLabel(state, d)}<button aria-label={`${tr('Retirer', 'Remove')} ${dependencyLabel(state, d)}`} onClick={() => onChange((entity.dependencies ?? []).filter((_, n) => n !== i))}><X size={12} /></button></span>)}
+    <select aria-label={tr('Entité requise', 'Required entity')} value={target} onChange={e => { setTarget(e.target.value); setTask('') }}><option value="">{tr('Choisir un asset ou shot', 'Choose an asset or shot')}</option>{targets.map(e => <option key={e.id} value={e.id}>{dependencyLabel(state, { entity_id: e.id })}</option>)}</select>
+    <select aria-label={tr('Tâche requise', 'Required task')} value={task} onChange={e => setTask(e.target.value)}><option value="">{tr('Toutes les tâches', 'All tasks')}</option>{targetEntity && effectiveTasks(state, targetEntity).map(t => <option key={t.id}>{t.name}</option>)}</select>
+    <button disabled={!target} onClick={() => { if (!(entity.dependencies ?? []).some(d => d.entity_id === target && (d.step ?? '') === task)) onChange([...(entity.dependencies ?? []), { entity_id: target, ...(task ? { task } : {}) }]); setTarget(''); setTask('') }}>{tr('Ajouter', 'Add')}</button>
   </fieldset>
 }
