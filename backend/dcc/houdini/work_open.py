@@ -14,20 +14,28 @@ never holds the request. In Houdini:
 No Houdini answering: FLUX launches one on the scene.
 """
 
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportUnknownParameterType=false, reportUnknownLambdaType=false
+
 from __future__ import annotations
 
 import os
-from typing import Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from flux_runtime.logs import get_logger
+
+if TYPE_CHECKING:
+    from dcc.houdini.client import HoudiniClient
 
 log = get_logger(__name__)
 
 # Scene state of an instance, to pick which one gets the opening.
-STATE_CODE = '''
+STATE_CODE = """
 result = {"path": hou.hipFile.path(), "new": hou.hipFile.isNewFile(),
           "dirty": hou.hipFile.hasUnsavedChanges()}
-'''
+"""
 
 _OPEN_CODE = '''
 import json, os, urllib.request
@@ -129,33 +137,40 @@ def build_open_code(path: str) -> str:
     return _OPEN_CODE.format(path=str(path).replace("\\", "/"))
 
 
-def pick_instance(states: list[tuple[int, dict]], path: str) -> int | None:
+def pick_instance(states: list[tuple[int, dict[str, Any]]], path: str) -> int | None:
     """Port of the Houdini that gets the opening: the one already on this scene, else a
     blank one, else the first that answered. *states* = [(port, STATE_CODE result)]."""
+
     def _same(a: str) -> bool:
         return bool(a) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(path))
 
-    answered = [(port, st) for port, st in states if isinstance(st, dict) and "path" in st]
-    for rule in (lambda st: _same(st["path"]), lambda st: st.get("new") and not st.get("dirty"),
-                 lambda st: True):
+    answered: list[tuple[int, dict[str, Any]]] = []
+    for port, state in states:
+        if isinstance(state, dict) and "path" in state:
+            answered.append((port, state))
+    for rule in (lambda st: _same(st["path"]), lambda st: st.get("new") and not st.get("dirty"), lambda st: True):
         for port, st in answered:
             if rule(st):
                 return port
     return None
 
 
-def open_in_houdini(path: str, *, ports: Callable[[], list[int]] | None = None,
-                    client_factory: Callable[[int], object] | None = None,
-                    launch: Callable[[str], bool] | None = None) -> dict:
+def open_in_houdini(
+    path: str,
+    *,
+    ports: Callable[[], list[int]] | None = None,
+    client_factory: Callable[[int], HoudiniClient] | None = None,
+    launch: Callable[[str], bool] | None = None,
+) -> dict[str, Any]:
     """Open *path* in a running Houdini (sent through /run) or launch one on it."""
     if ports is None:
-        from core.dcc_instances import scan_instances
+        from core.dcc_instances import scan_instances  # noqa: PLC0415 - loaded when used
 
-        ports = lambda: [i["port"] for i in scan_instances("Houdini") if i.get("connected")]
+        ports = lambda: [i["port"] for i in scan_instances("Houdini") if i.get("connected")]  # noqa: E731 - default of an injected dependency
     if client_factory is None:
-        from dcc.houdini.client import HoudiniClient
+        from dcc.houdini.client import HoudiniClient  # noqa: PLC0415 - loaded when used
 
-        client_factory = lambda port: HoudiniClient(port=port)
+        client_factory = lambda port: HoudiniClient(port=port)  # noqa: E731 - default of an injected dependency
     states = []
     for port in ports():
         resp = client_factory(port).run(STATE_CODE, timeout=5)
@@ -171,11 +186,11 @@ def open_in_houdini(path: str, *, ports: Callable[[], list[int]] | None = None,
     return launch_work(path, launch=launch)
 
 
-def launch_work(path: str, *, launch: Callable[[str], bool] | None = None) -> dict:
+def launch_work(path: str, *, launch: Callable[[str], bool] | None = None) -> dict[str, Any]:
     """A new Houdini on *path*."""
     if launch is None:
-        from features.launcher.api import launch_dcc
+        from features.launcher.api import launch_dcc  # noqa: PLC0415 - loaded when used
 
-        launch = lambda scene: launch_dcc("houdini", scene)
+        launch = lambda scene: launch_dcc("houdini", scene)  # noqa: E731 - default of an injected dependency
     ok = bool(launch(path))
     return {"ok": ok, "mode": "launched" if ok else "failed", "port": None, "hip": path}

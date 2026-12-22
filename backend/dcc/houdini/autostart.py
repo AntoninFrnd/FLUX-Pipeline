@@ -6,15 +6,18 @@ Works without Houdini being open.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import platform
 import re
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
 from core.paths import get_flux_root
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -29,12 +32,12 @@ _DEFAULT_PY_VERSIONS = ("3.13",)
 
 # Markers used to locate the FLUX block in 123.py — never change these.
 _BLOCK_BEGIN = "# >>> FLUX autostart — do not edit manually"
-_BLOCK_END   = "# <<< FLUX autostart"
+_BLOCK_END = "# <<< FLUX autostart"
 
 # Markers for the FLUX block in houdini.env — never change these.
 # ASCII-only on purpose: houdini.env is parsed by Houdini (not Python), avoid cp1252 risk.
 _ENV_BEGIN = "# >>> FLUX env - do not edit manually"
-_ENV_END   = "# <<< FLUX env"
+_ENV_END = "# <<< FLUX env"
 # FLUX no longer writes a houdini.env block (it used to set PYTHONNOUSERSITE=1);
 # the markers stay so _remove_env_block can clean up blocks left by older versions.
 
@@ -52,6 +55,7 @@ _PACKAGE_FILENAME = "flux.json"
 # Prefs / startup file location
 # ---------------------------------------------------------------------------
 
+
 def _try_hconfig(houdini_exe_path: str | None = None) -> Path | None:
     """Run hconfig -ap to resolve HOUDINI_USER_PREF_DIR via Houdini's own env resolution."""
     hconfig_candidates: list[str | Path] = []
@@ -60,7 +64,7 @@ def _try_hconfig(houdini_exe_path: str | None = None) -> Path | None:
     hconfig_candidates.append("hconfig")  # Houdini Shell PATH fallback
 
     # CREATE_NO_WINDOW — évite une console visible sur Windows (meilleure pratique)
-    extra: dict = {}
+    extra: dict[str, Any] = {}
     if platform.system() == "Windows":
         extra["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
 
@@ -68,7 +72,9 @@ def _try_hconfig(houdini_exe_path: str | None = None) -> Path | None:
         try:
             result = subprocess.run(
                 [str(hconfig), "-ap"],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True,
+                text=True,
+                timeout=10,
                 **extra,
             )
             for line in result.stdout.splitlines():
@@ -91,7 +97,8 @@ def _get_documents_dir() -> Path:
     if platform.system() != "Windows":
         return Path.home() / "Documents"
     try:
-        import winreg
+        import winreg  # noqa: PLC0415 - loaded when used
+
         key = winreg.OpenKey(
             winreg.HKEY_CURRENT_USER,
             r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders",
@@ -99,7 +106,7 @@ def _get_documents_dir() -> Path:
         val, _ = winreg.QueryValueEx(key, "Personal")
         winreg.CloseKey(key)
         return Path(val)
-    except Exception:
+    except Exception:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
         return Path.home() / "Documents"
 
 
@@ -126,13 +133,8 @@ def _default_prefs_path(houdini_exe_path: str | None = None) -> Path | None:
                     return p
         candidates: list[Path] = []
         for base in bases:
-            try:
-                candidates.extend(
-                    d for d in base.glob("houdini*")
-                    if d.is_dir() and re.match(r"houdini\d+\.\d+$", d.name)
-                )
-            except OSError:
-                pass
+            with contextlib.suppress(OSError):
+                candidates.extend(_versioned_dirs(base, r"houdini\d+\.\d+$"))
         candidates.sort(key=lambda d: d.name, reverse=True)
         return candidates[0] if candidates else None
 
@@ -144,8 +146,9 @@ def _default_prefs_path(houdini_exe_path: str | None = None) -> Path | None:
                 return p
         if prefs.exists():
             mac_candidates = sorted(
-                [d for d in prefs.iterdir() if d.is_dir() and re.match(r"\d+\.\d+$", d.name)],
-                key=lambda d: d.name, reverse=True,
+                _versioned_dirs(prefs, r"\d+\.\d+$"),
+                key=lambda d: d.name,
+                reverse=True,
             )
             return mac_candidates[0] if mac_candidates else None
         return None
@@ -157,8 +160,9 @@ def _default_prefs_path(houdini_exe_path: str | None = None) -> Path | None:
             if p.exists():
                 return p
         linux_candidates = sorted(
-            [d for d in home.glob("houdini*") if d.is_dir() and re.match(r"houdini\d+\.\d+$", d.name)],
-            key=lambda d: d.name, reverse=True,
+            _versioned_dirs(home, r"houdini\d+\.\d+$"),
+            key=lambda d: d.name,
+            reverse=True,
         )
         return linux_candidates[0] if linux_candidates else None
 
@@ -199,6 +203,7 @@ def get_startup_file(houdini_exe_path: str | None = None) -> Path | None:
 # Server script deployment
 # ---------------------------------------------------------------------------
 
+
 def _deploy_server(scripts_dir: Path) -> None:
     """
     Copy flux_houdini_server.py into Houdini's scripts/ directory (next to 123.py).
@@ -227,10 +232,8 @@ def _remove_env_block(prefs_dir: Path) -> None:
         content,
         flags=re.DOTALL,
     )
-    try:
+    with contextlib.suppress(OSError):
         env_file.write_text(cleaned, encoding="utf-8")
-    except OSError:
-        pass
 
 
 def _flux_package_text(root: Path) -> str:
@@ -239,7 +242,8 @@ def _flux_package_text(root: Path) -> str:
     Forward slashes on purpose: valid JSON on every OS and Houdini's preferred
     path form (no backslash escaping). Two-space indent for readability.
     """
-    import json
+    import json  # noqa: PLC0415 - loaded when used
+
     payload = {"env": [{"FLUX": root.as_posix()}]}
     return json.dumps(payload, indent=2) + "\n"
 
@@ -304,7 +308,10 @@ def _remove_flux_jump_pref(prefs_dir: Path) -> None:
         lines = jump.read_text(encoding="utf-8").splitlines()
     except (FileNotFoundError, OSError):
         return
-    kept = [ln for ln in lines if ln.strip() and ln not in _JUMP_ENTRIES]
+    kept: list[str] = []
+    for line in lines:
+        if line.strip() and line not in _JUMP_ENTRIES:
+            kept.append(line)
     try:
         if kept:
             jump.write_text("\n".join(kept) + "\n", encoding="utf-8")
@@ -317,10 +324,8 @@ def _remove_flux_jump_pref(prefs_dir: Path) -> None:
 def _remove_flux_package(prefs_dir: Path) -> None:
     """Remove <prefs_dir>/packages/flux.json, if present. Best-effort."""
     pkg_file = prefs_dir / "packages" / _PACKAGE_FILENAME
-    try:
+    with contextlib.suppress(FileNotFoundError, OSError):
         pkg_file.unlink()
-    except (FileNotFoundError, OSError):
-        pass
 
 
 # ---------------------------------------------------------------------------
@@ -345,7 +350,8 @@ _NEW_BLOCK = (
     f"            import urllib.request as _flux_ureq, json as _flux_json, pathlib as _flux_pl\n"
     f"            _flux_port_file = _flux_pl.Path(_flux_os.environ.get('APPDATA', '')) / 'FLUX' / 'backend_port'\n"
     f"            _flux_port = int(_flux_port_file.read_text().strip()) if _flux_port_file.exists() else 8765\n"
-    f"            with _flux_ureq.urlopen('http://127.0.0.1:' + str(_flux_port) + '/system/flux-root', timeout=1.0) as _r:\n"
+    f"            with _flux_ureq.urlopen('http://127.0.0.1:' + str(_flux_port) + "
+    f"'/system/flux-root', timeout=1.0) as _r:\n"
     f"                _flux_root = _flux_json.loads(_r.read().decode()).get('root') or ''\n"
     f"            if _flux_root:\n"
     f"                _flux_hou.putenv('FLUX', _flux_root.replace('\\\\', '/'))\n"
@@ -378,7 +384,7 @@ def _resolve_version(houdini_exe_path: str | None) -> str | None:
     return None
 
 
-def _install_importer_hda(houdini_exe_path: str | None) -> dict:
+def _install_importer_hda(houdini_exe_path: str | None) -> dict[str, Any]:
     """Install the Houdini importer/exporter HDAs (a pipeline dependency).
 
     Called from install() so connecting Houdini via the Launcher's Autostart also
@@ -391,12 +397,13 @@ def _install_importer_hda(houdini_exe_path: str | None) -> dict:
         log.info("HDA install skipped: could not resolve Houdini version")
         return {"success": False, "message": "version_unresolved"}
     try:
-        from features.shelf_manager.api import install_hdas
+        from features.shelf_manager.api import install_hdas  # noqa: PLC0415 - loaded when used
+
         ok, msg = install_hdas(version)
         if not ok:
             log.warning("HDA install (autostart) failed (non-fatal): %s", msg)
         return {"success": ok, "message": msg}
-    except Exception as exc:  # never break autostart on HDA issues
+    except Exception as exc:  # noqa: BLE001 - never break autostart on HDA issues
         log.warning("HDA install (autostart) errored (non-fatal): %s", exc)
         return {"success": False, "message": str(exc)}
 
@@ -442,12 +449,12 @@ def _startup_targets(prefs_dir: Path, houdini_exe_path: str | None = None) -> li
     return targets
 
 
-def _install_to(prefs_dir: Path, houdini_exe_path: str | None = None) -> dict:
+def _install_to(prefs_dir: Path, houdini_exe_path: str | None = None) -> dict[str, Any]:
     """Deploy the server + write/upgrade the FLUX block in prefs_dir/scripts/123.py."""
     scripts = prefs_dir / "scripts"
     try:
         _deploy_server(scripts)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
         return {"success": False, "message": f"Failed to deploy server: {exc}", "path": None}
 
     # NOTE: PYTHONNOUSERSITE=1 was written here to neutralise the user-site USD
@@ -468,7 +475,7 @@ def _install_to(prefs_dir: Path, houdini_exe_path: str | None = None) -> dict:
     return failed[0] if failed else results[0]
 
 
-def _write_block(startup: Path) -> dict:
+def _write_block(startup: Path) -> dict[str, Any]:
     """Write or upgrade the FLUX block in one startup script (123.py / 456.py / pythonrc.py)."""
     try:
         startup.parent.mkdir(parents=True, exist_ok=True)
@@ -477,7 +484,7 @@ def _write_block(startup: Path) -> dict:
     existing = startup.read_text(encoding="utf-8") if startup.exists() else ""
     if _BLOCK_BEGIN in existing:
         b_start = existing.find(_BLOCK_BEGIN)
-        b_end   = existing.find(_BLOCK_END, b_start)
+        b_end = existing.find(_BLOCK_END, b_start)
         old_fragment = existing[b_start : b_end + len(_BLOCK_END)] if b_end > b_start else ""
         # Upgrade any block that is not exactly the current one (legacy path, no guard...).
         if old_fragment != _NEW_BLOCK:
@@ -499,15 +506,14 @@ def _write_block(startup: Path) -> dict:
 def is_installed(houdini_exe_path: str | None = None) -> bool:
     for prefs_dir in _all_prefs_dirs(houdini_exe_path):
         try:
-            if all(t.exists() and _NEW_BLOCK in t.read_text(encoding="utf-8")
-                   for t in _startup_targets(prefs_dir, houdini_exe_path)):
+            if all(map(_has_current_block, _startup_targets(prefs_dir, houdini_exe_path))):
                 return True
         except OSError:
             continue
     return False
 
 
-def install(houdini_exe_path: str | None = None) -> dict:
+def install(houdini_exe_path: str | None = None) -> dict[str, Any]:
     """
     Deploy flux_houdini_server.py next to 123.py and append/upgrade the autostart
     block, in EVERY prefs dir Houdini might use. Idempotent.
@@ -530,7 +536,7 @@ def install(houdini_exe_path: str | None = None) -> dict:
     return primary
 
 
-def uninstall(houdini_exe_path: str | None = None) -> dict:
+def uninstall(houdini_exe_path: str | None = None) -> dict[str, Any]:
     """Remove the FLUX autostart block from 123.py in every prefs dir."""
     removed_any = False
     for prefs_dir in _all_prefs_dirs(houdini_exe_path):
@@ -560,11 +566,12 @@ def uninstall(houdini_exe_path: str | None = None) -> dict:
     version = _resolve_version(houdini_exe_path)
     if version:
         try:
-            from features.shelf_manager.api import remove_hdas
+            from features.shelf_manager.api import remove_hdas  # noqa: PLC0415 - loaded when used
+
             ok_hda, msg_hda = remove_hdas(version)
             if not ok_hda:
                 log.warning("HDA removal (autostart) failed (non-fatal): %s", msg_hda)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
             log.warning("HDA removal (autostart) errored (non-fatal): %s", exc)
 
     return {"success": True, "message": "uninstalled" if removed_any else "not_installed"}
@@ -608,20 +615,16 @@ def _flux_files_in(prefs_dir: Path) -> list[Path]:
     ]
     otls = prefs_dir / "otls"
     for pattern in ("flux_*.hda", "backup/flux_*.hda"):
-        try:
+        with contextlib.suppress(OSError):
             files.extend(otls.glob(pattern))
-        except OSError:
-            pass
     return [f for f in files if f.is_file()]
 
 
 def _block_files_in(prefs_dir: Path) -> list[Path]:
     """User startup scripts that may carry a FLUX block (only the block is removed)."""
     targets = [prefs_dir / "scripts" / name for name in _STARTUP_FILES]
-    try:
+    with contextlib.suppress(OSError):
         targets += sorted(prefs_dir.glob(f"python*libs/{_PYTHONRC}"))
-    except OSError:
-        pass
     return targets
 
 
@@ -682,7 +685,7 @@ def purge_prefs_dir(prefs_dir: Path) -> list[str]:
             if cleaned.strip():
                 f.write_text(cleaned, encoding="utf-8")
             else:
-                f.unlink()          # the file only ever held the FLUX block
+                f.unlink()  # the file only ever held the FLUX block
             changed.append(str(f))
         except OSError as exc:
             log.warning("Uninstall: could not clean %s: %s", f, exc)
@@ -692,8 +695,13 @@ def purge_prefs_dir(prefs_dir: Path) -> list[str]:
 
     # Folders FLUX created that are now empty (scripts/, packages/, pythonX.Ylibs/...).
     try:
-        sub_dirs = [prefs_dir / "scripts", prefs_dir / "packages", prefs_dir / "otls",
-                    prefs_dir / "toolbar", *prefs_dir.glob("python*libs")]
+        sub_dirs = [
+            prefs_dir / "scripts",
+            prefs_dir / "packages",
+            prefs_dir / "otls",
+            prefs_dir / "toolbar",
+            *prefs_dir.glob("python*libs"),
+        ]
     except OSError:
         sub_dirs = []
     for d in sub_dirs:
@@ -704,3 +712,15 @@ def purge_prefs_dir(prefs_dir: Path) -> list[str]:
         except OSError:
             pass
     return changed
+
+
+def _versioned_dirs(parent: Path, pattern: str) -> list[Path]:
+    found: list[Path] = []
+    for child in parent.glob("*"):
+        if child.is_dir() and re.match(pattern, child.name):
+            found.append(child)
+    return found
+
+
+def _has_current_block(startup: Path) -> bool:
+    return startup.exists() and _NEW_BLOCK in startup.read_text(encoding="utf-8")

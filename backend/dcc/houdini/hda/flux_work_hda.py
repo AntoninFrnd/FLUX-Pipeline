@@ -24,9 +24,19 @@ Scene variables: the project / seq / shot / task / asset menus set ``$PROD`` ``$
 ``$SHOT`` ``$TASK`` ``$ASSET`` (hscript ``set -g``, saved in the .hip).
 """
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+
+# ruff: noqa: E501  lines of the code sent to Houdini stay as they are
+
 from __future__ import annotations
 
-from core.logger import get_logger
+from typing import Any
+
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from flux_runtime.logs import get_logger
+
 from dcc.houdini.client import houdini_client
 
 log = get_logger(__name__)
@@ -35,7 +45,7 @@ NODE_NAME = "flux_work"
 LABEL = "FLUX Work"
 API = "/dcc/houdini/work"
 
-BOOTSTRAP: str = '''
+BOOTSTRAP: str = """
 import json, os, urllib.request
 
 def _flux_port():
@@ -76,7 +86,7 @@ except Exception:
     def refresh(node): _offline(node, "refresh")
     def on_created(node): pass
     def on_loaded(node): pass
-'''
+"""
 
 # Controller, runs inside Houdini (globals of the HDA's PythonModule).
 MODULE_FUNCTIONS: str = '''
@@ -844,7 +854,7 @@ def module_code() -> str:
 # Body of the build: the subnet that becomes the HDA (_sub) and what holds it (_holder,
 # destroyed after). The Work drives the whole scene: its own output is empty.
 _CONTAINER = {
-    "Sop": '''
+    "Sop": """
 _obj = hou.node("/obj")
 _old = _obj.node("__flux_work_build__")
 if _old is not None:
@@ -858,8 +868,8 @@ for _c in _sub.children():
         _c.destroy()
 _out = next((c for c in _sub.children() if c.type().name() == "output"), None) \\
     or _sub.createNode("output", "output0")
-''',
-    "Lop": '''
+""",
+    "Lop": """
 _holder = None
 _stage = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")
 _old = _stage.node("__flux_work_build__")
@@ -871,18 +881,20 @@ for _c in _sub.children():
         _c.destroy()
 _out = next((c for c in _sub.children() if c.type().name() == "output"), None) \\
     or _sub.createNode("output", "output0")
-''',
+""",
 }
 _CATEGORY_EXPR = {"Sop": "hou.sopNodeTypeCategory()", "Lop": "hou.lopNodeTypeCategory()"}
 
 
 def _build_code(hda_path: str, category: str = "Sop") -> str:
-    from dcc.houdini.hda.hda_common import FINALIZE as _finalize, ICON_PATH as icon_path
-    from dcc.houdini.hda.preserve_instances import RESTORE as _restore, snapshot
+    from dcc.houdini.hda.hda_common import FINALIZE as _finalize  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.hda_common import ICON_PATH as icon_path  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.preserve_instances import RESTORE as _restore  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.preserve_instances import snapshot  # noqa: PLC0415 - loaded when used
 
     _snapshot = snapshot(_CATEGORY_EXPR[category], NODE_NAME).replace("{{", "{").replace("}}", "}")
     _container = _CONTAINER[category]
-    return f'''
+    return f"""
 import hou
 {_snapshot}
 
@@ -946,10 +958,10 @@ if _holder is not None:
     _holder.destroy()
 {_restore}
 result = {{"ok": True, "path": _HDA_PATH, "node_type": {category!r} + "/" + _NAME}}
-'''
+"""
 
 
-def build_hda(hda_path: str, category: str = "Sop") -> dict:
+def build_hda(hda_path: str, category: str = "Sop") -> dict[str, Any]:
     """Build the FLUX Work HDA (SOP by default) in the running Houdini."""
     log.info("Building FLUX Work HDA (%s) -> %s", category, hda_path)
     resp = houdini_client.run(_build_code(hda_path, category))
@@ -960,6 +972,6 @@ def build_hda(hda_path: str, category: str = "Sop") -> dict:
     return resp
 
 
-def build_hda_lop(hda_path: str) -> dict:
+def build_hda_lop(hda_path: str) -> dict[str, Any]:
     """FLUX Work in /stage: light and render steps."""
     return build_hda(hda_path, "Lop")

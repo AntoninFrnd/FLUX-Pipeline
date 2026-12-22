@@ -17,12 +17,22 @@ KineFX character via create_character_import_node(): the imported mesh carries t
 `boneCapture` point attribute (skin weights), joints matched by name 1:1.
 """
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+
 from __future__ import annotations
 
 import re
 import shutil
 import textwrap
 from pathlib import Path
+from typing import Any
+
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from flux_runtime.logs import get_logger
+
+from dcc.houdini.client import HoudiniClient, houdini_client
 
 
 def _node_name_from(file_path: str | Path) -> str:
@@ -32,8 +42,6 @@ def _node_name_from(file_path: str | Path) -> str:
     safe = re.sub(r"[^A-Za-z0-9_]", "_", stem).strip("_")
     return safe or "import"
 
-from core.logger import get_logger
-from dcc.houdini.client import houdini_client
 
 # Every function that talks to Houdini takes ``client=`` (the Flows session of a chosen
 # instance, P6a); None = the singleton (behaviour of every existing caller).
@@ -42,16 +50,16 @@ log = get_logger(__name__)
 
 # (node_type, path_parm_name)
 _EXT_MAP: dict[str, tuple[str, str]] = {
-    ".abc":     ("alembic",                  "fileName"),
-    ".usd":     ("usdimport",                "filepath1"),
-    ".usda":    ("usdimport",                "filepath1"),
-    ".usdc":    ("usdimport",                "filepath1"),
-    ".usdz":    ("usdimport",                "filepath1"),
-    ".bgeo":    ("file",                     "file"),
-    ".bgeo.sc": ("file",                     "file"),
-    ".geo":     ("file",                     "file"),
-    ".obj":     ("file",                     "file"),
-    ".fbx":     ("kinefx::fbxcharacterimport", ""),   # handled via create_character_import_node
+    ".abc": ("alembic", "fileName"),
+    ".usd": ("usdimport", "filepath1"),
+    ".usda": ("usdimport", "filepath1"),
+    ".usdc": ("usdimport", "filepath1"),
+    ".usdz": ("usdimport", "filepath1"),
+    ".bgeo": ("file", "file"),
+    ".bgeo.sc": ("file", "file"),
+    ".geo": ("file", "file"),
+    ".obj": ("file", "file"),
+    ".fbx": ("kinefx::fbxcharacterimport", ""),  # handled via create_character_import_node
 }
 
 # Common file-path parm names, tried when the mapped one is absent (version drift).
@@ -65,7 +73,9 @@ def _get_ext(file_path: str | Path) -> str:
     return Path(s).suffix.lower()
 
 
-def create_import_node(network_path: str, file_path: str | Path, *, client=None) -> dict:
+def create_import_node(
+    network_path: str, file_path: str | Path, *, client: HoudiniClient | None = None
+) -> dict[str, Any]:
     """Create a Houdini import node in *network_path* for *file_path*.
 
     The node type is selected automatically from the file extension.
@@ -84,7 +94,7 @@ def create_import_node(network_path: str, file_path: str | Path, *, client=None)
 
     node_type, parm_name = entry
     file_str = str(file_path).replace("\\", "/")
-    candidates = repr([parm_name] + list(_FALLBACK_FILE_PARMS))
+    candidates = repr([parm_name, *list(_FALLBACK_FILE_PARMS)])
     node_name = f"flux_import_{_node_name_from(file_path)}"
 
     # Create the node, then set the file on the first parm that actually exists
@@ -112,7 +122,9 @@ def create_import_node(network_path: str, file_path: str | Path, *, client=None)
     return resp
 
 
-def create_character_import_node(network_path: str, file_path: str | Path, *, client=None) -> dict:
+def create_character_import_node(
+    network_path: str, file_path: str | Path, *, client: HoudiniClient | None = None
+) -> dict[str, Any]:
     """Import a skinned asset as a KineFX character → mesh carries `boneCapture`.
 
     ``.usd/.usda/.usdc/.usdz`` → ``kinefx::usdcharacterimport``
@@ -186,9 +198,18 @@ def create_character_import_node(network_path: str, file_path: str | Path, *, cl
         if not r.get("file_set"):
             log.warning("create_character_import_node: no file parm found on %s", node_type)
         if not r.get("has_bonecapture"):
-            log.warning("create_character_import_node: %s imported but no boneCapture attr (check the asset carries skin weights)", Path(file_path).name)
-        log.info("KineFX character import (%s) for %s -> boneCapture=%s, %s pts",
-                 node_type, Path(file_path).name, r.get("has_bonecapture"), r.get("point_count"))
+            log.warning(
+                "create_character_import_node: %s imported but no boneCapture attr "
+                "(check the asset carries skin weights)",
+                Path(file_path).name,
+            )
+        log.info(
+            "KineFX character import (%s) for %s -> boneCapture=%s, %s pts",
+            node_type,
+            Path(file_path).name,
+            r.get("has_bonecapture"),
+            r.get("point_count"),
+        )
     else:
         log.error("create_character_import_node failed: %s", resp.get("error"))
     return resp
@@ -205,12 +226,12 @@ def _fallback_node_type(resolved_path: str) -> str:
 
 def create_flux_importer_node(
     project: str = "",
-    entity: dict | None = None,
+    entity: dict[str, Any] | None = None,
     version: str = "last",
     resolved_path: str = "",
     *,
-    client=None,
-) -> dict:
+    client: HoudiniClient | None = None,
+) -> dict[str, Any]:
     """Create a FLUX import node in the active Houdini network pane.
 
     Prefers the ``flux_importer`` HDA (token-driven, live re-resolve). When that
@@ -220,7 +241,7 @@ def create_flux_importer_node(
     — so "Open in Houdini" works even without the HDA. *resolved_path* is the
     backend-resolved absolute file (see importer_resolve.resolve_import_path).
 
-    *entity* holds the ADR 0097 keys (type/name or [ep/]seq/shot + step/task/variant),
+    *entity* holds the entity keys (type/name or [ep/]seq/shot + step/task/variant),
     set on the HDA as ``flux_<key>`` parms with ``flux_version`` (same parms as
     library_import.importer_source_for_file).
 
@@ -327,14 +348,18 @@ def create_flux_importer_node(
                 "(check the asset exists for these tokens / FLUX reachable from Houdini)",
                 r.get("node_path"),
             )
-        log.info("Created FLUX import node at %s (mode=%s, resolved=%s)",
-                 r.get("node_path"), r.get("mode"), r.get("resolved_path") or "<none>")
+        log.info(
+            "Created FLUX import node at %s (mode=%s, resolved=%s)",
+            r.get("node_path"),
+            r.get("mode"),
+            r.get("resolved_path") or "<none>",
+        )
     else:
         log.error("create_flux_importer_node failed: %s", resp.get("error"))
     return resp
 
 
-def set_import_path(node_path: str, file_path: str | Path, *, client=None) -> dict:
+def set_import_path(node_path: str, file_path: str | Path, *, client: HoudiniClient | None = None) -> dict[str, Any]:
     """Update the file path parameter on an existing Houdini import node.
 
     The correct parameter name is inferred from the file extension.
@@ -372,15 +397,15 @@ def set_import_path(node_path: str, file_path: str | Path, *, client=None) -> di
 # set mirrors _EXT_MAP; flux_importer is intentionally absent — it is token-driven,
 # not path-driven, so a selected flux_importer falls back to the HDA method.
 _REPATHABLE_NODE_EXTS: dict[str, set[str]] = {
-    "file":               {".bgeo", ".bgeo.sc", ".geo", ".obj"},
-    "alembic":            {".abc"},
-    "usdimport":          {".usd", ".usda", ".usdc", ".usdz"},
+    "file": {".bgeo", ".bgeo.sc", ".geo", ".obj"},
+    "alembic": {".abc"},
+    "usdimport": {".usd", ".usda", ".usdc", ".usdz"},
     "usdcharacterimport": {".usd", ".usda", ".usdc", ".usdz"},
     "fbxcharacterimport": {".fbx"},
 }
 
 
-def set_path_on_selected_if_match(resolved_path: str | Path, *, client=None) -> dict:
+def set_path_on_selected_if_match(resolved_path: str | Path, *, client: HoudiniClient | None = None) -> dict[str, Any]:
     """Re-path the currently selected Houdini node when it fits *resolved_path*.
 
     "Open in Houdini" prefers this over creating a new node: if the user has an
@@ -456,12 +481,13 @@ def set_path_on_selected_if_match(resolved_path: str | Path, *, client=None) -> 
     if r.get("matched"):
         log.info("Re-pathed selected node %s → %s", r.get("node_path"), Path(file_str).name)
     else:
-        log.info("No matching selected node to re-path (%s) — falling back to create",
-                 r.get("reason"))
+        log.info("No matching selected node to re-path (%s) — falling back to create", r.get("reason"))
     return r
 
 
-def move_to_local(file_path: str | Path, dest_folder: str | Path | None = None, *, client=None) -> dict:
+def move_to_local(
+    file_path: str | Path, dest_folder: str | Path | None = None, *, client: HoudiniClient | None = None
+) -> dict[str, Any]:
     """Copy *file_path* into a local folder, conflict-safe.
 
     *dest_folder* : an explicit local directory. When omitted, the copy lands in
@@ -472,7 +498,8 @@ def move_to_local(file_path: str | Path, dest_folder: str | Path | None = None, 
     """
     # A caller may hand us a portable "$FLUX/..." token (F2). Resolve it back to a
     # local absolute for the disk copy. from_flux_token is a no-op on plain paths.
-    from core.paths import from_flux_token
+    from core.paths import from_flux_token  # noqa: PLC0415 - loaded when used
+
     src = Path(from_flux_token(file_path))
     if not src.is_file():
         return {"ok": False, "error": f"Fichier introuvable : {src}"}
@@ -495,7 +522,7 @@ def move_to_local(file_path: str | Path, dest_folder: str | Path | None = None, 
     dest = dest_dir / src.name
     if dest.exists():
         stem = src.name.split(".")[0]
-        suffix = src.name[len(stem):]   # keeps compound extensions (.bgeo.sc)
+        suffix = src.name[len(stem) :]  # keeps compound extensions (.bgeo.sc)
         n = 1
         while (dest_dir / f"{stem}_{n}{suffix}").exists():
             n += 1
@@ -512,7 +539,7 @@ def move_to_local(file_path: str | Path, dest_folder: str | Path | None = None, 
     return {"ok": True, "local_path": local_path, "abs_path": str(dest)}
 
 
-def create_native_import_in_context(file_path: str | Path, *, client=None) -> dict:
+def create_native_import_in_context(file_path: str | Path, *, client: HoudiniClient | None = None) -> dict[str, Any]:
     """Import *file_path* natively (no flux_importer HDA) in the active pane.
 
     The FLUX importer HDA is USD-specific: for a non-USD file (bgeo, abc, fbx, obj,
@@ -530,7 +557,7 @@ def create_native_import_in_context(file_path: str | Path, *, client=None) -> di
     node_type, parm_name = entry
     file_str = str(file_path).replace("\\", "/")
     node_name = f"flux_import_{_node_name_from(file_path)}"
-    candidates = repr([parm_name] + list(_FALLBACK_FILE_PARMS))
+    candidates = repr([parm_name, *list(_FALLBACK_FILE_PARMS)])
 
     # FBX = KineFX character import (same treatment as create_character_import_node).
     if ext == ".fbx":
@@ -595,15 +622,31 @@ NEED_HDA = "FLUX_NEED_HDA"
 # flux_importer parms set on a created node, in this order (project and source first:
 # the menus below read them). Keys of library_import.importer_source_for_file.
 IMPORTER_PARM_ORDER = (
-    "project", "source_mode",
-    "flux_type", "flux_name", "flux_ep", "flux_seq", "flux_shot",
-    "flux_step", "flux_task", "flux_variant", "flux_version",
-    "lib_item", "lib_version", "free_path",
+    "project",
+    "source_mode",
+    "flux_type",
+    "flux_name",
+    "flux_ep",
+    "flux_seq",
+    "flux_shot",
+    "flux_step",
+    "flux_task",
+    "flux_variant",
+    "flux_version",
+    "lib_item",
+    "lib_version",
+    "free_path",
 )
 
 
-def create_usd_context_import(file_path: str, probe: dict, importer: dict | None = None,
-                              allow_fallback: bool = False, *, client=None) -> dict:
+def create_usd_context_import(
+    file_path: str,
+    probe: dict[str, Any],
+    importer: dict[str, Any] | None = None,
+    allow_fallback: bool = False,
+    *,
+    client: HoudiniClient | None = None,
+) -> dict[str, Any]:
     """Import a USD file according to the active network pane (2026-09-17).
 
     * LOP network (/stage, lopnet): the LOP ``flux_importer`` HDA (same parms as in
@@ -622,7 +665,7 @@ def create_usd_context_import(file_path: str, probe: dict, importer: dict | None
     the plain Reference LOP fallback replaced FLUX Import silently); the caller installs
     the HDAs and calls again.
     """
-    from features.importer.api import reference_prim_path
+    from features.importer.api import reference_prim_path  # noqa: PLC0415 - loaded when used
 
     file_str = str(file_path).replace("\\", "/")
     prim_path = reference_prim_path(probe)
@@ -717,21 +760,36 @@ def create_usd_context_import(file_path: str, probe: dict, importer: dict | None
     return resp
 
 
-
 # Files a Houdini LOP (Reference / Payload / Sublayer) can load directly: USD plus
 # the formats Houdini 22 registers as USD file format plugins (checked in hython:
 # Sdf.FileFormat.FindAllFileFormatExtensions). Geometry files are translated on the
 # fly by Houdini, so no import SOP is needed in /stage.
-LOP_FILE_EXTS: frozenset[str] = frozenset({
-    ".usd", ".usda", ".usdc", ".usdz",
-    ".abc", ".bgeo", ".bgeo.sc", ".geo", ".obj", ".fbx", ".vdb",
-    ".gltf", ".glb", ".ply", ".stl",
-})
+LOP_FILE_EXTS: frozenset[str] = frozenset(
+    {
+        ".usd",
+        ".usda",
+        ".usdc",
+        ".usdz",
+        ".abc",
+        ".bgeo",
+        ".bgeo.sc",
+        ".geo",
+        ".obj",
+        ".fbx",
+        ".vdb",
+        ".gltf",
+        ".glb",
+        ".ply",
+        ".stl",
+    }
+)
 
 LOP_IMPORT_MODES = ("auto", "reference", "payload", "sublayer")
 
 
-def import_into_lop(file_path: str, mode: str = "auto", abs_path: str | None = None, *, client=None) -> dict:
+def import_into_lop(
+    file_path: str, mode: str = "auto", abs_path: str | None = None, *, client: HoudiniClient | None = None
+) -> dict[str, Any]:
     """Load *file_path* in a LOP network as a Reference, a Payload or a Sublayer.
 
     *mode*:
@@ -761,10 +819,11 @@ def import_into_lop(file_path: str, mode: str = "auto", abs_path: str | None = N
     is_usd = ext in {".usd", ".usda", ".usdc", ".usdz"}
     prim_path = "/" + _node_name_from(file_path)
     if is_usd and abs_path:
-        from features.importer.api import probe_usd, reference_prim_path
+        from features.importer.api import probe_usd, reference_prim_path  # noqa: PLC0415 - loaded when used
+
         try:
             prim_path = reference_prim_path(probe_usd(abs_path))
-        except Exception as exc:  # a probe failure must not block the import
+        except Exception as exc:  # noqa: BLE001 - a probe failure must not block the import
             log.warning("USD probe failed for %s: %s", abs_path, exc)
     file_str = str(file_path).replace("\\", "/")
     name = _node_name_from(file_path)
@@ -847,8 +906,13 @@ def import_into_lop(file_path: str, mode: str = "auto", abs_path: str | None = N
     if resp.get("ok"):
         r = resp.get("result") or {}
         if r.get("handled"):
-            log.info("LOP import %s -> %s (%s, entry %s)", Path(file_str).name,
-                     r.get("node_path"), r.get("mode"), r.get("entry"))
+            log.info(
+                "LOP import %s -> %s (%s, entry %s)",
+                Path(file_str).name,
+                r.get("node_path"),
+                r.get("mode"),
+                r.get("entry"),
+            )
     else:
         log.error("import_into_lop failed: %s", resp.get("error"))
     return resp
