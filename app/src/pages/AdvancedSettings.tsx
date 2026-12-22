@@ -15,6 +15,7 @@ import type { AdvancedProject, AdvancedSwitch } from '../api/client'
 import { Btn, SecTitle } from '../components/shared/ui'
 import { useProject } from '../ProjectContext'
 import { useFlowRights } from './flow_editor/useFlowRights'
+import { useTr } from '../i18n'
 
 const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 const mono = { fontFamily: 'var(--mono)', fontSize: 11 } as const
@@ -38,6 +39,21 @@ const SWITCH_LABELS: Record<string, { label: string; help: string }> = {
 }
 const SOURCE_LABEL: Record<string, string> = { page: 'regle ici', lancement: 'variable au lancement', defaut: 'defaut' }
 
+const SWITCH_LABELS_EN: Record<string, { label: string; help: string }> = {
+  conform_tx:              { label: '.tx textures on publish', help: 'A texture publish also writes a mipmapped .tx (OpenImageIO).' },
+  conform_tx_colorconvert: { label: 'Convert the color in the .tx', help: 'Color maps become linear in the .tx (otherwise source space).' },
+  proxy_usd:               { label: 'USD proxy on publish', help: 'An asset USD publish also writes a light proxy geo (purpose proxy).' },
+  proxy_reduction:         { label: 'Proxy reduction', help: 'Share of triangles removed (0.9 = 10 % left).' },
+  publish_max_parallel:    { label: 'Simultaneous publishes on this machine', help: 'The next ones wait their turn. Default 10.' },
+  publish_max_mbps:        { label: 'Max rate per publish (MB/s)', help: '0 = no limit. Set it after measuring.' },
+  portable_paths:          { label: 'Portable $FLUX paths', help: 'Paths given to Houdini are written as $FLUX/... (portable scenes).' },
+  flows_hooks:             { label: 'Flows after publish', help: 'A successful publish can start the active OnPublish flows. No = no flow after publish.' },
+  houdini_autosave_minutes: { label: 'FLUX Work autosave in Houdini (minutes)', help: '0 = no autosave. Local copy of the scene every N minutes (3 rotating copies), offered for recovery after a crash. Default 5.' },
+  houdini_backup_keep_days: { label: 'Houdini backup cleaner (days)', help: '0 = cleaner off. Houdini backups (backup/, *_bak*) and autosave copies older than N days are offered for cleanup (Disk, and the Supervisors panel at 1pm and 6pm). The most recent one of each scene stays. Default 14.' },
+  flows_scheduler:        { label: 'Flows active on this machine', help: 'Schedules, new files, conditions, opened scenes. Applied at the next FLUX launch.' },
+}
+const SOURCE_LABEL_EN: Record<string, string> = { page: 'set here', lancement: 'variable at launch', defaut: 'default' }
+
 function linesOf(obj: Record<string, string>): string {
   return Object.entries(obj).map(([k, v]) => `${k}=${v}`).join('\n')
 }
@@ -55,6 +71,7 @@ function parseLines(text: string): Record<string, string> {
 }
 
 export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'advanced' }) {
+  const { tr, lang } = useTr()
   const adv = part === 'advanced'
   const { project: activeProject } = useProject()
   const navigate = useNavigate()
@@ -132,14 +149,13 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 760 }}>
       {adv && <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.5 }}>
         <AlertTriangle size={14} strokeWidth={1.75} color="var(--warn)" style={{ flexShrink: 0 }} />
-        Ces reglages changent la facon dont FLUX ecrit les fichiers. Une valeur fausse peut casser les publishs
-        du projet : ne modifie que ce que tu comprends.
+        {tr('Ces reglages changent la facon dont FLUX ecrit les fichiers. Une valeur fausse peut casser les publishs du projet : ne modifie que ce que tu comprends.', 'These settings change the way FLUX writes files. A wrong value can break the project publishes: only change what you understand.')}
       </div>}
       {error && <div style={{ fontSize: 11, color: 'var(--err)', whiteSpace: 'pre-wrap' }}>{error}</div>}
       {saved && !error && <div style={{ fontSize: 11, color: 'var(--ok)' }}>{saved}</div>}
 
-      <SecTitle>{proj ? `${adv ? 'Technique du projet' : 'Projet'} ${proj.name} (project.json, tous les artistes)` : 'Projet'}</SecTitle>
-      {!proj && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>Aucun projet actif.</div>}
+      <SecTitle>{proj ? tr(`${adv ? 'Technique du projet' : 'Projet'} ${proj.name} (project.json, tous les artistes)`, `${adv ? 'Project technique' : 'Project'} ${proj.name} (project.json, all artists)`) : tr('Projet', 'Project')}</SecTitle>
+      {!proj && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucun projet actif.', 'No active project.')}</div>}
       {proj && (
         <div className="card" style={{ padding: '10px 12px', display: 'grid', gridTemplateColumns: '200px 1fr', gap: '8px 12px', alignItems: 'center' }}>
           <span className="cap">Identifiant</span>
@@ -163,7 +179,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
             <option value="Z">Z</option>
           </select>
           <span className="cap">Config OCIO</span>
-          <input style={inputStyle} value={ocio} onChange={e => setOcio(e.target.value)} placeholder="vide = celle du logiciel" />
+          <input style={inputStyle} value={ocio} onChange={e => setOcio(e.target.value)} placeholder={tr('vide = celle du logiciel', 'empty = the software one')} />
           <span className="cap">Variables d'env (CLE=valeur)</span>
           <textarea style={{ ...inputStyle, minHeight: 54, resize: 'vertical' }} value={envText} onChange={e => setEnvText(e.target.value)} />
           <span className="cap">LAST : lien au-dela de (Go)</span>
@@ -177,8 +193,8 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
           </>}
           <span />
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn sm primary disabled={busy} onClick={saveProject}><Save size={11} strokeWidth={2} /> Enregistrer project.json</Btn>
-            <Btn sm ghost disabled={busy} onClick={() => proj && fill(proj)}><RotateCcw size={11} strokeWidth={2} /> Annuler les changements</Btn>
+            <Btn sm primary disabled={busy} onClick={saveProject}><Save size={11} strokeWidth={2} /> {tr('Enregistrer project.json', 'Save project.json')}</Btn>
+            <Btn sm ghost disabled={busy} onClick={() => proj && fill(proj)}><RotateCcw size={11} strokeWidth={2} /> {tr('Annuler les changements', 'Discard the changes')}</Btn>
           </div>
         </div>
       )}
@@ -190,29 +206,29 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 11, color: 'var(--ink)' }}>Flows (graph YAML)</div>
           <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 1 }}>
-            Editeur de flows. Publish par les flows : Parametres avances du projet, Publish en v2 (ADR 0070).
+            {tr('Editeur de flows. Publish par les flows : Parametres avances du projet, Publish en v2 (ADR 0070).', 'Flow editor. Publish through the flows: advanced project settings, Publish in v2 (ADR 0070).')}
           </div>
         </div>
-        <Btn sm ghost disabled={!flowRights?.td} title={flowRights?.td ? undefined : 'Coche TD dans ton profil'} onClick={() => {
+        <Btn sm ghost disabled={!flowRights?.td} title={flowRights?.td ? undefined : tr('Coche TD dans ton profil', 'Tick TD in your profile')} onClick={() => {
           // Own window when Electron can open one, else the page in this window.
           if (window.electronAPI?.detachPage) window.electronAPI.detachPage('/action-graph')
           else navigate('/action-graph')
         }}>
-          <ExternalLink size={11} strokeWidth={2} /> Ouvrir le graph
+          <ExternalLink size={11} strokeWidth={2} /> {tr('Ouvrir le graph', 'Open the graph')}
         </Btn>
       </div>
 
-      <SecTitle>Publish (ce poste)</SecTitle>
+      <SecTitle>{tr('Publish (ce poste)', 'Publish (this machine)')}</SecTitle>
       <div className="card" style={{ padding: '6px 12px', display: 'flex', flexDirection: 'column' }}>
         {Object.entries(switches).map(([name, sw]) => {
-          const meta = SWITCH_LABELS[name] ?? { label: name, help: '' }
+          const meta = (lang === 'en' ? SWITCH_LABELS_EN : SWITCH_LABELS)[name] ?? { label: name, help: '' }
           const isBool = typeof sw.value === 'boolean'
           return (
             <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--rule)' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 11, color: 'var(--ink)' }}>{meta.label}</div>
                 <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 1 }}>
-                  {meta.help} <span style={{ ...mono, fontSize: 10.5 }}>{sw.env}</span> · {SOURCE_LABEL[sw.source] ?? sw.source}
+                  {meta.help} <span style={{ ...mono, fontSize: 10.5 }}>{sw.env}</span> · {(lang === 'en' ? SOURCE_LABEL_EN : SOURCE_LABEL)[sw.source] ?? sw.source}
                 </div>
               </div>
               {isBool ? (
