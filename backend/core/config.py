@@ -116,9 +116,8 @@ def get(key: str, default: Any = None) -> Any:
 
 
 def set(key: str, value: Any) -> None:  # noqa: A001
-    cfg = _load()
-    cfg[key] = value
-    _save(cfg)
+    if not get_repository().update(_COLLECTION, _DOC, {key: value}):
+        log.warning("Could not write prefs file")
 
 
 # ── Convenience shortcuts ─────────────────────────────────────────────────────

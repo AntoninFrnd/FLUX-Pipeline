@@ -80,5 +80,46 @@ class ForceRemoveReadOnly(unittest.TestCase):
             self.assertFalse(files.path_exists_safe(self.root))
 
 
+class RefusedFiles(unittest.TestCase):
+    """Windows refuses a file another program holds: a short hold is waited for, a long one is an error."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "state.json"
+        self.path.write_text("old", encoding="utf-8")
+        waits = mock.patch("time.sleep")
+        self.sleep = waits.start()
+        self.addCleanup(waits.stop)
+
+    def test_a_refused_replace_is_tried_again(self):
+        real_replace = os.replace
+        refusals = [PermissionError(5, "held"), PermissionError(5, "held")]
+
+        def replace(source, target):
+            if refusals:
+                raise refusals.pop()
+            real_replace(source, target)
+
+        with mock.patch("os.replace", replace):
+            files.replace_text(self.path, "new")
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "new")
+
+    def test_a_replace_always_refused_keeps_the_old_file_and_leaves_no_temp_file(self):
+        with mock.patch("os.replace", side_effect=PermissionError(5, "held")), self.assertRaises(PermissionError):
+            files.replace_text(self.path, "new")
+        self.assertEqual(self.sleep.call_count, len(files.REFUSED_WAITS_S))
+        self.assertEqual([p.name for p in self.path.parent.iterdir()], ["state.json"])
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "old")
+
+    def test_a_refused_read_is_tried_again_and_a_missing_file_is_not(self):
+        with mock.patch.object(Path, "read_text", side_effect=[PermissionError(13, "held"), "old"]):
+            self.assertEqual(files.read_shared_text(self.path), "old")
+        self.sleep.reset_mock()
+        with self.assertRaises(FileNotFoundError):
+            files.read_shared_text(self.path.with_name("absent.json"))
+        self.sleep.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

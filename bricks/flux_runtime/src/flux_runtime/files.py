@@ -1,4 +1,5 @@
-"""File tools for Windows and slow network shares: safe exists, and deletes that get past read-only bits."""
+"""File tools for Windows and slow network shares: safe exists, reads and atomic writes that outlast a short lock, and
+deletes that get past read-only bits."""
 
 from __future__ import annotations
 
@@ -7,8 +8,53 @@ import os
 import shutil
 import stat
 import sys
+import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import TypeVar
+
+TEMP_PREFIX = ".flux_tmp_"
+REFUSED_WAITS_S = (0.01, 0.02, 0.05, 0.1, 0.2)
+
+_Result = TypeVar("_Result")
+
+
+def retry_refused(operation: Callable[[], _Result]) -> _Result:
+    """Run *operation*, again for about 0.4 s while Windows refuses the file; the last refusal is raised.
+
+    Another reader, OneDrive or an antivirus holds a file for a moment only: opening it, or replacing it, then
+    raises PermissionError.
+    """
+    for wait in REFUSED_WAITS_S:
+        try:
+            return operation()
+        except PermissionError:
+            time.sleep(wait)
+    return operation()
+
+
+def read_shared_text(path: Path | str) -> str:
+    """The UTF-8 text of a file other programs use; OSError when it is missing or stays refused."""
+    return retry_refused(lambda: Path(path).read_text(encoding="utf-8"))
+
+
+def replace_text(path: Path | str, text: str, *, newline: str | None = None) -> None:
+    """Write *text* in one step (temp file, then rename), so a reader never sees half a file.
+
+    OSError when it cannot be written: the old file is then intact and no temp file is left. *newline* as in ``open``.
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    handle, temp_name = tempfile.mkstemp(dir=target.parent, prefix=TEMP_PREFIX, suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline=newline) as stream:
+            stream.write(text)
+        retry_refused(lambda: os.replace(temp_name, target))
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temp_name)
+        raise
 
 
 def path_exists_safe(path: Path) -> bool:
