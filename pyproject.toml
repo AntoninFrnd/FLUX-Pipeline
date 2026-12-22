@@ -41,6 +41,7 @@ paths = [
     "bricks/flux_flows/src/flux_flows/serve.py",
     "bricks/flux_flows/src/flux_flows/nodes/common.py",
     "bricks/flux_flows/src/flux_flows/nodes/contract.py",
+    "bricks/flux_flows/src/flux_flows/nodes/action.py",
     "bricks/flux_flows/src/flux_flows/nodes/operator.py",
     "bricks/flux_flows/src/flux_flows/nodes/event.py",
     "bricks/flux_flows/src/flux_flows/nodes/data.py",

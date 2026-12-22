@@ -1,37 +1,48 @@
-# action.py — file and system effects (02_NODES §6). P3.
-#
-# The file logic is shared with the v1 commands (flux_runtime.file_operations). This module adds what v2 asks on top of it:
-# never overwrite by default, containment of every erase / overwrite
-# (common.check_destructive_target), a dry run (simulate) that writes nothing,
-# Houdini style patterns for list_files.
-#
-# action.run (Run) left for the flux_launcher brick as its node pack
-# (flux_launcher.flow_nodes, ADR 0100), id kept.
-#
-# Bodies are sync: they run in the FLOWS pool thread and may block.
-# A relative path is relative to the run's project (common.as_path).
+"""File and system effects (02_NODES §6).
+
+The file work is flux_runtime.file_operations; this module adds what a flow asks on top of it:
+never overwrite by default, containment of every erase or overwrite, a dry run that writes
+nothing. Bodies are sync: they run in the FLOWS pool and may block. A relative path is relative
+to the run's project.
+"""
 
 from __future__ import annotations
 
 import json
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Tuple
+from typing import cast
 
-from flux_flows.nodes.common import (
-    archive_into_project, archive_preview, as_bool, as_path, check_destructive_target,
-)
-from flux_flows.nodes.contract import NodeError, text_of
-from flux_flows.nodes.registry import flow_node, port
 from flux_runtime.file_operations import (
-    convert_image_file, copy_path, list_paths, make_dir, move_path, move_target, write_json_atomic,
-    write_text_file, zip_dir,
+    convert_image_file,
+    copy_path,
+    list_paths,
+    make_dir,
+    move_path,
+    move_target,
+    write_json_atomic,
+    write_text_file,
+    zip_dir,
 )
 from flux_runtime.files import force_remove
 
+from flux_flows.nodes.common import (
+    archive_into_project,
+    archive_preview,
+    as_bool,
+    as_path,
+    check_destructive_target,
+)
+from flux_flows.nodes.contract import NodeContext, NodeError, Value, Values, text_of
+from flux_flows.nodes.registry import Port, flow_node, port
+from flux_flows.patterns import PatternError, mask
+
 _EXEC = port("exec", "exec", required=True)
-_EXITS = [port("then", "exec", "Suite si reussi", "Next step on success"),
-          port("on_error", "exec", "Suite en cas d'erreur", "Next step on error")]
+_EXITS = [
+    port("then", "exec", "Suite si reussi", "Next step on success"),
+    port("on_error", "exec", "Suite en cas d'erreur", "Next step on error"),
+]
 
 WRITE_MODES_JSON = ("create", "overwrite")
 WRITE_MODES_TEXT = ("create", "overwrite", "append")
@@ -43,8 +54,9 @@ _NAME_FORBIDDEN = "/\\:"
 
 # -- helpers ------------------------------------------------------------------------
 
+
 @contextmanager
-def _fs_errors(what: str) -> Iterator[None]:
+def _fs_errors(what: str) -> Generator[None]:
     """OSError / ValueError of the file helpers -> NodeError the artist can read."""
     try:
         yield
@@ -72,7 +84,7 @@ def _inside(child: Path, parent: Path) -> bool:
         return False
 
 
-def _files_of(path: Path) -> List[Path]:
+def _files_of(path: Path) -> list[Path]:
     """The files a path stands for: itself, or every file under a folder."""
     if path.is_file():
         return [path]
@@ -93,25 +105,25 @@ def _size_text(n: int) -> str:
     return f"{n} o"
 
 
-def _mode(params, allowed: Tuple[str, ...], default: str) -> str:
+def _mode(params: Values, allowed: tuple[str, ...], default: str) -> str:
     mode = str(params.get("mode") or default).strip().lower()
     if mode not in allowed:
         raise NodeError(f"Mode inconnu '{mode}' ({', '.join(allowed)})", code="E_PARAM_INVALID")
     return mode
 
 
-def _choice(values, name: str, allowed: Tuple[str, ...], default: str) -> str:
+def _choice(values: Values, name: str, allowed: tuple[str, ...], default: str) -> str:
     got = str(values.get(name) or default).strip().lower()
     if got not in allowed:
         raise NodeError(f"{name} inconnu '{got}' ({', '.join(allowed)})", code="E_PARAM_INVALID")
     return got
 
 
-def _line(kind: str, text: str, path: Any = None) -> Dict[str, Any]:
+def _line(kind: str, text: str, path: object = None) -> Values:
     return {"kind": kind, "text_fr": text, "path": str(path) if path is not None else None}
 
 
-def _values(inputs, params) -> Dict[str, Any]:
+def _values(inputs: Values, params: Values) -> Values:
     """Params with the value of a promoted (linked) param on top: the engine gives a
     linked param in ``inputs``, a typed one in ``params``."""
     return {**params, **{k: v for k, v in inputs.items() if k != "exec"}}
@@ -124,16 +136,16 @@ def _file_name(name: str, what: str = "name") -> str:
     return name
 
 
-def _missing_dirs(folder: Path) -> List[Path]:
+def _missing_dirs(folder: Path) -> list[Path]:
     """The folders of *folder* (itself included) that do not exist yet, top first."""
-    out: List[Path] = []
+    out: list[Path] = []
     while not folder.exists() and folder.parent != folder:
         out.append(folder)
         folder = folder.parent
     return out[::-1]
 
 
-def _check_parents(folder: Path, make_dirs: bool) -> List[Path]:
+def _check_parents(folder: Path, make_dirs: bool) -> list[Path]:
     """Missing folders of *folder*; refused when make_dirs is off."""
     missing = _missing_dirs(folder)
     if missing and not make_dirs:
@@ -143,26 +155,32 @@ def _check_parents(folder: Path, make_dirs: bool) -> List[Path]:
     return missing
 
 
-def _dirs_line(missing: List[Path]) -> List[Dict[str, Any]]:
+def _dirs_line(missing: list[Path]) -> list[Values]:
     if not missing:
         return []
-    return [_line("make_dir", f"creerait le dossier {missing[-1]}"
-                  + (f" (et {len(missing) - 1} parents)" if len(missing) > 1 else ""), missing[-1])]
+    return [
+        _line(
+            "make_dir",
+            f"creerait le dossier {missing[-1]}" + (f" (et {len(missing) - 1} parents)" if len(missing) > 1 else ""),
+            missing[-1],
+        )
+    ]
 
 
-def _ends_with_sep(value: Any) -> bool:
+def _ends_with_sep(value: Value) -> bool:
     """The raw text of a path ends with / or \\ (as_path drops it): "a folder"."""
     if isinstance(value, dict):
-        value = value.get("path")
+        value = cast("Values", value).get("path")
     return text_of(value).endswith(("/", "\\"))
 
 
 # -- action.rename ------------------------------------------------------------------
 
-def _rename_args(ctx, inputs) -> Tuple[Path, Path]:
+
+def _rename_args(ctx: NodeContext, inputs: Values) -> tuple[Path, Path]:
     path = as_path(ctx, inputs.get("path"), "chemin a renommer")
     name = "" if inputs.get("new_name") is None else str(inputs.get("new_name")).strip()
-    if not name or name in (".", "..") or any(c in name for c in "/\\:"):
+    if not name or name in (".", "..") or any(c in name for c in _NAME_FORBIDDEN):
         raise NodeError(f"Nouveau nom invalide `{name}` : un nom seul, sans dossier", code="E_PARAM_INVALID")
     return path, path.with_name(name)
 
@@ -180,7 +198,7 @@ def _check_rename(path: Path, target: Path) -> None:
         raise NodeError(f"Refus : `{target}` existe deja (rename n'ecrase jamais)", code="E_EXISTS")
 
 
-def _simulate_rename(ctx, inputs, params):
+def _simulate_rename(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path, target = _rename_args(ctx, inputs)
     _check_rename(path, target)
     lines = [_line("rename", f"renommerait {path} en {target.name}", path)]
@@ -189,17 +207,31 @@ def _simulate_rename(ctx, inputs, params):
     return {"lines": lines, "outputs": {"path": str(target)}}
 
 
-@flow_node("action.rename", "Rename", icon="Pencil",
-           inputs=[_EXEC,
-                   port("path", "path", "Fichier ou dossier a renommer", "File or folder to rename",
-                        "shot/SEQ010/SH010/notes.txt", required=True),
-                   port("new_name", "str", "Nouveau nom (sans dossier)", "New name (no folder)",
-                        "notes_old.txt", required=True)],
-           outputs=[*_EXITS, port("path", "path", "Nouveau chemin", "New path")],
-           effect=True, simulate=_simulate_rename, shelf=53, aliases=["renommer"],
-           doc_fr="Renomme un fichier ou un dossier dans son dossier. N'ecrase jamais : erreur si le nom existe.",
-           doc_en="Renames a file or a folder in place. Never overwrites: error when the name exists.")
-def rename(ctx, inputs, params):
+@flow_node(
+    "action.rename",
+    "Rename",
+    icon="Pencil",
+    inputs=[
+        _EXEC,
+        port(
+            "path",
+            "path",
+            "Fichier ou dossier a renommer",
+            "File or folder to rename",
+            "shot/SEQ010/SH010/notes.txt",
+            required=True,
+        ),
+        port("new_name", "str", "Nouveau nom (sans dossier)", "New name (no folder)", "notes_old.txt", required=True),
+    ],
+    outputs=[*_EXITS, port("path", "path", "Nouveau chemin", "New path")],
+    effect=True,
+    simulate=_simulate_rename,
+    shelf=53,
+    aliases=["renommer"],
+    doc_fr="Renomme un fichier ou un dossier dans son dossier. N'ecrase jamais : erreur si le nom existe.",
+    doc_en="Renames a file or a folder in place. Never overwrites: error when the name exists.",
+)
+def rename(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path, target = _rename_args(ctx, inputs)
     _existing(path, "Source")
     _check_rename(path, target)
@@ -213,7 +245,8 @@ def rename(ctx, inputs, params):
 
 # -- action.move --------------------------------------------------------------------
 
-def _move_args(ctx, inputs) -> Tuple[Path, Path]:
+
+def _move_args(ctx: NodeContext, inputs: Values) -> tuple[Path, Path]:
     src = as_path(ctx, inputs.get("source"), "source")
     dest = as_path(ctx, inputs.get("dest"), "destination")
     target = move_target(src, dest)
@@ -224,7 +257,7 @@ def _move_args(ctx, inputs) -> Tuple[Path, Path]:
     return src, target
 
 
-def _simulate_move(ctx, inputs, params):
+def _simulate_move(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     src, target = _move_args(ctx, inputs)
     lines = [_line("move", f"deplacerait {src} vers {target}", src)]
     if not src.exists():
@@ -232,17 +265,33 @@ def _simulate_move(ctx, inputs, params):
     return {"lines": lines, "outputs": {"path": str(target)}}
 
 
-@flow_node("action.move", "Move", icon="FolderInput",
-           inputs=[_EXEC,
-                   port("source", "path", "Fichier ou dossier a deplacer", "File or folder to move",
-                        "render/out.exr", required=True),
-                   port("dest", "path", "Destination (un dossier existant = dedans)",
-                        "Destination (an existing folder = into it)", "render/old/", required=True)],
-           outputs=[*_EXITS, port("path", "path", "Chemin final", "Final path")],
-           effect=True, simulate=_simulate_move, shelf=52, aliases=["deplacer", "bouger"],
-           doc_fr="Deplace un fichier ou un dossier. N'ecrase jamais : erreur si la destination existe.",
-           doc_en="Moves a file or a folder. Never overwrites: error when the destination exists.")
-def move(ctx, inputs, params):
+@flow_node(
+    "action.move",
+    "Move",
+    icon="FolderInput",
+    inputs=[
+        _EXEC,
+        port(
+            "source", "path", "Fichier ou dossier a deplacer", "File or folder to move", "render/out.exr", required=True
+        ),
+        port(
+            "dest",
+            "path",
+            "Destination (un dossier existant = dedans)",
+            "Destination (an existing folder = into it)",
+            "render/old/",
+            required=True,
+        ),
+    ],
+    outputs=[*_EXITS, port("path", "path", "Chemin final", "Final path")],
+    effect=True,
+    simulate=_simulate_move,
+    shelf=52,
+    aliases=["deplacer", "bouger"],
+    doc_fr="Deplace un fichier ou un dossier. N'ecrase jamais : erreur si la destination existe.",
+    doc_en="Moves a file or a folder. Never overwrites: error when the destination exists.",
+)
+def move(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     src, target = _move_args(ctx, inputs)
     _existing(src, "Source")
     with _fs_errors("Deplacement"):
@@ -252,7 +301,8 @@ def move(ctx, inputs, params):
 
 # -- action.copy --------------------------------------------------------------------
 
-def _copy_args(ctx, inputs, params) -> Tuple[Path, Path, bool, List[Path]]:
+
+def _copy_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Path, Path, bool, list[Path]]:
     values = _values(inputs, params)
     src = as_path(ctx, inputs.get("source"), "source")
     raw = inputs.get("dest")
@@ -279,7 +329,7 @@ def _copy_args(ctx, inputs, params) -> Tuple[Path, Path, bool, List[Path]]:
     return src, target, overwrite, missing
 
 
-def _simulate_copy(ctx, inputs, params):
+def _simulate_copy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     src, target, _overwrite, missing = _copy_args(ctx, inputs, params)
     files = _files_of(src)
     size = sum(f.stat().st_size for f in files if f.exists())
@@ -296,29 +346,60 @@ def _simulate_copy(ctx, inputs, params):
     return {"lines": lines, "outputs": {"path": str(target)}}
 
 
-@flow_node("action.copy", "Copy", icon="Copy",
-           inputs=[_EXEC,
-                   port("source", "path", "Fichier ou dossier a copier", "File or folder to copy",
-                        "assets/CHR/HERO/publish/LAST", required=True),
-                   port("dest", "path", "Destination : un dossier (existant ou finissant par /) = dedans",
-                        "Destination: a folder (existing or ending with /) = into it", "$FLUX/LIVRAISON/",
-                        required=True)],
-           outputs=[*_EXITS, port("path", "path", "Chemin de la copie", "Path of the copy")],
-           params=[port("overwrite", "bool", "Ecraser si la destination existe", "Overwrite when the destination exists",
-                        False, default=False),
-                   port("dest_is", "str", "auto (dossier existant ou finissant par /), folder (copie dedans) "
-                        "ou file (chemin exact de la copie)",
-                        "auto (existing folder or ending with /), folder (copy into it) or file (exact path of the copy)",
-                        "auto", default="auto", choices=COPY_DEST_IS),
-                   port("make_dirs", "bool", "Creer les dossiers manquants", "Create the missing folders", True,
-                        default=True)],
-           destructive={"param": "overwrite", "equals": True}, simulate=_simulate_copy, shelf=51,
-           aliases=["copier", "dupliquer"],
-           doc_fr="Copie un fichier ou un dossier, dans un dossier ou vers un chemin exact. Cree les dossiers "
-                  "manquants. N'ecrase rien sauf avec overwrite.",
-           doc_en="Copies a file or a folder, into a folder or to an exact path. Creates the missing folders. "
-                  "Overwrites nothing unless overwrite is on.")
-def copy(ctx, inputs, params):
+@flow_node(
+    "action.copy",
+    "Copy",
+    icon="Copy",
+    inputs=[
+        _EXEC,
+        port(
+            "source",
+            "path",
+            "Fichier ou dossier a copier",
+            "File or folder to copy",
+            "assets/CHR/HERO/publish/LAST",
+            required=True,
+        ),
+        port(
+            "dest",
+            "path",
+            "Destination : un dossier (existant ou finissant par /) = dedans",
+            "Destination: a folder (existing or ending with /) = into it",
+            "$FLUX/LIVRAISON/",
+            required=True,
+        ),
+    ],
+    outputs=[*_EXITS, port("path", "path", "Chemin de la copie", "Path of the copy")],
+    params=[
+        port(
+            "overwrite",
+            "bool",
+            "Ecraser si la destination existe",
+            "Overwrite when the destination exists",
+            False,
+            default=False,
+        ),
+        port(
+            "dest_is",
+            "str",
+            "auto (dossier existant ou finissant par /), folder (copie dedans) ou file (chemin exact de la copie)",
+            "auto (existing folder or ending with /), folder (copy into it) or file (exact path of the copy)",
+            "auto",
+            default="auto",
+            choices=COPY_DEST_IS,
+        ),
+        port("make_dirs", "bool", "Creer les dossiers manquants", "Create the missing folders", True, default=True),
+    ],
+    destructive={"param": "overwrite", "equals": True},
+    simulate=_simulate_copy,
+    shelf=51,
+    aliases=["copier", "dupliquer"],
+    doc_fr="Copie un fichier ou un dossier, dans un dossier ou vers un chemin exact. Cree les dossiers "
+    "manquants. N'ecrase rien sauf avec overwrite.",
+    doc_en="Copies a file or a folder, into a folder or to an exact path. Creates the missing folders. "
+    "Overwrites nothing unless overwrite is on.",
+)
+def copy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     src, target, overwrite, missing = _copy_args(ctx, inputs, params)
     _existing(src, "Source")
     with _fs_errors("Copie"):
@@ -330,27 +411,44 @@ def copy(ctx, inputs, params):
 
 # -- action.make_dir ----------------------------------------------------------------
 
-def _make_dir_args(ctx, inputs) -> Path:
+
+def _make_dir_args(ctx: NodeContext, inputs: Values) -> Path:
     path = as_path(ctx, inputs.get("path"), "dossier")
     if path.exists() and not path.is_dir():
         raise NodeError(f"Refus : `{path}` existe et c'est un fichier")
     return path
 
 
-def _simulate_make_dir(ctx, inputs, params):
+def _simulate_make_dir(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path = _make_dir_args(ctx, inputs)
     text = f"existe deja : {path}" if path.is_dir() else f"creerait {path}"
     return {"lines": [_line("make_dir", text, path)], "outputs": {"dir": str(path)}}
 
 
-@flow_node("action.make_dir", "MakeDir", icon="FolderPlus",
-           inputs=[_EXEC, port("path", "path", "Dossier a creer (et ses parents)", "Folder to create (and its parents)",
-                               "shot/SEQ010/SH010/review", required=True)],
-           outputs=[*_EXITS, port("dir", "dir", "Le dossier", "The folder")],
-           effect=True, simulate=_simulate_make_dir, shelf=54, aliases=["mkdir", "creer dossier", "nouveau dossier"],
-           doc_fr="Cree un dossier et ses parents. S'il existe deja, rien ne change.",
-           doc_en="Creates a folder and its parents. Nothing changes when it exists.")
-def make_dir_node(ctx, inputs, params):
+@flow_node(
+    "action.make_dir",
+    "MakeDir",
+    icon="FolderPlus",
+    inputs=[
+        _EXEC,
+        port(
+            "path",
+            "path",
+            "Dossier a creer (et ses parents)",
+            "Folder to create (and its parents)",
+            "shot/SEQ010/SH010/review",
+            required=True,
+        ),
+    ],
+    outputs=[*_EXITS, port("dir", "dir", "Le dossier", "The folder")],
+    effect=True,
+    simulate=_simulate_make_dir,
+    shelf=54,
+    aliases=["mkdir", "creer dossier", "nouveau dossier"],
+    doc_fr="Cree un dossier et ses parents. S'il existe deja, rien ne change.",
+    doc_en="Creates a folder and its parents. Nothing changes when it exists.",
+)
+def make_dir_node(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path = _make_dir_args(ctx, inputs)
     with _fs_errors("Creation du dossier"):
         make_dir(path)
@@ -359,11 +457,12 @@ def make_dir_node(ctx, inputs, params):
 
 # -- action.delete ------------------------------------------------------------------
 
-def _delete_args(ctx, inputs, params) -> Tuple[Path, str]:
+
+def _delete_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Path, str]:
     return as_path(ctx, inputs.get("path"), "chemin a supprimer"), _mode(params, DELETE_MODES, "archive")
 
 
-def _simulate_delete(ctx, inputs, params):
+def _simulate_delete(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path, mode = _delete_args(ctx, inputs, params)
     if mode == "erase":
         target = check_destructive_target(path)
@@ -373,25 +472,48 @@ def _simulate_delete(ctx, inputs, params):
             lines.append(_line("warn", f"{target} n'existe pas encore", target))
         return {"lines": lines, "outputs": {"archived_to": None}}
     dest = archive_preview(ctx, path)
-    return {"lines": [_line("archive", f"deplacerait {path} vers {dest}", path)],
-            "outputs": {"archived_to": str(dest)}}
+    return {"lines": [_line("archive", f"deplacerait {path} vers {dest}", path)], "outputs": {"archived_to": str(dest)}}
 
 
-@flow_node("action.delete", "Delete", icon="Trash2",
-           inputs=[_EXEC, port("path", "path", "Fichier ou dossier a supprimer", "File or folder to delete",
-                               "shot/SEQ010/SH010/tmp", required=True)],
-           outputs=[*_EXITS, port("archived_to", "path", "Ou il a ete archive (mode archive)",
-                                  "Where it was archived (archive mode)")],
-           params=[port("mode", "str", "archive (deplace dans ARCHIVE du projet) ou erase (efface)",
-                        "archive (moves into the project ARCHIVE) or erase (deletes)", "archive",
-                        default="archive", choices=DELETE_MODES)],
-           destructive={"param": "mode", "equals": "erase"}, simulate=_simulate_delete, shelf=55,
-           aliases=["supprimer", "effacer", "archiver", "remove"],
-           doc_fr="Archive un fichier ou un dossier du projet dans ARCHIVE/<date>_<ARTISTE>/, "
-                  "ou l'efface definitivement en mode erase.",
-           doc_en="Archives a project file or folder into ARCHIVE/<date>_<ARTIST>/, "
-                  "or erases it for good in erase mode.")
-def delete(ctx, inputs, params):
+@flow_node(
+    "action.delete",
+    "Delete",
+    icon="Trash2",
+    inputs=[
+        _EXEC,
+        port(
+            "path",
+            "path",
+            "Fichier ou dossier a supprimer",
+            "File or folder to delete",
+            "shot/SEQ010/SH010/tmp",
+            required=True,
+        ),
+    ],
+    outputs=[
+        *_EXITS,
+        port("archived_to", "path", "Ou il a ete archive (mode archive)", "Where it was archived (archive mode)"),
+    ],
+    params=[
+        port(
+            "mode",
+            "str",
+            "archive (deplace dans ARCHIVE du projet) ou erase (efface)",
+            "archive (moves into the project ARCHIVE) or erase (deletes)",
+            "archive",
+            default="archive",
+            choices=DELETE_MODES,
+        )
+    ],
+    destructive={"param": "mode", "equals": "erase"},
+    simulate=_simulate_delete,
+    shelf=55,
+    aliases=["supprimer", "effacer", "archiver", "remove"],
+    doc_fr="Archive un fichier ou un dossier du projet dans ARCHIVE/<date>_<ARTISTE>/, "
+    "ou l'efface definitivement en mode erase.",
+    doc_en="Archives a project file or folder into ARCHIVE/<date>_<ARTIST>/, or erases it for good in erase mode.",
+)
+def delete(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path, mode = _delete_args(ctx, inputs, params)
     if mode == "erase":
         target = check_destructive_target(path)
@@ -407,7 +529,8 @@ def delete(ctx, inputs, params):
 
 # -- action.write_json / write_text -------------------------------------------------
 
-def _check_write(path: Path, mode: str, make_dirs: bool) -> List[Path]:
+
+def _check_write(path: Path, mode: str, make_dirs: bool) -> list[Path]:
     """Refusals of a file write (folder, exists in create mode, containment of an
     overwrite, missing parents without make_dirs). Returns the folders to create."""
     if path.is_dir():
@@ -420,78 +543,109 @@ def _check_write(path: Path, mode: str, make_dirs: bool) -> List[Path]:
     return _check_parents(path.parent, make_dirs)
 
 
-def _write_file(ctx, inputs, values) -> Path:
+def _write_file(ctx: NodeContext, inputs: Values, values: Values) -> Path:
     """The file of write_json / write_text: ``dir`` + ``name``, else ``path`` (an
     existing folder as ``path`` = ``path``/``name``)."""
     name = text_of(values.get("name"))
     if text_of(inputs.get("dir")):
         if not name:
-            raise NodeError("`dir` est relie : donne aussi `name`, le nom du fichier a ecrire dedans",
-                            code="E_PARAM_INVALID")
+            raise NodeError(
+                "`dir` est relie : donne aussi `name`, le nom du fichier a ecrire dedans", code="E_PARAM_INVALID"
+            )
         return as_path(ctx, inputs.get("dir"), "dossier") / _file_name(name)
     if inputs.get("path") is None or text_of(inputs.get("path")) == "":
-        if inputs.get("dir") == "":   # linked to an empty value: Path.dir of a folder not created yet (T1)
-            raise NodeError("`dir` est relie mais vide : le dossier n'existe pas encore ? Path.dir est vide tant "
-                            "que le dossier n'existe pas : prends PathJoin.dir, ou relie `path`")
+        if inputs.get("dir") == "":  # linked to an empty value: Path.dir of a folder not created yet (T1)
+            raise NodeError(
+                "`dir` est relie mais vide : le dossier n'existe pas encore ? Path.dir est vide tant "
+                "que le dossier n'existe pas : prends PathJoin.dir, ou relie `path`"
+            )
         raise NodeError("Donne `path` (le fichier) ou `dir` et `name` (un dossier et un nom de fichier)")
     path = as_path(ctx, inputs.get("path"), "fichier")
     if path.is_dir():
         if not name:
-            raise NodeError(f"`{path}` est un dossier : donne `name` pour le fichier a ecrire dedans",
-                            code="E_PARAM_INVALID")
+            raise NodeError(
+                f"`{path}` est un dossier : donne `name` pour le fichier a ecrire dedans", code="E_PARAM_INVALID"
+            )
         path = path / _file_name(name)
     return path
 
 
-def _write_target(ctx, inputs, params, allowed: Tuple[str, ...]) -> Tuple[Path, str, List[Path]]:
+def _write_target(
+    ctx: NodeContext, inputs: Values, params: Values, allowed: tuple[str, ...]
+) -> tuple[Path, str, list[Path]]:
     values = _values(inputs, params)
     path = _write_file(ctx, inputs, values)
     mode = _mode(values, allowed, "create")
     return path, mode, _check_write(path, mode, as_bool(values.get("make_dirs"), True))
 
 
-def _write_ports(example: str) -> list:
+def _write_ports(example: str) -> list[Port]:
     """path / dir inputs of write_json / write_text (one of them is needed)."""
-    return [port("path", "path", "Fichier (ou un dossier existant + name)", "File (or an existing folder + name)",
-                 example),
-            port("dir", "dir", "Dossier ou ecrire (avec name), a la place de path",
-                 "Folder to write into (with name), instead of path", "review/")]
+    return [
+        port("path", "path", "Fichier (ou un dossier existant + name)", "File (or an existing folder + name)", example),
+        port(
+            "dir",
+            "dir",
+            "Dossier ou ecrire (avec name), a la place de path",
+            "Folder to write into (with name), instead of path",
+            "review/",
+        ),
+    ]
 
 
-def _write_params(modes: Tuple[str, ...], doc_fr: str, doc_en: str, example: str) -> list:
-    return [port("mode", "str", doc_fr, doc_en, "create", default="create", choices=modes),
-            port("name", "str", "Nom du fichier quand dir est donne (ou path est un dossier)",
-                 "File name when dir is given (or path is a folder)", example),
-            port("make_dirs", "bool", "Creer les dossiers manquants", "Create the missing folders", True,
-                 default=True)]
+def _write_params(modes: tuple[str, ...], doc_fr: str, doc_en: str, example: str) -> list[Port]:
+    return [
+        port("mode", "str", doc_fr, doc_en, "create", default="create", choices=modes),
+        port(
+            "name",
+            "str",
+            "Nom du fichier quand dir est donne (ou path est un dossier)",
+            "File name when dir is given (or path is a folder)",
+            example,
+        ),
+        port("make_dirs", "bool", "Creer les dossiers manquants", "Create the missing folders", True, default=True),
+    ]
 
 
-def _json_text(data: Any) -> str:
+def _json_text(data: Value) -> str:
     try:
         return json.dumps(data, indent=2, ensure_ascii=False)
     except (TypeError, ValueError) as exc:
         raise NodeError(f"Donnees non ecrivables en JSON : {exc}") from None
 
 
-def _simulate_write_json(ctx, inputs, params):
-    path, mode, missing = _write_target(ctx, inputs, params, WRITE_MODES_JSON)
+def _simulate_write_json(ctx: NodeContext, inputs: Values, params: Values) -> Values:
+    path, _, missing = _write_target(ctx, inputs, params, WRITE_MODES_JSON)
     _json_text(inputs.get("data"))
     text = f"ecrirait {path}" + (" (ecrase l'existant)" if path.exists() else "")
     return {"lines": [*_dirs_line(missing), _line("write", text, path)], "outputs": {"path": str(path)}}
 
 
-@flow_node("action.write_json", "WriteJson", icon="FileJson",
-           inputs=[_EXEC, *_write_ports("review/notes.json"),
-                   port("data", "any", "Donnees a ecrire", "Data to write", {"status": "ok"}, required=True)],
-           outputs=[*_EXITS, port("path", "path", "Fichier ecrit", "Written file")],
-           params=_write_params(WRITE_MODES_JSON, "create (erreur si existe) ou overwrite",
-                                "create (error when it exists) or overwrite", "notes.json"),
-           destructive={"param": "mode", "equals": "overwrite"}, simulate=_simulate_write_json, shelf=62,
-           aliases=["json", "ecrire json", "save json"],
-           doc_fr="Ecrit des donnees dans un fichier JSON (ecrit a cote puis remplace). N'ecrase qu'en mode overwrite.",
-           doc_en="Writes data to a JSON file (written next to it, then swapped in). Overwrites only in overwrite mode.")
-def write_json(ctx, inputs, params):
-    path, _mode_, _missing = _write_target(ctx, inputs, params, WRITE_MODES_JSON)
+@flow_node(
+    "action.write_json",
+    "WriteJson",
+    icon="FileJson",
+    inputs=[
+        _EXEC,
+        *_write_ports("review/notes.json"),
+        port("data", "any", "Donnees a ecrire", "Data to write", {"status": "ok"}, required=True),
+    ],
+    outputs=[*_EXITS, port("path", "path", "Fichier ecrit", "Written file")],
+    params=_write_params(
+        WRITE_MODES_JSON,
+        "create (erreur si existe) ou overwrite",
+        "create (error when it exists) or overwrite",
+        "notes.json",
+    ),
+    destructive={"param": "mode", "equals": "overwrite"},
+    simulate=_simulate_write_json,
+    shelf=62,
+    aliases=["json", "ecrire json", "save json"],
+    doc_fr="Ecrit des donnees dans un fichier JSON (ecrit a cote puis remplace). N'ecrase qu'en mode overwrite.",
+    doc_en="Writes data to a JSON file (written next to it, then swapped in). Overwrites only in overwrite mode.",
+)
+def write_json(ctx: NodeContext, inputs: Values, params: Values) -> Values:
+    path, _, _missing = _write_target(ctx, inputs, params, WRITE_MODES_JSON)
     data = inputs.get("data")
     _json_text(data)
     with _fs_errors("Ecriture JSON"):
@@ -500,7 +654,7 @@ def write_json(ctx, inputs, params):
     return {"path": str(path)}
 
 
-def _simulate_write_text(ctx, inputs, params):
+def _simulate_write_text(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path, mode, missing = _write_target(ctx, inputs, params, WRITE_MODES_TEXT)
     if mode == "append" and path.exists():
         text = f"ajouterait a la fin de {path}"
@@ -509,24 +663,36 @@ def _simulate_write_text(ctx, inputs, params):
     return {"lines": [*_dirs_line(missing), _line("write", text, path)], "outputs": {"path": str(path)}}
 
 
-@flow_node("action.write_text", "WriteText", icon="FileText",
-           inputs=[_EXEC, *_write_ports("review/notes.txt"),
-                   port("text", "str", "Texte a ecrire", "Text to write", "Retake : lumiere trop forte",
-                        required=True)],
-           outputs=[*_EXITS, port("path", "path", "Fichier ecrit", "Written file")],
-           params=_write_params(WRITE_MODES_TEXT, "create (erreur si existe), overwrite ou append (ajoute a la fin)",
-                                "create (error when it exists), overwrite or append (adds at the end)", "notes.txt"),
-           destructive={"param": "mode", "equals": "overwrite"}, simulate=_simulate_write_text, shelf=57,
-           aliases=["texte", "ecrire", "note", "rapport"],
-           doc_fr="Ecrit un fichier texte (note, rapport) : un chemin, ou un dossier et un nom. N'ecrase qu'en "
-                  "mode overwrite ; append ajoute a la fin.",
-           doc_en="Writes a text file (note, report): a path, or a folder and a name. Overwrites only in overwrite "
-                  "mode; append adds at the end.")
-def write_text(ctx, inputs, params):
+@flow_node(
+    "action.write_text",
+    "WriteText",
+    icon="FileText",
+    inputs=[
+        _EXEC,
+        *_write_ports("review/notes.txt"),
+        port("text", "str", "Texte a ecrire", "Text to write", "Retake : lumiere trop forte", required=True),
+    ],
+    outputs=[*_EXITS, port("path", "path", "Fichier ecrit", "Written file")],
+    params=_write_params(
+        WRITE_MODES_TEXT,
+        "create (erreur si existe), overwrite ou append (ajoute a la fin)",
+        "create (error when it exists), overwrite or append (adds at the end)",
+        "notes.txt",
+    ),
+    destructive={"param": "mode", "equals": "overwrite"},
+    simulate=_simulate_write_text,
+    shelf=57,
+    aliases=["texte", "ecrire", "note", "rapport"],
+    doc_fr="Ecrit un fichier texte (note, rapport) : un chemin, ou un dossier et un nom. N'ecrase qu'en "
+    "mode overwrite ; append ajoute a la fin.",
+    doc_en="Writes a text file (note, report): a path, or a folder and a name. Overwrites only in overwrite "
+    "mode; append adds at the end.",
+)
+def write_text(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path, mode, _missing = _write_target(ctx, inputs, params, WRITE_MODES_TEXT)
     text = "" if inputs.get("text") is None else str(inputs.get("text"))
     if mode == "append" and not text.endswith("\n"):
-        text += "\n"     # T1: append = one line per write (a journal), never two writes glued together
+        text += "\n"  # T1: append = one line per write (a journal), never two writes glued together
     with _fs_errors("Ecriture"):
         write_text_file(path, text, append=(mode == "append"))
     return {"path": str(path)}
@@ -534,7 +700,8 @@ def write_text(ctx, inputs, params):
 
 # -- action.create_file -------------------------------------------------------------
 
-def _create_file_args(ctx, inputs, params) -> Tuple[Path, str, List[Path], str]:
+
+def _create_file_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Path, str, list[Path], str]:
     values = _values(inputs, params)
     folder = as_path(ctx, inputs.get("dir"), "dossier")
     name = _file_name(text_of(values.get("name")))
@@ -548,34 +715,53 @@ def _create_file_args(ctx, inputs, params) -> Tuple[Path, str, List[Path], str]:
     return path, mode, missing, "" if text is None else str(text)
 
 
-def _simulate_create_file(ctx, inputs, params):
-    path, _mode_, missing, _text_ = _create_file_args(ctx, inputs, params)
+def _simulate_create_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
+    path, _, missing, _ = _create_file_args(ctx, inputs, params)
     text = f"creerait {path}" + (" (ecrase l'existant)" if path.exists() else "")
     return {"lines": [*_dirs_line(missing), _line("write", text, path)], "outputs": {"path": str(path)}}
 
 
-@flow_node("action.create_file", "CreateFile", icon="FilePlus",
-           inputs=[_EXEC, port("dir", "dir", "Dossier ou creer le fichier", "Folder to create the file in",
-                               "review/", required=True)],
-           outputs=[*_EXITS, port("path", "path", "Fichier cree", "Created file", "review/notes.txt")],
-           params=[port("name", "str", "Nom du fichier (sans dossier)", "File name (no folder)", "notes",
-                        required=True),
-                   port("ext", "str", "Extension (txt, json... ; le point est optionnel, vide = aucune)",
-                        "Extension (txt, json...; the dot is optional, empty = none)", "txt"),
-                   port("text", "str", "Contenu initial (vide par defaut)", "Initial content (empty by default)",
-                        "", default=""),
-                   port("mode", "str", "create (erreur si existe) ou overwrite", "create (error when it exists) or overwrite",
-                        "create", default="create", choices=WRITE_MODES_JSON),
-                   port("make_dirs", "bool", "Creer les dossiers manquants", "Create the missing folders", True,
-                        default=True)],
-           destructive={"param": "mode", "equals": "overwrite"}, simulate=_simulate_create_file, shelf=56,
-           aliases=["creer fichier", "nouveau fichier", "new file", "touch"],
-           doc_fr="Cree un fichier (vide ou avec un texte) dans un dossier, a partir d'un nom et d'une extension. "
-                  "N'ecrase qu'en mode overwrite.",
-           doc_en="Creates a file (empty or with a text) in a folder, from a name and an extension. "
-                  "Overwrites only in overwrite mode.")
-def create_file(ctx, inputs, params):
-    path, _mode_, _missing, text = _create_file_args(ctx, inputs, params)
+@flow_node(
+    "action.create_file",
+    "CreateFile",
+    icon="FilePlus",
+    inputs=[
+        _EXEC,
+        port("dir", "dir", "Dossier ou creer le fichier", "Folder to create the file in", "review/", required=True),
+    ],
+    outputs=[*_EXITS, port("path", "path", "Fichier cree", "Created file", "review/notes.txt")],
+    params=[
+        port("name", "str", "Nom du fichier (sans dossier)", "File name (no folder)", "notes", required=True),
+        port(
+            "ext",
+            "str",
+            "Extension (txt, json... ; le point est optionnel, vide = aucune)",
+            "Extension (txt, json...; the dot is optional, empty = none)",
+            "txt",
+        ),
+        port("text", "str", "Contenu initial (vide par defaut)", "Initial content (empty by default)", "", default=""),
+        port(
+            "mode",
+            "str",
+            "create (erreur si existe) ou overwrite",
+            "create (error when it exists) or overwrite",
+            "create",
+            default="create",
+            choices=WRITE_MODES_JSON,
+        ),
+        port("make_dirs", "bool", "Creer les dossiers manquants", "Create the missing folders", True, default=True),
+    ],
+    destructive={"param": "mode", "equals": "overwrite"},
+    simulate=_simulate_create_file,
+    shelf=56,
+    aliases=["creer fichier", "nouveau fichier", "new file", "touch"],
+    doc_fr="Cree un fichier (vide ou avec un texte) dans un dossier, a partir d'un nom et d'une extension. "
+    "N'ecrase qu'en mode overwrite.",
+    doc_en="Creates a file (empty or with a text) in a folder, from a name and an extension. "
+    "Overwrites only in overwrite mode.",
+)
+def create_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
+    path, _, _missing, text = _create_file_args(ctx, inputs, params)
     with _fs_errors("Creation du fichier"):
         write_text_file(path, text)
     return {"path": str(path)}
@@ -583,25 +769,45 @@ def create_file(ctx, inputs, params):
 
 # -- action.list_files (exec? reader) -----------------------------------------------
 
-@flow_node("action.list_files", "ListFiles", icon="ListTree",
-           inputs=[port("exec", "exec", "Optionnel : relie, la liste se fait a cet endroit du flow",
-                        "Optional: linked, the listing runs at this point of the flow"),
-                   port("folder", "dir", "Dossier a lister", "Folder to list", "render/", required=True)],
-           outputs=[port("then", "exec", "Suite (si exec est relie)", "Next step (when exec is linked)"),
-                    port("files", "list[path]", "Chemins trouves, tries", "Paths found, sorted"),
-                    port("count", "int", "Nombre de chemins", "Number of paths", 12),
-                    port("first", "path", "Premier chemin (vide si aucun)", "First path (empty when none)")],
-           params=[port("pattern", "pattern", "Motif facon Houdini sur le nom (^ exclut)",
-                        "Houdini style pattern on the name (^ excludes)", "*.exr ^*_tmp*", default="*"),
-                   port("recursive", "bool", "Sous-dossiers aussi", "Sub-folders too", False, default=False),
-                   port("kind", "str", "file, dir ou both", "file, dir or both", "file", default="file",
-                        choices=LIST_KINDS)],
-           shelf=58, aliases=["lister", "fichiers", "glob", "ls"],
-           doc_fr="Liste les fichiers (ou dossiers) d'un dossier qui passent un motif. Lecture : tourne aussi en essai a blanc.",
-           doc_en="Lists the files (or folders) of a folder that pass a pattern. Read only: also runs in a dry run.")
-def list_files(ctx, inputs, params):
-    from flux_flows.patterns import PatternError, mask
 
+@flow_node(
+    "action.list_files",
+    "ListFiles",
+    icon="ListTree",
+    inputs=[
+        port(
+            "exec",
+            "exec",
+            "Optionnel : relie, la liste se fait a cet endroit du flow",
+            "Optional: linked, the listing runs at this point of the flow",
+        ),
+        port("folder", "dir", "Dossier a lister", "Folder to list", "render/", required=True),
+    ],
+    outputs=[
+        port("then", "exec", "Suite (si exec est relie)", "Next step (when exec is linked)"),
+        port("files", "list[path]", "Chemins trouves, tries", "Paths found, sorted"),
+        port("count", "int", "Nombre de chemins", "Number of paths", 12),
+        port("first", "path", "Premier chemin (vide si aucun)", "First path (empty when none)"),
+    ],
+    params=[
+        port(
+            "pattern",
+            "pattern",
+            "Motif facon Houdini sur le nom (^ exclut)",
+            "Houdini style pattern on the name (^ excludes)",
+            "*.exr ^*_tmp*",
+            default="*",
+        ),
+        port("recursive", "bool", "Sous-dossiers aussi", "Sub-folders too", False, default=False),
+        port("kind", "str", "file, dir ou both", "file, dir or both", "file", default="file", choices=LIST_KINDS),
+    ],
+    shelf=58,
+    aliases=["lister", "fichiers", "glob", "ls"],
+    doc_fr="Liste les fichiers (ou dossiers) d'un dossier qui passent un motif. "
+    "Lecture : tourne aussi en essai a blanc.",
+    doc_en="Lists the files (or folders) of a folder that pass a pattern. Read only: also runs in a dry run.",
+)
+def list_files(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     folder = as_path(ctx, inputs.get("folder"), "dossier")
     if not folder.is_dir():
         raise NodeError(f"Dossier introuvable : {folder}")
@@ -617,15 +823,16 @@ def list_files(ctx, inputs, params):
         keep = mask(pattern, rels)
     except PatternError as exc:
         raise NodeError(f"Motif invalide : {exc.message}", code="E_PARAM_INVALID") from None
-    files = [p for p, k in zip(found, keep) if k]
+    files = [p for p, k in zip(found, keep, strict=True) if k]
     return {"files": files, "count": len(files), "first": files[0] if files else None}
 
 
 # -- action.wait --------------------------------------------------------------------
 
-def _seconds(inputs) -> float:
+
+def _seconds(inputs: Values) -> float:
     try:
-        seconds = float(inputs.get("seconds"))
+        seconds = float(cast("float", inputs.get("seconds")))
     except (TypeError, ValueError):
         raise NodeError(f"seconds : nombre attendu, recu {inputs.get('seconds')!r}") from None
     if seconds < 0:
@@ -633,18 +840,24 @@ def _seconds(inputs) -> float:
     return seconds
 
 
-def _simulate_wait(ctx, inputs, params):
+def _simulate_wait(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     return {"lines": [_line("wait", f"attendrait {_seconds(inputs):g} s")], "outputs": {}}
 
 
-@flow_node("action.wait", "Wait", icon="Hourglass",
-           inputs=[_EXEC, port("seconds", "float", "Duree en secondes", "Duration in seconds", 5, required=True,
-                               default=5)],
-           outputs=list(_EXITS),
-           effect=True, simulate=_simulate_wait, shelf=59, aliases=["attendre", "pause", "sleep", "delai"],
-           doc_fr="Attend un certain temps avant la suite (s'arrete tout de suite si le run est annule).",
-           doc_en="Waits for a while before the next step (stops at once when the run is cancelled).")
-def wait(ctx, inputs, params):
+@flow_node(
+    "action.wait",
+    "Wait",
+    icon="Hourglass",
+    inputs=[_EXEC, port("seconds", "float", "Duree en secondes", "Duration in seconds", 5, required=True, default=5)],
+    outputs=list(_EXITS),
+    effect=True,
+    simulate=_simulate_wait,
+    shelf=59,
+    aliases=["attendre", "pause", "sleep", "delai"],
+    doc_fr="Attend un certain temps avant la suite (s'arrete tout de suite si le run est annule).",
+    doc_en="Waits for a while before the next step (stops at once when the run is cancelled).",
+)
+def wait(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     seconds = _seconds(inputs)
     # Event.wait sleeps and wakes up as soon as the run is cancelled.
     ctx.cancelled.wait(seconds)
@@ -653,7 +866,8 @@ def wait(ctx, inputs, params):
 
 # -- action.zip_folder --------------------------------------------------------------
 
-def _zip_args(ctx, inputs, params) -> Tuple[Path, Path, Path]:
+
+def _zip_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Path, Path, Path]:
     folder = as_path(ctx, inputs.get("folder"), "dossier a zipper")
     dest = as_path(ctx, inputs.get("dest"), "zip")
     if dest.is_dir():
@@ -669,7 +883,7 @@ def _zip_args(ctx, inputs, params) -> Tuple[Path, Path, Path]:
     return folder, base, zip_path
 
 
-def _simulate_zip(ctx, inputs, params):
+def _simulate_zip(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     folder, _base, zip_path = _zip_args(ctx, inputs, params)
     text = f"zipperait {folder} ({len(_files_of(folder))} fichiers) vers {zip_path}"
     if zip_path.exists():
@@ -677,22 +891,33 @@ def _simulate_zip(ctx, inputs, params):
     return {"lines": [_line("zip", text, zip_path)], "outputs": {"zip": str(zip_path)}}
 
 
-@flow_node("action.zip_folder", "ZipFolder", icon="FileArchive",
-           inputs=[_EXEC,
-                   port("folder", "dir", "Dossier a zipper", "Folder to zip", "assets/CHR/HERO/publish/LAST",
-                        required=True),
-                   port("dest", "path", "Zip a creer (.zip ajoute si absent ; un dossier = dedans)",
-                        "Zip to create (.zip added when missing; a folder = into it)", "$FLUX/LIVRAISON/HERO.zip",
-                        required=True)],
-           outputs=[*_EXITS, port("zip", "path", "Zip cree", "Created zip")],
-           params=[port("overwrite", "bool", "Ecraser un zip existant", "Overwrite an existing zip", False,
-                        default=False)],
-           destructive={"param": "overwrite", "equals": True}, simulate=_simulate_zip, shelf=60,
-           aliases=["zip", "archive zip", "compresser", "livraison"],
-           doc_fr="Zippe un dossier (livraison, sauvegarde avant une modif risquee).",
-           doc_en="Zips a folder (delivery, backup before a risky change).")
-def zip_folder(ctx, inputs, params):
-    folder, base, zip_path = _zip_args(ctx, inputs, params)
+@flow_node(
+    "action.zip_folder",
+    "ZipFolder",
+    icon="FileArchive",
+    inputs=[
+        _EXEC,
+        port("folder", "dir", "Dossier a zipper", "Folder to zip", "assets/CHR/HERO/publish/LAST", required=True),
+        port(
+            "dest",
+            "path",
+            "Zip a creer (.zip ajoute si absent ; un dossier = dedans)",
+            "Zip to create (.zip added when missing; a folder = into it)",
+            "$FLUX/LIVRAISON/HERO.zip",
+            required=True,
+        ),
+    ],
+    outputs=[*_EXITS, port("zip", "path", "Zip cree", "Created zip")],
+    params=[port("overwrite", "bool", "Ecraser un zip existant", "Overwrite an existing zip", False, default=False)],
+    destructive={"param": "overwrite", "equals": True},
+    simulate=_simulate_zip,
+    shelf=60,
+    aliases=["zip", "archive zip", "compresser", "livraison"],
+    doc_fr="Zippe un dossier (livraison, sauvegarde avant une modif risquee).",
+    doc_en="Zips a folder (delivery, backup before a risky change).",
+)
+def zip_folder(ctx: NodeContext, inputs: Values, params: Values) -> Values:
+    folder, base, _ = _zip_args(ctx, inputs, params)
     if not folder.is_dir():
         raise NodeError(f"Dossier introuvable : {folder}")
     with _fs_errors("Zip"):
@@ -703,12 +928,14 @@ def zip_folder(ctx, inputs, params):
 
 # -- action.convert_image -----------------------------------------------------------
 
-def _convert_args(ctx, inputs, params) -> Tuple[Path, Path]:
+
+def _convert_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Path, Path]:
     src = as_path(ctx, inputs.get("source"), "image source")
     dst = as_path(ctx, inputs.get("dest"), "image de sortie")
     if dst.is_dir() or not dst.suffix:
-        raise NodeError(f"Destination `{dst}` : donne un fichier avec son extension (.png, .exr, .jpg...)",
-                        code="E_PARAM_INVALID")
+        raise NodeError(
+            f"Destination `{dst}` : donne un fichier avec son extension (.png, .exr, .jpg...)", code="E_PARAM_INVALID"
+        )
     if dst.exists():
         if not as_bool(params.get("overwrite"), False):
             raise NodeError(f"Refus : `{dst}` existe deja (active overwrite pour ecraser)", code="E_EXISTS")
@@ -716,29 +943,44 @@ def _convert_args(ctx, inputs, params) -> Tuple[Path, Path]:
     return src, dst
 
 
-def _simulate_convert(ctx, inputs, params):
+def _simulate_convert(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     src, dst = _convert_args(ctx, inputs, params)
     text = f"convertirait {src} vers {dst}" + (" (ecrase l'existant)" if dst.exists() else "")
     return {"lines": [_line("convert", text, dst)], "outputs": {"path": str(dst)}}
 
 
-@flow_node("action.convert_image", "ConvertImage", icon="ImageDown",
-           inputs=[_EXEC,
-                   port("source", "path", "Image source", "Source image", "render/beauty.0001.exr", required=True),
-                   port("dest", "path", "Image de sortie (l'extension choisit le format)",
-                        "Output image (the extension picks the format)", "review/beauty.0001.png", required=True)],
-           outputs=[*_EXITS, port("path", "path", "Image ecrite", "Written image")],
-           params=[port("overwrite", "bool", "Ecraser si l'image existe", "Overwrite when the image exists", False,
-                        default=False)],
-           destructive={"param": "overwrite", "equals": True}, simulate=_simulate_convert, shelf=61,
-           aliases=["convertir", "image", "exr", "png", "oiio"],
-           doc_fr="Convertit une image dans un autre format (exr, png, tif, jpg) avec OpenImageIO.",
-           doc_en="Converts an image to another format (exr, png, tif, jpg) with OpenImageIO.")
-def convert_image(ctx, inputs, params):
+@flow_node(
+    "action.convert_image",
+    "ConvertImage",
+    icon="ImageDown",
+    inputs=[
+        _EXEC,
+        port("source", "path", "Image source", "Source image", "render/beauty.0001.exr", required=True),
+        port(
+            "dest",
+            "path",
+            "Image de sortie (l'extension choisit le format)",
+            "Output image (the extension picks the format)",
+            "review/beauty.0001.png",
+            required=True,
+        ),
+    ],
+    outputs=[*_EXITS, port("path", "path", "Image ecrite", "Written image")],
+    params=[
+        port("overwrite", "bool", "Ecraser si l'image existe", "Overwrite when the image exists", False, default=False)
+    ],
+    destructive={"param": "overwrite", "equals": True},
+    simulate=_simulate_convert,
+    shelf=61,
+    aliases=["convertir", "image", "exr", "png", "oiio"],
+    doc_fr="Convertit une image dans un autre format (exr, png, tif, jpg) avec OpenImageIO.",
+    doc_en="Converts an image to another format (exr, png, tif, jpg) with OpenImageIO.",
+)
+def convert_image(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     src, dst = _convert_args(ctx, inputs, params)
     _existing(src, "Image source")
     try:
-        import OpenImageIO  # noqa: F401
+        import OpenImageIO  # noqa: F401, PLC0415  <heavy optional dependency>  # pyright: ignore
     except ImportError:
         raise NodeError("OpenImageIO n'est pas installe avec FLUX sur ce poste") from None
     with _fs_errors("Conversion"):
