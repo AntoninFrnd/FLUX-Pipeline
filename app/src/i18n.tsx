@@ -474,7 +474,7 @@ function readInitialLang(): Lang {
     const stored = localStorage.getItem(LS_KEY)
     if (stored === 'fr' || stored === 'en') return stored
   } catch { /* blocked storage */ }
-  return 'fr'
+  return navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en'
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -483,7 +483,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // Sync the initial language from the backend settings once (may override the cache).
   useEffect(() => {
     api.getSettings().then(s => {
-      if (s.language === 'fr' || s.language === 'en') {
+      // Before the first setup nobody has chosen a language yet: keep the one of Windows.
+      if (!s.first_launch && (s.language === 'fr' || s.language === 'en')) {
         setLangState(s.language)
         try { localStorage.setItem(LS_KEY, s.language) } catch { /* blocked */ }
       }

@@ -36,7 +36,7 @@ import { FirstLaunch }   from './pages/FirstLaunch'
 import { Login }         from './pages/Login'
 import type { Settings } from './types'
 import { applyAccentPreset, followAccentFromOtherWindows } from './lib/accentPresets'
-import { useI18n } from './i18n'
+import { useI18n, useTr } from './i18n'
 import { Toaster, toast } from 'sonner'
 
 // Watches the current user's unread @mentions and pops a floating toast
@@ -254,6 +254,7 @@ function BackendDownScreen() {
 }
 
 export function App() {
+  const { tr } = useTr()
   const { settings, loading } = useSettings()
   // Apply theme CSS vars from settings
   useEffect(() => {
@@ -272,7 +273,7 @@ export function App() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <span className="text-sm text-gray-500">Chargement…</span>
+        <span className="text-sm text-gray-500">{tr('Chargement…', 'Loading…')}</span>
       </div>
     )
   }
