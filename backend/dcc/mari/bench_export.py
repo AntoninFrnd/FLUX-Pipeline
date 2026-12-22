@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import contextlib
 import glob
-import itertools
 import os
 import shutil
 import tempfile
@@ -111,7 +110,7 @@ def tile_timeline(started_wall: float, files: list, mtimes: dict[str, Any] | Non
     stamps.sort()
     if not stamps:
         return {"tiles": 0}
-    gaps = [b - a for a, b in itertools.pairwise(stamps)]
+    gaps = [b - a for a, b in zip(stamps, stamps[1:])]  # noqa: B905, RUF007  pairwise needs 3.10
     return {
         "tiles": len(stamps),
         "first_s": stamps[0] - started_wall,

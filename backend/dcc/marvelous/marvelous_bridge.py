@@ -27,21 +27,19 @@
 #
 # NOTE: export_api function names and ImportExportOption fields changed across
 # Marvelous versions; they are looked up defensively and must be verified live.
-# Marvelous's objects have no types.
+# Marvelous's objects have no types, and its Python may lack typing and contextlib: import neither.
 # Imports beside the code they serve, prints for the software's console, host API names.
-# ruff: noqa: ANN401, T201, SIM105, UP031, UP045
-# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false, reportAttributeAccessIssue=false, reportOptionalMemberAccess=false, reportMissingTypeArgument=false, reportUnknownLambdaType=false, reportConstantRedefinition=false, reportPossiblyUnboundVariable=false, reportGeneralTypeIssues=false, reportUnusedVariable=false, reportArgumentType=false, reportCallIssue=false
+# ruff: noqa: ANN001, ANN202, T201, SIM105, UP031
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false, reportAttributeAccessIssue=false, reportOptionalMemberAccess=false, reportMissingTypeArgument=false, reportUnknownLambdaType=false, reportConstantRedefinition=false, reportPossiblyUnboundVariable=false, reportGeneralTypeIssues=false, reportUnusedVariable=false, reportArgumentType=false, reportCallIssue=false, reportMissingParameterType=false
 # Not formatted: Marvelous' editor mangles double quotes.
 # fmt: off
 
 import builtins
-import contextlib
 import json
 import os
 import re
 import sys
 import time as _time
-from typing import Any, Optional
 
 try:
     import export_api as _export_api
@@ -59,7 +57,7 @@ _STATE_KEY = '_flux_marvelous_bridge'
 _NL = chr(10)
 
 
-def _temp_dir() -> Any:
+def _temp_dir():
     for key in ('FLUX_MD_MAILBOX_ROOT', 'TEMP', 'TMP'):
         val = os.environ.get(key)
         if val:
@@ -74,7 +72,7 @@ PYLIB = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 
 _LOG_NAME = 'flux_marvelous_bridge.log'
 
 
-def _state() -> Any:
+def _state():
     st = getattr(builtins, _STATE_KEY, None)
     if st is None:
         st = {'running': False, 'stop': False}
@@ -93,7 +91,7 @@ def _diag(msg: str) -> None:
     print('[FLUX] ' + msg)
 
 
-def _has(module: Any) -> bool:
+def _has(module) -> bool:
     try:
         __import__(module)
         return True
@@ -101,7 +99,7 @@ def _has(module: Any) -> bool:
         return False
 
 
-def _environment() -> Any:
+def _environment():
     '''What this Marvelous Python offers, for the log (the next surprise is read there).'''
     found = []
     for m in ('ctypes', '_socket', 'select', 'threading', '_json'):
@@ -114,7 +112,7 @@ def _environment() -> Any:
 # -- Windows message pump: keeps Marvelous' interface alive while we serve --------
 
 
-def _make_pump() -> Any:
+def _make_pump():
     '''A function that dispatches Marvelous' pending window messages and returns False
     when Marvelous is closing (WM_QUIT); None when ctypes is missing (one-shot mode).
     No-op outside Windows.'''
@@ -147,7 +145,7 @@ def _make_pump() -> Any:
 # -- mailbox ---------------------------------------------------------------------
 
 
-def _write_json(path: str, data: Any) -> None:
+def _write_json(path: str, data) -> None:
     tmp = path + '.tmp'
     with open(tmp, 'w') as fh:
         json.dump(data, fh)
@@ -163,14 +161,14 @@ def _heartbeat(mode: str) -> None:
         _diag(f'heartbeat failed: {exc!r}')
 
 
-def _pending() -> Any:
+def _pending():
     # Oldest first: request names are random ids, their order says nothing.
     try:
         paths = [os.path.join(MAILBOX, n) for n in os.listdir(MAILBOX) if n.endswith('.req')]
     except OSError:
         return []
 
-    def age(path: str) -> Any:
+    def age(path: str):
         try:
             return os.path.getmtime(path)
         except OSError:
@@ -202,14 +200,14 @@ _OPTION_FIELDS = {
 }
 
 
-def _module(name: str) -> Any:
+def _module(name: str):
     try:
         return __import__(name)
     except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return None
 
 
-def _export_functions(fmt: str) -> Any:
+def _export_functions(fmt: str):
     # Functions that write *fmt*: export_api ones named after the format (ExportOBJ,
     # ExportAlembicW...), plus for .zprj the utility_api project savers.
     words = _FORMAT_WORDS.get(fmt, (fmt,))
@@ -231,7 +229,7 @@ def _export_functions(fmt: str) -> Any:
     return found
 
 
-def _formats() -> Any:
+def _formats():
     return [f for f in _FORMAT_WORDS if _export_functions(f)]
 
 
@@ -245,7 +243,7 @@ _SIG_RE = re.compile('([A-Za-z_][A-Za-z0-9_]*)[(]([^()]*)[)] *->')
 _ARG_SPLIT = re.compile(', *(?=[A-Za-z_][A-Za-z0-9_]*: )')
 
 
-def _signatures(fn: Any) -> Any:
+def _signatures(fn):
     # [[type, ...], ...]: one list of argument types per overload.
     doc = getattr(fn, '__doc__', None) or ''
     name = getattr(fn, '__name__', '')
@@ -264,7 +262,7 @@ def _signatures(fn: Any) -> Any:
     return sigs
 
 
-def _find_class(short: str) -> Any:
+def _find_class(short: str):
     # The class *short* (ImportExportOption, ExportUSDOption...) in whichever module
     # Marvelous registered it.
     names = ['ApiTypes', 'export_api', 'import_api', 'utility_api', 'fabric_api', 'pattern_api']
@@ -276,7 +274,7 @@ def _find_class(short: str) -> Any:
     return None
 
 
-def _fill_option(obj: Any, opts: dict) -> Any:
+def _fill_option(obj, opts: dict):
     # Set the FLUX options on an ImportExportOption (only the fields it has).
     for key, fields in _OPTION_FIELDS.items():
         if key not in opts or opts[key] is None:
@@ -291,7 +289,7 @@ def _fill_option(obj: Any, opts: dict) -> Any:
     return obj
 
 
-def _build_args(types: Any, path: str, opts: dict) -> Any:
+def _build_args(types, path: str, opts: dict):
     # Arguments for one signature, or None when a type is unknown.
     args = []
     for typ in types:
@@ -319,7 +317,7 @@ def _build_args(types: Any, path: str, opts: dict) -> Any:
     return args
 
 
-def _candidates(fmt: str, path: str, opts: dict) -> Any:
+def _candidates(fmt: str, path: str, opts: dict):
     # [(label, fn, args)] best first: calls that pass option objects first (the
     # path-only variants may open Marvelous' own export dialog), then the rest.
     out = []
@@ -340,7 +338,7 @@ def _candidates(fmt: str, path: str, opts: dict) -> Any:
     return [(c[2], c[3], c[4]) for c in out]
 
 
-def _written(path: str, out_dir: str, ext: str, before: Any) -> Any:
+def _written(path: str, out_dir: str, ext: str, before):
     # Files of *ext* that appeared in *out_dir* (or *path* itself).
     if os.path.isfile(path):
         return [path]
@@ -355,7 +353,7 @@ def _written(path: str, out_dir: str, ext: str, before: Any) -> Any:
     return sorted(files)
 
 
-def _call_export(fmt: str, path: str, opts: dict) -> Any:
+def _call_export(fmt: str, path: str, opts: dict):
     # Call the candidates of *fmt* until one really writes a file.
     cands = _candidates(fmt, path, opts)
     if not cands:
@@ -401,7 +399,7 @@ _IMPORT_WORDS = {
 }
 
 
-def _import_functions(fmt: str) -> Any:
+def _import_functions(fmt: str):
     # import_api functions named after *fmt* first, then the generic file importer
     # (ImportFile), which picks the reader from the extension.
     mod = _module('import_api')
@@ -463,7 +461,7 @@ def _do_import(config: dict) -> dict:
     return {'status': 'error', 'msg': 'import .{} refuse par Marvelous : {}'.format(fmt, ' | '.join(errors))}
 
 
-def _inventory() -> Any:
+def _inventory():
     # Every export / import function with its signatures, for the log.
     rows = []
     for mod_name in ('export_api', 'import_api', 'utility_api'):
@@ -477,7 +475,7 @@ def _inventory() -> Any:
 
 
 
-def _project() -> Any:
+def _project():
     # (project name, project file path) of the open Marvelous project, best effort.
     util = _module('utility_api')
     name, path = '', ''
@@ -501,7 +499,7 @@ def _project() -> Any:
     return name, path
 
 
-def _count(module_name: str, attrs: Any) -> Any:
+def _count(module_name: str, attrs):
     mod = _module(module_name)
     for attr in attrs:
         fn = getattr(mod, attr, None) if mod else None
@@ -573,7 +571,7 @@ def _do_export(config: dict) -> dict:
 
 
 def _secret() -> str:
-    # The machine secret of the run action. Marvelous execs this script (no __file__) -> Any:
+    # The machine secret of the run action. Marvelous execs this script (no __file__):
     # read from %APPDATA%/FluxPipeline/bridge_secret.txt, created by the FLUX install.
     appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
     try:
@@ -583,7 +581,7 @@ def _secret() -> str:
         return ''
 
 
-def _same(a: Any, b: Any) -> Any:
+def _same(a, b):
     try:
         import hmac  # noqa: PLC0415  loaded on use
         return hmac.compare_digest(a, b)
@@ -591,14 +589,14 @@ def _same(a: Any, b: Any) -> Any:
         return a == b
 
 
-def _verb_args(cmd: dict) -> Any:
+def _verb_args(cmd: dict):
     # Flows verbs send their fields at the top level; config is accepted too.
     cfg = dict(cmd.get('config') or {})
     cfg.update({k: v for k, v in cmd.items() if k not in ('action', 'config')})
     return cfg
 
 
-def _do_open(cfg: dict) -> Any:
+def _do_open(cfg: dict):
     # A .zprj replaces the scene: Marvelous does not tell whether it is modified.
     path = str(cfg.get('path') or '').replace(chr(92), '/')
     if not path.lower().endswith('.zprj'):
@@ -619,14 +617,14 @@ def _save_zprj(path: str) -> dict:
     return {'status': 'ok', 'project': path, 'files': got}
 
 
-def _do_save(cfg: dict) -> Any:
+def _do_save(cfg: dict):
     _name, path = _project()
     if not path.lower().endswith('.zprj'):
         return {'status': 'error', 'msg': 'projet jamais enregistre (ou chemin inconnu) : utilise mvdSaveAs'}
     return _save_zprj(path.replace(chr(92), '/'))
 
 
-def _do_save_as(cfg: dict) -> Any:
+def _do_save_as(cfg: dict):
     path = str(cfg.get('path') or '').replace(chr(92), '/')
     if not path.lower().endswith('.zprj'):
         return {'status': 'error', 'msg': 'save_as : un projet .zprj attendu'}
@@ -657,7 +655,7 @@ def _do_run(cfg: dict) -> dict:
 _VERBS = {'open': _do_open, 'save': _do_save, 'save_as': _do_save_as, 'run': _do_run}
 
 
-def _dispatch(cmd: dict) -> Any:
+def _dispatch(cmd: dict):
     action = cmd.get('action', '')
     if action in _VERBS:
         if not _MD_AVAILABLE:
@@ -677,7 +675,7 @@ def _dispatch(cmd: dict) -> Any:
     return {'status': 'error', 'msg': f'unknown action: {action}'}
 
 
-def _serve_request(req_path: str) -> Any:
+def _serve_request(req_path: str):
     '''Answer one request file; returns its action.'''
     work = req_path[:-4] + '.work'
     try:
@@ -696,12 +694,14 @@ def _serve_request(req_path: str) -> Any:
         _write_json(req_path[:-4] + '.resp', resp)
     except OSError as exc:
         _diag(f'answer not written: {exc!r}')
-    with contextlib.suppress(OSError):
+    try:
         os.remove(work)
+    except OSError:
+        pass
     return str(cmd.get('action', ''))
 
 
-def serve(pump: Optional[bool] = None) -> None:
+def serve(pump=None) -> None:
     '''Serve FLUX until Marvelous closes or FLUX sends shutdown (never returns before).
 
     *pump*: the message pump (tests); default = Marvelous' Windows queue, or one-shot
@@ -750,8 +750,10 @@ def serve(pump: Optional[bool] = None) -> None:
                 _time.sleep(POLL_S)
     finally:
         st['running'] = False
-        with contextlib.suppress(OSError):
+        try:
             os.remove(os.path.join(MAILBOX, 'alive.json'))
+        except OSError:
+            pass
         _diag('Marvelous bridge stopped')
 
 
