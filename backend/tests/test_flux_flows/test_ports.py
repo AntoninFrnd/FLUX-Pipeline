@@ -9,9 +9,12 @@ from types import SimpleNamespace
 from unittest import mock
 
 import node_packs
+from core import dcc_instances
+from features.dispatcher import api as dispatcher_door
 from flow_ports import FluxFolders, plug_flow_ports
 from flux_flows import board_mentions, engine, hosts, locations, pages, ports, resolver, rights, switch, validate
-from flux_flows.bridges import softs
+from flux_flows.bridges import headless, primitives, session, softs
+from flux_flows.nodes import common
 
 
 class ForgottenHost(unittest.TestCase):
@@ -34,6 +37,9 @@ class ForgottenHost(unittest.TestCase):
             "publish_engine": lambda: switch.publish_engine("DEMO"),
             "current_rights": rights.current_rights,
             "page_for": lambda: pages.page_for(pages.Access(users=["OLD"]), "NEW"),
+            "launch": lambda: primitives.launch("maya"),
+            "find_mayapy": headless.find_mayapy,
+            "as_path": lambda: common.as_path(None, "$FLUX/x"),
             "port_range": lambda: softs.port_range("maya"),
             "notify_comments": lambda: board_mentions.notify_comments(comment, "ADAM", "DEMO", "board"),
         }
@@ -56,7 +62,8 @@ class HostWithoutFlux(unittest.TestCase):
         settings = SimpleNamespace(
             project_config=lambda project: {"publish_engine": "v2"}, dcc_port_ranges=lambda: {"Maya": (9000, 2)}
         )
-        host = ports.FlowPorts(folders=folders, settings=settings, artists=artists, mentions=mock.Mock())
+        unused = mock.Mock()
+        host = ports.FlowPorts(folders, settings, artists, mentions=unused, programs=unused, archive=unused, jobs=unused)
         with mock.patch.object(ports, "_plugged", host):
             roots = locations.roots_for(user="LEA", project="DEMO")
             self.assertEqual(roots["team"], root / "team" / "extensions" / "flows")
@@ -71,6 +78,24 @@ class HostWithoutFlux(unittest.TestCase):
 
 
 class FluxHost(unittest.TestCase):
+    def test_a_refused_job_keeps_its_text(self) -> None:
+        job = ports.FlowJob("t", "ADAM", "DEMO", None, tasks=[], priority=100, metadata={})
+        refusal = dispatcher_door.DispatchError("no program declared")
+        with (
+            mock.patch.object(dispatcher_door, "submit", side_effect=refusal),
+            self.assertRaisesRegex(ports.JobRefusedError, "no program declared"),
+        ):
+            ports.plugged_ports().jobs.send(job)
+
+    def test_a_lost_instance_keeps_its_text(self) -> None:
+        lost = dcc_instances.InstanceLostError("choose another one")
+        running = [{"port": 48884, "pid": 3}]
+        with (
+            mock.patch.object(dcc_instances, "resolve_port", side_effect=lost),
+            self.assertRaisesRegex(session.BridgeError, "choose another one"),
+        ):
+            session.find_instance("houdini", instances=running)
+
     def test_the_node_packs_bring_the_ports(self) -> None:
         with mock.patch.object(ports, "_plugged", None):
             node_packs.plug_node_packs()
@@ -87,7 +112,7 @@ class FluxHost(unittest.TestCase):
         text = "@old @New @adam @nobody"
         with (
             mock.patch("features.activity.api.get_user_list", return_value=["ADAM", "NEW"]),
-            mock.patch("features.accounts.api.load_aliases", return_value={"OLD": "NEW"}),
+            mock.patch("features.activity.api.load_aliases", return_value={"OLD": "NEW"}),
             mock.patch("features.notify.api.on_mentions") as notified,
         ):
             plug_flow_ports()

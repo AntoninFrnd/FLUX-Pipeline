@@ -16,7 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from flow_ports import plug_flow_ports
+from flow_ports import FluxPrograms, plug_flow_ports
 
 if TYPE_CHECKING:
     from flux_activity import Audience
@@ -48,19 +48,9 @@ def plug_node_packs() -> None:
     dispatcher_nodes.use_dispatcher(dispatcher_door.dispatcher)
     production_nodes.use_production(FluxProduction())
     activity_nodes.use_activity(FluxActivity())
-    launcher_nodes.use_launcher(launch_with_settings)
+    launcher_nodes.use_launcher(FluxPrograms().launch_dcc)
     calendar_nodes.use_calendar(FluxCalendar())
     registry.use_packs(NODE_PACKS)
-
-
-def launch_with_settings(launcher_key: str, scene: str) -> bool:
-    """Start *launcher_key* on *scene* through the launcher door (settings exe paths, startup scripts).
-
-    The door is looked up at call time, so the tests' patches of its launch_dcc are followed.
-    """
-    from features.launcher import api as launcher_door  # noqa: PLC0415 - read at call time
-
-    return launcher_door.launch_dcc(launcher_key, scene)
 
 
 class FluxCalendar:

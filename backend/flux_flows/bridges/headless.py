@@ -33,6 +33,7 @@ from typing import Any, Callable, Dict, Optional
 from flux_flows.bridges import softs
 from flux_flows.bridges.primitives import BridgeError
 from flux_flows.bridges.session import Session
+from flux_flows.ports import plugged_ports
 
 READY_TIMEOUT_S = 180.0
 
@@ -124,16 +125,12 @@ def worker_script() -> Path:
 
 def find_hython() -> Optional[Path]:
     """hython next to the Houdini the launcher resolves (chosen exe first, then newest install)."""
-    from features.launcher.api import find_next_to
-
-    return find_next_to("houdini", "hython.exe" if platform.system() == "Windows" else "hython")
+    return plugged_ports().programs.program_next_to("houdini", "hython.exe" if platform.system() == "Windows" else "hython")
 
 
 def find_mayapy() -> Optional[Path]:
     """mayapy next to the Maya the launcher resolves (chosen exe first, then newest install)."""
-    from features.launcher.api import find_next_to
-
-    return find_next_to("maya", "mayapy.exe" if platform.system() == "Windows" else "mayapy")
+    return plugged_ports().programs.program_next_to("maya", "mayapy.exe" if platform.system() == "Windows" else "mayapy")
 
 
 def find_exe(soft: str) -> Optional[Path]:
@@ -143,12 +140,6 @@ def find_exe(soft: str) -> Optional[Path]:
     if kind == "mayapy":
         return find_mayapy()
     return None
-
-
-def _child_env() -> Dict[str, str]:
-    from features.launcher.api import clean_environment as child_env
-
-    return child_env()
 
 
 class WorkerSession(Session):
@@ -271,4 +262,4 @@ def start_worker(soft: str, scene: str = "", *, cancelled: Optional[threading.Ev
     if exe is None:
         raise BridgeError(f"{spec.headless} introuvable (installe {spec.label} ou regle son chemin)")
     command = [str(exe), str(worker_script()), spec.soft] + ([str(scene)] if scene else [])
-    return WorkerSession(spec.soft, command, env=_child_env(), ready_timeout=ready_timeout, cancelled=cancelled)
+    return WorkerSession(spec.soft, command, env=plugged_ports().programs.clean_environment(), ready_timeout=ready_timeout, cancelled=cancelled)

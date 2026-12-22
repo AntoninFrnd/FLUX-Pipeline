@@ -29,6 +29,7 @@ from flux_flows.nodes.common import (
 )
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_runtime.files import force_remove
 
 _EXEC = port("exec", "exec", required=True)
 _EXITS = [port("then", "exec", "Suite si reussi", "Next step on success"),
@@ -401,8 +402,6 @@ def delete(ctx, inputs, params):
     if mode == "erase":
         target = check_destructive_target(path)
         _existing(target, "Chemin")
-        from core.paths import force_remove
-
         with _fs_errors("Suppression"):
             force_remove(target)
         ctx.log(f"efface : {target}")

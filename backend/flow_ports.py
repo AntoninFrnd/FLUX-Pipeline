@@ -9,18 +9,22 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
-from flux_flows.ports import FlowPorts, use_ports
+from flux_flows.ports import FlowJob, FlowPorts, JobRefusedError, use_ports
 
 
 def plug_flow_ports() -> None:
-    """Give Flows the folders, settings, artists and mentions of FLUX."""
+    """Give Flows the FLUX side of each of its ports."""
     use_ports(
         FlowPorts(
             folders=FluxFolders(),
             settings=FluxSettings(),
             artists=FluxArtists(),
             mentions=FluxMentions(),
+            programs=FluxPrograms(),
+            archive=FluxArchive(),
+            jobs=FluxJobs(),
         )
     )
 
@@ -70,6 +74,12 @@ class FluxFolders:
 
         return paths.from_flux_token(text)
 
+    def portable_path(self, path: Path | str) -> str:
+        """The "$FLUX/..." form of a path under FLUX_ROOT."""
+        from core import paths  # noqa: PLC0415
+
+        return paths.to_flux_token(path)
+
 
 class FluxSettings:
     """project.json through the folder manager door, and the DCC ports of core.constants."""
@@ -115,9 +125,10 @@ class FluxMentions:
 
     def notify(self, text: str, author: str, project: str, page: str) -> bool:
         """Send the phone notification of the notify door to the artists named."""
+        from features.activity import api as activity_door  # noqa: PLC0415
         from features.notify import api as notify_door  # noqa: PLC0415
 
-        targets = mentioned_artists(text, author)
+        targets = activity_door.mentioned_artists(text, author)
         if not targets:
             return False
 
@@ -125,27 +136,72 @@ class FluxMentions:
         return True
 
 
-def mentioned_artists(text: str, author: str) -> list[str]:
-    """The current names of the artists written as @name in *text*, *author* left out."""
-    from features.accounts import api as accounts_door  # noqa: PLC0415
-    from features.activity import api as activity_door  # noqa: PLC0415
+class FluxPrograms:
+    """The launcher door: exe paths of the user settings, startup scripts, FLUX's Python kept out of the children."""
 
-    pings = activity_door.parse_pings(text)
-    if not pings:
-        return []
+    def launch_dcc(self, launcher_key: str, scene: str | None) -> bool:
+        """Start a DCC with its FLUX startup scripts."""
+        from features.launcher import api as launcher_door  # noqa: PLC0415
 
-    known = {user.lower(): user for user in activity_door.get_user_list()}
-    renamed = accounts_door.load_aliases()
-    for old, current in renamed.items():
-        artist = known.get(current.lower())
-        if artist:
-            known.setdefault(old.lower(), artist)
+        return launcher_door.launch_dcc(launcher_key, scene)
 
-    targets: list[str] = []
-    for ping in pings:
-        artist = known.get(ping.lower())
-        if not artist or artist in targets:
-            continue
-        if not accounts_door.same_user(artist, author, renamed):
-            targets.append(artist)
-    return targets
+    def launch_exe(self, exe: str, scene: str | None, label: str) -> bool:
+        """Start the program of an extension bridge."""
+        from features.launcher import api as launcher_door  # noqa: PLC0415
+
+        return launcher_door.launch_exe(exe, scene, label=label)
+
+    def dcc_exe(self, launcher_key: str) -> str | None:
+        """The exe chosen in the settings, else the best one detected."""
+        from features.launcher import api as launcher_door  # noqa: PLC0415
+
+        return launcher_door.resolve_exe(launcher_key)
+
+    def program_next_to(self, launcher_key: str, program: str) -> Path | None:
+        """*program* next to the exe of a DCC, chosen exe first."""
+        from features.launcher import api as launcher_door  # noqa: PLC0415
+
+        return launcher_door.find_next_to(launcher_key, program)
+
+    def clean_environment(self) -> dict[str, str]:
+        """The environment without FLUX's Python."""
+        from features.launcher import api as launcher_door  # noqa: PLC0415
+
+        return launcher_door.clean_environment()
+
+
+class FluxArchive:
+    """<project>/ARCHIVE/<date>_<ARTIST>/ through the production door."""
+
+    def destination(self, project_path: Path, relative: str, user: str | None) -> Path | None:
+        """Where the file would land today."""
+        from features.production import api as production_door  # noqa: PLC0415
+
+        return production_door.archive_destination(project_path, relative, user)
+
+    def archive(self, project_path: Path, relative: str, user: str | None) -> str:
+        """Move the file into the project ARCHIVE."""
+        from features.production import api as production_door  # noqa: PLC0415
+
+        return production_door.archive_folder(project_path, relative, user)
+
+
+class FluxJobs:
+    """The dispatcher door: this workstation or Tractor, as the project settings say."""
+
+    def send(self, job: FlowJob) -> Mapping[str, Any]:
+        """Submit the job; the refusals of the dispatcher keep their text."""
+        from features.dispatcher import api as dispatcher_door  # noqa: PLC0415
+
+        dispatched = dispatcher_door.DispatchJob(
+            title=job.title,
+            user=job.user,
+            project=job.project,
+            tasks=job.tasks,
+            priority=job.priority,
+            metadata=job.metadata,
+        )
+        try:
+            return dispatcher_door.submit(dispatched, job.project_path)
+        except dispatcher_door.DispatchError as exc:
+            raise JobRefusedError(str(exc)) from exc

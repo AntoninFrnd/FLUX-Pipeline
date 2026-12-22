@@ -40,6 +40,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from dcc import api as dcc_api
 from flux_flows import events, hosts, runs
 from flux_flows.ports import plugged_ports
 
@@ -293,8 +294,8 @@ class Scheduler:
         self.scan_fn = scan_fn or scan_active
         self.now_fn = now_fn
         self.beat_s, self.refresh_s = beat_s, refresh_s
-        self.instances_fn = instances_fn or _scan_instances
-        self.context_fn = context_fn or _instance_context
+        self.instances_fn = instances_fn or dcc_api.scan_instances
+        self.context_fn = context_fn or dcc_api.instance_context
         self.max_watchers = max_watchers
         self.user: Optional[str] = None
         self.flows: List[ActiveFlow] = []
@@ -816,18 +817,6 @@ def page_data_folders(page: str, collection: str, project: Optional[str]) -> Lis
 
 def _current_user() -> Optional[str]:
     return plugged_ports().artists.current_user()
-
-
-def _scan_instances(dcc: str) -> List[dict]:
-    from core.dcc_instances import scan_instances
-
-    return scan_instances(dcc)
-
-
-def _instance_context(dcc: str, port: int) -> dict:
-    from core.dcc_context import instance_context
-
-    return instance_context(dcc, port)
 
 
 # -- module singleton (main.py lifespan) -------------------------------------------------------------

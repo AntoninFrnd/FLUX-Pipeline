@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from flux_flows.bridges import softs
+from flux_flows.ports import plugged_ports
 from dcc import api as dcc_api
 
 LOCAL_HOST = "127.0.0.1"
@@ -108,23 +109,19 @@ def scan_ports(soft: str) -> List[Dict[str, Any]]:
             if ping(spec.soft, p).get("ok"):
                 found.append({"id": f"{spec.soft}:{p}", "dcc": spec.soft, "port": p, "pid": None})
         return found
-    from core.dcc_instances import scan_instances
-
-    return list(scan_instances(spec.dcc_key))
+    return dcc_api.scan_instances(spec.dcc_key)
 
 
 def launch(soft: str, scene: Optional[str] = None) -> bool:
     """Start *soft* detached from FLUX (optionally on *scene*). False when no exe is found."""
     spec = softs.get(soft)
+    programs = plugged_ports().programs
     if spec.extension:
-        from features.launcher.api import launch_exe
         from flux_flows.bridges import extension
 
         exe = extension.find_exe(extension.get(spec.soft))
-        return bool(exe) and bool(launch_exe(exe, scene or None, label=spec.label))
-    from features.launcher.api import launch_dcc
-
-    return bool(launch_dcc(spec.launcher_key, scene or None))
+        return bool(exe) and programs.launch_exe(exe, scene or None, spec.label)
+    return programs.launch_dcc(spec.launcher_key, scene or None)
 
 
 def ping(soft: str, port: Optional[int] = None) -> Dict[str, Any]:

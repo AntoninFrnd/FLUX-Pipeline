@@ -1,4 +1,4 @@
-"""What Flows asks of the pipe it runs in: folders, settings, artists and mentions (ADR 0100 point 1).
+"""What Flows asks of the pipe it runs in: folders, settings, artists, programs, archive, jobs (ADR 0100 point 1).
 
 The engine knows no FLUX module: it calls these contracts, and its host plugs one implementation of each at
 startup with ``use_ports`` (the FLUX backend: ``backend/flow_ports.py``). Several calls raise RuntimeError while
@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class PortsNotPluggedError(Exception):
@@ -22,7 +22,7 @@ class PortsNotPluggedError(Exception):
 
 
 class PipeFolders(Protocol):
-    """Where the pipe keeps its files. Every method but ``root`` raises RuntimeError without a root folder."""
+    """Where the pipe keeps its files. Without a root folder, every folder method but ``root`` raises RuntimeError."""
 
     def root(self) -> Path | None:
         """The root folder of the pipe, None before the first setup."""
@@ -50,6 +50,10 @@ class PipeFolders(Protocol):
 
     def expand_root(self, text: str) -> Path:
         """*text* with a leading root token replaced by this machine's root; other paths are unchanged."""
+        ...
+
+    def portable_path(self, path: Path | str) -> str:
+        """*path* with this machine's root replaced by the root token; a path outside the root is unchanged."""
         ...
 
 
@@ -89,6 +93,67 @@ class Mentions(Protocol):
         ...
 
 
+class ProgramLauncher(Protocol):
+    """The DCCs installed on this machine. *launcher_key* names one: maya, houdini, substance_painter..."""
+
+    def launch_dcc(self, launcher_key: str, scene: str | None) -> bool:
+        """Start a DCC detached, on *scene* or empty; True once started."""
+        ...
+
+    def launch_exe(self, exe: str, scene: str | None, label: str) -> bool:
+        """Start any program detached like a DCC, *label* naming it in the log; True once started."""
+        ...
+
+    def dcc_exe(self, launcher_key: str) -> str | None:
+        """The executable of a DCC, None when it is not installed."""
+        ...
+
+    def program_next_to(self, launcher_key: str, program: str) -> Path | None:
+        """*program* (hython.exe, mayapy.exe) installed next to the executable of a DCC."""
+        ...
+
+    def clean_environment(self) -> dict[str, str]:
+        """The environment for a child process, without the Python of the host."""
+        ...
+
+
+class ProjectArchive(Protocol):
+    """Files put aside in the project instead of being erased. *relative* is relative to the project folder."""
+
+    def destination(self, project_path: Path, relative: str, user: str | None) -> Path | None:
+        """Where ``archive`` would move the file, None when it would refuse. Moves nothing."""
+        ...
+
+    def archive(self, project_path: Path, relative: str, user: str | None) -> str:
+        """Move the file or folder; its new relative path. ValueError when refused, OSError when the move fails."""
+        ...
+
+
+@dataclass(frozen=True)
+class FlowJob:
+    """The tasks collected by a dispatch loop, to send as one job."""
+
+    title: str
+    user: str
+    project: str
+    project_path: Path | None
+    tasks: list[Any]  # made by the host's own submit node, given back as they are
+    priority: int
+    metadata: dict[str, str]
+
+
+class JobRefusedError(Exception):
+    """The host did not take a job. The message says what to do."""
+
+
+class JobSender(Protocol):
+    """Where the jobs of a flow run: this machine, a render farm..."""
+
+    def send(self, job: FlowJob) -> Mapping[str, Any]:
+        """Send *job*; the answer holds "job_id" and "backend". JobRefusedError when it is not taken."""
+        ...
+
+
 @dataclass(frozen=True)
 class FlowPorts:
     """One implementation of each contract, plugged together."""
@@ -97,6 +162,9 @@ class FlowPorts:
     settings: PipeSettings
     artists: Artists
     mentions: Mentions
+    programs: ProgramLauncher
+    archive: ProjectArchive
+    jobs: JobSender
 
 
 _plugged: FlowPorts | None = None

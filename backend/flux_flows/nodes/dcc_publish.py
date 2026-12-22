@@ -24,6 +24,7 @@ from typing import Any, Dict, Optional, Tuple
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
+from flux_flows.ports import plugged_ports
 from dcc import api as dcc_api
 
 _DESCRIPTION = port("description", "str", "Description du publish (journal)", "Publish description (log)",
@@ -51,10 +52,9 @@ def _user(ctx) -> str:
     user = str((ctx.context or {}).get("user") or "").strip()
     if user:
         return user
+    artists = plugged_ports().artists
     try:
-        from core import config
-
-        return str(config.get_current_user() or "").strip() or "unknown"
+        return str(artists.current_user() or "").strip() or "unknown"
     except Exception:  # noqa: BLE001 - no FLUX config (tests, first launch)
         return "unknown"
 
@@ -66,12 +66,10 @@ def _logger(ctx):
 
 
 def _project(ctx, params) -> Tuple[str, Path]:
-    from core.paths import get_project_path
-
     name = str(params.get("project") or (ctx.context or {}).get("project") or "").strip()
     if not name:
         raise NodeError("Pas de projet : lance le flow dans un projet ou renseigne `project`")
-    path = Path(get_project_path(name))
+    path = plugged_ports().folders.project_dir(name)
     if not path.is_dir():
         raise NodeError(f"Projet introuvable : {name}")
     return name, path
@@ -252,15 +250,14 @@ def maya_frame_range(value: Any) -> Optional[list]:
            doc_en="Publishes a Houdini ROP (or the .hip scene) exactly like the Publisher (immutable vNNN + LAST, "
                   "activity, OnPublish flows). Live session on the instance chosen in FLUX.")
 def hou_publish(ctx, inputs, params):
-    from core.dcc_instances import InstanceLostError, resolve_port
     from flux_actions.runner import run_houdini_publish_action
 
     s = dc.need_session(ctx, inputs)
     if not s.live or not s.port:
         raise NodeError("houPublish demande une session Live")
     try:
-        active = resolve_port("Houdini")
-    except InstanceLostError as exc:
+        active = dcc_api.resolve_instance_port("Houdini")
+    except dcc_api.InstanceLostError as exc:
         raise NodeError(str(exc)) from None
     if int(active) != int(s.port):
         raise NodeError(f"houPublish publie dans le Houdini choisi dans FLUX (port {active}), pas :{s.port} : "

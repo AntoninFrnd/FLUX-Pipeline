@@ -32,6 +32,7 @@ from flux_activity import (
     StatSignature,
     TeamChat,
     followed_shots,
+    mention_targets,
     parse_pings,
     publish_entity,
 )
@@ -61,6 +62,7 @@ __all__ = [
     "mark_all_as_read",
     "mark_as_read",
     "mark_mentions_read",
+    "mentioned_artists",
     "parse_pings",
     "personal_feed",
     "post_message",
@@ -289,6 +291,14 @@ def get_messages(limit: int = 100, project: str | None = None, path: Path | None
 
 
 # ── @mentions ────────────────────────────────────────────────────────────────
+
+
+def mentioned_artists(text: str, author: str) -> list[str]:
+    """The artists written as @name in *text*: real ones, old names followed, never *author*."""
+    # Most texts name nobody: the USER/ folder of the share is not listed for them.
+    if not parse_pings(text):
+        return []
+    return mention_targets(text, author, get_user_list(), AccountNames())
 
 
 def record_mentions(
