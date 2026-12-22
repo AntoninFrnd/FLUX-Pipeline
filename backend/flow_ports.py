@@ -8,12 +8,13 @@ tests' patches of core.* or of the doors are followed.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Any
 
 # Imported first for its effect: it puts the src folder of each brick on sys.path in dev (core/__init__.py).
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport]
-from flux_flows.ports import Audience, FlowJob, FlowPorts, JobRefusedError, use_ports
+from flux_flows.ports import Audience, FlowJob, FlowPorts, JobRefusedError, ProjectSetupError, use_ports
 
 
 def plug_flow_ports() -> None:
@@ -94,7 +95,7 @@ class FluxFolders:
 
 
 class FluxSettings:
-    """project.json through the folder manager door, and the DCC ports of core.constants."""
+    """project.json through the folder manager door, the DCC ports of core.constants, the bricks of pipe.yaml."""
 
     def project_config(self, project: str) -> Mapping[str, object] | None:
         """project.json of the project, None when absent or unreadable."""
@@ -108,6 +109,21 @@ class FluxSettings:
         from core import constants  # noqa: PLC0415
 
         return constants.DCC_PORT_RANGES
+
+    def inactive_bricks(self, project: str) -> AbstractSet[str]:
+        """The bricks its pipe.yaml leaves out; none without the file, or before the first setup."""
+        from brick_table import BRICK_NAMES  # noqa: PLC0415
+        from core import paths  # noqa: PLC0415
+        from providers.manifest import ManifestError, load_manifest, manifest_path  # noqa: PLC0415
+
+        pipe_file = manifest_path(project) if paths.get_flux_root() else None
+        if pipe_file is None:
+            return frozenset()
+        try:
+            manifest = load_manifest(pipe_file)
+        except ManifestError as exc:
+            raise ProjectSetupError(str(exc)) from exc
+        return set(BRICK_NAMES) - set(manifest.bricks)
 
 
 class FluxArtists:

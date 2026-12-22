@@ -159,6 +159,7 @@ def _inner_look(flow):
 
 def spec_for(entry: DccFlow):
     """The NodeSpec of a DCC flow (ports = interface, flags of its core leaf)."""
+    from flux_flows.model import iter_nodes
     from flux_flows.nodes import registry
     from flux_flows.nodes.registry import NodeSpec, port
 
@@ -197,6 +198,7 @@ def spec_for(entry: DccFlow):
         effect=effect, session=core.session if core else None, live_only=core.live_only if core else False,
         licence=core.licence if core else None, source="flux" if scope == "shipped" else "team",
         file=str(entry.path.name), func=body, simulate=simulate if effect else None,
+        built_from=tuple(node.type for _, node in iter_nodes(flow)),
     )
     spec.subflow = {"name": name, "scope": scope, "locked": scope == "shipped",
                     "shipped": scope == "shipped" or entry.shipped_path is not None}

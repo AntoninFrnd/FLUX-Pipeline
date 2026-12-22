@@ -34,13 +34,10 @@ dispatcher_modules = collect_submodules("features.dispatcher")
 # features.usd.api resolves its targets by name (the public door of the USD block).
 usd_modules = [m for p in ("features.usd", "features.usd_assembler", "features.usd_export")
                for m in collect_submodules(p)]
-# main.py imports every router by name from brick_table.ROUTERS (ADR 0099): same rows here.
-from brick_table import ROUTERS as _BRICK_ROUTERS
-router_modules = [row[1] for row in _BRICK_ROUTERS]
-# The Flows registry imports the node packs of the bricks by name (node_packs.py, ADR 0100).
-from node_packs import NODE_PACKS as _NODE_PACKS
-# flux.exe imports each brick's CLI by name when asked (flux_cli.py, ADR 0101).
-from flux_cli import BRICK_CLIS as _BRICK_CLIS
+# Imported by name at run time: the routers (main.py), the Flows node packs (node_packs.py) and, in
+# flux.exe, the command of each brick (flux_cli.py). Same table here.
+from brick_table import CLI_MODULES, NODE_PACKS, ROUTERS
+router_modules = [router.module for router in ROUTERS]
 # dcc.api resolves the DCC drivers by name at call time (bricks step 5): list them explicitly
 # instead of relying on a static import left somewhere else (routers/dcc.py today).
 dcc_driver_modules = (
@@ -69,7 +66,7 @@ hidden = (
     + usd_modules
     # The HTTP routers, mounted by name from brick_table.py.
     + router_modules
-    + ["node_packs", *_NODE_PACKS]
+    + ["node_packs", *NODE_PACKS]
     # The DCC drivers dcc.api loads by name.
     + dcc_driver_modules
     # core.events loads the listeners of the process by module name (event_wiring.py).
@@ -185,7 +182,7 @@ exe = EXE(
 cli = Analysis(
     [str(ROOT / "backend/flux_cli.py")],
     pathex=pathex,
-    hiddenimports=hidden + list(_BRICK_CLIS.values()),
+    hiddenimports=hidden + list(CLI_MODULES.values()),
     hookspath=[],
     runtime_hooks=[],
     excludes=["PySide6", "PyQt5", "tkinter"],

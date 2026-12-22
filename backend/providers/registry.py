@@ -15,7 +15,6 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from pathlib import Path
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -24,7 +23,7 @@ from fastapi.routing import APIRoute
 # providers first: it puts the flux_contracts brick on sys.path in dev.
 from providers.kitsu import (KitsuClient, KitsuEntities, KitsuError, KitsuPersons, KitsuProfile,
                              KitsuVocab)
-from providers.manifest import MANIFEST_NAME, NATIVE, Manifest, ManifestError, load_manifest
+from providers.manifest import NATIVE, Manifest, ManifestError, load_manifest, manifest_path
 from providers.native import NativeEntities, NativeLocations, NativePersons, NativeProfile
 
 from flux_contracts import Entities, Locations, Persons, ProfileProvider  # noqa: E402,I001
@@ -47,15 +46,6 @@ _NATIVE_BUNDLE = _Bundle(_ENTITIES, _LOCATIONS, _PROFILE, _PERSONS)
 
 # project -> (manifest mtime_ns, token_env, token, bundle or the ManifestError to raise again)
 _cache: dict[str, tuple] = {}
-
-
-def manifest_path(project: str) -> Path | None:
-    """<DOSSIER_PROJETS>/<project>/pipe.yaml, or None for a name that is not a plain folder."""
-    if not project or project in (".", "..") or Path(project).name != project:
-        return None
-    from core.paths import get_projects_dir
-
-    return get_projects_dir() / project / MANIFEST_NAME
 
 
 def _build(manifest: Manifest) -> _Bundle:

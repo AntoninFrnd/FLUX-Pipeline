@@ -114,7 +114,8 @@ Le store ne verifie aucun droit : le router appelle `rights.check` avant chaque 
 
 ## API (`router.py`, prefixe `/flows`)
 
-Statiques d'abord : `GET /catalog`, `GET /rights` (`POST /migrate`, v1, est a FLUX : `backend/routers/flows_migrate.py`, meme prefixe). Puis `GET ""` (liste, `category` pipe / project / perso),
+Statiques d'abord : `GET /catalog` (`?project=` : sans les nodes des briques inactives de son `pipe.yaml`, port
+`settings.inactive_bricks` ; meme regle dans `validate._check_bricks`, donc avant chaque run), `GET /rights` (`POST /migrate`, v1, est a FLUX : `backend/routers/flows_migrate.py`, meme prefixe). Puis `GET ""` (liste, `category` pipe / project / perso),
 `GET /{name}` (`scope?`, `project?`, `version?` ; sans portee = celle qui gagne), `GET /{name}/versions`, `PUT /{name}` (Enregistrer),
 `POST /{name}/increment`, `/revert`, `/activate`, `/deactivate`, `/copy` (Enregistrer sous ailleurs ; shipped -> team = unlock, Team TD),
 `DELETE /{name}`. Erreurs : `{detail: {message, ...}}`. Pas encore de push WS `flow_changed` (P4 / P5).

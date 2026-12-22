@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import providers  # noqa: F401  (flux_contracts on sys.path)
+from brick_table import BRICK_NAMES, REQUIRED_BRICKS
 from providers import registry
 from providers.kitsu import KitsuClient, KitsuEntities, KitsuProfile
 from providers.manifest import NATIVE, ManifestError, load_manifest, parse_manifest
@@ -74,6 +75,20 @@ class ParseManifest(unittest.TestCase):
         for data in bad:
             with self.subTest(data=data), self.assertRaises(ManifestError):
                 parse_manifest(data)
+
+    def test_bricks(self) -> None:
+        self.assertEqual(parse_manifest(None).bricks, BRICK_NAMES)
+        self.assertEqual(parse_manifest({"version": 1}).bricks, BRICK_NAMES)
+        chosen = parse_manifest({"bricks": ["review", *REQUIRED_BRICKS, "flows"]}).bricks
+        self.assertEqual(chosen, tuple(n for n in BRICK_NAMES if n in {"review", "flows", *REQUIRED_BRICKS}))
+
+    def test_bricks_mistakes_are_named(self) -> None:
+        without_roles = [name for name in BRICK_NAMES if name != "roles"]
+        for names, said in ((None, "liste"), ("flows", "liste"), ([*BRICK_NAMES, "reviews"], "reviews"),
+                            ([*BRICK_NAMES, {"flows": True}], "flows"), ([*BRICK_NAMES, "dcc"], "dcc"),
+                            (without_roles, "garder roles"), ([], "accounts")):
+            with self.subTest(names=names), self.assertRaisesRegex(ManifestError, said):
+                parse_manifest({"bricks": names})
 
     def test_token_from_env_only(self) -> None:
         m = parse_manifest({"providers": {"entities": "kitsu"},
@@ -250,6 +265,15 @@ class PipeRoute(_RootCase):
                                              "locations": "native"})
         self.assertIsNone(body["kitsu"])
         self.assertIsNone(body["error"])
+        self.assertEqual(body["bricks"], list(BRICK_NAMES))
+
+    def test_active_bricks(self) -> None:
+        self.write("Demo", f"bricks: [{', '.join(REQUIRED_BRICKS)}, flows]\n")
+        body = self.get("Demo")
+        self.assertEqual(set(body["bricks"]), {*REQUIRED_BRICKS, "flows"})
+        self.assertTrue(body["native"])
+        self.write("Demo", "bricks: [flows]\n")
+        self.assertIn("accounts", self.get("Demo")["error"])
 
     def test_kitsu_project(self) -> None:
         self.write("Demo", KITSU_YAML)

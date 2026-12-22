@@ -17,35 +17,13 @@ from collections.abc import Callable
 
 # Imported for its effect: it puts the src folder of each brick on sys.path in dev (core/__init__.py).
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport]
-
-# Brick name -> module holding its `main(argv) -> int`.
-BRICK_CLIS: dict[str, str] = {
-    "accounts": "flux_accounts.ui.cli",
-    "activity": "flux_activity.ui.cli",
-    "calendar": "flux_calendar.ui.cli",
-    "dispatcher": "flux_dispatcher.ui.cli",
-    "flows": "flux_flows.cli",
-    "houdini-work": "flux_houdini_work.ui.cli",
-    "folders": "flux_folders.ui.cli",
-    "importer": "flux_importer.ui.cli",
-    "launcher": "flux_launcher.ui.cli",
-    "notify": "flux_notify.ui.cli",
-    "production": "flux_production.ui.cli",
-    "publisher": "flux_publisher.ui.cli",
-    "render": "flux_render.ui.cli",
-    "roles": "flux_roles.ui.cli",
-    "settings": "flux_settings.ui.cli",
-    "system": "flux_system.ui.cli",
-    "shelves": "flux_shelves.ui.cli",
-    "review": "flux_review.ui.cli",
-    "team": "flux_team.ui.cli",
-}
+from brick_table import CLI_MODULES
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run `flux`; returns the process exit code of the brick's CLI."""
     parser = argparse.ArgumentParser(prog="flux", description="FLUX command line, one subcommand per brick.")
-    parser.add_argument("brick", choices=sorted(BRICK_CLIS), help="the brick to talk to")
+    parser.add_argument("brick", choices=sorted(CLI_MODULES), help="the brick to talk to")
     parser.add_argument("args", nargs=argparse.REMAINDER, help="the brick's command and its arguments")
     arguments = parser.parse_args(argv)
 
@@ -58,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         plug_node_packs()
         use_saved_artist()
 
-    brick_main: Callable[[list[str]], int] = importlib.import_module(BRICK_CLIS[arguments.brick]).main
+    brick_main: Callable[[list[str]], int] = importlib.import_module(CLI_MODULES[arguments.brick]).main
     return brick_main(arguments.args)
 
 

@@ -1,11 +1,11 @@
 # Brick failure isolation at load (ADR 0099 point 2, bricks step 4b): main.py mounts the
 # routers of brick_table.ROUTERS one by one, a broken one is reported "down" and the rest
-# still serve; backend.spec bundles the same rows; only main / the spec / tests read the table.
+# still serve; backend.spec bundles the same rows. Every brick of bricks/ with a command has its row.
 
 from __future__ import annotations
 
 import importlib
-import re
+import importlib.util
 import sys
 import tempfile
 import textwrap
@@ -89,20 +89,19 @@ class RealBricksTests(unittest.TestCase):
 
     def test_spec_bundles_the_table(self) -> None:
         text = _SPEC.read_text(encoding="utf-8")
-        self.assertIn("from brick_table import ROUTERS", text)
+        self.assertRegex(text, r"from brick_table import .*ROUTERS")
         hidden = text.split("hidden = (", 1)[1].split("\n)", 1)[0]
         self.assertIn("+ router_modules", hidden)
 
-    def test_only_main_spec_and_tests_import_the_table(self) -> None:
-        pattern = re.compile(r"^\s*(from\s+brick_table\s+import|import\s+brick_table)", re.M)
-        offenders = []
-        for path in _BACKEND.rglob("*.py"):
-            rel = path.relative_to(_BACKEND).as_posix()
-            if rel == "main.py" or rel.startswith("tests/") or "/node_modules/" in rel:
-                continue
-            if pattern.search(path.read_text(encoding="utf-8", errors="replace")):
-                offenders.append(rel)
-        self.assertEqual(offenders, [])
+    def test_every_brick_with_a_command_has_its_row(self) -> None:
+        bricks = _BACKEND.parent / "bricks"
+        on_disk = {path.name for path in bricks.iterdir()
+                   if any((path / "src" / path.name / cli).is_file() for cli in ("ui/cli.py", "cli.py"))}
+        rows = [brick.package for brick in brick_table.BRICKS if brick.package]
+        self.assertEqual(sorted(rows), sorted(on_disk))
+        for module in (*brick_table.CLI_MODULES.values(), *brick_table.NODE_PACKS):
+            self.assertIsNotNone(importlib.util.find_spec(module), module)
+        self.assertFalse([brick.name for brick in brick_table.BRICKS if brick.required and not brick.package])
 
 
 if __name__ == "__main__":

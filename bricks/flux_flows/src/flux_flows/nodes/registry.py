@@ -19,6 +19,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 import threading
+from collections.abc import Mapping, Set as AbstractSet
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
@@ -137,6 +138,7 @@ class NodeSpec:
     # subflow = {name, scope, locked, shipped} of a node shipped as a locked subflow (dcc_nodes.py).
     internal: bool = False
     subflow: Optional[Dict[str, Any]] = None
+    built_from: Tuple[str, ...] = ()    # node types of that flow, subnets included
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -172,10 +174,11 @@ _LOADING: Dict[str, str] = {}
 
 log = get_logger("flows.registry")
 
-# Node packs of the active bricks, by module name, as the host gave them (use_packs).
+# Node packs of the installed bricks, {module name: brick}, as the host gave them (use_packs).
 # A pack is imported once: after a test emptied the registry its specs are put back,
 # so the wiring the host plugged into the pack module stays.
-_PACKS: List[str] = []
+_PACKS: Dict[str, str] = {}
+OWN_BRICK = "flows"    # the brick of every node that is in no pack
 _PACK_SPECS: Dict[str, List["NodeSpec"]] = {}
 _PACK_ERRORS: Dict[str, str] = {}
 
@@ -272,11 +275,12 @@ def ensure_builtin() -> None:
             _load_pack(name)
 
 
-def use_packs(module_names: Iterable[str]) -> None:
-    """Name the node packs of the active bricks (module names such as
-    ``flux_dispatcher.flow_nodes``); they load with FLUX's own nodes."""
+def use_packs(packs: Mapping[str, str]) -> None:
+    """Name the node packs of the installed bricks, {module: brick} such as
+    ``{"flux_dispatcher.flow_nodes": "dispatcher"}``; they load with FLUX's own nodes."""
     with _LOCK:
-        _PACKS[:] = list(module_names)
+        _PACKS.clear()
+        _PACKS.update(packs)
         # Builtins already loaded: load only the packs (reloading the builtins would declare
         # the nodes dcc_common builds for each soft twice). Otherwise ensure_builtin loads them.
         if _BUILTIN_SENTINEL in _REGISTRY:
@@ -332,6 +336,19 @@ def all_nodes() -> List[NodeSpec]:
     for node_type, spec in dcc_nodes.specs().items():
         nodes.setdefault(node_type, spec)
     return sorted(nodes.values(), key=lambda s: (FAMILIES.index(s.family), s.type))
+
+
+def missing_brick(spec: NodeSpec, inactive: AbstractSet[str]) -> Optional[str]:
+    """The brick of *inactive* that this node needs, None when it can run. A node made of a
+    flow also needs the bricks of the nodes inside."""
+    inner = [get_core(node_type) for node_type in spec.built_from]
+    for part in (spec, *inner):
+        if part is None or part.func is None:
+            continue
+        brick = _PACKS.get(part.func.__module__, OWN_BRICK)
+        if brick in inactive:
+            return brick
+    return None
 
 
 @dataclass
@@ -410,11 +427,11 @@ def load_team_nodes(folder: Optional[Path]) -> List[Dict[str, str]]:
         return [{"file": n, "error": e.error} for n, e in sorted(_TEAM_FILES.items()) if e.error]
 
 
-def catalog(team_folder: Optional[Path]) -> Dict[str, Any]:
-    """Body of GET /flows/catalog."""
+def catalog(team_folder: Optional[Path], inactive: AbstractSet[str] = frozenset()) -> Dict[str, Any]:
+    """Body of GET /flows/catalog, without the nodes of the *inactive* bricks."""
     errors = load_team_nodes(team_folder)
     return {
-        "nodes": [s.to_dict() for s in all_nodes()],
+        "nodes": [s.to_dict() for s in all_nodes() if missing_brick(s, inactive) is None],
         "families": list(FAMILIES),
         "types": catalog_types(),
         "node_errors": errors + [{"file": name, "error": error} for name, error in sorted(_PACK_ERRORS.items())],

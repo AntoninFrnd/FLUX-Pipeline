@@ -8,6 +8,7 @@ the pipe has no root folder yet; the engine reads that as "this scope is not ava
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -25,6 +26,10 @@ class PortsNotPluggedError(Exception):
     Not a RuntimeError on purpose: the engine catches RuntimeError as "no root folder yet", which would hide a
     forgotten registration behind empty flow lists.
     """
+
+
+class ProjectSetupError(Exception):
+    """The setup file of a project cannot be used. The message, shown to the user, says why."""
 
 
 class PipeFolders(Protocol):
@@ -72,6 +77,10 @@ class PipeSettings(Protocol):
 
     def dcc_port_ranges(self) -> Mapping[str, tuple[int, int]]:
         """{soft key: (first TCP port, number of ports)} reserved for the DCC bridges."""
+        ...
+
+    def inactive_bricks(self, project: str) -> AbstractSet[str]:
+        """The bricks *project* does not use, by the names given to ``registry.use_packs``; ProjectSetupError."""
         ...
 
 

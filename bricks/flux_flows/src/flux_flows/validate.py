@@ -25,11 +25,11 @@ from pathlib import PureWindowsPath, PurePosixPath
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
 from flux_flows import patterns, resolver
-from flux_flows.model import SUBNET_TYPE, Flow, FlowSchemaError, Link, Node, parse_flow, v1_limit_issues
+from flux_flows.model import SUBNET_TYPE, Flow, FlowSchemaError, Link, Node, iter_nodes, parse_flow, v1_limit_issues
 from flux_flows.nodes import registry
 from flux_flows.nodes.data import VALUE_TYPES, cast_literal
 from flux_flows.nodes.registry import NodeSpec, Port, flag_on
-from flux_flows.ports import plugged_ports
+from flux_flows.ports import ProjectSetupError, plugged_ports
 from flux_flows.types import can_connect
 
 ERROR, WARNING = "error", "warning"
@@ -352,6 +352,28 @@ def _check_links(net: _Net, issues: List[Issue]) -> None:
             fix = _fix(conn.fix, **{"from": link.from_, "to": link.to}) if conn.fix else None
             issues.append(_issue("E_TYPE_MISMATCH", dst, conn.reason_fr, conn.reason_en,
                                  port=dport, fix=fix, link=link))
+
+
+def _check_bricks(flow: Flow, issues: List[Issue], env: Env) -> None:
+    """E_UNKNOWN_NODE too for a node whose brick the project switched off: it is not in its catalogue."""
+    if not env.project:
+        return
+    try:
+        inactive = plugged_ports().settings.inactive_bricks(env.project)
+    except ProjectSetupError as exc:   # which bricks are active is unknown: refused, never guessed
+        issues.append(_issue("E_UNKNOWN_NODE", None, str(exc), str(exc)))
+        return
+    if not inactive:
+        return
+    for nid, node in iter_nodes(flow):
+        spec = None if node.type == SUBNET_TYPE else registry.get_node(node.type)
+        brick = registry.missing_brick(spec, inactive) if spec else None
+        if brick:
+            issues.append(_issue("E_UNKNOWN_NODE", nid,
+                                 f"Le node `{node.type}` a besoin de la brique `{brick}`, inactive dans le projet "
+                                 f"{env.project} (pipe.yaml)",
+                                 f"Node `{node.type}` needs the brick `{brick}`, inactive in the project "
+                                 f"{env.project} (pipe.yaml)"))
 
 
 def _cap(text: str) -> str:
@@ -855,6 +877,7 @@ def validate(flow: Flow, env: Optional[Env] = None) -> List[Issue]:
     top = _Net(flow, flow.nodes, flow.links)
     _check_links(top, issues)
     _check_nodes(top, issues, env)
+    _check_bricks(flow, issues, env)
     _check_cycles(top, issues)
     sound = _check_blocks(top, issues)
     _check_flow_structure(top, issues, sound)
@@ -917,8 +940,6 @@ def unconfirmed_destructive(flow: Flow, previous: Optional[Flow], confirmed: Ite
 
 
 def _ensure_team_nodes(flow: Flow) -> None:
-    from flux_flows.model import iter_nodes
-
     if any(n.type != SUBNET_TYPE and registry.get_node(n.type) is None for _, n in iter_nodes(flow)):
         try:
             from flux_flows.locations import team_nodes_dir
