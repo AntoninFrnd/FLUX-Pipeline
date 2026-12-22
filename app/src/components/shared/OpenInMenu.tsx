@@ -12,6 +12,7 @@ import type { LoadTargets } from '../../api/client'
 import { useDccStatus } from '../../hooks/useDccStatus'
 import { readActiveInstancePort } from '../../hooks/useActiveInstances'
 import { MARVELOUS_IMPORT_EXTS, openInMarvelous } from '../../pages/folder_manager/open_in'
+import { useTr, trNow } from '../../i18n'
 
 const USD_EXTS = new Set(['.usd', '.usda', '.usdc', '.usdz'])
 const LOP_IMPORT_EXTS = new Set(['.usd', '.usda', '.usdc', '.usdz', '.abc', '.bgeo', '.sc', '.geo', '.obj',
@@ -34,40 +35,40 @@ function isOffline(msg: string): boolean {
 }
 
 async function openInHoudini(project: string, rel: string, name: string) {
-  const id = toast.loading(`Import de ${name} dans Houdini…`)
+  const id = toast.loading(trNow(`Import de ${name} dans Houdini…`, `Importing ${name} into Houdini…`))
   try {
     const tok = await api.getFluxTokensFromPath(project, rel)
     const res = await api.createFluxImporterNode({ project, ...tok, version: tok.version || 'last', rel_path: rel })
-    if (res.result?.mode === 'replaced') toast.success(`${name} : path mis à jour sur le node sélectionné`, { id })
-    else if (res.result?.resolved_path) toast.success(`${name} importé dans Houdini`, { id })
-    else toast.warning(`Node créé mais fichier non résolu pour ${name} : clique Resolve dans le node`, { id })
+    if (res.result?.mode === 'replaced') toast.success(trNow(`${name} : path mis à jour sur le node sélectionné`, `${name}: path updated on the selected node`), { id })
+    else if (res.result?.resolved_path) toast.success(trNow(`${name} importé dans Houdini`, `${name} imported into Houdini`), { id })
+    else toast.warning(trNow(`Node créé mais fichier non résolu pour ${name} : clique Resolve dans le node`, `Node created but file not resolved for ${name}: click Resolve in the node`), { id })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    toast.error(isOffline(msg) ? 'Houdini non connecté : lance le serveur FLUX dans Houdini' : `Import Houdini échoué : ${msg}`, { id })
+    toast.error(isOffline(msg) ? trNow('Houdini non connecté : lance le serveur FLUX dans Houdini', 'Houdini not connected: start the FLUX server in Houdini') : trNow(`Import Houdini échoué : ${msg}`, `Houdini import failed: ${msg}`), { id })
   }
 }
 
 async function openInHoudiniLop(project: string, rel: string, name: string, mode: keyof typeof LOP_MODES) {
-  const id = toast.loading(`${LOP_MODES[mode]} de ${name} dans Houdini…`)
+  const id = toast.loading(trNow(`${LOP_MODES[mode]} de ${name} dans Houdini…`, `${LOP_MODES[mode]} of ${name} into Houdini…`))
   try {
     const r = (await api.houdiniImportLop(project, rel, mode)).result
     toast.success(r?.mode?.endsWith('_added')
-      ? `${name} ajouté à ${r?.node_path} (entrée ${r?.entry})`
-      : `${name} : ${LOP_MODES[mode]} LOP créé (${r?.node_path})`, { id })
+      ? trNow(`${name} ajouté à ${r?.node_path} (entrée ${r?.entry})`, `${name} added to ${r?.node_path} (input ${r?.entry})`)
+      : trNow(`${name} : ${LOP_MODES[mode]} LOP créé (${r?.node_path})`, `${name}: ${LOP_MODES[mode]} LOP created (${r?.node_path})`), { id })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    toast.error(isOffline(msg) ? 'Houdini non connecté : lance le serveur FLUX dans Houdini' : `Import LOP échoué : ${msg}`, { id })
+    toast.error(isOffline(msg) ? trNow('Houdini non connecté : lance le serveur FLUX dans Houdini', 'Houdini not connected: start the FLUX server in Houdini') : trNow(`Import LOP échoué : ${msg}`, `LOP import failed: ${msg}`), { id })
   }
 }
 
 async function openInMaya(project: string, rel: string, name: string, mode: 'import' | 'proxy' = 'import') {
-  const id = toast.loading(`Import de ${name} dans Maya…`)
+  const id = toast.loading(trNow(`Import de ${name} dans Maya…`, `Importing ${name} into Maya…`))
   try {
     await api.importFileInMaya(project, rel, readActiveInstancePort('Maya') ?? undefined, mode)
-    toast.success(`${name} importé dans Maya`, { id })
+    toast.success(trNow(`${name} importé dans Maya`, `${name} imported into Maya`), { id })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    toast.error(isOffline(msg) ? 'Maya non connecté : ouvre Maya avec le bridge FLUX actif' : `Import Maya échoué : ${msg}`, { id })
+    toast.error(isOffline(msg) ? trNow('Maya non connecté : ouvre Maya avec le bridge FLUX actif', 'Maya not connected: open Maya with the FLUX bridge active') : trNow(`Import Maya échoué : ${msg}`, `Maya import failed: ${msg}`), { id })
   }
 }
 
@@ -83,12 +84,14 @@ async function simple(label: string, name: string, run: () => Promise<unknown>) 
 
 interface Target { label: string; run: () => void }
 
-export function OpenInMenu({ project, relPath, label = 'Ouvrir dans', compact = false }: {
+export function OpenInMenu({ project, relPath, label, compact = false }: {
   project: string
   relPath: string            // project-relative file path
   label?: string
   compact?: boolean          // icon-only button (publish rows)
 }) {
+  const { tr } = useTr()
+  const text = label ?? tr('Ouvrir dans', 'Open in')
   const dcc = useDccStatus()
   const [open, setOpen] = useState(false)
   const [lt, setLt] = useState<LoadTargets | null>(null)
@@ -124,11 +127,11 @@ export function OpenInMenu({ project, relPath, label = 'Ouvrir dans', compact = 
     : []
   if (USD_EXTS.has(ext) && lt) {
     for (const t of lt.targets) {
-      const what = t.primary ? t.label : 'couche seule'
+      const what = t.primary ? t.label : tr('couche seule', 'layer only')
       if (houdini) targets.push({ label: `Houdini : ${what}`, run: () => void openInHoudini(project, t.rel_path, name) })
       if (maya) {
-        targets.push({ label: `Maya : ${what} (aplati)`, run: () => void openInMaya(project, t.rel_path, name) })
-        if (t.primary) targets.push({ label: `Maya : ${what} (proxy USD, variantes)`, run: () => void openInMaya(project, t.rel_path, name, 'proxy') })
+        targets.push({ label: tr(`Maya : ${what} (aplati)`, `Maya: ${what} (flattened)`), run: () => void openInMaya(project, t.rel_path, name) })
+        if (t.primary) targets.push({ label: tr(`Maya : ${what} (proxy USD, variantes)`, `Maya: ${what} (USD proxy, variants)`), run: () => void openInMaya(project, t.rel_path, name, 'proxy') })
       }
     }
     targets.push(...lop)
@@ -149,9 +152,9 @@ export function OpenInMenu({ project, relPath, label = 'Ouvrir dans', compact = 
 
   return (
     <div ref={ref} style={{ position: 'relative', display: 'inline-flex' }} onClick={e => e.stopPropagation()}>
-      <button onClick={toggle} title={`${label} : ${name}`} disabled={!project || !relPath} style={compact ? _icon : _btn}>
+      <button onClick={toggle} title={`${text} : ${name}`} disabled={!project || !relPath} style={compact ? _icon : _btn}>
         <ExternalLink size={compact ? 9 : 10} strokeWidth={2} />
-        {!compact && <span>{label}</span>}
+        {!compact && <span>{text}</span>}
       </button>
       {open && (
         <div style={{
@@ -162,7 +165,7 @@ export function OpenInMenu({ project, relPath, label = 'Ouvrir dans', compact = 
           {loading && <div style={{ padding: '6px 8px', fontSize: 11, color: 'var(--ink-4)' }}>Lecture…</div>}
           {!loading && targets.length === 0 && (
             <div style={{ padding: '6px 8px', fontSize: 11, color: 'var(--ink-4)', lineHeight: 1.45 }}>
-              Aucun logiciel connecté pour ce fichier (Houdini, Maya, Nuke, Marvelous, Photoshop).
+              {tr('Aucun logiciel connecté pour ce fichier (Houdini, Maya, Nuke, Marvelous, Photoshop).', 'No software connected for this file (Houdini, Maya, Nuke, Marvelous, Photoshop).')}
             </div>
           )}
           {!loading && targets.map(t => (
