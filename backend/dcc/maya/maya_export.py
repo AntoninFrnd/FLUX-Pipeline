@@ -1,34 +1,44 @@
-# maya_export.py — export Maya scene / selection to disk.
-# Runs inside Maya (Python 3.10). Called via socket-dispatched commands or shelf.
-#
-# Per-format export options arrive as a plain dict (keys defined in the frontend
-# schema app/src/lib/mayaExportOptions.ts) and are mapped here onto each format's
-# real command: cmds.file flags (ma/mb), FBXExport* MEL (fbx), an options string
-# (obj), AbcExport -j flags (abc) and mayaUSDExport kwargs (usd). Every option's
-# default reproduces the pre-options export exactly, so an empty/None options dict
-# behaves like the old code path.
+"""Export Maya scene / selection to disk.
+Runs inside Maya (Python 3.10). Called via socket-dispatched commands or shelf.
+
+Per-format export options arrive as a plain dict (keys defined in the frontend
+schema app/src/lib/mayaExportOptions.ts) and are mapped here onto each format's
+real command: cmds.file flags (ma/mb), FBXExport* MEL (fbx), an options string
+(obj), AbcExport -j flags (abc) and mayaUSDExport kwargs (usd). Every option's
+default reproduces the pre-options export exactly, so an empty/None options dict
+behaves like the old code path.
+"""
+
+# pyright: reportMissingImports=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from __future__ import annotations
 
+import base64
+import json
+import logging
 import os
+import re
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 try:
-    import maya.cmds as cmds  # type: ignore[import]
-    _IN_MAYA = True
+    import maya.cmds as cmds
 except ImportError:
-    cmds = None
-    _IN_MAYA = False
+    cmds = cast("Any", None)
+
+_IN_MAYA = cmds is not None
 
 # cmds.file() type identifiers per extension
 _FILE_TYPES: dict[str, str] = {
-    ".mb":  "mayaBinary",
-    ".ma":  "mayaAscii",
+    ".mb": "mayaBinary",
+    ".ma": "mayaAscii",
     ".fbx": "FBX export",
     ".obj": "OBJexport",
 }
@@ -36,22 +46,214 @@ _FILE_TYPES: dict[str, str] = {
 # USD container extensions, all routed through mayaUSDExport.
 _USD_EXTS: frozenset[str] = frozenset({".usd", ".usda", ".usdc"})
 
+# mayaUSDExport flags the UI may pass. Keys == exact mayaUSDExport long flag names,
+# so options flow straight through (see mayaExportOptions.ts USD schema).
+_USD_BOOL_FLAGS: frozenset[str] = frozenset(
+    {
+        "exportUVs",
+        "exportMaterials",
+        "exportBlendShapes",
+        "exportColorSets",
+        "exportDisplayColor",
+        "exportComponentTags",
+        "exportVisibility",
+        "exportInstances",
+        "mergeTransformAndShape",
+        "stripNamespaces",
+        "eulerFilter",
+        "staticSingleSample",
+        "worldspace",
+        "preserveUVSetNames",
+        "normalizeNurbs",
+        # Custom preset (2026-09-26): every other mayaUSDExport on|off flag.
+        "exportAssignedMaterials",
+        "exportMaterialCollections",
+        "exportCollectionBasedBindings",
+        "exportRefsAsInstanceable",
+        "includeEmptyTransforms",
+        "exportDistanceUnit",
+        "writeDefaults",
+    }
+)
 
-# ── option readers ────────────────────────────────────────────────────────────
+_USD_STR_FLAGS: frozenset[str] = frozenset(
+    {
+        "exportSkels",
+        "exportSkin",
+        "defaultMeshScheme",
+        "geomSidedness",
+        "upAxis",
+        "kind",
+        "shadingMode",
+        "animationType",
+        "materialsScopeName",
+        "rootPrim",
+        "rootPrimType",
+        "defaultPrim",
+        "renderLayerMode",
+        "exportRelativeTextures",
+    }
+)
 
-def _b(options: dict | None, key: str, default: bool) -> bool:
+# Multi-use string flags: one value from the UI, passed as a list.
+_USD_LIST_FLAGS: frozenset[str] = frozenset({"convertMaterialsTo"})
+
+# Flags without value: set only when on.
+_USD_SWITCH_FLAGS: frozenset[str] = frozenset({"renderableOnly", "defaultCameras"})
+
+# Formats that carry an animation range inside ONE file (time samples).
+_ANIM_EXTS: frozenset[str] = frozenset({".abc", ".usd", ".usda", ".usdc"})
+
+
+def export_selection(
+    file_path: str | Path,
+    extension: str,
+    frame_start: int | None = None,
+    frame_end: int | None = None,
+    options: dict[str, Any] | None = None,
+    frame_step: float | None = None,
+) -> Path | None:
+    """Export the current Maya selection to *file_path*.
+
+    Supported extensions: .mb .ma .abc .fbx .obj .usd .usda .usdc
+    frame_start/frame_end/frame_step apply to .abc and USD (one animated file);
+    *options* is the per-format option dict (see module docstring). Returns the
+    exported path, None on failure.
+    """
+    if not _IN_MAYA:
+        log.error("export_selection: not running inside Maya")
+        return None
+    return _do_export(file_path, extension, True, frame_start, frame_end, options, frame_step)
+
+
+def export_scene(
+    file_path: str | Path,
+    extension: str,
+    frame_start: int | None = None,
+    frame_end: int | None = None,
+    options: dict[str, Any] | None = None,
+    frame_step: float | None = None,
+) -> Path | None:
+    """Export the entire Maya scene to *file_path*.
+
+    Supported extensions: .mb .ma .abc .fbx .obj .usd .usda .usdc
+    frame_start/frame_end/frame_step apply to .abc and USD (one animated file);
+    *options* is the per-format option dict (see module docstring). Returns the
+    exported path, None on failure.
+    """
+    if not _IN_MAYA:
+        log.error("export_scene: not running inside Maya")
+        return None
+    return _do_export(file_path, extension, False, frame_start, frame_end, options, frame_step)
+
+
+def run_publish_export(
+    file_path: str,
+    extension: str,
+    scope: str,
+    result_path: str,
+    frame_start: int | None = None,
+    frame_end: int | None = None,
+    options_b64: str = "",
+    frame_step: float | None = None,
+) -> None:
+    """Export for the Flux publisher and persist a JSON result envelope.
+
+    Runs inside Maya. Maya is a separate process from the Flux hub, so its log
+    messages are otherwise invisible to the user. This captures every 'flux.*'
+    log record emitted during the export and writes
+    ``{ok, path, logs:[{level,msg}]}`` to *result_path*, letting the hub surface
+    the real failure reason (e.g. a missing plugin) in the Flux console.
+
+    *scope* is 'scene' for a full-scene export, anything else exports the selection.
+    *options_b64* is base64(JSON) of the per-format option dict (empty = defaults).
+    """
+
+    records: list[dict[str, Any]] = []
+
+    class _Collector(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            try:
+                msg = record.getMessage()
+            except Exception:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
+                msg = str(record.msg)
+            records.append({"level": record.levelname, "msg": msg})
+
+    collector = _Collector()
+    collector.setLevel(logging.INFO)
+    flux_root = logging.getLogger("flux")
+    flux_root.addHandler(collector)
+
+    # Decode per-format options (base64(JSON)). Never let a bad payload abort the export.
+    options: dict[str, Any] | None = None
+    if options_b64:
+        try:
+            options = json.loads(base64.b64decode(options_b64).decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
+            records.append({"level": "WARNING", "msg": f"could not decode export options: {exc!r}"})
+
+    result: Path | None = None
+    try:
+        export_fn = export_scene if scope == "scene" else export_selection
+        if extension in _ANIM_EXTS and frame_start is not None and frame_end is not None:
+            result = export_fn(
+                file_path,
+                extension,
+                frame_start=frame_start,
+                frame_end=frame_end,
+                options=options,
+                frame_step=frame_step,
+            )
+        else:
+            result = export_fn(file_path, extension, options=options)
+    except Exception as exc:  # noqa: BLE001 - defensive, the export already guards
+        records.append({"level": "ERROR", "msg": f"export raised: {exc!r}"})
+    finally:
+        flux_root.removeHandler(collector)
+
+    envelope = {
+        "ok": result is not None,
+        "path": str(result) if result else None,
+        "logs": records,
+    }
+    try:
+        with open(result_path, "w", encoding="utf-8") as fh:
+            json.dump(envelope, fh)
+    except OSError as exc:
+        log.error("run_publish_export: cannot write result envelope: %s", exc)
+
+
+def export_scene_to_temp(extension: str = ".mb") -> Path | None:
+    """Export the current Maya scene to a temp file and return its path.
+
+    Used by maya_publish as an intermediate step before publish_core.
+    Caller is responsible for deleting the temp file.
+    """
+    if not _IN_MAYA:
+        return None
+    ext = _normalise_ext(extension)
+    try:
+        fd, tmp = tempfile.mkstemp(suffix=ext, prefix="flux_publish_")
+        os.close(fd)
+        return export_scene(tmp, ext)
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
+        log.error("export_scene_to_temp failed: %s", exc)
+        return None
+
+
+def _b(options: dict[str, Any] | None, key: str, default: bool) -> bool:
     if not options or key not in options:
         return default
     return bool(options[key])
 
 
-def _s(options: dict | None, key: str, default: str) -> str:
+def _s(options: dict[str, Any] | None, key: str, default: str) -> str:
     if not options or key not in options:
         return default
     return str(options[key])
 
 
-def _i(options: dict | None, key: str, default: int) -> int:
+def _i(options: dict[str, Any] | None, key: str, default: int) -> int:
     if not options or key not in options:
         return default
     try:
@@ -60,15 +262,13 @@ def _i(options: dict | None, key: str, default: int) -> int:
         return default
 
 
-# ── helpers ───────────────────────────────────────────────────────────────────
-
 def _ensure_plugin(plugin: str) -> bool:
     """Load *plugin* into Maya if not already loaded. Return True on success."""
     try:
-        if not cmds.pluginInfo(plugin, q=True, loaded=True):  # type: ignore[union-attr]
-            cmds.loadPlugin(plugin, quiet=True)  # type: ignore[union-attr]
+        if not cmds.pluginInfo(plugin, q=True, loaded=True):
+            cmds.loadPlugin(plugin, quiet=True)
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
         log.error("Cannot load plugin %s: %s", plugin, exc)
         return False
 
@@ -77,23 +277,19 @@ def _normalise_ext(extension: str) -> str:
     return extension if extension.startswith(".") else f".{extension}"
 
 
-# ── Maya scene (.ma / .mb) ────────────────────────────────────────────────────
-
-def _maya_scene_kwargs(options: dict | None) -> dict:
+def _maya_scene_kwargs(options: dict[str, Any] | None) -> dict[str, Any]:
     """cmds.file export flags for mayaAscii/mayaBinary. Defaults == Maya defaults."""
     return {
         "constructionHistory": _b(options, "construction_history", True),
-        "channels":            _b(options, "channels", True),
-        "constraints":         _b(options, "constraints", True),
-        "expressions":         _b(options, "expressions", True),
-        "shader":              _b(options, "shaders", True),
-        "preserveReferences":  _b(options, "preserve_references", False),
+        "channels": _b(options, "channels", True),
+        "constraints": _b(options, "constraints", True),
+        "expressions": _b(options, "expressions", True),
+        "shader": _b(options, "shaders", True),
+        "preserveReferences": _b(options, "preserve_references", False),
     }
 
 
-# ── FBX (.fbx) ────────────────────────────────────────────────────────────────
-
-def _export_fbx(file_path: Path, selection_only: bool, options: dict | None) -> bool:
+def _export_fbx(file_path: Path, selection_only: bool, options: dict[str, Any] | None) -> bool:
     """Export FBX via the FBXExport* MEL API (deterministic, explicit settings).
 
     cmds.file(type="FBX export") uses whatever the plugin's persisted prefs are;
@@ -105,7 +301,7 @@ def _export_fbx(file_path: Path, selection_only: bool, options: dict | None) -> 
         log.error("FBX export: 'fbxmaya' plugin could not be loaded")
         return False
 
-    import maya.mel as mel  # type: ignore[import]
+    import maya.mel as mel  # noqa: PLC0415 - only inside Maya
 
     o = options or {}
     path_fwd = str(file_path).replace("\\", "/")
@@ -113,11 +309,11 @@ def _export_fbx(file_path: Path, selection_only: bool, options: dict | None) -> 
     def _safe(expr: str) -> None:
         try:
             mel.eval(expr)
-        except Exception as exc:  # unsupported flag on this FBX version — skip it
+        except Exception as exc:  # noqa: BLE001 - unsupported flag on this FBX version, skip it
             log.warning("FBX option skipped (%s): %s", expr, exc)
 
     def _flag(cmd: str, val: bool) -> None:
-        _safe(f'{cmd} -v {"true" if val else "false"}')
+        _safe(f"{cmd} -v {'true' if val else 'false'}")
 
     # Start from plugin defaults so nothing leaks from a previous export.
     _safe("FBXResetExport")
@@ -140,12 +336,12 @@ def _export_fbx(file_path: Path, selection_only: bool, options: dict | None) -> 
     bake = _b(o, "bake_animation", False)
     _flag("FBXExportBakeComplexAnimation", bake)
     if bake:
-        _safe(f'FBXExportBakeComplexStart -v {_i(o, "bake_start", 1)}')
-        _safe(f'FBXExportBakeComplexEnd -v {_i(o, "bake_end", 100)}')
-        _safe(f'FBXExportBakeComplexStep -v {_i(o, "bake_step", 1)}')
+        _safe(f"FBXExportBakeComplexStart -v {_i(o, 'bake_start', 1)}")
+        _safe(f"FBXExportBakeComplexEnd -v {_i(o, 'bake_end', 100)}")
+        _safe(f"FBXExportBakeComplexStep -v {_i(o, 'bake_step', 1)}")
         _flag("FBXExportBakeResampleAnimation", _b(o, "resample_all", False))
     _flag("FBXExportApplyConstantKeyReducer", _b(o, "constant_key_reducer", False))
-    _safe(f'FBXExportQuaternion -v {_s(o, "quaternion", "resample")}')
+    _safe(f"FBXExportQuaternion -v {_s(o, 'quaternion', 'resample')}")
 
     # Scene content
     _flag("FBXExportConstraints", _b(o, "constraints", False))
@@ -166,8 +362,8 @@ def _export_fbx(file_path: Path, selection_only: bool, options: dict | None) -> 
 
     # File format
     _flag("FBXExportInAscii", _b(o, "ascii", False))
-    _safe(f'FBXExportUpAxis {_s(o, "up_axis", "y")}')
-    _safe(f'FBXExportFileVersion -v {_s(o, "file_version", "FBX202000")}')
+    _safe(f"FBXExportUpAxis {_s(o, 'up_axis', 'y')}")
+    _safe(f"FBXExportFileVersion -v {_s(o, 'file_version', 'FBX202000')}")
 
     # The actual export must not be swallowed — let it raise to the outer guard.
     try:
@@ -177,17 +373,17 @@ def _export_fbx(file_path: Path, selection_only: bool, options: dict | None) -> 
             mel.eval(f'FBXExport -f "{path_fwd}"')
         log.info("Exported (FBX) → %s", file_path.name)
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
         log.error("FBX export failed: %s", exc)
         return False
 
 
-# ── OBJ (.obj) ────────────────────────────────────────────────────────────────
-
-def _obj_options_str(options: dict | None) -> str:
+def _obj_options_str(options: dict[str, Any] | None) -> str:
     """Build the OBJexport options string (groups/ptgroups/materials/smoothing/normals)."""
+
     def bit(key: str, default: bool) -> str:
         return "1" if _b(options, key, default) else "0"
+
     return (
         f"groups={bit('groups', True)};"
         f"ptgroups={bit('point_groups', False)};"
@@ -197,14 +393,12 @@ def _obj_options_str(options: dict | None) -> str:
     )
 
 
-# ── Alembic (.abc) ────────────────────────────────────────────────────────────
-
 def _export_abc(
     file_path: Path,
     selection_only: bool,
     frame_start: int | None = None,
     frame_end: int | None = None,
-    options: dict | None = None,
+    options: dict[str, Any] | None = None,
     frame_step: float | None = None,
 ) -> bool:
     """Export to Alembic matching 'Cache > Alembic Cache > Export {All|Selection} to Alembic'.
@@ -222,29 +416,26 @@ def _export_abc(
     # Shapes don't carry transformation data; using them as roots drops hierarchy
     # and produces empty or broken ABC files on many Maya versions.
     if selection_only:
-        sel: list[str] = cmds.ls(sl=True, long=True) or []  # type: ignore[union-attr]
+        sel: list[str] = cmds.ls(sl=True, long=True) or []
         roots: list[str] = []
         for node in sel:
-            if cmds.nodeType(node) == "transform":  # type: ignore[union-attr]
+            if cmds.nodeType(node) == "transform":
                 roots.append(node)
             else:
                 # Shape or non-transform selected — use its parent transform
-                parents: list[str] = cmds.listRelatives(node, parent=True, fullPath=True) or []  # type: ignore[union-attr]
+                parents: list[str] = cmds.listRelatives(node, parent=True, fullPath=True) or []
                 roots.extend(parents)
         roots = list(dict.fromkeys(roots))  # deduplicate, preserve order
     else:
         # World-level assemblies that contain mesh geometry (equivalent to "Export All")
-        all_assemblies: list[str] = cmds.ls(assemblies=True, long=True) or []  # type: ignore[union-attr]
-        roots = [
-            a for a in all_assemblies
-            if cmds.ls(a, dag=True, type="mesh", noIntermediate=True)  # type: ignore[union-attr]
-        ]
+        all_assemblies: list[str] = cmds.ls(assemblies=True, long=True) or []
+        roots = [a for a in all_assemblies if cmds.ls(a, dag=True, type="mesh", noIntermediate=True)]
         if not roots:
             # Fallback for non-standard scenes: direct parents of all mesh shapes
-            all_shapes: list[str] = cmds.ls(type="mesh", long=True, noIntermediate=True) or []  # type: ignore[union-attr]
+            all_shapes: list[str] = cmds.ls(type="mesh", long=True, noIntermediate=True) or []
             parents_set: set[str] = set()
             for s in all_shapes:
-                p: list[str] = cmds.listRelatives(s, parent=True, fullPath=True) or []  # type: ignore[union-attr]
+                p: list[str] = cmds.listRelatives(s, parent=True, fullPath=True) or []
                 parents_set.update(p)
             roots = list(parents_set)
 
@@ -290,15 +481,13 @@ def _export_abc(
     job_parts.append(f'-file "{path_fwd}"')
 
     try:
-        cmds.AbcExport(j=" ".join(job_parts))  # type: ignore[union-attr]
+        cmds.AbcExport(j=" ".join(job_parts))
         log.info("Exported (ABC) %d roots → %s", len(roots), file_path.name)
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
         log.error("ABC export failed: %s", exc)
         return False
 
-
-# ── USD (.usd / .usda / .usdc) ────────────────────────────────────────────────
 
 def _load_usd_plugin() -> bool:
     """Load the Maya USD plugin.
@@ -306,38 +495,13 @@ def _load_usd_plugin() -> bool:
     The `mayaUSDExport` command is provided by `mayaUsdPlugin` (Maya 2022+).
     `mayaUsdExport` is kept as a fallback for older/renamed builds.
     """
-    for plugin in ("mayaUsdPlugin", "mayaUsdExport"):
-        if _ensure_plugin(plugin):
-            return True
-    return False
-
-
-# mayaUSDExport flags the UI may pass. Keys == exact mayaUSDExport long flag names,
-# so options flow straight through (see mayaExportOptions.ts USD schema).
-_USD_BOOL_FLAGS: frozenset[str] = frozenset({
-    "exportUVs", "exportMaterials", "exportBlendShapes", "exportColorSets",
-    "exportDisplayColor", "exportComponentTags", "exportVisibility", "exportInstances",
-    "mergeTransformAndShape", "stripNamespaces", "eulerFilter", "staticSingleSample",
-    "worldspace", "preserveUVSetNames", "normalizeNurbs",
-    # Custom preset (2026-09-26): every other mayaUSDExport on|off flag.
-    "exportAssignedMaterials", "exportMaterialCollections", "exportCollectionBasedBindings",
-    "exportRefsAsInstanceable", "includeEmptyTransforms", "exportDistanceUnit", "writeDefaults",
-})
-_USD_STR_FLAGS: frozenset[str] = frozenset({
-    "exportSkels", "exportSkin", "defaultMeshScheme", "geomSidedness", "upAxis", "kind",
-    "shadingMode", "animationType", "materialsScopeName", "rootPrim", "rootPrimType",
-    "defaultPrim", "renderLayerMode", "exportRelativeTextures",
-})
-# Multi-use string flags: one value from the UI, passed as a list.
-_USD_LIST_FLAGS: frozenset[str] = frozenset({"convertMaterialsTo"})
-# Flags without value: set only when on.
-_USD_SWITCH_FLAGS: frozenset[str] = frozenset({"renderableOnly", "defaultCameras"})
+    return any(_ensure_plugin(plugin) for plugin in ("mayaUsdPlugin", "mayaUsdExport"))
 
 
 def _export_usd(
     file_path: Path,
     selection_only: bool,
-    options: dict | None = None,
+    options: dict[str, Any] | None = None,
     frame_start: int | None = None,
     frame_end: int | None = None,
     frame_step: float | None = None,
@@ -349,7 +513,7 @@ def _export_usd(
     # .usda -> ascii text, .usdc / .usd -> binary crate (standard, compact).
     usd_format = "usda" if file_path.suffix.lower() == ".usda" else "usdc"
     o = options or {}
-    kwargs: dict = {"file": path_fwd, "defaultUSDFormat": usd_format}
+    kwargs: dict[str, Any] = {"file": path_fwd, "defaultUSDFormat": usd_format}
     if selection_only:
         kwargs["selection"] = True
     # Animated export: time samples over the range into this single file.
@@ -380,27 +544,25 @@ def _export_usd(
 
     # An older mayaUsd refuses a flag it does not know ("Invalid flag 'x'"): drop that
     # flag and try again rather than failing the whole export.
-    import re as _re
+
     for _ in range(8):
         try:
-            cmds.mayaUSDExport(**kwargs)  # type: ignore[union-attr]
+            cmds.mayaUSDExport(**kwargs)
             return True
         except TypeError as exc:
-            m = _re.search(r"[Ii]nvalid flag '?(\w+)'?", str(exc))
+            m = re.search(r"[Ii]nvalid flag '?(\w+)'?", str(exc))
             flag = m.group(1) if m else None
             if not flag or flag not in kwargs or flag in ("file", "selection"):
                 log.error("USD export failed: %s", exc)
                 return False
             log.warning("USD export: option %s inconnue de ce mayaUsd, ignoree", flag)
             kwargs.pop(flag)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
             log.error("USD export failed: %s", exc)
             return False
     log.error("USD export failed: too many unknown options")
     return False
 
-
-# ── shared export core ────────────────────────────────────────────────────────
 
 def _do_export(
     file_path: str | Path,
@@ -408,7 +570,7 @@ def _do_export(
     selection_only: bool,
     frame_start: int | None,
     frame_end: int | None,
-    options: dict | None,
+    options: dict[str, Any] | None,
     frame_step: float | None = None,
 ) -> Path | None:
     ext = _normalise_ext(extension).lower()
@@ -431,9 +593,9 @@ def _do_export(
                 return None
             opts_str = _obj_options_str(options)
             if selection_only:
-                cmds.file(str(out), force=True, type="OBJexport", options=opts_str, exportSelected=True)  # type: ignore[union-attr]
+                cmds.file(str(out), force=True, type="OBJexport", options=opts_str, exportSelected=True)
             else:
-                cmds.file(str(out), force=True, type="OBJexport", options=opts_str, exportAll=True)  # type: ignore[union-attr]
+                cmds.file(str(out), force=True, type="OBJexport", options=opts_str, exportAll=True)
             log.info("Exported (OBJ) → %s", out.name)
             return out
 
@@ -444,150 +606,11 @@ def _do_export(
             return None
         scene_kwargs = _maya_scene_kwargs(options)
         if selection_only:
-            cmds.file(str(out), force=True, type=file_type, exportSelected=True, **scene_kwargs)  # type: ignore[union-attr]
+            cmds.file(str(out), force=True, type=file_type, exportSelected=True, **scene_kwargs)
         else:
-            cmds.file(str(out), force=True, type=file_type, exportAll=True, **scene_kwargs)  # type: ignore[union-attr]
+            cmds.file(str(out), force=True, type=file_type, exportAll=True, **scene_kwargs)
         log.info("Exported %s → %s", "selection" if selection_only else "scene", out.name)
         return out
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
         log.error("export failed for %s: %s", out.name, exc)
-        return None
-
-
-# ── public API ────────────────────────────────────────────────────────────────
-
-# Formats that carry an animation range inside ONE file (time samples).
-_ANIM_EXTS: frozenset[str] = frozenset({".abc", ".usd", ".usda", ".usdc"})
-
-
-def export_selection(
-    file_path: str | Path,
-    extension: str,
-    frame_start: int | None = None,
-    frame_end: int | None = None,
-    options: dict | None = None,
-    frame_step: float | None = None,
-) -> Path | None:
-    """Export the current Maya selection to *file_path*.
-
-    Supported extensions: .mb .ma .abc .fbx .obj .usd .usda .usdc
-    frame_start/frame_end/frame_step apply to .abc and USD (one animated file);
-    *options* is the per-format option dict (see module docstring). Returns the
-    exported path, None on failure.
-    """
-    if not _IN_MAYA:
-        log.error("export_selection: not running inside Maya")
-        return None
-    return _do_export(file_path, extension, True, frame_start, frame_end, options, frame_step)
-
-
-def export_scene(
-    file_path: str | Path,
-    extension: str,
-    frame_start: int | None = None,
-    frame_end: int | None = None,
-    options: dict | None = None,
-    frame_step: float | None = None,
-) -> Path | None:
-    """Export the entire Maya scene to *file_path*.
-
-    Supported extensions: .mb .ma .abc .fbx .obj .usd .usda .usdc
-    frame_start/frame_end/frame_step apply to .abc and USD (one animated file);
-    *options* is the per-format option dict (see module docstring). Returns the
-    exported path, None on failure.
-    """
-    if not _IN_MAYA:
-        log.error("export_scene: not running inside Maya")
-        return None
-    return _do_export(file_path, extension, False, frame_start, frame_end, options, frame_step)
-
-
-def run_publish_export(
-    file_path: str,
-    extension: str,
-    scope: str,
-    result_path: str,
-    frame_start: int | None = None,
-    frame_end: int | None = None,
-    options_b64: str = "",
-    frame_step: float | None = None,
-) -> None:
-    """Export for the Flux publisher and persist a JSON result envelope.
-
-    Runs inside Maya. Maya is a separate process from the Flux hub, so its log
-    messages are otherwise invisible to the user. This captures every 'flux.*'
-    log record emitted during the export and writes
-    ``{ok, path, logs:[{level,msg}]}`` to *result_path*, letting the hub surface
-    the real failure reason (e.g. a missing plugin) in the Flux console.
-
-    *scope* is 'scene' for a full-scene export, anything else exports the selection.
-    *options_b64* is base64(JSON) of the per-format option dict (empty = defaults).
-    """
-    import json
-    import logging
-
-    records: list[dict] = []
-
-    class _Collector(logging.Handler):
-        def emit(self, record: logging.LogRecord) -> None:
-            try:
-                msg = record.getMessage()
-            except Exception:
-                msg = str(record.msg)
-            records.append({"level": record.levelname, "msg": msg})
-
-    collector = _Collector()
-    collector.setLevel(logging.INFO)
-    flux_root = logging.getLogger("flux")
-    flux_root.addHandler(collector)
-
-    # Decode per-format options (base64(JSON)). Never let a bad payload abort the export.
-    options: dict | None = None
-    if options_b64:
-        try:
-            import base64
-            options = json.loads(base64.b64decode(options_b64).decode("utf-8"))
-        except Exception as exc:
-            records.append({"level": "WARNING", "msg": f"could not decode export options: {exc!r}"})
-
-    result: Path | None = None
-    try:
-        export_fn = export_scene if scope == "scene" else export_selection
-        if extension in _ANIM_EXTS and frame_start is not None and frame_end is not None:
-            result = export_fn(file_path, extension, frame_start=frame_start, frame_end=frame_end,
-                               options=options, frame_step=frame_step)
-        else:
-            result = export_fn(file_path, extension, options=options)
-    except Exception as exc:  # pragma: no cover - defensive; export_fn already guards
-        records.append({"level": "ERROR", "msg": f"export raised: {exc!r}"})
-    finally:
-        flux_root.removeHandler(collector)
-
-    envelope = {
-        "ok":   result is not None,
-        "path": str(result) if result else None,
-        "logs": records,
-    }
-    try:
-        with open(result_path, "w", encoding="utf-8") as fh:
-            json.dump(envelope, fh)
-    except OSError as exc:
-        log.error("run_publish_export: cannot write result envelope: %s", exc)
-
-
-def export_scene_to_temp(extension: str = ".mb") -> Path | None:
-    """Export the current Maya scene to a temp file and return its path.
-
-    Used by maya_publish as an intermediate step before publish_core.
-    Caller is responsible for deleting the temp file.
-    """
-    if not _IN_MAYA:
-        return None
-    ext = _normalise_ext(extension)
-    try:
-        fd, tmp = tempfile.mkstemp(suffix=ext, prefix="flux_publish_")
-        os.close(fd)
-        return export_scene(tmp, ext)
-    except Exception as exc:
-        log.error("export_scene_to_temp failed: %s", exc)
         return None
