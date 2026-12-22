@@ -59,7 +59,8 @@ class BrokenBrickTests(unittest.TestCase):
         self.assertEqual(states["no_router"]["state"], "down")
         self.assertIn("AttributeError", states["no_router"]["error"])
 
-        paths = {getattr(r, "path", "") for r in app.routes}
+        # Read from the schema: recent FastAPI versions no longer list the paths of a mounted router in app.routes.
+        paths = set(app.openapi()["paths"])
         self.assertFalse(any(p.startswith(("/broken", "/no_router")) for p in paths))
         self.assertTrue(any(p.startswith("/roles") for p in paths))
         client = TestClient(app)
