@@ -898,10 +898,6 @@ export const api = {
     apiCall<{ deleted: number; freed: number; errors: string[]; journal: string }>(
       'POST', `/folder/projects/${encodeURIComponent(project)}/cleanup/houdini-backups`, { ids }, 300000),
 
-  getAssets: (project: string, type?: string) =>
-    apiCall<{ assets: string[] }>('GET', `/folder/projects/${project}/assets${type ? `?type=${encodeURIComponent(type)}` : ''}`),
-
-  // Contextual token suggestions, scanned from the folders on disk (never global)
   suggestTokens: (params: {
     project: string; field: 'name' | 'step' | 'task' | 'variant'; mode?: 'asset' | 'shot'
     type?: string; name?: string; step?: string; task?: string; seq?: string; shot?: string

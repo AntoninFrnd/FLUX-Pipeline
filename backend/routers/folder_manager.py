@@ -14,7 +14,7 @@ from core.logger import get_logger
 from core.paths import force_remove, force_rmtree, get_project_path, get_projects_dir, is_subpath
 from features.folder_manager.api import (
     BUILTIN_PREFIX, PROJECT_SCHEMA, builtin_presets, create_asset, create_project, create_sequence, create_shot,
-    ensure_project_config, heal_tokens_from_disk, is_direct_project_dir, is_locked, list_assets, list_projects,
+    ensure_project_config, heal_tokens_from_disk, is_direct_project_dir, is_locked, list_projects,
     list_shots, load_locks, open_builtin_preset, project_exists, read_work_profiles, relative_path, set_lock,
     with_setup, write_project_settings, write_work_profiles,
 )
@@ -234,29 +234,6 @@ def _subdirs(folder: Path) -> list[Path]:
         return []
 
 
-@router.get("/projects/{project_name}/steps")
-async def get_steps(project_name: str, type: str | None = None, shot: bool = False) -> dict:
-    """Step values of the project (asset steps, or shot steps with shot=true).
-
-    With *type*, only the steps that have a folder under at least one asset of that
-    type (all steps when none has any yet).
-    """
-    project_path = _require_project(project_name)
-    loop = asyncio.get_running_loop()
-    tokens = await loop.run_in_executor(None, lambda: load_tokens(project_path))
-    steps = list(tokens.get("step_shot" if shot else "step") or [])
-    if shot or not type:
-        return {"steps": steps}
-
-    def _scan() -> list[str]:
-        found: set[str] = set()
-        for name in names_of_type(tokens, type):
-            found |= {d.name for d in _subdirs(layout.asset_root(project_path, type, name))}
-        return [s for s in steps if s in found] or steps
-
-    return {"steps": await loop.run_in_executor(None, _scan)}
-
-
 @router.get("/suggest")
 async def suggest_tokens(
     project: str,
@@ -300,14 +277,6 @@ async def suggest_tokens(
 
     loop = asyncio.get_running_loop()
     return {"suggestions": await loop.run_in_executor(None, _work)}
-
-
-@router.get("/projects/{project_name}/assets")
-async def get_assets(project_name: str, type: str | None = None) -> dict:
-    project_path = _require_project(project_name)
-    loop = asyncio.get_running_loop()
-    assets = await loop.run_in_executor(None, lambda: list_assets(project_path, type))
-    return {"assets": assets}
 
 
 @router.post("/assets")

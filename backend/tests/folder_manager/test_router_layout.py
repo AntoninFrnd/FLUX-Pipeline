@@ -38,7 +38,6 @@ class RouterLayout(unittest.TestCase):
         res = self._run(fm.post_asset(fm.AssetCreate(project="proj", type="char", name="ogre")))
         self.assertEqual((res["type"], res["name"]), ("char", "ogre"))
         self.assertTrue((self.project / "assets" / "char" / "ogre").is_dir())
-        self.assertEqual(self._run(fm.get_assets("proj", "char"))["assets"], ["ogre"])
         self.assertEqual(self._run(fm.suggest_tokens("proj", "name", type="char"))["suggestions"], ["ogre"])
         (self.project / "assets" / "char" / "ogre" / "rig" / "rigging" / "main").mkdir(parents=True)
         self.assertEqual(self._run(fm.suggest_tokens("proj", "step", name="ogre"))["suggestions"], ["rig"])
@@ -46,7 +45,6 @@ class RouterLayout(unittest.TestCase):
                          ["rigging"])
         self.assertEqual(self._run(fm.suggest_tokens("proj", "variant", name="ogre", step="rig",
                                                      task="rigging"))["suggestions"], ["main"])
-        self.assertEqual(self._run(fm.get_steps("proj", "char"))["steps"], ["rig"])
 
     def test_sequence_and_shot_with_episode(self) -> None:
         seq = self._run(fm.post_sequence(fm.SequenceCreate(project="proj", seq_number=10, ep=1)))
