@@ -3,7 +3,7 @@
 Public names are re-exported here; the layers below are the brick's own business.
 """
 
-from flux_activity.core.chat import Audience, check_project_name, parse_pings
+from flux_activity.core.chat import Audience, check_project_name, mention_targets, parse_pings
 from flux_activity.core.history import ARCHIVE_STEM_ACTIVITY, ARCHIVE_STEM_MENTIONS, HistoryLimits
 from flux_activity.core.notifications import (
     Assignments,
@@ -58,6 +58,7 @@ __all__ = [
     "assignments",
     "check_project_name",
     "followed_shots",
+    "mention_targets",
     "parse_pings",
     "personal_feed",
     "publish_entity",

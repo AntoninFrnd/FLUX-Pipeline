@@ -125,40 +125,15 @@ class FluxMentions:
 
     def notify(self, text: str, author: str, project: str, page: str) -> bool:
         """Send the phone notification of the notify door to the artists named."""
+        from features.activity import api as activity_door  # noqa: PLC0415
         from features.notify import api as notify_door  # noqa: PLC0415
 
-        targets = mentioned_artists(text, author)
+        targets = activity_door.mentioned_artists(text, author)
         if not targets:
             return False
 
         notify_door.on_mentions(author, targets, project, "mention", page, "board", text)
         return True
-
-
-def mentioned_artists(text: str, author: str) -> list[str]:
-    """The current names of the artists written as @name in *text*, *author* left out."""
-    from features.accounts import api as accounts_door  # noqa: PLC0415
-    from features.activity import api as activity_door  # noqa: PLC0415
-
-    pings = activity_door.parse_pings(text)
-    if not pings:
-        return []
-
-    known = {user.lower(): user for user in activity_door.get_user_list()}
-    renamed = accounts_door.load_aliases()
-    for old, current in renamed.items():
-        artist = known.get(current.lower())
-        if artist:
-            known.setdefault(old.lower(), artist)
-
-    targets: list[str] = []
-    for ping in pings:
-        artist = known.get(ping.lower())
-        if not artist or artist in targets:
-            continue
-        if not accounts_door.same_user(artist, author, renamed):
-            targets.append(artist)
-    return targets
 
 
 class FluxPrograms:

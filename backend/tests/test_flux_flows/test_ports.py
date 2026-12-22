@@ -112,7 +112,7 @@ class FluxHost(unittest.TestCase):
         text = "@old @New @adam @nobody"
         with (
             mock.patch("features.activity.api.get_user_list", return_value=["ADAM", "NEW"]),
-            mock.patch("features.accounts.api.load_aliases", return_value={"OLD": "NEW"}),
+            mock.patch("features.activity.api.load_aliases", return_value={"OLD": "NEW"}),
             mock.patch("features.notify.api.on_mentions") as notified,
         ):
             plug_flow_ports()
