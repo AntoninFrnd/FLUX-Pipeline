@@ -40,6 +40,7 @@ Mapping file (hypothetical roots until the disk layout is decided):
     linux   = where that data lives on Linux
 """
 
+# ruff: noqa: T201  the report on stdout is what this tool does
 from __future__ import annotations
 
 import argparse
@@ -47,8 +48,10 @@ import json
 import os
 import re
 import sys
-from dataclasses import dataclass, field, asdict
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 # --- what counts as a file reference -----------------------------------------
 
@@ -56,10 +59,40 @@ TARGET_EXTS = {".ma", ".mb", ".hip", ".hipnc", ".usd", ".usda", ".usdc"}
 
 # Asset extensions used to recognize a path token inside scene data.
 ASSET_EXTS = [
-    "tx", "exr", "png", "jpg", "jpeg", "tif", "tiff", "tga", "hdr", "hdri",
-    "abc", "vdb", "bgeo", "geo", "obj", "fbx", "usd", "usda", "usdc", "usdz",
-    "ma", "mb", "hip", "hipnc", "rat", "ptex", "iff", "dpx", "osl", "mtlx",
-    "sdr", "ass", "pic", "psd",
+    "tx",
+    "exr",
+    "png",
+    "jpg",
+    "jpeg",
+    "tif",
+    "tiff",
+    "tga",
+    "hdr",
+    "hdri",
+    "abc",
+    "vdb",
+    "bgeo",
+    "geo",
+    "obj",
+    "fbx",
+    "usd",
+    "usda",
+    "usdc",
+    "usdz",
+    "ma",
+    "mb",
+    "hip",
+    "hipnc",
+    "rat",
+    "ptex",
+    "iff",
+    "dpx",
+    "osl",
+    "mtlx",
+    "sdr",
+    "ass",
+    "pic",
+    "psd",
 ]
 _EXT_ALT = "|".join(sorted(ASSET_EXTS, key=len, reverse=True))
 
@@ -69,13 +102,21 @@ _BODY = r"[^\r\n\"'<>|\*\?:;,=)]+?"
 
 _PATH_RE = re.compile(
     r"("
-    r"[A-Za-z]:[\\/]" + _BODY +                       # 1 windows absolute
-    r"|\\\\" + _BODY +                                # 2 UNC
-    r"|\$[A-Za-z_]\w*[\\/]" + _BODY +                 # 3 token root ($HIP, $JOB...)
-    r"|/" + _BODY +                                   # 4 posix absolute
-    r"|\.{1,2}[\\/]" + _BODY +                        # 5 explicit relative ./ ../
-    r"|[A-Za-z0-9_][^\r\n\"'<>|\*\?:;,=)]*?[\\/]" + _BODY +  # 6 bare relative dir/file
-    r")\.(?:" + _EXT_ALT + r")\b",
+    r"[A-Za-z]:[\\/]"
+    + _BODY  # 1 windows absolute
+    + r"|\\\\"
+    + _BODY  # 2 UNC
+    + r"|\$[A-Za-z_]\w*[\\/]"
+    + _BODY  # 3 token root ($HIP, $JOB...)
+    + r"|/"
+    + _BODY  # 4 posix absolute
+    + r"|\.{1,2}[\\/]"
+    + _BODY  # 5 explicit relative ./ ../
+    + r"|[A-Za-z0-9_][^\r\n\"'<>|\*\?:;,=)]*?[\\/]"
+    + _BODY  # 6 bare relative dir/file
+    + r")\.(?:"
+    + _EXT_ALT
+    + r")\b",
     re.IGNORECASE,
 )
 
@@ -84,7 +125,7 @@ _PATH_RE = re.compile(
 _EXT_HINT_RE = re.compile(r"\.(?:" + _EXT_ALT + r")\b", re.IGNORECASE)
 
 
-def iter_candidate_lines(blob: str):
+def iter_candidate_lines(blob: str) -> Iterator[str]:
     """Yield each distinct line of blob that contains an asset extension."""
     last_start = -1
     for hint in _EXT_HINT_RE.finditer(blob):
@@ -95,12 +136,28 @@ def iter_candidate_lines(blob: str):
         end = blob.find("\n", hint.end())
         yield blob[start:] if end < 0 else blob[start:end]
 
+
 # System / application install locations: absolute but not project data.
 _SYSTEM_MARKERS = [
-    "program files", "programdata", "/windows/", "\\windows\\", "appdata",
-    "common files", "/usr/", "/opt/", "/lib/", "/etc/", "/library/",
-    "side effects software", "sidefx", "autodesk", "/applications/",
-    "houdini/", "maya20", "arnold", "system32",
+    "program files",
+    "programdata",
+    "/windows/",
+    "\\windows\\",
+    "appdata",
+    "common files",
+    "/usr/",
+    "/opt/",
+    "/lib/",
+    "/etc/",
+    "/library/",
+    "side effects software",
+    "sidefx",
+    "autodesk",
+    "/applications/",
+    "houdini/",
+    "maya20",
+    "arnold",
+    "system32",
 ]
 
 WIN = "windows_absolute"
@@ -115,22 +172,21 @@ class FileReport:
     path: str
     ext: str
     error: str = ""
-    total: int = 0                       # unique reference count
-    buckets: dict = field(default_factory=lambda: {WIN: 0, UNC: 0, LINUX: 0, REL: 0, EXT: 0})
+    total: int = 0  # unique reference count
+    buckets: dict[str, int] = field(default_factory=lambda: {WIN: 0, UNC: 0, LINUX: 0, REL: 0, EXT: 0})
     issues: int = 0
-    samples: list = field(default_factory=list)  # (bucket, path, reason)
+    samples: list[tuple[str, str, str]] = field(default_factory=list[tuple[str, str, str]])  # (bucket, path, reason)
 
 
 _PRINTABLE_RUN_RE = re.compile(rb"[\x20-\x7e\t]{4,}")
 
 
-def iter_printable_runs(data: bytes, min_len: int = 4):
+def iter_printable_runs(data: bytes, min_len: int = 4) -> Iterator[str]:
     """Yield printable ASCII runs from binary data (strings-like).
 
     Regex-based: a per-byte Python loop is far too slow on multi-GB projects.
     """
-    pattern = _PRINTABLE_RUN_RE if min_len == 4 else re.compile(
-        rb"[\x20-\x7e\t]{%d,}" % min_len)
+    pattern = _PRINTABLE_RUN_RE if min_len == 4 else re.compile(rb"[\x20-\x7e\t]{%d,}" % min_len)
     for m in pattern.finditer(data):
         yield m.group(0).decode("ascii", "ignore")
 
@@ -142,7 +198,7 @@ def load_blob(path: Path, max_bytes: int) -> tuple[str, str]:
     except OSError as exc:
         return "", f"stat failed: {exc}"
     if size > max_bytes:
-        return "", f"skipped: {size/1024/1024:.0f} MB > limit"
+        return "", f"skipped: {size / 1024 / 1024:.0f} MB > limit"
     try:
         data = path.read_bytes()
     except OSError as exc:
@@ -187,8 +243,9 @@ def classify(raw: str, root: str | None) -> tuple[str, str]:
     return REL, ""
 
 
-def audit_file(path: Path, root: str | None, max_bytes: int,
-               refs_sink: dict | None = None) -> FileReport:
+def audit_file(
+    path: Path, root: str | None, max_bytes: int, refs_sink: dict[str, tuple[str, str]] | None = None
+) -> FileReport:
     """Audit one file. If refs_sink is given, it receives every unique ref."""
     ext = path.suffix.lower()
     rep = FileReport(path=str(path), ext=ext)
@@ -225,23 +282,36 @@ def audit_file(path: Path, root: str | None, max_bytes: int,
 # --- dry-run mapping simulation (never writes anything) ------------------------
 
 DCC_BY_EXT = {
-    ".ma": "maya", ".mb": "maya",
-    ".hip": "houdini", ".hipnc": "houdini",
-    ".usd": "usd", ".usda": "usd", ".usdc": "usd",
+    ".ma": "maya",
+    ".mb": "maya",
+    ".hip": "houdini",
+    ".hipnc": "houdini",
+    ".usd": "usd",
+    ".usda": "usd",
+    ".usdc": "usd",
 }
 
 # Simulation outcomes, most severe first.
-SIM_NO_ROOT = "no_root"                   # absolute, no mapping root covers it
-SIM_ROOT_CASE = "root_case_mismatch"      # root matches only ignoring case: NOT remapped
-SIM_USD_ABS = "usd_absolute"              # default ArResolver never rewrites absolute paths
-SIM_MISSING = "missing_on_disk"           # already broken on Windows (dead reference)
-SIM_CASE_DRIFT = "case_drift"             # resolves on Windows, breaks on case-sensitive Linux
-SIM_MAPPED = "mapped"                     # remapped by the DCC mechanism, file exists
-SIM_RELATIVE_OK = "relative_ok"           # USD relative ref found next to the layer
-SIM_SEARCH_PATH = "usd_search_path"       # USD search-path ref: needs PXR_AR_DEFAULT_SEARCH_PATH
-SIM_EXTERNAL = "external_app"             # install/system dir: install per OS, not mapped
-SIM_OUTCOMES = [SIM_NO_ROOT, SIM_ROOT_CASE, SIM_USD_ABS, SIM_MISSING, SIM_CASE_DRIFT,
-                SIM_MAPPED, SIM_RELATIVE_OK, SIM_SEARCH_PATH, SIM_EXTERNAL]
+SIM_NO_ROOT = "no_root"  # absolute, no mapping root covers it
+SIM_ROOT_CASE = "root_case_mismatch"  # root matches only ignoring case: NOT remapped
+SIM_USD_ABS = "usd_absolute"  # default ArResolver never rewrites absolute paths
+SIM_MISSING = "missing_on_disk"  # already broken on Windows (dead reference)
+SIM_CASE_DRIFT = "case_drift"  # resolves on Windows, breaks on case-sensitive Linux
+SIM_MAPPED = "mapped"  # remapped by the DCC mechanism, file exists
+SIM_RELATIVE_OK = "relative_ok"  # USD relative ref found next to the layer
+SIM_SEARCH_PATH = "usd_search_path"  # USD search-path ref: needs PXR_AR_DEFAULT_SEARCH_PATH
+SIM_EXTERNAL = "external_app"  # install/system dir: install per OS, not mapped
+SIM_OUTCOMES = [
+    SIM_NO_ROOT,
+    SIM_ROOT_CASE,
+    SIM_USD_ABS,
+    SIM_MISSING,
+    SIM_CASE_DRIFT,
+    SIM_MAPPED,
+    SIM_RELATIVE_OK,
+    SIM_SEARCH_PATH,
+    SIM_EXTERNAL,
+]
 SIM_BROKEN = {SIM_NO_ROOT, SIM_ROOT_CASE, SIM_USD_ABS, SIM_MISSING, SIM_CASE_DRIFT}
 
 
@@ -260,15 +330,17 @@ def _norm_root(value: str) -> str:
 
 def load_mapping(path: str) -> list[MapRoot]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    roots = []
+    roots: list[MapRoot] = []
     for item in data.get("roots", []):
-        roots.append(MapRoot(
-            name=item["name"],
-            legacy=_norm_root(item["legacy"]),
-            windows=_norm_root(item.get("windows", item["legacy"])),
-            linux=_norm_root(item["linux"]),
-            current=_norm_root(item.get("current", item["legacy"])),
-        ))
+        roots.append(
+            MapRoot(
+                name=item["name"],
+                legacy=_norm_root(item["legacy"]),
+                windows=_norm_root(item.get("windows", item["legacy"])),
+                linux=_norm_root(item["linux"]),
+                current=_norm_root(item.get("current", item["legacy"])),
+            )
+        )
     # Longest prefix first so nested roots win.
     return sorted(roots, key=lambda r: len(r.legacy), reverse=True)
 
@@ -310,7 +382,7 @@ class CaseChecker:
     Read only (os.listdir), with a per-directory cache.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._cache: dict[str, dict[str, str] | None] = {}
 
     def _entries(self, directory: str) -> dict[str, str] | None:
@@ -331,7 +403,9 @@ class CaseChecker:
             return "missing"
         current = m.group(1).upper() + "/"
         drift = False
-        for part in [p for p in m.group(2).split("/") if p and p != "."]:
+        for part in m.group(2).split("/"):
+            if not part or part == ".":
+                continue
             if part == "..":
                 current = os.path.dirname(current.rstrip("/")) + "/"
                 continue
@@ -357,14 +431,13 @@ class SimEntry:
     note: str = ""
 
 
-def simulate_ref(scene: Path, raw: str, bucket: str, roots: list[MapRoot],
-                 checker: CaseChecker) -> SimEntry | None:
+def simulate_ref(scene: Path, raw: str, bucket: str, roots: list[MapRoot], checker: CaseChecker) -> SimEntry | None:
     dcc = DCC_BY_EXT.get(scene.suffix.lower(), "?")
     norm = raw.strip().replace("\\", "/")
     # MEL-escaped strings ("c:\\Users\\...") and "Import//scenes" double separators:
     # collapse them, keeping a leading UNC "//".
     lead = "//" if norm.startswith("//") else ""
-    norm = lead + re.sub(r"/{2,}", "/", norm[len(lead):])
+    norm = lead + re.sub(r"/{2,}", "/", norm[len(lead) :])
     entry = SimEntry(scene=str(scene), dcc=dcc, ref=raw, outcome="")
     backslash_note = "backslashes: store forward slashes" if "\\" in raw else ""
 
@@ -403,7 +476,7 @@ def simulate_ref(scene: Path, raw: str, bucket: str, roots: list[MapRoot],
         entry.note = "add a mapping root or make the reference relative"
         return entry
 
-    suffix = norm[len(root.legacy):]
+    suffix = norm[len(root.legacy) :]
     entry.root = root.name
     entry.windows_target = root.windows + suffix
     entry.linux_target = root.linux + suffix
@@ -413,8 +486,7 @@ def simulate_ref(scene: Path, raw: str, bucket: str, roots: list[MapRoot],
 
     if not prefix:
         entry.outcome = SIM_ROOT_CASE
-        entry.note = (f"prefix case differs from '{root.legacy}': "
-                      "dirmap/pathmap are case-sensitive and will skip it")
+        entry.note = f"prefix case differs from '{root.legacy}': dirmap/pathmap are case-sensitive and will skip it"
         if state == "missing":
             entry.note += "; also missing on disk"
         return entry
@@ -442,13 +514,22 @@ def unmapped_prefix(norm: str, depth: int = 4) -> str:
     return "/".join(parts[:depth]) + ("/..." if len(parts) > depth else "")
 
 
+def _remaps(roots: list[MapRoot], os_name: str) -> list[tuple[str, str]]:
+    """(legacy spelling, target on *os_name*) for every prefix that really moves."""
+    pairs: list[tuple[str, str]] = []
+    for root in roots:
+        target: str = getattr(root, os_name)
+        for variant in legacy_variants(root.legacy):
+            if variant.lower() != target.lower():
+                pairs.append((variant, target))
+    return pairs
+
+
 def render_config_preview(roots: list[MapRoot]) -> str:
     """Config snippets that WOULD be installed per OS. Printed, never written."""
-    lines = []
+    lines: list[str] = []
     for os_name in ("windows", "linux"):
-        pairs = [(variant, getattr(r, os_name)) for r in roots
-                 for variant in legacy_variants(r.legacy)
-                 if variant.lower() != getattr(r, os_name).lower()]
+        pairs = _remaps(roots, os_name)
         lines.append(f"--- {os_name.upper()} ---")
         if not pairs:
             lines.append("  (no remap needed: legacy paths are valid as-is)")
@@ -461,8 +542,7 @@ def render_config_preview(roots: list[MapRoot]) -> str:
         pathmap = json.dumps({src: dst for src, dst in pairs})
         lines.append("  Houdini package JSON (packages/<name>.json, NOT houdini.env):")
         lines.append("    " + json.dumps({"env": [{"HOUDINI_PATHMAP": pathmap}]}))
-        search = (";" if os_name == "windows" else ":").join(
-            getattr(r, os_name) for r in roots)
+        search = (";" if os_name == "windows" else ":").join(getattr(r, os_name) for r in roots)
         lines.append("  USD (only helps search-path style refs, not absolute ones):")
         lines.append(f"    PXR_AR_DEFAULT_SEARCH_PATH={search}")
     return "\n".join(lines)
@@ -482,7 +562,7 @@ def gather_targets(inputs: list[str]) -> list[Path]:
     return sorted(set(out))
 
 
-def print_simulation(entries: list[SimEntry], roots: list[MapRoot], quiet: bool) -> dict:
+def print_simulation(entries: list[SimEntry], roots: list[MapRoot], quiet: bool) -> dict[str, Any]:
     """Print the dry-run result and return it as a JSON-ready dict."""
     by_dcc: dict[str, dict[str, int]] = {}
     no_root_prefixes: dict[str, int] = {}
@@ -534,7 +614,7 @@ def print_simulation(entries: list[SimEntry], roots: list[MapRoot], quiet: bool)
     }
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Read-only cross-platform path auditor")
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--root", default=None)
@@ -553,12 +633,12 @@ def main(argv=None):
     roots = load_mapping(args.simulate) if args.simulate else None
     checker = CaseChecker()
     sim_entries: list[SimEntry] = []
-    reports = []
+    reports: list[FileReport] = []
     for p in targets:
-        refs: dict = {} if roots is not None else None
+        refs: dict[str, tuple[str, str]] | None = {} if roots is not None else None
         reports.append(audit_file(p, args.root, max_bytes, refs))
         for raw, (bucket, _reason) in (refs or {}).items():
-            entry = simulate_ref(p, raw, bucket, roots, checker)
+            entry = simulate_ref(p, raw, bucket, roots or [], checker)
             if entry is not None:
                 sim_entries.append(entry)
 
@@ -611,8 +691,11 @@ def main(argv=None):
     if args.json:
         payload = {
             "summary": {
-                "files_scanned": scanned, "files_skipped": skipped,
-                "total_paths": total, "buckets": g, "issues": issues,
+                "files_scanned": scanned,
+                "files_skipped": skipped,
+                "total_paths": total,
+                "buckets": g,
+                "issues": issues,
             },
             "files": [asdict(r) for r in reports],
         }

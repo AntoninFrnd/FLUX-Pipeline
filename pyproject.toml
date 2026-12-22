@@ -91,6 +91,7 @@ paths = [
     "backend/features/calendar/api.py",
     "backend/features/dispatcher/api.py",
     "tools/module_map/module_map.py",
+    "tools/cross_platform/cross_platform_path_audit.py",
     "backend/flux_core",
     "backend/event_wiring.py",
     "backend/main.py",
