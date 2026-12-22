@@ -8,7 +8,7 @@ Two code snippets spliced into a builder script that runs inside Houdini:
   * RESTORE after installFile: writes them back onto the same nodes, parm by parm.
 """
 
-SNAPSHOT = '''
+SNAPSHOT = """
 _flux_keep = {{}}
 _flux_type = hou.nodeType({category}, {name})
 for _flux_node in (_flux_type.instances() if _flux_type is not None else ()):
@@ -27,9 +27,9 @@ for _flux_node in (_flux_type.instances() if _flux_type is not None else ()):
         except Exception:
             pass
     _flux_keep[_flux_node.path()] = _vals
-'''
+"""
 
-RESTORE = '''
+RESTORE = """
 for _flux_path, _vals in _flux_keep.items():
     _flux_node = hou.node(_flux_path)
     if _flux_node is None:
@@ -42,7 +42,7 @@ for _flux_path, _vals in _flux_keep.items():
             _flux_p.set(_flux_v)
         except Exception:
             pass
-'''
+"""
 
 
 def snapshot(category: str, name: str) -> str:

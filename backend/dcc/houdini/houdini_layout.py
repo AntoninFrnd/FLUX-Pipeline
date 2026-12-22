@@ -6,15 +6,21 @@
 
 from __future__ import annotations
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 import textwrap
+from typing import Any
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from flux_runtime.logs import get_logger
+
 from dcc.houdini.client import houdini_client
 
 log = get_logger(__name__)
 
 
-def collect_layout(name: str) -> dict:
+def collect_layout(name: str) -> dict[str, Any]:
     """Local matrix of every instance ``<root>/<type>/<instance>`` of assembly *name*.
 
     Stage = the selected LOP node, else the display node of the LOP network shown in
@@ -59,8 +65,13 @@ def collect_layout(name: str) -> dict:
     resp = houdini_client.run(code)
     if resp.get("ok"):
         r = resp.get("result") or {}
-        log.info("Houdini layout %s: %d placements from %s (%s)",
-                 name, len(r.get("placements") or {}), r.get("node"), r.get("root"))
+        log.info(
+            "Houdini layout %s: %d placements from %s (%s)",
+            name,
+            len(r.get("placements") or {}),
+            r.get("node"),
+            r.get("root"),
+        )
     else:
         log.error("collect_layout (Houdini) failed: %s", resp.get("error"))
     return resp
