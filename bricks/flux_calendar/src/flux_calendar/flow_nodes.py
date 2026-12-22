@@ -17,7 +17,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
-from flux_flows.nodes.contract import NodeContext, NodeError
+from flux_flows.nodes.contract import NodeContext, NodeError, text_of
 from flux_flows.nodes.registry import flow_node, port
 from flux_flows.patterns import PatternError, mask
 from flux_flows.publish_records import publish_record
@@ -142,14 +142,14 @@ def find_publishes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 def _project_name(ctx: NodeContext, value: object) -> str:
     """The project asked, the run's project when empty."""
-    name = _text(value) or _text((ctx.context or {}).get("project"))
+    name = text_of(value) or text_of((ctx.context or {}).get("project"))
     if not name:
         raise NodeError("Pas de projet : relie `project` ou lance le flow dans un projet")
     return name
 
 
 def _day(value: object, what: str, default: date) -> date:
-    text = _text(value).lower()
+    text = text_of(value).lower()
     if not text:
         return default
     if text == "today":
@@ -167,7 +167,7 @@ def _day(value: object, what: str, default: date) -> date:
 def _record_of(host: CalendarHost, event: Event) -> Record:
     """The ``publish`` record of a journal event: its file in the folder the journal stored."""
     folder = _folder_of(host, event.get("dest_folder"))
-    file = _text(event.get("file"))
+    file = text_of(event.get("file"))
     path = folder / file if folder is not None else Path(file)
     return publish_record(
         path, id=event.get("id"), user=event.get("user"), date=event.get("date"), time=event.get("time")
@@ -175,7 +175,7 @@ def _record_of(host: CalendarHost, event: Event) -> Record:
 
 
 def _folder_of(host: CalendarHost, raw: object) -> Path | None:
-    text = _text(raw)
+    text = text_of(raw)
     if not text:
         return None
     try:
@@ -192,7 +192,7 @@ def _keep_publishes(records: list[Record], params: Values) -> list[Record]:
     for record, soft_matches in zip(records, soft_ok, strict=True):
         keep.append(soft_matches or (not record["soft"] and "capture" in _type_tags(record)))
 
-    if _text(params.get("type")):
+    if text_of(params.get("type")):
         type_pattern = params.get("type")
         type_keep: list[bool] = []
         for kept, record in zip(keep, records, strict=True):
@@ -215,7 +215,7 @@ def _type_tags(record: Record) -> list[str]:
 
 def _mask(pattern: object, names: list[str], what: str) -> list[bool]:
     """Houdini style pattern over *names*; an empty filter means "no filter" (patterns.py keeps nothing)."""
-    text = _text(pattern)
+    text = text_of(pattern)
     if not text:
         return [True] * len(names)
 
@@ -223,7 +223,3 @@ def _mask(pattern: object, names: list[str], what: str) -> list[bool]:
         return mask(text, names)
     except PatternError as exc:
         raise NodeError(f"Motif `{what}` invalide : {exc.message}", code=ERROR_INVALID) from None
-
-
-def _text(value: object) -> str:
-    return "" if value is None else str(value).strip()

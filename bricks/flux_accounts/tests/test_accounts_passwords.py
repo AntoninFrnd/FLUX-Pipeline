@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 
 from flux_accounts.core.passwords import PASSWORD_KEY, hash_password, record_in, verify_password
-from flux_accounts.infrastructure.account_folder import FilePrefs, FolderRecords
+from flux_accounts.infrastructure.account_folder import FolderRecords
 from flux_accounts.services.passwords import Passwords
+from flux_runtime.json_files import FilePrefs
 
 
 class RecordTests(unittest.TestCase):

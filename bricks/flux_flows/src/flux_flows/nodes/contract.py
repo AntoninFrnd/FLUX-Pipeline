@@ -32,6 +32,20 @@ class NodeError(Exception):
         self.details = details or {}
 
 
+def text_of(value: Any) -> str:
+    """A node parameter as trimmed text: "" for None."""
+    return "" if value is None else str(value).strip()
+
+
+def required_text(value: Any, what: str) -> str:
+    """Like text_of, but an empty text is a NodeError E_PARAM_INVALID naming *what*."""
+    text = text_of(value)
+    if not text:
+        raise NodeError(f"{what} manquant", code="E_PARAM_INVALID")
+    return text
+
+
+
 class NodeContext:
     """Per node call view of a run. ``run`` is the engine's run (duck typed:
     tests may pass a stub with the same methods)."""

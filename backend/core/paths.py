@@ -330,12 +330,6 @@ def get_activity_path() -> Path:
     return get_config_dir() / JSON_ACTIVITY
 
 
-def get_chat_path() -> Path:
-    """Legacy workspace-wide team chat (before per-project chats). Read by nothing
-    at runtime anymore; kept for the SQLite migration of old workspaces."""
-    return get_config_dir() / JSON_CHAT
-
-
 def get_project_chat_path(project_name: str) -> Path:
     """Team chat of one project: DOSSIER_PROJETS/<project>/_flux_setup/teamChat.json."""
     from core.project_setup import setup_path
@@ -371,18 +365,6 @@ def get_archive_path(stem: str, yyyymm: str) -> Path:
 
 
 # ── FLUX_ROOT marker ──────────────────────────────────────────────────────────
-
-def get_flux_marker_path(root: Path | None = None) -> Path:
-    r = root or get_flux_root()
-    if r is None:
-        raise RuntimeError("FLUX_ROOT is not set.")
-    return r / FLUX_MARKER_FILENAME
-
-
-def is_flux_root(directory: Path) -> bool:
-    """Return True if *directory* contains the .flux marker."""
-    return (directory / FLUX_MARKER_FILENAME).exists()
-
 
 # ── Path safety helpers ───────────────────────────────────────────────────────
 

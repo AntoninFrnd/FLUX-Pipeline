@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .constants import ASSETS_DIR, DEFAULT_VARIANT, LAST_LABEL, SHOTS_DIR, USD_DIR
-from .naming import FileTokens, build_filename, build_product_filename, parse_filename
+from .naming import FileTokens, build_filename, build_product_filename
 
 
 def asset_root(root: Path, type_: str, name: str) -> Path:
@@ -109,8 +109,3 @@ def product_file(
 def rel_posix(root: Path, path: Path) -> str:
     """Forward-slash path of *path* relative to *root*."""
     return Path(path).relative_to(Path(root)).as_posix()
-
-
-def parse_path(path: Path | str) -> FileTokens | None:
-    """Tokens of a published file from its file name (the folders repeat the same values)."""
-    return parse_filename(Path(path).name)

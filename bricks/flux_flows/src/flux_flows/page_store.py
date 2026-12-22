@@ -20,13 +20,13 @@ import hashlib
 import shutil
 import socket
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional
 
 from flux_flows.model import NAME_RE
 from flux_flows.pages import SCOPES, Page, PageSchemaError, dump_page, load_page_text
-from flux_flows.store import FlowStoreError, _write_text
+from flux_flows.store import FlowStoreError, _write_text, free_stamp
 
 SUFFIX = ".yml"
 RESOLVE_ORDER = ("project", "team")      # project > team (04 §2)
@@ -278,14 +278,8 @@ def _free_stamp(roots: Mapping[str, Optional[Path]], page_id: str) -> str:
     A page and its data are found back by "<id>_<stamp>" in the trash of every base, so two deleted pages
     (a team and a project page of the same id, or one page deleted, recreated and deleted again) must never
     share a stamp: restoring one would take the other's data, or the second delete would overwrite the first.
-    The stamp keeps its one-second format; a taken second moves to the next free one.
     """
-    moment = datetime.now()
-    while True:
-        stamp = moment.strftime("%Y%m%d_%H%M%S")
-        if not _stamp_taken(roots, f"{page_id}_{stamp}"):
-            return stamp
-        moment += timedelta(seconds=1)
+    return free_stamp(lambda stamp: _stamp_taken(roots, f"{page_id}_{stamp}"))
 
 
 def _stamp_taken(roots: Mapping[str, Optional[Path]], stem: str) -> bool:

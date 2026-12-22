@@ -59,15 +59,6 @@ def scope_dir(scope: str, *, project: Optional[str] = None, user: Optional[str] 
     raise ValueError(f"portee inconnue '{scope}'")
 
 
-def history_file(scope: str, *, project: Optional[str] = None) -> Optional[Path]:
-    """history.jsonl of a scope; perso keeps none (its versions are enough)."""
-    if scope == "team":
-        return extensions_dir() / "history.jsonl"
-    if scope == "project":
-        return scope_dir("project", project=project) / "history.jsonl"
-    return None
-
-
 def roots_for(*, user: Optional[str], project: Optional[str]) -> dict[str, Optional[Path]]:
     """{scope: folder or None} for the store: None = scope unavailable (no FLUX_ROOT,
     no project, no user). A project name is a single folder name, never a path."""

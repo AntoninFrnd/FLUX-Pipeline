@@ -104,11 +104,6 @@ def unsubscribe(sub: Subscription) -> None:
             _SUBS.remove(sub)
 
 
-def has_subscribers() -> bool:
-    with _LOCK:
-        return bool(_SUBS)
-
-
 def emit(message: Dict[str, Any]) -> None:
     """Hand *message* to every subscriber, from any thread. Never raises."""
     with _LOCK:

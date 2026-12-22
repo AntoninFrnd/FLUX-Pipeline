@@ -8,10 +8,11 @@ from pathlib import Path
 
 from flux_accounts.core.errors import AccountError
 from flux_accounts.core.ports import any_non_empty_name
-from flux_accounts.infrastructure.account_folder import FilePrefs, FolderRecords
+from flux_accounts.infrastructure.account_folder import FolderRecords
 from flux_accounts.services.aliases import Aliases
 from flux_accounts.services.artist_rename import ArtistRename
 from flux_accounts.services.local_identity import ENTRY_KEY, LocalIdentity
+from flux_runtime.json_files import FilePrefs
 
 
 class _Folder(unittest.TestCase):

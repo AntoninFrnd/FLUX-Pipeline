@@ -46,11 +46,6 @@ def last_dir(dest_folder: Path) -> Path:
     return lp.last_dir(dest_folder)
 
 
-def flat_last_path(dest_folder: Path, base: str, ext: str) -> Path:
-    """Stable active path of a single-file publish: <dest>/last/<base>_last.ext."""
-    return lp.last_path(dest_folder, base, ext)
-
-
 def flat_version_path(dest_folder: Path, base: str, ver: int, ext: str,
                       padding: int = DEFAULT_PADDING) -> Path:
     """Version file: <dest>/vNNN/<base>_vNNN.ext."""
