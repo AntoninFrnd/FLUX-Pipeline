@@ -14,7 +14,7 @@ from pathlib import Path
 
 ICON_PATH = str(Path(__file__).parents[3] / "resources" / "shelves" / "houdini" / "flux_hda.svg")
 
-FINALIZE = '''
+FINALIZE = """
 _def = _asset.type().definition()
 for _sec, _code in (("PythonModule", _PM_CODE),
                     # kwargs['type'], not hou.phm(): while a scene loads, hou.pwd() is not
@@ -46,11 +46,11 @@ except Exception:
 _def.save(_HDA_PATH)
 hou.hda.installFile(_HDA_PATH, oplibraries_file=None, change_oplibraries_file=False)
 _asset.destroy()
-'''
+"""
 
 # After FINALIZE: names the inputs (_INPUT_LABELS) in the network editor, from the
 # definition installed at _HDA_PATH (category _CATEGORY). Cosmetic: never fails a build.
-INPUT_LABELS = r'''
+INPUT_LABELS = r"""
 try:
     import re as _re
     _d = hou.hdaDefinition(_CATEGORY, _NAME, _HDA_PATH)
@@ -63,4 +63,4 @@ try:
     hou.hda.installFile(_HDA_PATH, oplibraries_file=None, change_oplibraries_file=False)
 except Exception:
     pass
-'''
+"""

@@ -13,12 +13,17 @@ Endpoints:
 Stop:   flux_houdini_server.stop()
 """
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+import contextlib
 import json
 import queue
 import socketserver
 import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
 
 import hou
 
@@ -30,18 +35,19 @@ FLUX_PORT = 48884
 # pure noise for the artist (2026-11-06).
 _CLIENT_ABORT = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
 
-_request_queue: "queue.Queue[tuple]" = queue.Queue()
-_response_store: dict = {}
+_request_queue: queue.Queue[tuple[Any, ...]] = queue.Queue()
+_response_store: dict[str, Any] = {}
 _response_lock = threading.Lock()
 _httpd: HTTPServer | None = None
 
-_event_clients: "list[queue.Queue]" = []
+_event_clients: list[queue.Queue[Any]] = []
 _event_clients_lock = threading.Lock()
-_last_pushed_state: dict = {}
+_last_pushed_state: dict[str, Any] = {}
 
 
 class _ThreadedHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
     """One thread per connection so SSE doesn't block /run or /state."""
+
     daemon_threads = True
     # B5 (tested live 2026-09-30): HTTPServer sets SO_REUSEADDR, which on Windows lets a
     # second Houdini bind the SAME port without error, so both claimed 48884. The port
@@ -49,15 +55,15 @@ class _ThreadedHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
     allow_reuse_address = False
 
     def server_bind(self) -> None:
-        import socket as _socket
+        import socket as _socket  # noqa: PLC0415 - loaded when used
+
         if hasattr(_socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(_socket.SOL_SOCKET, _socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
 
 
 class _Handler(BaseHTTPRequestHandler):
-
-    def _send_json(self, data: dict, status: int = 200) -> None:
+    def _send_json(self, data: dict[str, Any], status: int = 200) -> None:
         body = json.dumps(data, default=str).encode()
         try:
             self.send_response(status)
@@ -68,7 +74,7 @@ class _Handler(BaseHTTPRequestHandler):
         except _CLIENT_ABORT:
             pass
 
-    def _dispatch(self, kind: str, payload=None, timeout: float = 8.0) -> dict:
+    def _dispatch(self, kind: str, payload: dict[str, Any] | None = None, timeout: float = 8.0) -> dict[str, Any]:
         req_id = str(uuid.uuid4())
         evt = threading.Event()
         _request_queue.put((kind, req_id, payload, evt))
@@ -133,7 +139,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "keep-alive")
         self.end_headers()
 
-        client_q: "queue.Queue[dict]" = queue.Queue(maxsize=100)
+        client_q: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=100)
         with _event_clients_lock:
             _event_clients.append(client_q)
 
@@ -154,7 +160,7 @@ class _Handler(BaseHTTPRequestHandler):
                 if client_q in _event_clients:
                     _event_clients.remove(client_q)
 
-    def log_message(self, *args) -> None:
+    def log_message(self, format: str, *args: object) -> None:
         pass  # silence HTTP access log in Houdini console
 
 
@@ -173,11 +179,11 @@ def _process_queue() -> None:
                 result = _snapshot()
             elif kind == "run":
                 ns = {"hou": hou}
-                exec(compile(payload, "<flux_run>", "exec"), ns)  # noqa: S102
-                result = {"ok": True, "result": ns.get("result", None)}
+                exec(compile(payload, "<flux_run>", "exec"), ns)
+                result = {"ok": True, "result": ns.get("result")}
             else:
                 result = {"error": f"unknown request kind: {kind}"}
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
             result = {"ok": False, "error": str(exc)}
 
         with _response_lock:
@@ -191,31 +197,34 @@ def _process_queue() -> None:
         if current != _last_pushed_state:
             _last_pushed_state = current.copy()
             _push_event({"type": "state_change", **current})
-    except Exception:
+    except Exception:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
         pass
 
 
-def _snapshot() -> dict:
+def _snapshot() -> dict[str, Any]:
     nodes = hou.selectedNodes()
+    node_types: dict[str, str] = {}
+    for node in nodes:
+        node_types[node.path()] = node.type().name()
     return {
-        "selected_nodes":      [n.path() for n in nodes],
-        "selected_node_types": {n.path(): n.type().name() for n in nodes},
-        "current_path":        hou.pwd().path(),
-        "frame":               hou.frame(),
-        "fps":                 hou.fps(),
-        "hip_file":            hou.hipFile.path(),
+        "selected_nodes": [n.path() for n in nodes],
+        "selected_node_types": node_types,
+        "current_path": hou.pwd().path(),
+        "frame": hou.frame(),
+        "fps": hou.fps(),
+        "hip_file": hou.hipFile.path(),
     }
 
 
-def _snapshot_compact() -> dict:
+def _snapshot_compact() -> dict[str, Any]:
     return {
         "selected_nodes": [n.path() for n in hou.selectedNodes()],
-        "frame":          hou.frame(),
-        "current_path":   hou.pwd().path(),
+        "frame": hou.frame(),
+        "current_path": hou.pwd().path(),
     }
 
 
-def _push_event(event: dict) -> None:
+def _push_event(event: dict[str, Any]) -> None:
     with _event_clients_lock:
         dead = []
         for q in _event_clients:
@@ -235,8 +244,8 @@ def _safe_status(msg: str, severity: str = "Message") -> None:
     """
     try:
         hou.ui.setStatusMessage(msg, severity=getattr(hou.severityType, severity))
-    except Exception:
-        print(f"[FLUX] {msg}")
+    except Exception:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
+        print(f"[FLUX] {msg}")  # noqa: T201 - the Houdini console
 
 
 def _register_queue_processor(attempt: int = 0) -> None:
@@ -250,17 +259,18 @@ def _register_queue_processor(attempt: int = 0) -> None:
     try:
         hou.ui.addEventLoopCallback(_process_queue)
         return
-    except Exception:
+    except Exception:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
         pass
     if attempt >= 100:
-        print("[FLUX] Could not register event-loop callback; /run will not work.")
+        print("[FLUX] Could not register event-loop callback; /run will not work.")  # noqa: T201 - the Houdini console
         return
     # Defer on the MAIN thread (hou.ui must never be touched from a worker thread).
     try:
-        import hdefereval
+        import hdefereval  # noqa: PLC0415 - only inside Houdini
+
         hdefereval.executeDeferredAfterWaiting(lambda: _register_queue_processor(attempt + 1), 5)
-    except Exception:
-        print("[FLUX] hdefereval unavailable; event-loop callback not registered yet.")
+    except Exception:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
+        print("[FLUX] hdefereval unavailable; event-loop callback not registered yet.")  # noqa: T201 - the Houdini console
 
 
 # Several Houdini can run at once: each takes the first free port of FLUX's Houdini
@@ -282,7 +292,7 @@ def start(port: int | None = None) -> None:
             _httpd = _ThreadedHTTPServer(("127.0.0.1", candidate), _Handler)
             port = candidate
             break
-        except OSError as exc:      # port taken by another Houdini: try the next one
+        except OSError as exc:  # port taken by another Houdini: try the next one
             _httpd, last_exc = None, exc
     if _httpd is None:
         _safe_status(f"[FLUX] Erreur démarrage serveur : {last_exc}", "Error")
@@ -298,15 +308,13 @@ def start(port: int | None = None) -> None:
 def stop() -> None:
     global _httpd
     if _httpd is None:
-        print("[FLUX] Houdini server not running.")
+        print("[FLUX] Houdini server not running.")  # noqa: T201 - the Houdini console
         return
-    try:
+    with contextlib.suppress(Exception):
         hou.ui.removeEventLoopCallback(_process_queue)
-    except Exception:
-        pass
     _httpd.shutdown()
     _httpd = None
-    print("[FLUX] Houdini server stopped.")
+    print("[FLUX] Houdini server stopped.")  # noqa: T201 - the Houdini console
 
 
 # Auto-start when exec()'d or imported

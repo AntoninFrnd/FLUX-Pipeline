@@ -23,9 +23,17 @@ GET /dcc/houdini/exporter/module, so a fix to MODULE_FUNCTIONS needs no HDA rebu
 (a parm change does).
 """
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+
 from __future__ import annotations
 
-from core.logger import get_logger
+from typing import Any
+
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from flux_runtime.logs import get_logger
+
 from dcc.houdini.client import houdini_client
 
 log = get_logger(__name__)
@@ -35,12 +43,12 @@ LABEL = "FLUX Export"
 
 # Formats offered per context (the first one is the default).
 FORMATS = {
-    "Sop":    ("bgeo.sc", "abc", "usd", "obj", "fbx"),
+    "Sop": ("bgeo.sc", "abc", "usd", "obj", "fbx"),
     "Object": ("bgeo.sc", "abc", "usd", "obj", "fbx"),
-    "Lop":    ("usd", "usda", "usdc"),
+    "Lop": ("usd", "usda", "usdc"),
 }
 
-BOOTSTRAP: str = '''
+BOOTSTRAP: str = """
 import json, os, urllib.request
 
 def _flux_port():
@@ -73,7 +81,7 @@ except Exception:
     def on_loaded(node): pass
     def on_change(node): pass
     def on_kind_change(node): pass
-'''
+"""
 
 # Served by GET /dcc/houdini/exporter/module, exec()'d by the bootstrap (runs inside Houdini).
 MODULE_FUNCTIONS: str = '''
@@ -322,63 +330,74 @@ def on_loaded(node):
 
 # Where the build container lives, per context.
 _CONTAINERS = {
-    "Sop": ('hou.sopNodeTypeCategory()',
-            '_obj = hou.node("/obj")\n'
-            '_old = _obj.node("__flux_exporter_build__")\n'
-            'if _old is not None:\n'
-            '    _old.destroy()\n'
-            '_box = _obj.createNode("geo", "__flux_exporter_build__")\n'
-            '_box.deleteItems(_box.children())\n'
-            '_sub = _box.createNode("subnet", "flux_exporter")\n'
-            '_passthrough = _sub.createNode("null", "OUT")\n'
-            '_passthrough.setInput(0, _sub.indirectInputs()[0])\n'
-            '_passthrough.setDisplayFlag(True)\n'
-            '_passthrough.setRenderFlag(True)\n'
-            '_n_in = 1\n'),
-    "Lop": ('hou.lopNodeTypeCategory()',
-            '_stage = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")\n'
-            '_old = _stage.node("__flux_exporter_build__")\n'
-            'if _old is not None:\n'
-            '    _old.destroy()\n'
-            '_sub = _stage.createNode("subnet", "__flux_exporter_build__")\n'
-            '_box = _sub\n'
-            'for _c in _sub.children():\n'
-            '    if _c.type().name() != "output":\n'
-            '        _c.destroy()\n'
-            '_o = next((c for c in _sub.children() if c.type().name() == "output"), None) \\\n'
-            '    or _sub.createNode("output", "output0")\n'
-            '_o.setInput(0, _sub.indirectInputs()[0])\n'
-            '_n_in = 1\n'),
-    "Object": ('hou.objNodeTypeCategory()',
-               '_obj = hou.node("/obj")\n'
-               '_old = _obj.node("__flux_exporter_build__")\n'
-               'if _old is not None:\n'
-               '    _old.destroy()\n'
-               '_sub = _obj.createNode("subnet", "__flux_exporter_build__")\n'
-               '_box = _sub\n'
-               '_sub.deleteItems(_sub.children())\n'
-               '_n_in = 0\n'),
+    "Sop": (
+        "hou.sopNodeTypeCategory()",
+        '_obj = hou.node("/obj")\n'
+        '_old = _obj.node("__flux_exporter_build__")\n'
+        "if _old is not None:\n"
+        "    _old.destroy()\n"
+        '_box = _obj.createNode("geo", "__flux_exporter_build__")\n'
+        "_box.deleteItems(_box.children())\n"
+        '_sub = _box.createNode("subnet", "flux_exporter")\n'
+        '_passthrough = _sub.createNode("null", "OUT")\n'
+        "_passthrough.setInput(0, _sub.indirectInputs()[0])\n"
+        "_passthrough.setDisplayFlag(True)\n"
+        "_passthrough.setRenderFlag(True)\n"
+        "_n_in = 1\n",
+    ),
+    "Lop": (
+        "hou.lopNodeTypeCategory()",
+        '_stage = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")\n'
+        '_old = _stage.node("__flux_exporter_build__")\n'
+        "if _old is not None:\n"
+        "    _old.destroy()\n"
+        '_sub = _stage.createNode("subnet", "__flux_exporter_build__")\n'
+        "_box = _sub\n"
+        "for _c in _sub.children():\n"
+        '    if _c.type().name() != "output":\n'
+        "        _c.destroy()\n"
+        '_o = next((c for c in _sub.children() if c.type().name() == "output"), None) \\\n'
+        '    or _sub.createNode("output", "output0")\n'
+        "_o.setInput(0, _sub.indirectInputs()[0])\n"
+        "_n_in = 1\n",
+    ),
+    "Object": (
+        "hou.objNodeTypeCategory()",
+        '_obj = hou.node("/obj")\n'
+        '_old = _obj.node("__flux_exporter_build__")\n'
+        "if _old is not None:\n"
+        "    _old.destroy()\n"
+        '_sub = _obj.createNode("subnet", "__flux_exporter_build__")\n'
+        "_box = _sub\n"
+        "_sub.deleteItems(_sub.children())\n"
+        "_n_in = 0\n",
+    ),
 }
 
 
 def _build_code(hda_path: str, context: str) -> str:
-    from dcc.houdini.hda.hda_common import FINALIZE as _finalize, ICON_PATH as icon_path
-    from dcc.houdini.hda.preserve_instances import RESTORE, snapshot
+    from dcc.houdini.hda.hda_common import FINALIZE as _finalize  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.hda_common import ICON_PATH as icon_path  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.preserve_instances import RESTORE, snapshot  # noqa: PLC0415 - loaded when used
 
     category, container = _CONTAINERS[context]
     _snapshot = snapshot(category, NODE_NAME).replace("{{", "{").replace("}}", "}")
     formats = FORMATS[context]
     # /obj: nothing is wired in, the node publishes the geo object picked here.
     source_parm = (
-        '_src = hou.StringParmTemplate("source_obj", "Objet a exporter", 1, default_value=("",),\n'
-        '                              string_type=hou.stringParmType.NodeReference,\n'
-        '                              help="Objet geo publie (son node de rendu)")\n'
-        '_src.setTags({"opfilter": "!!OBJ!!", "oprelative": "."})\n'
-        '_ptg.append(_src)\n'
-    ) if context == "Object" else ""
+        (
+            '_src = hou.StringParmTemplate("source_obj", "Objet a exporter", 1, default_value=("",),\n'
+            "                              string_type=hou.stringParmType.NodeReference,\n"
+            '                              help="Objet geo publie (son node de rendu)")\n'
+            '_src.setTags({"opfilter": "!!OBJ!!", "oprelative": "."})\n'
+            "_ptg.append(_src)\n"
+        )
+        if context == "Object"
+        else ""
+    )
     cleanup = "_box.destroy()\n" if context == "Sop" else ""
 
-    return f'''
+    return f"""
 import hou
 {_snapshot}
 
@@ -446,10 +465,10 @@ _asset = _sub.createDigitalAsset(name=_NAME, hda_file_name=_HDA_PATH, descriptio
 {_finalize}
 {cleanup}{RESTORE}
 result = {{"ok": True, "path": _HDA_PATH, "node_type": {context!r} + "/" + _NAME}}
-'''
+"""
 
 
-def _build(hda_path: str, context: str) -> dict:
+def _build(hda_path: str, context: str) -> dict[str, Any]:
     log.info("Building FLUX Export HDA (%s) -> %s", context, hda_path)
     resp = houdini_client.run(_build_code(hda_path, context))
     if resp.get("ok"):
@@ -459,16 +478,16 @@ def _build(hda_path: str, context: str) -> dict:
     return resp
 
 
-def build_hda(hda_path: str) -> dict:
+def build_hda(hda_path: str) -> dict[str, Any]:
     """SOP FLUX Export (in a geo network)."""
     return _build(hda_path, "Sop")
 
 
-def build_hda_lop(hda_path: str) -> dict:
+def build_hda_lop(hda_path: str) -> dict[str, Any]:
     """LOP FLUX Export (in /stage)."""
     return _build(hda_path, "Lop")
 
 
-def build_hda_obj(hda_path: str) -> dict:
+def build_hda_obj(hda_path: str) -> dict[str, Any]:
     """Object-level FLUX Export (in /obj), exports the picked geo object."""
     return _build(hda_path, "Object")
