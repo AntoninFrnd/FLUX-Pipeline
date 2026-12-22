@@ -1,4 +1,4 @@
-# Kitsu (Zou) REST client: read only, stdlib only (ADR 0096 decision 9: no gazu dependency).
+# Kitsu (Zou) REST client: read only, stdlib only (no gazu dependency).
 #
 # Endpoints used, all checked against a local Zou (cgwire/cgwire Docker image,
 # 2026-11-30; payloads recorded in tests/providers_kitsu/zou_live.json):
@@ -24,18 +24,21 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 # (method, url, headers, json body or None) -> (http status, decoded JSON)
-Transport = Callable[[str, str, dict, Any], tuple[int, Any]]
+Transport = Callable[[str, str, dict[str, str], object], tuple[int, Any]]
+# One object of a Zou collection, as decoded from JSON.
+Row = dict[str, Any]
 
 
 class KitsuError(RuntimeError):
     """A Kitsu call failed (network, auth, non-2xx status)."""
 
 
-def urllib_transport(method: str, url: str, headers: dict, body: Any,
-                     timeout: float = 10.0) -> tuple[int, Any]:
+def urllib_transport(
+    method: str, url: str, headers: dict[str, str], body: object, timeout: float = 10.0
+) -> tuple[int, Any]:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers=dict(headers))
     if data is not None:
@@ -53,9 +56,15 @@ def urllib_transport(method: str, url: str, headers: dict, body: Any,
 class KitsuClient:
     """Authenticated GETs against a Zou API root (``http://host`` or ``http://host/api``)."""
 
-    def __init__(self, url: str, token: str | None = None, email: str | None = None,
-                 password: str | None = None, transport: Transport | None = None,
-                 ttl: float = 30.0) -> None:
+    def __init__(
+        self,
+        url: str,
+        token: str | None = None,
+        email: str | None = None,
+        password: str | None = None,
+        transport: Transport | None = None,
+        ttl: float = 30.0,
+    ) -> None:
         base = url.rstrip("/")
         self.api = base if base.endswith("/api") else base + "/api"
         self._token = token
@@ -67,15 +76,17 @@ class KitsuClient:
 
     # ── auth ──────────────────────────────────────────────────────────────────
 
-    def _auth_headers(self) -> dict:
+    def _auth_headers(self) -> dict[str, str]:
         if self._token is None:
             if not (self._email and self._password):
                 raise KitsuError("Kitsu needs a token or an email + password")
             status, body = self._transport(
-                "POST", f"{self.api}/auth/login",
+                "POST",
+                f"{self.api}/auth/login",
                 {"Accept": "application/json"},
-                {"email": self._email, "password": self._password})
-            token = body.get("access_token") if isinstance(body, dict) else None
+                {"email": self._email, "password": self._password},
+            )
+            token = cast("Row", body).get("access_token") if isinstance(body, dict) else None
             if status != 200 or not token:
                 raise KitsuError(f"Kitsu login failed (HTTP {status})")
             self._token = token
@@ -83,7 +94,7 @@ class KitsuClient:
 
     # ── reads ─────────────────────────────────────────────────────────────────
 
-    def get(self, path: str) -> Any:
+    def get(self, path: str) -> Any:  # noqa: ANN401 - decoded JSON
         """GET ``/api/<path>`` (path without leading slash), cached ``ttl`` seconds."""
         now = time.monotonic()
         hit = self._cache.get(path)
@@ -97,12 +108,18 @@ class KitsuClient:
         self._cache[path] = (now, body)
         return body
 
-    def get_list(self, path: str) -> list[dict]:
+    def get_list(self, path: str) -> list[Row]:
         """GET a collection; a 404 or an empty body is an empty list."""
         body = self.get(path)
-        if isinstance(body, dict) and isinstance(body.get("data"), list):
-            body = body["data"]  # paginated shape, if the server pages
-        return [row for row in body or [] if isinstance(row, dict)]
+        if isinstance(body, dict):
+            page = cast("Row", body)
+            if isinstance(page.get("data"), list):
+                body = page["data"]  # paginated shape, if the server pages
+        rows: list[Row] = []
+        for row in cast("list[object]", body or []):
+            if isinstance(row, dict):
+                rows.append(cast("Row", row))
+        return rows
 
     def clear_cache(self) -> None:
         self._cache.clear()

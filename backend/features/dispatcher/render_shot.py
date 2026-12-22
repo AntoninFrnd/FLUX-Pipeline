@@ -1,17 +1,19 @@
-# render_shot.py — the RenderShot job of the dispatcher (ADR 0067): husk on a shot stage or a
-# published USD, one task per chunk of frames, whatever the backend.
-#
-# Same choices as the Render tab (routers/render.py _submit, ADR 0015): freeze LAST -> vNNN
-# by default (shot: a frozen stage version; USD: the vNNN behind its LAST), frame range from
-# the production (shot) or the USD root layer, output <shot>/render/<task>/main/vNNN/<name>.$F4.exr
-# (USD: <publish folder>/render/vNNN),
-# husk delegate per renderer. The paths go through the backend (UNC on the farm).
-# plan(dry=True) writes nothing (no stage version, no folder): it describes the job.
+"""render_shot.py — the RenderShot job of the dispatcher (ADR 0067): husk on a shot stage or a
+published USD, one task per chunk of frames, whatever the backend.
+
+Same choices as the Render tab (routers/render.py _submit, ADR 0015): freeze LAST -> vNNN
+by default (shot: a frozen stage version; USD: the vNNN behind its LAST), frame range from
+the production (shot) or the USD root layer, output <shot>/render/<task>/main/vNNN/<name>.$F4.exr
+(USD: <publish folder>/render/vNNN),
+husk delegate per renderer. The paths go through the backend (UNC on the farm).
+plan(dry=True) writes nothing (no stage version, no folder): it describes the job.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, cast
 
 from flux_dispatcher import DispatchError, DispatchJob
 
@@ -20,9 +22,10 @@ from features.dispatcher import api
 RENDERERS = ("karma", "renderman")
 
 
-def _usd_range(path: Path) -> Optional[Tuple[int, int]]:
-    from core.publish_store.last_pointer import read_usd_root_info
+def _usd_range(path: Path) -> tuple[int, int] | None:
+    from core.publish_store import last_pointer  # noqa: PLC0415 - loads pxr
 
+    read_usd_root_info = cast("Callable[[Path], dict[str, Any]]", last_pointer.read_usd_root_info)  # pyright: ignore[reportUnknownMemberType]
     try:
         info = read_usd_root_info(path)
     except Exception:  # noqa: BLE001 - unreadable USD: the user gives the range
@@ -32,20 +35,26 @@ def _usd_range(path: Path) -> Optional[Tuple[int, int]]:
     return None
 
 
-def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze: bool, dry: bool) -> Dict[str, Any]:
+def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze: bool, dry: bool) -> dict[str, Any]:
     """usd to render, name, folder, frame range, frozen flag, warnings."""
-    from features.render import api as render_api
-    from features.usd import api as usd_api
+    from features.render import api as render_api  # noqa: PLC0415 - loaded on use
+    from features.usd import api as usd_api  # noqa: PLC0415 - loads pxr
 
     if usd:
         path = Path(usd)
         if not path.is_file():
             raise DispatchError(f"USD introuvable : {path}")
-        frozen = render_api.freeze_usd(path, freeze=freeze)    # read only: picks the vNNN behind the LAST
-        from flux_naming.naming import get_base_name
+        frozen = render_api.freeze_usd(path, freeze=freeze)  # read only: picks the vNNN behind the LAST
+        from flux_naming.naming import get_base_name  # noqa: PLC0415 - loaded on use
 
-        return {"usd": frozen["usd"], "name": get_base_name(path.name), "folder": render_api.usd_render_folder(path),
-                "range": _usd_range(path), "frozen": frozen["frozen"], "warnings": frozen["warnings"]}
+        return {
+            "usd": frozen["usd"],
+            "name": get_base_name(path.name),
+            "folder": render_api.usd_render_folder(path),
+            "range": _usd_range(path),
+            "frozen": frozen["frozen"],
+            "warnings": frozen["warnings"],
+        }
     if not (seq and shot):
         raise DispatchError("RenderShot attend un plan (seq + shot) ou un USD publie")
     production, _ = usd_api.load_project_production(project_path)
@@ -60,21 +69,40 @@ def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze
         frozen = render_api.freeze_shot(project_path, seq, shot, user=user, freeze=freeze)
     except FileNotFoundError as exc:
         raise DispatchError(str(exc)) from None
-    return {"usd": frozen["usd"], "name": name, "folder": folder, "range": rng, "frozen": frozen["frozen"],
-            "warnings": frozen["warnings"]}
+    return {
+        "usd": frozen["usd"],
+        "name": name,
+        "folder": folder,
+        "range": rng,
+        "frozen": frozen["frozen"],
+        "warnings": frozen["warnings"],
+    }
 
 
 def _next_dir(folder: Path) -> Path:
-    from features.render.api import next_render_dir
+    from features.render.api import next_render_dir  # noqa: PLC0415 - loaded on use
 
     return next_render_dir(folder)
 
 
-def plan(*, project: str, project_path: Path, user: str, seq: str = "", shot: str = "", usd: str = "",
-         renderer: str = "karma", frame_start: Any = None, frame_end: Any = None, chunk_size: Any = None,
-         priority: Any = None, freeze: bool = True, dry: bool = False) -> Tuple[DispatchJob, Dict[str, Any]]:
+def plan(
+    *,
+    project: str,
+    project_path: Path,
+    user: str,
+    seq: str = "",
+    shot: str = "",
+    usd: str = "",
+    renderer: str = "karma",
+    frame_start: object = None,
+    frame_end: object = None,
+    chunk_size: object = None,
+    priority: object = None,
+    freeze: bool = True,
+    dry: bool = False,
+) -> tuple[DispatchJob, dict[str, Any]]:
     """The job and what it renders (usd, output folder, frames, warnings)."""
-    from features.render import api as render_api
+    from features.render import api as render_api  # noqa: PLC0415 - loaded on use
 
     renderer = (renderer or "karma").strip().lower()
     if renderer not in RENDERERS:
@@ -82,11 +110,11 @@ def plan(*, project: str, project_path: Path, user: str, seq: str = "", shot: st
     cfg = api.effective_config(project_path)
     src = _source(project_path, user, seq, shot, usd, freeze, dry)
     rng = src["range"]
-    start = int(frame_start) if frame_start not in (None, "") else (rng[0] if rng else None)
-    end = int(frame_end) if frame_end not in (None, "") else (rng[1] if rng else None)
+    start = int(cast("str", frame_start)) if frame_start not in (None, "") else (rng[0] if rng else None)
+    end = int(cast("str", frame_end)) if frame_end not in (None, "") else (rng[1] if rng else None)
     if start is None or end is None:
         raise DispatchError("Plage de frames inconnue : renseigne frame_start et frame_end")
-    size = int(chunk_size) if chunk_size not in (None, "", 0) else int(cfg["chunk_size"])
+    size = int(cast("str", chunk_size)) if chunk_size not in (None, "", 0) else int(cfg["chunk_size"])
     try:
         chunks = render_api.chunk_frames(start, end, size)
     except render_api.JobValidationError as exc:
@@ -94,24 +122,48 @@ def plan(*, project: str, project_path: Path, user: str, seq: str = "", shot: st
     out_dir = _next_dir(src["folder"])
     usd_seen = api.farm_path(src["usd"], project_path, project)
     output = api.farm_path(out_dir / f"{src['name']}.$F4.exr", project_path, project)
-    tasks = []
+    tasks: list[Any] = []
     for first, last in chunks:
-        args = ["--renderer", render_api.RENDERER_DELEGATES[renderer], "--frame", str(first),
-                "--frame-count", str(last - first + 1), "--frame-inc", "1", "--make-output-path",
-                "--output", output, usd_seen]
+        args: list[object] = [
+            "--renderer",
+            render_api.RENDERER_DELEGATES[renderer],
+            "--frame",
+            str(first),
+            "--frame-count",
+            str(last - first + 1),
+            "--frame-inc",
+            "1",
+            "--make-output-path",
+            "--output",
+            output,
+            usd_seen,
+        ]
         tasks.append(api.task(f"frames {first}-{last}", "husk", args))
     service = ""
-    if cfg["backend"] == "tractor":   # blade selection per renderer, from render.json (ADR 0015)
-        from features.render import api as render_api
-
+    if cfg["backend"] == "tractor":  # blade selection per renderer, from render.json
         settings = render_api.effective_render_settings(project)
-        service = settings["service_karma"] if renderer == "karma" else settings["service_renderman"]
-    job = DispatchJob(title=f"{project} {src['name']} {out_dir.name}", user=user, project=project, tasks=tasks,
-                      service=service,
-                      priority=int(priority) if priority not in (None, "") else int(cfg["priority"]),
-                      metadata={"entity": src["name"], "output": str(out_dir).replace("\\", "/"),
-                                "frozen": "1" if src["frozen"] else "0"},
-                      record_dir=str(out_dir / "_job"))
-    info = {"usd": src["usd"], "output": str(out_dir), "frames": [start, end], "frozen": src["frozen"],
-            "warnings": list(src["warnings"]), "backend": cfg["backend"], "tasks": len(tasks)}
+        service = cast("str", settings["service_karma" if renderer == "karma" else "service_renderman"])
+    job = DispatchJob(
+        title=f"{project} {src['name']} {out_dir.name}",
+        user=user,
+        project=project,
+        tasks=tasks,
+        service=service,
+        priority=int(cast("str", priority)) if priority not in (None, "") else int(cfg["priority"]),
+        metadata={
+            "entity": src["name"],
+            "output": str(out_dir).replace("\\", "/"),
+            "frozen": "1" if src["frozen"] else "0",
+        },
+        record_dir=str(out_dir / "_job"),
+    )
+    info = {
+        "usd": src["usd"],
+        "output": str(out_dir),
+        "frames": [start, end],
+        "frozen": src["frozen"],
+        "warnings": list(src["warnings"]),
+        "backend": cfg["backend"],
+        "tasks": len(tasks),
+    }
     return job, info

@@ -28,7 +28,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
-from flux_core import CommandBase
 from flux_core.registry import all_commands
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -198,8 +197,7 @@ def list_commands() -> list[dict[str, Any]]:
 
     load_user_nodes()
     listed: list[dict[str, Any]] = []
-    for key, registered in sorted(all_commands()):
-        cls = cast("type[CommandBase]", registered)
+    for key, cls in sorted(all_commands()):
         try:
             outputs = returned_keys(ast.parse(textwrap.dedent(inspect.getsource(cls))))
         except (OSError, TypeError, SyntaxError):

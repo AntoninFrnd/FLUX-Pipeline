@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, cast
 
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -32,12 +32,13 @@ class ActionLoadError(ValueError):
 
 # -- schema -------------------------------------------------------------------
 
+
 class _ParameterModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: str = "str"
     value: Any = None
-    label: Optional[str] = None
-    tooltip: Optional[str] = None
+    label: str | None = None
+    tooltip: str | None = None
     hide: bool = False
     ask_user: bool = False
     prompt: bool = False
@@ -46,29 +47,30 @@ class _ParameterModel(BaseModel):
 class _CommandModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     command: str
-    label: Optional[str] = None
-    tooltip: Optional[str] = None
-    parameters: Dict[str, _ParameterModel] = {}
+    label: str | None = None
+    tooltip: str | None = None
+    parameters: dict[str, _ParameterModel] = {}
 
 
 class _StepModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     index: int = 0
-    commands: Dict[str, _CommandModel] = {}
+    commands: dict[str, _CommandModel] = {}
 
 
 class _ActionModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
-    extends: Optional[str] = None
-    shelf: Optional[str] = None
-    thumbnail: Optional[str] = None
-    steps: Dict[str, _StepModel] = {}
+    extends: str | None = None
+    shelf: str | None = None
+    thumbnail: str | None = None
+    steps: dict[str, _StepModel] = {}
 
 
 # -- reading + inheritance ----------------------------------------------------
 
-def _read_yaml(path: Path) -> Dict[str, Any]:
+
+def _read_yaml(path: Path) -> dict[str, Any]:
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -76,10 +78,10 @@ def _read_yaml(path: Path) -> Dict[str, Any]:
     data = yaml.safe_load(text)
     if not isinstance(data, dict):
         raise ActionLoadError(f"action file {path} is not a YAML mapping")
-    return data
+    return cast("dict[str, Any]", data)
 
 
-def _find_action_file(name: str, search_paths: List[Path]) -> Path:
+def _find_action_file(name: str, search_paths: list[Path]) -> Path:
     for base in search_paths:
         candidate = base / f"{name}.yml"
         if candidate.is_file():
@@ -90,18 +92,18 @@ def _find_action_file(name: str, search_paths: List[Path]) -> Path:
     raise ActionLoadError(f"parent action {name!r} not found in {search_paths}")
 
 
-def _deep_merge(parent: Dict[str, Any], child: Dict[str, Any]) -> Dict[str, Any]:
+def _deep_merge(parent: dict[str, Any], child: dict[str, Any]) -> dict[str, Any]:
     """Merge ``child`` over ``parent`` recursively; child wins on scalars."""
     out = dict(parent)
     for key, value in child.items():
         if key in out and isinstance(out[key], dict) and isinstance(value, dict):
-            out[key] = _deep_merge(out[key], value)
+            out[key] = _deep_merge(cast("dict[str, Any]", out[key]), cast("dict[str, Any]", value))
         else:
             out[key] = value
     return out
 
 
-def _resolve_extends(raw: Dict[str, Any], search_paths: List[Path], seen: set) -> Dict[str, Any]:
+def _resolve_extends(raw: dict[str, Any], search_paths: list[Path], seen: set[str]) -> dict[str, Any]:
     parent_name = raw.get("extends")
     if not parent_name:
         return raw
@@ -117,7 +119,7 @@ def _resolve_extends(raw: Dict[str, Any], search_paths: List[Path], seen: set) -
     return merged
 
 
-def _validate(raw: Dict[str, Any]) -> _ActionModel:
+def _validate(raw: dict[str, Any]) -> _ActionModel:
     try:
         return _ActionModel.model_validate(raw)
     except ValidationError as exc:
@@ -128,7 +130,8 @@ def _validate(raw: Dict[str, Any]) -> _ActionModel:
 
 # -- buffer construction ------------------------------------------------------
 
-def _override_from_param(model: _ParameterModel) -> Dict[str, Any]:
+
+def _override_from_param(model: _ParameterModel) -> dict[str, Any]:
     """Turn a validated parameter model into a build_buffer override spec.
 
     Only the fields the YAML author actually wrote are emitted, so a block that
@@ -136,15 +139,15 @@ def _override_from_param(model: _ParameterModel) -> Dict[str, Any]:
     back to their schema defaults. A ``value: {from: "..."}`` mapping becomes an
     OutputRef kept unresolved.
     """
-    spec: Dict[str, Any] = {}
+    spec: dict[str, Any] = {}
     for field in model.model_fields_set:
         if field == "value":
             continue  # handled below (may need OutputRef parsing)
         spec[field] = getattr(model, field)
     if "value" in model.model_fields_set:
         value = model.value
-        if isinstance(value, dict) and set(value.keys()) == {"from"}:
-            spec["value"] = OutputRef.parse(value["from"])
+        if isinstance(value, dict) and set(cast("dict[str, Any]", value)) == {"from"}:
+            spec["value"] = OutputRef.parse(cast("dict[str, str]", value)["from"])
         else:
             spec["value"] = value
     return spec
@@ -163,7 +166,7 @@ def build_action_buffer(model: _ActionModel) -> ActionBuffer:
     return action
 
 
-def load_action(source: Path, search_paths: Optional[List[Path]] = None) -> ActionBuffer:
+def load_action(source: Path, search_paths: list[Path] | None = None) -> ActionBuffer:
     """Load, validate and resolve an action file into a ready ActionBuffer.
 
     ``search_paths`` is where parent actions named by ``extends`` are looked up;
@@ -173,6 +176,6 @@ def load_action(source: Path, search_paths: Optional[List[Path]] = None) -> Acti
     if search_paths is None:
         search_paths = [source.parent]
     raw = _read_yaml(source)
-    raw = _resolve_extends(raw, search_paths, seen=set())
+    raw = _resolve_extends(raw, search_paths, seen=set[str]())
     model = _validate(raw)
     return build_action_buffer(model)

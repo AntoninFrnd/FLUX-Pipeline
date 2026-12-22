@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from core import config, paths
-from core.logger import get_logger
 from core.repository_factory import get_repository
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -19,9 +19,7 @@ _COLLECTION = "user_settings"
 # anything that could address something else than a direct child of USER/ is refused.
 _FORBIDDEN_NAME_CHARS = frozenset('<>:"/\\|?*')
 _WINDOWS_RESERVED = frozenset(
-    {"CON", "PRN", "AUX", "NUL"}
-    | {f"COM{i}" for i in range(1, 10)}
-    | {f"LPT{i}" for i in range(1, 10)}
+    {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
 )
 
 
@@ -36,8 +34,9 @@ def is_valid_user_name(name: str) -> bool:
         return False
     if name.endswith("."):
         return False
-    if any(c in _FORBIDDEN_NAME_CHARS or ord(c) < 32 for c in name):
-        return False
+    for character in name:
+        if character in _FORBIDDEN_NAME_CHARS or ord(character) < 32:
+            return False
     return name.split(".")[0].upper() not in _WINDOWS_RESERVED
 
 
@@ -48,7 +47,7 @@ def get_current_user() -> str | None:
 
 def set_current_user(name: str) -> None:
     """Set active user in memory, persist to config.json, ensure user dir exists."""
-    name = name.strip().upper()   # artist names are always FULL UPPERCASE
+    name = name.strip().upper()  # artist names are always FULL UPPERCASE
     if not is_valid_user_name(name):
         raise ValueError(f"Nom d'artiste invalide : {name!r}")
     config.set_current_user(name)
@@ -112,6 +111,7 @@ def delete_user(name: str) -> tuple[bool, str]:
 # so a user's data follows them across machines and never leaks between users.
 # The path is built by the "user_settings" resolver in repository_factory.
 
+
 def read_user_data(name: str) -> dict[str, Any]:
     """Return the user's settings blob, or {} if none / unreadable."""
     try:
@@ -144,7 +144,7 @@ def get_enabled_dccs(name: str) -> list[str] | None:
     value = read_user_data(name).get(_ENABLED_DCCS_KEY)
     if not isinstance(value, list):
         return None
-    return [k for k in value if isinstance(k, str)]
+    return [key for key in cast("list[object]", value) if isinstance(key, str)]
 
 
 def set_enabled_dccs(name: str, keys: list[str] | None, known: set[str]) -> list[str] | None:
@@ -157,10 +157,9 @@ def set_enabled_dccs(name: str, keys: list[str] | None, known: set[str]) -> list
         data.pop(_ENABLED_DCCS_KEY, None)
         stored = None
     else:
-        wanted = {k for k in keys if isinstance(k, str)}
+        wanted = {key for key in keys if isinstance(key, str)}
         stored = [k for k in sorted(known) if k in wanted]
         data[_ENABLED_DCCS_KEY] = stored
     if not write_user_data(name, data):
         raise OSError(f"cannot write user settings for '{name}'")
     return stored
-

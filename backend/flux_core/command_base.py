@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List
+from typing import Any, ClassVar
 
 from .buffers import CommandBuffer, OutputRef, ParameterBuffer
 from .parameters import ParameterCastError, cast_value, is_known_type
@@ -22,10 +22,10 @@ class CommandBase:
     """Base class for all commands. Subclasses set ``parameters`` and ``run``."""
 
     # Declared per subclass: param_name -> {type, value, label, hide, ...}.
-    parameters: Dict[str, Dict[str, Any]] = {}
+    parameters: ClassVar[dict[str, dict[str, Any]]] = {}
 
     # Context keys the command needs (project, sequence, shot, task...).
-    required_metadata: List[str] = []
+    required_metadata: ClassVar[list[str]] = []
 
     # Set by the @register decorator; the stable key this command answers to.
     command_key: str = ""
@@ -33,14 +33,14 @@ class CommandBase:
     # -- parameter declaration ------------------------------------------------
 
     @classmethod
-    def merged_parameters(cls) -> Dict[str, Dict[str, Any]]:
+    def merged_parameters(cls) -> dict[str, dict[str, Any]]:
         """Merge ``parameters`` down the inheritance chain (subclass wins).
 
         Walks the MRO from the most base class to ``cls`` so a subclass can add
         parameters or override single fields of an inherited one.
         """
 
-        merged: Dict[str, Dict[str, Any]] = {}
+        merged: dict[str, dict[str, Any]] = {}
         for klass in reversed(cls.__mro__):
             own = vars(klass).get("parameters", {})
             for name, spec in own.items():
@@ -48,7 +48,7 @@ class CommandBase:
         return merged
 
     @classmethod
-    def build_buffer(cls, name: str, overrides: Dict[str, Dict[str, Any]] | None = None) -> CommandBuffer:
+    def build_buffer(cls, name: str, overrides: dict[str, dict[str, Any]] | None = None) -> CommandBuffer:
         """Build a CommandBuffer from the declared parameters plus overrides.
 
         ``overrides`` is the per-command parameter block read from the action
@@ -108,10 +108,13 @@ class CommandBase:
         return ok
 
     @classmethod
-    def check_context_metadata(cls, context: Dict[str, Any], logger: logging.Logger) -> bool:
+    def check_context_metadata(cls, context: dict[str, Any], logger: logging.Logger) -> bool:
         """Return False (and log) when a required context key is missing."""
 
-        missing = [k for k in cls.required_metadata if k not in context or context[k] is None]
+        missing: list[str] = []
+        for key in cls.required_metadata:
+            if context.get(key) is None:
+                missing.append(key)
         if missing:
             logger.error("command %s missing context: %s", cls.command_key, ", ".join(missing))
             return False
@@ -119,7 +122,12 @@ class CommandBase:
 
     # -- execution ------------------------------------------------------------
 
-    async def run(self, parameters: Dict[str, Any], action_query: Any, logger: logging.Logger) -> Dict[str, Any]:
+    async def run(
+        self,
+        parameters: dict[str, Any],
+        action_query: Any,  # noqa: ANN401 - ActionQuery imports this module
+        logger: logging.Logger,
+    ) -> dict[str, Any]:
         """Do the work and return named outputs. Override in every subclass.
 
         ``parameters`` holds fully cast, fully resolved values. Returned keys
