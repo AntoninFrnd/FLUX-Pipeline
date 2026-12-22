@@ -336,7 +336,7 @@ function MontagePlayer({ rev, project, clips, loading, onPlayingShot, shotPicker
       {/* Edit strip: one segment per shot, width = duration. Click = jump there. */}
       <div className="timeline-montage-strip" role="list">
         {clips.map((c, i) => (
-          <button key={c.shotId} role="listitem" title={`${c.seq} ${c.shot}${c.media ? ` · ${c.media.label}` : tr(' · rien de publié', '· nothing published')}`}
+          <button key={c.shotId} role="listitem" title={`${c.seq} ${c.shot}${c.media ? ` · ${c.media.label}` : tr(' · rien de publié', ' · nothing published')}`}
             className={`${i === index ? 'current' : ''}${c.media ? '' : ' gap'}`}
             style={{ flexGrow: c.frames / Math.max(1, total) }}
             onClick={() => { setIndex(i); setPlaying(true) }} />

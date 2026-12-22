@@ -917,7 +917,7 @@ function SeqClip({ seq, width, height, active, onClick, onContextMenu, onDragSta
       onDragStart={onDragStart}
       onDrop={onDrop}
       acceptType="text/flux-seq-id"
-      title={`${seq.name}${seq.label ? ` — ${seq.label}` : ''} · ${shotCount} shot${shotCount > 1 ? 's' : ''}${seq.locked ? tr(' · verrouillée', '· locked') : ''}`}
+      title={`${seq.name}${seq.label ? ` — ${seq.label}` : ''} · ${shotCount} shot${shotCount > 1 ? 's' : ''}${seq.locked ? tr(' · verrouillée', ' · locked') : ''}`}
       badge={seq.locked ? 'LOCK' : undefined}
     />
   )
@@ -965,10 +965,10 @@ function ShotClip({ shot, frames, fps, onResizeDown, width, height, active, play
       acceptType="text/flux-shot-id"
       title={
         `${shot.name}${shot.label ? ` — ${shot.label}` : ''}\n${frames} images, ${formatSeconds(frames, fps)} (${range})` +
-        (hasMedia ? tr('\nAperçu disponible', 'Preview available') : tr('\nRien de publié en Production', 'Nothing published in Production')) +
-        tr('\nBord droit : glisser pour changer la duree', 'Right edge: drag to change the duration') +
+        (hasMedia ? tr('\nAperçu disponible', '\nPreview available') : tr('\nRien de publié en Production', '\nNothing published in Production')) +
+        tr('\nBord droit : glisser pour changer la duree', '\nRight edge: drag to change the duration') +
         (override ? '\nOverrides seq' : '') +
-        (locked ? tr('\nVerrouillé', 'Locked') : '')
+        (locked ? tr('\nVerrouillé', '\nLocked') : '')
       }
       badge={locked ? 'LOCK' : override ? 'OVR' : undefined}
     />

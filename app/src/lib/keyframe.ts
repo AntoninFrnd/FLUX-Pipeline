@@ -26,10 +26,10 @@ export async function openInKeyframe(project: string, items: KeyframeItem[], opt
   try {
     const res = await api.keyframeOpen(project, items, opts.title ?? 'FLUX', opts.siblings ?? true)
     const skipped = res.skipped.length
-      ? trNow(` · ${res.skipped.length} ignorée${res.skipped.length > 1 ? 's' : ''} (${[...new Set(res.skipped.map(s => s.reason))].join(', ')})`, `· ${res.skipped.length} skipped${res.skipped.length > 1 ? 's' : ''} (${[...new Set(res.skipped.map(s => s.reason))].join(', ')})`)
+      ? trNow(` · ${res.skipped.length} ignorée${res.skipped.length > 1 ? 's' : ''} (${[...new Set(res.skipped.map(s => s.reason))].join(', ')})`, ` · ${res.skipped.length} skipped${res.skipped.length > 1 ? 's' : ''} (${[...new Set(res.skipped.map(s => s.reason))].join(', ')})`)
       : ''
     if (res.mode === 'api') {
-      const sib = res.siblings ? trNow(` + ${res.siblings} du même dossier`, `+ ${res.siblings} from the same folder`) : ''
+      const sib = res.siblings ? trNow(` + ${res.siblings} du même dossier`, ` + ${res.siblings} from the same folder`) : ''
       toast.success(trNow(`Keyframe Pro : ${res.opened.length} vidéo${res.opened.length > 1 ? 's' : ''}${sib}${skipped}`, `Keyframe Pro: ${res.opened.length} video${res.opened.length > 1 ? 's' : ''}${sib}${skipped}`), { duration: 5000 })
     } else if (res.mode === 'cli') {
       toast.warning(trNow(`Keyframe ouvert en ligne de commande. ${res.message}${skipped}`, `Keyframe opened from the command line. ${res.message}${skipped}`), { duration: 9000 })

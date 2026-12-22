@@ -48,6 +48,6 @@ export function ProductionRelatedMenu({ items, onOpen }: { items: { id: string; 
   const { tr } = useTr()
   if (!items.length) return <span className="tracking-muted">—</span>
   return <Menu.Root><Menu.Trigger className="tracking-related-summary">{'{'}{items[0].label}{'}'}{items.length > 1 ? ` +${items.length - 1}…` : ''}<ChevronDown size={11} /></Menu.Trigger><Menu.Portal><Menu.Content className="production-context-menu production-related-menu" align="start" collisionPadding={10}>
-    {items.map(item => <Menu.Item key={item.id} disabled={item.missing} className="production-menu-item" onSelect={() => onOpen({ kind: item.kind, id: item.id })}>{item.label}{(item.count ?? 1) > 1 ? ` ×${item.count}` : ''}{item.missing ? tr(' (manquant)', '(missing)') : ''}</Menu.Item>)}
+    {items.map(item => <Menu.Item key={item.id} disabled={item.missing} className="production-menu-item" onSelect={() => onOpen({ kind: item.kind, id: item.id })}>{item.label}{(item.count ?? 1) > 1 ? ` ×${item.count}` : ''}{item.missing ? tr(' (manquant)', ' (missing)') : ''}</Menu.Item>)}
   </Menu.Content></Menu.Portal></Menu.Root>
 }

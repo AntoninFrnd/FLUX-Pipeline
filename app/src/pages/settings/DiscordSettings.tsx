@@ -152,7 +152,7 @@ function BotBody({ project, bot, ro, reload }: { project: string; bot: NotifyBot
       <div style={row}>
         <Bot size={13} strokeWidth={1.75} color="var(--ink-3)" />
         <span style={{ flex: 1, fontSize: 11, color: 'var(--ink-2)' }}>
-          {bot.name} {tr('sur', 'on')} {bot.host}{hereIsHost ? tr(' (ce PC)', '(this PC)') : ''} :{' '}
+          {bot.name} {tr('sur', 'on')} {bot.host}{hereIsHost ? tr(' (ce PC)', ' (this PC)') : ''} :{' '}
           <b style={{ color: bot.online ? 'var(--ok)' : 'var(--warn)' }}>{bot.online ? tr('en ligne', 'online') : tr('hors ligne', 'offline')}</b>
           {others.length > 0 && <span style={hint}> {tr('· secours :', '· backup:')} {others.join(', ')}</span>}
         </span>

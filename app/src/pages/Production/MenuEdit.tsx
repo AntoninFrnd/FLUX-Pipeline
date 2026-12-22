@@ -243,7 +243,7 @@ function ArchiveConfirm({ label, info, busy, slide, onCancel, onConfirm }: {
               : info?.exists
                 ? tr('Le dossier (vide) sera déplacé vers ARCHIVE/.', 'The (empty) folder will be moved to ARCHIVE/.')
                 : tr("Aucun dossier sur disque : seule l'entrée logique sera retirée.", 'No folder on disk: only the logical entry will be removed.')}
-          {slide && !analyzing && tr(' Ses autres dossiers (comp, et lighting pour une séquence) partent aussi dans ARCHIVE/.', 'Its other folders (comp, and lighting for a sequence) also go to ARCHIVE/.')}
+          {slide && !analyzing && tr(' Ses autres dossiers (comp, et lighting pour une séquence) partent aussi dans ARCHIVE/.', ' Its other folders (comp, and lighting for a sequence) also go to ARCHIVE/.')}
         </div>
         {slide && (
           <div style={{ marginBottom: 14 }}>
@@ -847,7 +847,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
       const r = await api.createSequenceRenderScene(project, seq.name)
       if (!r.created) toast.info(tr(`La scène de rendu existe déjà : ${r.path}`, `The render scene already exists: ${r.path}`))
       else {
-        const missing = r.without_stage?.length ? tr(` · sans stage : ${r.without_stage.join(', ')}`, `· without stage: ${r.without_stage.join(', ')}`) : ''
+        const missing = r.without_stage?.length ? tr(` · sans stage : ${r.without_stage.join(', ')}`, ` · without stage: ${r.without_stage.join(', ')}`) : ''
         toast.success(tr(`Scène de rendu créée (${r.shots?.length ?? 0} shots)${missing}`, `Render scene created (${r.shots?.length ?? 0} shots)${missing}`))
       }
     } catch (e) {

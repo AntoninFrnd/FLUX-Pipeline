@@ -26,5 +26,5 @@ export function useShotCalendar(project: string, enabled: boolean) {
 export function ShotDeadlineBadge({ state, shot, calendar }: { state: ProductionState; shot: ProductionShot; calendar: ReturnType<typeof useShotCalendar> }) {
   const { tr } = useTr()
   const status = calendar.ready ? shotDeadline(state, shot, calendar.items, calendar.now) : null
-  return <span className="tracking-deadline" data-deadline={status ?? 'None'} title={status ? tr('Échéance du calendrier · ', 'Calendar deadline ·') + status : tr('Calendrier en cours de chargement ou indisponible', 'Calendar loading or unavailable')}>{status ?? '…'}</span>
+  return <span className="tracking-deadline" data-deadline={status ?? 'None'} title={status ? tr('Échéance du calendrier · ', 'Calendar deadline · ') + status : tr('Calendrier en cours de chargement ou indisponible', 'Calendar loading or unavailable')}>{status ?? '…'}</span>
 }

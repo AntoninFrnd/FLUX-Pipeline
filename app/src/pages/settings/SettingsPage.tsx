@@ -201,7 +201,7 @@ function RenameFields({ user, first, last, onChange, onSubmit, onCancel }: {
         <input value={last} placeholder={tr('Nom (facultatif)', 'Last name (optional)')} onChange={e => onChange(first, e.target.value)} onKeyDown={key} style={input} />
       </div>
       <span style={{ fontSize: 10.5, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }}>
-        {preview ? `${user} → ${preview}${preview === user ? tr(' (identifiant inchangé)', '(identifier unchanged)') : ''}` : tr('Identifiant : (prénom requis)', 'Identifier: (first name required)')}
+        {preview ? `${user} → ${preview}${preview === user ? tr(' (identifiant inchangé)', ' (identifier unchanged)') : ''}` : tr('Identifiant : (prénom requis)', 'Identifier: (first name required)')}
       </span>
     </div>
   )

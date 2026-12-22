@@ -194,7 +194,7 @@ export function WorkProfileDialog() {
         <Dialog.Content className="work-profile-dialog work-profile-confirm">
           <Dialog.Title>{tr('Supprimer le profil ?', 'Delete the profile?')}</Dialog.Title>
           <Dialog.Description>
-            {deleting?.name}{confirmDelete?.source === 'project' ? tr(` sera retiré pour tous les artistes de ${wp.project}.`, `will be removed for all the artists of ${wp.project}.`) : tr(' sera retiré de vos profils.', 'will be removed from your profiles.')} {tr('Votre configuration en cours est conservée.', 'Your current configuration is kept.')}
+            {deleting?.name}{confirmDelete?.source === 'project' ? tr(` sera retiré pour tous les artistes de ${wp.project}.`, ` will be removed for all the artists of ${wp.project}.`) : tr(' sera retiré de vos profils.', ' will be removed from your profiles.')} {tr('Votre configuration en cours est conservée.', 'Your current configuration is kept.')}
           </Dialog.Description>
           <div className="work-profile-actions">
             <Dialog.Close>{tr('Annuler', 'Cancel')}</Dialog.Close>
