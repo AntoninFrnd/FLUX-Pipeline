@@ -17,6 +17,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from flux_runtime.files import retry_refused
 from flux_runtime.logs import get_logger
 
 from flux_notify.core.json_shapes import entry
@@ -77,7 +78,7 @@ class TokenVault:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(".tmp")
         temporary.write_text(json.dumps(data), encoding="utf-8")
-        os.replace(temporary, self.path)
+        retry_refused(lambda: os.replace(temporary, self.path))
 
 
 def protect(text: str) -> str:

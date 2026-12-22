@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from flux_runtime.files import retry_refused
 from flux_runtime.json_files import JsonEntry
 from flux_runtime.logs import get_logger
 
@@ -99,7 +100,7 @@ class OutboxFile:
                 temporary = self.path.with_suffix(".jsonl.tmp")
                 text = "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in items)
                 temporary.write_text(text, encoding="utf-8")
-                os.replace(temporary, self.path)
+                retry_refused(lambda: os.replace(temporary, self.path))
                 return True
             except OSError as exc:
                 log.warning("notify queue not written: %s", exc)
