@@ -9,5 +9,5 @@ Tests : depuis `backend/`, `python tests/run_tests.py` (plusieurs processus, `--
 ## Briques installees et briques actives
 
 `brick_table.py` : une ligne par brique (routers, packs de nodes, commande, `required`), lue par `main.py`, `node_packs.py`,
-`flux_cli.py`, `scripts/backend.spec`. Une ligne sans `package` = une partie de FLUX, pas une brique. Les briques actives
+`flux_cli.py`, `packaging/backend.spec`. Une ligne sans `package` = une partie de FLUX, pas une brique. Les briques actives
 d'un projet : cle `bricks` de son `pipe.yaml` (`providers/manifest.py`, `docs/development/PIPE_YAML.md`).

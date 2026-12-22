@@ -16,4 +16,4 @@ Reading and writing `tokens.json` is the host's job (in FLUX: `backend/core/toke
 
 Tests: `python -m unittest discover -s tests -t tests` with `src` on `PYTHONPATH`.
 `backend/core/__init__.py` puts `src/` on the path in dev (and in DCC-side scripts), the frozen backend gets it from
-the pathex of `scripts/backend.spec`.
+the pathex of `packaging/backend.spec`.

@@ -17,7 +17,7 @@ Composants communs : `Sidebar`, `TitleBar` (tiroir console), `StatusBar` (DCC co
   droit du Launcher, Production > Show et cloche > Notifications. Monte une fois dans `App`.
 * Etat : `app/src/WorkProfileContext.tsx` (User.json `work_profile`, sauvegarde debouncee 400 ms,
   profils du projet actif via `/folder/projects/{p}/work-profiles`) ; modele pur et validation
-  dans `app/src/lib/workProfiles.ts` (tests `scripts/tests/work-profiles.test.cjs`).
+  dans `app/src/lib/workProfiles.ts` (tests `app/tests/work-profiles.test.cjs`).
 * Notifications : `App.tsx` (MentionWatcher, FavoriteWatcher) suivent les prefs ; regle pure
   `lib/activityNotify.notificationReason` (tests `activity-notify.test.cjs`), categories
   `actionToType` partagees avec `ActivityPanel` (popover de la cloche, seul acces a l'activite, 2026-11-06 ; route `/activity` redirigee vers l'accueil).

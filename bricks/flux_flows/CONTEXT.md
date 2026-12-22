@@ -59,7 +59,7 @@ de fichiers par `flux_runtime.files`.
 | `shipped/pages/` | P7 : modeles de pages (menu "Depart" de Nouvelle page) : `daily_render` (champ dossier + bouton, flow `example_daily_render`), `board` (board facon Miro), exemples T1. Plus de modele `team` ni de flows `team_message_notify` / `team_reminders` : le chat d'equipe est la page integree `/team` (ADR 0080). |
 | `rights.py` | Cases TD / Team TD, table de 01 §7, 403. |
 | `flux_actions/migrate_v1.py` | Actions v1 -> flows (script de dev pour `shipped/`, `POST /flows/migrate` pour l'equipe). |
-| `shipped/` | Flows livres, lecture seule, dans l'exe (`scripts/backend.spec`, dossier copie recursivement). Les 5 `legacy_*`, 2 exemples P2 (`example_foreach`, `example_error`) et l'exemple P3 `example_daily_render` (bouton `daily_render` ; le Schedule viendra en P5), a la racine pour etre ouvrables : le store ne liste que ce niveau. `team_node_template.py` : modele de node d'equipe (ignore par le store). |
+| `shipped/` | Flows livres, lecture seule, dans l'exe (`packaging/backend.spec`, dossier copie recursivement). Les 5 `legacy_*`, 2 exemples P2 (`example_foreach`, `example_error`) et l'exemple P3 `example_daily_render` (bouton `daily_render` ; le Schedule viendra en P5), a la racine pour etre ouvrables : le store ne liste que ce niveau. `team_node_template.py` : modele de node d'equipe (ignore par le store). |
 
 ## Stockage (ADR 0058, prime sur 01 §6)
 

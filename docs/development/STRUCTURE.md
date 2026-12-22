@@ -14,12 +14,11 @@ FLUX_Pipeline/
 ├── package.py                package Rez de FLUX
 ├── FLUX_DEV.bat              lancement dev (double-clic)
 ├── INSTALL_DEV.bat           installation des dependances de dev
-├── BUILD_INSTALLER.bat       build installeur NSIS -> INSTALLEURS/
-├── PUBLISH_GITHUB_PUBLIC.bat publication du repo public (controles puis push, tools/publish/)
 ├── .gitattributes            binaires (.hda, .hipnc, images)
 │
 ├── app/
 │   ├── electron/             main.ts, preload.ts, python_bridge.ts (process main)
+│   ├── tests/                tests node du front (npm run test:js)
 │   └── src/                  React + TS : App.tsx, api/client.ts, components/shared/, hooks/,
 │                             lib/ (pollIntervals, *ExportOptions), pages/ (+ Production/, flow_editor/ = editeur de Flows, tool_pages/ = pages TOOL), i18n.tsx
 ├── public/                   assets statiques Vite (logo)
@@ -62,12 +61,11 @@ FLUX_Pipeline/
 │   └── flux_contracts/       contrats seulement (Profile, Entities, Locations), stdlib, sans I/O ; tests/ test_flux_contracts_*.py ;
 │                             flux_contracts/testing.py : tests de contrat reutilisables par chaque provider ; au pathex de backend.spec
 │
-├── scripts/                  build.cjs (npm run build + version), backend.spec, electron-builder.yml, installer.nsh, flux_version.nsh, set_exe_icon.cjs (afterPack: logo dans FLUX.exe), icon.ico/png,
-│                             build_hdas.py, rebuild_importer_hda.py
+├── packaging/                build.cjs (npm run build + version), backend.spec, electron-builder.yml, installer.nsh, flux_version.nsh, set_exe_icon.cjs (afterPack: logo dans FLUX.exe), icon.ico/png, BUILD_INSTALLER.bat (double-clic : npm run build),
 │
-├── tools/                    scripts hors application (cross_platform/ : audit des chemins Windows/Linux,
+├── tools/                    outils hors application (rebuild_importer_hda.py : reconstruction live des HDA ; cross_platform/ : audit des chemins Windows/Linux,
 │                             module_map/ : mesure des imports entre features de backend/features,
-│                             publish/ : publication + hook pre-push, voir publish/CONTEXT.md)
+│                             publish/ : PUBLISH_GITHUB_PUBLIC.bat, publication + hook pre-push, voir publish/CONTEXT.md)
 │
 ├── docs/                     index : docs/README.md
 │   ├── development/          BUILD, STRUCTURE (ce fichier)
@@ -85,18 +83,18 @@ Chaque dossier important a un `CONTEXT.md` court (role + pieges).
 
 | Fichier | Valeur sensible | Pourquoi |
 |---|---|---|
-| `scripts/backend.spec` | `backend/main.py`, `pathex=["backend"]`, `("resources", "resources")`, `collect_all("pxr")` | Le sidecar PyInstaller est construit depuis ces chemins. |
-| `scripts/electron-builder.yml` | `extraResources from: backend/dist/flux_backend`, `buildResources: scripts/`, `output: INSTALLEURS`, `files` (inclut `scripts/icon.*`) | Sidecar, icones et sortie de l'installeur. |
+| `packaging/backend.spec` | `backend/main.py`, `pathex=["backend"]`, `("resources", "resources")`, `collect_all("pxr")` | Le sidecar PyInstaller est construit depuis ces chemins. |
+| `packaging/electron-builder.yml` | `extraResources from: out/backend/flux_backend`, `buildResources: packaging/`, `output: out/installers`, `files` (inclut `packaging/icon.*`) | Sidecar, icones et sortie de l'installeur. |
 | `app/electron/python_bridge.ts` | `process.resourcesPath/backend/flux_backend.exe`, port `8765` | Chemin du sidecar dans l'app packagee. |
-| `app/electron/main.ts` | `preload.js` et `../dist/index.html` relatifs a `__dirname`, icones `../scripts/icon.*` | Charges depuis `dist-electron/` et `app.asar`. |
-| `tsconfig.electron.json` | `rootDir` `app/electron`, `outDir` `dist-electron` | Sortie packagee par electron-builder. |
+| `app/electron/main.ts` | `preload.js` et `../web/index.html` relatifs a `__dirname`, icones `../../packaging/icon.*` | Charges depuis `out/electron/` et `app.asar`. |
+| `tsconfig.electron.json` | `rootDir` `app/electron`, `outDir` `out/electron`, `tsBuildInfoFile` `out/electron.tsbuildinfo` | Sortie packagee par electron-builder. |
 | `vite.config.ts` | `outDir: 'dist'`, `base: './'` | `file://` en prod. |
-| `package.json` | `"main": "dist-electron/main.js"`, scripts `build:*` | Entree Electron, `python -m PyInstaller`. |
+| `package.json` | `"main": "out/electron/main.js"`, scripts `build:*` | Entree Electron, `python -m PyInstaller`. |
 | `index.html` | `/app/src/main.tsx` | Entree Vite. |
 | `tailwind.config.js`, `tsconfig.json`, `vite.config.ts` | `app/src/**`, alias `@` | Contenu CSS et resolution TS. |
-| `scripts/backend.spec` (datas) | `backend/features/render/bridge/flux_tractor_bridge.py` -> `features/render/bridge` | Script bridge Tractor embarque en donnees dans le sidecar. |
-| `scripts/backend.spec` (datas) | `backend/features/render/blade/flux_freeze_at_start.py` -> `features/render/blade` | Gel au demarrage d'un rendu programme, copie dans `_job/` et lance sur la blade par le python de Houdini. |
-| `scripts/backend.spec` (hiddenimports) | `collect_submodules("flux_flows.nodes")`, `collect_submodules("features.dispatcher")` | Modules de nodes importes par nom (`registry.BUILTIN_MODULES`) et dispatcher importe a la demande (ADR 0067) : invisibles pour l'analyse statique. |
+| `packaging/backend.spec` (datas) | `backend/features/render/bridge/flux_tractor_bridge.py` -> `features/render/bridge` | Script bridge Tractor embarque en donnees dans le sidecar. |
+| `packaging/backend.spec` (datas) | `backend/features/render/blade/flux_freeze_at_start.py` -> `features/render/blade` | Gel au demarrage d'un rendu programme, copie dans `_job/` et lance sur la blade par le python de Houdini. |
+| `packaging/backend.spec` (hiddenimports) | `collect_submodules("flux_flows.nodes")`, `collect_submodules("features.dispatcher")` | Modules de nodes importes par nom (`registry.BUILTIN_MODULES`) et dispatcher importe a la demande (ADR 0067) : invisibles pour l'analyse statique. |
 | `backend/resources/` | 3 niveaux de parent depuis `shelf_core.py`, `sys._MEIPASS` en frozen | Shelves et templates. |
 | `backend/flux_actions/config/*.yml` | exception `!backend/flux_actions/config/*.yml` dans `.gitignore` | Sinon un nouveau YAML n'est pas tracke (piege V4). |
 
@@ -106,7 +104,7 @@ Doivent rester a la racine : `index.html`, `vite.config.ts`, `postcss.config.js`
 
 | Ignore | Genere par / role |
 |---|---|
-| `dist/`, `dist-electron/`, `backend/dist/`, `build/`, `release/`, `INSTALLEURS/` | builds |
+| `out/` (`web/`, `electron/`, `backend/`, `installers/`, `cache/`) ; `dist/`, `build/`, `release/`, `dist-electron/`, `INSTALLEURS/` = anciens dossiers de sortie | builds |
 | `node_modules/`, `__pycache__/`, `.venv/` | dependances |
 | `config.json` | config machine (dev : racine du repo) |
 | `USER/`, `CONFIG/`, `DOSSIER_PROJETS/`, `test/` | donnees locales FLUX_ROOT de dev |

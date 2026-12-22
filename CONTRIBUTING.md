@@ -82,7 +82,7 @@ These files affect every user or the installer. Check every caller before changi
 | `backend/core/paths.py`, `backend/core/config.py` | Workspace root and installed mode: an app that no longer starts. |
 | Metadata document keys, stores, `migrate_json_to_sqlite.py` | Data of existing projects. |
 | `backend/dcc/*/autostart.py`, `backend/dcc/houdini/flux_houdini_server.py`, HDA sources | Code copied into the DCC preferences. |
-| `scripts/backend.spec`, `scripts/electron-builder.yml`, `app/electron/python_bridge.ts` | Installer build (paths listed in `docs/development/STRUCTURE.md`). |
+| `packaging/backend.spec`, `packaging/electron-builder.yml`, `app/electron/python_bridge.ts` | Installer build (paths listed in `docs/development/STRUCTURE.md`). |
 
 A few known traps:
 

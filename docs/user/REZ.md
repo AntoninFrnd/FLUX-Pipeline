@@ -37,7 +37,7 @@ Le package contient l'application **déjà construite** (même contenu que l'ins
 il n'y a besoin ni de Python ni de Node sur les postes qui l'utilisent.
 
 1. Construire l'application : `BUILD_INSTALLER.bat`. Il doit rester le dossier
-   `INSTALLEURS/win-unpacked/` (contenant `FLUX.exe`).
+   `out/installers/win-unpacked/` (contenant `FLUX.exe`).
 2. Depuis la racine du repo, avec Rez installé et `python` accessible :
 
 ```powershell
