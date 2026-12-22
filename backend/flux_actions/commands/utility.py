@@ -1,4 +1,4 @@
-"""utility.py - general-purpose nodes for the action editor (for the action editor).
+"""utility.py - general-purpose nodes for the action editor.
 
 Small building blocks an artist wires into a brick: files, folders, text, JSON,
 USD, images, activity, component / shot stage refresh. Each one is a thin wrapper
