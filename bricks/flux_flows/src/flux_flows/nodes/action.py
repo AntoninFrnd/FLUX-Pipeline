@@ -21,7 +21,7 @@ from typing import Any, Dict, Iterator, List, Tuple
 from flux_flows.nodes.common import (
     archive_into_project, archive_preview, as_bool, as_path, check_destructive_target,
 )
-from flux_flows.nodes.contract import NodeError
+from flux_flows.nodes.contract import NodeError, text_of
 from flux_flows.nodes.registry import flow_node, port
 from flux_runtime.file_operations import (
     convert_image_file, copy_path, list_paths, make_dir, move_path, move_target, write_json_atomic,
@@ -117,10 +117,6 @@ def _values(inputs, params) -> Dict[str, Any]:
     return {**params, **{k: v for k, v in inputs.items() if k != "exec"}}
 
 
-def _text(value: Any) -> str:
-    return "" if value is None else str(value).strip()
-
-
 def _file_name(name: str, what: str = "name") -> str:
     """A bare file name (no folder): else NodeError E_PARAM_INVALID."""
     if not name or name in (".", "..") or any(c in name for c in _NAME_FORBIDDEN):
@@ -158,7 +154,7 @@ def _ends_with_sep(value: Any) -> bool:
     """The raw text of a path ends with / or \\ (as_path drops it): "a folder"."""
     if isinstance(value, dict):
         value = value.get("path")
-    return _text(value).endswith(("/", "\\"))
+    return text_of(value).endswith(("/", "\\"))
 
 
 # -- action.rename ------------------------------------------------------------------
@@ -427,13 +423,13 @@ def _check_write(path: Path, mode: str, make_dirs: bool) -> List[Path]:
 def _write_file(ctx, inputs, values) -> Path:
     """The file of write_json / write_text: ``dir`` + ``name``, else ``path`` (an
     existing folder as ``path`` = ``path``/``name``)."""
-    name = _text(values.get("name"))
-    if _text(inputs.get("dir")):
+    name = text_of(values.get("name"))
+    if text_of(inputs.get("dir")):
         if not name:
             raise NodeError("`dir` est relie : donne aussi `name`, le nom du fichier a ecrire dedans",
                             code="E_PARAM_INVALID")
         return as_path(ctx, inputs.get("dir"), "dossier") / _file_name(name)
-    if inputs.get("path") is None or _text(inputs.get("path")) == "":
+    if inputs.get("path") is None or text_of(inputs.get("path")) == "":
         if inputs.get("dir") == "":   # linked to an empty value: Path.dir of a folder not created yet (T1)
             raise NodeError("`dir` est relie mais vide : le dossier n'existe pas encore ? Path.dir est vide tant "
                             "que le dossier n'existe pas : prends PathJoin.dir, ou relie `path`")
@@ -541,8 +537,8 @@ def write_text(ctx, inputs, params):
 def _create_file_args(ctx, inputs, params) -> Tuple[Path, str, List[Path], str]:
     values = _values(inputs, params)
     folder = as_path(ctx, inputs.get("dir"), "dossier")
-    name = _file_name(_text(values.get("name")))
-    ext = _text(values.get("ext")).lstrip(".")
+    name = _file_name(text_of(values.get("name")))
+    ext = text_of(values.get("ext")).lstrip(".")
     if ext:
         _file_name(ext, "ext")
     path = folder / (f"{name}.{ext}" if ext else name)

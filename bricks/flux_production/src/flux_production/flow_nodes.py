@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from flux_flows.nodes.common import as_path, in_project
-from flux_flows.nodes.contract import NodeContext, NodeError
+from flux_flows.nodes.contract import NodeContext, NodeError, required_text, text_of
 from flux_flows.nodes.registry import flow_node, port
 from flux_flows.patterns import PatternError, mask
 
@@ -113,7 +113,7 @@ def project_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 def asset_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """The Production record and folder of an asset given as name or type/name."""
     name, path = _project(ctx, inputs.get("project"))
-    asked = _required_text(inputs.get("asset"), "asset").lower().replace("\\", "/")
+    asked = required_text(inputs.get("asset"), "asset").lower().replace("\\", "/")
     asset_type, _, asset_name = asked.rpartition("/")
 
     hits: list[Document] = []
@@ -157,8 +157,8 @@ def asset_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 def shot_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """The Production record (with its seq name) and folder of a shot."""
     name, path = _project(ctx, inputs.get("project"))
-    seq = _required_text(inputs.get("seq"), "seq").lower()
-    shot = _required_text(inputs.get("shot"), "shot").lower()
+    seq = required_text(inputs.get("seq"), "seq").lower()
+    shot = required_text(inputs.get("shot"), "shot").lower()
 
     production = _plugged_host().production(name)
     seq_ids = {seq_id for seq_id, seq_name in _sequence_names(production).items() if seq_name == seq}
@@ -314,7 +314,7 @@ def _plugged_host() -> ProductionHost:
 def _project(ctx: NodeContext, value: object) -> tuple[str, Path]:
     """(name, folder) of the project asked, the run's project when empty."""
     context = ctx.context or {}
-    name = _text(value) or _text(context.get("project"))
+    name = text_of(value) or text_of(context.get("project"))
     if not name:
         raise NodeError("Pas de projet : relie `project` ou lance le flow dans un projet")
     if name == context.get("project") and context.get("project_path"):
@@ -350,7 +350,7 @@ def _field(record: Document, key: str) -> str:
 
 def _mask(pattern: object, names: list[str], what: str) -> list[bool]:
     """Houdini style pattern over *names*; an empty filter keeps everything (no filter, not "nothing")."""
-    text = _text(pattern)
+    text = text_of(pattern)
     if not text:
         return [True] * len(names)
 
@@ -373,7 +373,7 @@ def _archive_rel(ctx: NodeContext, path: Path) -> tuple[Path, str]:
 
 def _artist(ctx: NodeContext) -> str:
     """The run's artist names the archive folder; else the workstation's, else unknown."""
-    user = _text((ctx.context or {}).get("user"))
+    user = text_of((ctx.context or {}).get("user"))
     if user:
         return user
     return _host.current_user() if _host is not None else ""
@@ -385,14 +385,3 @@ def _refused(rel: str) -> NodeError:
 
 def _line(kind: str, text: str, path: Path) -> Values:
     return {"kind": kind, "text_fr": text, "path": str(path)}
-
-
-def _text(value: object) -> str:
-    return "" if value is None else str(value).strip()
-
-
-def _required_text(value: object, what: str) -> str:
-    text = _text(value)
-    if not text:
-        raise NodeError(f"{what} manquant", code=ERROR_INVALID)
-    return text

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from flux_flows.nodes.common import as_path
-from flux_flows.nodes.contract import NodeContext, NodeError
+from flux_flows.nodes.contract import NodeContext, NodeError, required_text, text_of
 from flux_flows.nodes.registry import flow_node, port
 from flux_flows.team_commands import REPLY_NAME
 
@@ -157,8 +157,8 @@ def notify(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 
 def _ping_args(ctx: NodeContext, inputs: Values) -> tuple[str, str, str]:
-    user = _required_text(inputs.get("user"), "user").lstrip("@")
-    text = _required_text(inputs.get("text"), "text")
+    user = required_text(inputs.get("user"), "user").lstrip("@")
+    text = required_text(inputs.get("text"), "text")
     project = _run_project(ctx, "le chat est celui d'un projet")
 
     # The artist is written as the pipe spells it, whatever case was typed.
@@ -203,15 +203,15 @@ def ping(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 
 def _log_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[str, str, Path | None, str]:
-    text = _required_text(inputs.get("text"), "text")
-    action = (_text(params.get("action")) or "update").lower()
+    text = required_text(inputs.get("text"), "text")
+    action = (text_of(params.get("action")) or "update").lower()
     if action == "publish":
         raise NodeError("action `publish` reservee au Publisher (le calendrier la lit)", code=ERROR_INVALID)
     if action not in LOG_ACTIONS:
         raise NodeError(f"Action inconnue '{action}' ({', '.join(LOG_ACTIONS)})", code=ERROR_INVALID)
 
     project = _run_project(ctx, "le fil Activite est celui d'un projet")
-    folder = as_path(ctx, inputs.get("folder"), "dossier") if _text(inputs.get("folder")) else None
+    folder = as_path(ctx, inputs.get("folder"), "dossier") if text_of(inputs.get("folder")) else None
     return text, action, folder, project
 
 
@@ -268,7 +268,7 @@ def log_activity(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 def _reply_args(ctx: NodeContext, inputs: Values) -> tuple[str, Values]:
     """(answer, the Team command that started the run, {} when the run did not come from the chat)."""
-    text = _required_text(inputs.get("text"), "text")
+    text = required_text(inputs.get("text"), "text")
     command = ctx.payload if ctx.payload.get("message_id") else {}
     return text, command
 
@@ -328,26 +328,15 @@ def _plugged_host() -> ActivityHost:
 
 
 def _run_project(ctx: NodeContext, why: str) -> str:
-    project = _text(ctx.context.get("project"))
+    project = text_of(ctx.context.get("project"))
     if not project:
         raise NodeError(f"Pas de projet : {why}")
     return project
 
 
 def _run_user(ctx: NodeContext) -> str:
-    return _text(ctx.context.get("user")) or "unknown"
+    return text_of(ctx.context.get("user")) or "unknown"
 
 
 def _line(kind: str, text: str, path: object = None) -> Values:
     return {"kind": kind, "text_fr": text, "path": str(path) if path is not None else None}
-
-
-def _text(value: object) -> str:
-    return "" if value is None else str(value).strip()
-
-
-def _required_text(value: object, what: str) -> str:
-    text = _text(value)
-    if not text:
-        raise NodeError(f"{what} manquant", code=ERROR_INVALID)
-    return text

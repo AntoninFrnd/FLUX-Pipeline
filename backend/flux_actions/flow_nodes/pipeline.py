@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from flux_flows.nodes.common import (
     as_bool, as_path, check_destructive_target,
 )
-from flux_flows.nodes.contract import NodeError
+from flux_flows.nodes.contract import NodeError, required_text, text_of
 from flux_flows.nodes.registry import flow_node, port
 from flux_flows.ports import plugged_ports
 from flux_flows.publish_records import PROBE_KEY, REFUSED_CODE, publish_record
@@ -179,21 +179,10 @@ def _line(kind: str, text: str, path: Any = None) -> Dict[str, Any]:
     return {"kind": kind, "text_fr": text, "path": str(path) if path is not None else None}
 
 
-def _text(value: Any) -> str:
-    return "" if value is None else str(value).strip()
-
-
-def _required_text(value: Any, what: str) -> str:
-    text = _text(value)
-    if not text:
-        raise NodeError(f"{what} manquant", code="E_PARAM_INVALID")
-    return text
-
-
 def _project(ctx, value: Any) -> Tuple[str, Path]:
     """(name, folder) of the project asked, the run's project when empty."""
     c = ctx.context or {}
-    name = _text(value) or _text(c.get("project"))
+    name = text_of(value) or text_of(c.get("project"))
     if not name:
         raise NodeError("Pas de projet : relie `project` ou lance le flow dans un projet")
     if name == c.get("project") and c.get("project_path"):
@@ -231,7 +220,7 @@ def publish_fields(ctx, inputs, params):
         if not value.get("path"):
             raise NodeError("Publish sans chemin")
         record = {**publish_record(value["path"]), **{k: v for k, v in value.items() if v not in (None, "")}}
-    elif _text(value):
+    elif text_of(value):
         record = publish_record(as_path(ctx, value, "publish"))
     else:
         raise NodeError("PublishFields attend un publish : relie FindPublishes ou PublishFile")
@@ -267,13 +256,13 @@ def resolve_path(ctx, inputs, params):
     from flux_naming.tokens import default_task
 
     _name, project_path = _project(ctx, params.get("project"))
-    typ, name, step = (_required_text(params.get(k), k).lower() for k in ("type", "name", "step"))
-    task = _text(params.get("task")).lower() or default_task(load_tokens(project_path), step)
-    version = (_text(params.get("version")) or LAST_LABEL).lower()
+    typ, name, step = (required_text(params.get(k), k).lower() for k in ("type", "name", "step"))
+    task = text_of(params.get("task")).lower() or default_task(load_tokens(project_path), step)
+    version = (text_of(params.get("version")) or LAST_LABEL).lower()
     if not _VERSION_PARAM_RE.match(version):
         raise NodeError(f"version : last ou vNNN attendu, recu `{version}`", code="E_PARAM_INVALID")
     filename = build_asset_filename(project_path.name, typ, name, step, task,
-                                    _text(params.get("variant")).lower() or DEFAULT_VARIANT)
+                                    text_of(params.get("variant")).lower() or DEFAULT_VARIANT)
     folder = resolve_publish_path(project_path, filename)
     if folder is None:
         raise NodeError(explain_unresolved_publish(project_path, filename))
@@ -286,10 +275,10 @@ def resolve_path(ctx, inputs, params):
 
 def _publish_args(ctx, inputs, params) -> Tuple[Path, Optional[str], str, str, Path]:
     source = as_path(ctx, inputs.get("source"), "fichier a publier")
-    target = _text(params.get("target_name")) or None
+    target = text_of(params.get("target_name")) or None
     c = ctx.context or {}
     project, project_path = _project(ctx, None)
-    return source, target, _text(c.get("user")) or "unknown", project, project_path
+    return source, target, text_of(c.get("user")) or "unknown", project, project_path
 
 
 def _simulate_publish_file(ctx, inputs, params):
@@ -329,7 +318,7 @@ def publish_file(ctx, inputs, params):
     source, target, user, project, project_path = _publish_args(ctx, inputs, params)
     if not source.is_file():
         raise NodeError(f"Fichier a publier introuvable : {source}")
-    dest = run_publish_action(source, project_path, _text(params.get("description")), user, project, target,
+    dest = run_publish_action(source, project_path, text_of(params.get("description")), user, project, target,
                               logger=_CtxLogger(ctx))
     if dest is None:
         raise NodeError(f"Le publish de {source.name} a echoue (voir le journal du node)")
@@ -344,7 +333,7 @@ def publish_file(ctx, inputs, params):
 def _function_ref(params) -> Tuple[str, str]:
     from flux_actions.commands.call_function import check_function_ref
 
-    ref = _text(params.get("function"))
+    ref = text_of(params.get("function"))
     try:
         return check_function_ref(ref)
     except ValueError as exc:
@@ -383,7 +372,7 @@ def call_function(ctx, inputs, params):
     from flux_actions.commands.call_function import _coerce, resolve_function
 
     _function_ref(params)
-    ref = _text(params.get("function"))
+    ref = text_of(params.get("function"))
     try:
         func = resolve_function(ref)
     except (ValueError, ImportError) as exc:
@@ -416,12 +405,12 @@ def call_function(ctx, inputs, params):
 
 def _conform_args(ctx, inputs, params) -> Dict[str, Any]:
     source = as_path(ctx, inputs.get("source"), "texture source")
-    out_dir = as_path(ctx, params.get("out_dir"), "dossier de sortie") if _text(params.get("out_dir")) else None
+    out_dir = as_path(ctx, params.get("out_dir"), "dossier de sortie") if text_of(params.get("out_dir")) else None
     force = as_bool(params.get("force"), False)
     if force:   # re-conversion overwrites the .tx already there
         check_destructive_target(out_dir or (source if source.is_dir() else source.parent))
     return {"source": source, "out_dir": out_dir, "colorconvert": as_bool(params.get("colorconvert"), True),
-            "color_in": _text(params.get("color_in")) or None, "color_out": _text(params.get("color_out")) or None,
+            "color_in": text_of(params.get("color_in")) or None, "color_out": text_of(params.get("color_out")) or None,
             "force": force}
 
 
@@ -482,7 +471,7 @@ def _number(value: Any, kind: type, what: str) -> Any:
 
 def _proxy_args(ctx, inputs, params) -> Dict[str, Any]:
     source = as_path(ctx, inputs.get("source"), "USD source")
-    out = as_path(ctx, params.get("out"), "proxy") if _text(params.get("out")) else source.with_suffix(".proxy.usda")
+    out = as_path(ctx, params.get("out"), "proxy") if text_of(params.get("out")) else source.with_suffix(".proxy.usda")
     force = as_bool(params.get("force"), False)
     if force:
         check_destructive_target(out)
@@ -632,8 +621,8 @@ def usd_flatten(ctx, inputs, params):
 
 def _refresh_args(ctx, inputs, params) -> Tuple[Path, str, str]:
     folder = as_path(ctx, inputs.get("folder"), "dossier du publish")
-    base = _required_text(params.get("base"), "base")
-    ext = _text(params.get("ext")) or ".usd"
+    base = required_text(params.get("base"), "base")
+    ext = text_of(params.get("ext")) or ".usd"
     return folder, base, ext if ext.startswith(".") else f".{ext}"
 
 
