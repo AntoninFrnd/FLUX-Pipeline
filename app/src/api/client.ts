@@ -1562,6 +1562,7 @@ export interface UsdTaskContribution {
   department: string
   label?: string          // preset name in the Publisher (model / rig / anim / look)
   what: string
+  whatEn?: string         // only the front fallback table carries it
   // Which exporter writes this department: the skinned-mesh/skeleton one, or the look one.
   writer: 'light' | 'look'
   include: { geo: boolean; skel: boolean; anim: boolean; weights: boolean; uv: boolean }
