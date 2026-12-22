@@ -56,7 +56,10 @@ def autosave_root() -> Path:
 def scene_key(project: str, seq: str, shot: str, task: str) -> str:
     """Folder name of one work: ``PROJECT__SEQ__SHOT__TASK`` (shot ``_`` for a sequence task)."""
     parts = [str(project or ""), str(seq or ""), str(shot or "") or "_", str(task or "")]
-    return "__".join(re.sub(r"[^A-Za-z0-9_-]", "-", part).upper() for part in parts)
+    names: list[str] = []
+    for part in parts:
+        names.append(re.sub(r"[^A-Za-z0-9_-]", "-", part).upper())
+    return "__".join(names)
 
 
 def autosave_dir(root: str | Path, project: str, seq: str, shot: str, task: str) -> Path:

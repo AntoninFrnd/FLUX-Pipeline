@@ -130,12 +130,36 @@ def _link_html(match: re.Match[str]) -> str:
     return f'<a href="{target}">{text}</a>'
 
 
+def _split_row(row: str) -> list[str]:
+    """The cells of one markdown table row, outer pipes and spaces removed."""
+    cells: list[str] = []
+    for cell in row.strip().strip("|").split("|"):
+        cells.append(cell.strip())
+    return cells
+
+
+def _is_separator_row(cells: list[str]) -> bool:
+    """True for the |---|:--:| row that sits under the header."""
+    return all(re.fullmatch(r":?-+:?", cell) for cell in cells)
+
+
+def _row_html(cells: list[str]) -> str:
+    """One body row of the table as HTML."""
+    return "<tr>" + "".join(f"<td>{inline_html(cell)}</td>" for cell in cells) + "</tr>"
+
+
 def _table_html(rows: list[str]) -> str:
-    cells = [[cell.strip() for cell in row.strip().strip("|").split("|")] for row in rows]
-    body = [row for row in cells[1:] if not all(re.fullmatch(r":?-+:?", cell) for cell in row)]
+    cells: list[list[str]] = []
+    for row in rows:
+        cells.append(_split_row(row))
+
+    body: list[list[str]] = []
+    for row in cells[1:]:
+        if not _is_separator_row(row):
+            body.append(row)
 
     head = "".join(f"<th>{inline_html(cell)}</th>" for cell in cells[0])
-    lines = "".join("<tr>" + "".join(f"<td>{inline_html(cell)}</td>" for cell in row) + "</tr>" for row in body)
+    lines = "".join(_row_html(row) for row in body)
     return f"<table><tr>{head}</tr>{lines}</table>"
 
 

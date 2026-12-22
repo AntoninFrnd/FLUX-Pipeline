@@ -36,7 +36,10 @@ def chronological_key(entry: Entry) -> tuple[str, str]:
 
 def entry_ids(entries: list[Entry]) -> set[str]:
     """The ids of *entries*, as text."""
-    return {str(entry.get("id", "")) for entry in entries}
+    ids: set[str] = set()
+    for entry in entries:
+        ids.add(str(entry.get("id", "")))
+    return ids
 
 
 def is_read(entry: Entry, read_ids: set[str]) -> bool:

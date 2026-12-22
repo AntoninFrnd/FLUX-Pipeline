@@ -120,8 +120,8 @@ class RenderScenes:
         return {"ok": True, "created": False, "path": str(destination)}
 
     def base(self, project_path: Path, seq: str) -> Path:
-        """shots/[<ep>/]<seq>/<seq>_render (no extension): the render scene alone at the root of the sequence
-        (ADR 0038, layout ADR 0097)."""
+        """shots/[<ep>/]<seq>/<seq>_render (no extension): the render scene alone at the root of the sequence,
+        with no light rig."""
         ep = ep_of_seq(self._tokens.load(Path(project_path)) or {}, seq)
         return seq_root(Path(project_path), seq, ep) / f"{seq}_render"
 
@@ -139,7 +139,9 @@ class RenderScenes:
 
     def sequence_shots(self, project_path: Path, seq: str) -> list[JsonObject]:
         """Shots of *seq* (shot tokens), with the range / fps of their stage when it exists."""
-        staged = {(str(shot["seq"]), str(shot["shot"])): shot for shot in self._stage_shots(project_path)}
+        staged: dict[tuple[str, str], JsonObject] = {}
+        for shot in self._stage_shots(project_path):
+            staged[(str(shot["seq"]), str(shot["shot"]))] = shot
         names = {shot for shot_seq, shot in self._tokens.shot_keys(Path(project_path)) if shot_seq == seq}
         shots: list[JsonObject] = []
         for shot in sorted(names):
@@ -170,7 +172,7 @@ class RenderScenes:
         }
 
     def create(self, project_path: Path, seq: str) -> JsonObject:
-        """Build <seq>_render.hip from the template (ADR 0037): N shot blocks, each with its render chain, FLUX
+        """Build <seq>_render.hip from the template: N shot blocks, each with its render chain, FLUX
         Render and ROP. Never overwrites: an existing scene is returned as is ({"created": False})."""
         project_path = Path(project_path)
         current = self.find(project_path, seq)

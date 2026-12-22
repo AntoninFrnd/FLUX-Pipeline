@@ -40,8 +40,13 @@ def split_hot_cold(entries: list[Entry], limits: HistoryLimits, now: datetime) -
     newest = ordered[-limits.max_events :]
 
     cutoff = (now - timedelta(days=limits.max_days)).strftime("%Y-%m-%d")
-    hot = [entry for entry in newest if str(entry.get("date", "")) >= cutoff]
-    too_old = [entry for entry in newest if str(entry.get("date", "")) < cutoff]
+    hot: list[Entry] = []
+    too_old: list[Entry] = []
+    for entry in newest:
+        if str(entry.get("date", "")) >= cutoff:
+            hot.append(entry)
+        else:
+            too_old.append(entry)
 
     return hot, beyond_count + too_old
 

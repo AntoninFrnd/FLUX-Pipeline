@@ -42,7 +42,9 @@ class StaleFiles:
 
     def remove(self, dcc: str, version: str, paths: Sequence[str]) -> dict[str, list[str]]:
         """Delete the *paths* a fresh scan still lists. Returns {removed, skipped, failed}."""
-        allowed = {same_path(Path(item["path"])) for item in self.scan(dcc, version)}
+        allowed: set[str] = set()
+        for item in self.scan(dcc, version):
+            allowed.add(same_path(Path(item["path"])))
         outcome: dict[str, list[str]] = {"removed": [], "skipped": [], "failed": []}
         for raw in paths:
             path = Path(raw)
@@ -94,9 +96,11 @@ class StaleFiles:
         except OSError:
             return []
         reason = f"ancien shelf FLUX (le shelf actuel est {SHELF_FILE})"
-        return [
-            {"path": str(shelf), "reason": reason} for shelf in shelves if shelf.name != SHELF_FILE and shelf.is_file()
-        ]
+        stale: list[dict[str, str]] = []
+        for shelf in shelves:
+            if shelf.name != SHELF_FILE and shelf.is_file():
+                stale.append({"path": str(shelf), "reason": reason})
+        return stale
 
     def _forget_in_houdini(self, paths: Sequence[str]) -> None:
         try:

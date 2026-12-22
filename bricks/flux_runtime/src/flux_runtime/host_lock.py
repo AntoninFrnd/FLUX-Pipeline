@@ -1,7 +1,8 @@
 # host_lock.py — elect one holder among the workstations, through one JSON file on the share.
 #
 # Used by the shared active flows (CONFIG/extensions/runs/host.lock) and by a project's Discord bot
-# (ADR 0082). The file is JSON, never SQLite on the share (ADR 0003):
+# (so another PC takes over when one leaves). The file is JSON, never SQLite on the share (a database
+# file there corrupts under concurrent writers):
 #   {host, user, pid, nonce, expires, beat}
 # nonce = uuid of this backend process, beat = counter bumped at each renewal.
 #

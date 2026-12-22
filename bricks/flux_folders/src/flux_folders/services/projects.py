@@ -32,7 +32,11 @@ def project_dirs() -> tuple[str, ...]:
 def project_names(projects_root: Path) -> list[str]:
     """Sorted names of the projects found under *projects_root*."""
     try:
-        return sorted(path.name for path in projects_root.iterdir() if path.is_dir() and not path.name.startswith("."))
+        names: list[str] = []
+        for path in projects_root.iterdir():
+            if path.is_dir() and not path.name.startswith("."):
+                names.append(path.name)
+        return sorted(names)
     except OSError:
         return []
 

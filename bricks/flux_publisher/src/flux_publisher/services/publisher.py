@@ -85,7 +85,7 @@ class Publisher:
         self._journal(user, f"{base}_{label}{extension}", project_name, active.parent, soft)
         log.info("Published %s -> %s (%s)", filename, active, label)
 
-        # ADR 0019: the hooks work on the immutable version, never on LAST.
+        # The hooks work on the immutable version, never on LAST.
         version_file = self._store.version_file(dest_folder, base, version, extension)
         self._after_publish(dest_folder, base, extension, version_file, user)
         return active

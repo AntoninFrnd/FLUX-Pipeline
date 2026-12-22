@@ -136,7 +136,11 @@ class Journal:
         """Entries matching every given filter, newest first."""
         matching = entries
         if user:
-            matching = [entry for entry in matching if self._names.same(entry.get("user"), user)]
+            same_user: list[Entry] = []
+            for entry in matching:
+                if self._names.same(entry.get("user"), user):
+                    same_user.append(entry)
+            matching = same_user
         if action:
             matching = [entry for entry in matching if entry.get("action") == action]
         if project:

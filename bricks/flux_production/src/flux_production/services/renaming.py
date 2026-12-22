@@ -59,7 +59,10 @@ class Renaming:
             generated |= self._render_scene_paths(project_path, seq)
 
         files = _artist_files(root, generated)
-        return [str(path.relative_to(project_path)).replace("\\", "/") for path in files]
+        relative_paths: list[str] = []
+        for path in files:
+            relative_paths.append(str(path.relative_to(project_path)).replace("\\", "/"))
+        return relative_paths
 
     def rename_on_disk(self, project_path: Path, kind: str, seq: str, shot: str, new: str) -> dict[str, Any]:
         """Archive the old folder and rebuild it under the new name. Returns {"archived", "path", "warnings"}."""
@@ -93,7 +96,7 @@ class Renaming:
 
         shots: list[tuple[str, list[str]]] = []
         if root is not None and path_exists_safe(root):
-            for folder in sorted(path for path in root.iterdir() if path.is_dir() and NUMBER_PATTERN.match(path.name)):
+            for folder in sorted(_number_folders(root)):
                 shots.append((folder.name, _folders_of(folder, {folder / GENERATED_DIR})))
 
         found = self._folders.find_render_scene(project_path, seq)
@@ -170,19 +173,33 @@ def _artist_files(root: Path, generated: set[Path]) -> list[Path]:
     """Files under *root* that FLUX did not generate (outside the *generated* paths)."""
     if not path_exists_safe(root):
         return []
-    return [
-        path
-        for path in root.rglob("*")
-        if path.is_file() and not any(skip == path or skip in path.parents for skip in generated)
-    ]
+    files: list[Path] = []
+    for path in root.rglob("*"):
+        if path.is_file() and not _is_inside(path, generated):
+            files.append(path)
+    return files
 
 
 def _folders_of(root: Path, skip: set[Path]) -> list[str]:
     """Relative folders under *root* (not inside *skip*), to recreate after the rename."""
     if not path_exists_safe(root):
         return []
-    return sorted(
-        str(folder.relative_to(root)).replace("\\", "/")
-        for folder in root.rglob("*")
-        if folder.is_dir() and not any(path == folder or path in folder.parents for path in skip)
-    )
+    folders: list[str] = []
+    for folder in root.rglob("*"):
+        if folder.is_dir() and not _is_inside(folder, skip):
+            folders.append(str(folder.relative_to(root)).replace("\\", "/"))
+    return sorted(folders)
+
+
+def _is_inside(path: Path, parents: set[Path]) -> bool:
+    """True when *path* is one of *parents* or lies under one of them."""
+    return path in parents or any(parent in parents for parent in path.parents)
+
+
+def _number_folders(root: Path) -> list[Path]:
+    """Sub-folders of *root* named like a shot number."""
+    folders: list[Path] = []
+    for path in root.iterdir():
+        if path.is_dir() and NUMBER_PATTERN.match(path.name):
+            folders.append(path)
+    return folders

@@ -24,7 +24,10 @@ def read_mutes(users_dir: Path, user: str, project: str) -> dict[str, list[str]]
         return {key: [] for key in _KEYS}
 
     stored = cast("dict[str, object]", entry)
-    return {key: _names(stored.get(key))[:MAX_MUTED] for key in _KEYS}
+    muted: dict[str, list[str]] = {}
+    for key in _KEYS:
+        muted[key] = _names(stored.get(key))[:MAX_MUTED]
+    return muted
 
 
 def write_mutes(

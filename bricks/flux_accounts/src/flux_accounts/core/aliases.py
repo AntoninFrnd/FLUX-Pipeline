@@ -70,7 +70,9 @@ def with_rename(table: AliasTable, old: str, new: str) -> AliasTable:
     old_name, new_name = normalize_name(old), normalize_name(new)
 
     # NEW is a live name again (a rename back); every name that led to OLD now leads to NEW.
-    renamed = {retired: (new_name if current == old_name else current) for retired, current in table.items()}
+    renamed: dict[str, str] = {}
+    for retired, current in table.items():
+        renamed[retired] = new_name if current == old_name else current
     renamed.pop(new_name, None)
     renamed[old_name] = new_name
 

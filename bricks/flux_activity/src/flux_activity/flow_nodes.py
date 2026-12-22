@@ -263,7 +263,7 @@ def log_activity(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     return {}
 
 
-# -- TeamReply (ADR 0081) ---------------------------------------------------------------------------
+# -- TeamReply ---------------------------------------------------------------------------
 
 
 def _reply_args(ctx: NodeContext, inputs: Values) -> tuple[str, Values]:

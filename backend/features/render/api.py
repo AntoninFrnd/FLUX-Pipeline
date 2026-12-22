@@ -185,7 +185,7 @@ def live_shot(project_path: Path, seq: str, shot: str, *, user: str = "") -> dic
 
 
 def shot_render_folder(project_path: Path, seq: str, shot: str) -> Path:
-    """shots/[ep/]seq/shot/render/{render task}/main: the folder of the shot's render vNNN/ (ADR 0097 step layout),
+    """shots/[ep/]seq/shot/render/{render task}/main: the folder of the shot's render vNNN/ (the step layout),
     so a step / task scan of the shot never sees a render version as a task."""
     from core.tokens_store import load_tokens  # noqa: PLC0415  project tokens, only when a shot is rendered
     from flux_naming import layout  # noqa: PLC0415  naming brick, only when a shot is rendered

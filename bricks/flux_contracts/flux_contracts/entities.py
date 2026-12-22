@@ -102,8 +102,9 @@ class Task:
         if isinstance(self.assignees, str):
             raise TypeError("assignees is a sequence of names, not a single string")
         object.__setattr__(self, "assignees", tuple(self.assignees))
-        if not all(isinstance(a, str) and a for a in self.assignees):
-            raise ValueError(f"assignees must be non-empty names, got {self.assignees!r}")
+        for assignee in self.assignees:
+            if not isinstance(assignee, str) or not assignee:
+                raise ValueError(f"assignees must be non-empty names, got {self.assignees!r}")
         object.__setattr__(self, "steps", tuple(self.steps))
         for step in self.steps:
             _check_key(step, "step")

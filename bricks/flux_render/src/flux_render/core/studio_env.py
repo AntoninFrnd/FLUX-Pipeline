@@ -114,7 +114,12 @@ def check_value(key: str, value: object) -> object:
         items = cast("list[object]", value) if isinstance(value, list) else None
         if items is None or not all(isinstance(item, str) for item in items):
             raise StudioEnvError(f"{label} : liste de textes")
-        return [str(item).strip() for item in items if str(item).strip()]
+        texts: list[str] = []
+        for item in items:
+            text = str(item).strip()
+            if text:
+                texts.append(text)
+        return texts
     if not isinstance(value, str):
         raise StudioEnvError(f"{label} : texte attendu")
     return _check_text(key, label, value.strip())

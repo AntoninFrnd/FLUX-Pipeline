@@ -1,4 +1,4 @@
-# tokens.py — shape of a project's tokens.json document (pure, no I/O, ADR 0097).
+# tokens.py — shape of a project's tokens.json document (pure, no I/O).
 #
 # tokens.json lists the values a project uses; it holds no paths (the path always comes from
 # the layout template, flux_naming.layout). Loading and saving belongs to the host (FLUX:

@@ -153,7 +153,7 @@ class _PageJournal:
 
 
 class _PageAccess:
-    """A channel's access read as a TOOL page's access (ADR 0078): people by name, or project roles."""
+    """A channel's access read as a TOOL page's access: people by name, or project roles."""
 
     def restricts(self, text: str) -> bool:
         return not _parse_access(text).is_everyone()

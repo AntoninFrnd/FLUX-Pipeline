@@ -219,7 +219,7 @@ def add_retake(entity: Document, step_name: str, text: str, author: str, date: s
 def add_shot_retake_comment(
     data: Document, seq: str, shot: str, step: str, text: str, author: str, date: str, time: str
 ) -> Document:
-    """Append a "retake" comment to the step row *step* of shot *seq* / *shot* (ADR 0083).
+    """Append a "retake" comment to the step row *step* of shot *seq* / *shot*.
 
     It is the kind the step panel and the home "Tes retakes" read. *step* must be one of the shot's rows (its
     own, or its sequence's when inherited). Raises ValueError when the shot or the step is unknown or the text

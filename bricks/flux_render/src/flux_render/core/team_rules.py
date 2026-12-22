@@ -105,8 +105,13 @@ def check_value(key: str, value: object) -> object:
         return value
     if key == "retry_exit_codes":
         codes = cast("list[object]", value) if isinstance(value, list) else None
-        if codes is None or not all(is_int(code) and code != 0 for code in codes):
-            raise ValueError("retry_exit_codes must be a list of non-zero integers (0 = success)")
+        message = "retry_exit_codes must be a list of non-zero integers (0 = success)"
+        if codes is None:
+            raise ValueError(message)
+
+        for code in codes:
+            if not is_int(code) or code == 0:
+                raise ValueError(message)
         return sorted({cast("int", code) for code in codes})
     if key in _BOOL_KEYS:
         if not isinstance(value, bool):
@@ -184,7 +189,9 @@ def _check_schedule(schedule: JsonEntry) -> None:
 def _check_hosts(key: str, value: object) -> list[str]:
     if not isinstance(value, list):
         raise ValueError(f"{key} must be a list of machine names")
-    names = [str(host).strip() for host in cast("list[object]", value)]
+    names: list[str] = []
+    for host in cast("list[object]", value):
+        names.append(str(host).strip())
     return sorted({farm_targets.check_host(name) for name in names if name})
 
 

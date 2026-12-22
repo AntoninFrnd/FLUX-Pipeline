@@ -23,7 +23,7 @@ import json
 import os
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import cast
@@ -82,7 +82,7 @@ def scan(
     autosaves = Path(root) if root is not None else autosave.autosave_root()
     clock = time.time() if now is None else now
     items, kept = _plan(project, project_name, days, clock, autosaves, indexed_dirs)
-    total = sum(int(str(item["size"])) for item in items)
+    total = _total_size(items)
     return {"enabled": True, "days": days, "items": items, "kept": kept, "total_size": total}
 
 
@@ -118,7 +118,7 @@ def apply(
         deleted.append({"where": item["where"], "path": item["path"], "size": item["size"]})
 
     journal = _write_journal(project, fresh["days"], deleted, errors) if deleted else ""
-    freed = sum(int(str(entry["size"])) for entry in deleted)
+    freed = _total_size(deleted)
     log.info("Houdini backups %s: %d deleted (%d bytes), %d error(s)", project_name, len(deleted), freed, len(errors))
     return {"deleted": len(deleted), "freed": freed, "errors": errors, "journal": journal}
 
@@ -156,7 +156,29 @@ def _task_dirs(project: Path, indexed_dirs: IndexedDirs | None) -> Iterator[Path
                 yield here / name
             dirnames[:] = []
             continue
-        dirnames[:] = [name for name in dirnames if name not in _SKIP_DIRS and not name.startswith(".")]
+        kept_names: list[str] = []
+        for name in dirnames:
+            if not _is_skipped_dir(name):
+                kept_names.append(name)
+        dirnames[:] = kept_names
+
+
+def _is_skipped_dir(name: str) -> bool:
+    """Folders a scan never enters: the skipped names and every hidden folder."""
+    return name in _SKIP_DIRS or name.startswith(".")
+
+
+def _is_unsafe_part(part: str) -> bool:
+    """A path segment that would leave the project (empty, dots, a separator or a drive)."""
+    return part in ("", ".", "..") or "\\" in part or ":" in part
+
+
+def _total_size(entries: Iterable[Mapping[str, object]]) -> int:
+    """Sum of the "size" of the listed backups, in bytes."""
+    total = 0
+    for entry in entries:
+        total += int(str(entry["size"]))
+    return total
 
 
 def _indexed_task_dirs(project: Path, dirs: list[str]) -> Iterator[Path]:
@@ -165,13 +187,13 @@ def _indexed_task_dirs(project: Path, dirs: list[str]) -> Iterator[Path]:
     for relative in dirs:
         parts = relative.split("/")
         # Never leave the project.
-        if len(parts) < _MIN_TASK_PARTS or any(p in ("", ".", "..") or "\\" in p or ":" in p for p in parts):
+        if len(parts) < _MIN_TASK_PARTS or any(_is_unsafe_part(part) for part in parts):
             continue
         lower = [part.lower() for part in parts]
         first = next((i for i in range(len(parts) - 1) if lower[i : i + 2] == marker), None)
         if first != len(parts) - _MIN_TASK_PARTS:
             continue
-        if any(part in _SKIP_DIRS or part.startswith(".") for part in parts[:-1]):
+        if any(_is_skipped_dir(part) for part in parts[:-1]):
             continue
         task = project.joinpath(*parts)
         if task.is_dir():

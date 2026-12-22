@@ -25,9 +25,16 @@ def audit_dependencies(usd_path: Path, is_last_pointer: Callable[[Path], bool]) 
     # pxr ships no type stubs and is heavy: loaded by name, only when a submit audits its USD.
     compute = cast("_Compute", importlib.import_module("pxr.UsdUtils").ComputeAllDependencies)
     layers, _assets, unresolved = compute(str(usd_path))
-    paths = [layer.realPath or layer.identifier for layer in layers]
+    paths: list[str] = []
+    for layer in layers:
+        paths.append(layer.realPath or layer.identifier)
+
+    last_pointers: list[str] = []
+    for path in paths:
+        if is_last_pointer(Path(path)):
+            last_pointers.append(path)
     return {
         "layers": paths,
-        "last_pointers": [path for path in paths if is_last_pointer(Path(path))],
+        "last_pointers": last_pointers,
         "unresolved": [str(path) for path in unresolved],
     }

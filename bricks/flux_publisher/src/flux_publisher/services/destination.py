@@ -39,18 +39,21 @@ class DestinationPreview:
 
         # What this publish writes is not "existing"; the rest fills the card, newest versions first.
         written = {f"{label}/{base}_{label}{ext}", f"{label}/", last_name}
-        rest = [name for name in entries if name not in picked and name not in written]
+        rest: list[str] = []
+        for name in entries:
+            if name not in picked and name not in written:
+                rest.append(name)
         rest.sort(key=str.lower, reverse=True)
         while rest and len(picked) < MAX_SHOWN:
             picked.append(rest.pop(0))
 
         last_prefix = f"{LAST_LABEL}/{base}_{LAST_LABEL}"
         # The vNNN each shown LAST points to makes the lineage of each format readable.
-        existing_versions = {
-            name: self._store.last_version_label(dest, base, name[len(last_prefix) :])
-            for name in picked
-            if name.startswith(last_prefix + ".")
-        }
+        existing_versions: dict[str, str | None] = {}
+        for name in picked:
+            if name.startswith(last_prefix + "."):
+                extension = name[len(last_prefix) :]
+                existing_versions[name] = self._store.last_version_label(dest, base, extension)
         return {
             "abs_path": str(dest),
             "rel_path": _relative(dest, project_path),
@@ -84,7 +87,11 @@ class DestinationPreview:
         return sorted(entries, key=str.lower)
 
     def _listed_files(self, folder: Path) -> list[str]:
-        return [path.name for path in folder.iterdir() if path.is_file() and self._store.is_listed(path.name)]
+        names: list[str] = []
+        for path in folder.iterdir():
+            if path.is_file() and self._store.is_listed(path.name):
+                names.append(path.name)
+        return names
 
     def _most_telling(self, dest: Path, base: str, ext: str, sequence: bool, entries: list[str]) -> list[str]:
         """The previous version of this format, then the LAST of the other formats."""

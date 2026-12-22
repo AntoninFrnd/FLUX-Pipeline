@@ -9,7 +9,7 @@ PROJECT_FILE = "project.json"
 
 
 class SetupFolder:
-    """Every pipe file of a project in <project>/_flux_setup/ (ADR 0054)."""
+    """Every pipe file of a project in <project>/_flux_setup/."""
 
     @property
     def folder_name(self) -> str:

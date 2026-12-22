@@ -68,7 +68,7 @@ class PublishNotes:
 
 
 def base_and_version(target: Path) -> tuple[str, str | None]:
-    """(base, 'vNNN' | None) of a published file or version folder; None = the LAST (ADR 0097).
+    """(base, 'vNNN' | None) of a published file or version folder; None = the LAST.
 
     A vNNN/ folder gives the base of its first file; any other folder gives no base.
     """

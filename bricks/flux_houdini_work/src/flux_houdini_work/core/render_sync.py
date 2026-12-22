@@ -31,11 +31,15 @@ def production_ranges(timeline: Timeline, production: Document, seq: str) -> dic
     if seq_entry is None:
         return {}
 
-    shots = [shot for shot in _documents(production.get("shots")) if shot.get("seq_id") == seq_entry.get("id")]
+    seq_id = seq_entry.get("id")
+    shots = [shot for shot in _documents(production.get("shots")) if shot.get("seq_id") == seq_id]
     shots.sort(key=_timeline_order)
-    return {
-        str(shot.get("name", "")).lower(): _range([shot.get("frame_start"), shot.get("frame_end")]) for shot in shots
-    }
+
+    ranges: dict[str, FrameRange | None] = {}
+    for shot in shots:
+        name = str(shot.get("name", "")).lower()
+        ranges[name] = _range([shot.get("frame_start"), shot.get("frame_end")])
+    return ranges
 
 
 def plan(
@@ -43,7 +47,10 @@ def plan(
 ) -> dict[str, list[Document]]:
     """What a Save (or an opening) must do. *blocks* / *base_blocks*: [{block, shot, range}]."""
     prod = production_ranges(timeline, production, seq)
-    base = {str(b.get("shot", "")).lower(): _range(b.get("range")) for b in (base_blocks or []) if b.get("shot")}
+    base: dict[str, FrameRange | None] = {}
+    for base_block in base_blocks or []:
+        if base_block.get("shot"):
+            base[str(base_block.get("shot", "")).lower()] = _range(base_block.get("range"))
     has_base = base_blocks is not None
     out: dict[str, list[Document]] = {"push": [], "pull": [], "conflicts": [], "create": [], "missing": []}
     seen: set[str] = set()

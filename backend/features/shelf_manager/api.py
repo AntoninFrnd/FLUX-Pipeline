@@ -217,7 +217,11 @@ class _FluxHoudini:
         instances = cast(
             "list[dict[str, object]]", importlib.import_module("core.dcc_instances").scan_instances("Houdini")
         )
-        return [int(str(instance["port"])) for instance in instances if instance.get("connected")]
+        ports: list[int] = []
+        for instance in instances:
+            if instance.get("connected"):
+                ports.append(int(str(instance["port"])))
+        return ports
 
     def run_on(self, port: int, code: str, timeout: float) -> HoudiniReply:
         return _run(dcc_api.houdini_session(port), code, timeout)

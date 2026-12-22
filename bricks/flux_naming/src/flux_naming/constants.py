@@ -7,8 +7,8 @@ from __future__ import annotations
 ASSET_TOKEN_KEYS: tuple[str, ...] = ("type", "name", "step", "task", "variant", "version")
 SHOT_TOKEN_KEYS: tuple[str, ...] = ("ep", "seq", "shot", "step", "task", "variant", "version")
 
-# Name of the folder next to the vNNN/ folders that holds the active version (ADR 0097 point 5,
-# content kept from ADR 0017: USD pointer layer, copy under the threshold, .link above).
+# Name of the folder next to the vNNN/ folders that holds the active version (a USD pointer layer, a copy
+# under the size threshold, a .link file above it).
 LAST_LABEL: str = "last"
 
 # Version number padding (v003).
@@ -24,7 +24,7 @@ EP_PREFIX: str = "ep"
 SEQ_PREFIX: str = "sq"
 SHOT_PREFIX: str = "sh"
 
-# Default variant of every publish; reserved for the variant slot (ADR 0097 point 2).
+# Default variant of every publish; the slot exists in every file name so variants can be added later.
 DEFAULT_VARIANT: str = "main"
 
 # Top folders of a project and of an asset.
@@ -44,7 +44,7 @@ RESERVED_DIRS: frozenset[str] = frozenset({USD_DIR, WORK_DIR, LAST_LABEL})
 RESERVED_TASK_DIRS: frozenset[str] = RESERVED_DIRS | {REF_DIR}
 
 # Generated USD products, one folder each under {entity}/usd/ with their own vNNN/ + last/
-# (ADR 0097 point 3, 2026-12-03): usd/{product}/{version}/{project}_{entity}_{product}_{version}.usda
+# usd/{product}/{version}/{project}_{entity}_{product}_{version}.usda
 PRODUCT_COMPONENT: str = "component"
 PRODUCT_ASSEMBLY: str = "assembly"
 PRODUCT_LAYOUT: str = "layout"
@@ -56,7 +56,7 @@ USD_PRODUCTS: tuple[str, ...] = (PRODUCT_COMPONENT, PRODUCT_ASSEMBLY, PRODUCT_LA
 DEFAULT_TYPES: tuple[str, ...] = ("char", "props", "env", "set", "fxrig")
 
 # Default steps (ex-TYPE) of an asset and of a shot, with the default task of each step:
-# a task is always a real action name (ADR 0097 point 2, values settled 2026-11-30).
+# a task is always a real action name, never a placeholder.
 DEFAULT_ASSET_TASKS: dict[str, str] = {
     "geo": "modeling",
     "anim": "animation",

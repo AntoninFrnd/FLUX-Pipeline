@@ -64,7 +64,7 @@ class RefMedia:
         step: str = "",
         task: str = "",
     ) -> str:
-        """Project-relative root of a step / task, where its /ref lives (ADR 0097 layout)."""
+        """Project-relative root of a step / task, where its /ref lives."""
         project_path = Path(project_path)
         tokens = self._tokens.load(project_path)
         return resolve_step_root(project_path, tokens, kind, type_, name, seq, shot, step, task)
