@@ -15,7 +15,7 @@ import {
 import { api, tasksOfStep, type FluxTokens, type RefVersion, type UsdAssetInfo, type UsdShotInfo } from '../../api/client'
 import { readSession, writeSession } from '../../hooks/useSessionState'
 import { openInKeyframe } from '../../lib/keyframe'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { useProject } from '../../ProjectContext'
 import { useCommentReadState } from '../../hooks/useCommentReadState'
 import { useSettings } from '../../hooks/useSettings'
@@ -51,6 +51,7 @@ export function TaskDetail({
   initialVersion, onClose, headerActions,
   onPatchTask, onPatchDetail, renderHeader,
 }: Props) {
+  const { tr } = useTr()
   const { t }        = useI18n()
   const navigate     = useNavigate()
   const { settings } = useSettings()
@@ -126,7 +127,7 @@ export function TaskDetail({
   const copyPath = (p: ProductionPublish) => {
     if (!p.dest_folder) return
     void navigator.clipboard.writeText(expandFluxPath(p.dest_folder, workspace)).then(
-      () => toast.success('Chemin copié'),
+      () => toast.success(tr('Chemin copié', 'Path copied')),
       () => toast.error('Copie impossible'),
     )
   }
@@ -136,14 +137,14 @@ export function TaskDetail({
     ? expandFluxPath(`$FLUX/DOSSIER_PROJETS/${project}/${refBasePath}`, workspace)
     : ''
   const copyTaskFolder = () => {
-    if (!taskFolderAbs) { toast.error('Chemin non résolu'); return }
+    if (!taskFolderAbs) { toast.error(tr('Chemin non résolu', 'Path not resolved')); return }
     void navigator.clipboard.writeText(taskFolderAbs).then(
-      () => toast.success('Chemin copié'),
+      () => toast.success(tr('Chemin copié', 'Path copied')),
       () => toast.error('Copie impossible'),
     )
   }
   const openTaskFolder = () => {
-    if (!taskFolderAbs) { toast.error('Chemin non résolu'); return }
+    if (!taskFolderAbs) { toast.error(tr('Chemin non résolu', 'Path not resolved')); return }
     navigate('/projects', { state: { openPath: taskFolderAbs } })
   }
 
@@ -174,12 +175,12 @@ export function TaskDetail({
         <button onClick={goPublishHere} title="Faire un publish ici" style={_headerBtn}>
           <UploadCloud size={12} strokeWidth={1.75} color="var(--accent-hi)" />
         </button>
-        <button onClick={copyTaskFolder} title="Copier le chemin du dossier" style={_headerBtn}>
+        <button onClick={copyTaskFolder} title={tr('Copier le chemin du dossier', 'Copy the folder path')} style={_headerBtn}>
           <Copy size={12} strokeWidth={1.75} />
         </button>
         {/* favorite heart — user-wide, wired below */}
         <FavoriteToggle detailKey={detailKey} asset={asset} task={task} subtask={subtaskFilter} />
-        <button onClick={onClose} title="Fermer" aria-label="Fermer le panneau de tâche" style={_headerBtn}>
+        <button onClick={onClose} title={tr('Fermer', 'Close')} aria-label={tr('Fermer le panneau de tâche', 'Close the task panel')} style={_headerBtn}>
           <X size={12} strokeWidth={1.75} />
         </button>
   </div>
@@ -190,13 +191,13 @@ export function TaskDetail({
   const comments = (detail.comments || []).filter(c => !c.version || !selVersion || c.version === selVersion)
 
   return (
-    <aside className="task-panel" aria-label={`Tâche ${task.name}`}>
+    <aside className="task-panel" aria-label={tr(`Tâche ${task.name}`, `Task ${task.name}`)}>
       {renderHeader ? renderHeader(headerControls) : <div className="production-retake-header">{headerControls}</div>}
 
       <div className="task-panel-body">
         {/* What an artist needs at a glance. The status and the artist change from the badge in the header. */}
         <div className="task-panel-summary">
-          <div className="task-panel-row"><span>Artiste</span><strong>{artist || 'Non assigné'}</strong></div>
+          <div className="task-panel-row"><span>{tr('Artiste', 'Artist')}</span><strong>{artist || tr('Non assigné', 'Unassigned')}</strong></div>
           <div className="task-panel-row">
             <span>Dernier publish</span>
             {latestPublish
@@ -215,8 +216,8 @@ export function TaskDetail({
             </label>
           )}
           <div className="task-panel-actions">
-            <OpenInMenu project={project || ''} relPath={selRel} label="Ouvrir" />
-            <button onClick={openTaskFolder} title="Ouvrir dans le Folder Manager" className="task-panel-btn">
+            <OpenInMenu project={project || ''} relPath={selRel} label={tr('Ouvrir', 'Open')} />
+            <button onClick={openTaskFolder} title={tr('Ouvrir dans le Folder Manager', 'Open in the Folder Manager')} className="task-panel-btn">
               <FolderTree size={11} strokeWidth={1.75} />Folder Manager
             </button>
           </div>
@@ -253,7 +254,7 @@ export function TaskDetail({
             }}
             rows={3}
             placeholder=""
-            aria-label="Nouveau commentaire"
+            aria-label={tr('Nouveau commentaire', 'New comment')}
             style={_textarea}
           />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
@@ -266,7 +267,7 @@ export function TaskDetail({
               <input type="checkbox" checked={asRetake} onChange={e => setAsRetake(e.target.checked)} style={{ margin: 0 }} />
               {t('prod.commentRetake')}
             </label>
-            <button onClick={postComment} disabled={!commentInput.trim()} style={_postBtn}>Envoyer</button>
+            <button onClick={postComment} disabled={!commentInput.trim()} style={_postBtn}>{tr('Envoyer', 'Send')}</button>
           </div>
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {comments.slice().reverse().map(c => {
@@ -306,7 +307,7 @@ export function TaskDetail({
                     </button>
                     <button
                       onClick={() => { void readState.setRead(c.id, false); removeComment(c.id) }}
-                      title="Supprimer"
+                      title={tr('Supprimer', 'Delete')}
                       style={{
                         ..._miniIconBtn,
                         borderColor: 'color-mix(in oklch, var(--err) 40%, var(--rule-2))',
@@ -364,12 +365,12 @@ export function TaskDetail({
           )}
           {sortedPublishes.length > 1 && (
             <button onClick={() => setPublishListOpen(true)} className="task-panel-btn" style={{ marginTop: 8 }}>
-              <List size={11} strokeWidth={1.9} />Voir tous les publishs
+              <List size={11} strokeWidth={1.9} />{tr('Voir tous les publishs', 'See all publishes')}
             </button>
           )}
         </Fold>
 
-        <Fold id="media" label="Médias">
+        <Fold id="media" label={tr('Médias', 'Media')}>
           <MediaEmbed project={project || ''} relPath={refBasePath} unresolved={refError} color={color}
             context={`${entityKind === 'shot' ? `${asset.type} ${asset.name}` : asset.name} · ${task.name}${subtaskFilter ? ` · ${subtaskFilter}` : ''}`} />
         </Fold>
@@ -447,6 +448,10 @@ function Fold({ id, label, count, defaultOpen = false, keepMounted = false, chil
 // and the assembled USD that composes it: the component / assembly of an asset
 // (-> USD page) or the shot stage of a shot (ADR 0020, regenerated here).
 const USD_FILE = /\.usd[ac]?$/i
+const SHOT_STATE_LABEL_EN: Record<UsdShotInfo['state'], string> = {
+  none: 'not generated yet', up_to_date: 'up to date', outdated: 'to regenerate', frozen: 'frozen',
+}
+
 const SHOT_STATE_LABEL: Record<UsdShotInfo['state'], string> = {
   none: 'pas encore généré', up_to_date: 'à jour', outdated: 'à régénérer', frozen: 'figé',
 }
@@ -455,6 +460,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
   project: string; asset: Asset; entityKind: 'asset' | 'shot' | 'seq'
   publishes: ProductionPublish[]; user: string
 }) {
+  const { tr } = useTr()
   const navigate = useNavigate()
   const layer = publishes.find(p => USD_FILE.test(p.file)) ?? null
   const seq = asset.type
@@ -485,8 +491,8 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
     setBusy(true)
     try {
       const r = await api.generateUsdShot(project, seq, shotName, user, frozen)
-      if (r.changed) toast.success(`Stage ${r.version} écrit`)
-      else toast.info('Rien de changé : pas de nouvelle version')
+      if (r.changed) toast.success(tr(`Stage ${r.version} écrit`, `Stage ${r.version} written`))
+      else toast.info(tr('Rien de changé : pas de nouvelle version', 'Nothing changed: no new version'))
       r.warnings.slice(0, 3).forEach(w => toast.warning(w))
       await load()
     } catch (e) {
@@ -517,7 +523,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
           <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>Couche</span>
           {layer
             ? <span style={cut} title={layer.file}>{layer.file}</span>
-            : <span style={{ ...cut, color: 'var(--ink-4)' }}>aucun publish USD pour cette tâche</span>}
+            : <span style={{ ...cut, color: 'var(--ink-4)' }}>{tr('aucun publish USD pour cette tâche', 'no USD publish for this task')}</span>}
           {layer && project && (
             <OpenInMenu project={project} relPath={projectRelPath(project, `${layer.dest_folder}/${layer.file}`)} compact />
           )}
@@ -530,11 +536,11 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
           <div style={line}>
             <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{asm && !comp ? 'Assembly' : 'Component'}</span>
             <span style={{ ...cut, color: 'var(--ink-4)' }}>
-              {comp ? `${comp.version} · ${comp.state === 'stale' ? 'à régénérer' : comp.state === 'empty' ? 'vide' : 'à jour'}`
-                : asm ? `${asm.version} · ${asm.instances.length} instance(s)` : assetInfo ? 'pas encore créé' : '…'}
+              {comp ? `${comp.version} · ${comp.state === 'stale' ? tr('à régénérer', 'to regenerate') : comp.state === 'empty' ? tr('vide', 'empty') : tr('à jour', 'up to date')}`
+                : asm ? `${asm.version} · ${asm.instances.length} instance(s)` : assetInfo ? tr('pas encore créé', 'not created yet') : '…'}
             </span>
             <button style={btn} onClick={() => navigate('/usd', { state: { openUsd: asset.name } })}>
-              Ouvrir dans l'USD Assembler
+              {tr('Ouvrir dans l\'USD Assembler', 'Open in the USD Assembler')}
             </button>
           </div>
         )}
@@ -542,9 +548,9 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
         {/* Shot: the stage that stacks every department of the shot (ADR 0020). */}
         {entityKind === 'shot' && (<>
           <div style={line}>
-            <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>Stage du shot</span>
+            <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Stage du shot', 'Shot stage')}</span>
             <span style={{ ...cut, color: shot?.state === 'outdated' ? 'var(--warn)' : 'var(--ink-4)' }}>
-              {shot ? `${shot.last_version ?? '—'} · ${SHOT_STATE_LABEL[shot.state]}` : '…'}
+              {shot ? `${shot.last_version ?? '—'} · ${tr(SHOT_STATE_LABEL[shot.state], SHOT_STATE_LABEL_EN[shot.state])}` : '…'}
             </span>
             {shot?.rel_last && project && <OpenInMenu project={project} relPath={shot.rel_last} compact />}
           </div>
@@ -552,24 +558,24 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
             <div style={{ ...line, paddingLeft: 10, flexWrap: 'wrap', gap: 4 }}>
               {shot.departments.map(d => (
                 <span key={d.department} style={{ ..._tag, opacity: d.files.length ? 1 : 0.45 }}
-                  title={d.files.length ? d.files.join('\n') : 'pas encore publié'}>{d.department}</span>
+                  title={d.files.length ? d.files.join('\n') : tr('pas encore publié', 'not published yet')}>{d.department}</span>
               ))}
             </div>
           )}
           {shot?.render && (
-            <div style={line} title="Couche render du stage : ce que Tractor rend (ADR 0060)">
+            <div style={line} title={tr('Couche render du stage : ce que Tractor rend (ADR 0060)', 'Render layer of the stage: what Tractor renders (ADR 0060)')}>
               <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>Rendu</span>
               <span style={{ ...cut, color: shot.render.camera ? 'var(--ink-4)' : 'var(--warn)' }}>
-                {shot.render.camera || 'aucune caméra dans le layout'} · {shot.render.resolution.join('x')}
+                {shot.render.camera || tr('aucune caméra dans le layout', 'no camera in the layout')} · {shot.render.resolution.join('x')}
               </span>
             </div>
           )}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button style={btn} disabled={busy} onClick={() => { void generate(false) }}>
-              {busy ? 'Génération…' : 'Régénérer le stage'}
+              {busy ? tr('Génération…', 'Generating…') : tr('Régénérer le stage', 'Regenerate the stage')}
             </button>
             <button style={btn} disabled={busy} onClick={() => { void generate(true) }}
-              title="Chaque couche vise son vNNN (rendu farm)">Figer</button>
+              title={tr('Chaque couche vise son vNNN (rendu farm)', 'Each layer points at its vNNN (farm render)')}>Figer</button>
           </div>
         </>)}
       </div>
@@ -586,6 +592,7 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
 }) {
   // Publish comment on hover — positioned `fixed` at the cursor so it is never
   // clipped by the surrounding overflow:auto containers.
+  const { tr } = useTr()
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
   const comment = (p.description || '').trim()
   // "Ouvrir dans >" like the Folder Manager (2026-09-26): the published file.
@@ -630,7 +637,7 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
         )}
       </div>
       {rel && <OpenInMenu project={project} relPath={rel} compact />}
-      <button style={_miniIconBtn} title="Copier" onClick={e => { e.stopPropagation(); onCopy() }}>
+      <button style={_miniIconBtn} title={tr('Copier', 'Copy')} onClick={e => { e.stopPropagation(); onCopy() }}>
         <Copy size={9} strokeWidth={1.75} />
       </button>
       <button style={_miniIconBtn} title="Folder Manager" onClick={e => { e.stopPropagation(); onOpen() }}>
@@ -653,6 +660,7 @@ function PublishListModal({ title, publishes, color, onClose, onOpen, onCopy, on
   onCopy:     (p: ProductionPublish) => void
   onExplorer: (p: ProductionPublish) => void
 }) {
+  const { tr } = useTr()
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', h)
@@ -680,7 +688,7 @@ function PublishListModal({ title, publishes, color, onClose, onOpen, onCopy, on
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{title}</div>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>· {publishes.length}</span>
           <span style={{ flex: 1 }} />
-          <button onClick={onClose} title="Fermer" style={{
+          <button onClick={onClose} title={tr('Fermer', 'Close')} style={{
             width: 26, height: 22, borderRadius: 4, border: '1px solid var(--rule-2)',
             background: 'var(--paper-2)', color: 'var(--ink-2)', cursor: 'pointer',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -714,12 +722,13 @@ function FavoriteToggle({ detailKey, asset, task, subtask }: {
 }) {
   // We display it live but reading/writing is delegated to a sibling hook via
   // an imported helper (see useFavorites in ../../hooks/useFavorites).
+  const { tr } = useTr()
   const { isFavorite, toggle } = useFavoriteBinding(asset, task, subtask)
   const active = isFavorite
   return (
     <button
       onClick={() => void toggle()}
-      title={active ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+      title={active ? tr('Retirer des favoris', 'Remove from favorites') : tr('Ajouter aux favoris', 'Add to favorites')}
       style={_headerBtn}
     >
       <Heart
@@ -920,6 +929,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
   color:   string
   context: string          // "SEQ010 SHOT020 · ANIM": the Keyframe source names
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const [latest, setLatest] = useState<{ file: string; kind: string } | null>(null)
   const [versions, setVersions] = useState<RefVersion[]>([])
@@ -958,7 +968,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
   const doUpload = useCallback(async (files: FileList | File[]) => {
     if (!canUse) { toast.error(blockedReason); return }
     const list = Array.from(files).filter(isAcceptedMedia)
-    if (list.length === 0) { toast.error('Formats acceptés : images et vidéos (pas d’audio)'); return }
+    if (list.length === 0) { toast.error(tr('Formats acceptés : images et vidéos (pas d’audio)', 'Accepted formats: images and videos (no audio)')); return }
     setUploading(true)
     try {
       // Deposit sequentially so the version numbering stays deterministic.
@@ -967,7 +977,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
       setViewing(null)                         // a new deposit is what you want to see
       refresh()
       notifyRefChange()
-      toast.success(list.length > 1 ? `${list.length} fichiers déposés` : 'Fichier déposé')
+      toast.success(list.length > 1 ? tr(`${list.length} fichiers déposés`, `${list.length} files added`) : tr('Fichier déposé', 'File added'))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -1007,13 +1017,13 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
     const ext = shown.file.split('.').pop() ?? ''
     const suggested = `${relPath.split('/').pop() || 'ref'}_${shown.file}`
     const dest = await window.electronAPI?.saveFile?.(suggested, [
-      { name: shown.kind === 'video' ? 'Vidéo' : 'Image', extensions: [ext] },
-      { name: 'Tous les fichiers', extensions: ['*'] },
+      { name: shown.kind === 'video' ? tr('Vidéo', 'Video') : 'Image', extensions: [ext] },
+      { name: tr('Tous les fichiers', 'All files'), extensions: ['*'] },
     ])
     if (!dest) return
     try {
       await api.exportRef(project, relPath, shown.file, dest)
-      toast.success('Téléchargé')
+      toast.success(tr('Téléchargé', 'Downloaded'))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     }
@@ -1023,23 +1033,23 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
   const exportVersion = async (v: RefVersion) => {
     const ext = v.file.split('.').pop() ?? ''
     const dest = await window.electronAPI?.saveFile?.(`${relPath.split('/').pop() || 'ref'}_${v.file}`, [
-      { name: v.kind === 'video' ? 'Vidéo' : 'Image', extensions: [ext] }, { name: 'Tous les fichiers', extensions: ['*'] },
+      { name: v.kind === 'video' ? tr('Vidéo', 'Video') : 'Image', extensions: [ext] }, { name: tr('Tous les fichiers', 'All files'), extensions: ['*'] },
     ])
     if (!dest) return
-    try { await api.exportRef(project, relPath, v.file, dest); toast.success('Téléchargé') }
+    try { await api.exportRef(project, relPath, v.file, dest); toast.success(tr('Téléchargé', 'Downloaded')) }
     catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
   }
   const changed = () => { setRev(r => r + 1); refresh(); notifyRefChange() }
   const restoreVersion = async (v: RefVersion) => {
-    try { await api.restoreRefVersion(project, relPath, v.file); setViewing(null); changed(); toast.success(`${v.version} est la nouvelle dernière version`) }
+    try { await api.restoreRefVersion(project, relPath, v.file); setViewing(null); changed(); toast.success(tr(`${v.version} est la nouvelle dernière version`, `${v.version} is the new latest version`)) }
     catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
   }
   const deleteVersion = async (v: RefVersion) => {
-    if (!window.confirm(`Supprimer ${v.version} (${v.file}) ? Cette action est définitive.${v.latest ? '\nLa dernière version sera remplacée par la précédente.' : ''}`)) return
+    if (!window.confirm(tr(`Supprimer ${v.version} (${v.file}) ? Cette action est définitive.${v.latest ? '\nLa dernière version sera remplacée par la précédente.' : ''}`, `Delete ${v.version} (${v.file})? This cannot be undone.${v.latest ? '\nThe latest version will be replaced by the previous one.' : ''}`))) return
     try {
       await api.deleteRefVersion(project, relPath, v.file)
       if (viewing === v.file) setViewing(null)
-      changed(); toast.success(`${v.version} supprimée`)
+      changed(); toast.success(tr(`${v.version} supprimée`, `${v.version} deleted`))
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
   }
 
@@ -1057,7 +1067,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
   return (
     <>
       <div style={{ ..._lbl, marginTop: 14, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span>Références</span>
+        <span>{tr('Références', 'References')}</span>
         {uploading && <span style={{ fontSize: 10, color: 'var(--ink-4)', textTransform: 'none' }}>envoi…</span>}
       </div>
 
@@ -1081,14 +1091,14 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
             cursor: shown && !unreadable ? 'pointer' : 'default',
           }}
           onClick={() => { if (shown && !unreadable) setFull(true) }}
-          title={shown ? (unreadable ? '' : 'Cliquer pour agrandir') : 'Glissez une image ou une vidéo ici'}
+          title={shown ? (unreadable ? '' : tr('Cliquer pour agrandir', 'Click to enlarge')) : tr('Glissez une image ou une vidéo ici', 'Drop an image or a video here')}
         >
           {shown && !unreadable ? (
             <>
               <HoverMedia key={src} src={src} kind={shown.kind} onError={() => setMediaError(true)} />
               <button
                 onClick={e => { e.stopPropagation(); void download() }}
-                title="Télécharger"
+                title={tr('Télécharger', 'Download')}
                 style={{
                   position: 'absolute', top: 6, right: 6, zIndex: 2,
                   width: 26, height: 26, borderRadius: 6, border: '1px solid var(--rule-2)',
@@ -1104,9 +1114,9 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
           ) : shown ? (
             <div style={_placeholder}>
               <Film size={18} strokeWidth={1.5} />
-              <span>Format non lisible dans FLUX ({shown.file.split('.').pop()})</span>
+              <span>{tr('Format non lisible dans FLUX (', 'Format not readable in FLUX (')}{shown.file.split('.').pop()})</span>
               <button style={_stripBtn} onClick={e => { e.stopPropagation(); openKeyframe(shown.file, shown.version) }}>
-                <Clapperboard size={11} strokeWidth={1.75} /> Ouvrir dans Keyframe Pro
+                <Clapperboard size={11} strokeWidth={1.75} /> {tr('Ouvrir dans Keyframe Pro', 'Open in Keyframe Pro')}
               </button>
             </div>
           ) : (
@@ -1116,11 +1126,11 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
                 <Film size={16} strokeWidth={1.5} />
               </div>
               {canUse
-                ? <span><UploadCloud size={11} style={{ verticalAlign: '-2px' }} strokeWidth={1.75} /> Glissez une image ou une vidéo</span>
+                ? <span><UploadCloud size={11} style={{ verticalAlign: '-2px' }} strokeWidth={1.75} /> {tr('Glissez une image ou une vidéo', 'Drop an image or a video')}</span>
                 : <span style={{ color: 'var(--warn)', textAlign: 'center' }}>{blockedReason}</span>}
             </div>
           )}
-          {dragOver && <div style={_dropHint}>{!canUse ? blockedReason : shown ? `Déposer : nouvelle version ${nextVersion}` : 'Déposer pour créer v001'}</div>}
+          {dragOver && <div style={_dropHint}>{!canUse ? blockedReason : shown ? tr(`Déposer : nouvelle version ${nextVersion}`, `Drop: new version ${nextVersion}`) : tr('Déposer pour créer v001', 'Drop to create v001')}</div>}
         </div>
 
         {/* Strip under the media: which version, the way back, the version list, Keyframe. */}
@@ -1137,24 +1147,24 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
             ) : shown && (
               <>
                 <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: shown.old ? 'var(--warn)' : 'var(--ink)' }}>{shown.version || 'LAST'}</span>
-                <span style={{ color: 'var(--ink-4)' }}>{shown.old ? 'ancienne version' : 'dernière version'}</span>
+                <span style={{ color: 'var(--ink-4)' }}>{shown.old ? 'ancienne version' : tr('dernière version', 'latest version')}</span>
               </>
             )}
             {(shown?.old || lostVersion) && (
-              <button style={{ ..._stripBtn, borderColor: 'var(--warn)' }} onClick={() => setViewing(null)} title="Revenir à la dernière version">
-                <RotateCcw size={10} strokeWidth={2} /> Dernière version
+              <button style={{ ..._stripBtn, borderColor: 'var(--warn)' }} onClick={() => setViewing(null)} title={tr('Revenir à la dernière version', 'Back to the latest version')}>
+                <RotateCcw size={10} strokeWidth={2} /> {tr('Dernière version', 'Latest version')}
               </button>
             )}
             <span style={{ flex: 1 }} />
             {versions.length > 0 && (
               <button style={_stripBtn} aria-expanded={listOpen} onClick={() => setListOpen(o => !o)}
-                title="Voir les autres versions de cette zone">
+                title={tr('Voir les autres versions de cette zone', 'See the other versions of this area')}>
                 <History size={10} strokeWidth={2} /> Versions ({versions.length})
               </button>
             )}
             {shown && shown.kind === 'video' && (
               <button style={_stripBtn} onClick={() => openKeyframe(shown.file, shown.version)}
-                title="Ouvrir dans Keyframe Pro, avec les autres versions du dossier">
+                title={tr('Ouvrir dans Keyframe Pro, avec les autres versions du dossier', 'Open in Keyframe Pro, with the other versions of the folder')}>
                 <Clapperboard size={10} strokeWidth={2} /> Keyframe
               </button>
             )}
@@ -1194,6 +1204,7 @@ function VersionList({ project, relPath, versions, current, onPick, onKeyframe, 
   onDelete:   (v: RefVersion) => void
   onClose:    () => void
 }) {
+  const { tr } = useTr()
   const listRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLButtonElement>('[data-current="true"]') ?? listRef.current?.querySelector<HTMLButtonElement>('button[data-row]')
@@ -1213,7 +1224,7 @@ function VersionList({ project, relPath, versions, current, onPick, onKeyframe, 
     }}>
       {versions.map(v => {
         const isCurrent = v.file === current
-        const status = !v.available ? 'Inaccessible' : !v.playable ? 'Non lisible ici' : v.latest ? 'Dernière' : ''
+        const status = !v.available ? 'Inaccessible' : !v.playable ? 'Non lisible ici' : v.latest ? tr('Dernière', 'Latest') : ''
         return (
           <div key={v.file} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <button
@@ -1232,30 +1243,30 @@ function VersionList({ project, relPath, versions, current, onPick, onKeyframe, 
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700 }}>{v.version}</span>
                   {status && <span style={{ ..._chip, color: v.latest && v.available ? 'var(--ok)' : 'var(--warn)' }}>{status}</span>}
-                  {isCurrent && <span style={{ ..._chip, color: 'var(--accent-hi)' }}>affichée</span>}
+                  {isCurrent && <span style={{ ..._chip, color: 'var(--accent-hi)' }}>{tr('affichée', 'shown')}</span>}
                 </span>
                 <span style={{ fontSize: 10.5, color: 'var(--ink-4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {v.logged ? `${v.user || '?'} · ${v.date} ${v.time}` : 'avant le journal (auteur et date inconnus)'}
+                  {v.logged ? `${v.user || '?'} · ${v.date} ${v.time}` : tr('avant le journal (auteur et date inconnus)', 'before the log (author and date unknown)')}
                   {v.source_name ? ` · ${v.source_name}` : ''}
                 </span>
               </span>
             </button>
             {v.available && v.kind === 'video' && (
-              <button style={_miniIconBtn} title="Ouvrir cette version dans Keyframe Pro" onClick={() => onKeyframe(v)}>
+              <button style={_miniIconBtn} title={tr('Ouvrir cette version dans Keyframe Pro', 'Open this version in Keyframe Pro')} onClick={() => onKeyframe(v)}>
                 <Clapperboard size={9} strokeWidth={1.75} />
               </button>
             )}
             {v.available && (
               <>
-                <button style={_miniIconBtn} title="Exporter cette version" onClick={() => onExport(v)}>
+                <button style={_miniIconBtn} title={tr('Exporter cette version', 'Export this version')} onClick={() => onExport(v)}>
                   <Download size={9} strokeWidth={1.75} />
                 </button>
                 {!v.latest && (
-                  <button style={_miniIconBtn} title="Définir comme dernière version (copie en nouvelle version)" onClick={() => onRestore(v)}>
+                  <button style={_miniIconBtn} title={tr('Définir comme dernière version (copie en nouvelle version)', 'Set as latest version (copied as a new version)')} onClick={() => onRestore(v)}>
                     <RotateCcw size={9} strokeWidth={1.75} />
                   </button>
                 )}
-                <button style={_miniIconBtn} title="Supprimer cette version" onClick={() => onDelete(v)}>
+                <button style={_miniIconBtn} title={tr('Supprimer cette version', 'Delete this version')} onClick={() => onDelete(v)}>
                   <Trash2 size={9} strokeWidth={1.75} />
                 </button>
               </>
@@ -1281,6 +1292,7 @@ function VersionThumb({ src, kind }: { src: string; kind: string }) {
 
 // Video plays on hover only (muted / looping / no controls); images just show.
 function HoverMedia({ src, kind, onError }: { src: string; kind: string; onError?: () => void }) {
+  const { tr } = useTr()
   const videoRef = useRef<HTMLVideoElement | null>(null)
   if (kind === 'video') {
     return (
@@ -1296,7 +1308,7 @@ function HoverMedia({ src, kind, onError }: { src: string; kind: string; onError
     )
   }
   return (
-    <img src={src} alt="référence" onError={onError}
+    <img src={src} alt={tr('référence', 'reference')} onError={onError}
          style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
   )
 }
@@ -1304,6 +1316,7 @@ function HoverMedia({ src, kind, onError }: { src: string; kind: string; onError
 // Full-screen overlay: greyed backdrop; the media fills the interface. Clicking
 // outside the media minimises. Video autoplays muted + loops (no controls).
 function FullscreenMedia({ src, kind, onClose }: { src: string; kind: string; onClose: () => void }) {
+  const { tr } = useTr()
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', h)
@@ -1327,12 +1340,12 @@ function FullscreenMedia({ src, kind, onClose }: { src: string; kind: string; on
         />
       ) : (
         <img
-          src={src} alt="référence"
+          src={src} alt={tr('référence', 'reference')}
           onClick={e => e.stopPropagation()}
           style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', boxShadow: 'var(--shadow)' }}
         />
       )}
-      <button onClick={onClose} title="Fermer (Échap)" style={{
+      <button onClick={onClose} title={tr('Fermer (Échap)', 'Close (Esc)')} style={{
         position: 'fixed', top: 18, right: 18, width: 34, height: 34, borderRadius: 8,
         border: '1px solid var(--rule-2)', background: 'var(--paper)', color: 'var(--ink-2)',
         cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
