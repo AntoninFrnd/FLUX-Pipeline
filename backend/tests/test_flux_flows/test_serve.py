@@ -81,6 +81,12 @@ class RealServer(unittest.TestCase):
         self.assertEqual(self._get("/flows", BROWSER)[0], 403)
         self.assertEqual(self._get("/flows", {**BROWSER, "X-Flux-Token": "wrong"})[0], 403)
 
+    def test_a_foreign_host_is_refused_even_with_the_token(self) -> None:
+        # DNS rebinding: the page's own domain name arrives as Host, with no Origin on a plain GET.
+        self.assertEqual(self._get("/flows", {"Host": "rebind.example.com"})[0], 403)
+        self.assertEqual(self._get("/flows", {"Host": "rebind.example.com", "X-Flux-Token": TOKEN})[0], 403)
+        self.assertEqual(self._get("/flows", {"Host": f"{serve.HOST}:{self.port}", "X-Flux-Token": TOKEN})[0], 200)
+
     def test_flows_are_listed_with_the_token(self) -> None:
         status, flows = self._get("/flows", {**BROWSER, "X-Flux-Token": TOKEN})
         self.assertEqual(status, 200)
