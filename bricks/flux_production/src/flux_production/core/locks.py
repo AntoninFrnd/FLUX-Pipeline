@@ -95,7 +95,7 @@ def keep_locked(production: Document, previous: Document | None) -> list[str]:
 
 
 def keep_all_records(production: Document, previous: Document | None) -> list[str]:
-    """Save of a junior (ADR 0064): every stored sequence / shot record comes back as stored, like a locked one.
+    """Save of a junior (the lowest role): every stored sequence / shot record comes back as stored, like a locked one.
 
     Task progress, notes and order stay editable; new records pass. Returns the names restored.
     """
@@ -114,14 +114,11 @@ def _shot(production: Document, seq: str, shot: str) -> Document | None:
     sequence = _sequence(production, seq)
     if sequence is None:
         return None
-    return next(
-        (
-            entry
-            for entry in production.get("shots", [])
-            if entry.get("seq_id") == sequence.get("id") and entry.get("name") == shot
-        ),
-        None,
-    )
+    sequence_id = sequence.get("id")
+    for entry in production.get("shots", []):
+        if entry.get("seq_id") == sequence_id and entry.get("name") == shot:
+            return entry
+    return None
 
 
 def _guard(production: Document, previous: Document, key: str, is_frozen: IsFrozen, restored: list[str]) -> None:
@@ -146,8 +143,8 @@ def _guard(production: Document, previous: Document, key: str, is_frozen: IsFroz
                 kept[field] = entry[field]
             else:
                 kept.pop(field, None)
-        # The lock itself is not compared: the client shows it with renamed artists resolved (locked.by,
-        # ADR 0079), and only set_lock may change it anyway.
+        # The lock itself is not compared: the client shows it with renamed artists resolved (locked.by),
+        # and only set_lock may change it anyway.
         if _without_lock(entry) != _without_lock(kept):
             restored.append(old.get("name") or str(old.get("id")))
         items[index] = kept

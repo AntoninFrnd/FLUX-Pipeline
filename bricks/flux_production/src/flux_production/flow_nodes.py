@@ -230,7 +230,9 @@ def list_shots(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     name, _path = _project(ctx, inputs.get("project"))
     production = _plugged_host().production(name)
     seq_names = _sequence_names(production)
-    shots = [{**shot, "seq": seq_names.get(shot.get("seq_id"), "")} for shot in _records(production, "shots")]
+    shots: list[Document] = []
+    for shot in _records(production, "shots"):
+        shots.append({**shot, "seq": seq_names.get(shot.get("seq_id"), "")})
 
     keep = _mask(params.get("seq"), [shot["seq"] for shot in shots], "seq")
     records = [shot for shot, kept in zip(shots, keep, strict=True) if kept]

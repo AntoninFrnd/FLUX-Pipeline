@@ -33,17 +33,17 @@ RANK = {role: position for position, role in enumerate(ROLES)}
 DEFAULT_ROLE = ARTIST
 LABELS = {JUNIOR: "Junior", ARTIST: "Artist", LEAD: "Lead", SUPERVISOR: "Supervisor"}
 
-# Minimum role of each guarded action (matrix of ADR 0064).
+# Minimum role of each guarded action.
 ACTIONS = {
     "edit_entity": ARTIST,  # archive, rename, edit a seq / shot record (range, casting...)
     "hard_delete": LEAD,  # permanent deletion (archives emptied)
     "farm_env": LEAD,  # locked farm environment screen (engine limits.config)
     "render_settings": LEAD,  # team render settings (render.json)
     "project_settings": LEAD,  # project.json, work profiles, studio environment
-    "team_channels": LEAD,  # Team page: create / archive channels, call links, pinned messages (ADR 0077)
+    "team_channels": LEAD,  # Team page: create / archive channels, call links, pinned messages
     "reset_password": LEAD,  # remove another artist's password
     "manage_roles": LEAD,  # junior / artist / lead (supervisors: see assignable_roles)
-    "rename_accounts": LEAD,  # rename another artist from first / last name (ADR 0079)
+    "rename_accounts": LEAD,  # rename another artist from first / last name
     "manage_accounts": SUPERVISOR,  # delete another artist's account
     "delete_project": SUPERVISOR,
 }
@@ -70,7 +70,7 @@ def clean_members(raw: object) -> dict[str, str]:
 
 
 def under_current_names(members: dict[str, str], current_name: CurrentName) -> dict[str, str]:
-    """*members* keyed by the current artist names (renames, ADR 0079).
+    """*members* keyed by the current artist names (an artist can be renamed).
 
     A live name's own entry wins over the entry of an old name renamed into it. The file is not rewritten here: the
     next role change saves the current names.
@@ -134,11 +134,12 @@ def member_rows(roles: Roles, users: Iterable[str], me: str) -> list[dict[str, o
     for name in names:
         role = role_in(roles, name)
         # The last supervisor is never offered a lower role.
-        options = [
-            option
-            for option in assignable_roles(my_role, role)
-            if not (role == SUPERVISOR and option != SUPERVISOR and last_supervisor == [name])
-        ]
+        options: list[str] = []
+        for option in assignable_roles(my_role, role):
+            if role == SUPERVISOR and option != SUPERVISOR and last_supervisor == [name]:
+                continue
+
+            options.append(option)
         rows.append(
             {"name": name, "role": role, "listed": name in roles["members"], "assignable": options if me else []}
         )

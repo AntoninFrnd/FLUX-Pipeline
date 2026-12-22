@@ -265,7 +265,11 @@ def _insert_by_number(
     auto orders shift: user positions never move.
     """
     entities = production.setdefault(key, [])
-    siblings = [entry for entry in entities if is_sibling is None or is_sibling(entry)]
+    siblings: list[Document] = []
+    for entry in entities:
+        if is_sibling is None or is_sibling(entry):
+            siblings.append(entry)
+
     number = _number(name)
     after_all = max((entry.get("order", 0) for entry in siblings), default=-1) + 1
 
@@ -275,11 +279,18 @@ def _insert_by_number(
         entities.append(created)
         return created
 
-    autos = sorted(
-        (entry for entry in siblings if (entry.get("origin") or "user") == "auto"),
-        key=lambda entry: entry.get("order", 0),
-    )
-    greater = next((auto for auto in autos if (_number(auto.get("name", "")) or NO_NUMBER) > number), None)
+    autos: list[Document] = []
+    for entry in siblings:
+        if (entry.get("origin") or "user") == "auto":
+            autos.append(entry)
+    autos.sort(key=lambda entry: entry.get("order", 0))
+
+    greater: Document | None = None
+    for auto in autos:
+        auto_number = _number(auto.get("name", "")) or NO_NUMBER
+        if auto_number > number:
+            greater = auto
+            break
     if greater is not None:
         position = greater.get("order", 0)
     elif autos:

@@ -37,16 +37,15 @@ def remove_entity(production: Document, kind: str, seq: str, shot: str = "", at:
     seq_name, shot_name = token(seq), token(shot)
     seq_ids = {sequence.get("id") for sequence in production.get("sequences", []) if sequence.get("name") == seq_name}
 
+    removed: set[Any] = set()
     if kind == "seq":
         removed = set(seq_ids)
         removed |= {entry.get("id") for entry in production.get("shots", []) if entry.get("seq_id") in seq_ids}
         production["sequences"] = [entry for entry in production.get("sequences", []) if entry.get("id") not in removed]
     elif kind == "shot":
-        removed = {
-            entry.get("id")
-            for entry in production.get("shots", [])
-            if entry.get("seq_id") in seq_ids and entry.get("name") == shot_name
-        }
+        for entry in production.get("shots", []):
+            if entry.get("seq_id") in seq_ids and entry.get("name") == shot_name:
+                removed.add(entry.get("id"))
     else:
         return []
 
@@ -89,15 +88,20 @@ def keep_archived_out(production: Document, previous: Document | None) -> int:
 
     _follow_renames(production, previous, tombstones)
 
-    dead = {entity_id for tombstone in tombstones for entity_id in listed(tombstone.get("ids"))}
+    dead: set[Any] = set()
+    for tombstone in tombstones:
+        dead.update(listed(tombstone.get("ids")))
     before = len(production.get("sequences", [])) + len(production.get("shots", []))
     production["sequences"] = [entry for entry in production.get("sequences", []) if entry.get("id") not in dead]
     live_seq_ids = {entry.get("id") for entry in production["sequences"]}
-    production["shots"] = [
-        entry
-        for entry in production.get("shots", [])
-        if entry.get("id") not in dead and entry.get("seq_id") in live_seq_ids
-    ]
+    live_shots: list[Any] = []
+    for entry in production.get("shots", []):
+        if entry.get("id") in dead:
+            continue
+
+        if entry.get("seq_id") in live_seq_ids:
+            live_shots.append(entry)
+    production["shots"] = live_shots
     return before - len(production["sequences"]) - len(production["shots"])
 
 
@@ -160,9 +164,10 @@ def _follow_renames(production: Document, previous: Document | None, tombstones:
             if renamed.get("id") and entity.get("id") == renamed["id"] and entity.get("name") == old_name:
                 entity["name"] = renamed.get("to") or entity["name"]
 
-    renamed_ids = {
-        (tombstone.get("kind"), tombstone["renamed"].get("id")) for tombstone in tombstones if tombstone.get("renamed")
-    }
+    renamed_ids: set[tuple[Any, Any]] = set()
+    for tombstone in tombstones:
+        if tombstone.get("renamed"):
+            renamed_ids.add((tombstone.get("kind"), tombstone["renamed"].get("id")))
     stored = {("shot", entry.get("id")): entry.get("name") for entry in (previous or {}).get("shots", [])}
     stored.update({("seq", entry.get("id")): entry.get("name") for entry in (previous or {}).get("sequences", [])})
 
@@ -186,7 +191,8 @@ def _rename_target(production: Document, kind: str, seq: str, shot: str, new: st
             raise ValueError(f"{new} existe deja")
         return sequence
 
-    shots = [entry for entry in production.get("shots", []) if entry.get("seq_id") == sequence.get("id")]
+    sequence_id = sequence.get("id")
+    shots = [entry for entry in production.get("shots", []) if entry.get("seq_id") == sequence_id]
     if any(entry.get("name") == new for entry in shots):
         raise ValueError(f"{new} existe deja dans {seq}")
     target = next((entry for entry in shots if entry.get("name") == shot), None)
