@@ -36,8 +36,8 @@ from flux_houdini_work.infrastructure.work_store import (
     task_status,
 )
 from flux_houdini_work.services import backup_cleaner
-from flux_houdini_work.services.backup_cleaner import keep_days as backup_keep_days
 from flux_houdini_work.services.backup_cleaner import apply as delete_backups
+from flux_houdini_work.services.backup_cleaner import keep_days as backup_keep_days
 from flux_naming import layout
 from flux_naming.naming import validate_token
 from flux_naming.tokens import ep_of_seq

@@ -26,8 +26,8 @@ from flux_dispatcher import (
     Settings,
     SettingsFiles,
 )
-
 from flux_dispatcher import make_task as task
+
 from features.dispatcher.render_shot import plan as plan_render_shot
 from features.dispatcher.tractor_backend import TractorBackend
 

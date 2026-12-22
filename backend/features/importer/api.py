@@ -30,7 +30,6 @@ from flux_importer import (
 )
 from flux_importer import summary as import_update_summary
 from flux_naming.constants import LAST_LABEL
-from flux_naming.tokens import TokensDocument
 
 from features.importer.anim_apply import anim_file, build_anim_layer, list_anims
 from features.importer.library_import import (
