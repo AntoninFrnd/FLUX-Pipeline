@@ -27,7 +27,7 @@ def dry_run_and_gate(client, name: str, scope: str, version: int) -> dict:
     run_id = client.post(f"/flows/{name}/run", json={"scope": scope, "dry_run": True,
                                                     "version": version}).json()["run_id"]
     gate: dict = {}
-    for _ in range(100):
+    for _ in range(500):  # up to 10 s: a loaded machine needs more than 2
         status = client.get(f"/flows/runs/{run_id}").json()["status"]
         gate = client.get(f"/flows/{name}/activation", params={"scope": scope}).json()
         if status not in ("queued", "running") and gate["dry_run"]["ok"]:
