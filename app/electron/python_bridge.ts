@@ -164,7 +164,7 @@ function spawnBackend(): void {
       env: { ...process.env, FLUX_PORT: String(PYTHON_PORT) },
     })
   } else {
-    const backendScript = path.join(__dirname, '../backend/main.py')
+    const backendScript = path.join(__dirname, '../../backend/main.py')
     pythonProcess = spawn('python', [backendScript], {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
