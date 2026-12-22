@@ -24,7 +24,7 @@ from pathlib import Path
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - puts the bricks on sys.path
 import yaml
-from flux_flows import store
+from flux_runtime.files import replace_text
 
 from flux_actions.commands.call_function import ALLOWED_PACKAGES, resolve_function
 
@@ -81,6 +81,23 @@ def migrate_pipe(root: Path, *, write: bool) -> list[FileReport]:
     return reports
 
 
+def current_reference(reference: str) -> str | None:
+    """*reference* when it still runs, else the same function on the door of its feature, else None."""
+    module_name, _, function_name = reference.partition(":")
+    candidates = [reference]
+    package, feature = module_name.split(".")[:2]
+    if package == "features":
+        candidates.append(f"features.{feature}.api:{function_name}")
+
+    for candidate in candidates:
+        try:
+            resolve_function(candidate)
+        except (ValueError, ImportError):
+            continue
+        return candidate
+    return None
+
+
 def _saved_files(root: Path) -> Iterator[Path]:
     for pattern in SAVED_FILES:
         yield from sorted(root.glob(pattern))
@@ -102,7 +119,8 @@ def _migrate_file(report: FileReport, backup: Path | None) -> None:
         text = re.sub(rf"(?<![\w.]){re.escape(old)}(?!\w)", new, text)
     backup.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(report.path, backup)
-    store._write_text(report.path, text)  # pyright: ignore[reportPrivateUsage]
+    # No newline translation: the line ends read above are written back as they were.
+    replace_text(report.path, text, newline="\n")
 
 
 def _references(value: object) -> Iterator[str]:
@@ -115,23 +133,6 @@ def _references(value: object) -> Iterator[str]:
     elif isinstance(value, list):
         for item in value:  # pyright: ignore[reportUnknownVariableType]
             yield from _references(item)  # pyright: ignore[reportUnknownArgumentType]
-
-
-def current_reference(reference: str) -> str | None:
-    """*reference* when it still runs, else the same function on the door of its feature, else None."""
-    module_name, _, function_name = reference.partition(":")
-    candidates = [reference]
-    package, feature = module_name.split(".")[:2]
-    if package == "features":
-        candidates.append(f"features.{feature}.api:{function_name}")
-
-    for candidate in candidates:
-        try:
-            resolve_function(candidate)
-        except (ValueError, ImportError):
-            continue
-        return candidate
-    return None
 
 
 def _summary(root: Path, reports: list[FileReport], *, written: bool) -> str:
