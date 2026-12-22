@@ -59,7 +59,7 @@ export function NewProductionDialog({ project, mode, state, setState, selection,
         selected = { kind: 'seq', id: newId }
       } else {
         const token = formatToken(name)
-        if (!/^[A-Z0-9_]+$/.test(token)) throw new Error(tr('Utilisez un nom composé de lettres, chiffres ou underscores.', 'Use a name made of letters, digits or underscores.'))
+        if (!token) throw new Error(tr('Utilisez un nom composé de lettres, chiffres ou underscores.', 'Use a name made of letters, digits or underscores.'))
         const newId = id()
         if (kind === 'asset') {
           if (state.assets.some(a => a.type === category && a.name === token)) throw new Error(tr('Cet asset existe déjà.', 'This asset already exists.'))
