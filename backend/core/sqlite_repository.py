@@ -25,14 +25,28 @@ import hashlib
 import json
 import sqlite3
 import threading
-from contextlib import contextmanager
+from collections.abc import Callable, Generator
+from contextlib import contextmanager, suppress
 from pathlib import Path
-from typing import Iterator
+from typing import TypedDict, cast
+
+from flux_runtime.json_files import JsonDocument, JsonEntry
 
 # How long a writer waits for a competing write lock before "database is locked".
 # Generous on purpose: a NAS round-trip is slow, and a rotation holds the lock
 # for a read-modify-write.
 _DEFAULT_BUSY_TIMEOUT_MS = 5000
+
+# A renamed key: (collection, old doc_id, new doc_id).
+_Rename = tuple[str, str, str]
+
+
+_INSERT_ENTRY = "INSERT INTO logs (collection, doc_id, seq, entry) VALUES (?, ?, ?, ?)"
+
+
+class RekeyReport(TypedDict):
+    moved: list[_Rename]
+    conflicts: list[_Rename]
 
 
 class SqliteRepository:
@@ -57,9 +71,7 @@ class SqliteRepository:
     # ── connection plumbing ────────────────────────────────────────────────────
 
     def _new_connection(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(
-            self._db_path, timeout=self._busy_timeout_ms / 1000.0
-        )
+        conn = sqlite3.connect(self._db_path, timeout=self._busy_timeout_ms / 1000.0)
         # WAL: concurrent readers do not block the single writer (persisted on the
         # base once set). busy_timeout: wait, do not fail instantly, on contention.
         conn.execute("PRAGMA journal_mode=WAL")
@@ -79,16 +91,13 @@ class SqliteRepository:
                 "collection TEXT NOT NULL, doc_id TEXT NOT NULL, "
                 "seq INTEGER NOT NULL, entry TEXT NOT NULL)"
             )
-            conn.execute(
-                "CREATE INDEX IF NOT EXISTS logs_by_doc "
-                "ON logs (collection, doc_id, seq)"
-            )
+            conn.execute("CREATE INDEX IF NOT EXISTS logs_by_doc ON logs (collection, doc_id, seq)")
             conn.commit()
         finally:
             conn.close()
 
     @contextmanager
-    def _write(self) -> Iterator[sqlite3.Connection]:
+    def _write(self) -> Generator[sqlite3.Connection, None, None]:
         """Connection for one write op. Reuse the active log_transaction's
         connection when inside one (its COMMIT ends the scope); else open a
         short-lived connection and commit it here."""
@@ -104,7 +113,7 @@ class SqliteRepository:
             conn.close()
 
     @contextmanager
-    def _read(self) -> Iterator[sqlite3.Connection]:
+    def _read(self) -> Generator[sqlite3.Connection, None, None]:
         """Connection for one read op. Reuse the transaction's connection when
         inside one (so a read sees the uncommitted writes of its own scope)."""
         txn = getattr(self._txn, "conn", None)
@@ -119,7 +128,7 @@ class SqliteRepository:
 
     # ── document ops (one JSON value per doc_id: a dict or a list) ──────────────
 
-    def get(self, collection: str, doc_id: str) -> dict | list | None:
+    def get(self, collection: str, doc_id: str) -> JsonDocument | None:
         with self._read() as conn:
             row = conn.execute(
                 "SELECT data FROM documents WHERE collection=? AND doc_id=?",
@@ -131,9 +140,9 @@ class SqliteRepository:
             data = json.loads(row[0])
         except (json.JSONDecodeError, TypeError):
             return None
-        return data if isinstance(data, (dict, list)) else None
+        return cast("JsonDocument", data) if isinstance(data, (dict, list)) else None
 
-    def set(self, collection: str, doc_id: str, data: dict | list) -> bool:
+    def set(self, collection: str, doc_id: str, data: JsonDocument) -> bool:
         try:
             payload = json.dumps(data, ensure_ascii=False)
         except (TypeError, ValueError):
@@ -141,29 +150,26 @@ class SqliteRepository:
         try:
             with self._write() as conn:
                 conn.execute(
-                    "INSERT OR REPLACE INTO documents (collection, doc_id, data) "
-                    "VALUES (?, ?, ?)",
+                    "INSERT OR REPLACE INTO documents (collection, doc_id, data) VALUES (?, ?, ?)",
                     (collection, str(doc_id), payload),
                 )
             return True
         except sqlite3.Error:
             return False
 
-    def update(self, collection: str, doc_id: str, patch: dict) -> bool:
+    def update(self, collection: str, doc_id: str, patch: JsonEntry) -> bool:
         # Shallow merge, identical to the JSON backend (create when absent).
-        current = self.get(collection, doc_id) or {}
+        current = cast("JsonEntry", self.get(collection, doc_id) or {})
         current.update(patch)
         return self.set(collection, doc_id, current)
 
     def delete(self, collection: str, doc_id: str) -> None:
-        try:
-            with self._write() as conn:
-                conn.execute(
-                    "DELETE FROM documents WHERE collection=? AND doc_id=?",
-                    (collection, str(doc_id)),
-                )
-        except sqlite3.Error:
-            pass  # a no-op when it does not exist, and never crash a delete
+        # a delete never crashes the caller, and a missing row is a no-op
+        with suppress(sqlite3.Error), self._write() as conn:
+            conn.execute(
+                "DELETE FROM documents WHERE collection=? AND doc_id=?",
+                (collection, str(doc_id)),
+            )
 
     # ── log ops (append-only feeds: chat, mentions, activity, archives) ─────────
     # No file cache and no stat here, so `fresh` has no effect (a SELECT is always
@@ -177,45 +183,39 @@ class SqliteRepository:
         *,
         fresh: bool = False,
         sig: tuple[int, int] | None = None,
-    ) -> list[dict]:
+    ) -> list[JsonEntry]:
         with self._read() as conn:
             rows = conn.execute(
                 "SELECT entry FROM logs WHERE collection=? AND doc_id=? ORDER BY seq",
                 (collection, str(doc_id)),
             ).fetchall()
-        out: list[dict] = []
+        entries: list[JsonEntry] = []
         for (raw,) in rows:
             try:
                 obj = json.loads(raw)
             except json.JSONDecodeError:
                 continue  # tolerate a malformed row like the JSONL reader does
             if isinstance(obj, dict):
-                out.append(obj)
-        return out
+                entries.append(cast("JsonEntry", obj))
+        return entries
 
-    def append_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def append_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
         rows = list(entries)
         if not rows:
             return True  # empty append is a success, like the JSONL backend
         try:
             with self._write() as conn:
                 start = self._next_seq(conn, collection, str(doc_id))
-                conn.executemany(
-                    "INSERT INTO logs (collection, doc_id, seq, entry) "
-                    "VALUES (?, ?, ?, ?)",
-                    [
-                        (collection, str(doc_id), start + i,
-                         json.dumps(e, ensure_ascii=False))
-                        for i, e in enumerate(rows)
-                    ],
-                )
+                conn.executemany(_INSERT_ENTRY, _log_rows(collection, str(doc_id), start, rows))
             return True
         except (sqlite3.Error, TypeError, ValueError):
             return False
 
-    def replace_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def replace_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
         rows = list(entries)
         try:
+            # serialised first: an entry JSON refuses must not leave the log emptied
+            new_rows = _log_rows(collection, str(doc_id), 0, rows)
             with self._write() as conn:
                 # DELETE + re-INSERT in one transaction (the surrounding _write /
                 # log_transaction commit scope), so the log is never seen empty.
@@ -223,22 +223,13 @@ class SqliteRepository:
                     "DELETE FROM logs WHERE collection=? AND doc_id=?",
                     (collection, str(doc_id)),
                 )
-                if rows:
-                    conn.executemany(
-                        "INSERT INTO logs (collection, doc_id, seq, entry) "
-                        "VALUES (?, ?, ?, ?)",
-                        [
-                            (collection, str(doc_id), i,
-                             json.dumps(e, ensure_ascii=False))
-                            for i, e in enumerate(rows)
-                        ],
-                    )
+                conn.executemany(_INSERT_ENTRY, new_rows)
             return True
         except (sqlite3.Error, TypeError, ValueError):
             return False
 
     @contextmanager
-    def log_transaction(self, collection: str, doc_id: str) -> Iterator[None]:
+    def log_transaction(self, collection: str, doc_id: str) -> Generator[None, None, None]:
         # A real SQL transaction replaces the JSON backend's advisory file lock.
         # BEGIN IMMEDIATE takes the write lock now, so a read_log(fresh) +
         # replace_log pair inside the block is serialised against other writers of
@@ -256,10 +247,8 @@ class SqliteRepository:
             yield
             conn.execute("COMMIT")
         except BaseException:
-            try:
+            with suppress(sqlite3.Error):
                 conn.execute("ROLLBACK")
-            except sqlite3.Error:
-                pass
             raise
         finally:
             self._txn.conn = None
@@ -291,64 +280,63 @@ class SqliteRepository:
                 digest = hashlib.sha1(str(row[0]).encode("utf-8")).hexdigest()
                 return f"d{digest[:16]}"
             count, max_seq = conn.execute(
-                "SELECT COUNT(*), COALESCE(MAX(seq), -1) FROM logs "
-                "WHERE collection=? AND doc_id=?",
+                "SELECT COUNT(*), COALESCE(MAX(seq), -1) FROM logs WHERE collection=? AND doc_id=?",
                 (collection, did),
             ).fetchone()
         if count == 0:
             return "0"
         return f"l{count:x}-{(int(max_seq) + 1):x}"
 
-    # ── key migration (ADR 0004, V8 U2) ─────────────────────────────────────────
+    # ── key migration ─────────────────────────────────────────
 
-    def rekey(self, key_fn) -> dict[str, list]:
+    def rekey(self, key_fn: Callable[[str, str], str]) -> RekeyReport:
         """Rename every (collection, doc_id) to key_fn(collection, doc_id), in place.
 
         One transaction. Idempotent: a key already logical maps to itself. Never
         overwrites: when the target key already holds data, the old row is left
         as is and reported in "conflicts". Returns {"moved": [...], "conflicts": [...]}.
         """
-        moved: list[tuple[str, str, str]] = []
-        conflicts: list[tuple[str, str, str]] = []
-        with self.log_transaction("*", "*"):
-            with self._write() as conn:
-                doc_rows = conn.execute("SELECT collection, doc_id FROM documents").fetchall()
-                for collection, old in doc_rows:
-                    new = key_fn(collection, old)
-                    if new == old:
-                        continue
-                    exists = conn.execute(
-                        "SELECT 1 FROM documents WHERE collection=? AND doc_id=?",
-                        (collection, new),
-                    ).fetchone()
-                    if exists:
-                        conflicts.append((collection, old, new))
-                        continue
-                    conn.execute(
-                        "UPDATE documents SET doc_id=? WHERE collection=? AND doc_id=?",
-                        (new, collection, old),
-                    )
-                    moved.append((collection, old, new))
-                log_rows = conn.execute("SELECT DISTINCT collection, doc_id FROM logs").fetchall()
-                for collection, old in log_rows:
-                    new = key_fn(collection, old)
-                    if new == old:
-                        continue
-                    exists = conn.execute(
-                        "SELECT 1 FROM logs WHERE collection=? AND doc_id=? LIMIT 1",
-                        (collection, new),
-                    ).fetchone()
-                    if exists:
-                        conflicts.append((collection, old, new))
-                        continue
-                    conn.execute(
-                        "UPDATE logs SET doc_id=? WHERE collection=? AND doc_id=?",
-                        (new, collection, old),
-                    )
-                    moved.append((collection, old, new))
-        return {"moved": moved, "conflicts": conflicts}
+        report = RekeyReport(moved=[], conflicts=[])
+        with self.log_transaction("*", "*"), self._write() as conn:
+            self._rekey_table(
+                conn,
+                key_fn,
+                report,
+                keys_sql="SELECT collection, doc_id FROM documents",
+                taken_sql="SELECT 1 FROM documents WHERE collection=? AND doc_id=?",
+                rename_sql="UPDATE documents SET doc_id=? WHERE collection=? AND doc_id=?",
+            )
+            self._rekey_table(
+                conn,
+                key_fn,
+                report,
+                keys_sql="SELECT DISTINCT collection, doc_id FROM logs",
+                taken_sql="SELECT 1 FROM logs WHERE collection=? AND doc_id=? LIMIT 1",
+                rename_sql="UPDATE logs SET doc_id=? WHERE collection=? AND doc_id=?",
+            )
+        return report
 
     # ── internals ──────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _rekey_table(
+        conn: sqlite3.Connection,
+        key_fn: Callable[[str, str], str],
+        report: RekeyReport,
+        *,
+        keys_sql: str,
+        taken_sql: str,
+        rename_sql: str,
+    ) -> None:
+        for collection, old in conn.execute(keys_sql).fetchall():
+            new = key_fn(collection, old)
+            if new == old:
+                continue
+            if conn.execute(taken_sql, (collection, new)).fetchone():
+                report["conflicts"].append((collection, old, new))
+                continue
+            conn.execute(rename_sql, (new, collection, old))
+            report["moved"].append((collection, old, new))
 
     @staticmethod
     def _next_seq(conn: sqlite3.Connection, collection: str, doc_id: str) -> int:
@@ -357,3 +345,10 @@ class SqliteRepository:
             (collection, doc_id),
         ).fetchone()
         return 0 if row[0] is None else int(row[0]) + 1
+
+
+def _log_rows(collection: str, doc_id: str, start: int, entries: list[JsonEntry]) -> list[tuple[str, str, int, str]]:
+    rows: list[tuple[str, str, int, str]] = []
+    for offset, entry in enumerate(entries):
+        rows.append((collection, doc_id, start + offset, json.dumps(entry, ensure_ascii=False)))
+    return rows

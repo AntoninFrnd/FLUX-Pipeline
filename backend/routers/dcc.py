@@ -1,11 +1,11 @@
-# routers/dcc.py — DCC connection status + command execution + WebSocket push.
+# routers/dcc.py — DCC connection status + WebSocket push.
 
 from __future__ import annotations
 
 import asyncio
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from core import config as _config
@@ -13,7 +13,6 @@ from core.constants import DCC_COLORS, DCC_PORT_RANGES, DCC_PORTS
 from core.dcc_context import instance_context
 from core.dcc_instances import scan_instances
 from core.logger import get_logger
-from core.socket_manager import socket_manager
 from dcc.houdini import autostart as _houdini_autostart
 from dcc.maya    import autostart as _maya_autostart
 from dcc.nuke    import autostart as _nuke_autostart
@@ -71,20 +70,6 @@ def _maya_stuck_throttled() -> tuple[bool, int | None]:
 def _invalidate_maya_stuck_cache() -> None:
     """Force the next status probe to re-check (used right after a reap)."""
     _MAYA_STUCK_CACHE.update(ts=0.0, stuck=False, pid=None)
-
-
-class CommandRequest(BaseModel):
-    dcc: str
-    command: str
-    # Multi-instance: target a specific instance by port. None → the DCC's base
-    # (legacy single-instance) port, preserving current behaviour.
-    port: int | None = None
-
-
-class CommandResult(BaseModel):
-    success: bool
-    result: str
-    dcc: str
 
 
 class LaunchRequest(BaseModel):
@@ -189,12 +174,6 @@ def _apply_marvelous_heartbeat(entry: dict) -> None:
     })
 
 
-@router.get("/status")
-async def get_dcc_status() -> dict:
-    """Return reachability state for every known DCC."""
-    return await _probe_all_dccs()
-
-
 def _resolve_target_port(dcc: str, port: int | None) -> int:
     """Resolve (dcc, optional port) to the concrete instance port to talk to.
 
@@ -280,35 +259,6 @@ async def list_dcc_instances(dcc: str) -> dict:
     return {"dcc": dcc, "active": get_active_port(dcc), "instances": items}
 
 
-@router.post("/execute", response_model=CommandResult)
-async def execute_command(req: CommandRequest) -> CommandResult:
-    """Send a Python command to a connected DCC instance via TCP socket."""
-    target = _resolve_target_port(req.dcc, req.port)
-
-    loop = asyncio.get_running_loop()
-    if not await loop.run_in_executor(None, lambda: socket_manager.is_port_connected(target)):
-        connected = await loop.run_in_executor(None, lambda: socket_manager.connect_port(target))
-        if not connected:
-            raise HTTPException(status_code=503, detail=f"{req.dcc} non connecté (port {target})")
-
-    result = await loop.run_in_executor(
-        None, lambda: socket_manager.send_command_port_safe(target, req.command)
-    )
-    if result is None:
-        return CommandResult(success=False, result="Pas de réponse du DCC", dcc=req.dcc)
-    return CommandResult(success=True, result=result, dcc=req.dcc)
-
-
-@router.get("/instances/{dcc_key}")
-async def get_dcc_instances(dcc_key: str) -> dict:
-    """List the running instances of a single DCC (one record per open port)."""
-    if dcc_key not in DCC_PORT_RANGES:
-        raise HTTPException(status_code=400, detail=f"DCC inconnu : {dcc_key}")
-    loop = asyncio.get_running_loop()
-    instances = await loop.run_in_executor(None, lambda: scan_instances(dcc_key))
-    return {"dcc": dcc_key, "instances": instances}
-
-
 class CloseInstanceRequest(BaseModel):
     port: int
     force: bool = False     # kill (unsaved work lost); default = like the window's X
@@ -329,37 +279,12 @@ async def close_dcc_instance(dcc_key: str, req: CloseInstanceRequest) -> dict:
     return res
 
 
-@router.post("/connect/{dcc_name}")
-async def connect_dcc(dcc_name: str, port: int | None = Query(None)) -> dict:
-    """Explicitly open a socket connection to a DCC instance (base port if omitted)."""
-    target = _resolve_target_port(dcc_name, port)
-    loop = asyncio.get_running_loop()
-    ok = await loop.run_in_executor(None, lambda: socket_manager.connect_port(target))
-    return {"dcc": dcc_name, "port": target, "connected": ok}
-
-
-@router.post("/disconnect/{dcc_name}")
-async def disconnect_dcc(dcc_name: str, port: int | None = Query(None)) -> dict:
-    target = _resolve_target_port(dcc_name, port)
-    loop = asyncio.get_running_loop()
-    await loop.run_in_executor(None, lambda: socket_manager.disconnect_port(target))
-    return {"dcc": dcc_name, "port": target, "connected": False}
-
-
 @router.get("/find/{dcc_key}")
 async def auto_find_dcc(dcc_key: str) -> dict:
     """Glob-scan default install paths for dcc_key, save if found."""
     loop = asyncio.get_running_loop()
     path = await loop.run_in_executor(None, lambda: find_dcc_exe(dcc_key))
     return {"dcc": dcc_key, "path": path, "found": path is not None}
-
-
-@router.get("/installed")
-async def get_installed() -> dict:
-    """Return all DCCs detected on this machine."""
-    loop = asyncio.get_running_loop()
-    found = await loop.run_in_executor(None, get_installed_dccs)
-    return {"dccs": found}
 
 
 @router.post("/launch")
@@ -582,45 +507,9 @@ async def remove_autostart(dcc_key: str) -> dict:
     return result
 
 
-class HoudiniImportCreateRequest(BaseModel):
-    network_path: str
-    file_path: str
-
-
-class HoudiniImportSetPathRequest(BaseModel):
-    node_path: str
-    file_path: str
-
-
 class HoudiniMoveToLocalRequest(BaseModel):
     file_path: str
     dest_folder: str = ""   # explicit local dir; empty → $HIP/sourceimages/
-
-
-@router.post("/houdini/import/create")
-async def houdini_import_create(req: HoudiniImportCreateRequest) -> dict:
-    """Create a Houdini import node (type auto-detected from extension)."""
-    from dcc.houdini.houdini_import import create_import_node
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        None, lambda: create_import_node(req.network_path, req.file_path)
-    )
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Import failed"))
-    return result
-
-
-@router.post("/houdini/import/set_path")
-async def houdini_import_set_path(req: HoudiniImportSetPathRequest) -> dict:
-    """Update the file path parameter on an existing Houdini import node."""
-    from dcc.houdini.houdini_import import set_import_path
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        None, lambda: set_import_path(req.node_path, req.file_path)
-    )
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Set path failed"))
-    return result
 
 
 @router.post("/houdini/import/move_to_local")
@@ -850,17 +739,6 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
     return result
 
 
-class HoudiniGeoExportRequest(BaseModel):
-    node_path: str
-    file_path: str
-    extension: str = ".bgeo"
-
-
-class HoudiniSceneExportRequest(BaseModel):
-    file_path: str
-    extension: str = ".hip"
-
-
 class HoudiniPublishRequest(BaseModel):
     project_name: str
     filename: str               # base name without version/ext, e.g. "proj_char_horse_rig_main_main"
@@ -873,32 +751,6 @@ class HoudiniPublishRequest(BaseModel):
     attr_filter: dict | None = None        # {"mode": "keep"|"remove", "names": [...]}
     description: str = ""
     user: str | None = None
-
-
-@router.post("/houdini/export/geo")
-async def houdini_export_geo(req: HoudiniGeoExportRequest) -> dict:
-    """Export geometry from a Houdini SOP node. Requires Houdini to be running with FLUX server."""
-    from dcc.houdini.houdini_export import export_geo
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        None, lambda: export_geo(req.node_path, req.file_path, req.extension)
-    )
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Export failed"))
-    return result
-
-
-@router.post("/houdini/export/scene")
-async def houdini_export_scene(req: HoudiniSceneExportRequest) -> dict:
-    """Save the current Houdini scene to disk. Requires Houdini to be running with FLUX server."""
-    from dcc.houdini.houdini_export import export_scene
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        None, lambda: export_scene(req.file_path, req.extension)
-    )
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Export failed"))
-    return result
 
 
 async def _houdini_flow_publish(req: HoudiniPublishRequest, user: str) -> tuple[dict | None, str]:
@@ -1166,34 +1018,6 @@ async def maya_reap() -> dict:
     # instead of showing a stale "stuck" banner for up to one TTL.
     _invalidate_maya_stuck_cache()
     return result
-
-
-@router.get("/maya/diag")
-async def maya_diag() -> dict:
-    """Diagnostic — reports autostart install state and what's actually in userSetup.py."""
-    from dcc.maya import autostart as _ma
-    loop = asyncio.get_running_loop()
-    startup = await loop.run_in_executor(None, lambda: _ma.get_startup_file())
-    installed = await loop.run_in_executor(None, lambda: _ma.is_installed())
-    snippet: str | None = None
-    if startup and startup.exists():
-        try:
-            content = startup.read_text(encoding="utf-8")
-            # Extract just the FLUX block for inspection
-            begin = "# >>> FLUX autostart"
-            end   = "# <<< FLUX autostart"
-            b = content.find(begin)
-            e = content.find(end, b)
-            if b >= 0 and e >= 0:
-                snippet = content[b : e + len(end)]
-        except OSError:
-            pass
-    return {
-        "startup_file": str(startup) if startup else None,
-        "file_exists": startup.exists() if startup else False,
-        "installed": installed,
-        "flux_block_snippet": snippet,
-    }
 
 
 class MayaImportRequest(BaseModel):
@@ -2560,18 +2384,6 @@ class UnrealOpenStageRequest(BaseModel):
     purpose: str = "proxy"          # proxy (interactive) | render
 
 
-@router.get("/unreal/info")
-async def unreal_info() -> dict:
-    """Engine version, host project, level and stage open in Unreal."""
-    from dcc.unreal.client import unreal_client
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(None, unreal_client.info)
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=_bridge_error(
-            result.get("error"), "Unreal ne repond pas", _unreal_autostart, "Unreal"))
-    return result
-
-
 @router.post("/unreal/open-stage")
 async def unreal_open_stage(req: UnrealOpenStageRequest) -> dict:
     """Point the FLUX stage actor of Unreal at a USD stage (bytes stay on disk, 0005)."""
@@ -2621,10 +2433,6 @@ async def unreal_reload() -> dict:
 
 
 # ── Houdini Importer HDA endpoints ───────────────────────────────────────────
-
-
-class HoudiniBuildHdaRequest(BaseModel):
-    hda_path: str
 
 
 @router.get("/houdini/importer/tokens")
@@ -2763,43 +2571,6 @@ async def houdini_importer_versions(q: ImporterEntityQuery = Depends()) -> dict:
     versions = await loop.run_in_executor(
         None, lambda: get_available_versions(project_path, _entity_of(q)))
     return {"versions": versions}
-
-
-class HoudiniInjectModuleRequest(BaseModel):
-    hda_name: str = "flux_importer"
-
-
-@router.post("/houdini/importer/inject_module")
-async def houdini_importer_inject_module(req: HoudiniInjectModuleRequest) -> dict:
-    """Inject the FLUX PythonModule into an already-loaded HDA definition.
-
-    Use when the HDA was created manually and its Python module section is empty.
-    Houdini must be running with the FLUX server active.
-    All existing node instances in the scene are reloaded automatically.
-    """
-    from dcc.houdini.hda.flux_importer_hda import inject_module
-
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(None, lambda: inject_module(req.hda_name))
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Inject failed"))
-    return result
-
-
-@router.post("/houdini/importer/build_hda")
-async def houdini_importer_build_hda(req: HoudiniBuildHdaRequest) -> dict:
-    """Build the FLUX Importer HDA in the running Houdini instance.
-
-    Saves the .hda file to *hda_path*. Houdini must be running with the
-    FLUX server active (port 48884).
-    """
-    from dcc.houdini.hda.flux_importer_hda import build_hda
-
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(None, lambda: build_hda(req.hda_path))
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "HDA build failed"))
-    return result
 
 
 @router.get("/houdini/importer/path_to_tokens")

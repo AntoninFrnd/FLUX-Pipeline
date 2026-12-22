@@ -1,28 +1,32 @@
-# runs.py — run records of the Flows (01_ARCHITECTURE §6 "Runs").
-#
-#   team (and shipped)  <FLUX_ROOT>/CONFIG/extensions/runs/<flow>/<run_id>.json
-#   project             <project>/_flux_setup/flows/_runs/<flow>/<run_id>.json
-#   perso               <FLUX_ROOT>/USER/<NAME>/flows/_runs/<flow>/<run_id>.json
-#
-# run_id = %Y%m%dT%H%M%S_<USER>_<6hex> (shape of flux_activity new_id): the
-# file names sort by start time. The engine rewrites the record during the run
-# (1 write per second at most, temp file + os.replace) so another machine can
-# follow it. Retention (proposition 01 §6): 200 runs per flow (20 dry runs),
-# 200 log lines per node, 1 KB per link value; purged when a run closes.
-# A record left "running" by a previous backend of this host reads "interrupted".
+"""Run records of the Flows (01_ARCHITECTURE §6 "Runs").
+
+  team (and shipped)  <FLUX_ROOT>/CONFIG/extensions/runs/<flow>/<run_id>.json
+  project             <project>/_flux_setup/flows/_runs/<flow>/<run_id>.json
+  perso               <FLUX_ROOT>/USER/<NAME>/flows/_runs/<flow>/<run_id>.json
+
+run_id = %Y%m%dT%H%M%S_<USER>_<6hex> (shape of flux_activity new_id): the
+file names sort by start time. The engine rewrites the record during the run
+(1 write per second at most, temp file + os.replace) so another machine can
+follow it. Retention (proposition 01 §6): 200 runs per flow (20 dry runs),
+200 log lines per node, 1 KB per link value; purged when a run closes.
+A record left "running" by a previous backend of this host reads "interrupted".
+"""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
 import uuid
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, cast
+
+from flux_runtime.files import replace_text
 
 from flux_flows.model import NAME_RE
-from flux_runtime.files import replace_text
 
 RUN_STATUSES = ("queued", "running", "ok", "error", "cancelled", "interrupted", "skipped", "refused")
 NODE_STATES = ("idle", "running", "ok", "error", "error_handled", "skipped", "cancelled")
@@ -34,22 +38,44 @@ MAX_LOGS_PER_NODE = 200
 MAX_VALUE_BYTES = 1024
 PREVIEW_CHARS = 200
 
-SUMMARY_KEYS = ("run_id", "flow", "scope", "project", "version", "draft", "mode", "status", "trigger",
-                "user", "host", "started", "ended", "duration_ms", "error")
+SUMMARY_KEYS = (
+    "run_id",
+    "flow",
+    "scope",
+    "project",
+    "version",
+    "draft",
+    "mode",
+    "status",
+    "trigger",
+    "user",
+    "host",
+    "started",
+    "ended",
+    "duration_ms",
+    "error",
+)
 
 
-def make_run_id(user: Optional[str]) -> str:
-    who = "".join(c for c in (user or "UNKNOWN") if c.isalnum() or c in "-_") or "UNKNOWN"
+def make_run_id(user: str | None) -> str:
+    """A run id that sorts by start time and names who started it."""
+    who = ""
+    for char in user or "":
+        if char.isalnum() or char in "-_":
+            who += char
+    who = who or "UNKNOWN"
     return f"{datetime.now().strftime('%Y%m%dT%H%M%S')}_{who}_{uuid.uuid4().hex[:6]}"
 
 
 def now_iso() -> str:
+    """Local time of a record, to the millisecond."""
     return datetime.now().isoformat(timespec="milliseconds")
 
 
-def runs_dir(scope: str, *, project: Optional[str] = None, user: Optional[str] = None) -> Optional[Path]:
+def runs_dir(scope: str, *, project: str | None = None, user: str | None = None) -> Path | None:
     """Folder of the run records of *scope*; None when it is unavailable (no FLUX_ROOT)."""
-    from flux_flows import locations
+    # Read at the call: the tests patch the locations module.
+    from flux_flows import locations  # noqa: PLC0415
 
     try:
         if scope in ("team", "shipped"):
@@ -63,19 +89,47 @@ def runs_dir(scope: str, *, project: Optional[str] = None, user: Optional[str] =
     return None
 
 
-def new_record(*, run_id: str, flow: str, scope: str, project: Optional[str], version: Optional[int],
-               draft: bool, mode: str, trigger: Dict[str, Any], user: Optional[str],
-               base_revision: Optional[int] = None) -> Dict[str, Any]:
+def new_record(
+    *,
+    run_id: str,
+    flow: str,
+    scope: str,
+    project: str | None,
+    version: int | None,
+    draft: bool,
+    mode: str,
+    trigger: dict[str, Any],
+    user: str | None,
+    base_revision: int | None = None,
+) -> dict[str, Any]:
+    """The record of a run before it starts: every key a reader may ask for."""
     return {
-        "run_id": run_id, "flow": flow, "scope": scope, "project": project, "version": version,
-        "draft": draft, "base_revision": base_revision, "mode": mode, "status": "queued",
-        "trigger": trigger, "user": user, "host": socket.gethostname(), "pid": os.getpid(),
-        "started": None, "ended": None, "duration_ms": None, "error": None, "issues": [],
-        "nodes": {}, "links": {}, "report": [], "nodes_simulated": [],
+        "run_id": run_id,
+        "flow": flow,
+        "scope": scope,
+        "project": project,
+        "version": version,
+        "draft": draft,
+        "base_revision": base_revision,
+        "mode": mode,
+        "status": "queued",
+        "trigger": trigger,
+        "user": user,
+        "host": socket.gethostname(),
+        "pid": os.getpid(),
+        "started": None,
+        "ended": None,
+        "duration_ms": None,
+        "error": None,
+        "issues": [],
+        "nodes": {},
+        "links": {},
+        "report": [],
+        "nodes_simulated": [],
     }
 
 
-def preview(value: Any, limit: int = PREVIEW_CHARS) -> str:
+def preview(value: object, limit: int = PREVIEW_CHARS) -> str:
     """Short text of a value for the WS and the record (never raises)."""
     try:
         text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
@@ -87,7 +141,8 @@ def preview(value: Any, limit: int = PREVIEW_CHARS) -> str:
 MAX_OUTPUT_BYTES = 64 * 1024
 
 
-def output_value(value: Any) -> Any:
+# Any back: the JSON value of the output, of whatever shape it has.
+def output_value(value: object) -> Any:  # noqa: ANN401
     """A flow output kept in the record (P7: shown by a page widget): the JSON value itself
     when it is small, else its preview text."""
     try:
@@ -97,12 +152,13 @@ def output_value(value: Any) -> Any:
     return json.loads(text) if len(text) <= MAX_OUTPUT_BYTES else preview(value)
 
 
-def clip_value(value: Any) -> str:
+def clip_value(value: object) -> str:
     """Link value kept in the record: 1 KB at most."""
     return preview(value, MAX_VALUE_BYTES)
 
 
-def add_log(entry: Dict[str, Any], line: Dict[str, Any]) -> None:
+def add_log(entry: dict[str, Any], line: dict[str, Any]) -> None:
+    """Append *line* to the logs of a node, with one last line saying when they are cut."""
     logs = entry.setdefault("logs", [])
     if len(logs) < MAX_LOGS_PER_NODE:
         logs.append(line)
@@ -111,12 +167,13 @@ def add_log(entry: Dict[str, Any], line: Dict[str, Any]) -> None:
 
 
 def record_path(folder: Path, flow: str, run_id: str) -> Path:
+    """File of one run. The flow name is checked: it becomes a folder name."""
     if not NAME_RE.match(flow or ""):
         raise ValueError(f"nom de flow invalide '{flow}'")
     return Path(folder) / flow / f"{run_id}.json"
 
 
-def write_record(folder: Optional[Path], record: Dict[str, Any]) -> Optional[Path]:
+def write_record(folder: Path | None, record: dict[str, Any]) -> Path | None:
     """Atomic write (temp file + os.replace). No folder = the record stays in memory."""
     if folder is None:
         return None
@@ -125,30 +182,33 @@ def write_record(folder: Optional[Path], record: Dict[str, Any]) -> Optional[Pat
     return path
 
 
-def _read(path: Path) -> Optional[Dict[str, Any]]:
+def _read(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict):
         return None
-    if data.get("status") in LIVE_STATUSES and data.get("host") == socket.gethostname() \
-            and data.get("pid") != os.getpid():
+    data = cast("dict[str, Any]", data)
+    if (
+        data.get("status") in LIVE_STATUSES
+        and data.get("host") == socket.gethostname()
+        and data.get("pid") != os.getpid()
+    ):
         # Left running by a previous backend of this machine (crash, killed sidecar).
         data["status"] = "interrupted"
         data["error"] = data.get("error") or "backend arrete pendant le run"
-        try:
+        with contextlib.suppress(OSError, ValueError):
             write_record(path.parent.parent, data)
-        except (OSError, ValueError):
-            pass
     return data
 
 
-def summary(record: Dict[str, Any]) -> Dict[str, Any]:
+def summary(record: dict[str, Any]) -> dict[str, Any]:
+    """The part of a record a run list shows."""
     return {k: record.get(k) for k in SUMMARY_KEYS}
 
 
-def purge(folder: Optional[Path], flow: str, *, keep_real: int = KEEP_REAL, keep_dry: int = KEEP_DRY) -> int:
+def purge(folder: Path | None, flow: str, *, keep_real: int = KEEP_REAL, keep_dry: int = KEEP_DRY) -> int:
     """Drop the oldest records of *flow* beyond the retention. Returns the count removed."""
     if folder is None:
         return 0
@@ -157,9 +217,11 @@ def purge(folder: Optional[Path], flow: str, *, keep_real: int = KEEP_REAL, keep
         return 0
     removed = 0
     kept = {"real": 0, "dry": 0}
-    for path in sorted(flow_dir.glob("*.json"), reverse=True):   # newest first
+    for path in sorted(flow_dir.glob("*.json"), reverse=True):  # newest first
         data = _read(path)
-        mode = (data or {}).get("mode") if (data or {}).get("mode") in kept else "real"
+        mode = str(data.get("mode")) if data else "real"
+        if mode not in kept:
+            mode = "real"
         kept[mode] += 1
         if kept[mode] > (keep_dry if mode == "dry" else keep_real):
             try:
@@ -170,16 +232,24 @@ def purge(folder: Optional[Path], flow: str, *, keep_real: int = KEEP_REAL, keep
     return removed
 
 
-def trigger_matches(record: Dict[str, Any], event: str) -> bool:
-    trigger = record.get("trigger") or {}
+def trigger_matches(record: dict[str, Any], event: str) -> bool:
+    """True when *event* started the run: a start node, a button or a page button."""
+    trigger: dict[str, Any] = record.get("trigger") or {}
     return event in (trigger.get("event"), trigger.get("button"), trigger.get("page_button"))
 
 
-def list_runs(folders: Iterable[Optional[Path]], *, flow: Optional[str] = None, status: Optional[str] = None,
-              mode: Optional[str] = None, scope: Optional[str] = None, event: Optional[str] = None,
-              limit: int = 50) -> List[Dict[str, Any]]:
+def list_runs(
+    folders: Iterable[Path | None],
+    *,
+    flow: str | None = None,
+    status: str | None = None,
+    mode: str | None = None,
+    scope: str | None = None,
+    event: str | None = None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
     """Run summaries, newest first. *event*: the start node id or the page button_id (P7)."""
-    paths: List[Path] = []
+    paths: list[Path] = []
     for folder in folders:
         if folder is None or not Path(folder).is_dir():
             continue
@@ -187,13 +257,17 @@ def list_runs(folders: Iterable[Optional[Path]], *, flow: Optional[str] = None, 
         for d in flow_dirs:
             if d.is_dir():
                 paths.extend(d.glob("*.json"))
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     for path in sorted(paths, key=lambda p: p.name, reverse=True):
         data = _read(path)
         if data is None:
             continue
-        if (status and data.get("status") != status) or (mode and data.get("mode") != mode) \
-                or (scope and data.get("scope") != scope) or (event and not trigger_matches(data, event)):
+        if (
+            (status and data.get("status") != status)
+            or (mode and data.get("mode") != mode)
+            or (scope and data.get("scope") != scope)
+            or (event and not trigger_matches(data, event))
+        ):
             continue
         out.append(summary(data))
         if len(out) >= limit:
@@ -201,7 +275,7 @@ def list_runs(folders: Iterable[Optional[Path]], *, flow: Optional[str] = None, 
     return out
 
 
-def find_run(folders: Iterable[Optional[Path]], run_id: str) -> Optional[Dict[str, Any]]:
+def find_run(folders: Iterable[Path | None], run_id: str) -> dict[str, Any] | None:
     """Full record of *run_id* from the given folders."""
     if not run_id or "/" in run_id or "\\" in run_id or ".." in run_id:
         return None

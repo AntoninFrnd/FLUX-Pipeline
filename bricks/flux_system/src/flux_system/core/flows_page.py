@@ -22,7 +22,7 @@ FAMILY_COLORS = {
 }
 
 EXTRA_CSS = """
-/* Flows manual additions (features/system/flows_doc.py). */
+/* Flows manual additions (flux_system core/flows_page.py). */
 .node { border:1px solid var(--line); border-left:4px solid var(--fam, var(--acc)); border-radius:8px; background:var(--soft); padding:10px 14px 4px; margin:0 0 12px; scroll-margin-top:18px; }
 .node-h { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
 .node-h b { font-size:15px; color:#fff; }

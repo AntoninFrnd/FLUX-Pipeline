@@ -305,7 +305,7 @@ def set_lock(project_path: Path, rel_path: str, locked: bool) -> list[str]:
 
 
 def _configs() -> ProjectConfigs:
-    return ProjectConfigs(_SetupFolder(), _on_identity_created)
+    return ProjectConfigs(_SetupFolder(), repository_factory.on_project_identity_created)
 
 
 def _projects(projects_root: Path | None) -> Projects:
@@ -315,23 +315,15 @@ def _projects(projects_root: Path | None) -> Projects:
 
 def _sequences() -> Sequences:
     # Read from this module at each call, so a test patching the door is followed.
-    return Sequences(_TokenStore(), _start_render_scene, _write_shot_stage)
+    return Sequences(_TokenStore(), create_sequence_render_scene_async, _write_shot_stage)
 
 
 def _render_scenes() -> RenderScenes:
-    return RenderScenes(_TokenStore(), render_resolution, _stage_shots, _HdaSource(), _run_hython, RENDER_TEMPLATE)
+    return RenderScenes(_TokenStore(), render_resolution, _stage_shots, _HdaSource(), run_hython, RENDER_TEMPLATE)
 
 
 def _locks() -> Locks:
     return Locks(_Repository(), _SetupFolder())
-
-
-def _start_render_scene(project_path: Path, seq: str) -> object:
-    return create_sequence_render_scene_async(project_path, seq)
-
-
-def _run_hython(script: str) -> JsonObject:
-    return run_hython(script)
 
 
 def _write_shot_stage(project_path: Path, seq: str, shot: str) -> object:
@@ -350,10 +342,6 @@ def _bundled_painter_presets() -> list[str]:
     from dcc import api as dcc_api  # noqa: PLC0415  the DCC drivers load on use
 
     return dcc_api.painter_bundled_presets()
-
-
-def _on_identity_created() -> None:
-    repository_factory.on_project_identity_created()
 
 
 class _TokenStore:

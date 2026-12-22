@@ -10,7 +10,7 @@
 // fire-and-forget write-behind. Favorites therefore follow the artist across
 // machines while the UI stays offline-tolerant and chatter-free.
 //
-// A favorite is a stable string key (same format as backend features/activity/notifications.py):
+// A favorite is a stable string key (same format as brick flux_activity, core/notifications.py):
 //     "<project>|<type>/<name>|<step>"           — step favorite (asset; a shot uses <seq>/<shot>)
 //     "<project>|<type>/<name>|<step>|<task>"    — task favorite
 // Token values are written as they are (lowercase, camelCase for several words: ADR 0097 D61).
@@ -40,7 +40,7 @@ export function buildFavoriteKey(
 }
 
 // A followed shot (retake 04): every step of the shot notifies the artist. Same
-// list as step favorites; the backend (features/activity/notifications.py) reads it.
+// list as step favorites; the backend (flux_activity, core/notifications.py) reads it.
 export function shotFollowKey(project: string, seq: string, shot: string): string {
   return `${project}|${seq}/${shot}|*`
 }
