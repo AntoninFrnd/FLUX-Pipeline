@@ -7,17 +7,23 @@
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, Tuple
+from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING, TypeVar
+
+if TYPE_CHECKING:
+    from .command_base import CommandBase
+
+Command = TypeVar("Command", bound="CommandBase")
 
 # key -> CommandBase subclass. Filled by the @register decorator at import time.
-_REGISTRY: Dict[str, type] = {}
+_REGISTRY: dict[str, type[CommandBase]] = {}
 
 
-class CommandNotFound(KeyError):
+class CommandNotFound(KeyError):  # noqa: N818 - public name
     """Raised when an action references a command key that is not registered."""
 
 
-def register(key: str):
+def register(key: str) -> Callable[[type[Command]], type[Command]]:
     """Class decorator registering a command under a stable key.
 
     Usage::
@@ -27,11 +33,9 @@ def register(key: str):
             ...
     """
 
-    def _decorate(cls: type) -> type:
+    def _decorate(cls: type[Command]) -> type[Command]:
         if key in _REGISTRY and _REGISTRY[key] is not cls:
-            raise ValueError(
-                f"command key {key!r} already registered to {_REGISTRY[key]!r}"
-            )
+            raise ValueError(f"command key {key!r} already registered to {_REGISTRY[key]!r}")
         cls.command_key = key
         _REGISTRY[key] = cls
         return cls
@@ -39,7 +43,7 @@ def register(key: str):
     return _decorate
 
 
-def get_command(key: str) -> type:
+def get_command(key: str) -> type[CommandBase]:
     """Return the command class for ``key`` or raise CommandNotFound."""
     try:
         return _REGISTRY[key]
@@ -51,11 +55,11 @@ def is_registered(key: str) -> bool:
     return key in _REGISTRY
 
 
-def all_commands() -> Iterable[Tuple[str, type]]:
+def all_commands() -> Iterable[tuple[str, type[CommandBase]]]:
     """Iterate over ``(key, command_class)`` pairs, sorted by key."""
     return sorted(_REGISTRY.items())
 
 
-def _clear_registry() -> None:
+def _clear_registry() -> None:  # pyright: ignore[reportUnusedFunction] - used by the tests
     """Test-only: empty the registry so a test can register throwaway commands."""
     _REGISTRY.clear()

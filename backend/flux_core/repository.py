@@ -17,7 +17,8 @@
 
 from __future__ import annotations
 
-from typing import ContextManager, Protocol, runtime_checkable
+from contextlib import AbstractContextManager
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -26,11 +27,11 @@ class MetadataRepository(Protocol):
     (JSON files today, SQLite / remote later) behind this exact surface."""
 
     # ── document ops (one JSON value per doc_id: a dict or a list) ───────────
-    def get(self, collection: str, doc_id: str) -> dict | list | None:
+    def get(self, collection: str, doc_id: str) -> dict[str, Any] | list[Any] | None:
         """Return the document (dict or list), or None when it does not exist."""
         ...
 
-    def set(self, collection: str, doc_id: str, data: dict | list) -> bool:
+    def set(self, collection: str, doc_id: str, data: dict[str, Any] | list[Any]) -> bool:
         """Replace the whole document. Return True on a successful write.
 
         A bool (not None): several stores surface write failures to the user
@@ -38,7 +39,7 @@ class MetadataRepository(Protocol):
         """
         ...
 
-    def update(self, collection: str, doc_id: str, patch: dict) -> bool:
+    def update(self, collection: str, doc_id: str, patch: dict[str, Any]) -> bool:
         """Shallow-merge *patch* into a dict document (create it if absent)."""
         ...
 
@@ -60,7 +61,7 @@ class MetadataRepository(Protocol):
         *,
         fresh: bool = False,
         sig: tuple[int, int] | None = None,
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         """Return every entry of the log (oldest→newest), empty when absent.
 
         *fresh* bypasses any read cache — needed when the caller must see the
@@ -70,15 +71,15 @@ class MetadataRepository(Protocol):
         """
         ...
 
-    def append_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def append_log(self, collection: str, doc_id: str, entries: list[dict[str, Any]]) -> bool:
         """Append *entries* to the log as one atomic write. True on success."""
         ...
 
-    def replace_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def replace_log(self, collection: str, doc_id: str, entries: list[dict[str, Any]]) -> bool:
         """Rewrite the whole log atomically (rotation / prune). True on success."""
         ...
 
-    def log_transaction(self, collection: str, doc_id: str) -> ContextManager[None]:
+    def log_transaction(self, collection: str, doc_id: str) -> AbstractContextManager[None]:
         """Atomic scope over one log, for a read-modify-write (rotation).
 
         Everything done inside the ``with`` block is serialised against other

@@ -7,15 +7,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import Any, cast
 
 
 class ParameterCastError(ValueError):
     """Raised when a raw value cannot be cast to its declared parameter type."""
 
 
-def _cast_bool(value: Any) -> bool:
+def _cast_bool(value: object) -> bool:
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
@@ -29,53 +30,57 @@ def _cast_bool(value: Any) -> bool:
     raise ParameterCastError(f"cannot cast {value!r} to bool")
 
 
-def _cast_int(value: Any) -> int:
+def _cast_int(value: object) -> int:
     try:
-        return int(value)
+        return int(cast("str", value))
     except (TypeError, ValueError) as exc:
         raise ParameterCastError(f"cannot cast {value!r} to int") from exc
 
 
-def _cast_float(value: Any) -> float:
+def _cast_float(value: object) -> float:
     try:
-        return float(value)
+        return float(cast("str", value))
     except (TypeError, ValueError) as exc:
         raise ParameterCastError(f"cannot cast {value!r} to float") from exc
 
 
-def _cast_str(value: Any) -> str:
+def _cast_str(value: object) -> str:
     if value is None:
         raise ParameterCastError("cannot cast None to str")
     return str(value)
 
 
-def _cast_path(value: Any) -> Path:
+def _cast_path(value: object) -> Path:
     if value is None or value == "":
         raise ParameterCastError("cannot cast empty value to path")
     return Path(str(value))
 
 
-def _cast_list(value: Any) -> list:
+def _cast_list(value: object) -> list[Any]:
     if isinstance(value, list):
-        return value
+        return cast("list[Any]", value)
     if value is None:
         return []
     if isinstance(value, tuple):
-        return list(value)
+        return list(cast("tuple[Any, ...]", value))
     raise ParameterCastError(f"cannot cast {value!r} to list")
 
 
-def _cast_dict(value: Any) -> dict:
+def _cast_dict(value: object) -> dict[Any, Any]:
     if isinstance(value, dict):
-        return value
+        return cast("dict[Any, Any]", value)
     if value is None:
         return {}
     raise ParameterCastError(f"cannot cast {value!r} to dict")
 
 
+def _keep(value: object) -> object:
+    return value
+
+
 # Registry of type name -> cast function. "select" and "path" behave like str at
 # runtime; the extra name only tells the front which widget to render.
-_CASTERS: Dict[str, Callable[[Any], Any]] = {
+_CASTERS: dict[str, Callable[[object], object]] = {
     "str": _cast_str,
     "text": _cast_str,
     "select": _cast_str,
@@ -85,7 +90,7 @@ _CASTERS: Dict[str, Callable[[Any], Any]] = {
     "path": _cast_path,
     "list": _cast_list,
     "dict": _cast_dict,
-    "any": lambda v: v,
+    "any": _keep,
 }
 
 
@@ -94,7 +99,7 @@ def is_known_type(type_name: str) -> bool:
     return type_name in _CASTERS
 
 
-def cast_value(type_name: str, value: Any) -> Any:
+def cast_value(type_name: str, value: object) -> Any:  # noqa: ANN401 - type chosen at runtime
     """Cast ``value`` to ``type_name``; raise ParameterCastError on failure."""
     caster = _CASTERS.get(type_name)
     if caster is None:

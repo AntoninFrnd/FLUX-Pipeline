@@ -25,7 +25,7 @@ import shutil
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import yaml
 from flux_core import CommandBase, OutputRef, get_command, load_action
@@ -170,7 +170,7 @@ def _read_parameters(
     graph: _Graph, node_id: str, command_name: str, command: CommandBuffer
 ) -> tuple[dict[str, Any], dict[str, str], dict[str, dict[str, Any]]]:
     """Sort a command's parameters: fixed values, input ports, and the feeder nodes of the asked ones."""
-    command_cls = cast("type[CommandBase]", get_command(command.command))
+    command_cls = get_command(command.command)
     literals: dict[str, Any] = {}
     in_ports: dict[str, str] = {}
     feeders: dict[str, dict[str, Any]] = {}

@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Any, cast
 
 from .status import Status
 
@@ -32,15 +32,13 @@ class OutputRef:
     key: str
 
     @classmethod
-    def parse(cls, ref: str) -> "OutputRef":
+    def parse(cls, ref: str) -> OutputRef:
         parts = ref.split(".")
         if len(parts) != 3:
-            raise ValueError(
-                f"output reference must be 'step.command.key', got {ref!r}"
-            )
+            raise ValueError(f"output reference must be 'step.command.key', got {ref!r}")
         return cls(step=parts[0], command=parts[1], key=parts[2])
 
-    def serialize(self) -> Dict[str, str]:
+    def serialize(self) -> dict[str, str]:
         return {"from": f"{self.step}.{self.command}.{self.key}"}
 
 
@@ -51,14 +49,14 @@ class ParameterBuffer:
     name: str
     type: str = "str"
     value: Any = None
-    label: Optional[str] = None
-    tooltip: Optional[str] = None
-    hide: bool = False        # not shown in the generated form
-    ask_user: bool = False    # pause for input in interactive mode
-    prompt: bool = False      # force a prompt even when a value exists
+    label: str | None = None
+    tooltip: str | None = None
+    hide: bool = False  # not shown in the generated form
+    ask_user: bool = False  # pause for input in interactive mode
+    prompt: bool = False  # force a prompt even when a value exists
     status: Status = Status.WAITING
 
-    def serialize(self) -> Dict[str, Any]:
+    def serialize(self) -> dict[str, Any]:
         value = self.value.serialize() if isinstance(self.value, OutputRef) else self.value
         return {
             "name": self.name,
@@ -79,12 +77,12 @@ class CommandBuffer:
 
     name: str
     command: str  # stable registry key, resolved via the command registry
-    parameters: Dict[str, ParameterBuffer] = field(default_factory=dict)
-    outputs: Dict[str, Any] = field(default_factory=dict)
+    parameters: dict[str, ParameterBuffer] = field(default_factory=dict[str, ParameterBuffer])
+    outputs: dict[str, Any] = field(default_factory=dict[str, Any])
     status: Status = Status.WAITING
-    logs: list = field(default_factory=list)
+    logs: list[Any] = field(default_factory=list[Any])
 
-    def serialize(self) -> Dict[str, Any]:
+    def serialize(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "command": self.command,
@@ -101,10 +99,10 @@ class StepBuffer:
 
     name: str
     index: int = 0
-    commands: Dict[str, CommandBuffer] = field(default_factory=dict)
+    commands: dict[str, CommandBuffer] = field(default_factory=dict[str, CommandBuffer])
     status: Status = Status.WAITING
 
-    def serialize(self) -> Dict[str, Any]:
+    def serialize(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "index": self.index,
@@ -118,17 +116,17 @@ class ActionBuffer:
     """The whole action: metadata plus its ordered steps and a context snapshot."""
 
     name: str
-    shelf: Optional[str] = None
-    thumbnail: Optional[str] = None
-    steps: Dict[str, StepBuffer] = field(default_factory=dict)
-    context: Dict[str, Any] = field(default_factory=dict)
+    shelf: str | None = None
+    thumbnail: str | None = None
+    steps: dict[str, StepBuffer] = field(default_factory=dict[str, StepBuffer])
+    context: dict[str, Any] = field(default_factory=dict[str, Any])
     status: Status = Status.WAITING
 
-    def ordered_steps(self) -> list["StepBuffer"]:
+    def ordered_steps(self) -> list[StepBuffer]:
         """Steps sorted by index, then by name for a stable tie-break."""
         return sorted(self.steps.values(), key=lambda s: (s.index, s.name))
 
-    def serialize(self) -> Dict[str, Any]:
+    def serialize(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "shelf": self.shelf,
@@ -139,7 +137,7 @@ class ActionBuffer:
         }
 
 
-def diff_dicts(old: Dict[str, Any], new: Dict[str, Any]) -> Dict[str, Any]:
+def diff_dicts(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     """Return only what changed between two serialised buffer states.
 
     A leaf that changed appears with its new value. A nested dict that changed
@@ -147,14 +145,14 @@ def diff_dicts(old: Dict[str, Any], new: Dict[str, Any]) -> Dict[str, Any]:
     ``new`` appears as ``REMOVED``. Unchanged branches are omitted entirely.
     """
 
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     for key, new_val in new.items():
         if key not in old:
             out[key] = new_val
             continue
         old_val = old[key]
         if isinstance(old_val, dict) and isinstance(new_val, dict):
-            child = diff_dicts(old_val, new_val)
+            child = diff_dicts(cast("dict[str, Any]", old_val), cast("dict[str, Any]", new_val))
             if child:
                 out[key] = child
         elif old_val != new_val:
