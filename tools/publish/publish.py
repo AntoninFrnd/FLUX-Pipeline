@@ -1,6 +1,6 @@
 """One-step publication of FLUX to the public GitHub repository, then of the private checkout.
 
-Run through PUBLISH_GITHUB_PUBLIC.bat at the repo root. It refuses, without fixing anything, when:
+Run through PUBLISH_GITHUB_PUBLIC.bat (next to this file). It refuses, without fixing anything, when:
   * a private path is tracked by a branch to publish,
   * a commit to push carries a private string, an unknown author, or a secret (gitleaks),
   * the backend test suite of a branch tip is not "verdict: PASS",

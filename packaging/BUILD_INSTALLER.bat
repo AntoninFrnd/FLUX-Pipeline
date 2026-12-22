@@ -4,7 +4,7 @@ REM Enchaine : frontend (vite) + backend (pyinstaller) + electron + electron-bui
 REM Version x.x.xxx incrementee a chaque build (questions mineure/majeure) : packaging\build.cjs.
 REM Sortie : out\installers\FLUX-Setup-<version>.exe
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 echo ============================================
 echo   FLUX Pipeline - BUILD INSTALLEUR
