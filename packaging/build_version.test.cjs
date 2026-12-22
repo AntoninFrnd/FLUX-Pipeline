@@ -1,4 +1,4 @@
-// Tests of the version helpers of scripts/build.cjs. Run: node --test scripts/build_version.test.cjs
+// Tests of the version helpers of packaging/build.cjs. Run: node --test packaging/build_version.test.cjs
 // (also run by backend/tests/system/test_app_version.py when node is on PATH).
 'use strict'
 

@@ -2,7 +2,7 @@
 #
 # Loaded by name by core.events at the first emit of a process (backend or DCC), so the
 # emitters (features.activity) never import their consumers. Adding a listener of an
-# event = one line here. Listed in scripts/backend.spec hiddenimports (imported by name).
+# event = one line here. Listed in packaging/backend.spec hiddenimports (imported by name).
 
 from __future__ import annotations
 

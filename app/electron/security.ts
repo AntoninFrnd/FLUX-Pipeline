@@ -8,12 +8,12 @@ import { fileURLToPath } from 'url'
 import { BACKEND_ORIGINS, DEV_ORIGIN, buildCsp } from './csp'
 
 // The document main.ts loads in a packaged build (loadFile), resolved the same way.
-const PROD_INDEX = path.resolve(__dirname, '../dist/index.html')
+const PROD_INDEX = path.resolve(__dirname, '../web/index.html')
 
 const sameFile = (a: string, b: string) =>
   process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
 
-/** True for the app's own document: the Vite dev origin (dev) or dist/index.html (packaged).
+/** True for the app's own document: the Vite dev origin (dev) or out/web/index.html (packaged).
  *  Hash and query are ignored, so detached windows (?detached=1#/route) match too. */
 export function isAppUrl(rawUrl: string): boolean {
   let url: URL

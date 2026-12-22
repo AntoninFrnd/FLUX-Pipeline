@@ -1,6 +1,6 @@
 # Build et dev - FLUX
 
-> Repris d'une ancienne note de build et corrige le 2026-09-16 (cible NSIS, sortie `INSTALLEURS/`,
+> Repris d'une ancienne note de build et corrige le 2026-09-16 (cible NSIS, sortie `out/installers/`,
 > jeton API S1, installeur Python supprime). Les chemins sensibles au build sont listes dans `docs/development/STRUCTURE.md`.
 
 ## Installer un poste de dev
@@ -40,22 +40,22 @@ $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 npm run build
 ```
 
-Sortie : `INSTALLEURS/FLUX-Setup-<version>.exe` (installeur NSIS assiste, par utilisateur, sans admin).
+Sortie : `out/installers/FLUX-Setup-<version>.exe` (installeur NSIS assiste, par utilisateur, sans admin).
 
 Diffusion a l'equipe : copier ce setup dans `<FLUX_ROOT>/FLUX_UPDATE/` (sans le renommer). Au lancement suivant, chaque FLUX installe plus ancien propose la mise a jour (`app/electron/updater.ts`).
 
 ### Version (x.x.xxx)
 
-`npm run build` lance `scripts/build.cjs`, qui incremente la version avant de builder :
+`npm run build` lance `packaging/build.cjs`, qui incremente la version avant de builder :
 
 * chaque build : dernier nombre +1 (`0.1.011` -> `0.1.012`) ;
 * question "Incrementer une version mineure ?" (Entree = N) : `x.mineure+1.000` ;
 * question "Incrementer une version majeure ?" (Entree = N) : `majeure+1.0.000` (prioritaire sur mineure).
 
-Flags sans question : `node scripts/build.cjs --minor | --major | --no-prompt`.
+Flags sans question : `node packaging/build.cjs --minor | --major | --no-prompt`.
 Source de verite : `package.json` `fluxVersion` (affichage). `version` reste un semver valide (`0.1.11`) car
 electron-builder refuse les zeros en tete. Le script reecrit aussi `backend/core/constants.py` `APP_VERSION`
-et `scripts/flux_version.nsh` (inclus par `installer.nsh`, cle registre `FluxVersion`). Si le build echoue,
+et `packaging/flux_version.nsh` (inclus par `installer.nsh`, cle registre `FluxVersion`). Si le build echoue,
 ces fichiers sont remis a la version precedente. Committer ces 3 fichiers apres un build publie.
 
 Lecture de la version :
@@ -67,29 +67,29 @@ Lecture de la version :
   compiler si `FLUX_SEMVER` != `${VERSION}` (nsh perime), compare `DisplayVersion` (semver) a `${VERSION}` avec
   `VersionCompare` (meme version / mise a jour / retour arriere) et n'affiche que des libelles `x.x.xxx`.
   Consequence : `npx electron-builder` seul echoue si `package.json` a change sans `build.cjs`.
-* Tests : `node --test scripts/build_version.test.cjs` et `backend/tests/system/test_app_version.py`
+* Tests : `node --test packaging/build_version.test.cjs` et `backend/tests/system/test_app_version.py`
   (sync `package.json` / `APP_VERSION` / `flux_version.nsh`).
 
 ### Etapes individuelles (debug)
 
 ```powershell
-npm run build:frontend   # Vite -> dist/
-npm run build:backend    # python -m PyInstaller scripts/backend.spec --distpath backend/dist -> backend/dist/flux_backend/
-npm run build:electron   # tsc -> dist-electron/
-npx electron-builder --config scripts/electron-builder.yml         # -> INSTALLEURS/ (sans bump de version, nom en semver)
-npx electron-builder --config scripts/electron-builder.yml --dir   # binaire sans installeur -> INSTALLEURS/win-unpacked/FLUX.exe
+npm run build:frontend   # Vite -> out/web/
+npm run build:backend    # python -m PyInstaller packaging/backend.spec --distpath out/backend --workpath out/backend/build -> out/backend/flux_backend/
+npm run build:electron   # tsc -> out/electron/
+npx electron-builder --config packaging/electron-builder.yml         # -> out/installers/ (sans bump de version, nom en semver)
+npx electron-builder --config packaging/electron-builder.yml --dir   # binaire sans installeur -> out/installers/win-unpacked/FLUX.exe
 ```
 
 ## Ce que fait chaque etape
 
 ### 1. `build:frontend` (Vite)
 
-Compile `app/src/` en bundle statique `dist/`. `base: './'` dans `vite.config.ts` est critique : Electron charge
-`index.html` en `file://`. Vite vide `dist/` a chaque build : le backend doit sortir dans `backend/dist/`.
+Compile `app/src/` en bundle statique `out/web/`. `base: './'` dans `vite.config.ts` est critique : Electron charge
+`index.html` en `file://`. Vite vide `out/web/` a chaque build : le backend doit sortir dans `out/backend/`.
 
 ### 2. `build:backend` (PyInstaller, onedir, sans UPX)
 
-`scripts/backend.spec` : entree `backend/main.py`, `datas=[("resources", "resources")]`, `collect_submodules`
+`packaging/backend.spec` : entree `backend/main.py`, `datas=[("resources", "resources")]`, `collect_submodules`
 uvicorn/fastapi/pydantic (imports dynamiques), `collect_all("pxr")` (usd-core importe en lazy), exclut PySide6/PyQt5/tkinter.
 `collect_submodules("flux_flows.nodes")` / `features.dispatcher` : le spec met `backend/` puis les briques (`import core`) dans `sys.path` avant
 (sinon liste vide sans erreur, exe sans aucun node Flows : `ModuleNotFoundError flux_flows.nodes.event`, HTTP 500
@@ -101,16 +101,16 @@ En mode frozen, `shelf_core.py` retrouve `resources/` via `sys._MEIPASS` ; `conf
 
 ### 3. `build:electron` (tsc)
 
-`app/electron/*.ts` -> `dist-electron/` (`main.js`, `preload.js`, `python_bridge.js`).
+`app/electron/*.ts` -> `out/electron/` (`main.js`, `preload.js`, `python_bridge.js`).
 
 ### 4. `electron-builder`
 
 | Source | Destination |
 |---|---|
-| `dist/**`, `dist-electron/**`, `scripts/icon.ico`, `scripts/icon.png` | `resources/app.asar` |
-| `backend/dist/flux_backend/**` | `resources/backend/` (`extraResources`) |
+| `out/web/**`, `out/electron/**`, `packaging/icon.ico`, `packaging/icon.png` | `resources/app.asar` |
+| `out/backend/flux_backend/**` | `resources/backend/` (`extraResources`) |
 
-Cible `nsis` x64, `oneClick: false`, `perMachine: false`, hooks `scripts/installer.nsh` (detection MAJ vs installation neuve).
+Cible `nsis` x64, `oneClick: false`, `perMachine: false`, hooks `packaging/installer.nsh` (detection MAJ vs installation neuve).
 
 Desinstallation : `Uninstall FLUX.exe` (pose par NSIS a cote de `FLUX.exe`, aussi lance par Reglages > Desinstaller FLUX,
 phrase `Understand`). Hook `customUnInstall` de `installer.nsh`, saute pendant une MAJ : tue
@@ -166,8 +166,8 @@ npm ci
 ### `Access is denied` sur `app.asar`
 
 **Cause :** Windows Defender/antivirus scanne `app.asar` pendant qu'electron-builder le supprime. L'ancienne parade
-(sortie dans `C:/Temp/flux-release`) n'est plus en place : la sortie est `INSTALLEURS/` dans le repo. **Fix :** fermer
-toute instance de `FLUX.exe`, relancer ; sinon exclusion antivirus sur `INSTALLEURS/`.
+(sortie dans `C:/Temp/flux-release`) n'est plus en place : la sortie est `out/installers/` dans le repo. **Fix :** fermer
+toute instance de `FLUX.exe`, relancer ; sinon exclusion antivirus sur `out/installers/`.
 
 ```powershell
 Stop-Process -Name FLUX -Force -ErrorAction SilentlyContinue
@@ -175,13 +175,13 @@ Stop-Process -Name FLUX -Force -ErrorAction SilentlyContinue
 
 ### Icone Electron par defaut une fois build
 
-**Cause :** le whitelist `files` excluait `scripts/`, or `main.ts` lit l'icone runtime dans `scripts/icon.*`.
-**Corrige :** `scripts/icon.ico` et `scripts/icon.png` sont dans `files`.
+**Cause :** le whitelist `files` excluait le dossier des icones (`scripts/` a l'epoque, `packaging/` aujourd'hui), or `main.ts` lit l'icone runtime dans `packaging/icon.*`.
+**Corrige :** `packaging/icon.ico` et `packaging/icon.png` sont dans `files`.
 
 **Suite (2026-09-26) :** `FLUX.exe` lui-meme gardait l'icone Electron (raccourci bureau, barre des taches,
 Explorateur) : `win.signAndEditExecutable: false` desactive rcedit (il vient du telechargement winCodeSign, en
-echec sans certificat). Hook `afterPack: scripts/set_exe_icon.cjs` : remplace le groupe d'icones de l'exe par
-`scripts/icon.ico` avec `resedit` (MIT, JS pur, deja dependance d'electron-builder). Log de build :
+echec sans certificat). Hook `afterPack: packaging/set_exe_icon.cjs` : remplace le groupe d'icones de l'exe par
+`packaging/icon.ico` avec `resedit` (MIT, JS pur, deja dependance d'electron-builder). Log de build :
 `[FLUX] exe icon set`. Windows peut garder l'ancienne icone en cache sur un raccourci existant : le recreer.
 
 ### Au demarrage, le backend ne se lance pas tant que l'antivirus (Avast) n'a pas valide

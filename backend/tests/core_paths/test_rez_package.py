@@ -37,8 +37,8 @@ class RezPackageTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "src"
-            (src / "INSTALLEURS" / "win-unpacked").mkdir(parents=True)
-            (src / "INSTALLEURS" / "win-unpacked" / "FLUX.exe").write_bytes(b"x")
+            (src / "out" / "installers" / "win-unpacked").mkdir(parents=True)
+            (src / "out" / "installers" / "win-unpacked" / "FLUX.exe").write_bytes(b"x")
             dest = Path(tmp) / "dest"
             command = _load()["build_command"].format(root=src.as_posix())
             code = command[len('python -c "'):-1]

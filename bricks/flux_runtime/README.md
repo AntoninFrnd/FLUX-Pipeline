@@ -18,4 +18,4 @@ It only grows by what at least two bricks use.
 During the bricks split, `backend/core/{logger,json_manager,executors,host_lock}.py` are aliases of these modules
 (the same module object in `sys.modules`), so existing imports and test patches keep working; callers move to
 `flux_runtime` brick by brick. `backend/core/__init__.py` puts `src/` on the path in dev (and in Maya), the frozen
-backend gets it from the pathex of `scripts/backend.spec`.
+backend gets it from the pathex of `packaging/backend.spec`.

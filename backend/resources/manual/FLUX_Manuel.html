@@ -767,7 +767,6 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <pre>Flux_Pipeline_dev/
   README.md, CONTRIBUTING.md, LICENSE, NOTICE
   FLUX_DEV.bat                    lancement dev
-  BUILD_INSTALLER.bat             installeur NSIS -> INSTALLEURS/
   app/electron/                   process main
   app/src/                        React : App.tsx, api/, components/shared/, hooks/, lib/, pages/, i18n.tsx
   public/                         assets statiques
@@ -776,7 +775,7 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
     core/ features/ flux_core/ flux_actions/ dcc/ routers/ utils/
     resources/                    shelves, scènes, rigs, presets Painter, startup
     tests/                        run_tests.py + une suite par dossier
-  scripts/                        build.cjs, backend.spec, electron-builder.yml, installer.nsh, build_hdas.py
+  packaging/                      build.cjs, backend.spec, electron-builder.yml, installer.nsh, BUILD_INSTALLER.bat
   docs/                           development/ (BUILD, STRUCTURE) user/ images/ (index : docs/README.md)
   tools/                          scripts hors application
 </pre>
@@ -967,7 +966,7 @@ last/&lt;base&gt;_last.usda            pointeur</pre>
 <li>Fermer : <code>POST /dcc/instances/&lt;dcc&gt;/close</code> (<code>core/dcc_process.py</code>), fermeture normale puis « Forcer ».</li>
 <li><code>dcc/&lt;soft&gt;/autostart.py</code> installe le plugin dans les prefs du logiciel. Houdini : bloc FLUX dans <code>123.py</code>, <code>456.py</code> et <code>pythonrc.py</code> (un Houdini 22 ouvert sur un .hip n'exécute que <code>pythonrc.py</code>).</li>
 <li>Bridges Painter / Designer / Mari : appels API sur le thread principal (file + QTimer), jamais d'appel imbriqué pendant un export, appel abandonné non exécuté, logs dans <code>%TEMP%/flux_&lt;soft&gt;_bridge.log</code>.</li>
-<li>HDA : événements OnCreated / OnLoaded en Python (<code>setExtraFileOption("&lt;section&gt;/IsPython")</code>), icône SVG. Construits par <code>scripts/build_hdas.py</code>, FLUX ne livre pas de <code>.hda</code> figé.</li>
+<li>HDA : événements OnCreated / OnLoaded en Python (<code>setExtraFileOption("&lt;section&gt;/IsPython")</code>), icône SVG. Construits par les builders de <code>backend/dcc/houdini/hda/</code>, FLUX ne livre pas de <code>.hda</code> figé.</li>
 </ul>
 <div class="warn">Code copié dans les prefs des logiciels : toute modification d'un autostart, du serveur Houdini ou d'un HDA doit être réinstallée et testée dans le logiciel.</div>
 </section>
@@ -998,14 +997,14 @@ last/&lt;base&gt;_last.usda            pointeur</pre>
 <table>
 <tr><th>But</th><th>Commande</th></tr>
 <tr><td>Lancer en dev</td><td><code>FLUX_DEV.bat</code> ou <code>npm run dev</code></td></tr>
-<tr><td>Installeur</td><td><code>BUILD_INSTALLER.bat</code> ou <code>npm run build</code> → <code>INSTALLEURS/</code></td></tr>
+<tr><td>Installeur</td><td><code>packaging/BUILD_INSTALLER.bat</code> ou <code>npm run build</code> → <code>out/installers/</code></td></tr>
 <tr><td>Types front / electron</td><td><code>npx tsc --noEmit -p tsconfig.json</code> / <code>-p tsconfig.electron.json</code></td></tr>
 </table>
 <ol>
-<li>Vite build le front (<code>dist/</code>, <code>base: './'</code> pour <code>file://</code>).</li>
-<li><code>tsc</code> build le main Electron (<code>dist-electron/</code>).</li>
-<li>PyInstaller (<code>python -m PyInstaller scripts/backend.spec</code>) build le sidecar <code>backend/dist/flux_backend</code> avec <code>resources/</code>, YAML d'actions et <code>pxr</code>.</li>
-<li>electron-builder (<code>scripts/electron-builder.yml</code>) assemble l'installeur NSIS ; <code>set_exe_icon.cjs</code> pose l'icône.</li>
+<li>Vite build le front (<code>out/web/</code>, <code>base: './'</code> pour <code>file://</code>).</li>
+<li><code>tsc</code> build le main Electron (<code>out/electron/</code>).</li>
+<li>PyInstaller (<code>python -m PyInstaller packaging/backend.spec</code>) build le sidecar <code>out/backend/flux_backend</code> avec <code>resources/</code>, YAML d'actions et <code>pxr</code>.</li>
+<li>electron-builder (<code>packaging/electron-builder.yml</code>) assemble l'installeur NSIS ; <code>set_exe_icon.cjs</code> pose l'icône.</li>
 </ol>
 <div class="warn">Chemins sensibles au build (liste complète dans <code>docs/development/STRUCTURE.md</code>) : <code>backend.spec</code>, <code>electron-builder.yml</code>, <code>python_bridge.ts</code>, <code>main.ts</code>, <code>tsconfig.electron.json</code>, <code>vite.config.ts</code>, <code>package.json</code>, <code>index.html</code>, <code>backend/resources/</code>. Toujours builder avec le même Python que celui qui a les dépendances (<code>python -m PyInstaller</code>).</div>
 </section>

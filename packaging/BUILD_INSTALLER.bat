@@ -1,10 +1,10 @@
 @echo off
 REM Double-clic = build l'installeur FLUX a jour (NSIS .exe).
 REM Enchaine : frontend (vite) + backend (pyinstaller) + electron + electron-builder.
-REM Version x.x.xxx incrementee a chaque build (questions mineure/majeure) : scripts\build.cjs.
-REM Sortie : INSTALLEURS\FLUX-Setup-<version>.exe
+REM Version x.x.xxx incrementee a chaque build (questions mineure/majeure) : packaging\build.cjs.
+REM Sortie : out\installers\FLUX-Setup-<version>.exe
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 echo ============================================
 echo   FLUX Pipeline - BUILD INSTALLEUR
@@ -24,9 +24,9 @@ if errorlevel 1 goto :fail
 
 echo.
 echo ============================================
-echo   Build termine. Installeur dans : INSTALLEURS\
+echo   Build termine. Installeur dans : out\installers\
 echo ============================================
-if exist "INSTALLEURS" start "" "INSTALLEURS"
+if exist "out\installers" start "" "out\installers"
 echo.
 echo Appuie sur une touche pour fermer.
 pause >nul

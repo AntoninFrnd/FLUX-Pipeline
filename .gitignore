@@ -6,19 +6,21 @@ __pycache__/
 venv/
 *.egg-info/
 
+# Every build output and tool cache: web, electron, backend (PyInstaller), installers, caches
+out/
+
+# Old output folders of earlier builds (kept ignored on machines that still have them)
+dist-electron/
+tsconfig.electron.tsbuildinfo
+release/
+INSTALLEURS/
+
 # PyInstaller output (build/ = cache intermédiaire PyInstaller)
 dist/
 build/
 # ...but 'build/' above is a source package for the USD assembler, not PyInstaller output.
 !backend/features/**/build/
 !backend/features/**/build/*.py
-
-# Electron / TypeScript build artifacts
-tsconfig.electron.tsbuildinfo
-dist-electron/
-
-# electron-builder output
-release/
 
 # Node
 node_modules/
@@ -48,7 +50,6 @@ test/
 .DS_Store
 Thumbs.db
 desktop.ini
-INSTALLEURS/
 
 # Runtime temp
 .flux_tmp_*.json

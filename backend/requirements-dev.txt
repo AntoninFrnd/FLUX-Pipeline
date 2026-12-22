@@ -3,5 +3,5 @@
 httpx2>=2.16
 # Style gate (backend/tests/style): ruff, MIT. pyright (MIT) comes from package.json devDependencies.
 ruff>=0.16
-# Build-only: python -m PyInstaller scripts/backend.spec (BUILD_INSTALLER.bat). GPL with bootloader exception, not bundled as a library.
+# Build-only: python -m PyInstaller packaging/backend.spec (BUILD_INSTALLER.bat). GPL with bootloader exception, not bundled as a library.
 pyinstaller>=6.0

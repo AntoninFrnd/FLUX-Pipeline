@@ -66,6 +66,7 @@ paths = [
 ]
 
 [tool.ruff]
+cache-dir = "out/cache/ruff"
 line-length = 120
 target-version = "py311"
 # Scripts run on the farm by Tractor's Python 2.7 (flux_render): Python 2 syntax rules, not this guide.

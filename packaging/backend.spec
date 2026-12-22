@@ -6,7 +6,7 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules, collect_dat
 
 block_cipher = None
 
-# SPECPATH est le dossier du .spec (scripts/) — ROOT est la racine du projet
+# SPECPATH est le dossier du .spec (packaging/) — ROOT est la racine du projet
 ROOT = Path(SPECPATH).parent
 
 # collect_submodules imports the package in a subprocess that only sees sys.path:

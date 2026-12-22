@@ -9,7 +9,7 @@
 // Implicit coupling with the backend (keep in sync):
 //   * config.json location  -> backend/core/paths.py get_config_json_path()
 //   * "FLUX_UPDATE" dir name -> backend/core/constants.py FLUX_ROOT_DIRS
-//   * installer file name   -> scripts/electron-builder.yml nsis.artifactName (+ build.cjs)
+//   * installer file name   -> packaging/electron-builder.yml nsis.artifactName (+ build.cjs)
 // Read directly here instead of through the API: the backend takes seconds to start
 // and the check must run before it.
 

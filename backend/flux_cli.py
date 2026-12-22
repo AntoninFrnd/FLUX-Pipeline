@@ -2,7 +2,7 @@
 
 `flux <brick> <command> ...` hands the rest of the line to the brick's own CLI, e.g.
 `flux flows run publish_maya --dry` or `flux dispatcher settings`. Built as flux.exe (console) next to
-flux_backend.exe on the same _internal (scripts/backend.spec). A brick's CLI is imported only when
+flux_backend.exe on the same _internal (packaging/backend.spec). A brick's CLI is imported only when
 asked, so a broken brick never breaks the others. Flows runs nodes of other bricks: the FLUX wiring of
 those packs is plugged first, and the artist of this workstation is set, as the backend does at startup.
 """

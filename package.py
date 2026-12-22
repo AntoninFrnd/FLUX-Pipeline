@@ -23,7 +23,7 @@ requires = ["platform-windows"]
 build_command = (
     'python -c "import os, shutil; '
     "os.environ.get('REZ_BUILD_INSTALL') == '1' and shutil.copytree("
-    "r'{root}/INSTALLEURS/win-unpacked', "
+    "r'{root}/out/installers/win-unpacked', "
     "os.path.join(os.environ['REZ_BUILD_INSTALL_PATH'], 'app'), dirs_exist_ok=True)\""
 )
 

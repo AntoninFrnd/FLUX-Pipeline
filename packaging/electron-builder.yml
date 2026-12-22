@@ -4,7 +4,7 @@ copyright: "© 2025 FLUX Pipeline"
 
 # Inclure le backend Python buildé par PyInstaller
 extraResources:
-  - from: backend/dist/flux_backend
+  - from: out/backend/flux_backend
     to: backend
     filter:
       - "**/*"
@@ -16,14 +16,14 @@ win:
         - x64
   requestedExecutionLevel: asInvoker   # Pas de droits admin requis
   signAndEditExecutable: false          # Désactiver pour builds sans cert (re-activer pour release finale)
-  icon: scripts/icon.ico
+  icon: packaging/icon.ico
 
 # signAndEditExecutable off = the exe keeps Electron's icon: this hook puts the FLUX
-# logo into FLUX.exe itself (shortcut, taskbar, Explorer), see scripts/set_exe_icon.cjs.
-afterPack: scripts/set_exe_icon.cjs
+# logo into FLUX.exe itself (shortcut, taskbar, Explorer), see packaging/set_exe_icon.cjs.
+afterPack: packaging/set_exe_icon.cjs
 
 # Installeur assisté NSIS — détecte une version antérieure et propose la MAJ,
-# sinon installation neuve. Voir scripts/installer.nsh (macro customInit).
+# sinon installation neuve. Voir packaging/installer.nsh (macro customInit).
 nsis:
   oneClick: false                      # Wizard d'installation (assisté)
   perMachine: false                    # Installation par utilisateur (sans admin)
@@ -34,26 +34,26 @@ nsis:
   shortcutName: FLUX
   runAfterFinish: true
   # Nom de l'installeur généré : FLUX-Setup-<version>.exe
-  # scripts/build.cjs le remplace (-c.nsis.artifactName) par la version affichee x.x.xxx.
+  # packaging/build.cjs le remplace (-c.nsis.artifactName) par la version affichee x.x.xxx.
   artifactName: ${productName}-Setup-${version}.${ext}
   # Hooks custom (message "mise à jour détectée" vs "installation neuve")
-  include: scripts/installer.nsh
+  include: packaging/installer.nsh
   # Icône de l'assistant d'installation / désinstallation
-  installerIcon: scripts/icon.ico
-  uninstallerIcon: scripts/icon.ico
+  installerIcon: packaging/icon.ico
+  uninstallerIcon: packaging/icon.ico
 
 directories:
-  output: INSTALLEURS
-  buildResources: scripts/
+  output: out/installers
+  buildResources: packaging/
 
 
 files:
-  - dist/**
-  - dist-electron/**
+  - out/web/**
+  - out/electron/**
   # Runtime app icon (window, taskbar while running, splash, notifications) is read
-  # at run time from scripts/icon.* by the main process. The whitelist above would
-  # otherwise exclude scripts/, so the packaged build showed the default Electron
-  # icon. These land in app.asar/scripts/ where main.ts already resolves them.
-  - scripts/icon.ico
-  - scripts/icon.png
+  # at run time from packaging/icon.* by the main process. The whitelist above would
+  # otherwise exclude packaging/, so the packaged build showed the default Electron
+  # icon. These land in app.asar/packaging/ where main.ts already resolves them.
+  - packaging/icon.ico
+  - packaging/icon.png
   - "!**/{.git,.github,node_modules/__tests__}"
