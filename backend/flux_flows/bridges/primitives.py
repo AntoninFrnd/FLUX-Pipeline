@@ -108,9 +108,7 @@ def scan_ports(soft: str) -> List[Dict[str, Any]]:
             if ping(spec.soft, p).get("ok"):
                 found.append({"id": f"{spec.soft}:{p}", "dcc": spec.soft, "port": p, "pid": None})
         return found
-    from core.dcc_instances import scan_instances
-
-    return list(scan_instances(spec.dcc_key))
+    return dcc_api.scan_instances(spec.dcc_key)
 
 
 def launch(soft: str, scene: Optional[str] = None) -> bool:

@@ -108,6 +108,32 @@ def documents_dir() -> Path:
     return importlib.import_module("dcc.user_dirs").documents_dir()
 
 
+# ── running instances of a DCC ────────────────────────────────────────────────
+
+
+class InstanceLostError(RuntimeError):
+    """The instance chosen in FLUX was closed and several others run: FLUX will not guess."""
+
+
+def scan_instances(dcc: str) -> list[dict[str, Any]]:
+    """The running instances of a DCC (Maya, Houdini...), one record per port, lowest port first."""
+    return importlib.import_module("core.dcc_instances").scan_instances(dcc)
+
+
+def resolve_instance_port(dcc: str, instances: list[dict[str, Any]] | None = None) -> int:
+    """The port of the instance chosen in FLUX, else of the only one running; InstanceLostError when unsure."""
+    dcc_instances = importlib.import_module("core.dcc_instances")
+    try:
+        return dcc_instances.resolve_port(dcc, instances=instances)
+    except dcc_instances.InstanceLostError as exc:
+        raise InstanceLostError(str(exc)) from exc
+
+
+def instance_context(dcc: str, port: int) -> dict[str, Any]:
+    """{"scene", "selection"} of one running instance, empty when it does not answer."""
+    return importlib.import_module("core.dcc_context").instance_context(dcc, port)
+
+
 # ── flux_flows: bridges, sessions and DCC nodes (bricks step 6) ─────
 # Forwards take the driver's own arguments (*args, **kwargs) and resolve it at call time:
 # its signature and defaults stay written once, in the driver.

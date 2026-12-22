@@ -250,15 +250,14 @@ def maya_frame_range(value: Any) -> Optional[list]:
            doc_en="Publishes a Houdini ROP (or the .hip scene) exactly like the Publisher (immutable vNNN + LAST, "
                   "activity, OnPublish flows). Live session on the instance chosen in FLUX.")
 def hou_publish(ctx, inputs, params):
-    from core.dcc_instances import InstanceLostError, resolve_port
     from flux_actions.runner import run_houdini_publish_action
 
     s = dc.need_session(ctx, inputs)
     if not s.live or not s.port:
         raise NodeError("houPublish demande une session Live")
     try:
-        active = resolve_port("Houdini")
-    except InstanceLostError as exc:
+        active = dcc_api.resolve_instance_port("Houdini")
+    except dcc_api.InstanceLostError as exc:
         raise NodeError(str(exc)) from None
     if int(active) != int(s.port):
         raise NodeError(f"houPublish publie dans le Houdini choisi dans FLUX (port {active}), pas :{s.port} : "

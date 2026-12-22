@@ -222,9 +222,7 @@ def _same_path(a: str, b: str) -> bool:
 
 def scene_of(soft: str, port: int) -> str:
     try:
-        from core.dcc_context import instance_context
-
-        return str(instance_context(softs.get(soft).dcc_key, int(port)).get("scene") or "")
+        return str(dcc_api.instance_context(softs.get(soft).dcc_key, int(port)).get("scene") or "")
     except Exception:  # noqa: BLE001 - a label is best effort
         return ""
 
@@ -254,11 +252,9 @@ def find_instance(soft: str, *, pick: str = "active", scene: str = "", pid: Any 
         return next((i for i in found if _same_path(scene_fn(spec.soft, int(i["port"])), scene)), None)
     if spec.extension:          # no instance chosen in FLUX for an extension: the first one
         return found[0]
-    from core.dcc_instances import InstanceLostError, resolve_port
-
     try:
-        port = resolve_port(spec.dcc_key, instances=found)
-    except InstanceLostError as exc:
+        port = dcc_api.resolve_instance_port(spec.dcc_key, found)
+    except dcc_api.InstanceLostError as exc:
         raise BridgeError(str(exc)) from None
     return next((i for i in found if int(i["port"]) == int(port)), found[0])
 
