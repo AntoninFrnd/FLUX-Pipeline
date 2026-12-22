@@ -7,6 +7,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -25,6 +26,14 @@ def _board_page(per: str = "project", collection: str = "wall") -> pages.Page:
 
 
 CARD = [{"op": "put", "fields": {"type": "card", "x": 0, "y": 0, "text": "old"}}]
+
+
+class _FrozenClock(datetime):
+    """datetime whose now() never moves: every delete of the test falls in the same second."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 22, 12, 0, 0)
 
 
 class DeleteMovesData(unittest.TestCase):
@@ -114,7 +123,9 @@ class DeleteMovesData(unittest.TestCase):
                 page = page_store.read_page(self.roots, scope, "moodboard")["page"]
                 self.assertEqual(self._records(scope, page)[0]["text"], "old")
                 self.assertEqual(page_store.list_trash(self.roots, scope), [])
-                self.assertFalse(any(any((Path(self.roots[s]) / "_trash").glob("*_data")) for s in ("team", "project")))
+                # The data of THIS deleted page is gone from the trash of both bases; other deleted pages keep theirs.
+                stem = Path(file).stem
+                self.assertFalse(any((Path(self.roots[s]) / "_trash" / f"{stem}_data").exists() for s in ("team", "project")))
                 page_store.delete_page(self.roots, scope, "moodboard", user="ADAM")
 
     def test_restore_never_overwrites_a_page_of_the_same_id(self) -> None:
@@ -138,6 +149,29 @@ class DeleteMovesData(unittest.TestCase):
             page_store.restore_page(self.roots, "project", file, user="ADAM")
         self.assertEqual((busy.exception.status, busy.exception.detail["collection"]), (409, "wall"))
         self.assertIsNone(page_store.resolve(self.roots, "moodboard"))
+
+    def test_same_second_delete_in_two_scopes_keeps_each_pages_data(self) -> None:
+        # A project page and a team page with the same id, deleted in the same second: one trash name each.
+        with mock.patch.object(page_store, "datetime", _FrozenClock):
+            project_file = self._deleted("project")
+            team_file = self._deleted("team")
+            self.assertNotEqual(project_file, team_file)
+            page_store.restore_page(self.roots, "team", team_file, user="ADAM")
+            # Restoring the team page must not take the data of the deleted project page along.
+            project_trash = Path(self.roots["project"]) / "_trash" / f"{Path(project_file).stem}_data"
+            self.assertTrue(project_trash.is_dir())
+            page_store.restore_page(self.roots, "project", project_file, user="ADAM")
+            self.assertEqual(self._records("project", _board_page("project"))[0]["text"], "old")
+            self.assertEqual(self._records("team", _board_page("team"))[0]["text"], "old")
+
+    def test_same_second_delete_of_a_recreated_page_keeps_both_trashes(self) -> None:
+        with mock.patch.object(page_store, "datetime", _FrozenClock):
+            first = self._deleted("project")
+            second = self._deleted("project")
+        self.assertNotEqual(first, second)
+        trash = Path(self.roots["project"]) / "_trash"
+        self.assertTrue((trash / first).is_file() and (trash / second).is_file())
+        self.assertEqual(sorted(e["file"] for e in page_store.list_trash(self.roots, "project")), sorted([first, second]))
 
     def test_restore_rejects_unknown_files(self) -> None:
         for name in ("nope_20261030_120000.yml", "../moodboard.yml", "moodboard.yml"):
