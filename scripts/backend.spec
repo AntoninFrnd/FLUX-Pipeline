@@ -14,6 +14,7 @@ ROOT = Path(SPECPATH).parent
 # importable here and the lists below come back EMPTY, silently (no Flows nodes in the exe).
 import sys
 sys.path.insert(0, str(ROOT / "backend"))
+import core  # puts the src folder of each brick on sys.path
 
 # usd-core (pxr) is imported lazily by the usd_assembler feature, so PyInstaller's
 # static analysis never sees it — it must be collected explicitly. collect_all
@@ -85,13 +86,14 @@ hidden = (
 app_datas = [
     (str(ROOT / "backend/flux_actions/config/*.yml"), "flux_actions/config"),
     # Shipped v2 flows (legacy_* today, publish_<soft> from P8): a folder = copied recursively.
-    (str(ROOT / "backend/flux_flows/shipped"), "flux_flows/shipped"),
+    (str(ROOT / "bricks/flux_flows/src/flux_flows/shipped"), "flux_flows/shipped"),
     (str(ROOT / "backend/features/usd_assembler/recipe/schema.json"),
      "features/usd_assembler/recipe"),
     (str(ROOT / "backend/dcc/houdini/flux_houdini_server.py"), "dcc/houdini"),
     (str(ROOT / "backend/dcc/mari/mari_bridge.py"), "dcc/mari"),
     # Flows P6c: dcc_side templates of the extension bridges, copied by the installer.
-    (str(ROOT / "backend/flux_flows/bridges/templates/*_server.py"), "flux_flows/bridges/templates"),
+    (str(ROOT / "bricks/flux_flows/src/flux_flows/bridges/templates/*_server.py"),
+     "flux_flows/bridges/templates"),
     # flux_render farm scripts, beside the brick's modules: the bridge run by Tractor's own Python 2.7 as a
     # subprocess (ADR 0015), the freeze at start copied into each scheduled job folder (Houdini's python).
     (str(ROOT / "bricks/flux_render/src/flux_render/farm_scripts/flux_tractor_bridge.py"),
@@ -130,6 +132,7 @@ app_datas = [
 # bricks/flux_houdini_work/src: FLUX Work versions, autosave, backup cleaner behind features.houdini_work.api (step 7).
 # bricks/flux_folders/src: project folders, project.json, presets, render scenes behind features.folder_manager.api.
 # bricks/flux_render/src: Tractor jobs, bridge, farm Shares, render settings, freeze behind features.render.api (step 7).
+# bricks/flux_flows/src: the flow engine, its nodes and shipped flows, behind routers.flows (bricks step 7).
 # bricks/flux_notify/src: notify settings, send queue, Discord bots and headless bot behind features.notify.api.
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
@@ -144,7 +147,8 @@ pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(RO
           str(ROOT / "bricks" / "flux_houdini_work" / "src"),
           str(ROOT / "bricks" / "flux_folders" / "src"),
           str(ROOT / "bricks" / "flux_render" / "src"),
-          str(ROOT / "bricks" / "flux_notify" / "src")]
+          str(ROOT / "bricks" / "flux_notify" / "src"),
+          str(ROOT / "bricks" / "flux_flows" / "src")]
 
 a = Analysis(
     [str(ROOT / "backend/main.py")],

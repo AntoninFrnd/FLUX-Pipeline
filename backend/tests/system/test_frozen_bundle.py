@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 import main
 
 _BACKEND = Path(__file__).resolve().parents[2]
+_FLOWS = _BACKEND.parent / "bricks" / "flux_flows" / "src" / "flux_flows"
 _SPEC = _BACKEND.parent / "scripts" / "backend.spec"
 
 
@@ -40,7 +41,7 @@ class FrozenBundleData(unittest.TestCase):
 
     def test_every_shipped_flow_is_bundled(self) -> None:
         bundled = _bundled_sources()
-        flows = sorted((_BACKEND / "flux_flows" / "shipped").rglob("*.flow.yml"))
+        flows = sorted((_FLOWS / "shipped").rglob("*.flow.yml"))
         self.assertTrue(flows)
         for flow in flows:
             self.assertIn(str(flow.resolve()), bundled, f"{flow.name} missing from backend.spec")
@@ -52,16 +53,16 @@ class FrozenBundleData(unittest.TestCase):
             "dcc/houdini/flux_houdini_server.py",
             "dcc/substance_designer/substance_designer_bridge.py",
             "dcc/marvelous/marvelous_bridge.py",
-            "flux_flows/bridges/templates/tcp_json_server.py",
-            "flux_flows/bridges/templates/file_mailbox_server.py",
         ):
             self.assertIn(str((_BACKEND / rel).resolve()), bundled, rel)
+        for name in ("tcp_json_server.py", "file_mailbox_server.py"):
+            self.assertIn(str((_FLOWS / "bridges" / "templates" / name).resolve()), bundled, name)
 
-    def test_backend_on_sys_path_before_collect_submodules(self) -> None:
-        # pathex only applies to Analysis: without this, collect_submodules("flux_flows.nodes")
+    def test_bricks_on_sys_path_before_collect_submodules(self) -> None:
+        # pathex only applies to Analysis: without core (it adds the bricks), collect_submodules("flux_flows.nodes")
         # returns [] and the exe has no Flows node (empty catalogue, HTTP 500 on /flows/catalog).
         text = _SPEC.read_text(encoding="utf-8")
-        insert = text.find('sys.path.insert(0, str(ROOT / "backend"))')
+        insert = text.find('sys.path.insert(0, str(ROOT / "backend"))\nimport core')
         self.assertGreater(insert, 0)
         self.assertLess(insert, text.find('collect_submodules("flux_flows.nodes")'))
 

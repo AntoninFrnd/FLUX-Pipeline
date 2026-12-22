@@ -28,4 +28,4 @@ Flows P6a (2026-10-23) : `houdini_export.py` et `houdini_import.py` prennent `cl
 avec `run` / `state`) ; sans lui le singleton `houdini_client` (instance choisie dans FLUX), appels internes inchanges
 (`_with`). `HoudiniClient.get` / `post` = noms publics de `_get` / `_post` (node `bridge.http_call`). Le serveur
 `flux_houdini_server.py` n'est pas modifie : le headless des Flows est un worker `hython` a part
-(`backend/flux_flows/bridges/headless.py`). Nodes `hou*` : `backend/flux_flows/nodes/dcc_houdini.py`.
+(`bricks/flux_flows/src/flux_flows/bridges/headless.py`). Nodes `hou*` : `bricks/flux_flows/src/flux_flows/nodes/dcc_houdini.py`.

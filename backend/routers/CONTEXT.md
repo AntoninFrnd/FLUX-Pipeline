@@ -25,7 +25,7 @@ Photoshop et les ingests de fichier `/designer/publish`, `/marvelous/publish` re
 ## flows.py (2026-10-22, Flows P1)
 
 Prefixe `/flows` : routes statiques (`catalog`, `rights`, `migrate`) avant `/{name}` ; lecture pour tous, chaque mutation
-verifie d'abord les cases TD / Team TD (`flux_flows.rights`, garde-fou, pas une securite). Detail : `backend/flux_flows/CONTEXT.md`.
+verifie d'abord les cases TD / Team TD (`flux_flows.rights`, garde-fou, pas une securite). Detail : `bricks/flux_flows/CONTEXT.md`.
 P2 : `POST /{name}/run` (brouillon de l'editeur, essai a blanc du fichier enregistre, version active), `GET /runs`,
 `GET /runs/{run_id}`, `POST /runs/{run_id}/cancel` (TD ou lanceur), `WS /ws` (messages de run, file de 500 par client ;
 `ApiAuthMiddleware` le couvre comme `/dcc/ws/status`). Les runs sont des taches asyncio du backend (`flux_flows.engine`).

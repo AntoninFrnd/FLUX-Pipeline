@@ -8,13 +8,13 @@ Un dossier par logiciel : `maya`, `houdini`, `zbrush`, `nuke`, `substance_painte
 
 Ports : `core/constants.py`.
 
-Flows (P6a, 2026-10-23) : les nodes DCC des Flows enveloppent ces clients sans les reecrire (`backend/flux_flows/bridges/` :
+Flows (P6a, 2026-10-23) : les nodes DCC des Flows enveloppent ces clients sans les reecrire (`bricks/flux_flows/src/flux_flows/bridges/` :
 `softs.py` registre logiciel -> cle de constantes / launcher / prefixe / transport, `primitives.py`, `session.py`,
 `headless.py`). Refactors : `houdini_export` / `houdini_import` `client=`, `HoudiniClient.get` / `post`, Marvelous
 `mailbox_dir(name)` + `call(..., box=)`, `maya/maya_hub.py`. Aucun `autostart.py` ni serveur Houdini modifie.
 
 Flows P6c (2026-10-23) : un logiciel non livre s'ajoute en bridge d'extension (`CONFIG/extensions/bridges/<soft>/bridge.yml`,
-`backend/flux_flows/bridges/extension.py`, modeles `bridges/templates/`), jamais dans `dcc/`. Plages de ports a ne pas
+`bricks/flux_flows/src/flux_flows/bridges/extension.py`, modeles `bridges/templates/`), jamais dans `dcc/`. Plages de ports a ne pas
 chevaucher : `core/constants.DCC_PORT_RANGES`. Aucun `autostart.py` modifie.
 
 Flows P6b (2026-10-23) : `NukeClient`, `SubstancePainterClient`, `SubstanceDesignerClient`, `MariClient` prennent

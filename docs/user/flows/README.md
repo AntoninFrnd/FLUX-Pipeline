@@ -39,4 +39,4 @@ Regles d'ecriture de `03_INDEX_NODES.md` (lues par le parseur, verifiees par
 * la section va jusqu'au titre suivant (`##` ou `###`) ;
 * texte simple : paragraphes, puces `* `, `code` et **gras**. Pas de tableau ni d'image dans une section de node.
 
-Tout node ajoute au registre FLUX (`backend/flux_flows/nodes/*.py`) doit avoir sa section : le test echoue sinon.
+Tout node ajoute au registre FLUX (`bricks/flux_flows/src/flux_flows/nodes/*.py`) doit avoir sa section : le test echoue sinon.

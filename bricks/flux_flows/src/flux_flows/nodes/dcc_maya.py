@@ -7,7 +7,7 @@
 #   mayImport     dcc/maya/maya_hub.import_into_maya (tagged import, USD flattened)
 #   mayUpdateRef  dcc/maya/maya_hub.update_imports (run_list / run_replace of maya_update)
 #   mayPlayblast  dcc/maya/maya_playblast.py (new, Live only)
-# The Maya side modules are imported from the backend root like maya_update (import_prep).
+# The Maya side modules are imported from dcc.api import_root() like maya_update (import_prep).
 # A dcc_node value is a Maya node name (full path when Maya gives one).
 # mayPublish (black box, run_maya_publish_action in a thread) is in dcc_publish.py.
 
@@ -36,7 +36,6 @@ _OVERWRITE = port("overwrite", "bool", "Ecraser un fichier existant", "Overwrite
 _D_OVERWRITE = {"param": "overwrite", "equals": True}
 _NODE_REQ = port("node", "dcc_node", "Node Maya", "Maya node", "|chair_grp|chair_geo", required=True)
 SCENE_TYPES = {".ma": "mayaAscii", ".mb": "mayaBinary"}
-_BACKEND_ROOT = str(Path(__file__).resolve().parents[2])
 
 dc.instance_node(SOFT, icon="Box", shelf=190)
 
@@ -59,7 +58,7 @@ def maya_module_call(session, module: str, func: str, *args: str, timeout: float
     result_path = tmp.replace("\\", "/") + "/result.json"
     decoded = ", ".join(f"_b64.b64decode('{enc(a)}').decode('utf-8')" for a in (*args, result_path))
     code = (f"import sys, base64 as _b64\n"
-            f"_root = _b64.b64decode('{enc(_BACKEND_ROOT)}').decode('utf-8')\n"
+            f"_root = _b64.b64decode('{enc(str(dcc_api.import_root()))}').decode('utf-8')\n"
             f"if _root not in sys.path:\n    sys.path.insert(0, _root)\n"
             f"sys.modules.pop('dcc.maya.{module}', None)\n"
             f"from dcc.maya import {module} as _mu\n_mu.{func}({decoded})\nresult = True\n")

@@ -251,7 +251,7 @@ Reglages avances : "Flows actifs sur ce poste" (`FLUX_FLOWS_SCHEDULER`) et "Flow
 
 | Portee | Dossier | Qui ecrit |
 |---|---|---|
-| Livre | dans FLUX (`backend/flux_flows/shipped/`, exemples `example_*`) | personne (Dupliquer ou Enregistrer sous) |
+| Livre | dans FLUX (`bricks/flux_flows/src/flux_flows/shipped/`, exemples `example_*`) | personne (Dupliquer ou Enregistrer sous) |
 | Pipe (equipe) | `<FLUX_ROOT>/CONFIG/extensions/flows/` | Team TD |
 | Projet | `<projet>/_flux_setup/flows/` | Team TD |
 | Perso | `<FLUX_ROOT>/USER/<NOM>/flows/` | TD proprietaire |
@@ -289,7 +289,7 @@ connait aucun flow.
 
 | Portee | Dossier des pages |
 |---|---|
-| Modeles | dans FLUX (`backend/flux_flows/shipped/pages/`) |
+| Modeles | dans FLUX (`bricks/flux_flows/src/flux_flows/shipped/pages/`) |
 | Equipe | `<FLUX_ROOT>/CONFIG/extensions/pages/` |
 | Projet | `<projet>/_flux_setup/pages/` |
 

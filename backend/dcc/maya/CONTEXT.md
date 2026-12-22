@@ -16,5 +16,5 @@ Flows P6a (2026-10-23) : `maya_hub.py` (cote backend) porte la logique hub de `P
 `send=` injectable) et `/update-imports` (`update_imports`, `dry`, `only`, `call=`) ; les routes gardent leurs controles
 et traduisent `MayaHubError` en meme HTTP. `maya_playblast.py` (NOUVEAU, cote Maya, importe depuis la racine backend
 comme `maya_update`) : playblast de la vue active (mov / mp4 H.264, sequence PNG), node `mayPlayblast` Live seulement,
-**non valide en live**. Nodes `may*` : `backend/flux_flows/nodes/dcc_maya.py` (le code passe par la session : commandPort
+**non valide en live**. Nodes `may*` : `bricks/flux_flows/src/flux_flows/nodes/dcc_maya.py` (le code passe par la session : commandPort
 en Live, worker `mayapy` en headless). `autostart.py` non modifie.

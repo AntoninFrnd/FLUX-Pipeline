@@ -1,4 +1,4 @@
-# backend/flux_flows - Flows v2 (format, stockage, droits, migration)
+# bricks/flux_flows - Flows v2 (format, stockage, droits, migration)
 
 Chantier Flows (ADR 0057, 0058). Package neuf : `flux_core` et `flux_actions`
 ne sont pas modifies ; depuis P8 le publish passe par les flows quand le projet est en v2 (`switch.py`), sinon v1. Etat au 2026-10-22 : P1 fait
@@ -20,7 +20,7 @@ programmes (lancer un DCC, hython / mayapy), archive projet et envoi de jobs a s
 Les instances DCC ouvertes passent par `dcc.api` (`scan_instances`, `resolve_instance_port`, `instance_context`), les outils
 de fichiers par `flux_runtime.files`.
 
-## Fichiers
+## Fichiers (`src/flux_flows/`)
 
 | Fichier | Role |
 |---|---|
@@ -64,7 +64,7 @@ de fichiers par `flux_runtime.files`.
 
 | Portee | Dossier | Ecrit par |
 |---|---|---|
-| shipped | `backend/flux_flows/shipped/` | personne (copie d'equipe = "unlock") |
+| shipped | `bricks/flux_flows/src/flux_flows/shipped/` | personne (copie d'equipe = "unlock") |
 | team | `<FLUX_ROOT>/CONFIG/extensions/flows/` + `../history.jsonl` | Team TD |
 | project | `<projet>/_flux_setup/flows/` + `history.jsonl` (verrouille dans le Folder Manager avec tout `_flux_setup/`) | Team TD |
 | perso | `<FLUX_ROOT>/USER/<NOM>/flows/` (pas d'historique) | TD proprietaire |
@@ -320,6 +320,7 @@ Exemple documente, NON TESTE : `docs/user/FLOWS_BRIDGE_3DSMAX.md`.
 
 ## Tests
 
-`backend/tests/test_flux_flows/` (model, types, store, rights, migrate_v1, flows_router ; P2 : engine, dry_run, runs, events_bus,
-flows_ws, legacy_command ; `node_ports` : ids et ports de tous les nodes compares a `node_ports.txt` ; P6b : nodes_softs (faux bridges TCP, boite a fichiers temporaire, faux `sbscooker`) ; P6a : bridge_primitives, dcc_session, nodes_houdini, nodes_maya, headless, publish_black_box, dcc_subflows (faux bridges `_fake_bridges.py`, faux `hou` / `maya.cmds` `_fake_dcc.py` : prouvent les appels, jamais le logiciel) ; P5 : host_lock, scheduler, event_schedule, event_new_file, event_when, activation (`_sched_helpers.py`), `tests/publisher/test_publish_hooks.py` ; P3 : patterns, resolver, nodes_data / logic / operator / action / flux, engine_control, team_nodes ; P4 : validate (un test par code), validate_router, catalog_types (miroir `portTypes.ts`), team_node_router ; nodes de test dans `_flow_helpers.py`, registre restaure apres chaque module ; `run_flow(checked=False)` contourne la validation pour tester les gardes du moteur), dossiers temporaires, jamais le vrai FLUX_ROOT ;
+`bricks/flux_flows/tests/test_flows_*.py` (la brique seule, sans `backend/` : events_bus, host_lock, model, pages_model, pages_store,
+patterns, runs, store) et `backend/tests/test_flux_flows/` (types, rights, migrate_v1, flows_router ; P2 : engine, dry_run,
+flows_ws, legacy_command ; `node_ports` : ids et ports de tous les nodes compares a `node_ports.txt` ; P6b : nodes_softs (faux bridges TCP, boite a fichiers temporaire, faux `sbscooker`) ; P6a : bridge_primitives, dcc_session, nodes_houdini, nodes_maya, headless, publish_black_box, dcc_subflows (faux bridges `_fake_bridges.py`, faux `hou` / `maya.cmds` `_fake_dcc.py` : prouvent les appels, jamais le logiciel) ; P5 : scheduler, event_schedule, event_new_file, event_when, activation (`_sched_helpers.py`), `tests/publisher/test_publish_hooks.py` ; P3 : resolver, nodes_data / logic / operator / action / flux, engine_control, team_nodes ; P4 : validate (un test par code), validate_router, catalog_types (miroir `portTypes.ts`), team_node_router ; nodes de test dans `_flow_helpers.py`, registre restaure apres chaque module ; `run_flow(checked=False)` contourne la validation pour tester les gardes du moteur), dossiers temporaires, jamais le vrai FLUX_ROOT ;
 `tests/system/test_frozen_bundle.py` verifie que chaque `shipped/*.flow.yml` est embarque.

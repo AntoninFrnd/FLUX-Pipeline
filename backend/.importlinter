@@ -41,9 +41,9 @@ root_packages =
     flux_folders
     flux_render
     flux_notify
-# flux_naming, flux_runtime, flux_dispatcher, flux_activity, flux_launcher, flux_production, flux_review, flux_calendar, flux_roles, flux_team, flux_accounts, flux_settings, flux_system, flux_publisher, flux_importer, flux_shelves, flux_houdini_work, flux_folders, flux_render and flux_notify live in bricks/<name>/src: run from backend/
+# flux_naming, flux_runtime, flux_dispatcher, flux_activity, flux_launcher, flux_production, flux_review, flux_calendar, flux_roles, flux_team, flux_accounts, flux_settings, flux_system, flux_publisher, flux_importer, flux_shelves, flux_houdini_work, flux_folders, flux_render, flux_notify and flux_flows live in bricks/<name>/src: run from backend/
 # with them on the path, PowerShell:
-#   $env:PYTHONPATH = "..\bricks\flux_naming\src;..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src;..\bricks\flux_production\src;..\bricks\flux_review\src;..\bricks\flux_calendar\src;..\bricks\flux_roles\src;..\bricks\flux_team\src;..\bricks\flux_accounts\src;..\bricks\flux_settings\src;..\bricks\flux_system\src;..\bricks\flux_publisher\src;..\bricks\flux_importer\src;..\bricks\flux_shelves\src;..\bricks\flux_houdini_work\src;..\bricks\flux_folders\src;..\bricks\flux_render\src;..\bricks\flux_notify\src"
+#   $env:PYTHONPATH = "..\bricks\flux_naming\src;..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src;..\bricks\flux_production\src;..\bricks\flux_review\src;..\bricks\flux_calendar\src;..\bricks\flux_roles\src;..\bricks\flux_team\src;..\bricks\flux_accounts\src;..\bricks\flux_settings\src;..\bricks\flux_system\src;..\bricks\flux_publisher\src;..\bricks\flux_importer\src;..\bricks\flux_shelves\src;..\bricks\flux_houdini_work\src;..\bricks\flux_folders\src;..\bricks\flux_render\src;..\bricks\flux_notify\src;..\bricks\flux_flows\src"
 #   lint-imports
 
 [importlinter:contract:no-json-manager-in-stores]
