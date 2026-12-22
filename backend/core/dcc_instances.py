@@ -29,7 +29,8 @@ _SCAN_TIMEOUT_S: float = 0.3
 # id, dcc, port, connected, pid, scene, version, state, label
 Instance = dict[str, Any]
 PortProbe = Callable[[int, float], bool]
-PidLookup = Callable[[int], int | None]
+# quoted: this line runs at import, and a DCC before Python 3.10 cannot evaluate the union
+PidLookup = Callable[[int], "int | None"]
 
 
 def instance_id(dcc: str, port: int) -> str:
