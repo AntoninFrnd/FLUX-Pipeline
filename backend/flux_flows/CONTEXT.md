@@ -10,8 +10,8 @@ ZBrush, Mari (voir "Autres logiciels"). P6c (2026-10-23) : bridges d'extension, 
 "Bridges d'extension").
 
 Imports (etape 7 des briques, 2026-12-14) : contrat `flux-flows-imports-only-contracts-naming-runtime-dcc-api` de
-`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api ; la
-derniere arete (`nodes/render.py` -> dispatcher) y est listee et gelee. Toute nouvelle arete casse run_tests : passer par un port, flux_runtime, dcc.api ou le pack de nodes de la brique.
+`backend/.importlinter`. flux_flows n'importe de FLUX que flux_contracts, flux_naming, flux_runtime et dcc.api,
+sans exception. Toute nouvelle arete casse run_tests : passer par un port, flux_runtime, dcc.api ou le pack de nodes de la brique.
 
 Ports (2026-12-22) : le moteur demande dossiers, reglages (project.json, ports TCP des DCC), artistes, mentions,
 programmes (lancer un DCC, hython / mayapy), archive projet et envoi de jobs a son hote par `ports.py` (`plugged_ports()`). FLUX les implemente dans `backend/flow_ports.py`, branches par
@@ -177,8 +177,7 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   l'editeur). Un lien vers un param `wirable=False` (constante, ex. `data.path.value`) = E_LINK_INVALID ; une valeur saisie
   hors de `choices` (texte non templatise, comparaison exacte) = E_PARAM_INVALID (remplace le controle propre a Value.type).
 * **Dispatcher (ADR 0067)** : famille `dispatcher` (pack de la brique `flux_dispatcher.flow_nodes` : Submit, JobStatus, WaitJob, CancelJob ;
-  `nodes/render.py` :
-  RenderShot) sur `features/dispatcher` ; ForEach `mode: dispatch` : `ctx.dispatch_batch()` (engine `_dispatch`) recoit les
+  pack `flux_render.flow_nodes` : RenderShot) sur `features/dispatcher` ; ForEach `mode: dispatch` : `ctx.dispatch_batch()` (engine `_dispatch`) recoit les
   taches des Submit du corps, ForEachEnd envoie un job (`job_id`). Mode `farm` des Instance supprime.
 * **R1 (2026-10-24)** : `port(..., labels={valeur: (fr, en)}, reserved=(..), when={param: (valeurs,)})`, serialises
   `"choice_labels"`, `"reserved"`, `"when": {"param", "in"}`. `labels` = texte du menu (la valeur stockee ne change pas) ;

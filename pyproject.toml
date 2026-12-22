@@ -38,7 +38,6 @@ paths = [
     "backend/flux_flows/direct_run.py",
     "backend/flux_flows/ports.py",
     "backend/flux_flows/publish_records.py",
-    "backend/flux_flows/nodes/render.py",
     "backend/features/notify/api.py",
     "bricks/flux_accounts",
     "bricks/flux_activity",
