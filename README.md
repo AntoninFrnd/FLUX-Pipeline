@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/AntoninFrnd/FLUX-Pipeline/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/AntoninFrnd/FLUX-Pipeline/actions/workflows/tests.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-blue"></a>
   <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey">
   <img alt="Python 3.13" src="https://img.shields.io/badge/python-3.13-3776AB">
