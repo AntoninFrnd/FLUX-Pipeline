@@ -105,6 +105,10 @@ Le store ne verifie aucun droit : le router appelle `rights.check` avant chaque 
   action creee par l'equipe = meme nom), sauvegarde + v001 inactive + ligne `migrate`. Jamais d'ecrasement (`unchanged` / `exists`).
   Copie `CONFIG/nodes/*.py` vers `CONFIG/extensions/nodes/` (inertes pour v2). `_backup/` et `history.jsonl` v1 ne sont pas convertis.
   Jamais au demarrage ; originaux intacts.
+* `python -m flux_actions.migrate_functions <FLUX_ROOT> [--write]` (depuis `backend/`) : les flows (versions figees comprises), pages et
+  actions v1 d'un pipe qui nomment une fonction par son ancien module (`features.<x>.<module>:<f>`) passent a la porte
+  (`features.<x>.api:<f>`). Sans `--write` : liste seule. Copie de chaque fichier change dans `CONFIG/_backup_functions_<date>/` ;
+  une reference introuvable reste telle quelle et est listee. FLUX ferme sur les postes pendant l'ecriture.
 * Conversion : `event.manual`, puis un node par commande (etapes par `(index, nom)`, commandes dans l'ordre du fichier), chaine exec.
   `call_function` -> `flux.call_function` (`{function, args?}`), autre -> `flux.legacy_command` (`{command, params?}`).
   Ports dynamiques (proposition) : entrees = parametres v1, sorties = cles de sortie v1, types dans `params.ports {inputs, outputs}`

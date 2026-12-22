@@ -414,7 +414,7 @@ class FluxNodesTest(unittest.TestCase):
         with self.assertRaises(NodeError):
             self.call("flux.call_function", {"args": {"nope": 1}}, {"function": ref})
         # a missing argument takes the context value of the same name
-        out = self.call("flux.call_function", {}, {"function": "features.production.archive:archive_label"})
+        out = self.call("flux.call_function", {}, {"function": "features.production.api:archive_label"})
         self.assertTrue(out["result"].endswith("_ADAM"))
 
     # -- conform_texture / generate_proxy --------------------------------------------

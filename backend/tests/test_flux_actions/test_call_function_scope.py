@@ -26,13 +26,6 @@ class CallFunctionScope(unittest.TestCase):
             resolve_function("os:remove")
         self.assertIn("features, core, dcc", str(ctx.exception))
 
-    def test_a_module_that_left_for_a_brick_is_read_through_its_door(self) -> None:
-        from features.activity import api as activity
-
-        with self.assertLogs("flux_actions.commands.call_function", "WARNING"):
-            func = resolve_function("features.activity.activity_writer:log_event")
-        self.assertIs(func, activity.log_event)
-
 
 if __name__ == "__main__":
     unittest.main()
