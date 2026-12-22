@@ -52,10 +52,6 @@ def defaults_of(page: Page) -> Dict[str, Any]:
     return {w.id: w.default for w in iter_widgets(page) if w.kind in VALUE_KINDS and w.id not in OWN_OUTPUTS}
 
 
-def buttons_of(page: Page) -> List[str]:
-    return [w.id for w in iter_widgets(page) if w.kind == "button"]
-
-
 def load_page(page_id: str, project: Optional[str]) -> Optional[Page]:
     """The winning page *page_id* (project > team), None when absent or unreadable."""
     from flux_flows import locations

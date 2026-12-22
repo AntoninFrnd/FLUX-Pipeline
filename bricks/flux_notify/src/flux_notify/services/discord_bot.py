@@ -453,10 +453,5 @@ class BotRegistry:
         runner = self.runners.get(project)
         return bool(runner and runner.lock is not None and runner.lock.holder)
 
-    def is_running(self, project: str) -> bool:
-        """True when the bot of *project* is online from this PC."""
-        runner = self.runners.get(project)
-        return bool(runner and runner.online)
-
 
 SENT_KEEP_S = 2 * BOT_QUEUE_TTL_S
