@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Info } from 'lucide-react'
-import { useI18n, trNow } from '../../i18n'
+import { useI18n } from '../../i18n'
 import type { RenderBladeState, RenderJob } from '../../api/client'
 
 export type Tr = (fr: string, en: string) => string
