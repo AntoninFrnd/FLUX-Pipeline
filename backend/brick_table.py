@@ -1,7 +1,7 @@
 """The bricks installed in FLUX: one row each, with its routes, its Flows nodes and its command.
 
 Data only, nothing is imported here: main.py mounts the routers one by one (a broken one never stops the others),
-node_packs.py gives the node packs to Flows, flux_cli.py finds the commands, and scripts/backend.spec bundles all
+node_packs.py gives the node packs to Flows, flux_cli.py finds the commands, and packaging/backend.spec bundles all
 these modules, which PyInstaller cannot see because they are imported by name. What a project uses of it is its own
 choice, the `bricks` key of its pipe.yaml (providers/manifest.py).
 """

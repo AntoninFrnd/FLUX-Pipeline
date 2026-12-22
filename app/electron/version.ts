@@ -1,8 +1,8 @@
 // version.ts — FLUX display version (x.x.xxx) for the running app.
 //
-// Single source of truth: package.json "fluxVersion", bumped by scripts/build.cjs together
+// Single source of truth: package.json "fluxVersion", bumped by packaging/build.cjs together
 // with "version" (semver 0.8.3, what app.getVersion() returns), backend APP_VERSION and
-// scripts/flux_version.nsh. package.json ships inside app.asar, so it is read at runtime.
+// packaging/flux_version.nsh. package.json ships inside app.asar, so it is read at runtime.
 // Fallback: app.getVersion() normalised to x.x.xxx.
 
 import { app } from 'electron'

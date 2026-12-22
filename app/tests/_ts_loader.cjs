@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 
-const SRC = path.join(__dirname, '../../app/src')
+const SRC = path.join(__dirname, '../src')
 const cache = {}
 
 function resolveFile(base) {

@@ -4,7 +4,7 @@ Houdini, applying any fix in the HDA builders (e.g. the format_switch expression
 
 Run from the repo root WITH Houdini open and connected to the FLUX backend:
 
-    python scripts/rebuild_importer_hda.py
+    python tools/rebuild_importer_hda.py
 
 It live-builds the HDAs from source into every houdiniX.Y/otls/ dir, refreshes
 the offline staging copy, and reloads the definition in the running session.

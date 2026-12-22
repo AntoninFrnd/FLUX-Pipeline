@@ -1,8 +1,8 @@
 """FLUX version: one source of truth (package.json fluxVersion) kept in sync everywhere.
 
-scripts/build.cjs bumps package.json "fluxVersion" (x.x.xxx) and derives "version"
+packaging/build.cjs bumps package.json "fluxVersion" (x.x.xxx) and derives "version"
 (semver, what electron-builder and the NSIS ${VERSION} use), backend APP_VERSION and
-scripts/flux_version.nsh. A mismatch shows a wrong version in the app or the installer.
+packaging/flux_version.nsh. A mismatch shows a wrong version in the app or the installer.
 Also runs the node tests of the build.cjs helpers when node is available.
 """
 
@@ -44,7 +44,7 @@ class AppVersionSyncTests(unittest.TestCase):
         self.assertEqual(APP_VERSION, _pkg()["fluxVersion"])
 
     def test_nsis_defines_match(self):
-        nsh = (_ROOT / "scripts" / "flux_version.nsh").read_text(encoding="utf-8")
+        nsh = (_ROOT / "packaging" / "flux_version.nsh").read_text(encoding="utf-8")
         pkg = _pkg()
         self.assertIn(f'!define FLUX_VERSION "{pkg["fluxVersion"]}"', nsh)
         self.assertIn(f'!define FLUX_SEMVER "{pkg["version"]}"', nsh)
@@ -56,7 +56,7 @@ class AppVersionSyncTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "node not on PATH")
     def test_build_cjs_helpers(self):
-        script = _ROOT / "scripts" / "build_version.test.cjs"
+        script = _ROOT / "packaging" / "build_version.test.cjs"
         proc = subprocess.run(
             ["node", "--test", str(script)],
             cwd=str(_ROOT), capture_output=True, text=True, timeout=60,

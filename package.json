@@ -8,12 +8,12 @@
     "dev:backend": "python backend/main.py",
     "dev": "tsc -p tsconfig.electron.json && concurrently -k -n vite,electron -c green,magenta \"vite\" \"electron .\"",
     "build:frontend": "vite build",
-    "build:backend": "python -m PyInstaller scripts/backend.spec --distpath out/backend --workpath out/backend/build --noconfirm",
+    "build:backend": "python -m PyInstaller packaging/backend.spec --distpath out/backend --workpath out/backend/build --noconfirm",
     "build:electron": "tsc -p tsconfig.electron.json",
-    "build": "node scripts/build.cjs",
+    "build": "node packaging/build.cjs",
     "dist": "npm run build",
     "typecheck": "tsc --noEmit",
-    "test:js": "node --test \"scripts/tests/*.test.cjs\""
+    "test:js": "node --test \"app/tests/*.test.cjs\""
   },
   "keywords": [],
   "author": "FLUX Pipeline",

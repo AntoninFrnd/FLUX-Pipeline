@@ -19,7 +19,7 @@ import brick_table
 import main
 
 _BACKEND = Path(__file__).resolve().parents[2]
-_SPEC = _BACKEND.parent / "scripts" / "backend.spec"
+_SPEC = _BACKEND.parent / "packaging" / "backend.spec"
 _BROKEN = "flux_broken_brick_fixture"
 _NO_ROUTER = "flux_no_router_brick_fixture"
 

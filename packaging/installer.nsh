@@ -12,14 +12,14 @@
 ;   ${VERSION}                                = version semver en cours d'installation
 ;   ${FLUX_VERSION}                           = version affichee (x.x.xxx), flux_version.nsh
 
-; Genere par scripts/build.cjs a chaque build.
+; Genere par packaging/build.cjs a chaque build.
 !include "${BUILD_RESOURCES_DIR}\flux_version.nsh"
 !include "WordFunc.nsh"
 
-; A stale flux_version.nsh (electron-builder run without scripts/build.cjs) would show
+; A stale flux_version.nsh (electron-builder run without packaging/build.cjs) would show
 ; another version than the one installed: fail the build instead.
 !ifndef FLUX_SEMVER
-  !error "flux_version.nsh sans FLUX_SEMVER : lancer le build via scripts/build.cjs"
+  !error "flux_version.nsh sans FLUX_SEMVER : lancer le build via packaging/build.cjs"
 !endif
 !if "${FLUX_SEMVER}" != "${VERSION}"
   !error "flux_version.nsh (${FLUX_SEMVER}) ne correspond pas a package.json version (${VERSION})"

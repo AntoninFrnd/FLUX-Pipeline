@@ -31,8 +31,8 @@ let splash: BrowserWindow | null = null
 // also get the exe icon from electron-builder, but setting the window icon makes
 // the taskbar reliably show ours. Loaded as a nativeImage (more robust than a
 // raw path for the taskbar) — falls back to the .png if the .ico is unreadable.
-const _ICON_ICO = path.join(__dirname, '..', '..', 'scripts', 'icon.ico')
-const _ICON_PNG = path.join(__dirname, '..', '..', 'scripts', 'icon.png')
+const _ICON_ICO = path.join(__dirname, '..', '..', 'packaging', 'icon.ico')
+const _ICON_PNG = path.join(__dirname, '..', '..', 'packaging', 'icon.png')
 let ICON = nativeImage.createFromPath(_ICON_ICO)
 if (ICON.isEmpty()) ICON = nativeImage.createFromPath(_ICON_PNG)
 
@@ -365,7 +365,7 @@ ipcMain.handle('file:saveBytes', async (_event, opts: { defaultName: string; fil
 
 // Settings > "Desinstaller FLUX": start the NSIS uninstaller that sits next to FLUX.exe
 // ("Uninstall FLUX.exe") and quit so it can delete the app. The uninstaller itself
-// removes what FLUX added to the DCCs (scripts/installer.nsh, customUnInstall), so the
+// removes what FLUX added to the DCCs (packaging/installer.nsh, customUnInstall), so the
 // button and a double-click on the exe do exactly the same thing.
 ipcMain.handle('app:uninstall', async (): Promise<{ ok: boolean; reason?: string }> => {
   if (!app.isPackaged) return { ok: false, reason: 'dev' }

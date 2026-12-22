@@ -17,7 +17,7 @@ from flux_render.core import studio_env, team_rules
 from flux_render.core.studio_env import StudioEnvError
 from flux_render.core.team_rules import DEFAULTS, ENV_BACKED, ENV_ONLY, OBJECT_KEYS, SCHEMA_VERSION
 
-# Shipped beside the brick (scripts/backend.spec copies it in frozen mode).
+# Shipped beside the brick (packaging/backend.spec copies it in frozen mode).
 BUNDLED_BRIDGE = Path(__file__).resolve().parents[1] / "farm_scripts" / "flux_tractor_bridge.py"
 _EMPTY: tuple[object, ...] = ("", [])
 

@@ -15,7 +15,7 @@ import main
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _FLOWS = _BACKEND.parent / "bricks" / "flux_flows" / "src" / "flux_flows"
-_SPEC = _BACKEND.parent / "scripts" / "backend.spec"
+_SPEC = _BACKEND.parent / "packaging" / "backend.spec"
 
 
 def _bundled_sources() -> list[str]:

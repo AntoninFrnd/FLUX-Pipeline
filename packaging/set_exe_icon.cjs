@@ -4,7 +4,7 @@
 // download, which fails without a certificate / symlink rights), so the packaged exe kept
 // Electron's icon: desktop shortcut, taskbar, Explorer (2026-09-26: only the
 // installer had the FLUX logo). resedit (MIT, pure JS, already a dependency of
-// electron-builder) replaces the exe's icon group with scripts/icon.ico.
+// electron-builder) replaces the exe's icon group with packaging/icon.ico.
 'use strict'
 
 const fs = require('fs')

@@ -46,7 +46,7 @@ log = get_logger(__name__)
 # Launcher keys the user may enable (per-user enabled_dccs validation).
 DCC_FRONTEND_KEYS: frozenset[str] = LAUNCHER_KEYS
 
-# Shipped with the backend (scripts/backend.spec bundles resources/), so nothing is installed in DCC prefs.
+# Shipped with the backend (packaging/backend.spec bundles resources/), so nothing is installed in DCC prefs.
 STARTUP_DIR = Path(__file__).resolve().parents[2] / "resources" / "startup"
 
 

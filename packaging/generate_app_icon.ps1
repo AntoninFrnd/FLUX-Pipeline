@@ -1,5 +1,5 @@
 # Rebuild the Windows/Electron icons from the original FLUX mark, preserving alpha.
-# Run from any directory: powershell -File scripts/generate_app_icon.ps1
+# Run from any directory: powershell -File packaging/generate_app_icon.ps1
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'

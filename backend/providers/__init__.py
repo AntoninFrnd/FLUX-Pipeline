@@ -2,7 +2,7 @@
 #
 # The contracts live in the standalone brick <repo>/bricks/flux_contracts. In dev that
 # folder is not installed, so it is put on sys.path here; the frozen sidecar gets it
-# from the pathex of scripts/backend.spec.
+# from the pathex of packaging/backend.spec.
 
 from __future__ import annotations
 

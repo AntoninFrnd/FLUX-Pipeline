@@ -3,7 +3,7 @@
 # The bricks are not installed in dev, and DCC-side scripts (Maya, Houdini) import core with only
 # backend/ on their path: put the src folder of each brick that left backend/ on sys.path here, the one
 # place every importer of core goes through. The frozen backend gets them from the pathex of
-# scripts/backend.spec.
+# packaging/backend.spec.
 
 import sys
 from pathlib import Path

@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 # Ensure backend/ is on sys.path when run directly
 sys.path.insert(0, os.path.dirname(__file__))
 
-# FLUX uninstaller (scripts/installer.nsh, customUnInstall): remove what FLUX added to
+# FLUX uninstaller (packaging/installer.nsh, customUnInstall): remove what FLUX added to
 # the DCCs, then exit without starting the server. See features/system/uninstall.py.
 if "--uninstall-cleanup" in sys.argv:
     from features.system.api import run_cleanup_cli
