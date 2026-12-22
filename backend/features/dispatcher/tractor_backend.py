@@ -121,7 +121,10 @@ def to_alf(job: DispatchJob, command_lines: list[list[str]], settings: dict[str,
     """Alfred script: Job attributes as in the render job builder, one Task per dispatcher task."""
     commands: list[list[str]] = []
     for command_line in command_lines:
-        commands.append([_safe_word(argument.replace("\\", "/"), "commande", strict) for argument in command_line])
+        words: list[str] = []
+        for argument in command_line:
+            words.append(_safe_word(argument.replace("\\", "/"), "commande", strict))
+        commands.append(words)
 
     lines = [ALFRED_HEADER, "Job " + " ".join(_job_attributes(job, settings)) + " -subtasks {"]
     service = f" -service {render_api.tcl_word(job.service)}" if job.service else ""
@@ -154,11 +157,15 @@ def _job_attributes(job: DispatchJob, settings: dict[str, Any]) -> list[str]:
         attributes.append(f"-service {word(_safe_word(job.service, 'service', False))}")
 
     declared_envkeys: list[object] = settings.get("envkeys") or []
-    envkeys = [_safe_word(str(key), "envkey", False) for key in declared_envkeys]
+    envkeys: list[str] = []
+    for key in declared_envkeys:
+        envkeys.append(_safe_word(str(key), "envkey", False))
     if envkeys:
         attributes.append(f"-envkey {word(' '.join(envkeys))}")
 
-    metadata = {str(key): _safe_word(str(value), "metadata", False) for key, value in job.metadata.items()}
+    metadata: dict[str, str] = {}
+    for key, value in job.metadata.items():
+        metadata[str(key)] = _safe_word(str(value), "metadata", False)
     if metadata:
         attributes.append(f"-metadata {word(json.dumps(metadata, sort_keys=True))}")
 

@@ -84,7 +84,7 @@ __all__ = [
 def work_dir(project_path: str | Path, seq: str, shot: str, task: str) -> Path:
     """Folder of a work task (*task* = a shot step: fx, cfx, light, render). *shot* empty = a sequence task.
 
-    ADR 0097 (2026-11-30): shots/[ep/]seq/[shot/]work/houdini/<step>. The step must be one of the project's
+    Layout: shots/[ep/]seq/[shot/]work/houdini/<step>. The step must be one of the project's
     step_shot tokens (matched as is, no case folding: D61).
     """
     project = Path(project_path)

@@ -114,7 +114,7 @@ def alias_etag(etag: str | None) -> str | None:
 
 
 def new_user_id(first_name: str, last_name: str) -> str:
-    """The identifier a new artist gets (ADR 0079); ValueError without usable letters."""
+    """The identifier a new artist gets, built from the initials of the last name; ValueError without usable letters."""
     return _profiles().new_user_id(first_name, last_name)
 
 

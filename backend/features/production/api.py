@@ -271,7 +271,11 @@ def _resolve_name_list(value: object, aliases: dict[str, str]) -> object:
     names = [name.strip() for name in value.split(",")]
     if all(resolve_user(name, aliases) == name for name in names):
         return value
-    return ", ".join(str(resolve_user(name, aliases)) for name in names if name)
+    resolved: list[str] = []
+    for name in names:
+        if name:
+            resolved.append(str(resolve_user(name, aliases)))
+    return ", ".join(resolved)
 
 
 def _resolve_name_field(record: object, key: str, aliases: dict[str, str]) -> None:
