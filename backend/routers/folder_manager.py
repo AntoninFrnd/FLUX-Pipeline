@@ -1,33 +1,53 @@
-# routers/folder_manager.py — project / asset / sequence / shot CRUD endpoints.
+"""Folder manager routes: projects, assets, sequences and shots, items on disk, presets and Houdini backups."""
 
 from __future__ import annotations
 
 import asyncio
 import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, TypeVar, cast
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-
-from core.logger import get_logger
 from core.paths import force_remove, force_rmtree, get_project_path, get_projects_dir, is_subpath
+from core.tokens_store import add_token, load_tokens
+from fastapi import APIRouter, HTTPException
 from features.folder_manager.api import (
-    BUILTIN_PREFIX, PROJECT_SCHEMA, builtin_presets, create_asset, create_project, create_sequence, create_shot,
-    ensure_project_config, heal_tokens_from_disk, is_direct_project_dir, is_locked, list_projects,
-    list_shots, load_locks, open_builtin_preset, project_exists, read_work_profiles, relative_path, set_lock,
-    with_setup, write_project_settings, write_work_profiles,
+    BUILTIN_PREFIX,
+    PROJECT_SCHEMA,
+    builtin_presets,
+    create_asset,
+    create_project,
+    create_sequence,
+    create_shot,
+    ensure_project_config,
+    heal_tokens_from_disk,
+    is_direct_project_dir,
+    is_locked,
+    list_projects,
+    list_shots,
+    load_locks,
+    open_builtin_preset,
+    project_exists,
+    read_work_profiles,
+    relative_path,
+    set_lock,
+    with_setup,
+    write_project_settings,
+    write_work_profiles,
 )
 from features.folder_manager.api import preset_library as preset_manager
-from core.tokens_store import add_token, load_tokens
 from flux_naming import layout
 from flux_naming.constants import ASSETS_DIR, EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
 from flux_naming.tokens import ep_of_seq, names_of_type, type_of_name
+from flux_runtime.logs import get_logger
+from pydantic import BaseModel
 
 log = get_logger(__name__)
 router = APIRouter()
 
-_NUM_RE = re.compile(r'\d+')
+_NUM_RE = re.compile(r"\d+")
+T = TypeVar("T")
 
 
 def _parse_int(label: str) -> int:
@@ -40,24 +60,26 @@ def _parse_int(label: str) -> int:
 
 # ── Projects ──────────────────────────────────────────────────────────────────
 
+
 class ProjectCreate(BaseModel):
     name: str
-    painter_presets: list[str] | None = None    # Painter export presets of the project
+    painter_presets: list[str] | None = None  # Painter export presets of the project
 
 
 @router.get("/projects/{project_name}/relative-path")
-async def get_relative_path(project_name: str, rel_path: str = "") -> dict:
+async def get_relative_path(project_name: str, rel_path: str = "") -> dict[str, Any]:
     """Houdini path of a project item on the FLUX Work scene variables (Copy Path Relative)."""
     project_path = get_project_path(project_name)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
     path = await asyncio.get_running_loop().run_in_executor(
-        None, lambda: relative_path(project_path, project_name, rel_path))
+        None, lambda: relative_path(project_path, project_name, rel_path)
+    )
     return {"path": path}
 
 
 @router.get("/projects/{project_name}/tokens")
-async def get_project_tokens(project_name: str) -> dict:
+async def get_project_tokens(project_name: str) -> dict[str, Any]:
     project_path = get_project_path(project_name)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
@@ -69,7 +91,7 @@ async def get_project_tokens(project_name: str) -> dict:
         await loop.run_in_executor(None, lambda: heal_tokens_from_disk(project_path))
     except Exception as exc:  # noqa: BLE001 — heal is best-effort, never fatal
         log.warning("Token auto-heal skipped for %s: %s", project_name, exc)
-    # project.json auto-creation at first open (ADR 0006); best-effort, never blocks.
+    # project.json auto-creation at first open; best-effort, never blocks.
     try:
         if is_direct_project_dir(project_path, get_projects_dir()):
             await loop.run_in_executor(None, lambda: ensure_project_config(project_path))
@@ -80,8 +102,8 @@ async def get_project_tokens(project_name: str) -> dict:
 
 
 @router.get("/projects/{project_name}/config")
-async def get_project_config(project_name: str) -> dict:
-    """Return <project>/project.json, creating or healing it first (ADR 0006)."""
+async def get_project_config(project_name: str) -> dict[str, Any]:
+    """Return <project>/project.json, creating or healing it first."""
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
@@ -91,11 +113,11 @@ async def get_project_config(project_name: str) -> dict:
 
 
 class ProjectSettingsPayload(BaseModel):
-    settings: dict
+    settings: dict[str, Any]
 
 
 @router.put("/projects/{project_name}/config")
-async def put_project_config(project_name: str, payload: ProjectSettingsPayload) -> dict:
+async def put_project_config(project_name: str, payload: ProjectSettingsPayload) -> dict[str, Any]:
     """Merge advanced settings into project.json (identity keys are kept)."""
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
@@ -105,18 +127,18 @@ async def put_project_config(project_name: str, payload: ProjectSettingsPayload)
     try:
         config = await loop.run_in_executor(None, lambda: write_project_settings(project_path, payload.settings))
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"config": config}
 
 
 class WorkProfilesPayload(BaseModel):
-    profiles: list[dict]
+    profiles: list[dict[str, Any]]
 
 
 @router.get("/projects/{project_name}/work-profiles")
-async def get_work_profiles(project_name: str) -> dict:
+async def get_work_profiles(project_name: str) -> dict[str, Any]:
     """Work profiles the project shares with its artists (project.json "ui")."""
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
@@ -126,7 +148,7 @@ async def get_work_profiles(project_name: str) -> dict:
 
 
 @router.put("/projects/{project_name}/work-profiles")
-async def put_work_profiles(project_name: str, payload: WorkProfilesPayload) -> dict:
+async def put_work_profiles(project_name: str, payload: WorkProfilesPayload) -> dict[str, Any]:
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
@@ -135,20 +157,21 @@ async def put_work_profiles(project_name: str, payload: WorkProfilesPayload) -> 
     try:
         profiles = await loop.run_in_executor(None, lambda: write_work_profiles(project_path, payload.profiles))
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"profiles": profiles}
 
 
 @router.get("/projects")
-async def get_projects() -> dict:
+async def get_projects() -> dict[str, Any]:
     loop = asyncio.get_running_loop()
     projects = await loop.run_in_executor(None, list_projects)
     return {"projects": projects}
 
 
 @router.post("/projects")
-async def post_project(req: ProjectCreate) -> dict:
-    from features.accounts.api import sup_entry_refusal
+async def post_project(req: ProjectCreate) -> dict[str, Any]:
+    from features.accounts.api import sup_entry_refusal  # noqa: PLC0415 - loaded on use
+
     refused = sup_entry_refusal()
     if refused:
         raise HTTPException(status_code=403, detail=refused)
@@ -156,16 +179,15 @@ async def post_project(req: ProjectCreate) -> dict:
         raise HTTPException(status_code=409, detail=f"Projet '{req.name}' existe déjà")
     loop = asyncio.get_running_loop()
     try:
-        path = await loop.run_in_executor(
-            None, lambda: create_project(req.name, painter_presets=req.painter_presets))
+        path = await loop.run_in_executor(None, lambda: create_project(req.name, painter_presets=req.painter_presets))
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    # The creator is the project's supervisor (ADR 0064).
-    from core import config
-    from features.roles import api as roles_api
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    from core import config  # noqa: PLC0415 - loaded on use
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
+    # The creator is the project's supervisor.
     try:
-        await loop.run_in_executor(
-            None, lambda: roles_api.init_project_roles(path.name, config.get_current_user()))
+        await loop.run_in_executor(None, lambda: roles_api.init_project_roles(path.name, config.get_current_user()))
     except OSError as e:
         log.warning("roles.json not written for %s: %s", path.name, e)
     # The folder name is the formatted token (e.g. "my proj" -> "MY_PROJ").
@@ -173,17 +195,17 @@ async def post_project(req: ProjectCreate) -> dict:
 
 
 def _require_role(project: str, action: str) -> None:
-    """403 when the active user's project role is too low (ADR 0064)."""
-    from features.roles import api as roles_api
+    """403 when the active user's project role is too low."""
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
 
     try:
         roles_api.require(project, action)
     except roles_api.RoleError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @router.delete("/projects/{project_name}")
-async def delete_project(project_name: str) -> dict:
+async def delete_project(project_name: str) -> dict[str, Any]:
     """Hard-delete a whole project folder from the workspace.
 
     Deliberately destructive: the frontend only calls this after the user typed the
@@ -206,10 +228,11 @@ async def delete_project(project_name: str) -> dict:
     try:
         await loop.run_in_executor(None, lambda: force_rmtree(project_path))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
     # If the deleted project was the active one, clear it so the app falls back cleanly.
-    from utils import project_utils
+    from utils import project_utils  # noqa: PLC0415 - loaded on use
+
     if project_utils.get_current_project() == name:
         project_utils.set_current_project("")
 
@@ -218,8 +241,9 @@ async def delete_project(project_name: str) -> dict:
 
 
 # ── Assets ────────────────────────────────────────────────────────────────────
-# ADR 0097: assets/{type}/{name}/{step}/{task}/{variant}/{version}; tokens.json holds
+# assets/{type}/{name}/{step}/{task}/{variant}/{version}; tokens.json holds
 # value lists only, every path comes from flux_naming.layout.
+
 
 class AssetCreate(BaseModel):
     project: str
@@ -237,7 +261,7 @@ def _subdirs(folder: Path) -> list[Path]:
 @router.get("/suggest")
 async def suggest_tokens(
     project: str,
-    field: str,                # 'name' | 'step' | 'task' | 'variant'
+    field: str,  # 'name' | 'step' | 'task' | 'variant'
     mode: str = "asset",
     type: str = "",
     name: str = "",
@@ -245,8 +269,8 @@ async def suggest_tokens(
     task: str = "",
     seq: str = "",
     shot: str = "",
-) -> dict:
-    """Contextual suggestions, scanned from the folders on disk (ADR 0097 layout).
+) -> dict[str, Any]:
+    """Contextual suggestions, scanned from the folders on disk (see flux_naming.layout).
 
     Never returns a global list: always scoped to the current selection.
     """
@@ -264,12 +288,12 @@ async def suggest_tokens(
         else:
             if not seq or not shot:
                 return []
-            root = layout.shot_root(project_path, seq, shot,
-                                    ep_of_seq(tokens, seq))
-        folder = {"step": root,
-                  "task": root / step if step else None,
-                  "variant": root / step / task if step and task else None,
-                  }.get(field)
+            root = layout.shot_root(project_path, seq, shot, ep_of_seq(tokens, seq))
+        folder = {
+            "step": root,
+            "task": root / step if step else None,
+            "variant": root / step / task if step and task else None,
+        }.get(field)
         if folder is None:
             return []
         reserved = RESERVED_DIRS if field == "step" else RESERVED_TASK_DIRS
@@ -280,73 +304,72 @@ async def suggest_tokens(
 
 
 @router.post("/assets")
-async def post_asset(req: AssetCreate) -> dict:
+async def post_asset(req: AssetCreate) -> dict[str, Any]:
     project_path = _require_project(req.project)
     loop = asyncio.get_running_loop()
     try:
-        path = await loop.run_in_executor(
-            None, lambda: create_asset(project_path, req.type, req.name)
-        )
+        path = await loop.run_in_executor(None, lambda: create_asset(project_path, req.type, req.name))
     except (ValueError, FileExistsError) as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     return {"name": path.name, "type": path.parent.name, "path": str(path)}
 
 
 # ── Sequences & Shots ─────────────────────────────────────────────────────────
 
+
 class SequenceCreate(BaseModel):
     project: str
-    seq_number: int              # 10 -> "010" (SEQ_PADDING)
+    seq_number: int  # 10 -> "010" (SEQ_PADDING)
     ep: int | str | None = None  # optional episode: shots/{ep}/{seq}
 
 
 class ShotCreate(BaseModel):
     project: str
     seq_number: int
-    shot_number: int             # 20 -> "0020" (SHOT_PADDING)
+    shot_number: int  # 20 -> "0020" (SHOT_PADDING)
     ep: int | str | None = None
 
 
 @router.get("/projects/{project_name}/sequences")
-async def get_sequences(project_name: str) -> dict:
+async def get_sequences(project_name: str) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     tokens = await loop.run_in_executor(None, lambda: load_tokens(project_path))
     seqs = sorted(tokens.get("seq") or {})
     # padding: digits of NEW labels, so the UI pads like the backend creates.
-    return {"sequences": seqs,
-            "episodes": {s: ep_of_seq(tokens, s) for s in seqs},
-            "padding": {"ep": EP_PADDING, "seq": SEQ_PADDING, "shot": SHOT_PADDING}}
+    return {
+        "sequences": seqs,
+        "episodes": {s: ep_of_seq(tokens, s) for s in seqs},
+        "padding": {"ep": EP_PADDING, "seq": SEQ_PADDING, "shot": SHOT_PADDING},
+    }
 
 
 @router.post("/sequences")
-async def post_sequence(req: SequenceCreate) -> dict:
+async def post_sequence(req: SequenceCreate) -> dict[str, Any]:
     project_path = _require_project(req.project)
     loop = asyncio.get_running_loop()
     try:
-        path = await loop.run_in_executor(
-            None, lambda: create_sequence(project_path, req.seq_number, ep=req.ep)
-        )
+        path = await loop.run_in_executor(None, lambda: create_sequence(project_path, req.seq_number, ep=req.ep))
     except (ValueError, FileExistsError) as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     return {"seq": path.name, "path": str(path)}
 
 
 @router.get("/projects/{project_name}/sequences/{seq_label}/shots")
-async def get_shots(project_name: str, seq_label: str) -> dict:
+async def get_shots(project_name: str, seq_label: str) -> dict[str, Any]:
     """seq_label is the seq value ('010') or its number ('10')."""
     project_path = _require_project(project_name)
     try:
         seq_number = _parse_int(seq_label)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     loop = asyncio.get_running_loop()
     shots = await loop.run_in_executor(None, lambda: list_shots(project_path, seq_number))
-    return {"shots": shots}   # ["010/0020", ...] ("seq/shot" keys)
+    return {"shots": shots}  # ["010/0020", ...] ("seq/shot" keys)
 
 
 @router.post("/shots")
-async def post_shot(req: ShotCreate) -> dict:
+async def post_shot(req: ShotCreate) -> dict[str, Any]:
     project_path = _require_project(req.project)
     loop = asyncio.get_running_loop()
     try:
@@ -354,22 +377,23 @@ async def post_shot(req: ShotCreate) -> dict:
             None, lambda: create_shot(project_path, req.seq_number, req.shot_number, ep=req.ep)
         )
     except (ValueError, FileExistsError) as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     return {"seq": path.parent.name, "shot": path.name, "path": str(path)}
 
 
 # ── Directory ─────────────────────────────────────────────────────────────────
 
+
 class DirectoryCreate(BaseModel):
-    project:    str
-    subpath:    str        # current folder, relative to the project root (may be "")
-    name:       str        # folder to create
-    token:      str = ""   # optional token value to register (e.g. an asset name)
-    token_type: str = ""   # its tokens.json section (type / name / step / ep / seq / ...)
+    project: str
+    subpath: str  # current folder, relative to the project root (may be "")
+    name: str  # folder to create
+    token: str = ""  # optional token value to register (e.g. an asset name)
+    token_type: str = ""  # its tokens.json section (type / name / step / ep / seq / ...)
 
 
 @router.post("/directory")
-async def post_directory(req: DirectoryCreate) -> dict:
+async def post_directory(req: DirectoryCreate) -> dict[str, Any]:
     project_path = _require_project(req.project)
 
     if not req.name.strip():
@@ -380,24 +404,21 @@ async def post_directory(req: DirectoryCreate) -> dict:
     dir_path = project_path / rel_created
 
     if req.token and req.token_type:
-        # Tokens hold no paths (ADR 0097): the folder is made where the user is, the
+        # Tokens hold no paths: the folder is made where the user is, the
         # value is registered; a name is attached to the type folder it sits in.
         parts = [p for p in req.subpath.replace("\\", "/").split("/") if p]
-        attach = parts[1] if (req.token_type == "name" and len(parts) >= 2
-                              and parts[0] == ASSETS_DIR) else None
-        await loop.run_in_executor(
-            None, lambda: add_token(project_path, req.token_type, req.token, attach)
-        )
+        attach = parts[1] if (req.token_type == "name" and len(parts) >= 2 and parts[0] == ASSETS_DIR) else None
+        await loop.run_in_executor(None, lambda: add_token(project_path, req.token_type, req.token, attach))
 
     if not is_subpath(dir_path.resolve(), project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
 
     try:
         await loop.run_in_executor(None, lambda: dir_path.mkdir(parents=True, exist_ok=False))
-    except FileExistsError:
-        raise HTTPException(status_code=409, detail=f"'{req.name}' existe déjà")
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=f"'{req.name}' existe déjà") from exc
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
     log.info("Created directory %s", dir_path)
     return {"name": req.name, "path": str(dir_path), "rel_path": rel_created}
@@ -405,30 +426,31 @@ async def post_directory(req: DirectoryCreate) -> dict:
 
 # ── Rename / Move ─────────────────────────────────────────────────────────────
 
+
 class ItemPatch(BaseModel):
-    project:     str
-    subpath:     str   # current parent, relative from project root
-    name:        str   # current item name
-    new_name:    str = ""   # desired new name  (empty = keep)
-    new_subpath: str = ""   # desired new parent (empty = keep)
+    project: str
+    subpath: str  # current parent, relative from project root
+    name: str  # current item name
+    new_name: str = ""  # desired new name  (empty = keep)
+    new_subpath: str = ""  # desired new parent (empty = keep)
 
 
 @router.patch("/items")
-async def patch_item(req: ItemPatch) -> dict:
+async def patch_item(req: ItemPatch) -> dict[str, Any]:
     project_path = get_project_path(req.project)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {req.project}")
 
     src_path = (project_path / req.subpath / req.name) if req.subpath else (project_path / req.name)
-    # Security S5: the source must stay inside the project, like the destination.
+    # The source must stay inside the project, like the destination.
     if not is_subpath(src_path.resolve().parent, project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
     if not src_path.exists():
         raise HTTPException(status_code=404, detail=f"Introuvable : {req.name}")
 
-    new_name    = req.new_name.strip()    or req.name
+    new_name = req.new_name.strip() or req.name
     new_subpath = req.new_subpath.strip() if req.new_subpath.strip() != "" else req.subpath
-    dst_path    = (project_path / new_subpath / new_name) if new_subpath else (project_path / new_name)
+    dst_path = (project_path / new_subpath / new_name) if new_subpath else (project_path / new_name)
 
     # A locked item cannot be MOVED (parent change). Pure rename stays allowed.
     # Only the item itself is checked — a locked child never blocks its parent.
@@ -457,7 +479,7 @@ async def patch_item(req: ItemPatch) -> dict:
     try:
         await loop.run_in_executor(None, lambda: shutil.move(str(src_path), str(dst_path)))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
     log.info("Moved/renamed %s → %s", src_path, dst_path)
     return {"name": new_name, "path": str(dst_path)}
@@ -465,15 +487,16 @@ async def patch_item(req: ItemPatch) -> dict:
 
 # ── Locks ─────────────────────────────────────────────────────────────────────
 
+
 class LockSet(BaseModel):
     project: str
-    subpath: str   # parent relative path; "" = project root
-    name:    str
-    locked:  bool
+    subpath: str  # parent relative path; "" = project root
+    name: str
+    locked: bool
 
 
 @router.get("/projects/{project_name}/locks")
-async def get_locks(project_name: str) -> dict:
+async def get_locks(project_name: str) -> dict[str, Any]:
     project_path = get_project_path(project_name)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
@@ -483,7 +506,7 @@ async def get_locks(project_name: str) -> dict:
 
 
 @router.post("/locks")
-async def post_lock(req: LockSet) -> dict:
+async def post_lock(req: LockSet) -> dict[str, Any]:
     project_path = get_project_path(req.project)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {req.project}")
@@ -495,31 +518,32 @@ async def post_lock(req: LockSet) -> dict:
 
 # ── Copy ──────────────────────────────────────────────────────────────────────
 
+
 class ItemCopy(BaseModel):
-    project:     str
-    subpath:     str        # source parent, relative from project root
-    name:        str        # source item name
-    dst_subpath: str = ""   # destination parent (relative); "" = project root
-    new_name:    str = ""   # optional target name (for conflict resolution)
+    project: str
+    subpath: str  # source parent, relative from project root
+    name: str  # source item name
+    dst_subpath: str = ""  # destination parent (relative); "" = project root
+    new_name: str = ""  # optional target name (for conflict resolution)
 
 
 @router.post("/copy")
-async def copy_item(req: ItemCopy) -> dict:
+async def copy_item(req: ItemCopy) -> dict[str, Any]:
     """Copy a file or folder (recursively) to another location inside the same project."""
     project_path = get_project_path(req.project)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {req.project}")
 
     src_path = (project_path / req.subpath / req.name) if req.subpath else (project_path / req.name)
-    # Security S5: the source must stay inside the project, like the destination.
+    # The source must stay inside the project, like the destination.
     if not is_subpath(src_path.resolve().parent, project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
     if not src_path.exists():
         raise HTTPException(status_code=404, detail=f"Introuvable : {req.name}")
 
-    dst_name   = req.new_name.strip() or req.name
+    dst_name = req.new_name.strip() or req.name
     dst_parent = (project_path / req.dst_subpath) if req.dst_subpath else project_path
-    dst_path   = dst_parent / dst_name
+    dst_path = dst_parent / dst_name
 
     if not is_subpath(dst_path.resolve().parent, project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
@@ -541,23 +565,24 @@ async def copy_item(req: ItemCopy) -> dict:
             await loop.run_in_executor(None, lambda: shutil.copytree(src_path, dst_path))
         else:
             await loop.run_in_executor(None, lambda: shutil.copy2(src_path, dst_path))
-    except PermissionError:
-        raise HTTPException(status_code=403, detail=f"Permission refusée : {dst_name}")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=f"Permission refusée : {dst_name}") from exc
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
     log.info("Copied %s → %s", src_path, dst_path)
     return {"name": dst_name, "path": str(dst_path)}
 
 
-# ── Presets (template library, RETAKES-3) ──────────────────────────────────────
+# ── Presets (template library) ──────────────────────────────────────
+
 
 class PresetAdd(BaseModel):
     name: str = ""
 
 
 class PresetLink(BaseModel):
-    src_path: str   # absolute source file path (chosen via the OS file picker)
+    src_path: str  # absolute source file path (chosen via the OS file picker)
 
 
 class PresetRename(BaseModel):
@@ -565,16 +590,16 @@ class PresetRename(BaseModel):
 
 
 class PresetDrop(BaseModel):
-    dest_subpath: str = ""   # folder (relative from project root) to drop into; "" = root
+    dest_subpath: str = ""  # folder (relative from project root) to drop into; "" = root
 
 
 class PresetMeta(BaseModel):
-    task: str = ""   # TASK token (or DEFAULT); "" clears
-    soft: str = ""   # target software key (maya, houdini…); "" clears
+    task: str = ""  # TASK token (or DEFAULT); "" clears
+    soft: str = ""  # target software key (maya, houdini…); "" clears
 
 
 class PresetLaunch(BaseModel):
-    dcc: str         # frontend software key to launch the linked scene with
+    dcc: str  # frontend software key to launch the linked scene with
 
 
 def _require_project(project_name: str) -> Path:
@@ -584,14 +609,14 @@ def _require_project(project_name: str) -> Path:
     return project_path
 
 
-def _preset_or_400(result: dict) -> dict:
+def _preset_or_400(result: dict[str, Any]) -> dict[str, Any]:
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("error", "preset operation failed"))
     return result
 
 
 @router.get("/projects/{project_name}/presets")
-async def get_presets(project_name: str, builtin: bool = False) -> dict:
+async def get_presets(project_name: str, builtin: bool = False) -> dict[str, Any]:
     """The project's presets; builtin=1 adds the read-only presets shipped by FLUX
     (Template Editor, New Scene menu), never the folder manager drop buttons."""
     project_path = _require_project(project_name)
@@ -603,7 +628,7 @@ async def get_presets(project_name: str, builtin: bool = False) -> dict:
 
 
 @router.post("/projects/{project_name}/presets")
-async def post_preset(project_name: str, req: PresetAdd) -> dict:
+async def post_preset(project_name: str, req: PresetAdd) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(None, lambda: preset_manager.add_preset_slot(project_path, req.name))
@@ -611,7 +636,7 @@ async def post_preset(project_name: str, req: PresetAdd) -> dict:
 
 
 @router.put("/projects/{project_name}/presets/{preset_id}/link")
-async def put_preset_link(project_name: str, preset_id: str, req: PresetLink) -> dict:
+async def put_preset_link(project_name: str, preset_id: str, req: PresetLink) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
@@ -621,7 +646,7 @@ async def put_preset_link(project_name: str, preset_id: str, req: PresetLink) ->
 
 
 @router.put("/projects/{project_name}/presets/{preset_id}/unlink")
-async def put_preset_unlink(project_name: str, preset_id: str) -> dict:
+async def put_preset_unlink(project_name: str, preset_id: str) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(None, lambda: preset_manager.unlink_preset(project_path, preset_id))
@@ -629,17 +654,15 @@ async def put_preset_unlink(project_name: str, preset_id: str) -> dict:
 
 
 @router.put("/projects/{project_name}/presets/{preset_id}/rename")
-async def put_preset_rename(project_name: str, preset_id: str, req: PresetRename) -> dict:
+async def put_preset_rename(project_name: str, preset_id: str, req: PresetRename) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
-    res = await loop.run_in_executor(
-        None, lambda: preset_manager.rename_preset(project_path, preset_id, req.name)
-    )
+    res = await loop.run_in_executor(None, lambda: preset_manager.rename_preset(project_path, preset_id, req.name))
     return _preset_or_400(res)
 
 
 @router.delete("/projects/{project_name}/presets/{preset_id}")
-async def delete_preset(project_name: str, preset_id: str) -> dict:
+async def delete_preset(project_name: str, preset_id: str) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(None, lambda: preset_manager.remove_preset_slot(project_path, preset_id))
@@ -647,7 +670,7 @@ async def delete_preset(project_name: str, preset_id: str) -> dict:
 
 
 @router.post("/projects/{project_name}/presets/{preset_id}/drop")
-async def post_preset_drop(project_name: str, preset_id: str, req: PresetDrop) -> dict:
+async def post_preset_drop(project_name: str, preset_id: str, req: PresetDrop) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
@@ -657,7 +680,7 @@ async def post_preset_drop(project_name: str, preset_id: str, req: PresetDrop) -
 
 
 @router.put("/projects/{project_name}/presets/{preset_id}/meta")
-async def put_preset_meta(project_name: str, preset_id: str, req: PresetMeta) -> dict:
+async def put_preset_meta(project_name: str, preset_id: str, req: PresetMeta) -> dict[str, Any]:
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
@@ -667,40 +690,40 @@ async def put_preset_meta(project_name: str, preset_id: str, req: PresetMeta) ->
 
 
 @router.post("/projects/{project_name}/presets/{preset_id}/launch")
-async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunch) -> dict:
+async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunch) -> dict[str, Any]:
     """Launch *req.dcc* on a throwaway copy of the preset's scene ("New Scene").
 
     The preset template is copied to a temp dir first so opening it is non-destructive
     — saving over the New Scene can never corrupt the shared template. A FLUX built-in
-    preset (sequence render, ADR 0036) opens the sequence's own scene instead.
+    preset (sequence render) opens the sequence's own scene instead.
     """
-    from features.launcher.api import launch_dcc
+    from features.launcher.api import launch_dcc  # noqa: PLC0415 - loaded on use
+
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     if preset_id.startswith(BUILTIN_PREFIX):
         # FLUX preset: the real sequence render scene (built when missing), not a copy.
         prep = await loop.run_in_executor(None, lambda: open_builtin_preset(project_path, preset_id))
     else:
-        prep = await loop.run_in_executor(
-            None, lambda: preset_manager.prepare_new_scene(project_path, preset_id)
-        )
+        prep = await loop.run_in_executor(None, lambda: preset_manager.prepare_new_scene(project_path, preset_id))
     if not prep.get("ok"):
         raise HTTPException(status_code=400, detail=prep.get("error", "preset introuvable"))
-    scene = prep["path"]
+    scene = cast("str", prep["path"])
     ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc, scene))
     return {"ok": ok, "launched": ok, "dcc": req.dcc, "scene": scene}
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
 
+
 class ItemDelete(BaseModel):
     project: str
-    subpath: str   # relative path from project root, NOT including item name; "" = project root
+    subpath: str  # relative path from project root, NOT including item name; "" = project root
     name: str
 
 
 @router.delete("/items")
-async def delete_item(req: ItemDelete) -> dict:
+async def delete_item(req: ItemDelete) -> dict[str, Any]:
     project_path = get_project_path(req.project)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {req.project}")
@@ -709,7 +732,7 @@ async def delete_item(req: ItemDelete) -> dict:
 
     if not is_subpath(item_path.resolve(), project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
-    # Emptying the archives is permanent: lead or supervisor (ADR 0064).
+    # Emptying the archives is permanent: lead or supervisor.
     top = (req.subpath or req.name).replace("\\", "/").split("/")[0]
     if top.upper() == "ARCHIVE":
         _require_role(req.project, "hard_delete")
@@ -727,39 +750,40 @@ async def delete_item(req: ItemDelete) -> dict:
         # read-only, so a plain rmtree/unlink fails with WinError 5 on Windows.
         await loop.run_in_executor(None, lambda: force_remove(item_path))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
     log.info("Deleted %s", item_path)
     return {"deleted": req.name}
 
 
-# ── Houdini backups cleaning (Disque page, ADR 0092) ─────────────────────────
+# ── Houdini backups cleaning (Disque page) ─────────────────────────
 
-async def _cleanup_call(fn):
+
+async def _cleanup_call(work: Callable[[], T]) -> T:
     loop = asyncio.get_running_loop()
     try:
-        return await loop.run_in_executor(None, fn)
+        return await loop.run_in_executor(None, work)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 class HoudiniBackupsApply(BaseModel):
-    ids: list[str]                  # item ids of the scan (final deletion)
+    ids: list[str]  # item ids of the scan (final deletion)
 
 
 @router.get("/projects/{project_name}/cleanup/houdini-backups")
-async def get_houdini_backups(project_name: str) -> dict:
-    """Houdini backups / autosave copies older than the setting (ADR 0092)."""
-    from features.houdini_work import api as houdini_work_api
+async def get_houdini_backups(project_name: str) -> dict[str, Any]:
+    """Houdini backups / autosave copies older than the setting."""
+    from features.houdini_work import api as houdini_work_api  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
     return await _cleanup_call(lambda: houdini_work_api.scan_backups(project_path, project_name))
 
 
 @router.post("/projects/{project_name}/cleanup/houdini-backups")
-async def post_houdini_backups(project_name: str, req: HoudiniBackupsApply) -> dict:
+async def post_houdini_backups(project_name: str, req: HoudiniBackupsApply) -> dict[str, Any]:
     """Delete the validated backups that a fresh scan still lists, journal written."""
-    from features.houdini_work import api as houdini_work_api
+    from features.houdini_work import api as houdini_work_api  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
     return await _cleanup_call(lambda: houdini_work_api.delete_backups(project_path, project_name, req.ids))
