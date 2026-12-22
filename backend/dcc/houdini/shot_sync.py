@@ -10,12 +10,21 @@ nodes of those shots (range read from the new stage, layer reloaded).
 Best effort: never raises, never blocks the Production save (run in a daemon thread).
 """
 
+# hou and pxr ship no type stubs
+# pyright: reportMissingImports=false, reportMissingModuleSource=false, reportMissingTypeStubs=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+
 from __future__ import annotations
 
 import threading
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING
 
-from core.logger import get_logger
+import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from flux_runtime.logs import get_logger
+
+if TYPE_CHECKING:
+    from dcc.houdini.client import HoudiniClient
 
 log = get_logger(__name__)
 
@@ -27,7 +36,9 @@ RUN_TIMEOUT_S = 30.0
 def build_refresh_code(project: str, shots: Iterable[tuple[str, str]]) -> str:
     """Python run inside Houdini. Old sessions whose served module predates
     ``refresh_from_flux`` reload it first (``_load`` from the HDA bootstrap)."""
-    changed = [[str(seq), str(shot)] for seq, shot in shots]
+    changed: list[list[str]] = []
+    for seq, shot in shots:
+        changed.append([str(seq), str(shot)])
     return f"""
 import hou
 _project = {project!r}
@@ -63,21 +74,26 @@ for _node in (_wtype.instances() if _wtype is not None else ()):
 
 
 def _connected_ports() -> list[int]:
-    from core.dcc_instances import scan_instances
+    from core.dcc_instances import scan_instances  # noqa: PLC0415 - loaded when used
 
     return [inst["port"] for inst in scan_instances("Houdini") if inst.get("connected")]
 
 
-def notify_shot_stages(project: str, shots: Iterable[tuple[str, str]], *,
-                       ports: Callable[[], list[int]] | None = None,
-                       client_factory: Callable[[int], object] | None = None) -> dict[int, object]:
+def notify_shot_stages(
+    project: str,
+    shots: Iterable[tuple[str, str]],
+    *,
+    ports: Callable[[], list[int]] | None = None,
+    client_factory: Callable[[int], HoudiniClient] | None = None,
+) -> dict[int, object]:
     """Ask every connected Houdini to follow the regenerated *shots*. Returns
     {port: run result} (an error dict for a session that did not answer)."""
     shots = [(seq, shot) for seq, shot in shots]
     if not shots:
         return {}
     if client_factory is None:
-        from dcc.houdini.client import HoudiniClient
+        from dcc.houdini.client import HoudiniClient  # noqa: PLC0415 - loaded when used
+
         client_factory = lambda port: HoudiniClient(port=port)  # noqa: E731
     code = build_refresh_code(project, shots)
     out: dict[int, object] = {}
@@ -104,7 +120,8 @@ def notify_shot_stages_async(project: str, shots: Iterable[tuple[str, str]]) -> 
     shots = list(shots)
     if not shots:
         return None
-    thread = threading.Thread(target=notify_shot_stages, args=(project, shots),
-                              name="flux-houdini-shot-sync", daemon=True)
+    thread = threading.Thread(
+        target=notify_shot_stages, args=(project, shots), name="flux-houdini-shot-sync", daemon=True
+    )
     thread.start()
     return thread
