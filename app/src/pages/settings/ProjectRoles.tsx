@@ -6,6 +6,7 @@ import { Shield } from 'lucide-react'
 import { toast } from 'sonner'
 import { rolesApi, type ProjectRole, type RolesSummary } from '../../api/roles'
 import { Btn, SecTitle } from '../../components/shared/ui'
+import { useTr } from '../../i18n'
 
 const HINTS: Record<ProjectRole, string> = {
   junior: 'Publie, importe, fait avancer ses taches. Ne modifie pas les seq / shots.',
@@ -14,7 +15,15 @@ const HINTS: Record<ProjectRole, string> = {
   supervisor: '+ nomme les Supervisors, gere les comptes, supprime le projet.',
 }
 
+const HINTS_EN: Record<ProjectRole, string> = {
+  junior: 'Publishes, imports, moves their tasks forward. Does not edit seq / shots.',
+  artist: '+ archives, renames, sets up seq / shots.',
+  lead: '+ permanent deletion, farm environment, project settings, junior / artist / lead roles, password resets.',
+  supervisor: '+ appoints Supervisors, manages accounts, deletes the project.',
+}
+
 export function ProjectRoles({ project }: { project: string }) {
+  const { tr } = useTr()
   const [data, setData] = useState<RolesSummary | null>(null)
   const [busy, setBusy] = useState(false)
   const refresh = () => rolesApi.get(project).then(setData).catch(e => toast.error(e instanceof Error ? e.message : String(e)))
@@ -28,25 +37,25 @@ export function ProjectRoles({ project }: { project: string }) {
   }
 
   if (!data) return null
-  const label = (r: ProjectRole | null) => (r ? data.labels[r] : 'aucun')
+  const label = (r: ProjectRole | null) => (r ? data.labels[r] : tr('aucun', 'none'))
   return (
     <>
-      <SecTitle>Rôles du projet</SecTitle>
+      <SecTitle>{tr('Rôles du projet', 'Project roles')}</SecTitle>
       <div className="card" style={{ padding: '8px 12px', fontSize: 11, color: 'var(--ink-2)', lineHeight: 1.5 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Shield size={14} strokeWidth={1.75} color="var(--ink-3)" />
           <span style={{ flex: 1 }}>
-            Ton rôle : <b>{label(data.me.role)}</b>
-            {data.created_by && <> · créé par {data.created_by}</>}
-            {' · '}Supervisors : {data.supervisors.length ? data.supervisors.join(', ') : 'aucun'}
+            {tr('Ton rôle :', 'Your role:')} <b>{label(data.me.role)}</b>
+            {data.created_by && <> {tr('· créé par', '· created by')} {data.created_by}</>}
+            {' · '}Supervisors : {data.supervisors.length ? data.supervisors.join(', ') : tr('aucun', 'none')}
           </span>
           {data.can_claim && (
-            <Btn sm ghost disabled={busy} title="Le projet n'a aucun Supervisor : tu le deviens"
-              onClick={() => void run(() => rolesApi.claim(project), 'Tu es Supervisor du projet')}>Devenir Supervisor</Btn>
+            <Btn sm ghost disabled={busy} title={tr('Le projet n\'a aucun Supervisor : tu le deviens', 'The project has no Supervisor: you become one')}
+              onClick={() => void run(() => rolesApi.claim(project), tr('Tu es Supervisor du projet', 'You are the project Supervisor'))}>{tr('Devenir Supervisor', 'Become Supervisor')}</Btn>
           )}
         </div>
         <div style={{ marginTop: 4, color: 'var(--ink-4)' }}>
-          Sans rôle donné, un artiste est {data.labels[data.default_role]}. {data.note_fr}
+          {tr('Sans rôle donné, un artiste est', 'Without a given role, an artist is')} {data.labels[data.default_role]}. {data.note_fr}
         </div>
       </div>
       <div className="card" style={{ padding: '4px 12px' }}>
@@ -55,13 +64,13 @@ export function ProjectRoles({ project }: { project: string }) {
             <span style={{ width: 110, flexShrink: 0, fontSize: 11, color: 'var(--ink-2)' }}>{m.name}</span>
             <span style={{ flex: 1 }} />
             {m.assignable.length > 1 ? (
-              <select value={m.role} disabled={busy} title={HINTS[m.role]}
+              <select value={m.role} disabled={busy} title={tr(HINTS[m.role], HINTS_EN[m.role])}
                 onChange={e => void run(() => rolesApi.set(project, m.name, e.target.value as ProjectRole), `${m.name} : ${data.labels[e.target.value as ProjectRole]}`)}
                 style={{ height: 24, fontSize: 11, background: 'var(--paper-2)', color: 'var(--ink)', border: '1px solid var(--rule-2)', borderRadius: 5 }}>
                 {m.assignable.map(r => <option key={r} value={r}>{data.labels[r]}</option>)}
               </select>
             ) : (
-              <span title={HINTS[m.role]} style={{ fontSize: 11, color: m.listed ? 'var(--ink-2)' : 'var(--ink-4)' }}>{data.labels[m.role]}</span>
+              <span title={tr(HINTS[m.role], HINTS_EN[m.role])} style={{ fontSize: 11, color: m.listed ? 'var(--ink-2)' : 'var(--ink-4)' }}>{data.labels[m.role]}</span>
             )}
           </div>
         ))}

@@ -14,12 +14,12 @@ export type { ExportOption }
 
 // ── JPEG — quality 1..12 ──────────────────────────────────────────────────────
 const JPG: ExportOption[] = [
-  { key: 'quality', label: 'Qualité (1-12)', type: 'int', default: 12, tier: 'common' },
+  { key: 'quality', label: 'Qualité (1-12)', labelEn: 'Quality (1-12)', type: 'int', default: 12, tier: 'common' },
 ]
 
 // ── PSB — large-document format ───────────────────────────────────────────────
 const PSB: ExportOption[] = [
-  { key: 'maximizeCompatibility', label: 'Compatibilité maximale', type: 'bool', default: true, tier: 'common' },
+  { key: 'maximizeCompatibility', label: 'Compatibilité maximale', labelEn: 'Maximum compatibility', type: 'bool', default: true, tier: 'common' },
 ]
 
 // Map an extension to its schema (formats without a real field return []).

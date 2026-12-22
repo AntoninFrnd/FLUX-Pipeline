@@ -10,13 +10,13 @@ import type { ExportOption } from './mayaExportOptions'
 export type { ExportOption }
 
 export const DESIGNER_OPTIONS: ExportOption[] = [
-  { key: 'maps',  label: 'Maps des outputs', type: 'bool', default: true,  tier: 'common' },
+  { key: 'maps',  label: 'Maps des outputs', labelEn: 'Output maps', type: 'bool', default: true,  tier: 'common' },
   { key: 'sbsar', label: '.sbsar (cooke)',   type: 'bool', default: false, tier: 'common' },
   { key: 'sbs',   label: '.sbs (source)',    type: 'bool', default: false, tier: 'common',
-    hint: 'La derniere version sauvee du package' },
-  { key: 'size', label: 'Taille', type: 'enum', default: '', tier: 'common', dependsOn: 'maps',
+    hint: 'La derniere version sauvee du package', hintEn: 'The last saved version of the package' },
+  { key: 'size', label: 'Taille', labelEn: 'Size', type: 'enum', default: '', tier: 'common', dependsOn: 'maps',
     choices: [
-      { value: '',     label: 'Taille du graph' },
+      { value: '',     label: 'Taille du graph', labelEn: 'Graph size' },
       { value: '512',  label: '512' },
       { value: '1024', label: '1K (1024)' },
       { value: '2048', label: '2K (2048)' },
@@ -25,15 +25,15 @@ export const DESIGNER_OPTIONS: ExportOption[] = [
     ] },
   { key: 'bit_depth', label: 'Bit depth', type: 'enum', default: '', tier: 'common', dependsOn: 'maps',
     choices: [
-      { value: '',    label: 'Format du graph' },
+      { value: '',    label: 'Format du graph', labelEn: 'Graph format' },
       { value: '8',   label: '8 bit' },
       { value: '16',  label: '16 bit' },
       { value: '16f', label: '16 bit float' },
       { value: '32f', label: '32 bit float' },
     ] },
   { key: 'conform_tx', label: 'Conform .tx (Karma)', type: 'bool', default: false, tier: 'common', dependsOn: 'maps' },
-  { key: 'tx_only', label: 'Export .tx seulement', type: 'bool', default: false, tier: 'common', dependsOn: 'conform_tx',
-    hint: 'Publie le .tx sans la texture source : plus leger' },
+  { key: 'tx_only', label: 'Export .tx seulement', labelEn: 'Export .tx only', type: 'bool', default: false, tier: 'common', dependsOn: 'conform_tx',
+    hint: 'Publie le .tx sans la texture source : plus leger', hintEn: 'Publishes the .tx without the source texture: lighter' },
 ]
 
 export function defaultDesignerOptions(): Record<string, unknown> {

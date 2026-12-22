@@ -69,7 +69,7 @@ def _nuke_context(port: int) -> dict[str, Any] | None:
     from dcc.nuke.client import NukeClient  # noqa: PLC0415 - only for this software
 
     client = NukeClient(port=port)
-    answer = cast("dict[str, Any]", client.run(_NUKE_CONTEXT_CODE, timeout=2.0))  # pyright: ignore[reportUnknownMemberType]
+    answer = client.run(_NUKE_CONTEXT_CODE, timeout=2.0)
     names = answer.get("result") if answer.get("ok") else None
     if not isinstance(names, list) or not names:
         return None

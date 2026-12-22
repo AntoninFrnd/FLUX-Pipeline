@@ -9,7 +9,7 @@ import { Check, ChevronRight, FolderOpen, Pencil, RefreshCw, RotateCcw, Trash2, 
 import { toast } from 'sonner'
 import { api, type WorkspacesInfo } from '../../api/client'
 import { Avatar, Btn, SecTitle } from '../../components/shared/ui'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { ACCENT_PRESETS, applyAccentPreset, isCustomAccent } from '../../lib/accentPresets'
 import { SOFTWARE } from '../../lib/dccs'
 import { useEnabledDccs } from '../../hooks/useEnabledDccs'
@@ -41,6 +41,7 @@ const inputStyle = {
 } as const
 
 export function UserSettings({ username }: { username: string }) {
+  const { tr } = useTr()
   const { t, lang, setLang } = useI18n()
   const { project } = useProject()
   const [version, setVersion] = useState('')
@@ -90,18 +91,18 @@ export function UserSettings({ username }: { username: string }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 620 }}>
-      <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>Ces réglages ne concernent que toi (ou ce poste), jamais le projet.</div>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{tr('Ces réglages ne concernent que toi (ou ce poste), jamais le projet.', 'These settings only concern you (or this machine), never the project.')}</div>
 
       <SecTitle>{t('settings.user')}</SecTitle>
       <OwnAccount username={username} />
-      {project && <div><Btn sm ghost onClick={openWelcome}>Revoir l'accueil (nom, profil, Discord)</Btn></div>}
+      {project && <div><Btn sm ghost onClick={openWelcome}>{tr('Revoir l\'accueil (nom, profil, Discord)', 'See the welcome screen again (name, profile, Discord)')}</Btn></div>}
 
-      <SecTitle>Profil de travail</SecTitle>
+      <SecTitle>{tr('Profil de travail', 'Work profile')}</SecTitle>
       <div className="card" style={{ ...card, flexDirection: 'row', alignItems: 'center', cursor: 'pointer' }} role="button" tabIndex={0}
         onClick={openWorkProfile} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWorkProfile() } }}>
         <UserRound size={13} strokeWidth={1.75} />
-        <span style={{ flex: 1, fontSize: 11 }}>{workProfile.activeProfile?.name ?? 'Profil'}</span>
-        {workProfile.modified.length > 0 && <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--warn)' }}>modifié</span>}
+        <span style={{ flex: 1, fontSize: 11 }}>{workProfile.activeProfile ? tr(workProfile.activeProfile.name, workProfile.activeProfile.nameEn ?? workProfile.activeProfile.name) : tr('Profil', 'Profile')}</span>
+        {workProfile.modified.length > 0 && <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--warn)' }}>{tr('modifié', 'changed')}</span>}
         <ChevronRight size={12} strokeWidth={1.75} color="var(--ink-4)" />
       </div>
 
@@ -124,7 +125,7 @@ export function UserSettings({ username }: { username: string }) {
                   border: active ? '2px solid var(--ink)' : '2px solid transparent' }} />
             )
           })}
-          <label title="Couleur libre" aria-label="Couleur libre"
+          <label title={tr('Couleur libre', 'Custom color')} aria-label={tr('Couleur libre', 'Custom color')}
             style={{ flex: 1, height: 24, borderRadius: 5, cursor: 'pointer', position: 'relative', overflow: 'hidden',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: 'var(--ink-2)', fontSize: 15, lineHeight: 1,
@@ -149,7 +150,7 @@ export function UserSettings({ username }: { username: string }) {
       <div className="card" style={card}>
         <label style={{ ...row, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }}>
           <input type="checkbox" checked={followsAccent} onChange={toggleFollowAccent} style={{ accentColor: 'var(--accent)', margin: 0 }} />
-          Messages de la console à la couleur d'accent
+          {tr('Messages de la console à la couleur d\'accent', 'Console messages in the accent color')}
         </label>
         {LOG_LEVELS.map(l => {
           const locked = l.key === 'info' && followsAccent
@@ -197,6 +198,7 @@ export function UserSettings({ username }: { username: string }) {
 // TD / Team TD boxes of the Flows (01 §7): root keys of User.json, NOT the "TD / Avance"
 // interface profile. Team TD implies TD. A guard against mistakes, not security.
 function FlowBoxes() {
+  const { tr } = useTr()
   const [boxes, setBoxes] = useState<{ td: boolean; team_td: boolean } | null>(null)
   useEffect(() => {
     api.getUserData()
@@ -208,7 +210,7 @@ function FlowBoxes() {
     setBoxes(next)
     api.setUserData({ flows_td: next.td, flows_team_td: next.team_td })
       .then(() => window.dispatchEvent(new Event(FLOW_RIGHTS_EVENT)))
-      .catch(() => { setBoxes(prev); toast.error("Cases Flows non enregistrees") })
+      .catch(() => { setBoxes(prev); toast.error(tr("Cases Flows non enregistrees", 'Flows boxes not saved')) })
   }
   const box = { ...row, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }
   return (
@@ -217,17 +219,16 @@ function FlowBoxes() {
         <input type="checkbox" disabled={!boxes} checked={!!boxes?.td}
           onChange={e => set({ td: e.target.checked, team_td: e.target.checked && !!boxes?.team_td })}
           style={{ accentColor: 'var(--accent)', margin: 0 }} />
-        TD : ouvrir l'editeur de flows, modifier mes flows perso, essais a blanc
+        {tr('TD : ouvrir l\'editeur de flows, modifier mes flows perso, essais a blanc', 'TD: open the flow editor, edit my personal flows, dry runs')}
       </label>
       <label style={box}>
         <input type="checkbox" disabled={!boxes} checked={!!boxes?.team_td}
           onChange={e => set({ td: e.target.checked || !!boxes?.td, team_td: e.target.checked })}
           style={{ accentColor: 'var(--accent)', margin: 0 }} />
-        Team TD : modifier les flows de l'equipe et des projets, migrer les actions v1
+        {tr('Team TD : modifier les flows de l\'equipe et des projets, migrer les actions v1', 'Team TD: edit the team and project flows, migrate the v1 actions')}
       </label>
       <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>
-        Garde-fou contre l'erreur, pas une securite : n'importe qui peut cocher ces cases.
-        Distinct du profil de travail "TD / Avance".
+        {tr('Garde-fou contre l\'erreur, pas une securite : n\'importe qui peut cocher ces cases. Distinct du profil de travail "TD / Avance".', 'A guard against mistakes, not security: anyone can tick these boxes. Separate from the "TD / Advanced" work profile.')}
       </div>
     </div>
   )
@@ -236,6 +237,7 @@ function FlowBoxes() {
 // Rename or delete one's own user. The backend refuses to delete the active user, so
 // deleting first switches to another (existing or new) user, then removes the old one.
 function OwnAccount({ username }: { username: string }) {
+  const { tr } = useTr()
   const { project } = useProject()
   const [mode, setMode] = useState<'idle' | 'rename' | 'delete'>('idle')
   const [value, setValue] = useState('')
@@ -260,7 +262,7 @@ function OwnAccount({ username }: { username: string }) {
       const res = await api.renameUser(username, target)
       toast.success(res.message)
       window.location.reload()
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Échec du renommage'); setBusy(false) }
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Échec du renommage', 'Renaming failed')); setBusy(false) }
   }
   const remove = async () => {
     const target = next.trim().toUpperCase()
@@ -271,7 +273,7 @@ function OwnAccount({ username }: { username: string }) {
       const res = await api.deleteUser(username, project || undefined)
       toast.success(res.message)
       window.location.reload()
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Échec de la suppression'); setBusy(false) }
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Échec de la suppression', 'Deletion failed')); setBusy(false) }
   }
 
   return (
@@ -284,29 +286,29 @@ function OwnAccount({ username }: { username: string }) {
             style={{ ...inputStyle, flex: 1, textTransform: 'uppercase' }} />
         ) : <span style={{ flex: 1, fontSize: 12, color: 'var(--ink)' }}>{username}</span>}
         {mode === 'rename' ? <>
-          <Btn sm primary disabled={busy} onClick={() => void rename()}>Renommer</Btn>
-          <Btn sm ghost onClick={() => setMode('idle')}>Annuler</Btn>
+          <Btn sm primary disabled={busy} onClick={() => void rename()}>{tr('Renommer', 'Rename')}</Btn>
+          <Btn sm ghost onClick={() => setMode('idle')}>{tr('Annuler', 'Cancel')}</Btn>
         </> : mode === 'idle' && <>
-          <Btn sm ghost onClick={() => { setValue(username); setMode('rename') }}><Pencil size={11} /> Renommer</Btn>
-          <Btn sm ghost onClick={() => { setTyped(''); setMode('delete') }} style={{ color: 'var(--err)' }}><Trash2 size={11} /> Supprimer</Btn>
+          <Btn sm ghost onClick={() => { setValue(username); setMode('rename') }}><Pencil size={11} /> {tr('Renommer', 'Rename')}</Btn>
+          <Btn sm ghost onClick={() => { setTyped(''); setMode('delete') }} style={{ color: 'var(--err)' }}><Trash2 size={11} /> {tr('Supprimer', 'Delete')}</Btn>
         </>}
       </div>
       {mode === 'delete' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.5 }}>
-          <span>Supprime ton utilisateur et ses données (favoris, préférences). Tes publishs restent dans les projets.</span>
-          <label style={row}>Continuer en tant que
-            <input list="flux-other-users" value={next} onChange={e => setNext(e.target.value.toUpperCase())} placeholder="NOUVEL ARTISTE"
+          <span>{tr('Supprime ton utilisateur et ses données (favoris, préférences). Tes publishs restent dans les projets.', 'Deletes your user and its data (favorites, preferences). Your publishes stay in the projects.')}</span>
+          <label style={row}>{tr('Continuer en tant que', 'Continue as')}
+            <input list="flux-other-users" value={next} onChange={e => setNext(e.target.value.toUpperCase())} placeholder={tr('NOUVEL ARTISTE', 'NEW ARTIST')}
               style={{ ...inputStyle, width: 180, textTransform: 'uppercase' }} />
             <datalist id="flux-other-users">{others.map(u => <option key={u} value={u} />)}</datalist>
           </label>
-          <label style={row}>Tape <code style={{ fontFamily: 'var(--mono)' }}>{username}</code> pour confirmer
+          <label style={row}>{tr('Tape', 'Type')} <code style={{ fontFamily: 'var(--mono)' }}>{username}</code> {tr('pour confirmer', 'to confirm')}
             <input value={typed} onChange={e => setTyped(e.target.value)} spellCheck={false}
               style={{ ...inputStyle, width: 180, borderColor: typed === username ? 'var(--err)' : 'var(--rule-2)' }} />
           </label>
           <div style={row}>
             <Btn sm disabled={busy || typed !== username || !next.trim()} onClick={() => void remove()}
-              style={{ background: 'var(--err)', color: '#fff', borderColor: 'var(--err)' }}>Supprimer {username}</Btn>
-            <Btn sm ghost onClick={() => setMode('idle')}>Annuler</Btn>
+              style={{ background: 'var(--err)', color: '#fff', borderColor: 'var(--err)' }}>{tr('Supprimer', 'Delete')} {username}</Btn>
+            <Btn sm ghost onClick={() => setMode('idle')}>{tr('Annuler', 'Cancel')}</Btn>
           </div>
         </div>
       )}
@@ -318,6 +320,7 @@ function OwnAccount({ username }: { username: string }) {
 
 // First / last name of the active artist (display only, the identifier does not change).
 function OwnProfile() {
+  const { tr } = useTr()
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
   const [saved, setSaved] = useState({ first: '', last: '' })
@@ -333,23 +336,24 @@ function OwnProfile() {
     try {
       const p = await api.setOwnProfile(first.trim(), last.trim())
       setFirst(p.first_name); setLast(p.last_name); setSaved({ first: p.first_name, last: p.last_name })
-      toast.success('Nom enregistré')
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Échec de l\'enregistrement') }
+      toast.success(tr('Nom enregistré', 'Name saved'))
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Échec de l\'enregistrement', 'Saving failed')) }
     setBusy(false)
   }
   return (
     <div style={{ ...row, borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
-      <input value={first} onChange={e => setFirst(e.target.value)} placeholder="Prénom"
+      <input value={first} onChange={e => setFirst(e.target.value)} placeholder={tr('Prénom', 'First name')}
         onKeyDown={e => { if (e.key === 'Enter' && dirty) void save() }} style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
-      <input value={last} onChange={e => setLast(e.target.value)} placeholder="Nom"
+      <input value={last} onChange={e => setLast(e.target.value)} placeholder={tr('Nom', 'Last name')}
         onKeyDown={e => { if (e.key === 'Enter' && dirty) void save() }} style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
-      <Btn sm disabled={busy || !dirty} onClick={() => void save()}>Enregistrer</Btn>
+      <Btn sm disabled={busy || !dirty} onClick={() => void save()}>{tr('Enregistrer', 'Save')}</Btn>
     </div>
   )
 }
 
 // Set / change / remove the active artist's password. Not a security boundary.
 function OwnPassword() {
+  const { tr } = useTr()
   const [hasPassword, setHasPassword] = useState(false)
   const [open, setOpen] = useState(false)
   const [current, setCurrent] = useState('')
@@ -359,44 +363,44 @@ function OwnPassword() {
   useEffect(() => { api.getOwnProfile().then(p => setHasPassword(p.has_password)).catch(() => {}) }, [])
   const close = () => { setOpen(false); setCurrent(''); setNext(''); setConfirm('') }
   const apply = async (newPassword: string | undefined) => {
-    if (newPassword !== undefined && newPassword.length < 4) { toast.error('Mot de passe trop court (4 caractères minimum)'); return }
-    if (newPassword !== undefined && newPassword !== confirm) { toast.error('Les mots de passe ne correspondent pas'); return }
+    if (newPassword !== undefined && newPassword.length < 4) { toast.error(tr('Mot de passe trop court (4 caractères minimum)', 'Password too short (4 characters minimum)')); return }
+    if (newPassword !== undefined && newPassword !== confirm) { toast.error(tr('Les mots de passe ne correspondent pas', 'The passwords do not match')); return }
     setBusy(true)
     try {
       const r = await api.setOwnPassword(hasPassword ? current : undefined, newPassword)
       setHasPassword(r.has_password)
-      toast.success(r.has_password ? 'Mot de passe enregistré' : 'Mot de passe supprimé')
+      toast.success(r.has_password ? tr('Mot de passe enregistré', 'Password saved') : tr('Mot de passe supprimé', 'Password removed'))
       close()
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Échec du changement de mot de passe') }
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Échec du changement de mot de passe', 'Password change failed')) }
     setBusy(false)
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
       <div style={row}>
         <span style={{ flex: 1, fontSize: 11, color: 'var(--ink-2)' }}>
-          Mot de passe : {hasPassword ? 'défini' : 'aucun'}
+          {tr('Mot de passe :', 'Password:')} {hasPassword ? tr('défini', 'set') : tr('aucun', 'none')}
         </span>
-        {!open && <Btn sm ghost onClick={() => setOpen(true)}>{hasPassword ? 'Changer' : 'Définir'}</Btn>}
-        {!open && hasPassword && <Btn sm ghost style={{ color: 'var(--err)' }} onClick={() => { setOpen(true); setNext('') }}>Supprimer</Btn>}
+        {!open && <Btn sm ghost onClick={() => setOpen(true)}>{hasPassword ? tr('Changer', 'Change') : tr('Définir', 'Set')}</Btn>}
+        {!open && hasPassword && <Btn sm ghost style={{ color: 'var(--err)' }} onClick={() => { setOpen(true); setNext('') }}>{tr('Supprimer', 'Remove')}</Btn>}
       </div>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {hasPassword && <input type="password" value={current} onChange={e => setCurrent(e.target.value)}
-            placeholder="Mot de passe actuel" autoComplete="current-password" style={{ ...inputStyle, width: 240 }} />}
+            placeholder={tr('Mot de passe actuel', 'Current password')} autoComplete="current-password" style={{ ...inputStyle, width: 240 }} />}
           <input type="password" value={next} onChange={e => setNext(e.target.value)}
-            placeholder="Nouveau mot de passe" autoComplete="new-password" style={{ ...inputStyle, width: 240 }} />
+            placeholder={tr('Nouveau mot de passe', 'New password')} autoComplete="new-password" style={{ ...inputStyle, width: 240 }} />
           <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
             placeholder="Confirmation" autoComplete="new-password" style={{ ...inputStyle, width: 240 }} />
           <div style={row}>
-            <Btn sm primary disabled={busy || !next || (hasPassword && !current)} onClick={() => void apply(next)}>Enregistrer</Btn>
+            <Btn sm primary disabled={busy || !next || (hasPassword && !current)} onClick={() => void apply(next)}>{tr('Enregistrer', 'Save')}</Btn>
             {hasPassword && <Btn sm ghost disabled={busy || !current} style={{ color: 'var(--err)' }}
-              title="Retire le mot de passe (le mot de passe actuel est requis)" onClick={() => void apply(undefined)}>Supprimer le mot de passe</Btn>}
-            <Btn sm ghost onClick={close}>Annuler</Btn>
+              title={tr('Retire le mot de passe (le mot de passe actuel est requis)', 'Removes the password (the current password is required)')} onClick={() => void apply(undefined)}>{tr('Supprimer le mot de passe', 'Remove the password')}</Btn>}
+            <Btn sm ghost onClick={close}>{tr('Annuler', 'Cancel')}</Btn>
           </div>
         </div>
       )}
       <span style={{ fontSize: 11, color: 'var(--ink-4)', lineHeight: 1.5 }}>
-        Le mot de passe est un garde-fou entre artistes : quiconque a accès au dossier partagé peut le contourner.
+        {tr('Le mot de passe est un garde-fou entre artistes : quiconque a accès au dossier partagé peut le contourner.', 'The password is a guard between artists: anyone with access to the shared folder can get around it.')}
       </span>
     </div>
   )
@@ -406,6 +410,7 @@ function OwnPassword() {
 // single "workspace"): activating another one reloads the app on it. Removing only
 // forgets the entry, no file is deleted, and the active one cannot be removed.
 function Workspaces() {
+  const { tr } = useTr()
   const { t } = useI18n()
   const [info, setInfo] = useState<WorkspacesInfo | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -433,21 +438,21 @@ function Workspaces() {
       {(info?.workspaces ?? []).map(({ path, exists, active }) => (
           <div key={path} style={{ ...row, minHeight: 26 }}>
             <button type="button" role="radio" aria-checked={active} disabled={active || !!busy}
-              title={active ? 'Répertoire actif' : 'Activer ce répertoire'} onClick={() => void activate(path)}
+              title={active ? tr('Répertoire actif', 'Active directory') : tr('Activer ce répertoire', 'Activate this directory')} onClick={() => void activate(path)}
               style={{ width: 13, height: 13, flexShrink: 0, borderRadius: '50%', padding: 0, cursor: active ? 'default' : 'pointer',
                 border: `1.5px solid ${active ? 'var(--accent)' : 'var(--ink-4)'}`,
                 background: active ? 'radial-gradient(var(--accent) 45%, transparent 50%)' : 'transparent' }} />
             <span title={path} style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontFamily: 'var(--mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               color: active ? 'var(--ink)' : exists ? 'var(--ink-3)' : 'var(--ink-4)' }}>{path}</span>
-            {!exists && <span style={{ fontSize: 10.5, color: 'var(--warn)' }}>introuvable</span>}
-            {active ? <span style={{ fontSize: 10.5, color: 'var(--accent)' }}>actif</span>
+            {!exists && <span style={{ fontSize: 10.5, color: 'var(--warn)' }}>{tr('introuvable', 'not found')}</span>}
+            {active ? <span style={{ fontSize: 10.5, color: 'var(--accent)' }}>{tr('actif', 'active')}</span>
               : busy === path ? <RefreshCw size={11} style={{ animation: 'spin 1s linear infinite' }} />
               : confirm === path ? <>
-                <Btn sm ghost title="Retirer de la liste (aucun fichier supprimé)" onClick={() => void remove(path)} style={{ color: 'var(--err)' }}><Check size={11} /></Btn>
-                <Btn sm ghost title="Annuler" onClick={() => setConfirm(null)}><X size={11} /></Btn>
+                <Btn sm ghost title={tr('Retirer de la liste (aucun fichier supprimé)', 'Remove from the list (no file deleted)')} onClick={() => void remove(path)} style={{ color: 'var(--err)' }}><Check size={11} /></Btn>
+                <Btn sm ghost title={tr('Annuler', 'Cancel')} onClick={() => setConfirm(null)}><X size={11} /></Btn>
               </> : <>
-                <Btn sm ghost disabled={!!busy || !exists} onClick={() => void activate(path)}>Activer</Btn>
-                <Btn sm ghost disabled={!!busy} title="Retirer de la liste" onClick={() => setConfirm(path)}><Trash2 size={11} /></Btn>
+                <Btn sm ghost disabled={!!busy || !exists} onClick={() => void activate(path)}>{tr('Activer', 'Activate')}</Btn>
+                <Btn sm ghost disabled={!!busy} title={tr('Retirer de la liste', 'Remove from the list')} onClick={() => setConfirm(path)}><Trash2 size={11} /></Btn>
               </>}
           </div>
       ))}

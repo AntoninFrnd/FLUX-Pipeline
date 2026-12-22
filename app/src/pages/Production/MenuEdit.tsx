@@ -9,7 +9,7 @@ import { Check, Clapperboard, Copy, FolderOpen, FolderPlus, Lock, LockOpen, Plus
 import { api } from '../../api/client'
 import { useSettings } from '../../hooks/useSettings'
 import { productionSync } from '../../hooks/useProduction'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { useProfile } from '../../hooks/useProfile'
 import { useProject } from '../../ProjectContext'
 import type {
@@ -74,13 +74,14 @@ export const UNLOCK_PHRASE = 'Understand'
 // The folder is resolved by the backend (SEQ / SHOT tokens, else shot/<SEQ>/<SHOT>),
 // then handed to the Folder Manager through its existing `openPath` deep link.
 function useOpenEntityFolder(project: string) {
+  const { tr } = useTr()
   const navigate = useNavigate()
   const { settings } = useSettings()
   return async (desc: ArchiveDescriptor, label: string) => {
     try {
       const info = await api.getEntityFolder(project, descToParams(desc), { count: false })
       if (!info.rel_path || !info.exists) {
-        toast.error(`Pas de dossier sur le disque pour ${label}`)
+        toast.error(tr(`Pas de dossier sur le disque pour ${label}`, `No folder on disk for ${label}`))
         return
       }
       const abs = expandFluxPath(`$FLUX/DOSSIER_PROJETS/${project}/${info.rel_path}`, settings?.workspace)
@@ -150,16 +151,17 @@ function SplitNumInputs({ main, sub, setMain, setSub, onEnter, onEscape, busy }:
   setMain: (v: string) => void; setSub: (v: string) => void
   onEnter?: () => void; onEscape?: () => void; busy?: boolean
 }) {
+  const { tr } = useTr()
   const keys = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') onEnter?.()
     if (e.key === 'Escape') onEscape?.()
   }
   return (
     <>
-      <input value={main} disabled={busy} maxLength={3} placeholder="N°" title="Numero (3 chiffres) : 1 -> 0010"
+      <input value={main} disabled={busy} maxLength={3} placeholder="N°" title={tr('Numero (3 chiffres) : 1 -> 0010', 'Number (3 digits): 1 -> 0010')}
              onChange={e => setMain(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} onKeyDown={keys}
              style={{ ..._input, width: 52 }} />
-      <input value={sub} disabled={busy} maxLength={1} placeholder="+" title="Numero secondaire (1 chiffre) : 1 et 5 -> 0015"
+      <input value={sub} disabled={busy} maxLength={1} placeholder="+" title={tr('Numero secondaire (1 chiffre) : 1 et 5 -> 0015', 'Secondary number (1 digit): 1 and 5 -> 0015')}
              onChange={e => setSub(e.target.value.replace(/[^0-9]/g, '').slice(0, 1))} onKeyDown={keys}
              style={{ ..._input, width: 30, textAlign: 'center' }} />
     </>
@@ -200,6 +202,7 @@ function ArchiveConfirm({ label, info, busy, slide, onCancel, onConfirm }: {
   onCancel:  () => void
   onConfirm: () => Promise<void>
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
@@ -230,29 +233,29 @@ function ArchiveConfirm({ label, info, busy, slide, onCancel, onConfirm }: {
           fontSize: 13, fontWeight: 600, color: 'var(--ink)',
         }}>
           <Trash2 size={15} strokeWidth={1.9} color="var(--err)" />
-          Archiver {label} ?
+          {tr('Archiver', 'Archive')} {label} ?
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: slide ? 12 : 16, lineHeight: 1.5 }}>
           {analyzing
-            ? 'Analyse du dossier…'
+            ? tr('Analyse du dossier…', 'Scanning the folder…')
             : nonEmpty
-              ? `Ce dossier contient ${count} fichier${count > 1 ? 's' : ''}. Il sera déplacé vers ARCHIVE/ (récupérable), pas supprimé.`
+              ? tr(`Ce dossier contient ${count} fichier${count > 1 ? 's' : ''}. Il sera déplacé vers ARCHIVE/ (récupérable), pas supprimé.`, `This folder contains ${count} file${count > 1 ? 's' : ''}. It will be moved to ARCHIVE/ (recoverable), not deleted.`)
               : info?.exists
-                ? 'Le dossier (vide) sera déplacé vers ARCHIVE/.'
-                : "Aucun dossier sur disque : seule l'entrée logique sera retirée."}
-          {slide && !analyzing && ' Ses autres dossiers (comp, et lighting pour une séquence) partent aussi dans ARCHIVE/.'}
+                ? tr('Le dossier (vide) sera déplacé vers ARCHIVE/.', 'The (empty) folder will be moved to ARCHIVE/.')
+                : tr("Aucun dossier sur disque : seule l'entrée logique sera retirée.", 'No folder on disk: only the logical entry will be removed.')}
+          {slide && !analyzing && tr(' Ses autres dossiers (comp, et lighting pour une séquence) partent aussi dans ARCHIVE/.', ' Its other folders (comp, and lighting for a sequence) also go to ARCHIVE/.')}
         </div>
         {slide && (
           <div style={{ marginBottom: 14 }}>
             <SlideToConfirm width="fill" height={40} tone="danger" disabled={!canConfirm}
-              label={busy ? 'Archivage…' : t('confirm.slideToArchive')} onConfirm={onConfirm} />
+              label={busy ? tr('Archivage…', 'Archiving…') : t('confirm.slideToArchive')} onConfirm={onConfirm} />
           </div>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <ProdBtn variant="ghost" size="sm" onClick={onCancel} disabled={busy}>Annuler</ProdBtn>
+          <ProdBtn variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{tr('Annuler', 'Cancel')}</ProdBtn>
           {!slide && (
             <ProdBtn variant="danger" size="sm" onClick={() => { void onConfirm() }} disabled={!canConfirm}>
-              <Trash2 size={10} strokeWidth={1.75} /> {busy ? 'Archivage…' : 'Archiver'}
+              <Trash2 size={10} strokeWidth={1.75} /> {busy ? tr('Archivage…', 'Archiving…') : tr('Archiver', 'Archive')}
             </ProdBtn>
           )}
         </div>
@@ -275,6 +278,7 @@ function LockControl({ project, kind, seqName, shotName, own, inherited, onChang
   inherited: ProductionLock | undefined          // lock of its sequence (shots only)
   onChange:  (lock: ProductionLock | undefined) => void
 }) {
+  const { tr } = useTr()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const { t } = useI18n()
@@ -284,7 +288,7 @@ function LockControl({ project, kind, seqName, shotName, own, inherited, onChang
       const r = await api.lockSeqShot(project, kind, seqName, shotName, locked, phrase)
       onChange(r.locked ?? undefined)
       setAsking(false)
-      toast.success(locked ? `${shotName || seqName} verrouillé` : `${shotName || seqName} déverrouillé`)
+      toast.success(locked ? tr(`${shotName || seqName} verrouillé`, `${shotName || seqName} locked`) : tr(`${shotName || seqName} déverrouillé`, `${shotName || seqName} unlocked`))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -294,25 +298,25 @@ function LockControl({ project, kind, seqName, shotName, own, inherited, onChang
   if (inherited && !own) {
     return (
       <div style={{ ..._lbl, marginTop: 6, textTransform: 'none', letterSpacing: 0, display: 'flex', gap: 6, alignItems: 'center' }}>
-        <Lock size={11} strokeWidth={1.9} /> Verrouillé avec sa séquence {seqName} ({inherited.by})
+        <Lock size={11} strokeWidth={1.9} /> {tr('Verrouillé avec sa séquence', 'Locked with its sequence')} {seqName} ({inherited.by})
       </div>
     )
   }
   if (!own) {
     return (
       <ProdBtn full variant="ghost" onClick={() => { void call(true) }} disabled={busy} style={{ marginTop: 6 }}>
-        <Lock size={11} strokeWidth={1.75} /> Verrouiller
+        <Lock size={11} strokeWidth={1.75} /> {tr('Verrouiller', 'Lock')}
       </ProdBtn>
     )
   }
   return (
     <div style={{ marginTop: 6 }}>
       <div style={{ ..._lbl, textTransform: 'none', letterSpacing: 0, display: 'flex', gap: 6, alignItems: 'center' }}>
-        <Lock size={11} strokeWidth={1.9} /> Verrouillé par {own.by}
+        <Lock size={11} strokeWidth={1.9} /> {tr('Verrouillé par', 'Locked by')} {own.by}
       </div>
       {!asking ? (
         <ProdBtn full variant="ghost" onClick={() => setAsking(true)} style={{ marginTop: 6 }}>
-          <LockOpen size={11} strokeWidth={1.75} /> Déverrouiller
+          <LockOpen size={11} strokeWidth={1.75} /> {tr('Déverrouiller', 'Unlock')}
         </ProdBtn>
       ) : (
         <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
@@ -320,7 +324,7 @@ function LockControl({ project, kind, seqName, shotName, own, inherited, onChang
             <SlideToConfirm width="fill" height={34} label={t('confirm.slideToUnlock')} disabled={busy}
               onConfirm={() => call(false, UNLOCK_PHRASE)} />
           </div>
-          <ProdBtn variant="ghost" size="sm" onClick={() => setAsking(false)} disabled={busy} title="Annuler">
+          <ProdBtn variant="ghost" size="sm" onClick={() => setAsking(false)} disabled={busy} title={tr('Annuler', 'Cancel')}>
             <X size={10} strokeWidth={1.75} />
           </ProdBtn>
         </div>
@@ -689,6 +693,7 @@ function GroupSection({ group, setState, setSelection }: {
   setState:     (patch: (prev: ProductionState) => ProductionState) => void
   setSelection: (s: Selection) => void
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const rename = (v: string) => {
     const n = v
@@ -707,7 +712,7 @@ function GroupSection({ group, setState, setSelection }: {
   }
   return (
     <div style={_pad}>
-      <div style={_lbl}>{group.type} · GROUPE</div>
+      <div style={_lbl}>{group.type} {tr('· GROUPE', '· GROUP')}</div>
       <input value={group.name} onChange={e => rename(e.target.value)} style={{ ..._input, width: '100%' }} />
       <ProdBtn full variant="danger" onClick={remove} style={{ marginTop: 8 }}>
         <Trash2 size={11} strokeWidth={1.75} /> {t('prod.delete')}
@@ -744,6 +749,7 @@ function ShotCreateSection({ state, setState, setSelection }: {
   setState:     (patch: (prev: ProductionState) => ProductionState) => void
   setSelection: (s: Selection) => void
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const [num, setNum] = useState('')
   const [sub, setSub] = useState('')
@@ -778,7 +784,7 @@ function ShotCreateSection({ state, setState, setSelection }: {
         <SplitNumInputs main={num} sub={sub} setMain={setNum} setSub={setSub} onEnter={create} />
         <input
           value={label}
-          placeholder="Label (optionnel)"
+          placeholder={tr('Label (optionnel)', 'Label (optional)')}
           onChange={e => setLabel(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') create() }}
           style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
@@ -799,6 +805,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
   setSelection:    (s: Selection) => void
   shotStepTokens: string[]
 }) {
+  const { tr } = useTr()
   const { t }         = useI18n()
   const [shotNum, setShotNum] = useState('')
   const [shotSub, setShotSub] = useState('')
@@ -815,14 +822,14 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
     const newName = formatNumber(n, SEQ_PADDING)
     if (newName === seq.name) return true
     if (state.sequences.some(s => s.id !== seq.id && s.name === newName)) {
-      toast.error(`${newName} existe déjà`); return false
+      toast.error(tr(`${newName} existe déjà`, `${newName} already exists`)); return false
     }
     setRenaming(true)
     try {
       await productionSync.flush()            // no late save of the old name after the rename
       const r = await api.renameSeqShot(project, 'seq', seq.name, '', newName)
       await productionSync.reload()           // the server holds the new name, the folders, the tokens
-      toast.success(`${seq.name} renommée en ${newName}`)
+      toast.success(tr(`${seq.name} renommée en ${newName}`, `${seq.name} renamed to ${newName}`))
       for (const w of r.warnings ?? []) toast.warning(w)
       return true
     } catch (e) {
@@ -838,10 +845,10 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
     setRenderBusy(true)
     try {
       const r = await api.createSequenceRenderScene(project, seq.name)
-      if (!r.created) toast.info(`La scène de rendu existe déjà : ${r.path}`)
+      if (!r.created) toast.info(tr(`La scène de rendu existe déjà : ${r.path}`, `The render scene already exists: ${r.path}`))
       else {
-        const missing = r.without_stage?.length ? ` · sans stage : ${r.without_stage.join(', ')}` : ''
-        toast.success(`Scène de rendu créée (${r.shots?.length ?? 0} shots)${missing}`)
+        const missing = r.without_stage?.length ? tr(` · sans stage : ${r.without_stage.join(', ')}`, ` · without stage: ${r.without_stage.join(', ')}`) : ''
+        toast.success(tr(`Scène de rendu créée (${r.shots?.length ?? 0} shots)${missing}`, `Render scene created (${r.shots?.length ?? 0} shots)${missing}`))
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
@@ -854,7 +861,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
   const remove = () => {
     archiveDel.request(
       { kind: 'seq', seq: seq.name },
-      `séquence ${seq.name}`,
+      tr(`séquence ${seq.name}`, `sequence ${seq.name}`),
       () => {
         setState(prev => ({
           ...prev,
@@ -939,21 +946,21 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
   return (
     <>
       <div style={_pad}>
-        <div style={_lbl}>SÉQUENCE · {seq.name}{seq.label ? ` — ${seq.label}` : ''}</div>
+        <div style={_lbl}>{tr('SÉQUENCE ·', 'SEQUENCE ·')} {seq.name}{seq.label ? ` — ${seq.label}` : ''}</div>
         <fieldset disabled={locked} style={_lockedFieldset}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
           <SplitNumberField value={seqNum} onCommit={changeSeqNumber} busy={renaming} />
           <input
             value={seq.label ?? ''}
             onChange={e => patchSeq({ label: e.target.value || undefined })}
-            placeholder="Label (optionnel)"
+            placeholder={tr('Label (optionnel)', 'Label (optional)')}
             style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
           />
           <SeqColorPicker seq={seq} onPick={c => patchSeq({ color: c })} onReset={() => patchSeq({ color: undefined })} />
         </div>
         </fieldset>
         <ProdBtn full variant="ghost" onClick={() => { void openFolder({ kind: 'seq', seq: seq.name }, seq.name) }} style={{ marginTop: 6 }}>
-          <FolderOpen size={11} strokeWidth={1.75} /> Ouvrir dans le Folder Manager
+          <FolderOpen size={11} strokeWidth={1.75} /> {tr('Ouvrir dans le Folder Manager', 'Open in the Folder Manager')}
         </ProdBtn>
         <LockControl project={project} kind="seq" seqName={seq.name} shotName=""
                      own={seq.locked} inherited={undefined} onChange={setLock} />
@@ -965,12 +972,12 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
       </div>
 
       <div style={_pad}>
-        <div style={_lbl}>RENDU</div>
+        <div style={_lbl}>{tr('RENDU', 'RENDER')}</div>
         <ProdBtn full onClick={() => { void makeRenderScene() }} disabled={renderBusy}>
-          <Clapperboard size={12} strokeWidth={1.75} /> {renderBusy ? 'Création en cours…' : 'Scène de rendu Houdini'}
+          <Clapperboard size={12} strokeWidth={1.75} /> {renderBusy ? tr('Création en cours…', 'Creating…') : tr('Scène de rendu Houdini', 'Houdini render scene')}
         </ProdBtn>
         <div style={{ ..._lbl, marginTop: 6, textTransform: 'none', letterSpacing: 0 }}>
-          Un FLUX Shot et un ROP Karma par shot, dans {seq.name}_render.hip. Une scène existante n'est jamais écrasée.
+          {tr('Un FLUX Shot et un ROP Karma par shot, dans', 'One FLUX Shot and one Karma ROP per shot, in')} {seq.name}{tr('_render.hip. Une scène existante n\'est jamais écrasée.', '_render.hip. An existing scene is never overwritten.')}
         </div>
       </div>
 
@@ -990,7 +997,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
           <SplitNumInputs main={shotNum} sub={shotSub} setMain={setShotNum} setSub={setShotSub} onEnter={createShot} />
           <input
             value={shotLabelInput}
-            placeholder="Label (optionnel)"
+            placeholder={tr('Label (optionnel)', 'Label (optional)')}
             onChange={e => setShotLabelInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') createShot() }}
             style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
@@ -1003,7 +1010,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
 
       <fieldset disabled={locked} style={_lockedFieldset}>
       <div style={_pad}>
-        <div style={_lbl}>{t('prod.newTask')} (séquence)</div>
+        <div style={_lbl}>{t('prod.newTask')} {tr('(séquence)', '(sequence)')}</div>
         <input
           value={taskName}
           onChange={e => setTaskName(e.target.value)}
@@ -1013,7 +1020,7 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
         <datalist id="prod-shot-task-tokens">
           {shotStepTokens.map(x => <option key={x} value={x} />)}
         </datalist>
-        <div style={{ ..._lbl, marginTop: 6 }}>SUBTASK (optionnel)</div>
+        <div style={{ ..._lbl, marginTop: 6 }}>{tr('SUBTASK (optionnel)', 'SUBTASK (optional)')}</div>
         <input
           value={taskSubtask}
           onChange={e => setTaskSubtask(e.target.value)}
@@ -1038,6 +1045,7 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
   setSelection:    (s: Selection) => void
   shotStepTokens: string[]
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const seq = state.sequences.find(s => s.id === shot.seq_id) ?? null
   const [taskName, setTaskName]     = useState('')
@@ -1053,14 +1061,14 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
     if (newName === shot.name) return true
     if (!seq) return false
     if (state.shots.some(s => s.id !== shot.id && s.seq_id === shot.seq_id && s.name === newName)) {
-      toast.error(`${newName} existe déjà dans ${seq.name}`); return false
+      toast.error(tr(`${newName} existe déjà dans ${seq.name}`, `${newName} already exists in ${seq.name}`)); return false
     }
     setRenaming(true)
     try {
       await productionSync.flush()
       const r = await api.renameSeqShot(project, 'shot', seq.name, shot.name, newName)
       await productionSync.reload()
-      toast.success(`${shot.name} renommé en ${newName}`)
+      toast.success(tr(`${shot.name} renommé en ${newName}`, `${shot.name} renamed to ${newName}`))
       for (const w of r.warnings ?? []) toast.warning(w)
       return true
     } catch (e) {
@@ -1131,27 +1139,27 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
           <input
             value={shot.label ?? ''}
             onChange={e => patchShot({ label: e.target.value || undefined })}
-            placeholder="Label (optionnel)"
+            placeholder={tr('Label (optionnel)', 'Label (optional)')}
             style={{ ..._input, flex: 1, fontFamily: 'var(--sans)' }}
           />
         </div>
-        <div style={{ ..._lbl, marginTop: 8 }}>Plage d'images (stage USD)</div>
+        <div style={{ ..._lbl, marginTop: 8 }}>{tr('Plage d\'images (stage USD)', 'Frame range (USD stage)')}</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <input
             value={shot.frame_start ?? ''}
             onChange={e => patchShot({ frame_start: parseFrame(e.target.value) })}
-            placeholder="Debut" style={{ ..._input, flex: 1 }}
+            placeholder={tr('Debut', 'Start')} style={{ ..._input, flex: 1 }}
           />
           <input
             value={shot.frame_end ?? ''}
             onChange={e => patchShot({ frame_end: parseFrame(e.target.value) })}
-            placeholder="Fin" style={{ ..._input, flex: 1 }}
+            placeholder={tr('Fin', 'End')} style={{ ..._input, flex: 1 }}
           />
         </div>
         </fieldset>
         <ProdBtn full variant="ghost" disabled={!seq} style={{ marginTop: 6 }}
                  onClick={() => { if (seq) void openFolder({ kind: 'shot', seq: seq.name, shot: shot.name }, `${seq.name} · ${shot.name}`) }}>
-          <FolderOpen size={11} strokeWidth={1.75} /> Ouvrir dans le Folder Manager
+          <FolderOpen size={11} strokeWidth={1.75} /> {tr('Ouvrir dans le Folder Manager', 'Open in the Folder Manager')}
         </ProdBtn>
         {seq && (
           <LockControl project={project} kind="shot" seqName={seq.name} shotName={shot.name}
@@ -1181,7 +1189,7 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
       </div>
 
       <AssetsPicker state={state} setState={setState} entityKind="shot" entity={shot} project={project}
-                    title={shot.inherit_assets ? 'Casting du shot (en plus de la sequence)' : undefined} />
+                    title={shot.inherit_assets ? tr('Casting du shot (en plus de la sequence)', 'Shot casting (on top of the sequence one)') : undefined} />
 
       {!shot.inherit_steps && (
         <div style={_pad}>
@@ -1195,7 +1203,7 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
           <datalist id="prod-shot-task-tokens">
             {shotStepTokens.map(x => <option key={x} value={x} />)}
           </datalist>
-          <div style={{ ..._lbl, marginTop: 6 }}>TASK (optionnel)</div>
+          <div style={{ ..._lbl, marginTop: 6 }}>{tr('TASK (optionnel)', 'TASK (optional)')}</div>
           <input
             value={taskSubtask}
             onChange={e => setTaskSubtask(e.target.value)}
@@ -1222,6 +1230,7 @@ function AssetsPicker({ state, setState, entityKind, entity, title, project }: {
   entity:     ProductionSequence | ProductionShot
   title?:     string
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const profile = useProfile(project)
   const [modalOpen, setModalOpen] = useState(false)
@@ -1253,7 +1262,7 @@ function AssetsPicker({ state, setState, entityKind, entity, title, project }: {
         <span style={{ fontSize: 10.5, color: 'var(--ink-4)' }}>· {linked.length}</span>
         <span style={{ flex: 1 }} />
         <ProdBtn size="sm" variant="ghost" onClick={() => setModalOpen(true)}>
-          <Plus size={10} strokeWidth={2} /> Ajouter
+          <Plus size={10} strokeWidth={2} /> {tr('Ajouter', 'Add')}
         </ProdBtn>
       </div>
 
@@ -1267,7 +1276,7 @@ function AssetsPicker({ state, setState, entityKind, entity, title, project }: {
             const color = a ? profile.color('type', a.type) : 'var(--ink-4)'
             return (
               <span key={l.id}
-                    title={l.origin === 'auto' ? `${l.ref} (ajoute par une anim publiee)` : l.ref}
+                    title={l.origin === 'auto' ? tr(`${l.ref} (ajoute par une anim publiee)`, `${l.ref} (added by a published anim)`) : l.ref}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 4,
                       padding: '3px 9px', borderRadius: 999,
@@ -1276,13 +1285,13 @@ function AssetsPicker({ state, setState, entityKind, entity, title, project }: {
                     }}>
                 {a?.name ?? l.ref}
                 {(l.count ?? 1) > 1 && <span style={{ opacity: 0.85 }}>x{l.count}</span>}
-                <span title="Une instance de moins" onClick={() => setCount(l.id, -1)}
+                <span title={tr('Une instance de moins', 'One instance less')} onClick={() => setCount(l.id, -1)}
                       style={{ cursor: 'pointer', opacity: 0.75, padding: '0 2px' }}>-</span>
-                <span title="Une instance de plus" onClick={() => setCount(l.id, 1)}
+                <span title={tr('Une instance de plus', 'One instance more')} onClick={() => setCount(l.id, 1)}
                       style={{ cursor: 'pointer', opacity: 0.75, padding: '0 2px' }}>+</span>
                 {a && <VersionPin project={project} name={a.name} value={l.version ?? ''}
                                   onChange={v => setVersion(l.id, v)} />}
-                <span title="Retirer" onClick={() => removeChip(l.id)}
+                <span title={tr('Retirer', 'Remove')} onClick={() => removeChip(l.id)}
                       style={{ cursor: 'pointer', opacity: 0.75 }}>×</span>
               </span>
             )
@@ -1354,6 +1363,7 @@ function AssetsPickerModal({ state, setState, entityKind, entity, onClose }: {
   entity:     ProductionSequence | ProductionShot
   onClose:    () => void
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const profile = useProfile(useProject().project)
   const [query, setQuery] = useState('')
@@ -1413,10 +1423,10 @@ function AssetsPickerModal({ state, setState, entityKind, entity, onClose }: {
         }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{title}</div>
           <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>
-            {t('prod.tabAssets')} · {linkedIds.size} lié{linkedIds.size > 1 ? 's' : ''}
+            {t('prod.tabAssets')} · {linkedIds.size} {tr('lié', 'linked')}{linkedIds.size > 1 ? 's' : ''}
           </span>
           <span style={{ flex: 1 }} />
-          <button onClick={onClose} title="Fermer" style={{
+          <button onClick={onClose} title={tr('Fermer', 'Close')} style={{
             width: 26, height: 22, borderRadius: 4, border: '1px solid var(--rule-2)',
             background: 'var(--paper-2)', color: 'var(--ink-2)', cursor: 'pointer',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -1428,7 +1438,7 @@ function AssetsPickerModal({ state, setState, entityKind, entity, onClose }: {
             autoFocus
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Rechercher un asset…"
+            placeholder={tr('Rechercher un asset…', 'Search an asset…')}
             style={{
               width: '100%', height: 32,
               background: 'var(--paper-2)', color: 'var(--ink)',
@@ -1441,7 +1451,7 @@ function AssetsPickerModal({ state, setState, entityKind, entity, onClose }: {
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '12px 18px' }}>
           {state.assets.length === 0 && (
-            <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>Aucun asset dans ce projet.</div>
+            <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucun asset dans ce projet.', 'No asset in this project.')}</div>
           )}
           {TYPE_ORDER.map(cls => {
             const arr = byCategory.get(cls) ?? []
@@ -1489,7 +1499,7 @@ function AssetsPickerModal({ state, setState, entityKind, entity, onClose }: {
           display: 'flex', justifyContent: 'flex-end', gap: 8,
           padding: '12px 18px', borderTop: '1px solid var(--rule)',
         }}>
-          <ProdBtn variant="ghost" onClick={onClose}>Fermer</ProdBtn>
+          <ProdBtn variant="ghost" onClick={onClose}>{tr('Fermer', 'Close')}</ProdBtn>
         </div>
       </div>
     </div>
@@ -1502,12 +1512,13 @@ function SeqColorPicker({ seq, onPick, onReset }: {
   onPick:  (hex: string) => void
   onReset: () => void
 }) {
+  const { tr } = useTr()
   const effective = seq.color || defaultSeqColor(seq.id || seq.name)
   const shotShade = shotColorFromSeqColor(effective)
   const isCustom = !!seq.color
   return (
     <label
-      title={`Couleur de la séquence · shot: dérivé\nClic-droit : réinitialiser`}
+      title={tr(`Couleur de la séquence · shot: dérivé\nClic-droit : réinitialiser`, 'Sequence color · shot: derived Right-click: reset')}
       onContextMenu={e => { e.preventDefault(); if (isCustom) onReset() }}
       style={{
         position: 'relative', width: 30, minHeight: 32,

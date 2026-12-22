@@ -9,6 +9,7 @@ import { api } from '../../api/client'
 import type { HoudiniBackupScan } from '../../api/client'
 import { Btn, Check, SecTitle } from '../../components/shared/ui'
 import { toast } from 'sonner'
+import { useTr } from '../../i18n'
 
 const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
@@ -22,6 +23,7 @@ export function humanSize(n: number): string {
 }
 
 export function HoudiniBackupsPanel({ activeProject }: { activeProject: string | null }) {
+  const { tr } = useTr()
   const [scan, setScan] = useState<HoudiniBackupScan | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -44,11 +46,11 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
 
   const clean = async () => {
     if (!activeProject || picked.size === 0) return
-    if (!window.confirm(`Supprimer definitivement ${picked.size} backup(s) Houdini ? Pas d annulation.`)) return
+    if (!window.confirm(tr(`Supprimer definitivement ${picked.size} backup(s) Houdini ? Pas d annulation.`, `Permanently delete ${picked.size} Houdini backup(s)? No undo.`))) return
     setBusy(true)
     try {
       const r = await api.applyHoudiniBackups(activeProject, [...picked])
-      toast.success(`${r.deleted} backup(s) supprime(s), ${humanSize(r.freed)} liberes`)
+      toast.success(tr(`${r.deleted} backup(s) supprime(s), ${humanSize(r.freed)} liberes`, `${r.deleted} backup(s) deleted, ${humanSize(r.freed)} freed`))
       r.errors.slice(0, 3).forEach(e => toast.warning(e))
       await analyse()
     } catch (e) {
@@ -63,40 +65,38 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
 
   return (
     <div style={{ marginBottom: 20 }}>
-      <SecTitle>Backups Houdini</SecTitle>
+      <SecTitle>{tr('Backups Houdini', 'Houdini backups')}</SecTitle>
       <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 10, lineHeight: 1.5 }}>
-        Projet actif : backups Houdini des travaux FLUX Work (backup/, *_bak*) et copies d autosave de ce poste, plus
-        vieux que le reglage avance. Le plus recent de chaque scene reste, les versions wNNN ne sont jamais touchees.
-        Suppression definitive.
+        {tr('Projet actif : backups Houdini des travaux FLUX Work (backup/, *_bak*) et copies d autosave de ce poste, plus vieux que le reglage avance. Le plus recent de chaque scene reste, les versions wNNN ne sont jamais touchees. Suppression definitive.', 'Active project: Houdini backups of FLUX Work files (backup/, *_bak*) and autosave copies of this machine, older than the advanced setting. The most recent of each scene stays, wNNN versions are never touched. Permanent deletion.')}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <Btn onClick={() => { void analyse() }} disabled={!activeProject || busy}
-          title={activeProject ? undefined : 'Aucun projet actif'}>
+          title={activeProject ? undefined : tr('Aucun projet actif', 'No active project')}>
           <Search size={12} strokeWidth={2} />
-          {busy ? 'Analyse…' : 'Analyser'}
+          {busy ? tr('Analyse…', 'Scanning…') : tr('Analyser', 'Scan')}
         </Btn>
-        {!activeProject && <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>Aucun projet actif.</span>}
+        {!activeProject && <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>{tr('Aucun projet actif.', 'No active project.')}</span>}
       </div>
 
       {scan && !scan.enabled && (
-        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>Cleaner coupe (reglage avance a 0 jour).</div>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{tr('Cleaner coupe (reglage avance a 0 jour).', 'Cleaner off (advanced setting at 0 days).')}</div>
       )}
       {scan && scan.enabled && (
         <div style={{ border: '1px solid var(--rule-2)', borderRadius: 6, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', fontSize: 11,
                         background: 'var(--paper-2)', borderBottom: '1px solid var(--rule)' }}>
-            <span><b>{items.length}</b> backup(s) de plus de {scan.days} j · {humanSize(scan.total_size)}</span>
-            <span style={{ color: 'var(--ink-3)' }}>{scan.kept} gardé(s)</span>
+            <span><b>{items.length}</b> {tr('backup(s) de plus de', 'backup(s) older than')} {scan.days} {tr('j', 'd')} · {humanSize(scan.total_size)}</span>
+            <span style={{ color: 'var(--ink-3)' }}>{scan.kept} {tr('gardé(s)', 'kept')}</span>
             <div style={{ flex: 1 }} />
-            <Btn ghost sm onClick={() => setPicked(new Set(items.map(i => i.id)))}>Tout</Btn>
-            <Btn ghost sm onClick={() => setPicked(new Set())}>Aucun</Btn>
+            <Btn ghost sm onClick={() => setPicked(new Set(items.map(i => i.id)))}>{tr('Tout', 'All')}</Btn>
+            <Btn ghost sm onClick={() => setPicked(new Set())}>{tr('Aucun', 'None')}</Btn>
             <Btn primary sm onClick={() => { void clean() }} disabled={busy || picked.size === 0}>
               <Trash2 size={11} strokeWidth={2} />
-              Nettoyer ({picked.size} · {humanSize(pickedSize)})
+              {tr('Nettoyer (', 'Clean (')}{picked.size} · {humanSize(pickedSize)})
             </Btn>
           </div>
           {items.length === 0 && (
-            <div style={{ padding: 12, fontSize: 11, color: 'var(--ink-3)' }}>Rien a nettoyer.</div>
+            <div style={{ padding: 12, fontSize: 11, color: 'var(--ink-3)' }}>{tr('Rien a nettoyer.', 'Nothing to clean.')}</div>
           )}
           {items.map(i => (
             <div key={i.id}
@@ -108,7 +108,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
               <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                 title={i.path}>{i.path}</span>
               <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-3)', width: 130, textAlign: 'right', flexShrink: 0 }}>
-                {i.age_days} j · {humanSize(i.size)}
+                {i.age_days} {tr('j', 'd')} · {humanSize(i.size)}
               </span>
             </div>
           ))}

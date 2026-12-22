@@ -27,7 +27,7 @@ import type { UsdAssetInfo } from '../../api/client'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { useProject } from '../../ProjectContext'
 import { useProfile } from '../../hooks/useProfile'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr, trNow } from '../../i18n'
 import { assetUsdVersions } from './MenuEdit'
 import type {
   ProductionAsset as Asset, ProductionPublish, ProductionSequence,
@@ -159,6 +159,7 @@ type SpecSnapshot = { tabs: Tab[]; activeKey: string; entityId: string | undefin
 const specSessionKey = (project: string) => `prod.specTabs:${project}`
 
 export function MenuSpec({ state, setState, selection, publishesByTask, loading, initialOpen, onInitialOpenApplied, main, timeline, workspaceMode, settingsPane, entityView }: Props) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const { project } = useProject()
 
@@ -350,7 +351,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
-      <div role="tablist" aria-label="Onglets de production" style={{
+      <div role="tablist" aria-label={tr('Onglets de production', 'Production tabs')} style={{
         display: 'flex', alignItems: 'flex-end',
         padding: '2px 6px 0',
         borderBottom: '1px solid var(--rule)', background: 'var(--paper)',
@@ -403,7 +404,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
       {displayedTabs.some(tab => tab.kind === 'settings') && <div style={{ display: active.kind === 'settings' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{settingsPane}</div>}
       {active.kind === 'entityRoot' && (() => {
         const res = resolveEntity(state, active.entityId)
-        if (!res) return <div style={_hint}>Entité introuvable</div>
+        if (!res) return <div style={_hint}>{tr('Entité introuvable', 'Entity not found')}</div>
         const view = entityView?.(active.entityId)
         if (view) return view
         return (
@@ -478,6 +479,7 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
   onReorder:      (fromKey: string, toKey: string) => void
   index:          number
 }) {
+  const { tr } = useTr()
   const { label, color, sub } = useMemo(() => {
     if (tab.kind === 'settings') return { label: 'Settings', color: 'var(--accent)', sub: '' }
     if (tab.kind === 'timeline') return { label: 'Timeline', color: 'var(--accent)', sub: '' }
@@ -493,7 +495,7 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
     if (tab.kind === 'assets') {
       const n = selectedRes && (selectedRes.kind === 'shot' || selectedRes.kind === 'seq')
         ? (selectedRes.entity.assets?.length ?? 0) : 0
-      return { label: `ASSETS LIÉS · ${n}`, color: 'var(--prod-shot)', sub: '' }
+      return { label: tr(`ASSETS LIÉS · ${n}`, `LINKED ASSETS · ${n}`), color: 'var(--prod-shot)', sub: '' }
     }
     if (tab.kind === 'entityRoot') {
       const res = resolveEntity(state, tab.entityId)
@@ -576,7 +578,7 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
       {pinnable && (
         <button
           onClick={e => { e.stopPropagation(); onTogglePin() }}
-          title={pinned ? 'Désépingler' : 'Épingler'}
+          title={pinned ? tr('Désépingler', 'Unpin') : tr('Épingler', 'Pin')}
           style={{
             width: 15, height: 15, borderRadius: 3, border: 'none',
             background: 'transparent',
@@ -591,7 +593,7 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
       {closable && (
         <button
           onClick={e => { e.stopPropagation(); onClose() }}
-          title="Fermer"
+          title={tr('Fermer', 'Close')}
           style={{
             width: 15, height: 15, borderRadius: 3, border: 'none',
             background: 'transparent', color: 'var(--ink-3)', cursor: 'pointer',
@@ -616,6 +618,7 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
   onOpenAsset: (assetId: string) => void
 }) {
   // For a shot with inherit_assets, present the seq's assets as inherited.
+  const { tr } = useTr()
   const own = entity.assets ?? []
   const inherited = useMemo(() => {
     if (entityKind !== 'shot') return []
@@ -672,7 +675,7 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
   if (total === 0) {
     return (
       <div style={{ flex: 1, overflowY: 'auto', padding: '18px 20px', color: 'var(--ink-4)', fontSize: 11 }}>
-        Aucun asset lié à ce {entityKind === 'shot' ? 'shot' : 'seq'}. Ajoute-en depuis le menu Edit.
+        {tr('Aucun asset lié à ce', 'No asset linked to this')} {entityKind === 'shot' ? 'shot' : 'seq'}{tr('. Ajoute-en depuis le menu Edit.', '. Add some from the Edit menu.')}
       </div>
     )
   }
@@ -698,7 +701,7 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
                 <button
                   key={asset.id}
                   onClick={() => onOpenAsset(asset.id)}
-                  title={inh ? `${asset.type}/${asset.name} (hérité de ${seqOfShot?.name ?? 'seq'})` : `${asset.type}/${asset.name}`}
+                  title={inh ? tr(`${asset.type}/${asset.name} (hérité de ${seqOfShot?.name ?? 'seq'})`, `${asset.type} / ${asset.name} (inherited from ${seqOfShot?.name ?? 'seq'})`) : `${asset.type}/${asset.name}`}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6,
                     padding: '7px 14px', borderRadius: 10,
@@ -718,7 +721,7 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
                     <span style={{
                       fontSize: 10, padding: '1px 5px', borderRadius: 3,
                       background: 'rgba(0,0,0,0.25)', letterSpacing: '0.05em',
-                    }}>hérité</span>
+                    }}>{tr('hérité', 'inherited')}</span>
                   )}
                   {(() => {
                     const pin = pins.get(asset.id)
@@ -824,6 +827,7 @@ function TasksLanding({ res, setState, publishesByTask, onOpenTask, onOpenSubtas
 const USD_OPEN_KEY = 'flux.production.openUsd'
 
 function UsdAssembledNode({ name }: { name: string }) {
+  const { tr } = useTr()
   const { project } = useProject()
   const navigate = useNavigate()
   const [info, setInfo] = useState<UsdAssetInfo | null>(null)
@@ -863,8 +867,8 @@ function UsdAssembledNode({ name }: { name: string }) {
   const asm = info?.assembly ?? null
   const version = comp?.version ?? asm?.version ?? null
   const stateLabel = comp
-    ? (comp.state === 'stale' ? 'à régénérer' : comp.state === 'empty' ? 'vide' : 'à jour')
-    : asm ? (asm.broken ? `${asm.broken} lien(s) cassé(s)` : 'à jour') : 'non créé'
+    ? (comp.state === 'stale' ? tr('à régénérer', 'to regenerate') : comp.state === 'empty' ? tr('vide', 'empty') : tr('à jour', 'up to date'))
+    : asm ? (asm.broken ? tr(`${asm.broken} lien(s) cassé(s)`, `${asm.broken} broken link(s)`) : tr('à jour', 'up to date')) : tr('non créé', 'not created')
   const color = 'var(--accent)'
   const line: React.CSSProperties = {
     display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
@@ -882,11 +886,11 @@ function UsdAssembledNode({ name }: { name: string }) {
     }}>
       <div
         onClick={() => setOpen(o => !o)}
-        title="Component / assembly USD de l'asset"
+        title={tr('Component / assembly USD de l\'asset', 'USD component / assembly of the asset')}
         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', cursor: 'pointer' }}
       >
         <Layers size={12} strokeWidth={2} style={{ color, flexShrink: 0 }} />
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>USD assemblé</span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>{tr('USD assemblé', 'USD assembled')}</span>
         <span style={{ flex: 1 }} />
         <span style={{
           fontFamily: 'var(--mono)', fontSize: 10.5, fontWeight: 600, padding: '1px 6px', borderRadius: 3,
@@ -898,7 +902,7 @@ function UsdAssembledNode({ name }: { name: string }) {
           {err && <div style={{ fontSize: 11, color: 'var(--err)' }}>{err}</div>}
           {!err && info && !comp && !asm && (
             <div style={{ fontSize: 11, color: 'var(--ink-4)', lineHeight: 1.5 }}>
-              Pas encore de component pour {name} : il se crée dans la page USD (Bibliothèque).
+              {tr('Pas encore de component pour', 'No component yet for')} {name} {tr(': il se crée dans la page USD (Bibliothèque).', ': it is created in the USD page (Library).')}
             </div>
           )}
           {comp && (
@@ -907,13 +911,13 @@ function UsdAssembledNode({ name }: { name: string }) {
                 <span style={{ fontWeight: 600 }}>Component</span>
                 <span style={dim}>{comp.version} · {comp.versions.length} version(s) · {stateLabel}</span>
               </div>
-              {comp.files.length === 0 && <div style={{ ...line, ...dim }}>aucun département lié</div>}
+              {comp.files.length === 0 && <div style={{ ...line, ...dim }}>{tr('aucun département lié', 'no linked department')}</div>}
               {comp.files.map(f => (
                 <div key={f.id} style={{ ...line, paddingLeft: 10 }} title={f.base}>
                   <span style={{ width: 52, flexShrink: 0, color: 'var(--accent-hi)' }}>{f.step}</span>
                   <span style={cut}>{f.label || f.base}</span>
                   <span style={{ ...dim, color: f.found ? 'var(--ink-4)' : 'var(--err)' }}>
-                    {!f.found ? 'introuvable'
+                    {!f.found ? tr('introuvable', 'not found')
                       : f.composed_version && f.composed_version !== f.resolved_version
                         ? `${f.composed_version} → ${f.resolved_version}` : (f.resolved_version ?? '')}
                   </span>
@@ -921,7 +925,7 @@ function UsdAssembledNode({ name }: { name: string }) {
               ))}
               {comp.proposed.length > 0 && (
                 <div style={{ ...line, paddingLeft: 10, color: 'var(--warn, var(--ink-3))' }}>
-                  <span style={cut}>{comp.proposed.length} publish(s) pas encore dans le component : {comp.proposed.map(p => p.step).join(', ')}</span>
+                  <span style={cut}>{comp.proposed.length} {tr('publish(s) pas encore dans le component :', 'publish(es) not in the component yet:')} {comp.proposed.map(p => p.step).join(', ')}</span>
                 </div>
               )}
             </div>
@@ -936,7 +940,7 @@ function UsdAssembledNode({ name }: { name: string }) {
           )}
           {info && info.used_by.length > 0 && (
             <div style={line}>
-              <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>Utilisé dans</span>
+              <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Utilisé dans', 'Used in')}</span>
               <span style={cut}>{info.used_by.join(', ')}</span>
             </div>
           )}
@@ -944,9 +948,9 @@ function UsdAssembledNode({ name }: { name: string }) {
             {project && (comp?.last || asm?.file) && (
               <OpenInMenu project={project} relPath={projectRelPath(project, (comp?.last || asm?.file) as string)} />
             )}
-            <button onClick={() => navigate('/usd', { state: { openUsd: name } })} style={_miniBtn}>Ouvrir la page USD</button>
+            <button onClick={() => navigate('/usd', { state: { openUsd: name } })} style={_miniBtn}>{tr('Ouvrir la page USD', 'Open the USD page')}</button>
             <button onClick={() => { void load() }} disabled={busy} style={{ ..._miniBtn, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <RefreshCw size={10} strokeWidth={2} />{busy ? 'Lecture…' : 'Relire'}
+              <RefreshCw size={10} strokeWidth={2} />{busy ? tr('Lecture…', 'Reading…') : tr('Relire', 'Reload')}
             </button>
           </div>
         </div>
@@ -960,6 +964,7 @@ function UsdAssembledNode({ name }: { name: string }) {
 const RENDER_PRESET = 'builtin:sequence_render:'
 
 function SeqRenderSceneNode({ seq }: { seq: string }) {
+  const { tr } = useTr()
   const { project } = useProject()
   const [file, setFile] = useState<string | null>(null)
   const [exists, setExists] = useState(false)
@@ -984,11 +989,11 @@ function SeqRenderSceneNode({ seq }: { seq: string }) {
   const open = async () => {
     if (!project) return
     setBusy(true)
-    const id = toast.loading(exists ? `Ouverture de ${file} dans Houdini…` : `Création de la scène de rendu ${seq}…`)
+    const id = toast.loading(exists ? tr(`Ouverture de ${file} dans Houdini…`, `Opening ${file} in Houdini…`) : tr(`Création de la scène de rendu ${seq}…`, `Creating the render scene ${seq} …`))
     try {
       const r = await api.launchPreset(project, RENDER_PRESET + seq, 'houdini')
-      if (r.launched) toast.success(`Houdini lancé · ${r.scene.split(/[\/]/).pop()}`, { id, duration: 4000 })
-      else toast.error('Houdini introuvable', { id, duration: 6000 })
+      if (r.launched) toast.success(tr(`Houdini lancé · ${r.scene.split(/[\/]/).pop()}`, `Houdini launched · ${r.scene.split(/[\/]/).pop()}`), { id, duration: 4000 })
+      else toast.error(tr('Houdini introuvable', 'Houdini not found'), { id, duration: 6000 })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e), { id, duration: 6000 })
     } finally {
@@ -1004,19 +1009,19 @@ function SeqRenderSceneNode({ seq }: { seq: string }) {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px' }}>
         <Clapperboard size={12} strokeWidth={2} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>Scène de rendu</span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>{tr('Scène de rendu', 'Render scene')}</span>
         <span style={{ flex: 1 }} />
         <span style={{
           fontFamily: 'var(--mono)', fontSize: 10.5, fontWeight: 600, padding: '1px 6px', borderRadius: 3,
           background: exists ? 'var(--accent-soft)' : 'var(--paper)', color: exists ? 'var(--accent-hi)' : 'var(--ink-4)',
-        }}>{exists ? 'prête' : 'à créer'}</span>
+        }}>{exists ? tr('prête', 'ready') : tr('à créer', 'to create')}</span>
       </div>
       <div style={{ padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
           title={file ?? ''}>{file ?? `${seq}_render.hip`}</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button onClick={() => { void open() }} disabled={busy || !project} style={_miniBtn}>
-            {busy ? (exists ? 'Ouverture…' : 'Création…') : 'Ouvrir dans Houdini'}
+            {busy ? (exists ? tr('Ouverture…', 'Opening…') : tr('Création…', 'Creating…')) : tr('Ouvrir dans Houdini', 'Open in Houdini')}
           </button>
         </div>
       </div>
@@ -1029,13 +1034,13 @@ const HOUDINI_WORK_TASKS = new Set(['cfx', 'fx', 'light', 'render'])   // backen
 
 async function openHoudiniWork(project: string, ref: { seq: string; shot: string }, task: string) {
   const label = [ref.seq, ref.shot, task].filter(Boolean).join(' ')
-  const id = toast.loading(`Ouverture du travail ${label}…`)
+  const id = toast.loading(trNow(`Ouverture du travail ${label}…`, `Opening the work file ${label} …`))
   try {
     const r = await api.openHoudiniWork(project, ref.seq, ref.shot, task)
     const file = r.hip.split(/[\\/]/).pop()
-    if (r.mode === 'sent') toast.success(`Envoyé à Houdini · ${file}`, { id, duration: 4000 })
-    else if (r.mode === 'launched') toast.success(`Houdini lancé · ${file}`, { id, duration: 4000 })
-    else toast.error('Houdini introuvable', { id, duration: 6000 })
+    if (r.mode === 'sent') toast.success(trNow(`Envoyé à Houdini · ${file}`, `Sent to Houdini · ${file}`), { id, duration: 4000 })
+    else if (r.mode === 'launched') toast.success(trNow(`Houdini lancé · ${file}`, `Houdini launched · ${file}`), { id, duration: 4000 })
+    else toast.error(trNow('Houdini introuvable', 'Houdini not found'), { id, duration: 6000 })
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e), { id, duration: 6000 })
   }
@@ -1058,6 +1063,7 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
   inherited?:         boolean
   houdiniWork?:       { seq: string; shot: string } | null
 }) {
+  const { tr } = useTr()
   const { project } = useProject()
   const [expanded, setExpanded] = useState(false)
   const [hoveredSub, setHoveredSub] = useState<string | null>(null)
@@ -1121,18 +1127,18 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
         <button style={_menuItem} onClick={() => { void fav.toggle(); setMenu(null) }}>
           <Heart size={12} strokeWidth={1.75} color={fav.isFavorite ? 'var(--accent-hi)' : 'var(--ink-3)'}
                  fill={fav.isFavorite ? 'var(--accent)' : 'none'} />
-          {fav.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris (notifications)'}
+          {fav.isFavorite ? tr('Retirer des favoris', 'Remove from favorites') : tr('Ajouter aux favoris (notifications)', 'Add to favorites (notifications)')}
         </button>
         {!inherited && (
           <button style={_menuItem} onClick={() => { setMenu(null); onOpenHeader() }}>
             <Layers size={12} strokeWidth={1.75} color="var(--ink-3)" />
-            Ouvrir la tâche
+            {tr('Ouvrir la tâche', 'Open the task')}
           </button>
         )}
         {houdiniWork && project && (
           <button style={_menuItem} onClick={() => { setMenu(null); void openHoudiniWork(project, houdiniWork, task.name) }}>
             <FolderOpen size={12} strokeWidth={1.75} color="var(--ink-3)" />
-            Ouvrir le travail Houdini
+            {tr('Ouvrir le travail Houdini', 'Open the Houdini work file')}
           </button>
         )}
       </div>
@@ -1163,7 +1169,7 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
           cursor: inherited ? 'default' : 'pointer',
           paddingBottom: isOpen ? 6 : 0,
         }}
-        title={inherited ? 'Hérité de la séquence' : 'Ouvrir la tâche (tous les subtasks). Clic droit : favoris'}
+        title={inherited ? tr('Hérité de la séquence', 'Inherited from the sequence') : tr('Ouvrir la tâche (tous les subtasks). Clic droit : favoris', 'Open the task (all subtasks). Right-click: favorites')}
       >
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--paper)', flexShrink: 0, opacity: 0.9 }} />
         <span style={{ fontFamily: 'var(--sans)', fontSize: 12, fontWeight: 600, color: 'var(--paper)' }}>{task.name}</span>
@@ -1172,7 +1178,7 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
             fontFamily: 'var(--sans)', fontSize: 10.5, fontWeight: 500,
             padding: '1px 6px', borderRadius: 3,
             background: 'rgba(255,255,255,0.18)', color: 'var(--paper)',
-          }}>hérité</span>
+          }}>{tr('hérité', 'inherited')}</span>
         )}
         <span style={{ flex: 1 }} />
         {fav.isFavorite && (
@@ -1262,6 +1268,7 @@ function TaskStrip({ task, activeSub, publishCount, onOpenTask, onOpenSubtask, a
   onOpenTask:    () => void
   onOpenSubtask: (sub: string) => void
 }) {
+  const { tr } = useTr()
   const color = taskColorFromName(task.name)
   const chip = (label: string, on: boolean, onClick: () => void, title?: string) => (
     <button key={label} onClick={onClick} title={title}
@@ -1290,7 +1297,7 @@ function TaskStrip({ task, activeSub, publishCount, onOpenTask, onOpenSubtask, a
           <div
             onWheel={e => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += e.deltaY }}
             className="chip-row" style={{ gap: 5, flex: 1 }}>
-            {chip('Tout', activeSub === null, onOpenTask, 'La tâche entière')}
+            {chip(tr('Tout', 'All'), activeSub === null, onOpenTask, tr('La tâche entière', 'The whole task'))}
             {task.known_tasks.map(sub => chip(sub, sub === activeSub, () => onOpenSubtask(sub)))}
           </div>
         </>

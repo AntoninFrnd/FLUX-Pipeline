@@ -694,13 +694,13 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                 onClick={e => { e.stopPropagation(); setSearchResults(null) }}
                 style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', color: 'var(--ink-4)', fontSize: 10.5, fontFamily: 'var(--mono)', padding: '2px 6px', borderRadius: 4, border: '1px solid var(--rule-2)' }}
               >
-                <X size={9} strokeWidth={2} /> Fermer
+                <X size={9} strokeWidth={2} /> {tr('Fermer', 'Close')}
               </div>
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
               {searchResults.length === 0 && !findLoading ? (
                 <div style={{ padding: '20px 12px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 11, fontStyle: 'italic' }}>
-                  Aucun dossier correspondant
+                  {tr('Aucun dossier correspondant', 'No matching folder')}
                 </div>
               ) : searchResults.map((r, i) => (
                 <div

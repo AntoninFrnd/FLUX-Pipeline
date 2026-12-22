@@ -16,12 +16,14 @@
 export type ExportOptionType = 'bool' | 'enum' | 'int' | 'float' | 'string'
 
 export interface ExportOption {
+  labelEn?: string
+  hintEn?: string
   key: string
   label: string
   type: ExportOptionType
   default: boolean | string | number
   tier: 'common' | 'advanced'
-  choices?: { value: string; label: string }[]   // enum only
+  choices?: { value: string; label: string; labelEn?: string }[]   // enum only
   dependsOn?: string                              // greyed out when this bool key is false
   hint?: string
 }
@@ -150,7 +152,7 @@ const USD: ExportOption[] = [
   { key: 'convertMaterialsTo', label: 'Materials to', type: 'enum', default: 'UsdPreviewSurface', tier: 'advanced',
     choices: [
       { value: 'UsdPreviewSurface', label: 'UsdPreviewSurface' }, { value: 'MaterialX', label: 'MaterialX' },
-      { value: 'none', label: 'Aucune conversion' },
+      { value: 'none', label: 'Aucune conversion', labelEn: 'No conversion' },
     ] },
   { key: 'exportAssignedMaterials', label: 'Assigned materials only', type: 'bool', default: true, tier: 'advanced' },
   { key: 'materialsScopeName', label: 'Materials scope', type: 'string', default: 'mtl', tier: 'advanced' },

@@ -10,8 +10,10 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 from core.constants import DCC_PORTS
+
 from dcc.json_bridge import send_json_line
 
 MARI_BRIDGE_HOST = "127.0.0.1"
@@ -20,7 +22,7 @@ MARI_BRIDGE_HOST = "127.0.0.1"
 MARI_BRIDGE_PORT = DCC_PORTS.get("Mari", 7070)
 
 
-def _send(payload: dict, timeout: float = 120.0, port: int | None = None) -> dict:
+def _send(payload: dict[str, Any], timeout: float = 120.0, port: int | None = None) -> dict[str, Any]:
     return send_json_line(MARI_BRIDGE_HOST, port or MARI_BRIDGE_PORT, payload, timeout)
 
 
@@ -46,7 +48,7 @@ def _log_lines_since(started_wall: float) -> list[str]:
         lines = _log_path().read_text(encoding="utf-8", errors="replace").splitlines()[-200:]
     except OSError:
         return []
-    out = []
+    out: list[str] = []
     for line in lines:
         try:
             stamp = time.mktime(time.strptime(line[:19], "%Y-%m-%d %H:%M:%S"))
@@ -58,7 +60,7 @@ def _log_lines_since(started_wall: float) -> list[str]:
 
 
 def _progress() -> str:
-    """"BCOL : 3 tuile(s), fait : AO" for the running export (export dir + bridge log)."""
+    """ "BCOL : 3 tuile(s), fait : AO" for the running export (export dir + bridge log)."""
     if _busy_since is None:
         return ""
     started_wall = time.time() - (time.monotonic() - _busy_since)
@@ -66,12 +68,12 @@ def _progress() -> str:
     current = done = ""
     for line in lines:
         if line.startswith("Mari channel start "):
-            current = line[len("Mari channel start "):].split(" (")[0]
+            current = line[len("Mari channel start ") :].split(" (")[0]
         elif line.startswith("Mari channel ") and " s (" in line:
-            done = line[len("Mari channel "):].split(":")[0]
+            done = line[len("Mari channel ") :].split(":")[0]
             current = ""
     tiles = _count_files(_export_dir, current) if current else 0
-    parts = []
+    parts: list[str] = []
     if current:
         parts.append(f"en cours : {current}" + (f" ({tiles} tuile(s))" if tiles else ""))
     if done:
@@ -83,7 +85,11 @@ def _count_files(folder: str | None, stem: str = "") -> int:
     if not folder:
         return 0
     try:
-        return sum(1 for f in Path(folder).iterdir() if f.is_file() and (not stem or f.name.startswith(stem + ".")))
+        count = 0
+        for f in Path(folder).iterdir():
+            if f.is_file() and (not stem or f.name.startswith(stem + ".")):
+                count += 1
+        return count
     except OSError:
         return 0
 
@@ -99,30 +105,38 @@ class MariClient:
 
     def __init__(self, port: int | None = None) -> None:
         self.port = port
-        self._at = {"port": port} if port else {}   # without a port: the exact calls of before
+        self._at = {"port": port} if port else {}  # without a port: the exact calls of before
 
-    def verb(self, payload: dict, timeout: float = 600.0) -> dict:
+    def verb(self, payload: dict[str, Any], timeout: float = 600.0) -> dict[str, Any]:
         """Flows "bridge+" verbs (open, save, save_as, import, run; P6b step 9). The bridge
         answers "unknown action" until it is reinstalled."""
         return _send(dict(payload), timeout=timeout, **self._at)
 
-    def ping(self) -> dict:
+    def ping(self) -> dict[str, Any]:
         if _busy_since is not None:
             mins = int((time.monotonic() - _busy_since) // 60)
             prog = _progress()
-            return {"ok": True, "busy": True,
-                    "version": f"export en cours ({mins} min)" + (f", {prog}" if prog else "")}
+            return {
+                "ok": True,
+                "busy": True,
+                "version": f"export en cours ({mins} min)" + (f", {prog}" if prog else ""),
+            }
         return _send({"action": "ping"}, timeout=2.0, **self._at)
 
-    def info(self) -> dict:
+    def info(self) -> dict[str, Any]:
         """Channels of Mari's current geo: {ok, geo, channels}."""
         if _busy_since is not None:
             return {"ok": False, "error": "Mari exporte en ce moment : attends la fin de l'export"}
         return _send({"action": "info"}, timeout=20.0, **self._at)
 
-    def export(self, export_path: str, file_format: str = "tif",
-               channels: list[str] | None = None, formats: dict[str, str] | None = None,
-               sizes: dict[str, int] | None = None) -> dict:
+    def export(
+        self,
+        export_path: str,
+        file_format: str = "tif",
+        channels: list[str] | None = None,
+        formats: dict[str, str] | None = None,
+        sizes: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         """Ask Mari to export the current geo's channels (all, or *channels*); {ok, files}.
         With FLUX Export nodes in the geo, *channels* names those nodes (their map) and
         *sizes* is asked to Mari's Export Manager (FLUX resizes after anyway)."""
@@ -130,13 +144,21 @@ class MariClient:
         if _busy_since is not None:
             return {"ok": False, "error": "un export Mari est deja en cours"}
         _busy_since, _export_dir = time.monotonic(), export_path
-        box: dict = {}
+        box: dict[str, Any] = {}
 
         def run() -> None:
-            box["result"] = _send({"action": "export", "export_path": export_path, "file_format": file_format,
-                                   "channels": channels or [], "formats": formats or {},
-                                   "sizes": sizes or {}},
-                                  timeout=EXPORT_TIMEOUT_S, **self._at)
+            box["result"] = _send(
+                {
+                    "action": "export",
+                    "export_path": export_path,
+                    "file_format": file_format,
+                    "channels": channels or [],
+                    "formats": formats or {},
+                    "sizes": sizes or {},
+                },
+                timeout=EXPORT_TIMEOUT_S,
+                **self._at,
+            )
 
         worker = threading.Thread(target=run, daemon=True)
         try:
@@ -152,9 +174,13 @@ class MariClient:
                     last_mark, last_change = mark, time.monotonic()
                 elif time.monotonic() - last_change > STALL_S:
                     prog = _progress() or "aucun channel commence"
-                    return {"ok": False, "error": (
-                        f"Mari n'avance plus depuis {int(STALL_S // 60)} min ({prog}) : FLUX arrete d'attendre. "
-                        f"Regarde si Mari affiche une fenetre, et envoie le log {_log_path()}")}
+                    return {
+                        "ok": False,
+                        "error": (
+                            f"Mari n'avance plus depuis {int(STALL_S // 60)} min ({prog}) : FLUX arrete d'attendre. "
+                            f"Regarde si Mari affiche une fenetre, et envoie le log {_log_path()}"
+                        ),
+                    }
         finally:
             _busy_since, _export_dir = None, None
 

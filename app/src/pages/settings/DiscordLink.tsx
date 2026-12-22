@@ -7,6 +7,7 @@ import { CircleCheck, Copy, Link2, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
 import { notifyApi, type NotifyMe } from '../../api/notify'
 import { Btn } from '../../components/shared/ui'
+import { useTr } from '../../i18n'
 
 const LINK_CODE = /^[A-Z0-9]{8}$/
 const row = { display: 'flex', alignItems: 'center', gap: 8 } as const
@@ -32,6 +33,7 @@ export function discordLabel(me: NotifyMe): string {
 }
 
 export function DiscordLink({ project, me, onChange }: { project: string; me: NotifyMe; onChange: (me: NotifyMe) => void }) {
+  const { tr } = useTr()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [changing, setChanging] = useState(false)
@@ -45,7 +47,7 @@ export function DiscordLink({ project, me, onChange }: { project: string; me: No
       toast.success(ok)
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const link = (value: string) => run(() => notifyApi.linkDiscord(value, project), 'Compte Discord lié')
+  const link = (value: string) => run(() => notifyApi.linkDiscord(value, project), tr('Compte Discord lié', 'Discord account linked'))
   const onCode = (raw: string) => {
     const value = cleanLinkCode(raw)
     setCode(value)
@@ -53,7 +55,7 @@ export function DiscordLink({ project, me, onChange }: { project: string; me: No
   }
 
   if (!me.project_has_bot) {
-    return <div style={hint}>Le projet n'a pas encore de bot Discord : un lead l'ajoute dans Paramètres &gt; Projet.</div>
+    return <div style={hint}>{tr('Le projet n\'a pas encore de bot Discord : un lead l\'ajoute dans Paramètres > Projet.', 'The project has no Discord bot yet: a lead adds it in Settings > Project.')}</div>
   }
 
   if (me.discord_linked && !changing) {
@@ -61,11 +63,11 @@ export function DiscordLink({ project, me, onChange }: { project: string; me: No
       <div style={row}>
         <CircleCheck size={15} strokeWidth={2} color="var(--ok)" />
         <span style={{ flex: 1, fontSize: 12, color: 'var(--ink-2)' }}>
-          Discord lié : <b style={{ color: 'var(--ink)' }}>{discordLabel(me)}</b>
+          {tr('Discord lié :', 'Discord linked:')} <b style={{ color: 'var(--ink)' }}>{discordLabel(me)}</b>
         </span>
-        <Btn sm ghost disabled={busy} onClick={() => setChanging(true)}><Link2 size={11} strokeWidth={1.75} /> Changer</Btn>
-        <Btn sm ghost disabled={busy} onClick={() => void run(() => notifyApi.setMe({ discord_id: '' }, project), 'Discord délié')}>
-          <Unlink size={11} strokeWidth={1.75} /> Délier
+        <Btn sm ghost disabled={busy} onClick={() => setChanging(true)}><Link2 size={11} strokeWidth={1.75} /> {tr('Changer', 'Change')}</Btn>
+        <Btn sm ghost disabled={busy} onClick={() => void run(() => notifyApi.setMe({ discord_id: '' }, project), tr('Discord délié', 'Discord unlinked'))}>
+          <Unlink size={11} strokeWidth={1.75} /> {tr('Délier', 'Unlink')}
         </Btn>
       </div>
     )
@@ -75,20 +77,20 @@ export function DiscordLink({ project, me, onChange }: { project: string; me: No
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={row}>
         <span style={num}>1</span>
-        <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>Dans Discord, tape</span>
-        <button type="button" title="Copier /link" onClick={() => { void navigator.clipboard?.writeText('/link'); toast.success('/link copié') }}
+        <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>{tr('Dans Discord, tape', 'In Discord, type')}</span>
+        <button type="button" title={tr('Copier /link', 'Copy /link')} onClick={() => { void navigator.clipboard?.writeText('/link'); toast.success(tr('/link copié', '/link copied')) }}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 6px', fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink)', background: 'var(--paper-2)', border: '1px solid var(--rule-2)', borderRadius: 4, cursor: 'pointer' }}>
           /link <Copy size={10} strokeWidth={1.75} color="var(--ink-4)" />
         </button>
-        <span style={hint}>sur le serveur du projet</span>
+        <span style={hint}>{tr('sur le serveur du projet', 'on the project server')}</span>
       </div>
       <div style={row}>
         <span style={num}>2</span>
-        <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>Colle le code ici</span>
-        <input style={inputStyle} value={code} placeholder="ABCD2345" disabled={busy} aria-label="Code de /link"
+        <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>{tr('Colle le code ici', 'Paste the code here')}</span>
+        <input style={inputStyle} value={code} placeholder="ABCD2345" disabled={busy} aria-label={tr('Code de /link', '/link code')}
           onChange={e => onCode(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && LINK_CODE.test(code)) void link(code) }} />
-        <Btn sm primary disabled={busy || !LINK_CODE.test(code)} onClick={() => void link(code)}>Lier</Btn>
-        {changing && <Btn sm ghost disabled={busy} onClick={() => { setChanging(false); setCode('') }}>Annuler</Btn>}
+        <Btn sm primary disabled={busy || !LINK_CODE.test(code)} onClick={() => void link(code)}>{tr('Lier', 'Link')}</Btn>
+        {changing && <Btn sm ghost disabled={busy} onClick={() => { setChanging(false); setCode('') }}>{tr('Annuler', 'Cancel')}</Btn>}
       </div>
     </div>
   )

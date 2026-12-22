@@ -3,6 +3,7 @@ import type { DccStatusMap } from '../../types'
 import { useVisibleDccs } from '../../hooks/useVisibleDccs'
 import { DCC_FRONTEND_KEYS, SOFTWARE } from '../../lib/dccs'
 import { DccLogo } from './DccLogo'
+import { useTr } from '../../i18n'
 
 interface Props {
   dccStatus: DccStatusMap
@@ -11,6 +12,7 @@ interface Props {
 // Connected software, their mark only (ADR 0044): the name is the tooltip. The FLUX
 // version (x.x.xxx, package.json fluxVersion via electron main) sits bottom-right.
 export function StatusBar({ dccStatus }: Props) {
+  const { tr } = useTr()
   const { isVisible: isEnabled } = useVisibleDccs()
   const [version, setVersion] = useState('')
   useEffect(() => {
@@ -33,7 +35,7 @@ export function StatusBar({ dccStatus }: Props) {
       flexShrink: 0,
     }}>
       {items.map(it => (
-        <span key={it.key} title={`${it.label} connecté`} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <span key={it.key} title={tr(`${it.label} connecté`, `${it.label} connected`)} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           <DccLogo dcc={it.front} size={12} />
           <span className="dot ok" style={{ width: 4, height: 4, position: 'absolute', right: -3, bottom: -1 }} />
         </span>

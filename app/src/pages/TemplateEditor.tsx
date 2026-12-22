@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { api } from '../api/client'
-import { useI18n } from '../i18n'
+import { useI18n, useTr } from '../i18n'
 import type { Preset } from '../types'
 
 // TASK options that are NOT real TASK(=TYPE) tokens but must appear in the selector.
@@ -56,6 +56,7 @@ function PresetRow({
   taskOptions: string[]
   onChange: (presets: Preset[]) => void
 }) {
+  const { tr } = useTr()
   const { t } = useI18n()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(preset.name)
@@ -63,7 +64,7 @@ function PresetRow({
   const link = async () => {
     // Accept ANY file type (a preset can be a .hip, .ma, .nk, .usda, .zpr…), not
     // just the exe/app default the picker uses for DCC executable paths.
-    const src = await window.electronAPI?.openFile?.([{ name: 'Tous les fichiers', extensions: ['*'] }])
+    const src = await window.electronAPI?.openFile?.([{ name: tr('Tous les fichiers', 'All files'), extensions: ['*'] }])
     if (!src) return
     try {
       const r = await api.linkPreset(project, preset.id, src)
@@ -151,6 +152,7 @@ function PresetRow({
 // Sequence render scene (ADR 0036): launched from the launcher's New Scene menu
 // (Houdini > SEQ), FLUX builds <SEQ>_render.hip when missing and opens it.
 function BuiltinRow({ preset }: { preset: Preset }) {
+  const { tr } = useTr()
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
@@ -162,7 +164,7 @@ function BuiltinRow({ preset }: { preset: Preset }) {
           {preset.file}
         </div>
         <div style={{ fontSize: 11, marginTop: 6, color: 'var(--ink-3)' }}>
-          {preset.task} · Houdini · un FLUX Shot et un ROP Karma par shot. Launcher : Houdini, New Scene, {preset.task}.
+          {preset.task} {tr('· Houdini · un FLUX Shot et un ROP Karma par shot. Launcher : Houdini, New Scene,', '· Houdini · one FLUX Shot and one Karma ROP per shot. Launcher: Houdini, New Scene,')} {preset.task}.
         </div>
       </div>
       <span style={{ fontSize: 11, color: 'var(--ink-3)', border: '1px solid var(--rule)', borderRadius: 5, padding: '2px 6px' }}>
@@ -174,6 +176,7 @@ function BuiltinRow({ preset }: { preset: Preset }) {
 
 // ── page ───────────────────────────────────────────────────────────────────────
 export function TemplateEditor() {
+  const { tr } = useTr()
   const { t } = useI18n()
   const [projects, setProjects] = useState<string[]>([])
   const [project, setProject] = useState('')
@@ -252,7 +255,7 @@ export function TemplateEditor() {
       {builtins.length > 0 && (
         <>
           <div style={{ margin: '22px 0 8px', fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
-            Livrés par FLUX
+            {tr('Livrés par FLUX', 'Shipped by FLUX')}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {builtins.map((p) => <BuiltinRow key={p.id} preset={p} />)}

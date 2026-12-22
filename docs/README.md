@@ -9,7 +9,7 @@ New here? Start with the [README](../README.md) at the root of the repository.
 
 | Folder | Read it for |
 |---|---|
-| [user/](user/README.md) | Using FLUX: the in-app manual, the Flows editor guide (French), `REZ.md` (Rez package), `PUBLISH_ROLLBACK.md` (back to publish v1), `FLOWS_BRIDGE_3DSMAX.md` (adding a software bridge). |
+| [user/](user/README.md) | Using FLUX: the in-app manual, the Flows editor guide (French), `REZ.en.md` (Rez package, French: `REZ.md`), `PUBLISH_ROLLBACK.md` (back to publish v1), `FLOWS_BRIDGE_3DSMAX.md` (adding a software bridge). |
 | [development/](development/) | `BUILD.md` (dev launch, installer, versioning), `STRUCTURE.md` (tree and build-sensitive paths). |
 
 Most code folders also have a short `CONTEXT.md` next to the code: role of the folder and its pitfalls.

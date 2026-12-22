@@ -18,9 +18,9 @@ export type { ExportOption }
 // ── OBJ — Tool:Export:* sliders ───────────────────────────────────────────────
 const OBJ: ExportOption[] = [
   { key: 'uvs',       label: 'UVs',              type: 'bool', default: true,  tier: 'common' },
-  { key: 'normals',   label: 'Normales',         type: 'bool', default: true,  tier: 'common' },
-  { key: 'materials', label: 'Matériaux (.mtl)', type: 'bool', default: false, tier: 'common' },
-  { key: 'groups',    label: 'Groupes subtools', type: 'bool', default: false, tier: 'common' },
+  { key: 'normals',   label: 'Normales', labelEn: 'Normals',         type: 'bool', default: true,  tier: 'common' },
+  { key: 'materials', label: 'Matériaux (.mtl)', labelEn: 'Materials (.mtl)', type: 'bool', default: false, tier: 'common' },
+  { key: 'groups',    label: 'Groupes subtools', labelEn: 'Subtool groups', type: 'bool', default: false, tier: 'common' },
   { key: 'scope', label: 'Scope', type: 'enum', default: 'selected', tier: 'common',
     choices: [
       { value: 'selected', label: 'Selected' },
@@ -32,7 +32,7 @@ const OBJ: ExportOption[] = [
 
 // ── FBX — FBX ExportImport plugin ─────────────────────────────────────────────
 const FBX: ExportOption[] = [
-  { key: 'fbx_version', label: 'Version FBX', type: 'enum', default: '2019', tier: 'common',
+  { key: 'fbx_version', label: 'Version FBX', labelEn: 'FBX version', type: 'enum', default: '2019', tier: 'common',
     choices: [
       { value: '2019', label: '2019' },
       { value: '2020', label: '2020' },
@@ -45,7 +45,7 @@ const FBX: ExportOption[] = [
       { value: 'visible',  label: 'Visible' },
     ] },
   { key: 'animation', label: 'Animation', type: 'bool', default: false, tier: 'common' },
-  { key: 'materials', label: 'Matériaux', type: 'bool', default: true,  tier: 'common' },
+  { key: 'materials', label: 'Matériaux', labelEn: 'Materials', type: 'bool', default: true,  tier: 'common' },
 ]
 
 // Map an extension to its schema (.ztl has no export options).

@@ -17,13 +17,16 @@ interface Props {
   extra?: string[]
 }
 
+import { useTr } from '../../i18n'
+
 // One button with the current software (logo + name + arrow); a click slides the
 // other software out to the right, a pick closes it (ADR 0044).
 export function SoftwareSelector({ active = 'Maya', onChange, showLocal = true, isVisible, extra = [] }: Props) {
+  const { tr } = useTr()
   const shown = [...SW_DCC, ...extra].filter(n => !isVisible || isVisible(n) || n === active)
   const options: PickOption[] = [
     ...shown.map(n => ({ value: n, label: n, icon: <DccLogo dcc={n} size={14} color="currentColor" /> })),
-    ...(showLocal ? [{ value: 'Fichier local', label: 'Fichier local', icon: <FileUp size={14} strokeWidth={1.8} /> }] : []),
+    ...(showLocal ? [{ value: 'Fichier local', label: tr('Fichier local', 'Local file'), icon: <FileUp size={14} strokeWidth={1.8} /> }] : []),
   ]
   return <ExpandPicker value={active} options={options} onChange={v => onChange?.(v)} />
 }

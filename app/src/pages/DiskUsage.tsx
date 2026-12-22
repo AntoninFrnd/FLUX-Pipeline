@@ -9,6 +9,7 @@ import { Btn, SecTitle } from '../components/shared/ui'
 import { useProject } from '../ProjectContext'
 import { toast } from 'sonner'
 import { HoudiniBackupsPanel } from './disk/HoudiniBackupsPanel'
+import { useTr, trNow } from '../i18n'
 
 const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
@@ -34,9 +35,10 @@ type Usage = {
 }
 
 const scanDate = (t: number): string =>
-  new Date(t * 1000).toLocaleString('fr', { dateStyle: 'short', timeStyle: 'short' })
+  new Date(t * 1000).toLocaleString(trNow('fr', 'en-GB'), { dateStyle: 'short', timeStyle: 'short' })
 
 export function DiskUsage() {
+  const { tr } = useTr()
   const { project: activeProject } = useProject()
   const [scope, setScope] = useState<'all' | 'active'>('all')
   const [limit, setLimit] = useState(200)
@@ -71,9 +73,9 @@ export function DiskUsage() {
   const copyRel = async (row: Row) => {
     try {
       await navigator.clipboard.writeText(row.rel)
-      toast.success('Chemin copié')
+      toast.success(tr('Chemin copié', 'Path copied'))
     } catch {
-      toast.error('Impossible de copier')
+      toast.error(tr('Impossible de copier', 'Could not copy'))
     }
   }
 
@@ -88,9 +90,9 @@ export function DiskUsage() {
                    background: 'var(--paper-2)', color: 'var(--ink)',
                    border: '1px solid var(--rule-2)', borderRadius: 5 }}
         >
-          <option value="all">Tous les projets</option>
+          <option value="all">{tr('Tous les projets', 'All projects')}</option>
           <option value="active" disabled={!activeProject}>
-            {activeProject ? `Projet actif : ${activeProject}` : 'Projet actif (aucun)'}
+            {activeProject ? tr(`Projet actif : ${activeProject}`, `Active project: ${activeProject}`) : tr('Projet actif (aucun)', 'Active project (none)')}
           </option>
         </select>
         <select
@@ -107,7 +109,7 @@ export function DiskUsage() {
         </select>
         <Btn onClick={() => load(true)} disabled={busy}>
           <RotateCcw size={12} strokeWidth={2} />
-          {busy ? 'Chargement…' : 'Recharger'}
+          {busy ? tr('Chargement…', 'Loading…') : tr('Recharger', 'Reload')}
         </Btn>
       </div>
 
@@ -127,21 +129,21 @@ export function DiskUsage() {
 
       {notIndexed.length > 0 && (
         <div style={{ marginBottom: 12, color: 'var(--ink-2)', fontSize: 11 }}>
-          Pas encore scanné : {notIndexed.join(', ')}. Cliquer sur Recharger.
+          {tr('Pas encore scanné :', 'Not scanned yet:')} {notIndexed.join(', ')}{tr('. Cliquer sur Recharger.', '. Click Reload.')}
         </div>
       )}
 
       <div style={{ display: 'flex', gap: 20, marginBottom: 16, flexWrap: 'wrap' }}>
-        <Stat label="Racine" value={data?.root || '-'} mono />
-        <Stat label="Fichiers scannés" value={fileCount.toLocaleString('fr')} />
+        <Stat label={tr('Racine', 'Root')} value={data?.root || '-'} mono />
+        <Stat label={tr('Fichiers scannés', 'Scanned files')} value={fileCount.toLocaleString(tr('fr', 'en-GB'))} />
         <Stat label="Total" value={humanSize(total)} />
-        <Stat label={byProject.length > 1 ? 'Scan le plus ancien' : 'Dernier scan'}
-          value={data?.scanned_at ? `${scanDate(data.scanned_at)} par ${data.scanned_by}` : 'jamais'} />
+        <Stat label={byProject.length > 1 ? tr('Scan le plus ancien', 'Oldest scan') : tr('Dernier scan', 'Last scan')}
+          value={data?.scanned_at ? tr(`${scanDate(data.scanned_at)} par ${data.scanned_by}`, `${scanDate(data.scanned_at)} by ${data.scanned_by}`) : tr('jamais', 'never')} />
       </div>
 
       {byProject.length > 0 && (
         <div style={{ marginBottom: 16 }}>
-          <SecTitle>Par projet</SecTitle>
+          <SecTitle>{tr('Par projet', 'Per project')}</SecTitle>
           <div style={{ border: '1px solid var(--rule-2)', borderRadius: 6, overflow: 'hidden' }}>
             {byProject.map(p => {
               const pct = total > 0 ? (p.size / total) * 100 : 0
@@ -163,7 +165,7 @@ export function DiskUsage() {
                     {humanSize(p.size)}
                   </span>
                   <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-3)', width: 60, textAlign: 'right', fontSize: 11 }}>
-                    {p.file_count.toLocaleString('fr')} f.
+                    {p.file_count.toLocaleString(tr('fr', 'en-GB'))} {tr('f.', 'files')}
                   </span>
                 </div>
               )
@@ -174,23 +176,23 @@ export function DiskUsage() {
 
       <HoudiniBackupsPanel activeProject={activeProject || null} />
 
-      <SecTitle>Fichiers les plus lourds</SecTitle>
+      <SecTitle>{tr('Fichiers les plus lourds', 'Heaviest files')}</SecTitle>
       <div style={{ border: '1px solid var(--rule-2)', borderRadius: 6, overflow: 'hidden' }}>
         <div style={{ display: 'flex', gap: 12, padding: '7px 10px', fontSize: 11, fontWeight: 600,
                       textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-2)',
                       background: 'var(--paper-2)', borderBottom: '1px solid var(--rule)' }}>
-          <span style={{ width: 90, textAlign: 'right' }}>Taille</span>
-          <span style={{ width: 90 }}>Modifié</span>
-          <span style={{ flex: 1 }}>Chemin (relatif à DOSSIER_PROJETS)</span>
+          <span style={{ width: 90, textAlign: 'right' }}>{tr('Taille', 'Size')}</span>
+          <span style={{ width: 90 }}>{tr('Modifié', 'Modified')}</span>
+          <span style={{ flex: 1 }}>{tr('Chemin (relatif à DOSSIER_PROJETS)', 'Path (relative to DOSSIER_PROJETS)')}</span>
         </div>
         {rows.length === 0
           ? <div style={{ padding: 14, fontSize: 11, color: 'var(--ink-4)' }}>
-              {busy ? 'Chargement…' : 'Aucun fichier trouvé.'}
+              {busy ? tr('Chargement…', 'Loading…') : tr('Aucun fichier trouvé.', 'No file found.')}
             </div>
           : rows.map((row, i) => (
               <div key={`${row.rel}-${i}`}
                 onClick={() => void copyRel(row)}
-                title="Cliquer pour copier le chemin"
+                title={tr('Cliquer pour copier le chemin', 'Click to copy the path')}
                 style={{ display: 'flex', gap: 12, padding: '6px 10px', fontSize: 12,
                          cursor: 'pointer',
                          borderBottom: i === rows.length - 1 ? 'none' : '1px solid var(--rule)',

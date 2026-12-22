@@ -15,6 +15,7 @@ import {
   sanitizeProfiles, upsertProfile,
   type ProfileRef, type UserWorkProfile, type WorkPrefs, type WorkProfile,
 } from './lib/workProfiles'
+import { useTr } from './i18n'
 
 interface WorkProfileValue {
   ready: boolean
@@ -36,6 +37,7 @@ interface WorkProfileValue {
 const WorkProfileContext = createContext<WorkProfileValue | null>(null)
 
 export function WorkProfileProvider({ children }: { children: ReactNode }) {
+  const { tr } = useTr()
   const { project } = useProject()
   const [state, setState] = useState<UserWorkProfile>(() => readUserWorkProfile(undefined))
   const [ready, setReady] = useState(false)
@@ -80,7 +82,7 @@ export function WorkProfileProvider({ children }: { children: ReactNode }) {
     const profile = findProfile(ref, projectProfiles, state.custom)
     if (!profile) return
     setState(prev => ({ ...prev, active: ref, prefs: profilePrefs(profile) }))
-    toast.success(`Profil appliqué : ${profile.name}`)
+    toast.success(tr(`Profil appliqué : ${profile.name}`, `Profile applied: ${profile.nameEn ?? profile.name}`))
   }, [projectProfiles, state.custom])
 
   const resetToProfile = useCallback(() => {
@@ -93,7 +95,7 @@ export function WorkProfileProvider({ children }: { children: ReactNode }) {
       const { list, id } = upsertProfile(prev.custom, name, prev.prefs)
       return { ...prev, custom: list, active: { source: 'user', id } }
     })
-    toast.success(`Profil enregistré : ${name.trim()}`)
+    toast.success(tr(`Profil enregistré : ${name.trim()}`, `Profile saved: ${name.trim()}`))
   }, [])
 
   const shareToProject = useCallback(async (name: string) => {
@@ -103,9 +105,9 @@ export function WorkProfileProvider({ children }: { children: ReactNode }) {
       const r = await api.setProjectWorkProfiles(project, list)
       setProjectProfiles(sanitizeProfiles(r.profiles))
       setState(prev => ({ ...prev, active: { source: 'project', id } }))
-      toast.success(`Profil partagé avec ${project}`)
+      toast.success(tr(`Profil partagé avec ${project}`, `Profile shared with ${project}`))
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Partage du profil impossible')
+      toast.error(e instanceof Error ? e.message : tr('Partage du profil impossible', 'Could not share the profile'))
     }
   }, [project, projectProfiles, state.prefs])
 
@@ -121,7 +123,7 @@ export function WorkProfileProvider({ children }: { children: ReactNode }) {
       setProjectProfiles(sanitizeProfiles(r.profiles))
       setState(prev => prev.active.source === 'project' && prev.active.id === ref.id ? { ...prev, active: DEFAULT_REF } : prev)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Suppression du profil impossible')
+      toast.error(e instanceof Error ? e.message : tr('Suppression du profil impossible', 'Could not delete the profile'))
     }
   }, [project, projectProfiles])
 

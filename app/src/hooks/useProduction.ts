@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import type {
   ProductionPayload, ProductionPublish, ProductionState,
 } from '../types'
+import { useTr } from '../i18n'
 
 const EMPTY_STATE: ProductionState = {
   version: 1,
@@ -34,6 +35,7 @@ export const productionSync: { flush: () => Promise<void>; reload: () => Promise
 }
 
 export function useProduction(project: string | null | undefined): UseProductionResult {
+  const { tr } = useTr()
   const [state, setStateRaw]         = useState<ProductionState>(EMPTY_STATE)
   const [publishesByTask, setPublishesByTask] = useState<Record<string, ProductionPublish[]>>({})
   const [publishesUnmatched, setPublishesUnmatched] = useState<number>(0)
@@ -135,7 +137,7 @@ export function useProduction(project: string | null | undefined): UseProduction
       return api.setProduction(proj, snapshot).then(r => {
         etagRef.current = undefined   // the PUT changed the server copy: our ETag is stale
         if (r.locked_kept?.length) {
-          toast.warning(`Verrouillé, modification annulée : ${r.locked_kept.join(', ')}`)
+          toast.warning(tr(`Verrouillé, modification annulée : ${r.locked_kept.join(', ')}`, `Locked, change cancelled: ${r.locked_kept.join(', ')}`))
           void reload(true)
         }
       }).catch(() => { /* keep local edits; user sees them until next successful save */ })

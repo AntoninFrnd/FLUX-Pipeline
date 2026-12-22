@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.constants import DCC_PORTS, SOCKET_TIMEOUT_S
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
+
 from dcc.json_bridge import send_json_line
 
 log = get_logger(__name__)
@@ -11,7 +14,7 @@ log = get_logger(__name__)
 _PORT = DCC_PORTS.get("Nuke", 7003)
 
 
-def _send(payload: dict, timeout: float = SOCKET_TIMEOUT_S, port: int | None = None) -> dict:
+def _send(payload: dict[str, Any], timeout: float = SOCKET_TIMEOUT_S, port: int | None = None) -> dict[str, Any]:
     return send_json_line("127.0.0.1", port or _PORT, payload, timeout, status_to_ok=False)
 
 
@@ -21,12 +24,12 @@ class NukeClient:
 
     def __init__(self, port: int | None = None) -> None:
         self.port = port
-        self._at = {"port": port} if port else {}   # without a port: the exact calls of before
+        self._at = {"port": port} if port else {}  # without a port: the exact calls of before
 
-    def ping(self) -> dict:
+    def ping(self) -> dict[str, Any]:
         return _send({"cmd": "ping"}, **self._at)
 
-    def run(self, code: str, timeout: float = SOCKET_TIMEOUT_S) -> dict:
+    def run(self, code: str, timeout: float = SOCKET_TIMEOUT_S) -> dict[str, Any]:
         return _send({"cmd": "run", "code": code}, timeout, **self._at)
 
 

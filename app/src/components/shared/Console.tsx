@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Terminal, Copy, Trash2, X, Check } from 'lucide-react'
 import { api, type LogRecord } from '../../api/client'
+import { useTr } from '../../i18n'
 
 /* Backend log console — polls /logs, shows the sidecar (and mirrored Maya) logs.
    Opened from a TitleBar button left of the notification bell. */
@@ -9,11 +10,11 @@ const POLL_MS = 2000
 const MAX_RECORDS = 1000
 
 type FilterKey = 'all' | 'info' | 'warn' | 'error'
-const FILTERS: { key: FilterKey; label: string; min: number }[] = [
-  { key: 'all',   label: 'Tout',   min: 0 },
-  { key: 'info',  label: 'Info',   min: 20 },
-  { key: 'warn',  label: 'Warn',   min: 30 },
-  { key: 'error', label: 'Erreur', min: 40 },
+const FILTERS: { key: FilterKey; label: string; labelEn: string; min: number }[] = [
+  { key: 'all',   label: 'Tout',   labelEn: 'All',   min: 0 },
+  { key: 'info',  label: 'Info',   labelEn: 'Info',  min: 20 },
+  { key: 'warn',  label: 'Warn',   labelEn: 'Warn',  min: 30 },
+  { key: 'error', label: 'Erreur', labelEn: 'Error', min: 40 },
 ]
 
 // Default level colors (theme-aware CSS vars for info/debug). User overrides from
@@ -46,6 +47,7 @@ function fmtTime(ts: number): string {
 }
 
 export function Console() {
+  const { tr } = useTr()
   const [open, setOpen]         = useState(false)
   const [records, setRecords]   = useState<LogRecord[]>([])
   const [filter, setFilter]     = useState<FilterKey>('all')
@@ -206,17 +208,17 @@ export function Console() {
                       border: '1px solid ' + (active ? 'var(--rule-2)' : 'transparent'),
                       transition: 'color 0.1s, background 0.1s',
                     }}
-                  >{f.label}</div>
+                  >{tr(f.label, f.labelEn)}</div>
                 )
               })}
 
-              <IconBtn title={copied ? 'Copié' : 'Copier'} onClick={handleCopy}>
+              <IconBtn title={copied ? tr('Copié', 'Copied') : tr('Copier', 'Copy')} onClick={handleCopy}>
                 {copied ? <Check size={13} strokeWidth={2} color="#28c940" /> : <Copy size={13} strokeWidth={1.75} />}
               </IconBtn>
-              <IconBtn title="Vider" onClick={handleClear}>
+              <IconBtn title={tr('Vider', 'Clear')} onClick={handleClear}>
                 <Trash2 size={13} strokeWidth={1.75} />
               </IconBtn>
-              <IconBtn title="Fermer" onClick={() => setOpen(false)}>
+              <IconBtn title={tr('Fermer', 'Close')} onClick={() => setOpen(false)}>
                 <X size={14} strokeWidth={2} />
               </IconBtn>
             </div>
@@ -233,7 +235,7 @@ export function Console() {
             >
               {shown.length === 0 ? (
                 <div style={{ padding: '20px 14px', color: 'var(--ink-4)', fontSize: 11 }}>
-                  Aucun message.
+                  {tr('Aucun message.', 'No message.')}
                 </div>
               ) : shown.map(r => (
                 <div key={r.id} style={{

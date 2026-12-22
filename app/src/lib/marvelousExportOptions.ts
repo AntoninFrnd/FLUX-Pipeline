@@ -9,14 +9,14 @@ import type { ExportOption } from './mayaExportOptions'
 export type { ExportOption }
 
 export const MARVELOUS_OPTIONS: ExportOption[] = [
-  { key: 'garment',       label: 'Vetements',          type: 'bool',  default: true,  tier: 'common' },
+  { key: 'garment',       label: 'Vetements', labelEn: 'Clothes',          type: 'bool',  default: true,  tier: 'common' },
   { key: 'avatar',        label: 'Avatar',             type: 'bool',  default: false, tier: 'common' },
-  { key: 'single_object', label: 'Un seul objet',      type: 'bool',  default: false, tier: 'common' },
-  { key: 'thick',         label: 'Epaisseur',          type: 'bool',  default: false, tier: 'common' },
-  { key: 'unified_uv',    label: 'UV unifiees',        type: 'bool',  default: false, tier: 'advanced' },
-  { key: 'scale',         label: 'Echelle',            type: 'float', default: 1.0,   tier: 'advanced',
-    hint: 'Multiplie les unites exportees (cm par defaut dans Marvelous)' },
-  { key: 'with_zprj',     label: 'Publier aussi le .zprj', type: 'bool', default: true, tier: 'common' },
+  { key: 'single_object', label: 'Un seul objet', labelEn: 'Single object',      type: 'bool',  default: false, tier: 'common' },
+  { key: 'thick',         label: 'Epaisseur', labelEn: 'Thickness',          type: 'bool',  default: false, tier: 'common' },
+  { key: 'unified_uv',    label: 'UV unifiees', labelEn: 'Unified UVs',        type: 'bool',  default: false, tier: 'advanced' },
+  { key: 'scale',         label: 'Echelle', labelEn: 'Scale',            type: 'float', default: 1.0,   tier: 'advanced',
+    hint: 'Multiplie les unites exportees (cm par defaut dans Marvelous)', hintEn: 'Multiplies the exported units (cm by default in Marvelous)' },
+  { key: 'with_zprj',     label: 'Publier aussi le .zprj', labelEn: 'Publish the .zprj too', type: 'bool', default: true, tier: 'common' },
 ]
 
 export function defaultMarvelousOptions(): Record<string, unknown> {

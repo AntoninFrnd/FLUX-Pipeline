@@ -12,7 +12,7 @@ import { publishVersion, sortPublishes } from './taskPublishes'
 import type { Selection } from './Production'
 import { useArchiveDelete, UNLOCK_PHRASE } from './MenuEdit'
 import { SlideToConfirm } from '../../components/shared/SlideToConfirm'
-import { useI18n } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { trackingLocked, type TrackingEntity } from './tracking'
 import { viewportRect } from '../../components/shared/tooltipPosition'
 import { openProductionJson } from './openProductionJson'
@@ -25,6 +25,7 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
   publishesByTask: Record<string, ProductionPublish[]>
   onOpenVersion: (task: ProductionStep, version: string) => void   // opens the task panel on that version
 }) {
+  const { tr } = useTr()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [anchor, setAnchor] = useState({ x: 0, y: 0 })
@@ -51,7 +52,7 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
       const result = await api.lockSeqShot(project, 'shot', seq?.name ?? '', entity.name, value, value ? '' : UNLOCK_PHRASE)
       setState(prev => ({ ...prev, shots: prev.shots.map(s => s.id === entity.id ? { ...s, locked: result.locked ?? undefined } : s) }))
       setUnlock(false)
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Action impossible') }
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Action impossible', 'Action not possible')) }
     finally { setBusy(false) }
   }
   const remove = async () => {
@@ -61,7 +62,7 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
         setState(prev => ({ ...prev, shots: prev.shots.filter(s => s.id !== entity.id), assets: prev.assets.filter(s => s.id !== entity.id) }))
         setSelection({ kind: 'none' })
       })
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Action impossible') }
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Action impossible', 'Action not possible')) }
   }
   // Free sub-folder inside the entity's disk folder (resolved by the backend, tokens first).
   const createDir = async () => {
@@ -71,11 +72,11 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
     try {
       const params = isShot ? { kind: 'shot' as const, seq: seq?.name ?? '', shot: entity.name } : { kind: 'asset' as const, type: entity.type, name: entity.name }
       const info = await api.getEntityFolder(project, params, { count: false })
-      if (!info.rel_path || !info.exists) { toast.error(`Pas de dossier sur le disque pour ${entity.name}`); return }
+      if (!info.rel_path || !info.exists) { toast.error(tr(`Pas de dossier sur le disque pour ${entity.name}`, `No folder on disk for ${entity.name}`)); return }
       await api.createDirectory(project, info.rel_path.split('/'), name)
-      toast.success(`Dossier ${name} créé dans ${info.rel_path}`)
+      toast.success(tr(`Dossier ${name} créé dans ${info.rel_path}`, `Folder ${name} created in ${info.rel_path}`))
       setNewDir(null)
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Action impossible') }
+    } catch (e) { toast.error(e instanceof Error ? e.message : tr('Action impossible', 'Action not possible')) }
     finally { setBusy(false) }
   }
   // Tasks that have at least one versioned publish, for "Ouvrir une version".
@@ -84,17 +85,17 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
     return versions.length ? [{ task, versions: [...new Set(versions)] }] : []
   })
   return <>
-    <span className="tracking-entity-name" role="button" tabIndex={0} aria-label={`Actions de ${entity.name}`} title={isShot ? `Clic droit : Edit, ${followed ? 'Ne plus suivre' : 'Suivre'}, Calendar, Lock, Nouveau dossier, Ouvrir le JSON, Delete` : 'Clic droit : Edit, Nouveau dossier, Ouvrir le JSON, Delete'}
+    <span className="tracking-entity-name" role="button" tabIndex={0} aria-label={tr(`Actions de ${entity.name}`, `Actions of ${entity.name}`)} title={isShot ? tr(`Clic droit : Edit, ${followed ? 'Ne plus suivre' : 'Suivre'}, Calendar, Lock, Nouveau dossier, Ouvrir le JSON, Delete`, `Right-click: Edit, ${followed ? 'Ne plus suivre' : 'Suivre'}, Calendar, Lock, New folder, Open the JSON, Delete`) : tr('Clic droit : Edit, Nouveau dossier, Ouvrir le JSON, Delete', 'Right-click: Edit, New folder, Open the JSON, Delete')}
       onContextMenu={e => { e.preventDefault(); setAnchor({ x: e.clientX, y: e.clientY }); setOpen(true) }}
       onKeyDown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rect = viewportRect(e.currentTarget); setAnchor({ x: rect.left, y: rect.bottom }); setOpen(true) } }}>
-      <strong>{entity.name}{locked && <LockKeyhole size={11} />}{followed && <Eye size={11} aria-label="Shot suivi" />}</strong>
+      <strong>{entity.name}{locked && <LockKeyhole size={11} />}{followed && <Eye size={11} aria-label={tr('Shot suivi', 'Shot followed')} />}</strong>
     </span>
     <Dropdown.Root open={open} onOpenChange={setOpen} modal={false}>{createPortal(<Dropdown.Trigger tabIndex={-1} aria-hidden style={{ position: 'fixed', left: anchor.x, top: anchor.y, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />, document.body)}
       <Dropdown.Portal><Dropdown.Content className="production-context-menu" align="start" collisionPadding={10}>
         <Dropdown.Label className="production-menu-artist">{entity.name}</Dropdown.Label>
         <Dropdown.Item className="production-menu-item" onSelect={() => { setSelection(selection); onEdit() }}>Edit</Dropdown.Item>
         <Dropdown.Sub>
-          <Dropdown.SubTrigger disabled={!versioned.length} className="production-menu-item">Ouvrir une version</Dropdown.SubTrigger>
+          <Dropdown.SubTrigger disabled={!versioned.length} className="production-menu-item">{tr('Ouvrir une version', 'Open a version')}</Dropdown.SubTrigger>
           <Dropdown.Portal><Dropdown.SubContent className="production-context-menu" sideOffset={4} collisionPadding={10}>
             {versioned.map(({ task, versions }) => (
               <Dropdown.Sub key={task.id}>
@@ -108,26 +109,26 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
             ))}
           </Dropdown.SubContent></Dropdown.Portal>
         </Dropdown.Sub>
-        {isShot && <Dropdown.Item className="production-menu-item" onSelect={() => { void toggleKey(followKey); toast.success(followed ? `${entity.name} : plus suivi` : `${entity.name} suivi : ses events arrivent dans la cloche > Self`) }}>{followed ? 'Ne plus suivre' : 'Suivre le shot'}</Dropdown.Item>}
+        {isShot && <Dropdown.Item className="production-menu-item" onSelect={() => { void toggleKey(followKey); toast.success(followed ? tr(`${entity.name} : plus suivi`, `${entity.name}: no longer followed`) : tr(`${entity.name} suivi : ses events arrivent dans la cloche > Self`, `${entity.name} followed: its events arrive in the bell > Self`)) }}>{followed ? tr('Ne plus suivre', 'Unfollow') : tr('Suivre le shot', 'Follow the shot')}</Dropdown.Item>}
         {isShot && <Dropdown.Item className="production-menu-item" onSelect={() => navigate(`/calendar?${new URLSearchParams({ seq: seq?.name ?? '', shot: entity.name, project })}`)}>Calendar</Dropdown.Item>}
         {isShot && <Dropdown.Item disabled={busy || inherited} className="production-menu-item" onSelect={() => { if (locked) setUnlock(true); else void lock(true) }}>{locked ? 'Unlock' : 'Lock'}{inherited ? ` · ${seq?.name}` : ''}</Dropdown.Item>}
-        <Dropdown.Item disabled={locked} className="production-menu-item" onSelect={() => setNewDir('')}>Nouveau dossier</Dropdown.Item>
-        <Dropdown.Item className="production-menu-item" onSelect={() => void openProductionJson(project)}>Ouvrir le JSON</Dropdown.Item>
+        <Dropdown.Item disabled={locked} className="production-menu-item" onSelect={() => setNewDir('')}>{tr('Nouveau dossier', 'New folder')}</Dropdown.Item>
+        <Dropdown.Item className="production-menu-item" onSelect={() => void openProductionJson(project)}>{tr('Ouvrir le JSON', 'Open the JSON')}</Dropdown.Item>
         <Dropdown.Item disabled={locked} className="production-menu-item production-menu-delete" onSelect={() => void remove()}>Delete</Dropdown.Item>
       </Dropdown.Content></Dropdown.Portal>
     </Dropdown.Root>
     {archive.modal}
     <Dialog.Root open={unlock} onOpenChange={value => { if (!busy) setUnlock(value) }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog">
-      <div className="production-dialog-heading"><Dialog.Title>Unlock · {entity.name}</Dialog.Title><Dialog.Close disabled={busy} aria-label="Fermer"><X size={16} /></Dialog.Close></div>
-      <Dialog.Description>Glisse le curseur jusqu'au bout pour déverrouiller ce shot.</Dialog.Description>
+      <div className="production-dialog-heading"><Dialog.Title>Unlock · {entity.name}</Dialog.Title><Dialog.Close disabled={busy} aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
+      <Dialog.Description>{tr('Glisse le curseur jusqu\'au bout pour déverrouiller ce shot.', 'Slide the handle to the end to unlock this shot.')}</Dialog.Description>
       <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}><SlideToConfirm label={t('confirm.slideToUnlock')} disabled={busy} onConfirm={() => lock(false)} /></div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
     <Dialog.Root open={newDir !== null} onOpenChange={value => { if (!busy && !value) setNewDir(null) }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog">
-      <div className="production-dialog-heading"><Dialog.Title>Nouveau dossier · {entity.name}</Dialog.Title><Dialog.Close disabled={busy} aria-label="Fermer"><X size={16} /></Dialog.Close></div>
-      <Dialog.Description>Créé dans le dossier de {entity.name} sur le disque.</Dialog.Description>
-      <input autoFocus value={newDir ?? ''} disabled={busy} placeholder="Nom du dossier" onChange={e => setNewDir(e.target.value)}
+      <div className="production-dialog-heading"><Dialog.Title>{tr('Nouveau dossier ·', 'New folder ·')} {entity.name}</Dialog.Title><Dialog.Close disabled={busy} aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
+      <Dialog.Description>{tr('Créé dans le dossier de', 'Created in the folder of')} {entity.name} {tr('sur le disque.', 'on disk.')}</Dialog.Description>
+      <input autoFocus value={newDir ?? ''} disabled={busy} placeholder={tr('Nom du dossier', 'Folder name')} onChange={e => setNewDir(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') void createDir() }} style={{ width: '100%', marginTop: 10 }} />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy || !(newDir ?? '').trim()} onClick={() => void createDir()}>Créer</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy || !(newDir ?? '').trim()} onClick={() => void createDir()}>{tr('Créer', 'Create')}</button></div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
   </>
 }

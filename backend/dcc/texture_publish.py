@@ -3,10 +3,10 @@
 # The app writes one file per map, or one file per UDIM tile of a map
 # ("Body_BaseColor_ACES - ACEScg.1001.exr"). Tiles of one map are ONE publish: a
 # version folder vNNN/ holding every tile, last/ pointing at the <UDIM> pattern (like
-# a Nuke / Houdini frame sequence, ADR 0017, 0097). Publishing tile by tile gave one
+# a Nuke / Houdini frame sequence). Publishing tile by tile gave one
 # version per tile and a last/ with only the last tile.
 #
-# The map is the task slot of the publish name (ADR 0097: the old INSTANCE):
+# The map is the task slot of the publish name (the old INSTANCE):
 # {project}_{type}_{name}_{step}_{map}_{variant}, map values lowercase (bcol, rough...).
 
 from __future__ import annotations
@@ -14,8 +14,9 @@ from __future__ import annotations
 import re
 import shutil
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
@@ -50,25 +51,27 @@ def split_map_name(filename: str, whole_name: bool = False) -> tuple[str, int | 
 # BCOL, BASECOLOR and BCOL side by side). Keys are task token values (lowercase).
 # Same table as the Publisher's local-file autogroup (app/src/pages/Publisher.tsx MAP_ALIASES): keep both in sync.
 MAP_ALIASES: dict[str, tuple[str, ...]] = {
-    "bcol":    ("bcol", "basecolor", "albedo", "diffuse", "diff", "color", "col"),
-    "rough":   ("rough", "roughness", "rgh"),
-    "metal":   ("metal", "metallic", "metalness", "mtl"),
-    "spec":    ("spec", "specular"),
-    "norm":    ("norm", "normal", "nrm", "nml", "nor"),
-    "bump":    ("bump",),
-    "disp":    ("disp", "displacement", "displace", "height"),
-    "zdisp":   ("zdisp",),
-    "ao":      ("ao", "occlusion", "ambientocclusion"),
+    "bcol": ("bcol", "basecolor", "albedo", "diffuse", "diff", "color", "col"),
+    "rough": ("rough", "roughness", "rgh"),
+    "metal": ("metal", "metallic", "metalness", "mtl"),
+    "spec": ("spec", "specular"),
+    "norm": ("norm", "normal", "nrm", "nml", "nor"),
+    "bump": ("bump",),
+    "disp": ("disp", "displacement", "displace", "height"),
+    "zdisp": ("zdisp",),
+    "ao": ("ao", "occlusion", "ambientocclusion"),
     "opacity": ("opacity", "alpha", "mask"),
-    "emiss":   ("emiss", "emissive", "emission", "emit"),
-    "sss":     ("sss", "subsurface", "scatter"),
-    "gloss":   ("gloss", "glossiness"),
-    "trans":   ("trans", "translucency"),
-    "cavity":  ("cavity",),
-    "curv":    ("curv", "curvature"),
-    "iso":     ("iso",),
+    "emiss": ("emiss", "emissive", "emission", "emit"),
+    "sss": ("sss", "subsurface", "scatter"),
+    "gloss": ("gloss", "glossiness"),
+    "trans": ("trans", "translucency"),
+    "cavity": ("cavity",),
+    "curv": ("curv", "curvature"),
+    "iso": ("iso",),
 }
-_ALIAS_TO_TOKEN = {alias: token for token, aliases in MAP_ALIASES.items() for alias in aliases}
+_ALIAS_TO_TOKEN: dict[str, str] = {}
+for _token, _aliases in MAP_ALIASES.items():
+    _ALIAS_TO_TOKEN.update(dict.fromkeys(_aliases, _token))
 
 
 def canonical_map_token(filename: str, whole_name: bool = False) -> str | None:
@@ -105,8 +108,9 @@ def canonical_map_token(filename: str, whole_name: bool = False) -> str | None:
     return None
 
 
-def group_maps(files: list[Path], whole_name: bool = False,
-               warnings: list[str] | None = None) -> dict[str, list[tuple[int | None, Path]]]:
+def group_maps(
+    files: list[Path], whole_name: bool = False, warnings: list[str] | None = None
+) -> dict[str, list[tuple[int | None, Path]]]:
     """{map token: [(tile, file), ...]} sorted by tile.
 
     Each map gets its canonical token (bcol, disp, norm...). Two different maps landing
@@ -134,17 +138,27 @@ def group_maps(files: list[Path], whole_name: bool = False,
     return groups
 
 
-def publish_udim_map(tiles: list[tuple[int, Path]], project_path: Path, project: str,
-                     target_name: str, description: str, user: str, soft: str = "") -> Path | None:
+def publish_udim_map(
+    tiles: list[tuple[int, Path]],
+    project_path: Path,
+    project: str,
+    target_name: str,
+    description: str,
+    user: str,
+    soft: str = "",
+) -> Path | None:
     """Publish every tile of one map as ONE version. Returns the version folder."""
-    from features.activity.api import log_publish
-    from flux_naming.naming import format_version, get_base_name
-    from core.publish_store.modif_log import append_log
-    from core.publish_store.resolve import resolve_publish_path
-    from core.publish_store.publish_layout import (
-        DEFAULT_PADDING, discard_rendered_version, finalize_rendered_version,
-        reserve_version, sequence_folder,
+    from core.publish_store.modif_log import append_log  # noqa: PLC0415  loaded on use
+    from core.publish_store.publish_layout import (  # noqa: PLC0415  loaded on use
+        DEFAULT_PADDING,
+        discard_rendered_version,
+        finalize_rendered_version,
+        reserve_version,
+        sequence_folder,
     )
+    from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415  loaded on use
+    from features.activity.api import log_publish  # noqa: PLC0415  loaded on use
+    from flux_naming.naming import format_version, get_base_name  # noqa: PLC0415  loaded on use
 
     ext = tiles[0][1].suffix.lower()
     full_name = f"{target_name}{ext}"
@@ -164,20 +178,26 @@ def publish_udim_map(tiles: list[tuple[int, Path]], project_path: Path, project:
         log.warning("UDIM map copy failed for %s: %s", full_name, exc)
         discard_rendered_version(dest_folder, base, ext, ver, is_sequence=True)
         return None
-    finalize_rendered_version(dest_folder, base, ext, ver, is_sequence=True,
-                              pattern=f"{base}_{ver_str}.{UDIM_TOKEN}{ext}", user=user)
+    finalize_rendered_version(
+        dest_folder, base, ext, ver, is_sequence=True, pattern=f"{base}_{ver_str}.{UDIM_TOKEN}{ext}", user=user
+    )
     try:
         log_publish(user, f"{base}_{ver_str}{ext}", project, dest_folder=dest_folder, soft=soft)
-        append_log(dest_folder, base, ver_str,
-                   (description + " " if description else "") + f"({len(tiles)} tuile(s) UDIM)", user)
-    except Exception as exc:  # noqa: BLE001 - logging never fails a publish
+        append_log(
+            dest_folder,
+            base,
+            ver_str,
+            (description + " " if description else "") + f"({len(tiles)} tuile(s) UDIM)",
+            user,
+        )
+    except Exception as exc:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         log.warning("UDIM publish logging failed (non-fatal): %s", exc)
     log.info("Published UDIM map %s %s (%d tiles)", base, ver_str, len(tiles))
     return folder
 
 
 def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[str]]:
-    """"Only .tx" publish: conform each exported map to a .tx in a temp folder.
+    """ "Only .tx" publish: conform each exported map to a .tx in a temp folder.
 
     The .tx files are then published IN PLACE of the source images, so the publish
     folder holds only vNNN/<base>_vNNN.tx + last/<base>_last.tx. Publishing the image then deleting it
@@ -185,11 +205,11 @@ def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[
     would restart at v001 and overwrite the v001.tx). A map whose conform fails keeps
     its source image (warning), never lost. Non-image files pass through unchanged.
     """
-    import tempfile
+    import tempfile  # noqa: PLC0415  loaded on use
 
-    from features.publisher.api import is_texture_source
-    from flux_actions.runner import run_conform_texture_action
-    from flux_actions.switch import conform_tx_colorconvert
+    from features.publisher.api import is_texture_source  # noqa: PLC0415  loaded on use
+    from flux_actions.runner import run_conform_texture_action  # noqa: PLC0415  loaded on use
+    from flux_actions.switch import conform_tx_colorconvert  # noqa: PLC0415  loaded on use
 
     out_dir = Path(tempfile.mkdtemp(prefix="flux_tx_only_"))
     result: list[Path] = []
@@ -201,7 +221,7 @@ def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[
         tx = out_dir / f"{f.stem}.tx"
         try:
             run_conform_texture_action(f, out_dir=out_dir, colorconvert=conform_tx_colorconvert())
-        except Exception as exc:  # noqa: BLE001 - a failed conform publishes the source instead
+        except Exception as exc:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
             log.warning("%s .tx conform failed for %s: %s", label, f.name, exc)
         if tx.is_file():
             result.append(tx)
@@ -211,26 +231,35 @@ def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[
     return result, warnings
 
 
-def texture_target(project: str, asset: dict, task: str, variant: str) -> str:
+def texture_target(project: str, asset: dict[str, Any], task: str, variant: str) -> str:
     """Publish name (no version, no extension) of one texture output of *asset*
     ({type, name, step}): the map, or "sbsar" / "sbs", is the task slot."""
-    from flux_naming.constants import DEFAULT_VARIANT
-    from flux_naming.naming import build_asset_filename, get_base_name
+    from flux_naming.constants import DEFAULT_VARIANT  # noqa: PLC0415  loaded on use
+    from flux_naming.naming import build_asset_filename, get_base_name  # noqa: PLC0415  loaded on use
 
-    return get_base_name(build_asset_filename(project, asset["type"], asset["name"], asset["step"],
-                                              task, variant or DEFAULT_VARIANT))
+    return get_base_name(
+        build_asset_filename(project, asset["type"], asset["name"], asset["step"], task, variant or DEFAULT_VARIANT)
+    )
 
 
-def publish_maps(files: list[Path], project_path: Path, project: str, asset: dict,
-                 variant: str, description: str, user: str,
-                 whole_name: bool = False, soft: str = "") -> tuple[list[str], list[str]]:
+def publish_maps(
+    files: list[Path],
+    project_path: Path,
+    project: str,
+    asset: dict[str, Any],
+    variant: str,
+    description: str,
+    user: str,
+    whole_name: bool = False,
+    soft: str = "",
+) -> tuple[list[str], list[str]]:
     """Publish exported maps of *asset* ({type, name, step}) under
     ``{project}_{type}_{name}_{step}_{map}_{variant}``, one publish per map.
 
     Returns (published paths, warnings). A plain map goes through publish_file; the
     tiles of a UDIM map become one version folder.
     """
-    from features.publisher.api import publish_file
+    from features.publisher.api import publish_file  # noqa: PLC0415  loaded on use
 
     published: list[str] = []
     warnings: list[str] = []
@@ -240,8 +269,9 @@ def publish_maps(files: list[Path], project_path: Path, project: str, asset: dic
         plain = [f for t, f in items if t is None]
         if tiles:
             if len({t for t, _ in tiles}) != len(tiles):
-                warnings.append(f"{token} : meme tuile exportee deux fois (plusieurs texture sets ?), "
-                                "une seule gardee par tuile")
+                warnings.append(
+                    f"{token} : meme tuile exportee deux fois (plusieurs texture sets ?), une seule gardee par tuile"
+                )
                 tiles = list({t: (t, f) for t, f in tiles}.values())
             dest = publish_udim_map(tiles, project_path, project, target, description, user, soft=soft)
             if dest is not None:

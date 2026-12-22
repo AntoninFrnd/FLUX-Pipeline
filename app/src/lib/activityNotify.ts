@@ -23,6 +23,11 @@ export const REASON_LABEL: Record<'followed_shot' | 'favorite' | 'assigned', str
   favorite:      'tâche favorite',
   assigned:      'tâche assignée',
 }
+export const REASON_LABEL_EN: typeof REASON_LABEL = {
+  followed_shot: 'followed shot',
+  favorite:      'favorite task',
+  assigned:      'assigned task',
+}
 
 /**
  * Why an activity event pops a notification, or null. `followed` = the backend gave the
