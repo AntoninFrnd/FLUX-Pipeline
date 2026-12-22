@@ -55,8 +55,15 @@ class FailoverTests(StoreCase):
     def runner_on(self, host: str) -> StubGatewayRunner:
         lock = HostLock(self.lock_path, host=host, sleep=_no_sleep, settle=(0.0, 0.0), confirm_s=0.0)
         runner = StubGatewayRunner("P", "TOK", self.context, lock)
-        self.addCleanup(runner.stop)
+        self.addCleanup(self._stop_and_wait, runner)
         return runner
+
+    def _stop_and_wait(self, runner: BotRunner) -> None:
+        """BotRunner.stop only asks: the thread still releases the lock and writes. The temp share goes after it."""
+        runner.stop()
+        if runner.thread.is_alive():
+            runner.thread.join(WAIT_S)
+        self.assertFalse(runner.thread.is_alive(), "the bot thread outlived stop()")
 
     def test_one_host_then_the_waiting_pc_takes_over_at_a_clean_stop(self):
         first = self.runner_on("PC_A")
