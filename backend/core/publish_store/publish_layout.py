@@ -1,4 +1,4 @@
-# publish_layout.py - publish layout of one variant folder (ADR 0097, LAST model of ADR 0017).
+# publish_layout.py - publish layout of one variant folder.
 #
 # <dest> is the {variant} folder of the project template (flux_naming.layout.variant_dir):
 #   <dest>/vNNN/<base>_vNNN.ext        immutable version, written first (never overwritten)
@@ -8,19 +8,26 @@
 # See last_pointer.py for the three LAST forms and their classification.
 #
 # One <dest> holds one base (project_type_name_step_task_variant). Each extension keeps its own
-# vNNN lineage, so a publish of .ma + .abc lands both in the same vNNN/ folder. No layout before
-# ADR 0097 is read (no back-compat, ADR 0097 point 7).
+# vNNN lineage, so a publish of .ma + .abc lands both in the same vNNN/ folder. Older layouts are
+# not read (no back-compat).
+
+# last_pointer returns untyped dicts until the USD work rewrites it.
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
 
 from __future__ import annotations
 
 import re
 import shutil
+from collections.abc import Generator
+from contextlib import suppress
 from pathlib import Path
+from typing import Any
+
+from flux_naming.naming import format_version, get_base_name
+from flux_runtime.logs import get_logger
 
 from core.constants import DEFAULT_PADDING, LAST_LABEL
-from core.logger import get_logger
 from core.paths import ensure_dir
-from flux_naming.naming import format_version, get_base_name
 from core.publish_store import last_pointer as lp
 
 log = get_logger(__name__)
@@ -30,30 +37,30 @@ _VERSION_DIR_RE = re.compile(r"^v(\d+)$")
 
 # ── folders ─────────────────────────────────────────────────────────────────────
 
+
 def version_dirs(dest_folder: Path) -> list[tuple[int, Path]]:
     """(N, <dest>/vNNN) for every version folder, ascending."""
-    out: list[tuple[int, Path]] = []
+    versions: list[tuple[int, Path]] = []
     if not dest_folder.is_dir():
-        return out
-    for d in dest_folder.iterdir():
-        m = _VERSION_DIR_RE.match(d.name)
-        if m and d.is_dir():
-            out.append((int(m.group(1)), d))
-    return sorted(out)
+        return versions
+    for folder in dest_folder.iterdir():
+        match = _VERSION_DIR_RE.match(folder.name)
+        if match and folder.is_dir():
+            versions.append((int(match.group(1)), folder))
+    return sorted(versions)
 
 
 def last_dir(dest_folder: Path) -> Path:
+    """The last/ folder of a variant folder."""
     return lp.last_dir(dest_folder)
 
 
-def flat_version_path(dest_folder: Path, base: str, ver: int, ext: str,
-                      padding: int = DEFAULT_PADDING) -> Path:
+def flat_version_path(dest_folder: Path, base: str, ver: int, ext: str, padding: int = DEFAULT_PADDING) -> Path:
     """Version file: <dest>/vNNN/<base>_vNNN.ext."""
     return lp.version_file(dest_folder, base, ver, ext, padding)
 
 
-def sequence_folder(dest_folder: Path, base: str, ver: int,
-                    padding: int = DEFAULT_PADDING) -> Path:
+def sequence_folder(dest_folder: Path, base: str, ver: int, padding: int = DEFAULT_PADDING) -> Path:
     """Folder of a multi-file version (frame sequence, layered USD): <dest>/vNNN/.
 
     *base* is kept in the signature for the callers; a <dest> holds a single base.
@@ -61,38 +68,27 @@ def sequence_folder(dest_folder: Path, base: str, ver: int,
     return dest_folder / format_version(ver, padding)
 
 
-def _has_ext(folder: Path, base: str, ver: int, ext: str | None, padding: int) -> bool:
-    """True when vNNN/ holds a file of *ext* (any file when *ext* is None)."""
-    for p in folder.iterdir():
-        if not p.is_file() or lp.is_temp_name(p.name):
-            continue
-        if ext is None or p.name.lower().endswith(ext.lower()):
-            return True
-    return False
-
-
 def highest_flat_version(dest_folder: Path, base: str, ext: str | None = None) -> int:
     """Highest N whose vNNN/<base>_vNNN.ext exists (any extension when *ext* is None)."""
-    n = 0
-    for ver, d in version_dirs(dest_folder):
-        label = d.name
-        hits = [p for p in d.glob(f"{base}_{label}.*") if p.is_file()]
-        if ext is not None:
-            hits = [p for p in hits if lp.full_ext(p.name).lower() == ext.lower()]
-        if hits:
-            n = max(n, ver)
-    return n
+    highest = 0
+    for ver, folder in version_dirs(dest_folder):
+        for path in folder.glob(f"{base}_{folder.name}.*"):
+            if not path.is_file():
+                continue
+            if ext is None or lp.full_ext(path.name).lower() == ext.lower():
+                highest = max(highest, ver)
+    return highest
 
 
 def highest_sequence_version(dest_folder: Path, base: str, ext: str | None = None) -> int:
     """Highest vNNN/ folder (empty ones count) holding files of *ext* when given."""
-    n = 0
-    for ver, d in version_dirs(dest_folder):
-        names = [p for p in d.iterdir() if p.is_file()]
-        if ext is not None and names and not _has_ext(d, base, ver, ext, DEFAULT_PADDING):
+    highest = 0
+    for ver, folder in version_dirs(dest_folder):
+        holds_files = any(path.is_file() for path in folder.iterdir())
+        if ext is not None and holds_files and not _has_ext(folder, ext):
             continue
-        n = max(n, ver)
-    return n
+        highest = max(highest, ver)
+    return highest
 
 
 def highest_version_any(folder: Path, base: str) -> int:
@@ -100,7 +96,18 @@ def highest_version_any(folder: Path, base: str) -> int:
     return max(highest_flat_version(folder, base), highest_sequence_version(folder, base))
 
 
+def _has_ext(folder: Path, ext: str) -> bool:
+    """True when vNNN/ holds a file of *ext*, in-flight temp files aside."""
+    for path in folder.iterdir():
+        if not path.is_file() or lp.is_temp_name(path.name):
+            continue
+        if path.name.lower().endswith(ext.lower()):
+            return True
+    return False
+
+
 # ── writers ─────────────────────────────────────────────────────────────────────
+
 
 def publish_into_layout(
     source_path: Path,
@@ -109,7 +116,7 @@ def publish_into_layout(
     *,
     padding: int = DEFAULT_PADDING,
     user: str = "",
-    settings: dict | None = None,
+    settings: dict[str, Any] | None = None,
 ) -> tuple[Path, int]:
     """Publish *source_path* (a single file) into *dest_folder*.
 
@@ -127,35 +134,33 @@ def publish_into_layout(
     version_path, ver = lp.write_version(source_path, dest_folder, base_name, ext, first, padding)
 
     mode = lp.classify(ext, lp.path_size(version_path), settings=settings)
-    last = lp.write_last(dest_folder, base_name, ext, version_path, ver, mode,
-                         user=user, padding=padding)
+    last = lp.write_last(dest_folder, base_name, ext, version_path, ver, mode, user=user, padding=padding)
     if last is None or mode == lp.MODE_LINK:
         return version_path, ver
     return last, ver
 
 
-def reserve_version(dest_folder: Path, base: str, ext: str, *,
-                    padding: int = DEFAULT_PADDING) -> int:
+def reserve_version(dest_folder: Path, base: str, ext: str, *, padding: int = DEFAULT_PADDING) -> int:
     """Version number for a writer that renders straight to disk (ROP, script save).
 
     Returns the first N whose vNNN/<base>_vNNN.ext and vNNN/ frames of *ext* are both free,
     and creates vNNN/. The writer targets that folder, then calls finalize_rendered_version.
     """
     ensure_dir(dest_folder)
-    ver = max(highest_flat_version(dest_folder, base, ext),
-              highest_sequence_version(dest_folder, base, ext)) + 1
+    highest_flat = highest_flat_version(dest_folder, base, ext)
+    highest_sequence = highest_sequence_version(dest_folder, base, ext)
+    ver = max(highest_flat, highest_sequence) + 1
     while True:
         folder = sequence_folder(dest_folder, base, ver, padding)
-        if (not flat_version_path(dest_folder, base, ver, ext, padding).exists()
-                and not (folder.is_dir() and _has_ext(folder, base, ver, ext, padding))):
+        file_taken = flat_version_path(dest_folder, base, ver, ext, padding).exists()
+        if not file_taken and not (folder.is_dir() and _has_ext(folder, ext)):
             break
         ver += 1
     ensure_dir(sequence_folder(dest_folder, base, ver, padding))
     return ver
 
 
-def reserve_layered_version(dest_folder: Path, base: str, *,
-                            padding: int = DEFAULT_PADDING) -> int:
+def reserve_layered_version(dest_folder: Path, base: str, *, padding: int = DEFAULT_PADDING) -> int:
     """Version number for a layered USD publish, and creates its vNNN/ folder.
 
     Unlike reserve_version, the number is not per format: a layered root is
@@ -168,32 +173,42 @@ def reserve_layered_version(dest_folder: Path, base: str, *,
     return ver
 
 
-def finalize_rendered_version(dest_folder: Path, base: str, ext: str, ver: int, *,
-                              is_sequence: bool = False, pattern: str | None = None,
-                              user: str = "", padding: int = DEFAULT_PADDING) -> Path | None:
-    """Derive LAST once a writer has rendered version *ver* in place (ADR 0017).
+def finalize_rendered_version(
+    dest_folder: Path,
+    base: str,
+    ext: str,
+    ver: int,
+    *,
+    is_sequence: bool = False,
+    pattern: str | None = None,
+    user: str = "",
+    padding: int = DEFAULT_PADDING,
+) -> Path | None:
+    """Derive LAST once a writer has rendered version *ver* in place.
 
     Single file: vNNN/<base>_vNNN.ext ; sequence: vNNN/ with *pattern* as the frame file
     name. Returns the active path (LAST, or the version when LAST is a .link or locked), or
     None when the version is missing on disk (failed cook).
     """
-    version_path = (sequence_folder(dest_folder, base, ver, padding) if is_sequence
-                    else flat_version_path(dest_folder, base, ver, ext, padding))
+    if is_sequence:
+        version_path = sequence_folder(dest_folder, base, ver, padding)
+    else:
+        version_path = flat_version_path(dest_folder, base, ver, ext, padding)
     if not version_path.exists() or (is_sequence and not any(version_path.iterdir())):
         log.warning("Rendered version missing, LAST not updated: %s", version_path)
         return None
+
     settings = lp.load_storage_settings(dest_folder)
-    mode = lp.classify(ext, lp.path_size(version_path), is_sequence=is_sequence,
-                       settings=settings)
-    last = lp.write_last(dest_folder, base, ext, version_path, ver, mode,
-                         user=user, padding=padding, pattern=pattern)
+    mode = lp.classify(ext, lp.path_size(version_path), is_sequence=is_sequence, settings=settings)
+    last = lp.write_last(dest_folder, base, ext, version_path, ver, mode, user=user, padding=padding, pattern=pattern)
     if last is None or mode == lp.MODE_LINK:
         return version_path
     return last
 
 
-def discard_rendered_version(dest_folder: Path, base: str, ext: str, ver: int, *,
-                             is_sequence: bool = False, padding: int = DEFAULT_PADDING) -> None:
+def discard_rendered_version(
+    dest_folder: Path, base: str, ext: str, ver: int, *, is_sequence: bool = False, padding: int = DEFAULT_PADDING
+) -> None:
     """Remove the partial output of a failed writer for a reserved version."""
     folder = sequence_folder(dest_folder, base, ver, padding)
     target = folder if is_sequence else flat_version_path(dest_folder, base, ver, ext, padding)
@@ -204,14 +219,13 @@ def discard_rendered_version(dest_folder: Path, base: str, ext: str, ver: int, *
             target.unlink()
     except OSError as exc:
         log.warning("Could not remove failed output %s: %s", target, exc)
+
     # A failed first publish must not leave empty vNNN/ or variant folders behind:
     # rmdir only succeeds on an empty folder.
-    for d in (folder, dest_folder):
-        try:
-            if d.is_dir() and not any(d.iterdir()):
-                d.rmdir()
-        except OSError:
-            pass
+    for empty in (folder, dest_folder):
+        with suppress(OSError):
+            if empty.is_dir() and not any(empty.iterdir()):
+                empty.rmdir()
 
 
 def next_publish_version(dest_folder: Path, base: str, ext: str) -> int:
@@ -221,6 +235,7 @@ def next_publish_version(dest_folder: Path, base: str, ext: str) -> int:
 
 
 # ── readers ─────────────────────────────────────────────────────────────────────
+
 
 def is_listed(name: str) -> bool:
     """False for LAST sidecars and in-flight temp files."""
@@ -232,35 +247,35 @@ def _base_of(name: str) -> str:
     return get_base_name(f"{stem}{ext}" if ext else stem)
 
 
-def published_files(folder: Path, base: str | None = None):
+def published_files(folder: Path, base: str | None = None) -> Generator[Path, None, None]:
     """Yield the published data files of *folder*: last/ entries, then each vNNN/ file.
 
     With *base*, only the files of that base. Frames of a sequence are yielded too.
     """
-    ldir = last_dir(folder)
-    if ldir.is_dir():
-        for p in sorted(ldir.iterdir()):
-            if p.is_file() and is_listed(p.name) and (base is None or _base_of(p.name) == base):
-                yield p
-    for _ver, d in version_dirs(folder):
-        for p in sorted(d.iterdir()):
-            if p.is_file() and is_listed(p.name) and (base is None or p.name.startswith(f"{base}_")):
-                yield p
+    last = last_dir(folder)
+    if last.is_dir():
+        for path in sorted(last.iterdir()):
+            if path.is_file() and is_listed(path.name) and (base is None or _base_of(path.name) == base):
+                yield path
+    for _, version_folder in version_dirs(folder):
+        for path in sorted(version_folder.iterdir()):
+            if path.is_file() and is_listed(path.name) and (base is None or path.name.startswith(f"{base}_")):
+                yield path
 
 
 def last_extensions(folder: Path, base: str) -> list[str]:
     """Extensions that have a LAST (file or .link) for *base*, sorted."""
     stem = f"{base}_{LAST_LABEL}"
-    exts: set[str] = set()
-    ldir = last_dir(folder)
-    if ldir.is_dir():
-        for p in ldir.glob(f"{stem}.*"):
-            if not p.is_file() or lp.is_temp_name(p.name):
+    extensions: set[str] = set()
+    last = last_dir(folder)
+    if last.is_dir():
+        for path in last.glob(f"{stem}.*"):
+            if not path.is_file() or lp.is_temp_name(path.name):
                 continue
-            p_stem, ext, role = lp.parse_published_name(p.name)
-            if role != "meta" and p_stem == stem and ext:
-                exts.add(ext)
-    return sorted(exts, key=str.lower)
+            path_stem, ext, role = lp.parse_published_name(path.name)
+            if role != "meta" and path_stem == stem and ext:
+                extensions.add(ext)
+    return sorted(extensions, key=str.lower)
 
 
 def last_version_label(folder: Path, base: str, ext: str) -> str | None:
@@ -275,7 +290,8 @@ def find_last_file(folder: Path, base: str, fmt: str | None = None) -> Path | No
     last/<base>_last.ext (pointer layer or copy) or the target of last/<base>_last.ext.link.
     With *fmt*, only that format; otherwise the first format found wins.
     """
-    for ext in ([f".{fmt.lstrip('.').lower()}"] if fmt else last_extensions(folder, base)):
+    extensions = [f".{fmt.lstrip('.').lower()}"] if fmt else last_extensions(folder, base)
+    for ext in extensions:
         info = lp.read_last(folder, base, ext)
         if info is not None:
             return info["target"]
@@ -285,9 +301,11 @@ def find_last_file(folder: Path, base: str, fmt: str | None = None) -> Path | No
 def find_version_file(folder: Path, base: str, version: str, fmt: str | None = None) -> Path | None:
     """The file of a given vNNN (first format found, or *fmt*)."""
     version = version.lower()
-    d = folder / version
-    if not d.is_dir():
+    version_folder = folder / version
+    if not version_folder.is_dir():
         return None
     pattern = f"{base}_{version}.{fmt.lstrip('.').lower()}" if fmt else f"{base}_{version}.*"
-    cand = sorted(p for p in d.glob(pattern) if p.is_file() and is_listed(p.name))
-    return cand[0] if cand else None
+    for path in sorted(version_folder.glob(pattern)):
+        if path.is_file() and is_listed(path.name):
+            return path
+    return None

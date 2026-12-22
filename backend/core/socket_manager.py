@@ -1,6 +1,6 @@
 # socket_manager.py — singleton managing all DCC TCP connections.
 #
-# Multi-instance model (cluster C): connections are keyed by PORT, not by DCC
+# Multi-instance model: connections are keyed by PORT, not by DCC
 # name, so several instances of the same DCC (each on its own port in the DCC's
 # range) can be held at once. The legacy DCC-name API (connect("Maya"), ...) is
 # kept as thin wrappers that resolve a DCC to its BASE port — i.e. the historical
@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import socket
 import threading
+from contextlib import suppress
+
+from flux_runtime.logs import get_logger
 
 from core.constants import DCC_PORTS, SOCKET_TIMEOUT_S, dcc_for_port
-from core.logger import get_logger
 
 log = get_logger(__name__)
 
@@ -41,6 +43,7 @@ class SocketManager:
         return self.connect_port(port)
 
     def disconnect(self, dcc_name: str) -> None:
+        """Close the connection to *dcc_name*'s base port."""
         port = DCC_PORTS.get(dcc_name)
         if port is not None:
             self.disconnect_port(port)
@@ -56,10 +59,12 @@ class SocketManager:
         return self.probe_port(port) if port is not None else False
 
     def send_command(self, dcc_name: str, command: str) -> str | None:
+        """Send to *dcc_name*'s base port; return the response or None."""
         port = DCC_PORTS.get(dcc_name)
         return self.send_command_port(port, command) if port is not None else None
 
     def send_command_safe(self, dcc_name: str, command: str) -> str | None:
+        """Same as send_command, reconnecting once."""
         port = DCC_PORTS.get(dcc_name)
         return self.send_command_port_safe(port, command) if port is not None else None
 
@@ -84,10 +89,8 @@ class SocketManager:
             except OSError:
                 # Close the half-open socket so a failed connect never leaks an fd.
                 if sock is not None:
-                    try:
+                    with suppress(OSError):
                         sock.close()
-                    except OSError:
-                        pass
                 self._socks[port] = None
                 self._connected[port] = False
                 log.debug("Cannot connect to port %d", port)
@@ -106,20 +109,18 @@ class SocketManager:
 
     def probe_port(self, port: int, timeout: float = 0.5) -> bool:
         """Probe a raw port number via a quick TCP handshake (no state touched)."""
-        s = None
+        sock = None
         try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(timeout)
-            s.connect(("127.0.0.1", port))
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(timeout)
+            sock.connect(("127.0.0.1", port))
             return True
         except OSError:
             return False
         finally:
-            if s is not None:
-                try:
-                    s.close()
-                except OSError:
-                    pass
+            if sock is not None:
+                with suppress(OSError):
+                    sock.close()
 
     def send_command_port(self, port: int, command: str) -> str | None:
         """Send *command* to the instance on *port*; return the response or None."""
@@ -130,8 +131,8 @@ class SocketManager:
             try:
                 sock.sendall((command + "\n").encode("utf-8"))
                 return _recv_response(sock).decode("utf-8", errors="replace").strip()
-            except OSError as e:
-                log.warning("send_command failed for port %d: %s", port, e)
+            except OSError as exc:
+                log.warning("send_command failed for port %d: %s", port, exc)
                 self._socks[port] = None
                 self._connected[port] = False
                 return None
@@ -150,14 +151,12 @@ class SocketManager:
     def _close_socket(self, port: int) -> None:
         sock = self._socks.pop(port, None)
         if sock is not None:
-            try:
+            with suppress(OSError):
                 sock.close()
-            except OSError:
-                pass
 
 
-_IDLE_S = 0.3   # silence that ends a response with no delimiter
-_DELIMITERS = (b"\n", b"\x00")   # FLUX bridges end a reply with a newline, Maya with a NUL
+_IDLE_S = 0.3  # silence that ends a response with no delimiter
+_DELIMITERS = (b"\n", b"\x00")  # FLUX bridges end a reply with a newline, Maya with a NUL
 
 
 def _recv_response(sock: socket.socket) -> bytes:
@@ -172,7 +171,8 @@ def _recv_response(sock: socket.socket) -> bytes:
         while True:
             try:
                 more = sock.recv(_BUFFER_SIZE)
-            except socket.timeout:
+            # a DCC before Python 3.10 raises socket.timeout, which is not TimeoutError there
+            except socket.timeout:  # noqa: UP041
                 break
             if not more:
                 break

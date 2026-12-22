@@ -9,11 +9,29 @@ import sys
 from pathlib import Path
 
 _BRICKS = Path(__file__).resolve().parents[2] / "bricks"
-_BRICKS_WITH_SRC = ("flux_naming", "flux_runtime", "flux_dispatcher", "flux_activity", "flux_launcher", "flux_production",
-                    "flux_review", "flux_calendar", "flux_roles", "flux_team", "flux_accounts",
-                    "flux_settings", "flux_system", "flux_publisher", "flux_importer", "flux_shelves",
-                    "flux_houdini_work", "flux_folders", "flux_render",
-                    "flux_notify", "flux_flows")
+_BRICKS_WITH_SRC = (
+    "flux_naming",
+    "flux_runtime",
+    "flux_dispatcher",
+    "flux_activity",
+    "flux_launcher",
+    "flux_production",
+    "flux_review",
+    "flux_calendar",
+    "flux_roles",
+    "flux_team",
+    "flux_accounts",
+    "flux_settings",
+    "flux_system",
+    "flux_publisher",
+    "flux_importer",
+    "flux_shelves",
+    "flux_houdini_work",
+    "flux_folders",
+    "flux_render",
+    "flux_notify",
+    "flux_flows",
+)
 
 for _name in _BRICKS_WITH_SRC:
     _source = _BRICKS / _name / "src"

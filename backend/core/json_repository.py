@@ -12,11 +12,13 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from collections.abc import Callable, Generator
+from contextlib import contextmanager, suppress
 from pathlib import Path
-from typing import Callable, Iterator
 
-from core.json_manager import (
+from flux_runtime.json_files import (
+    JsonDocument,
+    JsonEntry,
     append_jsonl,
     append_lock,
     cached_read_json,
@@ -42,20 +44,20 @@ class JsonFileRepository:
 
     # ── document ops ─────────────────────────────────────────────────────────
 
-    def get(self, collection: str, doc_id: str) -> dict | list | None:
+    def get(self, collection: str, doc_id: str) -> JsonDocument | None:
         path = self._locate(collection, doc_id)
         if not path.exists():
             return None
         data = cached_read_json(path)
         return data if isinstance(data, (dict, list)) else None
 
-    def set(self, collection: str, doc_id: str, data: dict | list) -> bool:
+    def set(self, collection: str, doc_id: str, data: JsonDocument) -> bool:
         return write_json(self._locate(collection, doc_id), data)
 
-    def update(self, collection: str, doc_id: str, patch: dict) -> bool:
+    def update(self, collection: str, doc_id: str, patch: JsonEntry) -> bool:
         try:
             current = read_json_for_update(self._locate(collection, doc_id))
-        except OSError:   # refused: writing the patch alone would erase the rest
+        except OSError:  # refused: writing the patch alone would erase the rest
             return False
         if not isinstance(current, dict):
             current = {}
@@ -64,12 +66,8 @@ class JsonFileRepository:
 
     def delete(self, collection: str, doc_id: str) -> None:
         path = self._locate(collection, doc_id)
-        try:
+        with suppress(OSError):
             path.unlink()
-        except FileNotFoundError:
-            pass
-        except OSError:
-            pass
         invalidate_cache(path)
 
     # ── log ops (append-only JSONL feeds) ─────────────────────────────────────
@@ -84,20 +82,20 @@ class JsonFileRepository:
         *,
         fresh: bool = False,
         sig: tuple[int, int] | None = None,
-    ) -> list[dict]:
+    ) -> list[JsonEntry]:
         path = self._locate(collection, doc_id)
         if fresh:
-            return read_jsonl(path)              # uncached: live ids for mark-read
+            return read_jsonl(path)  # uncached: live ids for mark-read
         return cached_read_jsonl(path, sig=sig)  # polling path: cached (+ ETag sig)
 
-    def append_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def append_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
         return append_jsonl(self._locate(collection, doc_id), list(entries))
 
-    def replace_log(self, collection: str, doc_id: str, entries: list[dict]) -> bool:
+    def replace_log(self, collection: str, doc_id: str, entries: list[JsonEntry]) -> bool:
         return write_jsonl(self._locate(collection, doc_id), list(entries))
 
     @contextmanager
-    def log_transaction(self, collection: str, doc_id: str) -> Iterator[None]:
+    def log_transaction(self, collection: str, doc_id: str) -> Generator[None, None, None]:
         # Same OS advisory lock append_jsonl takes, so a read_log(fresh) +
         # replace_log inside the block is atomic w.r.t. concurrent appends.
         with append_lock(self._locate(collection, doc_id)):
