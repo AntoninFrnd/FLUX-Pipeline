@@ -1,0 +1,55 @@
+# The checks of CONTRIBUTING.md, run on every pull request and on main and dev.
+# Windows only: FLUX runs on Windows, and several tests use its file locks and paths.
+name: Tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Interface (types and logic)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install tsc --noEmit -p tsconfig.json
+      - run: npx --no-install tsc --noEmit -p tsconfig.electron.json
+      - run: npm run test:js
+
+  backend:
+    name: Backend and bricks
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      # The style gate of the test suite runs pyright, which comes from the npm dev dependencies.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r backend/requirements-dev.txt
+      - run: python tests/run_tests.py
+        working-directory: backend
