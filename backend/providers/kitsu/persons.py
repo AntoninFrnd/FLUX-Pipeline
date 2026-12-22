@@ -1,7 +1,7 @@
 # Kitsu Persons provider: the Zou persons as flux_contracts Persons. Read only.
 #
 # key         = desktop_login, else first + last name: the same name KitsuEntities writes in
-#               Task.assignees (entities._person_name), so a key matches the task assignees
+#               Task.assignees (entities.person_name), so a key matches the task assignees
 # full_name   = Zou full_name, else first + last name
 # departments = labels of the person's ``departments`` ids (data/departments). UNVERIFIED:
 #               plain data/persons rows recorded on 2026-11-30 carry no ``departments`` field,
