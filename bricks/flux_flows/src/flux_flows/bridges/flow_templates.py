@@ -1,22 +1,26 @@
-# flow_templates.py — the flows of an extension bridge (P6c, 01 §12): its Instance node and
-# its publish, written into the team scope (CONFIG/extensions/flows/) as team nodes
-# (node_type, dcc_nodes.py), so they show in Tab / Shelf without rebuilding FLUX.
-#
-#   <prefix>_instance   node session.<prefix>_instance around session.ext_instance_core
-#   <prefix>_publish    node dcc.<prefix>_publish: dcc.ext_run_script saves the scene into a
-#                       temporary file (the save code is the team's: one line per soft), then
-#                       flux.publish_file publishes it; checks go before the publish (01 §13)
-# A bridge folder may ship its own flows/session.flow.yml and flows/publish.flow.yml: they
-# are used instead of these templates. __SOFT__, __PREFIX__, __LABEL__, __EXT__ are replaced.
-# Strings, not files: nothing more to bundle in backend.spec.
+"""The flows of an extension bridge (P6c, 01 §12): its Instance node and
+its publish, written into the team scope (CONFIG/extensions/flows/) as team nodes
+(node_type, dcc_nodes.py), so they show in Tab / Shelf without rebuilding FLUX.
+
+  <prefix>_instance   node session.<prefix>_instance around session.ext_instance_core
+  <prefix>_publish    node dcc.<prefix>_publish: dcc.ext_run_script saves the scene into a
+                      temporary file (the save code is the team's: one line per soft), then
+                      flux.publish_file publishes it; checks go before the publish (01 §13)
+A bridge folder may ship its own flows/session.flow.yml and flows/publish.flow.yml: they
+are used instead of these templates. __SOFT__, __PREFIX__, __LABEL__, __EXT__ are replaced.
+Strings, not files: nothing more to bundle in backend.spec.
+"""
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from collections.abc import Mapping
+from pathlib import Path
+from typing import cast
 
 import yaml
 
-from flux_flows.bridges.extension import Extension
+from flux_flows.bridges.extension import BridgeManifest, Extension
+from flux_flows.model import parse_flow
 
 INSTANCE = """\
 flux_flow: 2
@@ -61,7 +65,7 @@ links:
   - {from: core.state, to: out_state.value}
 notes:
   - {id: k1, pos: [0, 720], text: "Node d'equipe cree depuis le bridge d'extension __SOFT__ (CONFIG/extensions/bridges/__SOFT__/bridge.yml)."}
-"""
+"""  # noqa: E501  <YAML written as is into a flow file>
 
 PUBLISH = """\
 flux_flow: 2
@@ -95,48 +99,59 @@ links:
   - {from: publish.path, to: out_path.value}
 notes:
   - {id: k1, pos: [0, 720], text: "Les verifications avant publish se placent entre save et publish. Le node save doit ecrire la scene dans args['path']."}
-"""
+"""  # noqa: E501
 
 KINDS = {"session": INSTANCE, "publish": PUBLISH}
 
 
-def render(text: str, ext: Extension, scene_ext: str) -> str:
-    m = ext.manifest
-    return (text.replace("__LABELNS__", m.label.replace(" ", "")).replace("__LABEL__", m.label)
-            .replace("__SOFT__", m.soft).replace("__PREFIX__", m.prefix).replace("__EXT__", scene_ext))
+def create_flows(ext: Extension, roots: Mapping[str, Path | None], *, user: str, scene_ext: str = ".scene",
+                 overwrite: bool = False) -> list[dict[str, str | None]]:
+    """Write the session and publish flows of *ext* into the team scope.
 
-
-def flow_texts(ext: Extension, scene_ext: str) -> Dict[str, str]:
-    """{kind: YAML} of the bridge: its flows/<kind>.flow.yml when the folder has one, else the
-    template above."""
-    out: Dict[str, str] = {}
-    for kind, template in KINDS.items():
-        own = ext.folder / "flows" / f"{kind}.flow.yml"
-        text = own.read_text(encoding="utf-8") if own.is_file() else template
-        out[kind] = render(text, ext, scene_ext)
-    return out
-
-
-def create_flows(ext: Extension, roots, *, user: str, scene_ext: str = ".scene",
-                 overwrite: bool = False) -> List[Dict[str, Optional[str]]]:
-    """Write the session and publish flows of *ext* into the team scope. An existing flow
-    is kept unless *overwrite* (its revision is then bumped like any save)."""
-    from flux_flows import dcc_nodes, store
-    from flux_flows.model import parse_flow
+    An existing flow is kept unless *overwrite* (its revision is then bumped like any save).
+    """
+    from flux_flows import dcc_nodes, store  # noqa: PLC0415  <the store and nodes build on the bridges>
 
     if not ext.ok:
         raise ValueError("; ".join(ext.errors) or "bridge invalide")
     if not scene_ext.startswith(".") or not scene_ext[1:].isalnum():
         raise ValueError(f"extension de scene `{scene_ext}` : attendu .max, .blend...")
-    done: List[Dict[str, Optional[str]]] = []
+
+    done: list[dict[str, str | None]] = []
     for kind, text in flow_texts(ext, scene_ext).items():
         flow = parse_flow(yaml.safe_load(text))
         exists = store.resolve(roots, flow.name) == "team"
         if exists and not overwrite:
             done.append({"kind": kind, "name": flow.name, "status": "kept"})
             continue
-        store.save_flow(roots, "team", flow, user=user, force=True,
-                        note=f"cree depuis le bridge d'extension {ext.soft}")
+        note = f"cree depuis le bridge d'extension {ext.soft}"
+        store.save_flow(roots, "team", flow, user=user, force=True, note=note)
         done.append({"kind": kind, "name": flow.name, "status": "written"})
     dcc_nodes.reset_cache()
     return done
+
+
+def flow_texts(ext: Extension, scene_ext: str) -> dict[str, str]:
+    """{kind: YAML} of the bridge: its flows/<kind>.flow.yml when the folder has one, else the
+    template above."""
+    texts: dict[str, str] = {}
+    for kind, template in KINDS.items():
+        own = ext.folder / "flows" / f"{kind}.flow.yml"
+        text = own.read_text(encoding="utf-8") if own.is_file() else template
+        texts[kind] = render(text, ext, scene_ext)
+    return texts
+
+
+def render(text: str, ext: Extension, scene_ext: str) -> str:
+    """Fill the placeholders of a flow template for one bridge."""
+    manifest = cast(BridgeManifest, ext.manifest)
+    values = (
+        ("__LABELNS__", manifest.label.replace(" ", "")),
+        ("__LABEL__", manifest.label),
+        ("__SOFT__", manifest.soft),
+        ("__PREFIX__", manifest.prefix),
+        ("__EXT__", scene_ext),
+    )
+    for placeholder, value in values:
+        text = text.replace(placeholder, value)
+    return text
