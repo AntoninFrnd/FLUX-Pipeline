@@ -53,6 +53,7 @@ paths = [
     "backend/dcc/substance_designer",
     "backend/dcc/marvelous",
     "backend/dcc/zbrush",
+    "backend/dcc/mari",
     "backend/features/accounts/api.py",
     "backend/features/activity/api.py",
     "backend/features/calendar/api.py",
