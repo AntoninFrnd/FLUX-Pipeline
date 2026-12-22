@@ -184,7 +184,8 @@ class WorkerSession(Session):
             self._log.close()
             raise BridgeError(f"worker {self.soft} non lance : {exc}") from None
         self.pid = self.proc.pid
-        threading.Thread(target=self._reader, daemon=True, name=f"flux-worker-{self.pid}").start()
+        self._reading = threading.Thread(target=self._reader, daemon=True, name=f"flux-worker-{self.pid}")
+        self._reading.start()
 
         ready = self._next(ready_timeout, cancelled)
         if ready is None or not ready.get("ready"):
@@ -223,8 +224,17 @@ class WorkerSession(Session):
                 self._write({"cmd": "quit"})
             self._wait_or_kill()
         self.dead = self.dead or "fermee"
+        self._close_pipes()
         with contextlib.suppress(OSError):
             self._log.close()
+
+    def _close_pipes(self) -> None:
+        with contextlib.suppress(OSError):
+            cast(IO[str], self.proc.stdin).close()
+        # Closing stdout under a reader still blocked on it would hang: a grandchild can keep the pipe open.
+        self._reading.join(timeout=5)
+        if not self._reading.is_alive():
+            cast(IO[str], self.proc.stdout).close()
 
     def _wait_or_kill(self) -> None:
         try:

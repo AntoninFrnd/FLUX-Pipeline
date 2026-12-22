@@ -68,6 +68,13 @@ class Worker(unittest.TestCase):
         self.assertIn("noise", s.log_path.read_text(encoding="utf-8"))
         self.assertIn("session headless morte", s.run("result = 1")["error"])
 
+    def test_close_releases_the_process_pipes(self) -> None:
+        s = self.start()
+        s.close()
+        self.assertTrue(s.proc.stdin.closed)
+        self.assertTrue(s.proc.stdout.closed)
+        s.close()                   # closing twice stays silent
+
     def test_timeout_kills_the_worker(self) -> None:
         s = self.start()
         try:
