@@ -152,7 +152,21 @@ paths = [
     "bricks/flux_flows/src/flux_flows/pages.py",
     "bricks/flux_flows/src/flux_flows/router.py",
     "bricks/flux_flows/src/flux_flows/types.py",
+    "backend/routers/actions.py",
+    "backend/routers/entities.py",
+    "backend/routers/files.py",
     "backend/routers/flows_migrate.py",
+    "backend/routers/locations.py",
+    "backend/routers/logs.py",
+    "backend/routers/pipe.py",
+    "backend/routers/profile.py",
+    "backend/routers/project.py",
+    "backend/routers/review.py",
+    "backend/routers/roles.py",
+    "backend/routers/shelf.py",
+    "backend/routers/system.py",
+    "backend/routers/team.py",
+    "backend/routers/team_calendar.py",
     "backend/features/notify/api.py",
     "bricks/flux_accounts",
     "bricks/flux_activity",
@@ -199,6 +213,10 @@ select = [
     "PLC0415",      # import inside a function only for a heavy optional dependency, with a noqa saying why
     "RUF",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI reads these defaults as declarations, they are not calls made once.
+extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests: unittest method names, and fakes stay short (no types required; pyright skips tests too).
