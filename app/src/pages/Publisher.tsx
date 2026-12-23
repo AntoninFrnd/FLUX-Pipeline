@@ -1469,6 +1469,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             filename,
             lop_node:     ropNodePath || undefined,
             fmt:          exportExt.replace('.', ''),
+            description:  description || undefined,
             user:         settings?.username ?? undefined,
           })
           toast.success(tr(`Look ${res.version} → ${res.materials} matériau(x), ${res.bindings} liaison(s)`, `Look ${res.version} → ${res.materials} material(s), ${res.bindings} binding(s)`))
@@ -1490,6 +1491,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             include_anim:    usdInclude.anim,
             include_weights: usdInclude.weights,
             include_uv:      usdInclude.uv,
+            description:     description || undefined,
+            user:            settings?.username ?? undefined,
           })
           toast.success(`USD Layers ${res.version} → ${res.asset}`)
           res.warnings?.forEach(w => toast.warning(w))

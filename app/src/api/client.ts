@@ -587,6 +587,8 @@ export const api = {
     include_anim?:    boolean
     include_weights?: boolean
     include_uv?:      boolean
+    description?:     string
+    user?:            string
   }) =>
     apiCall<{ ok: boolean; asset: string; version: string; root: string; warnings?: string[] }>(
       'POST', '/dcc/houdini/export-usd', payload),
@@ -609,6 +611,7 @@ export const api = {
     filename:     string
     lop_node?:    string
     fmt?:         string
+    description?: string
     user?:        string
   }) =>
     apiCall<LookExportResult>('POST', '/dcc/houdini/export-usd-look', payload),

@@ -913,6 +913,8 @@ class HoudiniLightExportRequest(BaseModel):
     include_anim: bool = True
     include_weights: bool = True
     include_uv: bool = True
+    description: str = ""
+    user: str | None = None
 
 
 @router.post("/houdini/export-usd")
@@ -946,6 +948,8 @@ async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
             include_anim=req.include_anim,
             include_weights=req.include_weights,
             include_uv=req.include_uv,
+            user=req.user or config.get_current_user() or "unknown",
+            description=req.description,
         ),
     )
     if not result.get("ok"):
@@ -968,6 +972,7 @@ class HoudiniLookExportRequest(BaseModel):
     filename: str  # full base (CLASS_SHADING_NAME_INSTANCE)
     lop_node: str | None = None  # LOP to export; None = display node of /stage
     fmt: str = "usda"
+    description: str = ""
     user: str | None = None
 
 
@@ -989,6 +994,7 @@ async def houdini_export_usd_look(req: HoudiniLookExportRequest) -> JsonDict:
             dest_dir=dest_dir,
             base_name=base_name,
             user=req.user or config.get_current_user() or "unknown",
+            description=req.description,
         ),
     )
     if not result.get("ok"):
