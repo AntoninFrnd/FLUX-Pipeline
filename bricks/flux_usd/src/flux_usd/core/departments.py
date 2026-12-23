@@ -32,6 +32,19 @@ GEOMETRY = frozenset(
         "TetMesh",
     }
 )
+MATERIALS = frozenset({"Material", "NodeGraph", "Shader"})
+VOLUMES = frozenset({"Field3DAsset", "OpenVDBAsset", "Volume"})
+
+_MOVING_POINTS = (
+    "accelerations",
+    "extent",
+    "normals",
+    "points",
+    "primvars:normals",
+    "velocities",
+    "visibility",
+    "widths",
+)
 
 
 class Check(Enum):
@@ -51,8 +64,8 @@ class Department:
 
     name: str
     root_types: tuple[str, ...]
-    """Types the root prim may have, the first is given to any other. Empty: another department gives the type, and a
-    typed root here would hide the SkelRoot."""
+    """Types the root prim may have, the first is given to any other. Empty: the file only writes on an asset, whose
+    other departments give the type; a typed root here would hide the SkelRoot."""
     kind: str
     """Kind of the root prim, empty when the file lands on an asset that already has one."""
     keeps: frozenset[str]
@@ -84,7 +97,7 @@ _LOOK = Department(
     name="look",
     root_types=("",),
     kind="component",
-    keeps=frozenset({"Material", "NodeGraph", "Shader"}),
+    keeps=MATERIALS,
     writes=("material:binding", "collection"),
     needs=frozenset({"Material"}),
     checks=(Check.MATERIALS,),
@@ -111,17 +124,29 @@ _ANIM = Department(
     kind="",
     keeps=frozenset({"SkelAnimation"}),
     writes=("skel:animationSource", "xformOp", "xformOpOrder"),
-    writes_animated=(
-        "accelerations",
-        "extent",
-        "normals",
-        "points",
-        "primvars:normals",
-        "velocities",
-        "visibility",
-        "widths",
-    ),
+    writes_animated=_MOVING_POINTS,
     checks=(Check.ANIMATION, Check.FRAME_RANGE),
+)
+
+# No transform: the simulation wins over the animation, and a still one in the export would stop the character.
+_CFX = Department(
+    name="cfx",
+    root_types=("",),
+    kind="",
+    keeps=frozenset(),
+    writes_animated=_MOVING_POINTS,
+    checks=(Check.ANIMATION, Check.FRAME_RANGE),
+)
+
+# An effect is not an asset: it brings its own geometry and its own materials to the shot.
+_FX = Department(
+    name="fx",
+    root_types=("Xform",),
+    kind="component",
+    keeps=GROUPS | GEOMETRY | VOLUMES | MATERIALS | {"GeomSubset"},
+    drops=("skel", "primvars:skel"),
+    needs=GEOMETRY | {"Volume"},
+    checks=(Check.MATERIALS, Check.FRAME_RANGE),
 )
 
 _CAMERA = Department(
@@ -135,7 +160,7 @@ _CAMERA = Department(
 )
 
 DEPARTMENTS: Mapping[str, Department] = MappingProxyType(
-    {department.name: department for department in (_MODEL, _LOOK, _RIG, _ANIM, _CAMERA)}
+    {department.name: department for department in (_MODEL, _LOOK, _RIG, _ANIM, _CFX, _FX, _CAMERA)}
 )
 
 
