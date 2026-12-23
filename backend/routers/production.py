@@ -7,6 +7,7 @@ import copy
 import mimetypes
 import os
 import re
+import textwrap
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -46,6 +47,7 @@ class ProductionPayload(BaseModel):
 
 # Activity action of a retake; the feed files every action that says "comment" under its Comments filter.
 RETAKE_ACTION = "retake comment"
+EXCERPT_MAX = 200
 
 
 class CommentNotify(BaseModel):
@@ -55,6 +57,11 @@ class CommentNotify(BaseModel):
     task: str | None = None
     text: str | None = None
     retake: bool = False
+
+
+def _excerpt(text: str | None) -> str:
+    """The start of a comment on one line, for the Activity feed."""
+    return textwrap.shorten(text or "", EXCERPT_MAX, placeholder="...")
 
 
 def _ensure_project(project: str) -> None:
@@ -454,7 +461,7 @@ async def notify_comment(project: str, payload: CommentNotify) -> dict[str, Any]
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(
         None,
-        lambda: log_event(user, action, project, filename=filename, dest_folder=None),
+        lambda: log_event(user, action, project, filename=filename, text=_excerpt(payload.text)),
     )
     return {"success": True}
 
@@ -521,7 +528,7 @@ async def add_shot_retake(project: str, payload: ShotRetake) -> dict[str, Any]:
             )
         )
         await loop.run_in_executor(
-            None, lambda: log_event(user, RETAKE_ACTION, project, filename=filename, dest_folder=None)
+            None, lambda: log_event(user, RETAKE_ACTION, project, filename=filename, text=_excerpt(payload.text))
         )
     except Exception as e:  # noqa: BLE001
         log.warning("Activity event after board retake skipped for %r: %s", project, e)

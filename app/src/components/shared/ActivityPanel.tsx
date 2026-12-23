@@ -15,7 +15,7 @@ import { Btn } from './ui'
 import { ExpandPicker } from './ExpandPicker'
 import { parseFilename } from '../../lib/fluxNaming'
 import type { ActivityEvent } from '../../types'
-import { actionToType, REASON_LABEL, REASON_LABEL_EN, type ActivityType } from '../../lib/activityNotify'
+import { actionLabel, actionToType, eventBody, REASON_LABEL, REASON_LABEL_EN, type ActivityType } from '../../lib/activityNotify'
 import { NOTIFY_OPTIONS } from '../../lib/workProfiles'
 import { useWorkProfile } from '../../WorkProfileContext'
 import { openWorkProfile } from './WorkProfileDialog'
@@ -160,7 +160,7 @@ export function ActivityPanel({ onClose }: { onClose: () => void }) {
     const info = eventFavInfo.get(e.id) ?? { fav: false }
     return {
       t: actionToType(e.action),
-      msg: `${e.user} · ${e.action}${e.file ? ': ' + e.file : ''}`,
+      msg: `${e.user} · ${tr(...actionLabel(e.action))}${eventBody(e) ? ': ' + eventBody(e) : ''}`,
       h: e.time,
       unread: !e.read,
       dest_folder: e.dest_folder || '',

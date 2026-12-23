@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { StartPageRedirect, WorkProfileProvider, useWorkProfile } from './WorkProfileContext'
-import { notificationReason, REASON_LABEL, REASON_LABEL_EN } from './lib/activityNotify'
+import { actionLabel, eventBody, notificationReason, REASON_LABEL, REASON_LABEL_EN } from './lib/activityNotify'
 import { useProject } from './ProjectContext'
 import { WorkProfileDialog } from './components/shared/WorkProfileDialog'
 import { WelcomeDialog } from './components/shared/WelcomeDialog'
@@ -102,9 +102,9 @@ function FavoriteWatcher() {
       if (!reason) continue
       const why = e.reason ? tr(REASON_LABEL[e.reason], REASON_LABEL_EN[e.reason]) : ''
       const title = reason === 'followed'
-        ? `${e.user} · ${e.action === 'comment' ? 'commentaire' : e.action} · ${why}`
-        : reason === 'error' ? tr(`${e.user} · erreur`, `${e.user} · error`) : `${e.user} · ${e.action}`
-      const body  = e.file
+        ? `${e.user} · ${tr(...actionLabel(e.action))} · ${why}`
+        : reason === 'error' ? tr(`${e.user} · erreur`, `${e.user} · error`) : `${e.user} · ${tr(...actionLabel(e.action))}`
+      const body  = eventBody(e)
       toast(title, {
         description: body,
         position: 'bottom-right',

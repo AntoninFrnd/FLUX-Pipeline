@@ -4,7 +4,7 @@ const fs=require('node:fs'),ts=require('typescript')
 const source=fs.readFileSync('app/src/lib/activityNotify.ts','utf8')
 const mod={exports:{}}
 new Function('exports','module',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod.exports,mod)
-const {actionToType,notificationReason}=mod.exports
+const {actionLabel,actionToType,eventBody,notificationReason}=mod.exports
 const off={notifyFollowed:false,notifyPublish:false,notifyComment:false,notifyError:false}
 const ctx=(prefs,extra={})=>({prefs:{...off,...prefs},followed:false,username:'MILO',project:'UTAH',...extra})
 const ev=(action,user='ADAM',project='UTAH')=>({action,user,project})
@@ -32,4 +32,11 @@ test('project categories: other artists, active project only',()=>{
  assert.equal(notificationReason({action:'publish',user:'A'},ctx(prefs)),null)
  assert.equal(notificationReason(ev('import'),ctx(prefs)),null)
  assert.equal(notificationReason(ev('publish'),ctx({notifyComment:true})),null)
+})
+test('a comment is shown with its words, a retake by its name',()=>{
+ assert.deepEqual(actionLabel('retake comment'),['retake','retake'])
+ assert.deepEqual(actionLabel('publish'),['publish','publish'])
+ assert.equal(eventBody({file:'hero_geo',text:'bras trop raide'}),'bras trop raide (hero_geo)')
+ assert.equal(eventBody({file:'hero_geo'}),'hero_geo')
+ assert.equal(eventBody({}),'')
 })

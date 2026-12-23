@@ -132,9 +132,10 @@ def log_event(
     filename: str | None = None,
     path: Path | None = None,
     dest_folder: Path | str | None = None,
+    text: str = "",
 ) -> bool:
-    """Append one event to the journal ("publish", "import", "connect", "update", "error")."""
-    return _journal().log_event(user, action, project, filename, path, dest_folder)
+    """Append one event to the journal ("publish", "import", "connect", "update", "error"); *text*: a comment."""
+    return _journal().log_event(user, action, project, filename, path, dest_folder, text)
 
 
 def log_publish(user: str, filename: str, project: str, dest_folder: Path | str | None = None, soft: str = "") -> bool:

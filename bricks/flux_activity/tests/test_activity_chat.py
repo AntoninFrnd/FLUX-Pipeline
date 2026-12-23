@@ -128,6 +128,13 @@ class JournalAndCliTests(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
 
+    def test_the_words_of_a_comment_are_kept_and_other_events_have_none(self) -> None:
+        journal = Journal(FileStore(), FolderFiles(self.root), PlainNames(), lambda kind, _: None)
+        journal.log_event("ADAM", "comment", "PROJ", "hero_geo", text="bras trop raide")
+        journal.log_event("ADAM", "update", "PROJ", "hero_geo")
+        texts = {entry["action"]: entry.get("text") for entry in journal.events()}
+        self.assertEqual(texts, {"comment": "bras trop raide", "update": None})
+
     def test_publish_is_logged_portable_and_emitted(self) -> None:
         journal = Journal(FileStore(), FolderFiles(self.root), PlainNames(), lambda kind, _: self.emitted.append(kind))
         self.assertTrue(journal.log_publish("ADAM", "a_v001.ma", "PROJ", self.root / "PROJ" / "geo"))

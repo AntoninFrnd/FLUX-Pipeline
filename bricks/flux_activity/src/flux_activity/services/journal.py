@@ -40,11 +40,12 @@ class Journal:
         filename: str | None = None,
         path: Path | None = None,
         dest_folder: Path | str | None = None,
+        text: str = "",
     ) -> bool:
         """Append one event: *action* "publish", "import", "connect", "update" or "error".
 
         *dest_folder* is where the file went, stored portable so the notification can open it on any
-        workstation. Returns True when the event was written.
+        workstation. *text* is what was said, for a comment. Returns True when the event was written.
         """
         moment = datetime.now()
         date, time = stamp(moment)
@@ -59,6 +60,8 @@ class Journal:
             "time": time,
             "read": False,
         }
+        if text:
+            entry["text"] = text
 
         log_file = path or self._files.activity_log()
         written = self._feeds.append(COLLECTION, log_file, [entry], ARCHIVE_STEM_ACTIVITY)

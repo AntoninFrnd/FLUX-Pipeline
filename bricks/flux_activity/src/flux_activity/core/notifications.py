@@ -139,7 +139,8 @@ def personal_feed(
 
         # A status change or a multi-file update logs identical lines in the same minute: one is enough.
         minute = str(event.get("time", ""))[:5]
-        key = (_current(event.get("user"), names), event.get("action"), event.get("file"), event.get("date"), minute)
+        said = (event.get("action"), event.get("file"), event.get("text"))
+        key = (_current(event.get("user"), names), *said, event.get("date"), minute)
         if key in seen:
             continue
         seen.add(key)

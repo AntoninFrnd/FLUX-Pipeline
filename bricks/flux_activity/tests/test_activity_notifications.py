@@ -87,6 +87,13 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual([entry["reason"] for entry in mine], ["followed_shot"])
         self.assertEqual([entry["reason"] for entry in everything], ["followed_shot", None, None])
 
+    def test_two_comments_of_the_same_minute_are_both_kept(self) -> None:
+        said = [{**event(SHOT10_ANIM), "action": "comment", "text": text} for text in ("one", "two", "two")]
+        feed = personal_feed(
+            said, project=PROJECT, scope="global", favorites=[], assigned=set(), names=PlainNames(), parse_file=parse
+        )
+        self.assertEqual([entry["text"] for entry in feed], ["one", "two"])
+
     def test_followed_shots_of_the_project_only_and_unique(self) -> None:
         favorites = [f"{PROJECT}|010/0010|*", f"{PROJECT}|010/0010|*", f"{PROJECT}|char/utah|geo", "OTHER|020/0010|*"]
         self.assertEqual(followed_shots(favorites, PROJECT), [("010", "0010")])
