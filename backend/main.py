@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import os
 import sys
 import time
@@ -216,7 +217,9 @@ async def log_slow_requests(request: Request, call_next: RequestResponseEndpoint
         invalidate_scan_cache()
     ms = (time.perf_counter() - start) * 1000
     if ms >= _SLOW_MS:
-        log.warning("[slow] %s %s %.0f ms", request.method, request.url.path, ms)
+        # The ping of a closed software waits for its timeout: slow by nature, not a warning.
+        level = logging.DEBUG if request.url.path.endswith("/ping") else logging.WARNING
+        log.log(level, "[slow] %s %s %.0f ms", request.method, request.url.path, ms)
     return response
 
 

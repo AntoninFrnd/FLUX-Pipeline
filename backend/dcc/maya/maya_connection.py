@@ -11,6 +11,7 @@ Imported from two contexts:
 from __future__ import annotations
 
 import contextlib
+import logging
 import shutil
 import socket
 import subprocess
@@ -140,7 +141,9 @@ def execute_command(command: str) -> str | None:
     return send_command_direct(command)
 
 
-def send_command_direct(command: str, timeout: float = 60.0, port: int = MAYA_PORT) -> str | None:
+def send_command_direct(
+    command: str, timeout: float = 60.0, port: int = MAYA_PORT, *, poll: bool = False
+) -> str | None:
     """Open a fresh TCP connection to a Maya commandPort, send *command*, return response.
 
     Uses a dedicated socket (not the persistent socket_manager) so it:
@@ -151,6 +154,9 @@ def send_command_direct(command: str, timeout: float = 60.0, port: int = MAYA_PO
     *port* selects which Maya instance to talk to (multi-instance, cluster C);
     it defaults to the base commandPort so existing single-instance callers are
     unchanged.
+
+    *poll*: a regular check of what Maya is doing. No answer is then normal (Maya busy or closing) and is not
+    logged as an error, which would light the red badge of the console.
 
     Returns the response string on success, None on any error.
     """
@@ -165,7 +171,7 @@ def send_command_direct(command: str, timeout: float = 60.0, port: int = MAYA_PO
         log.debug("Maya command OK (len=%d)", len(response))
         return response
     except OSError as exc:
-        log.error("send_command_direct failed: %s", exc)
+        log.log(logging.DEBUG if poll else logging.ERROR, "send_command_direct failed: %s", exc)
         return None
     finally:
         # Always release the fd: on a connect() failure the socket is otherwise
@@ -178,7 +184,7 @@ def send_command_direct(command: str, timeout: float = 60.0, port: int = MAYA_PO
 def maya_window_visible(port: int, timeout: float = 1.5) -> bool | None:
     """True / False when the Maya on *port* shows its main window, None when it does
     not answer (closed port, busy Maya)."""
-    resp = send_command_direct(_WINDOW_EXPR, timeout=timeout, port=port)
+    resp = send_command_direct(_WINDOW_EXPR, timeout=timeout, port=port, poll=True)
     if resp is None:
         return None
     # The commandPort answers "True\n\x00": drop the NUL terminator, then whitespace.

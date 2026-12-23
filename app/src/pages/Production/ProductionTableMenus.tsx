@@ -2,6 +2,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronDown, ChevronRight, Filter, UserRound } from 'lucide-react'
 import type { ProductionDepartment, ProductionSequence } from '../../types'
 import type { Selection } from './Production'
+import { MenuTrigger } from './MenuTrigger'
 import { showAllDepartments, toggleDepartment, visibleDepartments } from '../../lib/workProfiles'
 import { openWorkProfile } from '../../components/shared/WorkProfileDialog'
 import { useTr } from '../../i18n'
@@ -18,7 +19,7 @@ export function ProductionShowMenu({ filter, onChange, sequences, departments, d
   const label = filter.kind === 'seq' ? sequences.find(s => s.id === filter.id)?.name ?? 'Seq' : filter.kind === 'mine' ? 'Mine' : 'All'
   const shown = visibleDepartments(departments, departmentPref)
   const partial = shown.length < departments.length
-  return <Menu.Root><Menu.Trigger className="tracking-show"><Filter size={13} />Show · {label}{partial && <span className="tracking-show-count">{shown.length}/{departments.length} {tr('dép.', 'dept.')}</span>}<ChevronDown size={12} /></Menu.Trigger><Menu.Portal><Menu.Content className="production-context-menu" align="end" collisionPadding={10}>
+  return <Menu.Root><MenuTrigger className="tracking-show"><Filter size={13} />Show · {label}{partial && <span className="tracking-show-count">{shown.length}/{departments.length} {tr('dép.', 'dept.')}</span>}<ChevronDown size={12} /></MenuTrigger><Menu.Portal><Menu.Content className="production-context-menu" align="end" collisionPadding={10}>
     <Menu.Label className="production-menu-artist">{tr('Lignes', 'Rows')}</Menu.Label>
     <Menu.Item className="production-menu-item" onSelect={() => onChange({ kind: 'all' })}>All{filter.kind === 'all' && <Check size={13} />}</Menu.Item>
     <Menu.Sub><Menu.SubTrigger className="production-menu-item">Seq<ChevronRight size={13} /></Menu.SubTrigger><Menu.Portal><Menu.SubContent className="production-context-menu" sideOffset={5} collisionPadding={10}>
@@ -47,7 +48,7 @@ export function ProductionShowMenu({ filter, onChange, sequences, departments, d
 export function ProductionRelatedMenu({ items, onOpen }: { items: { id: string; label: string; kind: 'asset' | 'shot'; count?: number; missing?: boolean }[]; onOpen: (selection: Selection) => void }) {
   const { tr } = useTr()
   if (!items.length) return <span className="tracking-muted">—</span>
-  return <Menu.Root><Menu.Trigger className="tracking-related-summary">{'{'}{items[0].label}{'}'}{items.length > 1 ? ` +${items.length - 1}…` : ''}<ChevronDown size={11} /></Menu.Trigger><Menu.Portal><Menu.Content className="production-context-menu production-related-menu" align="start" collisionPadding={10}>
+  return <Menu.Root><MenuTrigger className="tracking-related-summary">{'{'}{items[0].label}{'}'}{items.length > 1 ? ` +${items.length - 1}…` : ''}<ChevronDown size={11} /></MenuTrigger><Menu.Portal><Menu.Content className="production-context-menu production-related-menu" align="start" collisionPadding={10}>
     {items.map(item => <Menu.Item key={item.id} disabled={item.missing} className="production-menu-item" onSelect={() => onOpen({ kind: item.kind, id: item.id })}>{item.label}{(item.count ?? 1) > 1 ? ` ×${item.count}` : ''}{item.missing ? tr(' (manquant)', ' (missing)') : ''}</Menu.Item>)}
   </Menu.Content></Menu.Portal></Menu.Root>
 }

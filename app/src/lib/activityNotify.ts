@@ -15,6 +15,19 @@ export function actionToType(action: string): ActivityType {
   return 'publish'
 }
 
+/** [fr, en] of an action, as a feed row or a toast says it. */
+export function actionLabel(action: string): [string, string] {
+  if (action === 'comment') return ['commentaire', 'comment']
+  if (action === 'retake comment') return ['retake', 'retake']
+  return [action, action]
+}
+
+/** What an event is about: the words of a comment, then the file. */
+export function eventBody(event: { file?: string; text?: string }): string {
+  if (!event.text) return event.file ?? ''
+  return event.file ? `${event.text} (${event.file})` : event.text
+}
+
 export type NotifyReason = 'followed' | 'publish' | 'comment' | 'error'
 
 /** Why the backend says an event concerns the artist (GET /activity/notifications). */

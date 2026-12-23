@@ -209,7 +209,7 @@ def _fetch_details(dcc: str, port: int) -> Details:
 def _maya_details(port: int) -> Details:
     from dcc.maya.maya_connection import send_command_direct  # noqa: PLC0415 - only for this software
 
-    answer = send_command_direct(_MAYA_INFO, timeout=0.8, port=port)
+    answer = send_command_direct(_MAYA_INFO, timeout=0.8, port=port, poll=True)
     if answer is None:
         return {"scene": None, "version": None, "state": "busy"}
     lines: list[str] = []

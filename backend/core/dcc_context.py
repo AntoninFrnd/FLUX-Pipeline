@@ -40,7 +40,7 @@ def instance_context(dcc: str, port: int) -> dict[str, Any]:
 def _maya_context(port: int) -> dict[str, Any]:
     from dcc.maya.maya_connection import send_command_direct  # noqa: PLC0415 - only for this software
 
-    answer = send_command_direct(_MAYA_CONTEXT_EXPR, timeout=2.0, port=port)
+    answer = send_command_direct(_MAYA_CONTEXT_EXPR, timeout=2.0, port=port, poll=True)
     lines: list[str] = []
     for line in (answer or "").strip("\x00").splitlines():
         lines.append(line.strip())

@@ -51,6 +51,7 @@ export interface ActivityEvent {
   // Why it concerns the current artist (GET /activity/notifications, retake 04):
   // a followed shot, a favorite task, a task assigned to them; null = project-wide only.
   reason?: 'followed_shot' | 'favorite' | 'assigned' | null
+  text?: string          // what was said, for a comment
 }
 
 export interface FollowedShot { seq: string; shot: string; exists: boolean }
