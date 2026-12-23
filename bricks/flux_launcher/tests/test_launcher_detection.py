@@ -9,10 +9,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_launcher.core.install_patterns import pattern_groups, program_files_roots, version_key
+from flux_launcher.core.install_patterns import pattern_groups, program_files_roots, version_key, version_name
 from flux_launcher.infrastructure import install_scan
 from flux_launcher.services import detection
-from flux_launcher.services.detection import Detector
+from flux_launcher.services.detection import Detector, VersionNotInstalledError
 
 
 def no_installs(folder: Path) -> dict:
@@ -51,6 +51,17 @@ class InstallPatterns(unittest.TestCase):
             version_key(r"C:\H\Houdini 20.5.332\bin\houdini.exe"), version_key(r"C:\H\Houdini 20.0.751\bin\houdini.exe")
         )
         self.assertGreater(version_key(r"C:\Maya2025\bin\maya.exe"), version_key(r"C:\Maya2024\bin\maya.exe"))
+
+    def test_version_name(self):
+        names = {
+            r"C:\Program Files\Autodesk\Maya2025\bin\maya.exe": "2025",
+            r"C:\Program Files\Side Effects Software\Houdini 22.0.474\bin\houdini.exe": "22.0.474",
+            r"C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe": "5.7",
+            r"C:\Program Files (x86)\Steam\steamapps\common\Substance 3D Painter 2022\Painter.exe": "2022",
+            r"C:\Program Files (x86)\Adobe\Adobe Substance 3D Painter\Painter.exe": "",
+        }
+        for path, name in names.items():
+            self.assertEqual(version_name(path), name, path)
 
     def test_unreal_version_from_its_engine_folder(self):
         editors = [
@@ -125,6 +136,24 @@ class Candidates(unittest.TestCase):
         paths = MemoryPaths()
         self.assertEqual(Detector(paths, self.environ, lambda key: []).find_and_remember("maya"), exe)
         self.assertEqual(paths.chosen, {"maya": exe})
+
+    def test_detecting_again_keeps_the_chosen_exe(self):
+        older = touch(self.root / "PF" / "Autodesk" / "Maya2025" / "bin" / "maya.exe")
+        touch(self.root / "PF" / "Autodesk" / "Maya2026" / "bin" / "maya.exe")
+        paths = MemoryPaths({"maya": older})
+        self.assertEqual(Detector(paths, self.environ, lambda key: []).find_and_remember("maya"), older)
+        self.assertEqual(paths.chosen, {"maya": older})
+
+    def test_versions_and_the_one_asked_for(self):
+        older = touch(self.root / "PF" / "Autodesk" / "Maya2025" / "bin" / "maya.exe")
+        newer = touch(self.root / "PF" / "Autodesk" / "Maya2026" / "bin" / "maya.exe")
+        by_hand = touch(self.root / "elsewhere" / "Maya2024" / "bin" / "maya.exe")
+        detector = Detector(MemoryPaths({"maya": by_hand}), self.environ, lambda key: [])
+        self.assertEqual(detector.versions("maya"), {"2024": by_hand, "2026": newer, "2025": older})
+        self.assertEqual(detector.resolve_version("maya", "2025"), older)
+        with self.assertRaises(VersionNotInstalledError) as missing:
+            detector.resolve_version("maya", "2023")
+        self.assertEqual((missing.exception.version, missing.exception.installed), ("2023", ["2024", "2026", "2025"]))
 
     def test_program_next_to_the_exe(self):
         touch(self.root / "PF" / "Side Effects Software" / "Houdini 21.0" / "bin" / "houdini.exe")

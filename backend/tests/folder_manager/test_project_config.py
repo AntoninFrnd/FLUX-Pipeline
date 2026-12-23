@@ -158,6 +158,20 @@ class ProjectConfigRouteTests(unittest.TestCase):
                 self.assertEqual(cfg["project_id"], before["project_id"])
                 self.assertEqual(cfg["resolution"], before["resolution"])
 
+    def test_software_versions_are_saved_and_the_installed_ones_listed(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "PROJ").mkdir()
+            with mock.patch("routers.folder_manager.get_project_path", side_effect=lambda n: Path(d) / n), \
+                    mock.patch("routers.folder_manager.get_projects_dir", return_value=Path(d)), \
+                    mock.patch("features.launcher.api.installed_versions", return_value={"maya": ["2025"]}):
+                chosen = {"software_versions": {"maya": "2025"}, "rez_packages": {"maya": "maya-2025"}}
+                self.assertEqual(
+                    self.client.put("/folder/projects/PROJ/config", json={"settings": chosen}).status_code, 200)
+                body = self.client.get("/folder/projects/PROJ/config").json()
+                self.assertEqual(body["config"]["software_versions"], {"maya": "2025"})
+                self.assertEqual(body["config"]["rez_packages"], {"maya": "maya-2025"})
+                self.assertEqual(body["installed_versions"], {"maya": ["2025"]})
+
     def test_put_config_rejects_invalid_values(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "PROJ").mkdir()

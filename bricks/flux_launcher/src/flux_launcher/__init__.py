@@ -17,7 +17,7 @@ from flux_launcher.core.ports import (
 )
 from flux_launcher.infrastructure.detached_process import start_detached
 from flux_launcher.services.bridges import BridgeInstaller, BridgeReport, install_all_bridges
-from flux_launcher.services.detection import Detector
+from flux_launcher.services.detection import Detector, VersionNotInstalledError
 from flux_launcher.services.launching import Launcher
 
 __all__ = [
@@ -33,6 +33,7 @@ __all__ = [
     "NoCustomPaths",
     "StartProcess",
     "UnsafeArgumentError",
+    "VersionNotInstalledError",
     "install_all_bridges",
     "no_default_scene",
     "start_detached",

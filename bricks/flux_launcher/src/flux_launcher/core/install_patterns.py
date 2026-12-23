@@ -42,6 +42,8 @@ EXE_OVERRIDE_VARIABLES: dict[str, str] = {
 }
 
 _NUMBERS = re.compile(r"\d+")
+# Digits of a folder name that are no version: "Substance 3D Painter", "Program Files (x86)".
+_NOT_A_VERSION = re.compile(r"3D\b|\(x86\)", re.IGNORECASE)
 _UNREAL_FOLDER = re.compile(r"[\\/]UE_([\d.]+)[\\/]", re.IGNORECASE)
 
 
@@ -98,10 +100,15 @@ def version_key(path: str) -> tuple[int, ...]:
         return tuple(int(number) for number in _NUMBERS.findall(unreal.group(1)))
 
     for part in reversed(PureWindowsPath(path).parent.parts):
-        numbers = _NUMBERS.findall(part)
+        numbers = _NUMBERS.findall(_NOT_A_VERSION.sub("", part))
         if numbers:
             return tuple(int(number) for number in numbers)
     return ()
+
+
+def version_name(path: str) -> str:
+    """The version of an install as people write it ("2025", "22.0.474"); "" when its folders name none."""
+    return ".".join(str(number) for number in version_key(path))
 
 
 def _pattern_templates(program_files_x86: str, local_app_data: str) -> dict[str, list[list[str]]]:

@@ -108,13 +108,16 @@ async def get_project_tokens(project_name: str) -> dict[str, Any]:
 
 @router.get("/projects/{project_name}/config")
 async def get_project_config(project_name: str) -> dict[str, Any]:
-    """Return <project>/project.json, creating or healing it first."""
+    """Return <project>/project.json (created or healed first) and what its settings window needs."""
+    from features.launcher.api import installed_versions  # noqa: PLC0415 - loaded on use
+
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
     loop = asyncio.get_running_loop()
     config, warnings = await loop.run_in_executor(None, lambda: ensure_project_config(project_path))
-    return {"config": config, "warnings": warnings, "schema": PROJECT_SCHEMA}
+    installed = await loop.run_in_executor(None, installed_versions)
+    return {"config": config, "warnings": warnings, "schema": PROJECT_SCHEMA, "installed_versions": installed}
 
 
 class ProjectSettingsPayload(BaseModel):
@@ -609,6 +612,7 @@ class PresetMeta(BaseModel):
 
 class PresetLaunch(BaseModel):
     dcc: str  # frontend software key to launch the linked scene with
+    version: str | None = None  # for this launch only, instead of the project's one
 
 
 def _require_project(project_name: str) -> Path:
@@ -706,7 +710,7 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
     — saving over the New Scene can never corrupt the shared template. A FLUX built-in
     preset (sequence render) opens the sequence's own scene instead.
     """
-    from features.launcher.api import launch_dcc  # noqa: PLC0415 - loaded on use
+    from features.launcher.api import VersionNotInstalledError, launch_dcc  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
@@ -718,7 +722,17 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
     if not prep.get("ok"):
         raise HTTPException(status_code=400, detail=prep.get("error", "preset introuvable"))
     scene = cast("str", prep["path"])
-    ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc, scene))
+    try:
+        ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc, scene, req.version))
+    except VersionNotInstalledError as exc:
+        return {
+            "ok": False,
+            "launched": False,
+            "dcc": req.dcc,
+            "scene": scene,
+            "missing_version": exc.version,
+            "installed": exc.installed,
+        }
     return {"ok": ok, "launched": ok, "dcc": req.dcc, "scene": scene}
 
 

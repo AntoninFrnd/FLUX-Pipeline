@@ -40,9 +40,12 @@ class Launcher:
         """The environment a child process gets: as from the Start menu, without the launcher's runtime."""
         return clean_environment(self._environ, windows=os.name == "nt")
 
-    def launch_dcc(self, launcher_key: str, scene: str | None = None) -> bool:
-        """Start *launcher_key* on *scene* (or its default scene, or empty); True once started."""
-        exe = self._detector.resolve(launcher_key)
+    def launch_dcc(self, launcher_key: str, scene: str | None = None, version: str | None = None) -> bool:
+        """Start *launcher_key* on *scene* (or its default scene, or empty); True once started.
+
+        With a *version*, that one or nothing: VersionNotInstalledError when this machine lacks it.
+        """
+        exe = self._detector.resolve_version(launcher_key, version) if version else self._detector.resolve(launcher_key)
         if exe is None:
             log.warning("No executable found for %s", launcher_key)
             return False

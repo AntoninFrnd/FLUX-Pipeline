@@ -41,6 +41,18 @@ PROJECT_SCHEMA: JsonObject = {
                 "up_axis": {"enum": ["Y", "Z"], "title": "Axe vertical"},
             },
         },
+        # {launcher key: version} FLUX launches for the whole team; a software left out = the exe of each PC.
+        "software_versions": {
+            "type": "object",
+            "title": "Version des logiciels",
+            "additionalProperties": {"type": "string", "minLength": 1},
+        },
+        # {launcher key: package}, stored for a Rez launch: nothing reads it yet.
+        "rez_packages": {
+            "type": "object",
+            "title": "Packages Rez (enregistrés, pas encore utilisés au lancement)",
+            "additionalProperties": {"type": "string"},
+        },
         "ocio_config": {"type": "string", "title": "Config OCIO"},
         "env": {"type": "object", "additionalProperties": {"type": "string"}, "title": "Variables d'environnement"},
         "storage": {"type": "object", "x-flux-hidden": True},

@@ -10,7 +10,7 @@ import {
   Box, Clapperboard,
 } from 'lucide-react'
 import type { DccStatusMap, Preset } from '../../types'
-import { api } from '../../api/client'
+import { api, type LaunchResult } from '../../api/client'
 import { useActiveInstances } from '../../hooks/useActiveInstances'
 import { useVisibleDccs } from '../../hooks/useVisibleDccs'
 import { DCC_STATUS_KEYS, SOFTWARE } from '../../lib/dccs'
@@ -596,17 +596,25 @@ export function Sidebar({ dccStatus }: Props) {
     }
   }
 
-  const handleLaunch = async (key: string) => {
+  // Says how a launch went. The project's version missing here: nothing started, launching another one is the artist's choice.
+  const reportLaunch = (name: string, res: LaunchResult, launchVersion: (version: string) => Promise<void>, detail = '') => {
+    if (res.launched) { toast.success(`${name} ${trNow('lancé', 'launched')}${detail}`, { duration: 4000 }); return }
+    if (!res.missing_version) { toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 }); return }
+    const installed = res.installed ?? []
+    const other = installed[0]
+    toast.error(trNow(`${name} ${res.missing_version} n’est pas installé sur ce PC`, `${name} ${res.missing_version} is not installed on this PC`), {
+      description: `${trNow('C’est la version du projet. Installées ici :', 'It is the project’s version. Installed here:')} ${installed.join(', ') || trNow('aucune', 'none')}`,
+      duration: 15000,
+      action: other ? { label: trNow(`Lancer ${other} cette fois`, `Launch ${other} this time`), onClick: () => void launchVersion(other) } : undefined,
+    })
+  }
+
+  const handleLaunch = async (key: string, version?: string) => {
     setLaunching(prev => new Set(prev).add(key))
     const name = SOFTWARE.find(s => s.key === key)?.name ?? key
     try {
       await guardMayaPort(key, async () => {
-        const res = await api.launchDcc(key)
-        if (res.launched) {
-          toast.success(`${name} ${trNow('lancé', 'launched')}`, { duration: 4000 })
-        } else {
-          toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 })
-        }
+        reportLaunch(name, await api.launchDcc(key, version), other => handleLaunch(key, other))
       })
     } catch {
       toast.error(`${name} · ${trNow('erreur de lancement', 'launch error')}`, { duration: 6000 })
@@ -647,7 +655,7 @@ export function Sidebar({ dccStatus }: Props) {
   }
 
   // Launch the chosen preset (or the empty default scene) in *soft*.
-  const runNewScene = async (soft: string, preset: Preset | null) => {
+  const runNewScene = async (soft: string, preset: Preset | null, version?: string) => {
     const name = SOFTWARE.find(s => s.key === soft)?.name ?? soft
     // A FLUX render preset whose scene is not on disk yet is built first (about a minute).
     const building = preset?.builtin && !preset.exists
@@ -655,10 +663,9 @@ export function Sidebar({ dccStatus }: Props) {
     try {
       await guardMayaPort(soft, async () => {
         const res = preset
-          ? await api.launchPreset(activeProject, preset.id, soft)
-          : await api.launchDcc(soft)
-        if (res.launched) toast.success(`${name} ${trNow('lancé', 'launched')}${preset ? ` · ${preset.name}` : ''}`, { duration: 4000 })
-        else toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 })
+          ? await api.launchPreset(activeProject, preset.id, soft, version)
+          : await api.launchDcc(soft, version)
+        reportLaunch(name, res, other => runNewScene(soft, preset, other), preset ? ` · ${preset.name}` : '')
       })
     } catch (e) {
       toast.error(`${name} · ${e instanceof Error ? e.message : trNow('erreur de lancement', 'launch error')}`, { duration: 6000 })
