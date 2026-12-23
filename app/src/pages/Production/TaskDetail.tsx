@@ -28,6 +28,7 @@ import { expandFluxPath, taskColorFromName } from './util'
 import { notifyRefChange } from './previewSourceStore'
 import { publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
 import { OpenInMenu } from '../../components/shared/OpenInMenu'
+import { WorkFiles, workTask } from './WorkFiles'
 
 interface Props {
   asset:         Asset
@@ -221,6 +222,12 @@ export function TaskDetail({
             </button>
           </div>
         </div>
+
+        {project && (
+          <Fold id="work" label={tr('Fichiers de travail', 'Work files')} defaultOpen>
+            <WorkFiles work={workTask(project, task.name, entityKind, asset.type, asset.name)} />
+          </Fold>
+        )}
 
         <Fold id="notes" label={t('prod.notes')} defaultOpen>
           {/* Global task note (step_details[key].notes), always editable, saved on change. */}

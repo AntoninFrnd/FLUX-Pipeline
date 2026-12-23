@@ -18,14 +18,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { readSession, writeSession } from '../../hooks/useSessionState'
-import { Pin, X, Layers, RefreshCw, Heart, Clapperboard, FolderOpen } from 'lucide-react'
+import { Pin, X, Layers, RefreshCw, Heart, Clapperboard } from 'lucide-react'
 import { useFavoriteBinding } from '../../hooks/useFavorites'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import type { UsdAssetInfo } from '../../api/client'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
-import { importSceneInHoudini } from '../folder_manager/open_in'
 import { useProject } from '../../ProjectContext'
 import { useProfile } from '../../hooks/useProfile'
 import { useI18n, useTr } from '../../i18n'
@@ -789,10 +788,6 @@ function TasksLanding({ res, setState, publishesByTask, onOpenTask, onOpenSubtas
   }, [res.kind === 'shot' ? res.entity.id : null, res.kind === 'shot' ? res.entity.inherit_steps : null, res.kind === 'shot' ? res.seq?.steps.length : null])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const shim = toAssetShim(res)
-  // Shot / sequence tasks a FLUX Work opens in Houdini (ADR 0090).
-  const workRef = res.kind === 'shot' ? { seq: res.seq?.name ?? '', shot: res.entity.name }
-    : res.kind === 'seq' ? { seq: res.entity.name, shot: '' } : null
-
   return (
     <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px' }}>
       {res.entity.steps.length === 0 && (
@@ -812,7 +807,6 @@ function TasksLanding({ res, setState, publishesByTask, onOpenTask, onOpenSubtas
               task.known_tasks.map(s => [s, shim.step_details?.[`${task.name}|${s}`]?.completion ?? 0])
             )}
             inherited={false}
-            houdiniWork={workRef && workRef.seq && HOUDINI_WORK_TASKS.has(task.name) ? workRef : null}
           />
         ))}
         {/* The assembled USD of the asset (component / assembly), 2026-09-26. */}
@@ -1030,27 +1024,13 @@ function SeqRenderSceneNode({ seq }: { seq: string }) {
   )
 }
 
-// ── FLUX Work: the task's Houdini scene (ADR 0090) ─────────────────────────────
-const HOUDINI_WORK_TASKS = new Set(['cfx', 'fx', 'light', 'render'])   // backend houdini_work.WORK_TASKS
-
-interface WorkVersion { version: string; rel: string; author: string; date: string }
-
-/** Saved Houdini scenes of a task, the newest first. */
-async function listHoudiniWork(project: string, ref: { seq: string; shot: string }, task: string): Promise<WorkVersion[]> {
-  const status = await api.getHoudiniWorkStatus(project, ref.seq, ref.shot, task)
-  return status.versions
-    .filter(v => v.state === 'ok' && v.hip)
-    .map(v => ({ version: v.version, rel: projectRelPath(project, v.hip), author: v.author ?? '', date: (v.date ?? '').slice(0, 10) }))
-    .reverse()
-}
-
 const _miniBtn: React.CSSProperties = {
   padding: '4px 10px', borderRadius: 6, border: '1px solid var(--rule-2)', background: 'var(--paper)',
   color: 'var(--ink-2)', fontFamily: 'var(--sans)', fontSize: 11, cursor: 'pointer',
 }
 
 // ── one task node ────────────────────────────────────────────────────────────
-function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, completion, subtaskCompletions, inherited, houdiniWork }: {
+function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, completion, subtaskCompletions, inherited }: {
   task:               ProductionStep
   asset:              Asset
   publishCount:       number
@@ -1059,10 +1039,8 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
   completion:         number
   subtaskCompletions: Record<string, number>
   inherited?:         boolean
-  houdiniWork?:       { seq: string; shot: string } | null
 }) {
   const { tr } = useTr()
-  const { project } = useProject()
   const [expanded, setExpanded] = useState(false)
   const [hoveredSub, setHoveredSub] = useState<string | null>(null)
   // Collapsed footprint kept in the row while the card is open: the open card floats
@@ -1071,8 +1049,6 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
   const [slot, setSlot] = useState<{ w: number; h: number; alignRight: boolean } | null>(null)
   // Right click: whole-task favorite (notifications), 2026-09-26.
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  // Houdini scenes of the task, read when the artist asks for them.
-  const [workVersions, setWorkVersions] = useState<WorkVersion[] | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const fav = useFavoriteBinding(asset, task, null)
   const color = taskColorFromName(task.name)
@@ -1113,7 +1089,7 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
     <div
       onMouseEnter={open}
       onMouseLeave={close}
-      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setWorkVersions(null); setMenu({ x: e.clientX, y: e.clientY }) }}
+      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }) }}
       style={{ position: 'relative', flexShrink: 0,
                ...(floating && slot ? { width: slot.w, height: slot.h, zIndex: 20 } : {}),
                ...(menu ? { zIndex: 30 } : {}) }}
@@ -1137,29 +1113,6 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
             <Layers size={12} strokeWidth={1.75} color="var(--ink-3)" />
             {tr('Ouvrir la tâche', 'Open the task')}
           </button>
-        )}
-        {houdiniWork && project && !workVersions && (
-          <button style={_menuItem} onClick={() => {
-            listHoudiniWork(project, houdiniWork, task.name).then(setWorkVersions)
-              .catch(e => toast.error(e instanceof Error ? e.message : String(e)))
-          }}>
-            <FolderOpen size={12} strokeWidth={1.75} color="var(--ink-3)" />
-            {tr('Importer le travail Houdini…', 'Import the Houdini work file…')}
-          </button>
-        )}
-        {project && workVersions && (
-          <div style={{ maxHeight: 220, overflowY: 'auto', borderTop: '1px solid var(--rule)' }}>
-            {workVersions.length === 0 && (
-              <div style={{ padding: '6px 8px', fontSize: 11, color: 'var(--ink-4)' }}>
-                {tr('Aucune version : la première se crée avec FLUX Work dans Houdini', 'No version yet: the first one is made with FLUX Work in Houdini')}
-              </div>
-            )}
-            {workVersions.map(v => (
-              <button key={v.version} style={_menuItem} onClick={() => { setMenu(null); void importSceneInHoudini(project, v.rel, `${task.name} ${v.version}`) }}>
-                {[v.version, v.author, v.date].filter(Boolean).join(' · ')}
-              </button>
-            ))}
-          </div>
         )}
       </div>
     )}

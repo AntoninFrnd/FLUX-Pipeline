@@ -284,6 +284,21 @@ export interface RenderFarm {
   tractor_project: string; dry_run?: boolean
 }
 
+export type WorkSoftware = 'maya' | 'houdini'
+
+/** A task whose scenes are versioned: asset (type, name), shot (seq, shot) or sequence (seq). */
+export interface WorkTask { project: string; task: string; type?: string; name?: string; seq?: string; shot?: string }
+
+export interface WorkVersion {
+  software: WorkSoftware; version: string; scene: string; author?: string; date?: string; comment?: string
+}
+
+/** What could surprise the artist before their open scene becomes a version. */
+export type WorkQuestion =
+  | { kind: 'locked'; author: string; since: string }
+  | { kind: 'other_scene'; scene: string; latest: string | null }
+  | { kind: 'newer_version'; loaded: string; latest: string }
+
 export const api = {
   // Settings
   getSettings: () =>
@@ -993,10 +1008,13 @@ export const api = {
       'POST', `/folder/projects/${encodeURIComponent(project)}/presets/${encodeURIComponent(presetId)}/launch`,
       { dcc }),
 
-  // FLUX Work (ADR 0090): saved scenes wNNN of a task, oldest first.
-  getHoudiniWorkStatus: (project: string, seq: string, shot: string, task: string) =>
-    apiCall<{ versions: { version: string; state: string; hip: string; author?: string; date?: string; comment?: string }[] }>(
-      'GET', `/work/status?${new URLSearchParams({ project, seq, shot, task })}`),
+  // FLUX Work (ADR 0103): saved Maya and Houdini scenes wNNN of a task, newest first.
+  getWorkVersions: (work: WorkTask) => apiCall<{ versions: WorkVersion[] }>('POST', '/work/versions', work),
+
+  // The software saves its open scene as the next version. saved false = ask the artist, then call with confirmed.
+  saveWork: (req: WorkTask & { software: WorkSoftware; port: number | null; comment: string; confirmed: boolean }) =>
+    apiCall<{ saved: true; version: string; scene: string } | { saved: false; questions: WorkQuestion[] }>(
+      'POST', '/work/save', req, 600000),
 
   // Merge a .hip into the open Houdini scene (never opened: no save can be overwritten).
   importSceneInHoudini: (project: string, rel_path: string, accept_license: boolean) =>
