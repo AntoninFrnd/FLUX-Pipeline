@@ -1965,6 +1965,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   }, [dcc, publishing, handlePublish])
 
   const filename = buildFilename()
+  const layeredUsd = fluxWritesUsd && (dcc === 'Maya' || dcc === 'Houdini')
 
   // One connection indicator in the toolbar (ADR 0044). Ports, versions and setup steps
   // are in its tooltip / click popover, only shown when there is something to do.
@@ -2289,7 +2290,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 project={project}
                 base={dcc === 'Fichier local' ? ((nameOverride && nameOverride.trim()) || filename) : filename}
                 ext={dcc === 'Fichier local' ? fileExt(sourcePath) : exportExt}
-                sequence={Boolean(seqCapable && isSequence)}
+                sequence={Boolean(seqCapable && isSequence) && !layeredUsd}
+                layered={layeredUsd}
                 publishCount={publishCount}
                 ready={filename.split('_').filter(Boolean).length >= 4 && !(dcc === 'Fichier local' && localFiles.length > 1)}
               />
@@ -2941,7 +2943,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           {!project ? tr('Choisis un projet pour publier', 'Choose a project to publish')
             : dcc === 'Fichier local' && localFiles.length > 1
             ? tr(`${localFiles.length} fichiers`, `${localFiles.length} files`)
-            : (seqCapable && isSequence) ? `${filename}.$F4${exportExt}` : `${filename}_${LAST_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
+            : (seqCapable && isSequence && !layeredUsd) ? `${filename}.$F4${exportExt}` : `${filename}_${LAST_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
         </div>
         {publishing && queueWaiting > 0 && (
           <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>

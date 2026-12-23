@@ -71,5 +71,12 @@ class DestinationTests(unittest.TestCase):
         self.assertEqual(info["existing"][:2], [f"v001/{BASE}_v001.mb", f"last/{BASE}_last.abc"])
         self.assertEqual(info["existing_versions"], {f"last/{BASE}_last.abc": "v001"})
 
+    def test_layered_usd_takes_the_next_free_folder(self):
+        self._write(f"v001/{BASE}.usd")
+        self._write(f"v002/{BASE}_v002.abc")
+        info = self.preview.destination_preview(self.project, BASE, ".usd", layered=True)
+        self.assertEqual(info["version"], "v003")
+        self.assertEqual(info["existing"][0], f"v001/{BASE}.usd")
+
     def test_unresolved(self):
         self.assertIsNone(DestinationPreview(LayoutStore(None)).destination_preview(self.project, BASE, ".mb"))

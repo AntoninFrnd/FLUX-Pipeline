@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from features.publisher import api as publisher
-from core.publish_store.publish_layout import publish_into_layout
+from core.publish_store.publish_layout import publish_into_layout, reserve_layered_version
 
 BASE = "proj_char_hero_geo_modeling_main"
 
@@ -49,6 +49,13 @@ class DestinationPreviewTests(unittest.TestCase):
         shown = set(info["existing"]) | set(info["others"])
         self.assertIn(f"v001/{BASE}_v001.mb", shown)
         self.assertNotIn(f"last/{BASE}_last.mb", shown)   # rewritten by this publish
+
+    def test_layered_usd_announces_the_version_it_writes(self):
+        self._publish(".abc", "a")
+        self._publish(".abc", "b")
+        announced = publisher.destination_preview(self.project, BASE, ".usd", layered=True)["version"]
+        self.assertEqual(announced, f"v{reserve_layered_version(self.dest, BASE):03d}")
+        self.assertEqual(announced, "v003")
 
     def test_unresolved(self):
         with mock.patch("core.publish_store.resolve.resolve_publish_path", return_value=None):
