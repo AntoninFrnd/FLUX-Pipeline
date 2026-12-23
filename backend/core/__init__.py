@@ -30,6 +30,7 @@ _BRICKS_WITH_SRC = (
     "flux_folders",
     "flux_render",
     "flux_notify",
+    "flux_usd",
     "flux_flows",
 )
 

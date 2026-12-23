@@ -91,6 +91,7 @@ BRICKS: tuple[Brick, ...] = (
     Brick("system", "flux_system", (_route("system", "System"),), required=True),
     Brick("dispatcher", "flux_dispatcher", node_packs=("flux_dispatcher.flow_nodes",)),
     Brick("importer", "flux_importer"),
+    Brick("usd", "flux_usd"),
     Brick("launcher", "flux_launcher", node_packs=("flux_launcher.flow_nodes",)),
 )
 
