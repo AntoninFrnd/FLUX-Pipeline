@@ -5,6 +5,7 @@
 flux_backend.exe on the same _internal (packaging/backend.spec). A brick's CLI is imported only when
 asked, so a broken brick never breaks the others. Flows runs nodes of other bricks: the FLUX wiring of
 those packs is plugged first, and the artist of this workstation is set, as the backend does at startup.
+`flux live` is the one command of FLUX itself, not of a brick: the live version of a publish, for the same artist.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         from node_packs import plug_node_packs  # noqa: PLC0415 - FLUX wiring only for the brick that runs nodes
 
         plug_node_packs()
+    if arguments.brick in ("flows", "live"):
         use_saved_artist()
 
     brick_main: Callable[[list[str]], int] = importlib.import_module(CLI_MODULES[arguments.brick]).main
@@ -41,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def use_saved_artist() -> None:
-    """The artist saved on this workstation becomes the current one; without it Flows refuses every right."""
+    """The artist saved on this workstation becomes the current one; without it every right is refused."""
     from core import config  # noqa: PLC0415 - only for the brick that needs it
     from features.accounts import api as accounts_door  # noqa: PLC0415
 

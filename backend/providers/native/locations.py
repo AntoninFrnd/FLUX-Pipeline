@@ -40,7 +40,7 @@ class NativeLocations:
         self.padding = padding
 
     def resolve(self, ref: EntityRef, traits: Traits, version: Version = LIVE) -> Location | None:
-        target = self._target(ref, traits)
+        target = self.publish_folder(ref, traits)
         if target is None:
             return None
         folder, base = target
@@ -53,7 +53,7 @@ class NativeLocations:
         return Location(ref, traits, str(path), version)
 
     def list_versions(self, ref: EntityRef, traits: Traits) -> list[Version]:
-        target = self._target(ref, traits)
+        target = self.publish_folder(ref, traits)
         if target is None:
             return []
         folder, base = target
@@ -64,9 +64,7 @@ class NativeLocations:
                 found.append(Version(number))
         return found
 
-    # ── internals ─────────────────────────────────────────────────────────────
-
-    def _target(self, ref: EntityRef, traits: Traits) -> tuple[Path, str] | None:
+    def publish_folder(self, ref: EntityRef, traits: Traits) -> tuple[Path, str] | None:
         """({variant} folder, base name) a publish of *ref* + *traits* uses, None if unknown."""
         step = _trait(traits, "step")
         if not step:
@@ -97,6 +95,8 @@ class NativeLocations:
         if folder is None:
             return None
         return folder, get_base_name(filename)
+
+    # ── internals ─────────────────────────────────────────────────────────────
 
     @staticmethod
     def _resolve_live(ref: EntityRef, traits: Traits, folder: Path, base: str, fmt: str | None) -> Location | None:
