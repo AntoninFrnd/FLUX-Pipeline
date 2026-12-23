@@ -44,6 +44,7 @@ from features.folder_manager.api import preset_library as preset_manager
 from features.production.api import archive_folder
 from flux_naming import layout
 from flux_naming.constants import EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
+from flux_naming.naming import is_token_folder
 from flux_naming.tokens import ep_of_seq, names_of_type, type_of_name
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel
@@ -305,7 +306,7 @@ async def suggest_tokens(
         if folder is None:
             return []
         reserved = RESERVED_DIRS if field == "step" else RESERVED_TASK_DIRS
-        return sorted(d.name for d in _subdirs(folder) if d.name not in reserved)
+        return sorted(d.name for d in _subdirs(folder) if is_token_folder(d.name, reserved))
 
     loop = asyncio.get_running_loop()
     return {"suggestions": await loop.run_in_executor(None, _work)}
@@ -708,14 +709,13 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
 
     The preset template is copied to a temp dir first so opening it is non-destructive
     — saving over the New Scene can never corrupt the shared template. A FLUX built-in
-    preset (sequence render) opens the sequence's own scene instead.
+    preset (sequence render) opens a copy beside the sequence's own scene, built when missing.
     """
     from features.launcher.api import VersionNotInstalledError, launch_dcc  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     if preset_id.startswith(BUILTIN_PREFIX):
-        # FLUX preset: the real sequence render scene (built when missing), not a copy.
         prep = await loop.run_in_executor(None, lambda: open_builtin_preset(project_path, preset_id))
     else:
         prep = await loop.run_in_executor(None, lambda: preset_manager.prepare_new_scene(project_path, preset_id))

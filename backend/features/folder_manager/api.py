@@ -271,7 +271,7 @@ def builtin_presets(project_path: Path) -> list[JsonObject]:
 
 
 def open_builtin_preset(project_path: Path, preset_id: str) -> JsonObject:
-    """Scene to open for a built-in preset id, built if missing."""
+    """Copy to open for a built-in preset id, its scene built if missing."""
     return _render_scenes().open_builtin_preset(project_path, preset_id)
 
 

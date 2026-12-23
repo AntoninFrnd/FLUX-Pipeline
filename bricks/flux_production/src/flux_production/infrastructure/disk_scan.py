@@ -8,8 +8,9 @@ This walks the ADR 0097 trees and returns what reconcile then adopts:
     shots/[{ep}/]{seq}/{shot}/{step}/{task}/...
 
 Rules: a step counts only when its folder has at least one child (the artist's "a task shows up when its folder
-is not empty"); its tasks are its child folders; reserved folders (usd/, work/, last/, and ref/ below a step) are
-never a step or a task (flux_naming.constants).
+is not empty"); its tasks are its child folders. A folder whose name is not a valid value ("My step", made in the
+Explorer) or is reserved (usd/, work/, last/, v001/, and ref/ below a step) is never a step or a task: nothing could
+be published in it.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from flux_naming.constants import ASSETS_DIR, RESERVED_DIRS, RESERVED_TASK_DIRS, SHOTS_DIR
+from flux_naming.naming import is_token_folder
 
 from flux_production.core.ports import Tokens
 
@@ -77,12 +79,12 @@ def _entity_steps(entity_dir: Path) -> list[Found]:
     """The non-empty step folders of an asset / shot folder, with their task folders."""
     steps: list[Found] = []
     for step_dir in _subdirs(entity_dir):
-        if step_dir.name in RESERVED_DIRS:
+        if not is_token_folder(step_dir.name, RESERVED_DIRS):
             continue
         has_child, task_dirs = _listing(step_dir)
         if not has_child:
             continue
-        tasks = [folder.name for folder in task_dirs if folder.name not in RESERVED_TASK_DIRS]
+        tasks = [folder.name for folder in task_dirs if is_token_folder(folder.name, RESERVED_TASK_DIRS)]
         steps.append({"step": step_dir.name, "tasks": tasks})
     return steps
 

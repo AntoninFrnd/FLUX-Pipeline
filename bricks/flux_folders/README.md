@@ -21,7 +21,7 @@ Imports only `flux_runtime` and `flux_naming` (import-linter contract `flux-fold
 | `services/assets.py` | `Assets`: create, list, heal the tokens (steps included) from the folders on disk |
 | `services/sequences.py` | `Sequences`: labels, sequences, shots, Production update |
 | `services/task_folders.py` | `TaskFolders`: a step / task or work folder by hand, its path shown first, reserved names |
-| `services/render_scenes.py` | `RenderScenes`: built-in presets, plan, build (sync / background) |
+| `services/render_scenes.py` | `RenderScenes`: built-in presets, plan, build (sync / background), opened as a copy |
 | `services/locks.py` | `Locks`: load, set, setup folder always locked |
 | `ui/cli.py` | `flux-folders projects ROOT`, `config PROJECT`, `presets PROJECT` |
 
