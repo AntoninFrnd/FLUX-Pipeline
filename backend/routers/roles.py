@@ -54,9 +54,7 @@ async def remove_artist(project: str, user: str) -> dict[str, Any]:
     _ensure_project(project)
     loop = asyncio.get_running_loop()
     try:
-        await loop.run_in_executor(
-            None, lambda: roles_api.remove_from_project(project, user, user_utils.list_users())
-        )
+        await loop.run_in_executor(None, lambda: roles_api.remove_from_project(project, user, user_utils.list_users()))
     except roles_api.RoleError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except OSError as exc:

@@ -1,7 +1,8 @@
 """roles.json on the shared drive, and the journal of the supervisor entries beside it.
 
 roles.json: {"schema_version": 1, "created_by": "ADAM", "members_only": true, "members": {"ADAM": "supervisor"},
-"updated_by": "MILO", "updated_at": "<iso>"}. Writes go through flux_runtime (temp file then rename, a lock across workstations).
+"updated_by": "MILO", "updated_at": "<iso>"}. Writes go through flux_runtime (temp file then rename, a lock across
+workstations).
 """
 
 from __future__ import annotations

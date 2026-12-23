@@ -37,7 +37,6 @@ from flux_folders import (
 )
 from flux_folders import relative_path as tokens_relative_path
 from flux_naming.tokens import TokensDocument
-from utils import user_utils
 
 __all__ = [
     "BUILTIN_PREFIX",

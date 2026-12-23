@@ -55,7 +55,9 @@ def set_current_project(payload: ProjectPayload) -> dict[str, Any]:
     if refused:
         raise HTTPException(status_code=403, detail=refused)
     if not roles_api.is_on_project(name):
-        raise HTTPException(status_code=403, detail=f"Tu n'es pas sur le projet {name} : demande à un Lead de t'ajouter.")
+        raise HTTPException(
+            status_code=403, detail=f"Tu n'es pas sur le projet {name} : demande à un Lead de t'ajouter."
+        )
     project_utils.set_current_project(name)
     # First open by this code: move the root setup files into _flux_setup/, then
     # create/heal project.json. Never blocks.
