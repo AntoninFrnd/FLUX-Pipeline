@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import sys
@@ -143,6 +144,7 @@ def _set_up_root_once() -> None:
         root = logging.getLogger(ROOT_LOGGER_NAME)
         root.setLevel(logging.DEBUG)
 
+        _accept_any_character(sys.stdout)
         console = logging.StreamHandler(sys.stdout)
         console.setFormatter(_ColourFormatter())
         root.addHandler(console)
@@ -152,6 +154,21 @@ def _set_up_root_once() -> None:
         file_handler = _daily_file_handler()
         if file_handler is not None:
             root.addHandler(file_handler)
+
+        logging.getLogger("asyncio").addFilter(_is_not_client_disconnect)
+
+
+def _accept_any_character(stream: object) -> None:
+    """Escape what the stream cannot encode: a Windows pipe is cp1252, where an arrow would lose the line."""
+    # Inside a DCC stdout is the software's own object, and a windowed exe has none.
+    if isinstance(stream, io.TextIOWrapper):
+        stream.reconfigure(errors="backslashreplace")
+
+
+def _is_not_client_disconnect(record: logging.LogRecord) -> bool:
+    """False when asyncio reports a client that closed its connection (WinError 10054): nothing went wrong."""
+    error = record.exc_info[1] if record.exc_info else None
+    return not isinstance(error, ConnectionResetError)
 
 
 def _daily_file_handler() -> logging.FileHandler | None:
