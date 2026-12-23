@@ -26,7 +26,7 @@ import type {
 } from '../../types'
 import { expandFluxPath, taskColorFromName } from './util'
 import { notifyRefChange } from './previewSourceStore'
-import { publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
+import { publishLabel, publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
 import { OpenInMenu } from '../../components/shared/OpenInMenu'
 import { WorkFiles, workTask } from './WorkFiles'
 
@@ -210,7 +210,7 @@ export function TaskDetail({
               <select value={selPublish?.id ?? ''} onChange={e => setPublishId(e.target.value)} title={t('prod.pickVersion')}
                 style={{ ..._input, flex: 1, minWidth: 0, height: 24, padding: '0 6px' }}>
                 {sortedPublishes.map(p => (
-                  <option key={p.id} value={p.id}>{publishVersion(p.file) || p.file}{p.task ? ` · ${p.task}` : ''}</option>
+                  <option key={p.id} value={p.id}>{publishLabel(p)}</option>
                 ))}
               </select>
             </label>
