@@ -42,7 +42,7 @@ const TABS: { key: Tab; label: string; labelEn: string; hint: string; hintEn: st
   { key: 'doc',      label: 'Doc',    labelEn: 'Doc',      hint: 'Manuels de FLUX et des Flows', hintEn: 'FLUX and Flows manuals' },
 ]
 const SUBS: { key: Sub; label: string; labelEn: string }[] = [
-  { key: 'settings', label: 'Réglages', labelEn: 'Settings' }, { key: 'disk', label: 'Disque', labelEn: 'Disk' }, { key: 'templates', label: 'Editeur de Template', labelEn: 'Template Editor' },
+  { key: 'settings', label: 'Réglages', labelEn: 'Settings' }, { key: 'disk', label: 'Disque', labelEn: 'Disk' }, { key: 'templates', label: 'Éditeur de Template', labelEn: 'Template Editor' },
 ]
 const UNLOCK_KEY = 'settings.advancedUnlocked'
 
@@ -80,7 +80,7 @@ export function SettingsPage() {
         </div>
       ) : (
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px 24px 24px' }}>
-          {tab === 'user' && <UserSettings username={settings?.username ?? 'USER'} />}
+          {tab === 'user' && settings && <UserSettings username={settings.username ?? ''} />}
           {tab === 'project' && <ProjectTab currentUser={settings?.username ?? ''} />}
           {tab === 'advanced' && unlocked && <AdvancedTab />}
           {tab === 'advanced' && !unlocked && !asking && (
@@ -120,7 +120,7 @@ function ProjectTab({ currentUser }: { currentUser: string }) {
       <SecTitle>{tr('Départements et statuts', 'Departments and statuses')}</SecTitle>
       <div className="card" style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <ClipboardList size={14} strokeWidth={1.75} color="var(--ink-3)" />
-        <span style={{ flex: 1, fontSize: 11, color: 'var(--ink-2)' }}>{tr('Colonnes, statuts et dépendances du suivi : Production > Settings.', 'Columns, statuses and tracking dependencies: Production > Settings.')}</span>
+        <span style={{ flex: 1, fontSize: 11, color: 'var(--ink-2)' }}>{tr('Colonnes, statuts et dépendances du suivi : Production > Paramètres.', 'Columns, statuses and tracking dependencies: Production > Settings.')}</span>
         <Btn sm ghost onClick={() => navigate('/production')}>Production</Btn>
       </div>
       <ProjectRoles project={project} />

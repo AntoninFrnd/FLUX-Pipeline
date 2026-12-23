@@ -41,7 +41,7 @@ const LABELS: Record<PageWidgetKind, [string, string]> = {
   path: ['Fichier', 'File'], dir: ['Dossier', 'Folder'], toggle: ['Option', 'Option'], select: ['Choix', 'Choice'],
   list: ['Liste', 'List'], separator: ['Separateur', 'Separator'], label: ['Texte fixe', 'Static text'],
   feed: ['Fil', 'Feed'], table: ['Tableau', 'Table'], cards: ['Cartes', 'Cards'], calendar: ['Calendrier', 'Calendar'],
-  members: ['Membres', 'Members'], board: ['Board', 'Board'], chat: ['Chat d’equipe', 'Team chat'],
+  members: ['Membres', 'Members'], board: ['Board', 'Board'], chat: ['Chat d’équipe', 'Team chat'],
 }
 
 export function kindLabel(kind: PageWidgetKind, lang: string): string {

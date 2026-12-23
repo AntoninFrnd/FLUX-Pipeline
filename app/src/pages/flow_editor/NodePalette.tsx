@@ -61,7 +61,7 @@ export function NodePalette({ catalog, errors, canWriteNode, onNewNode, onPick, 
                        className="flow-palette-item">
                     <Icon size={13} strokeWidth={1.75} color={info.color} />
                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.label}</span>
-                    {e.origin === 'equipe' && <span className="tag">{tr('equipe', 'team')}</span>}
+                    {e.origin === 'equipe' && <span className="tag">{tr('équipe', 'team')}</span>}
                   </div>
                 )
               })}
@@ -76,7 +76,7 @@ export function NodePalette({ catalog, errors, canWriteNode, onNewNode, onPick, 
       </div>
       <div style={{ padding: 8, borderTop: '1px solid var(--rule)' }}>
         <button type="button" className="flow-tool" disabled={!canWriteNode} onClick={onNewNode} style={{ width: '100%', justifyContent: 'center' }}
-                title={canWriteNode ? tr('Ecrire un node Python partage avec l\'equipe', 'Write a Python node shared with the team') : tr('Case Team TD requise', 'Team TD box required')}>
+                title={canWriteNode ? tr('Écrire un node Python partagé avec l\'équipe', 'Write a Python node shared with the team') : tr('Case Team TD requise', 'Team TD box required')}>
           <FilePlus size={12} /> {tr('Nouveau node Python', 'New Python node')}
         </button>
       </div>

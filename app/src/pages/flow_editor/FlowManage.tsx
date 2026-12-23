@@ -28,8 +28,8 @@ const LEGACY_PREFIX = 'legacy_'
 export function opBlocked(op: FlowOp, flow: FlowRef, rights: FlowRights | null, tr: (fr: string, en: string) => string): string | null {
   if (op === 'duplicate') return null
   if (flow.scope === 'shipped') {
-    return flow.name.startsWith(EXAMPLE_PREFIX) ? tr('Exemple livre : duplique-le pour le modifier', 'Shipped example: duplicate it to edit it')
-      : tr('Flow livre : duplique-le', 'Shipped flow: duplicate it')
+    return flow.name.startsWith(EXAMPLE_PREFIX) ? tr('Exemple livré : duplique-le pour le modifier', 'Shipped example: duplicate it to edit it')
+      : tr('Flow livré : duplique-le', 'Shipped flow: duplicate it')
   }
   if (!rights?.can[flow.scope]?.write) return flow.scope === 'perso' ? tr('Case TD requise', 'TD box required') : tr('Case Team TD requise', 'Team TD box required')
   return null
@@ -64,7 +64,7 @@ export function FlowOpMenu({ at, flow, rights, onPick, onOpen, onClose }: {
     { op: 'open', icon: <FolderOpen size={13} />, label: tr('Ouvrir', 'Open') },
     { op: 'duplicate', icon: <Copy size={13} />, label: tr('Dupliquer…', 'Duplicate…') },
     { op: 'rename', icon: <Pencil size={13} />, label: tr('Renommer…', 'Rename…') },
-    { op: 'move', icon: <ArrowRightLeft size={13} />, label: tr('Changer de portee…', 'Change scope…') },
+    { op: 'move', icon: <ArrowRightLeft size={13} />, label: tr('Changer de portée…', 'Change scope…') },
     { op: 'delete', icon: <Trash2 size={13} />, label: tr('Supprimer…', 'Delete…') },
   ]
   return (
@@ -100,7 +100,7 @@ export function FlowOpDialogs({ request, choices, project, openFlow, dirty, onCl
   const op = request?.op
   const flow = request?.flow
   const isOpen = !!flow && !!openFlow && flow.name === openFlow.name && flow.scope === openFlow.scope
-  const fail = (e: HttpError) => toast.error(e.status === 409 ? (e.message || tr('Un flow de ce nom existe deja la', 'A flow with this name already exists there')) : e.message)
+  const fail = (e: HttpError) => toast.error(e.status === 409 ? (e.message || tr('Un flow de ce nom existe déjà la', 'A flow with this name already exists there')) : e.message)
   // A copy or a move takes the saved file: unsaved changes of the open flow would be lost.
   const unsaved = isOpen && dirty && op !== 'delete'
 
@@ -111,8 +111,8 @@ export function FlowOpDialogs({ request, choices, project, openFlow, dirty, onCl
       .then(r => {
         const made = (r.pages ?? []).filter(p => p.status === 'created').map(p => p.page)
         const lack = (r.pages ?? []).filter(p => p.status === 'no_right' || p.status === 'missing').map(p => p.page)
-        toast.success(tr(`${r.name} cree`, `${r.name} created`) + (made.length ? tr(` ; page TOOL creee : ${made.join(', ')}`, `; TOOL page created: ${made.join(', ')}`) : ''))
-        if (lack.length) toast.warning(tr(`Page TOOL a creer par un Team TD : ${lack.join(', ')}`, `TOOL page to create by a Team TD: ${lack.join(', ')}`))
+        toast.success(tr(`${r.name} créé`, `${r.name} created`) + (made.length ? tr(` ; page TOOL créée : ${made.join(', ')}`, `; TOOL page created: ${made.join(', ')}`) : ''))
+        if (lack.length) toast.warning(tr(`Page TOOL à créer par un Team TD : ${lack.join(', ')}`, `TOOL page to create by a Team TD: ${lack.join(', ')}`))
         onDone({ name: r.name, scope: r.scope }, false)
       })
       .catch(fail).finally(() => setBusy(false))
@@ -122,8 +122,8 @@ export function FlowOpDialogs({ request, choices, project, openFlow, dirty, onCl
     setBusy(true)
     flowsApi.relocate(flow.name, flow.scope, scope, { project, new_name: name })
       .then(r => {
-        toast.success(op === 'rename' ? tr(`Renomme en ${r.name}`, `Renamed to ${r.name}`)
-          : tr(`${r.name} deplace (${r.scope}), a reactiver si besoin`, `${r.name} moved (${r.scope}), activate it again if needed`))
+        toast.success(op === 'rename' ? tr(`Renommé en ${r.name}`, `Renamed to ${r.name}`)
+          : tr(`${r.name} déplacé (${r.scope}), à réactiver si besoin`, `${r.name} moved (${r.scope}), activate it again if needed`))
         onDone(isOpen ? { name: r.name, scope: r.scope } : null, false)
       })
       .catch(fail).finally(() => setBusy(false))
@@ -132,18 +132,18 @@ export function FlowOpDialogs({ request, choices, project, openFlow, dirty, onCl
     if (!flow) return
     setBusy(true)
     flowsApi.remove(flow.name, flow.scope, project)
-      .then(() => { toast.success(tr(`${flow.name} mis a la corbeille`, `${flow.name} moved to the trash`)); onDone(null, isOpen) })
+      .then(() => { toast.success(tr(`${flow.name} mis à la corbeille`, `${flow.name} moved to the trash`)); onDone(null, isOpen) })
       .catch(fail).finally(() => setBusy(false))
   }
 
-  const moveChoices = choices.map(c => c.scope === flow?.scope ? { ...c, disabled: tr('il y est deja', 'already there') } : c)
+  const moveChoices = choices.map(c => c.scope === flow?.scope ? { ...c, disabled: tr('il y est déjà', 'already there') } : c)
   const isExample = !!flow && flow.scope === 'shipped' && flow.name.startsWith(EXAMPLE_PREFIX)
   return (
     <>
       <NameDialog
         open={!!flow && op === 'duplicate'} title={tr(`Dupliquer ${flow?.name ?? ''}`, `Duplicate ${flow?.name ?? ''}`)}
-        note={unsaved ? tr('Copie du fichier enregistre : enregistre d\'abord (Ctrl+S) pour garder tes changements.', 'Copies the saved file: save first (Ctrl+S) to keep your changes.')
-          : isExample ? tr('Un exemple devient un flow normal, modifiable et activable. Sa page TOOL est creee dans le projet si elle manque.', 'An example becomes a normal flow you can edit and activate. Its TOOL page is created in the project when missing.')
+        note={unsaved ? tr('Copie du fichier enregistré : enregistre d\'abord (Ctrl+S) pour garder tes changements.', 'Copies the saved file: save first (Ctrl+S) to keep your changes.')
+          : isExample ? tr('Un exemple devient un flow normal, modifiable et activable. Sa page TOOL est créée dans le projet si elle manque.', 'An example becomes a normal flow you can edit and activate. Its TOOL page is created in the project when missing.')
           : undefined}
         initialName={flow ? duplicateName(flow.name) : ''} choices={choices}
         initialScope={flow && flow.scope !== 'shipped' ? flow.scope : (project ? 'project' : 'team')}
@@ -151,18 +151,18 @@ export function FlowOpDialogs({ request, choices, project, openFlow, dirty, onCl
       />
       <NameDialog
         open={!!flow && op === 'rename'} title={tr(`Renommer ${flow?.name ?? ''}`, `Rename ${flow?.name ?? ''}`)} askScope={false}
-        note={unsaved ? tr('Enregistre d\'abord (Ctrl+S) : le renommage prend le fichier enregistre.', 'Save first (Ctrl+S): renaming takes the saved file.')
-          : tr('Les versions suivent ; le flow est desactive. Une page qui lit sa sortie doit etre mise a jour.', 'Versions follow; the flow is deactivated. A page reading its output must be updated.')}
+        note={unsaved ? tr('Enregistre d\'abord (Ctrl+S) : le renommage prend le fichier enregistré.', 'Save first (Ctrl+S): renaming takes the saved file.')
+          : tr('Les versions suivent ; le flow est désactivé. Une page qui lit sa sortie doit être mise à jour.', 'Versions follow; the flow is deactivated. A page reading its output must be updated.')}
         initialName={flow?.name ?? ''} choices={choices} initialScope={flow?.scope}
         confirmLabel={tr('Renommer', 'Rename')} onClose={onClose}
         onConfirm={name => { if (unsaved) toast.error(tr('Enregistre d\'abord (Ctrl+S)', 'Save first (Ctrl+S)')); else if (!busy && flow) relocate(name, flow.scope) }}
       />
       <NameDialog
-        open={!!flow && op === 'move'} title={tr(`Changer la portee de ${flow?.name ?? ''}`, `Change the scope of ${flow?.name ?? ''}`)} askName={false}
-        note={unsaved ? tr('Enregistre d\'abord (Ctrl+S) : le deplacement prend le fichier enregistre.', 'Save first (Ctrl+S): moving takes the saved file.')
-          : tr('Le flow part avec ses versions et son historique ; il arrive desactive. L\'ancien va a la corbeille.', 'The flow goes with its versions and history; it arrives inactive. The old one goes to the trash.')}
+        open={!!flow && op === 'move'} title={tr(`Changer la portée de ${flow?.name ?? ''}`, `Change the scope of ${flow?.name ?? ''}`)} askName={false}
+        note={unsaved ? tr('Enregistre d\'abord (Ctrl+S) : le déplacement prend le fichier enregistré.', 'Save first (Ctrl+S): moving takes the saved file.')
+          : tr('Le flow part avec ses versions et son historique ; il arrive désactivé. L\'ancien va à la corbeille.', 'The flow goes with its versions and history; it arrives inactive. The old one goes to the trash.')}
         initialName={flow?.name ?? ''} choices={moveChoices} initialScope={moveChoices.find(c => !c.disabled)?.scope}
-        confirmLabel={tr('Deplacer', 'Move')} onClose={onClose}
+        confirmLabel={tr('Déplacer', 'Move')} onClose={onClose}
         onConfirm={(_name, scope) => { if (unsaved) toast.error(tr('Enregistre d\'abord (Ctrl+S)', 'Save first (Ctrl+S)')); else if (!busy && flow) relocate(flow.name, scope) }}
       />
       <Dialog.Root open={!!flow && op === 'delete'} onOpenChange={o => { if (!o) onClose() }}>
@@ -174,12 +174,12 @@ export function FlowOpDialogs({ request, choices, project, openFlow, dirty, onCl
               <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
             </div>
             <div style={{ fontSize: 12, color: 'var(--ink-2)', lineHeight: 1.5 }}>
-              {tr('Le flow, ses versions et son etat vont dans la corbeille de sa portee (_trash), recuperables a la main. Il ne tourne plus.',
+              {tr('Le flow, ses versions et son état vont dans la corbeille de sa portée (_trash), récupérables à la main. Il ne tourne plus.',
                   'The flow, its versions and its state go to the trash of its scope (_trash), recoverable by hand. It no longer runs.')}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 12 }}>
               <Btn sm ghost onClick={onClose}>{tr('Annuler', 'Cancel')}</Btn>
-              <Btn sm primary disabled={busy} onClick={remove}><Trash2 size={12} /> {tr('Mettre a la corbeille', 'Move to the trash')}</Btn>
+              <Btn sm primary disabled={busy} onClick={remove}><Trash2 size={12} /> {tr('Mettre à la corbeille', 'Move to the trash')}</Btn>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

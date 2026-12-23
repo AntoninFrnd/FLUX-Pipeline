@@ -43,7 +43,7 @@ function Rail({ pages, current, onPick }: { pages: PageListItem[]; current: stri
   }
   const groups: [string, PageListItem[]][] = [
     [tr('Projet', 'Project'), mine.filter(p => p.scope === 'project')],
-    [tr('Equipe', 'Team'), mine.filter(p => p.scope === 'team')],
+    [tr('Équipe', 'Team'), mine.filter(p => p.scope === 'team')],
   ]
   const item = (p: PageListItem) => {
     const Icon = pageIcon(p.icon)
@@ -71,9 +71,9 @@ function Rail({ pages, current, onPick }: { pages: PageListItem[]; current: stri
       ))}
       {others.length > 0 && (
         <div style={{ marginTop: 6, borderTop: '1px solid var(--rule)', paddingTop: 8 }}>
-          <div className="nav" onClick={toggleOthers} title={tr('Pages faites pour d’autres personnes ou roles (tu les vois car tu edites les pages)', 'Pages meant for other people or roles (shown because you edit pages)')}>
+          <div className="nav" onClick={toggleOthers} title={tr('Pages faites pour d’autres personnes ou rôles (tu les vois car tu édites les pages)', 'Pages meant for other people or roles (shown because you edit pages)')}>
             {othersOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            <span className="cap" style={{ color: 'var(--ink-2)' }}>Other tools</span>
+            <span className="cap" style={{ color: 'var(--ink-2)' }}>{tr('Autres outils', 'Other tools')}</span>
             <span className="tp-note" style={{ marginLeft: 'auto' }}>{others.length}</span>
           </div>
           {othersOpen && others.map(item)}
@@ -137,7 +137,7 @@ export function ToolPage() {
             <div style={{ fontSize: 14, color: 'var(--ink-2)' }}>{tr('Aucune page TOOL pour le moment.', 'No TOOL page yet.')}</div>
             {canCreate
               ? <button type="button" className="btn primary" onClick={() => navigate('/tool/new/edit')}><Plus size={13} /> {tr('Nouvelle page', 'New page')}</button>
-              : <div className="tp-note">{tr('Un Team TD cree les pages de l\'equipe.', 'A Team TD creates the team pages.')}</div>}
+              : <div className="tp-note">{tr('Un Team TD crée les pages de l\'équipe.', 'A Team TD creates the team pages.')}</div>}
           </div>
         )}
         {error && <div className="tp-note" style={{ color: 'var(--err)' }}>{error}</div>}
@@ -146,14 +146,14 @@ export function ToolPage() {
             <header style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
               <Icon size={18} strokeWidth={1.75} style={{ color: 'var(--ink-2)' }} />
               <h1 style={{ fontSize: 17, fontWeight: 600, color: 'var(--ink)', margin: 0 }}>{read.page.label || read.id}</h1>
-              <span className="tag">{read.scope === 'team' ? tr('equipe', 'team') : tr('projet', 'project')}</span>
+              <span className="tag">{read.scope === 'team' ? tr('équipe', 'team') : tr('projet', 'project')}</span>
               <span style={{ flex: 1 }} />
               {canCreate && <button type="button" className="btn ghost sm" onClick={() => navigate('/tool/new/edit')}><Plus size={12} /> {tr('Nouvelle', 'New')}</button>}
-              {read.can_edit && <button type="button" className="btn sm" onClick={() => navigate(`/tool/${read.id}/edit?scope=${read.scope}`)}><Pencil size={12} /> {tr('Editer', 'Edit')}</button>}
+              {read.can_edit && <button type="button" className="btn sm" onClick={() => navigate(`/tool/${read.id}/edit?scope=${read.scope}`)}><Pencil size={12} /> {tr('Éditer', 'Edit')}</button>}
             </header>
             {read.page.description && <div className="tp-note" style={{ marginBottom: 12, color: 'var(--ink-3)' }}>{read.page.description}</div>}
             {read.issues.some(i => i.level === 'error') && !read.can_edit && (
-              <div className="tp-note" style={{ marginBottom: 8, color: 'var(--ink-3)' }}>{tr('Previens un TD pour corriger cette page.', 'Tell a TD to fix this page.')}</div>
+              <div className="tp-note" style={{ marginBottom: 8, color: 'var(--ink-3)' }}>{tr('Préviens un TD pour corriger cette page.', 'Tell a TD to fix this page.')}</div>
             )}
             <PageRenderer key={`${read.scope}/${read.id}`} page={read.page} issues={read.issues} project={project || undefined}
                           renderData={w => <DataWidget page={read.page} widget={w} project={project || undefined} />} />

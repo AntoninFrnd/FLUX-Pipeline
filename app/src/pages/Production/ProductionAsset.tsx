@@ -151,7 +151,7 @@ function CategoryContent({ cls, state, setState, selection, setSelection, onAsse
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {empty && (
         <div style={{ padding: '20px 4px', fontSize: 11, color: 'var(--ink-4)' }}>
-          {tr('Aucun asset ici. Utilise le menu Edit pour en créer.', 'No asset here. Use the Edit menu to create some.')}
+          {tr('Aucun asset ici. Utilise le menu Créer.', 'No asset here. Use the Create menu.')}
         </div>
       )}
 

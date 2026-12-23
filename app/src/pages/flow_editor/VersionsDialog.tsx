@@ -60,7 +60,7 @@ export function VersionsDialog({ open, name, scope, project, canRevert, onView, 
             d.nodes[0] && `+${d.nodes[0]} ${tr('nodes', 'nodes')}`, d.nodes[1] && `-${d.nodes[1]} ${tr('nodes', 'nodes')}`,
             d.links[0] && `+${d.links[0]} ${tr('liens', 'links')}`, d.links[1] && `-${d.links[1]} ${tr('liens', 'links')}`,
           ].filter(Boolean)
-          out[v] = parts.length ? parts.join(' ') : tr('parametres', 'parameters')
+          out[v] = parts.length ? parts.join(' ') : tr('paramètres', 'parameters')
         })
         setDiffs(out)
       })
@@ -69,9 +69,9 @@ export function VersionsDialog({ open, name, scope, project, canRevert, onView, 
   }, [open, name, scope, project])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const kinds: Record<string, [string, string]> = {
-    save: ['enregistre', 'saved'], increment: ['version figee', 'version frozen'], revert: ['retour a une version', 'reverted'],
+    save: ['enregistré', 'saved'], increment: ['version figée', 'version frozen'], revert: ['retour à une version', 'reverted'],
     activate: ['active', 'activated'], deactivate: ['desactive', 'deactivated'], migrate: ['migre de v1', 'migrated from v1'],
-    delete: ['supprime', 'deleted'], copy: ['copie', 'copied'],
+    delete: ['supprimé', 'deleted'], copy: ['copie', 'copied'],
   }
   const tabStyle = (on: boolean): React.CSSProperties => ({
     fontSize: 11.5, padding: '3px 8px', cursor: 'pointer', color: on ? 'var(--ink)' : 'var(--ink-3)',
@@ -95,7 +95,7 @@ export function VersionsDialog({ open, name, scope, project, canRevert, onView, 
           {!list && !error && <div className="flow-dialog-hint">{tr('Chargement…', 'Loading…')}</div>}
           <div style={{ maxHeight: 360, overflowY: 'auto', fontSize: 11.5 }}>
             {list && tab === 'versions' && list.versions.length === 0 && (
-              <div className="flow-dialog-hint">{tr('Aucune version figee (Enregistrer et incrementer en cree une).', 'No frozen version (Save and increment creates one).')}</div>
+              <div className="flow-dialog-hint">{tr('Aucune version figée (Enregistrer et incrémenter en crée une).', 'No frozen version (Save and increment creates one).')}</div>
             )}
             {list && tab === 'versions' && list.versions.map(v => (
               <div key={v.version} style={{ display: 'grid', gridTemplateColumns: '52px 112px 90px 1fr auto', gap: 8, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid var(--rule)' }}>
@@ -109,7 +109,7 @@ export function VersionsDialog({ open, name, scope, project, canRevert, onView, 
                 </span>
                 <span style={{ display: 'flex', gap: 4 }}>
                   <Btn sm ghost onClick={() => onView(v.version)}>{tr('Voir', 'View')}</Btn>
-                  <Btn sm ghost disabled={!!canRevert} title={canRevert ?? tr(`Cree ${vname((list.versions[0]?.version ?? 0) + 1)} identique a ${vname(v.version)}`, `Creates ${vname((list.versions[0]?.version ?? 0) + 1)} identical to ${vname(v.version)}`)}
+                  <Btn sm ghost disabled={!!canRevert} title={canRevert ?? tr(`Créé ${vname((list.versions[0]?.version ?? 0) + 1)} identique à ${vname(v.version)}`, `Creates ${vname((list.versions[0]?.version ?? 0) + 1)} identical to ${vname(v.version)}`)}
                        onClick={() => onRevert(v.version)}>{tr('Revenir', 'Revert')}</Btn>
                 </span>
               </div>

@@ -57,7 +57,7 @@ function NewPage({ project, canTeam, canProject, templates, pages }: { project?:
   const shownId = idEdited ? id : tplId && !taken.has(tplId) && !label ? tplId : suggestId(label || 'page', taken).replace(/^w_/, 'p_')
 
   const create = async () => {
-    if (!PAGE_ID_RE.test(shownId)) { toast.error(tr('Id invalide : minuscules, chiffres et _, 2 a 41 caracteres', 'Invalid id: lowercase, digits and _, 2 to 41 characters')); return }
+    if (!PAGE_ID_RE.test(shownId)) { toast.error(tr('Id invalide : minuscules, chiffres et _, 2 à 41 caractères', 'Invalid id: lowercase, digits and _, 2 to 41 characters')); return }
     setBusy(true)
     try {
       let doc = emptyPage(shownId, label || shownId)
@@ -78,28 +78,28 @@ function NewPage({ project, canTeam, canProject, templates, pages }: { project?:
   return (
     <div style={{ padding: 24, maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 4 }}>
       <h1 style={{ fontSize: 17, fontWeight: 600, margin: '0 0 12px' }}>{tr('Nouvelle page TOOL', 'New TOOL page')}</h1>
-      <PropRow label={tr('Libelle', 'Label')}><input autoFocus value={label} onChange={e => setLabel(e.target.value)} placeholder="Daily render" style={{ ...propInput, height: 26 }} /></PropRow>
+      <PropRow label={tr('Libellé', 'Label')}><input autoFocus value={label} onChange={e => setLabel(e.target.value)} placeholder="Daily render" style={{ ...propInput, height: 26 }} /></PropRow>
       <PropRow label="id"><input value={shownId} onChange={e => { setIdEdited(true); setId(e.target.value) }} style={{ ...propInput, height: 26, fontFamily: 'var(--mono)' }} /></PropRow>
-      <PropRow label={tr('Portee', 'Scope')}>
+      <PropRow label={tr('Portée', 'Scope')}>
         <select value={scope} onChange={e => setScope(e.target.value as PageScope)} style={{ ...propInput, height: 26 }}>
-          {canTeam && <option value="team">{tr('Equipe (tous les projets)', 'Team (every project)')}</option>}
+          {canTeam && <option value="team">{tr('Équipe (tous les projets)', 'Team (every project)')}</option>}
           {canProject && project && <option value="project">{tr(`Projet ${project}`, `Project ${project}`)}</option>}
         </select>
       </PropRow>
-      <PropRow label={tr('Depart', 'Start from')}>
+      <PropRow label={tr('Départ', 'Start from')}>
         <select value={from} onChange={e => setFrom(e.target.value)} style={{ ...propInput, height: 26 }}>
           <option value="">{tr('Page vide', 'Empty page')}</option>
-          {templates.map(t => <option key={t.id} value={`tpl:${t.id}`}>{tr('Modele : ', 'Template: ')}{t.label}</option>)}
+          {templates.map(t => <option key={t.id} value={`tpl:${t.id}`}>{tr('Modèle : ', 'Template: ')}{t.label}</option>)}
           {pages.filter(p => !p.error).map(p => <option key={`${p.scope}/${p.id}`} value={`copy:${p.scope}/${p.id}`}>{tr('Copie de ', 'Copy of ')}{p.label}</option>)}
         </select>
       </PropRow>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-        <span className="cap" style={{ width: 92, flexShrink: 0, paddingTop: 5 }}>{tr('Acces', 'Access')}</span>
+        <span className="cap" style={{ width: 92, flexShrink: 0, paddingTop: 5 }}>{tr('Accès', 'Access')}</span>
         <div style={{ flex: 1, minWidth: 0 }}><AccessPicker value={access} onChange={setAccess} project={project} /></div>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         <button type="button" className="btn ghost" onClick={() => navigate('/tool')}>{tr('Annuler', 'Cancel')}</button>
-        <button type="button" className="btn primary" disabled={busy} onClick={() => { void create() }}>{tr('Creer', 'Create')}</button>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => { void create() }}>{tr('Créer', 'Create')}</button>
       </div>
       <PageTrash project={project} canTeam={canTeam} canProject={canProject} />
     </div>
@@ -133,10 +133,10 @@ function PageTrash({ project, canTeam, canProject }: { project?: string; canTeam
         <div key={`${e.scope}/${e.file}`} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, minHeight: 26 }}>
           <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink)' }}>{e.id}</span>
           <span style={{ color: 'var(--ink-4)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {e.label} · {e.scope === 'team' ? tr('equipe', 'team') : tr('projet', 'project')} · {e.at.replace('T', ' ')}{e.data ? tr(' · avec donnees', ' · with data') : ''}
+            {e.label} · {e.scope === 'team' ? tr('équipe', 'team') : tr('projet', 'project')} · {e.at.replace('T', ' ')}{e.data ? tr(' · avec données', ' · with data') : ''}
           </span>
           <button type="button" className="btn ghost sm" disabled={busy || e.exists}
-                  title={e.exists ? tr('Une page de meme id existe : supprime-la ou renomme-la d\'abord', 'A page with this id exists: delete or rename it first') : undefined}
+                  title={e.exists ? tr('Une page de même id existe : supprime-la ou renomme-la d\'abord', 'A page with this id exists: delete or rename it first') : undefined}
                   onClick={() => { void restore(e) }}>{tr('Restaurer', 'Restore')}</button>
         </div>
       ))}
@@ -230,12 +230,12 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
       setIssues(r.issues)
       store.markSaved(cur)
       const errors = r.issues.filter(i => i.level === 'error').length
-      if (errors) toast.warning(tr(`Page enregistree, ${errors} probleme(s) : les widgets concernes sont grises`, `Page saved, ${errors} problem(s): the widgets concerned are greyed`))
-      else toast.success(tr('Page enregistree', 'Page saved'))
+      if (errors) toast.warning(tr(`Page enregistrée, ${errors} problème(s) : les widgets concernés sont grises`, `Page saved, ${errors} problem(s): the widgets concerned are greyed`))
+      else toast.success(tr('Page enregistrée', 'Page saved'))
       return true
     } catch (err) {
       const e = err as HttpError
-      if (e.status === 409 && window.confirm(tr(`${e.message}. Ecraser sa version ?`, `${e.message}. Overwrite their version?`))) return save(true)
+      if (e.status === 409 && window.confirm(tr(`${e.message}. Écraser sa version ?`, `${e.message}. Overwrite their version?`))) return save(true)
       if (e.status !== 409) toast.error(e.message)
       return false
     }
@@ -280,9 +280,9 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
   // say which flows first.
   const rename = async (w: PageWidget, next: string) => {
     if (!doc) return
-    if (takenIds(doc).has(next)) { toast.error(tr(`L'id ${next} existe deja`, `The id ${next} already exists`)); return }
+    if (takenIds(doc).has(next)) { toast.error(tr(`L'id ${next} existe déjà`, `The id ${next} already exists`)); return }
     const users = uses.filter(u => u.buttons.includes(w.id) || u.fields.includes(w.id)).map(u => u.label)
-    if (users.length && !window.confirm(tr(`${users.join(', ')} utilise(nt) ${w.id} : le lien sera a refaire dans le flow. Renommer ?`,
+    if (users.length && !window.confirm(tr(`${users.join(', ')} utilise(nt) ${w.id} : le lien sera à refaire dans le flow. Renommer ?`,
                                            `${users.join(', ')} use(s) ${w.id}: the link must be redone in the flow. Rename?`))) return
     apply(d => renameLocal(d, w.id, next))
     setSel({ kind: 'widget', id: next })
@@ -294,7 +294,7 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
   const move = (dir: -1 | 1, inRow = false) => { if (sel?.kind === 'widget' || sel?.kind === 'folder') { const id = sel.id; apply(d => moveItem(d, id, dir, inRow)) } }
 
   const deletePage = async () => {
-    if (!window.confirm(tr(`Supprimer la page ${pageId} ? Elle et ses donnees vont a la corbeille (Nouvelle page > Corbeille > Restaurer)`, `Delete the page ${pageId}? It goes to the trash with its data (New page > Trash > Restore)`))) return
+    if (!window.confirm(tr(`Supprimer la page ${pageId} ? Elle et ses données vont à la corbeille (Nouvelle page > Corbeille > Restaurer)`, `Delete the page ${pageId}? It goes to the trash with its data (New page > Trash > Restore)`))) return
     try { await flowsApi.deletePage(pageId, scope, proj); store.load(null); navigate('/tool') } catch (err) { toast.error((err as Error).message) }
   }
 
@@ -310,8 +310,8 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--rule)' }}>
         <Icon size={16} />
         <span style={{ fontWeight: 600 }}>{doc.label || doc.id}</span>
-        <span className="tag">{scope === 'team' ? tr('equipe', 'team') : tr('projet', 'project')}</span>
-        {dirty && <span className="tp-note" style={{ color: 'var(--ink-3)' }}>{tr('modifie', 'modified')}</span>}
+        <span className="tag">{scope === 'team' ? tr('équipe', 'team') : tr('projet', 'project')}</span>
+        {dirty && <span className="tp-note" style={{ color: 'var(--ink-3)' }}>{tr('modifié', 'modified')}</span>}
         <span style={{ flex: 1 }} />
         <button type="button" className="btn ghost sm" title="Ctrl+Z" onClick={() => store.undo()}><Undo2 size={12} /></button>
         <button type="button" className="btn ghost sm" title="Ctrl+Y" onClick={() => store.redo()}><Redo2 size={12} /></button>
@@ -324,19 +324,19 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
         <div style={col(200)}>
           <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
             <button type="button" className={`btn sm${tab === 'widgets' ? '' : ' ghost'}`} onClick={() => setTab('widgets')}>{tr('Widgets', 'Widgets')}</button>
-            <button type="button" className={`btn sm${tab === 'templates' ? '' : ' ghost'}`} onClick={() => setTab('templates')}>{tr('Modeles', 'Templates')}</button>
+            <button type="button" className={`btn sm${tab === 'templates' ? '' : ' ghost'}`} onClick={() => setTab('templates')}>{tr('Modèles', 'Templates')}</button>
           </div>
           {tab === 'widgets' ? PALETTE.map((group, g) => (
             <div key={g} style={{ marginBottom: 10 }}>
-              <div className="cap" style={{ marginBottom: 4 }}>{[tr('Formulaire', 'Form'), tr('Decor', 'Decor'), tr('Donnees', 'Data')][g]}</div>
+              <div className="cap" style={{ marginBottom: 4 }}>{[tr('Formulaire', 'Form'), tr('Decor', 'Decor'), tr('Données', 'Data')][g]}</div>
               {group.map(kind => (
                 <button type="button" key={kind} className="btn ghost sm" style={{ width: '100%', justifyContent: 'flex-start', marginBottom: 2 }} onClick={() => add(kind)}
-                        title={tr('Ajoute sous la selection', 'Adds below the selection')}>{kindLabel(kind, lang)}</button>
+                        title={tr('Ajoute sous la sélection', 'Adds below the selection')}>{kindLabel(kind, lang)}</button>
               ))}
             </div>
           )) : (
             <div>
-              <div className="tp-note" style={{ marginBottom: 6, color: 'var(--ink-4)' }}>{tr('Un modele cree une nouvelle page (Nouvelle page > Depart).', 'A template creates a new page (New page > Start from).')}</div>
+              <div className="tp-note" style={{ marginBottom: 6, color: 'var(--ink-4)' }}>{tr('Un modèle crée une nouvelle page (Nouvelle page > Départ).', 'A template creates a new page (New page > Start from).')}</div>
               {templates.map(t => <div key={t.id} className="tp-note" style={{ padding: '3px 0', color: 'var(--ink-2)' }}>{t.label}</div>)}
               <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => { void close().then(() => navigate('/tool/new/edit')) }}>{tr('Nouvelle page', 'New page')}</button>
             </div>
@@ -348,23 +348,23 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
           <div style={{ display: 'flex', gap: 2, marginBottom: 6, flexWrap: 'wrap' }}>
             <button type="button" className="btn ghost sm" title={tr('Monter', 'Up')} onClick={() => move(-1)}><ArrowUp size={12} /></button>
             <button type="button" className="btn ghost sm" title={tr('Descendre', 'Down')} onClick={() => move(1)}><ArrowDown size={12} /></button>
-            <button type="button" className="btn ghost sm" title={tr('A gauche dans la ligne', 'Left in the row')} onClick={() => move(-1, true)}><ArrowLeft size={12} /></button>
-            <button type="button" className="btn ghost sm" title={tr('A droite dans la ligne', 'Right in the row')} onClick={() => move(1, true)}><ArrowRight size={12} /></button>
+            <button type="button" className="btn ghost sm" title={tr('À gauche dans la ligne', 'Left in the row')} onClick={() => move(-1, true)}><ArrowLeft size={12} /></button>
+            <button type="button" className="btn ghost sm" title={tr('À droite dans la ligne', 'Right in the row')} onClick={() => move(1, true)}><ArrowRight size={12} /></button>
             <button type="button" className="btn ghost sm" title={tr('Sortir de la ligne', 'Out of the row')} onClick={() => { if (sel?.kind === 'widget') { const id = sel.id; apply(d => splitOut(d, id)) } }}><Columns2 size={12} /></button>
             <button type="button" className="btn ghost sm" title={tr('Nouveau dossier', 'New folder')}
                     onClick={() => { const id = suggestId('dossier', takenIds(doc)); apply(d => addFolder(d, { id, label: tr('Dossier', 'Folder'), mode: 'plain' }, target)); setSel({ kind: 'folder', id }) }}><FolderPlus size={12} /></button>
-            <button type="button" className="btn ghost sm" title={tr('Nouvelle collection de donnees', 'New data collection')} onClick={addCollection}><Database size={12} /></button>
+            <button type="button" className="btn ghost sm" title={tr('Nouvelle collection de données', 'New data collection')} onClick={addCollection}><Database size={12} /></button>
             <button type="button" className="btn ghost sm" title={tr('Supprimer', 'Delete')} onClick={remove}><Trash2 size={12} /></button>
           </div>
           <div onClick={() => setSel({ kind: 'page' })} className={`nav${sel?.kind === 'page' ? ' active' : ''}`} style={{ fontSize: 12 }}>{tr('Page', 'Page')}</div>
           <Tree items={doc.layout} sel={sel} setSel={setSel} bad={bad} usedIds={usedIds} />
-          <div className="cap" style={{ margin: '12px 0 4px' }}>{tr('Donnees', 'Data')}</div>
+          <div className="cap" style={{ margin: '12px 0 4px' }}>{tr('Données', 'Data')}</div>
           {doc.data.map(d => (
             <div key={d.id} onClick={() => setSel({ kind: 'data', id: d.id })} className={`nav${sel?.kind === 'data' && sel.id === d.id ? ' active' : ''}`} style={{ fontSize: 12, gap: 6 }}>
               <Database size={12} /> <span style={{ fontFamily: 'var(--mono)' }}>{d.id}</span> <span className="tp-note">{d.kind === 'board' ? 'board' : `${d.fields?.length ?? 0} ${tr('champs', 'fields')}`}</span>
             </div>
           ))}
-          <div className="cap" style={{ margin: '12px 0 4px' }}>{tr('Problemes', 'Problems')} ({issues.length})</div>
+          <div className="cap" style={{ margin: '12px 0 4px' }}>{tr('Problèmes', 'Problems')} ({issues.length})</div>
           <div style={{ flex: 1, minHeight: 60 }}>
             {issues.map((i, k) => (
               <div key={k} onClick={() => i.widget && setSel(findFolder(doc, i.widget) ? { kind: 'folder', id: i.widget } : { kind: 'widget', id: i.widget })}
@@ -379,14 +379,14 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
         <div style={col(300)}>
           {sel?.kind === 'page' && <>
             <PropRow label="id"><span className="tag" style={{ fontFamily: 'var(--mono)' }}>{doc.id}</span></PropRow>
-            <PropRow label={tr('Libelle', 'Label')}><input value={doc.label ?? ''} onChange={e => { const v = e.target.value; apply(d => ({ ...d, label: v }), 'page:label') }} style={propInput} /></PropRow>
-            <PropRow label={tr('Icone', 'Icon')}>
+            <PropRow label={tr('Libellé', 'Label')}><input value={doc.label ?? ''} onChange={e => { const v = e.target.value; apply(d => ({ ...d, label: v }), 'page:label') }} style={propInput} /></PropRow>
+            <PropRow label={tr('Icône', 'Icon')}>
               <select value={doc.icon ?? 'wrench'} onChange={e => { const v = e.target.value; apply(d => ({ ...d, icon: v })) }} style={propInput}>
                 {Object.keys(PAGE_ICONS).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
             </PropRow>
             <PropRow label={tr('Description', 'Description')}><input value={doc.description ?? ''} onChange={e => { const v = e.target.value; apply(d => ({ ...d, description: v || undefined }), 'page:desc') }} style={propInput} /></PropRow>
-            <div className="cap" style={{ margin: '10px 0 4px' }}>{tr('Acces', 'Access')}</div>
+            <div className="cap" style={{ margin: '10px 0 4px' }}>{tr('Accès', 'Access')}</div>
             <AccessPicker value={doc.access} onChange={v => apply(d => ({ ...d, access: v }))} project={proj} />
           </>}
           {widget && <WidgetProps key={widget.id} doc={doc} w={widget} scope={scope} project={proj} flows={flows} uses={uses}
@@ -394,13 +394,13 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
                                   onRename={next => { void rename(widget, next) }}
                                   onOpenFlow={flow => { if (window.electronAPI?.detachPage) window.electronAPI.detachPage(`/action-graph?flow=${encodeURIComponent(flow)}`); else navigate(`/action-graph?flow=${encodeURIComponent(flow)}`) }} />}
           {folder && <FolderProps key={folder.id} f={folder} onPatch={(p, key) => apply(d => updateFolder(d, folder.id, p), key)}
-                                  onRename={next => { if (takenIds(doc).has(next)) toast.error(tr('Id deja pris', 'Id already taken')); else { apply(d => renameLocal(d, folder.id, next)); setSel({ kind: 'folder', id: next }) } }} />}
+                                  onRename={next => { if (takenIds(doc).has(next)) toast.error(tr('Id déjà pris', 'Id already taken')); else { apply(d => renameLocal(d, folder.id, next)); setSel({ kind: 'folder', id: next }) } }} />}
           {spec && <DataProps key={spec.id} spec={spec} scope={scope} onPatch={(p, key) => apply(d => updateData(d, spec.id, p), key)} onRemove={remove} />}
         </div>
 
         {/* Preview */}
         <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '14px 18px', background: 'var(--paper)' }}>
-          <div className="tp-note" style={{ marginBottom: 10, color: 'var(--ink-4)' }}>{tr('Apercu : les boutons ne lancent rien', 'Preview: buttons run nothing')}</div>
+          <div className="tp-note" style={{ marginBottom: 10, color: 'var(--ink-4)' }}>{tr('Aperçu : les boutons ne lancent rien', 'Preview: buttons run nothing')}</div>
           <PageRenderer page={doc} issues={issues} project={proj} preview selected={sel?.kind === 'widget' ? sel.id : null}
                         onSelect={id => setSel({ kind: 'widget', id })}
                         renderData={w => <DataWidget page={doc} widget={w} project={proj} preview />} />

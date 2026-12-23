@@ -57,7 +57,7 @@ export function AdvancedTab({ project, settings, warning, farm, farmTeams, onSav
     try {
       const patch = Object.fromEntries(changed.map(k => [k, draft[k]])) as Partial<RenderSettings>
       onSaved(await api.renderSaveSettings(project, patch))
-      toast.success(tr('Reglages enregistres', 'Settings saved'))
+      toast.success(tr('Réglages enregistrés', 'Settings saved'))
     } catch (e) { toast.error(errMsg(e)) }
     finally { setSaving(false) }
   }
@@ -98,23 +98,23 @@ export function AdvancedTab({ project, settings, warning, farm, farmTeams, onSav
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Banner color="var(--warn)">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Users size={12} />{tr("Reglages de toute l'equipe", 'Whole team settings')}
+          <Users size={12} />{tr("Réglages de toute l'équipe", 'Whole team settings')}
         </span>
       </Banner>
 
-      <Section title={tr('Equipe et part de la farm', 'Team and farm share')}>
-        <Row label={tr('Equipe sur la farm', 'Team on the farm')}>
+      <Section title={tr('Équipe et part de la farm', 'Team and farm share')}>
+        <Row label={tr('Équipe sur la farm', 'Team on the farm')}>
           <input style={input} value={draft.tractor_project} onChange={e => set('tractor_project', e.target.value)} />
           {farmTeams.length > 0 ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6, alignItems: 'center' }}>
-              <span style={hint}>{tr('Equipes de la farm :', 'Farm teams:')}</span>
+              <span style={hint}>{tr('Équipes de la farm :', 'Farm teams:')}</span>
               {farmTeams.map(name => (
-                <button key={name} type="button" title={tr('Part de la farm reglee par le studio (limits.config)', 'Farm share set by the studio (limits.config)')}
+                <button key={name} type="button" title={tr('Part de la farm réglée par le studio (limits.config)', 'Farm share set by the studio (limits.config)')}
                   style={{ ...btn(), background: draft.tractor_project === name ? 'var(--accent-soft)' : 'var(--paper-2)' }}
                   onClick={() => set('tractor_project', name)}>{name}</button>
               ))}
               {draft.tractor_project && !farmTeams.includes(draft.tractor_project) && (
-                <span style={warnText}>{tr('Inconnue de la farm : part par defaut (limitee)', 'Unknown to the farm: default share (limited)')}</span>
+                <span style={warnText}>{tr('Inconnue de la farm : part par défaut (limitée)', 'Unknown to the farm: default share (limited)')}</span>
               )}
             </div>
           ) : knownProjects.length > 0 && (
@@ -128,11 +128,11 @@ export function AdvancedTab({ project, settings, warning, farm, farmTeams, onSav
           )}
         </Row>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          {num('priority', tr('Priorite', 'Priority'), tr('1 = comme tout le monde. Plus haut = passe avant.', '1 = like everyone. Higher = goes first.'))}
-          {num('chunk_size', tr('Images par tache', 'Frames per task'))}
+          {num('priority', tr('Priorité', 'Priority'), tr('1 = comme tout le monde. Plus haut = passe avant.', '1 = like everyone. Higher = goes first.'))}
+          {num('chunk_size', tr('Images par tâche', 'Frames per task'))}
         </div>
         {warning && <div style={warnText}>{warning}</div>}
-        <div style={hint}>{tr("Part de la farm : reglee par le studio pour chaque equipe (limits.config), Tractor equilibre lui-meme.",
+        <div style={hint}>{tr("Part de la farm : réglée par le studio pour chaque équipe (limits.config), Tractor équilibre lui-même.",
           "Farm share: set by the studio per team (limits.config), Tractor balances by itself.")}</div>
       </Section>
 
@@ -167,9 +167,9 @@ export function AdvancedTab({ project, settings, warning, farm, farmTeams, onSav
           checked={draft.schedule.enabled} onChange={v => set('schedule', { ...draft.schedule, enabled: v })} />
         {draft.schedule.enabled && (
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div style={{ width: 90 }}><Row label={tr('Debut', 'Start')}><input style={input} value={draft.schedule.start} placeholder="18:00" onChange={e => set('schedule', { ...draft.schedule, start: e.target.value })} /></Row></div>
+            <div style={{ width: 90 }}><Row label={tr('Début', 'Start')}><input style={input} value={draft.schedule.start} placeholder="18:00" onChange={e => set('schedule', { ...draft.schedule, start: e.target.value })} /></Row></div>
             <div style={{ width: 90 }}><Row label={tr('Fin', 'End')}><input style={input} value={draft.schedule.end} placeholder="08:00" onChange={e => set('schedule', { ...draft.schedule, end: e.target.value })} /></Row></div>
-            <Check label={tr('Tuer les taches restantes a la fin', 'Kill remaining tasks at the end')}
+            <Check label={tr('Tuer les tâches restantes à la fin', 'Kill remaining tasks at the end')}
               checked={draft.schedule.kill_at_end} onChange={v => set('schedule', { ...draft.schedule, kill_at_end: v })} />
           </div>
         )}
@@ -184,34 +184,34 @@ export function AdvancedTab({ project, settings, warning, farm, farmTeams, onSav
         {techOpen && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Row label={tr('Moteur par defaut', 'Default renderer')}>
+              <Row label={tr('Moteur par défaut', 'Default renderer')}>
                 <Toggle value={draft.renderer} onChange={id => set('renderer', id as RenderSettings['renderer'])}
                   options={[{ id: 'karma', label: 'Karma' }, { id: 'renderman', label: 'RenderMan' }]} />
-                {!draft.renderer && <div style={hint}>{tr('Aucun : a choisir au lancement', 'None: pick at launch')}</div>}
+                {!draft.renderer && <div style={hint}>{tr('Aucun : à choisir au lancement', 'None: pick at launch')}</div>}
               </Row>
-              <Row label={tr('Gel par defaut', 'Freeze by default')}>
+              <Row label={tr('Gel par défaut', 'Freeze by default')}>
                 <Check label={tr('Geler la version', 'Freeze the version')} checked={draft.freeze_by_default} onChange={v => set('freeze_by_default', v)} />
               </Row>
               <Row label={tr('Gel d\'un job programme', 'Scheduled job freeze')}>
                 <Toggle value={draft.freeze_when} onChange={id => set('freeze_when', id as RenderFreezeWhen)}
-                  options={[{ id: 'start', label: tr('Au demarrage', 'At start') }, { id: 'submit', label: tr('Au lancement', 'At submit') }]} />
+                  options={[{ id: 'start', label: tr('Au démarrage', 'At start') }, { id: 'submit', label: tr('Au lancement', 'At submit') }]} />
               </Row>
               {txt('houdini_path', tr('Houdini des blades', 'Blades Houdini'), envHint('houdini_path'))}
               {txt('denoise_path', tr('denoise_batch des blades (RenderMan)', 'Blades denoise_batch (RenderMan)'), envHint('denoise_path'))}
-              <Row label={tr('Denoise par defaut', 'Default denoise')}>
+              <Row label={tr('Denoise par défaut', 'Default denoise')}>
                 <Check label={tr('Entre images (crossframe)', 'Crossframe')} checked={draft.denoise_crossframe} onChange={v => set('denoise_crossframe', v)} />
               </Row>
               {txt('service_karma', 'Service Karma', envHint('service_karma'))}
               {txt('service_renderman', 'Service RenderMan', envHint('service_renderman'))}
-              <Row label={tr('Envkeys (separes par des virgules)', 'Envkeys (comma separated)')}>
+              <Row label={tr('Envkeys (séparés par des virgules)', 'Envkeys (comma separated)')}>
                 <input style={input} value={draft.envkeys.join(', ')}
                   onChange={e => set('envkeys', e.target.value.split(',').map(x => x.trim()).filter(Boolean))} />
               </Row>
               {num('maxactive', tr('Maximum fixe par job (0 = aucun)', 'Fixed max per job (0 = none)'))}
-              {num('max_task_minutes', tr('Duree max d\'un morceau (min)', 'Max time per chunk (min)'),
+              {num('max_task_minutes', tr('Durée max d\'un morceau (min)', 'Max time per chunk (min)'),
                 tr('Au-dela, Tractor le tue et le met en erreur. 0 = sans limite.', 'Past it, Tractor kills it (error). 0 = no limit.'))}
               <Row label={tr('Relancer sur les codes', 'Retry on exit codes')}
-                help={tr('Codes de sortie de husk passagers (licence, reseau), separes par des virgules. Vide = jamais.', 'Transient husk exit codes (license, network), comma separated. Empty = never.')}>
+                help={tr('Codes de sortie de husk passagers (licence, réseau), séparés par des virgules. Vide = jamais.', 'Transient husk exit codes (license, network), comma separated. Empty = never.')}>
                 <input style={input} value={codesDraft} placeholder="3, 4"
                   onChange={e => setCodesDraft(e.target.value)}
                   onBlur={() => set('retry_exit_codes', parseCodes(codesDraft))} />
@@ -240,7 +240,7 @@ export function AdvancedTab({ project, settings, warning, farm, farmTeams, onSav
               {txt('bridge_python', 'Bridge Python')}
               {txt('bridge_script', 'Bridge script')}
             </div>
-            <Check label={tr('Simulation (rien envoye)', 'Simulation (nothing sent)')}
+            <Check label={tr('Simulation (rien envoyé)', 'Simulation (nothing sent)')}
               checked={draft.dry_run} onChange={v => set('dry_run', v)} />
           </div>
         )}

@@ -9,10 +9,10 @@ import { Btn, SecTitle } from '../../components/shared/ui'
 import { useTr } from '../../i18n'
 
 const HINTS: Record<ProjectRole, string> = {
-  junior: 'Publie, importe, fait avancer ses taches. Ne modifie pas les seq / shots.',
-  artist: '+ archive, renomme, regle les seq / shots.',
-  lead: '+ suppression definitive, environnement farm, reglages du projet, roles junior / artist / lead, reset des mots de passe.',
-  supervisor: '+ nomme les Supervisors, gere les comptes, supprime le projet.',
+  junior: 'Publie, importe, fait avancer ses tâches. Ne modifie pas les seq / shots.',
+  artist: '+ archive, renomme, règle les seq / shots.',
+  lead: '+ suppression définitive, environnement farm, réglages du projet, rôles junior / artist / lead, reset des mots de passe.',
+  supervisor: '+ nomme les Supervisors, gère les comptes, supprime le projet.',
 }
 
 const HINTS_EN: Record<ProjectRole, string> = {

@@ -46,11 +46,11 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
 
   const clean = async () => {
     if (!activeProject || picked.size === 0) return
-    if (!window.confirm(tr(`Supprimer definitivement ${picked.size} backup(s) Houdini ? Pas d annulation.`, `Permanently delete ${picked.size} Houdini backup(s)? No undo.`))) return
+    if (!window.confirm(tr(`Supprimer définitivement ${picked.size} backup(s) Houdini ? Pas d annulation.`, `Permanently delete ${picked.size} Houdini backup(s)? No undo.`))) return
     setBusy(true)
     try {
       const r = await api.applyHoudiniBackups(activeProject, [...picked])
-      toast.success(tr(`${r.deleted} backup(s) supprime(s), ${humanSize(r.freed)} liberes`, `${r.deleted} backup(s) deleted, ${humanSize(r.freed)} freed`))
+      toast.success(tr(`${r.deleted} backup(s) supprimé(s), ${humanSize(r.freed)} libérés`, `${r.deleted} backup(s) deleted, ${humanSize(r.freed)} freed`))
       r.errors.slice(0, 3).forEach(e => toast.warning(e))
       await analyse()
     } catch (e) {
@@ -67,7 +67,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
     <div style={{ marginBottom: 20 }}>
       <SecTitle>{tr('Backups Houdini', 'Houdini backups')}</SecTitle>
       <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 10, lineHeight: 1.5 }}>
-        {tr('Projet actif : backups Houdini des travaux FLUX Work (backup/, *_bak*) et copies d autosave de ce poste, plus vieux que le reglage avance. Le plus recent de chaque scene reste, les versions wNNN ne sont jamais touchees. Suppression definitive.', 'Active project: Houdini backups of FLUX Work files (backup/, *_bak*) and autosave copies of this machine, older than the advanced setting. The most recent of each scene stays, wNNN versions are never touched. Permanent deletion.')}
+        {tr('Projet actif : backups Houdini des travaux FLUX Work (backup/, *_bak*) et copies d\'autosave de ce poste, plus vieux que le réglage avancé. Le plus récent de chaque scène reste, les versions wNNN ne sont jamais touchées. Suppression définitive.', 'Active project: Houdini backups of FLUX Work files (backup/, *_bak*) and autosave copies of this machine, older than the advanced setting. The most recent of each scene stays, wNNN versions are never touched. Permanent deletion.')}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <Btn onClick={() => { void analyse() }} disabled={!activeProject || busy}
@@ -79,7 +79,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
       </div>
 
       {scan && !scan.enabled && (
-        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{tr('Cleaner coupe (reglage avance a 0 jour).', 'Cleaner off (advanced setting at 0 days).')}</div>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{tr('Cleaner coupe (réglage avancé à 0 jour).', 'Cleaner off (advanced setting at 0 days).')}</div>
       )}
       {scan && scan.enabled && (
         <div style={{ border: '1px solid var(--rule-2)', borderRadius: 6, overflow: 'hidden' }}>
@@ -96,7 +96,7 @@ export function HoudiniBackupsPanel({ activeProject }: { activeProject: string |
             </Btn>
           </div>
           {items.length === 0 && (
-            <div style={{ padding: 12, fontSize: 11, color: 'var(--ink-3)' }}>{tr('Rien a nettoyer.', 'Nothing to clean.')}</div>
+            <div style={{ padding: 12, fontSize: 11, color: 'var(--ink-3)' }}>{tr('Rien à nettoyer.', 'Nothing to clean.')}</div>
           )}
           {items.map(i => (
             <div key={i.id}

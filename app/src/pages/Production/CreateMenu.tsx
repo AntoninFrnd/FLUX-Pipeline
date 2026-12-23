@@ -29,8 +29,8 @@ export function CreateMenu({ mode, hasSequences, onCreate }: {
   const [newProject, setNewProject] = useState(false)
   return (<>
     <Menu.Root modal={false}>
-      <MenuTrigger className="production-create-trigger" aria-label="Create">
-        <Plus size={13} /> Create <ChevronDown size={12} />
+      <MenuTrigger className="production-create-trigger">
+        <Plus size={13} /> {tr('Créer', 'Create')} <ChevronDown size={12} />
       </MenuTrigger>
       <Menu.Portal>
         <Menu.Content className="production-context-menu" align="start" sideOffset={4} collisionPadding={10}>

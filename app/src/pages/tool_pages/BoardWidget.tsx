@@ -310,10 +310,10 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
     e.preventDefault()
     if (!canEdit) return
     const toPath = window.electronAPI?.pathForFile
-    if (!toPath) { toast.info(tr('Deposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+    if (!toPath) { toast.info(tr('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
     const p0 = toBoard(e.clientX, e.clientY)
     const images = files.filter(f => IMAGE_EXT.test(f.name))
-    if (images.length < files.length) toast.info(tr('Seules les images sont acceptees (png, jpg, gif, webp).', 'Only images are accepted (png, jpg, gif, webp).'))
+    if (images.length < files.length) toast.info(tr('Seules les images sont acceptées (png, jpg, gif, webp).', 'Only images are accepted (png, jpg, gif, webp).'))
     images.forEach((f, i) => { const path = toPath(f); if (path) void addImageFrom(path, { x: p0.x + i * 40, y: p0.y + i * 40 }) })
   }
 
@@ -349,7 +349,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
     const same = c.page === page.id && c.collection === collection
     const objs = c.items.filter(i => i.type !== 'link' && (same || i.type !== 'image'))
     if (objs.length < c.items.filter(i => i.type !== 'link').length)
-      toast.info(tr('Images d\'un autre board ignorees (a ajouter par le bouton Image).', 'Images from another board skipped (add them with the Image button).'))
+      toast.info(tr('Images d\'un autre board ignorées (à ajouter par le bouton Image).', 'Images from another board skipped (add them with the Image button).'))
     if (!objs.length) return
     const box = bounds(objs.map(dims))!
     const shift = at === 'middle' ? { dx: viewport.x + viewport.w / 2 - (box.x + box.w / 2), dy: viewport.y + viewport.h / 2 - (box.y + box.h / 2) } : at
@@ -420,7 +420,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
     if (!project) return false
     try {
       await api.addShotRetake(project, { seq, shot, step: task, text })
-      toast.success(tr(`Retake ajoutee a ${seq} ${shot} (${task}) dans Production.`, `Retake added to ${seq} ${shot} (${task}) in Production.`))
+      toast.success(tr(`Retake ajoutée à ${seq} ${shot} (${task}) dans Production.`, `Retake added to ${seq} ${shot} (${task}) in Production.`))
       return true
     } catch (err) { fail(err); return false }
   }, [project, tr])
@@ -518,7 +518,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
     if (left > 0) { running.current = timer.rid; return }
     if (rang.current === timer.rid || running.current !== timer.rid) return
     rang.current = timer.rid
-    const title = tr('Minuteur termine', 'Timer finished')
+    const title = tr('Minuteur terminé', 'Timer finished')
     const body = `${page.label || page.id}${w.label ? ` · ${w.label}` : ''}`
     toast(title, { description: body, position: 'bottom-right', duration: 8000 })
     void window.electronAPI?.showNotification?.(title, body)
@@ -559,7 +559,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
       : scope === 'frame' ? selCards.filter(c => c.type === 'frame').slice(0, kind === 'png' ? 1 : undefined).map(f => regionOf([dims(f)]))
       : frames.map(f => regionOf([dims(f)]))
     const regions = picked.filter((r): r is Box => !!r)
-    if (!regions.length) { toast.info(tr('Rien a exporter.', 'Nothing to export.')); return }
+    if (!regions.length) { toast.info(tr('Rien à exporter.', 'Nothing to export.')); return }
     setExporting(true)
     try {
       const canvases = await Promise.all(regions.map(r => renderBoard(src, r, 2)))
@@ -567,13 +567,13 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
       const name = `${page.id}_${scope === 'board' ? 'board' : scope === 'frame' ? (selCards.find(c => c.type === 'frame')?.text || 'cadre') : 'cadres'}.${kind}`
         .replace(/[\\/:*?"<>|]+/g, '_')
       const saved = await saveFile(name, bytes, kind)
-      if (saved) toast.success(tr(`Exporte : ${saved}`, `Exported: ${saved}`))
+      if (saved) toast.success(tr(`Exporté : ${saved}`, `Exported: ${saved}`))
     } catch (err) { fail(err) } finally { setExporting(false) }
   }
 
   // -- presentation (frames in reading order, nothing written) ----------------
   const startPresent = () => {
-    if (!frames.length) { toast.info(tr('Aucun cadre a presenter.', 'No frame to present.')); return }
+    if (!frames.length) { toast.info(tr('Aucun cadre à présenter.', 'No frame to present.')); return }
     setSelection([]); setEditing(null)
     setPresent(0)
     root.current?.requestFullscreen?.().catch(() => undefined)
@@ -612,7 +612,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
     const sameTier = (c: Item) => tier(c) === tier(selCards[0])
     const range = up ? cards.slice(Math.max(...idx) + 1) : cards.slice(0, Math.min(...idx)).reverse()
     const target = range.find(c => !selSet.has(c.rid) && sameTier(c) && intersects(dims(c), block))
-    if (!target) { toast.info(up ? tr('Deja devant les objets voisins.', 'Already above its neighbours.') : tr('Deja derriere les objets voisins.', 'Already below its neighbours.')); return }
+    if (!target) { toast.info(up ? tr('Déjà devant les objets voisins.', 'Already above its neighbours.') : tr('Déjà derrière les objets voisins.', 'Already below its neighbours.')); return }
     const tz = target.z ?? 0
     const beyond = cards.filter(c => !selSet.has(c.rid) && sameTier(c) && (up ? (c.z ?? 0) > tz : (c.z ?? 0) < tz)).map(c => c.z ?? 0)
     const next = beyond.length ? (up ? Math.min(...beyond) : Math.max(...beyond)) : tz + (up ? 1 : -1)
@@ -912,7 +912,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
   const singleLink = selLinks.length === 1 ? selLinks[0] : undefined
   const singleCard = selCards.length === 1 && selection.length === 1 && !selCards[0].locked && selCards[0].type !== 'ink' && selCards[0].type !== 'shotboard' && canEdit
     ? selCards[0].rid : null
-  const placeholder = tr('Double clic pour ecrire', 'Double click to write')
+  const placeholder = tr('Double clic pour écrire', 'Double click to write')
   const media = useCallback((it: Item) => it.image ? flowsApi.pageImageUrl(page.id, collection, it.image, project) : undefined,
                             [page.id, collection, project])
 
@@ -926,22 +926,22 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
       {!presenting && <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 2, padding: '6px 8px', borderBottom: '1px solid var(--rule)', flexWrap: 'wrap' }}>
         {w.label && <span style={{ fontSize: 12.5, fontWeight: 600, marginRight: 8 }}>{w.label}</span>}
-        {btn(tr('Selection', 'Select'), () => setTool('select'), <MousePointer2 size={13} />, tool === 'select')}
-        {btn(tr('Main (deplacer la vue, ou Espace)', 'Hand (pan, or Space)'), () => setTool('hand'), <Hand size={13} />, hand)}
+        {btn(tr('Sélection', 'Select'), () => setTool('select'), <MousePointer2 size={13} />, tool === 'select')}
+        {btn(tr('Main (déplacer la vue, ou Espace)', 'Hand (pan, or Space)'), () => setTool('hand'), <Hand size={13} />, hand)}
         {canEdit && <>
           {sep}
           {btn(tr('Note', 'Note'), () => addAtMiddle('note', { color: 'yellow' }), <StickyNote size={13} />)}
           {btn(tr('Carte', 'Card'), () => addAtMiddle('card', { color: 'white' }), <Square size={13} />)}
           {btn(tr('Texte', 'Text'), () => addAtMiddle('text'), <Type size={13} />)}
           {btn(tr('Forme', 'Shape'), () => addAtMiddle('shape', { shape: 'rect', color: 'white', stroke: 'ink' }), <RectangleHorizontal size={13} />)}
-          {window.electronAPI && btn(tr('Image (copiee dans le board)', 'Image (copied into the board)'), () => { void addImage() }, <ImagePlus size={13} />)}
-          {btn(linkFrom ? tr('Clique l\'objet d\'arrivee', 'Click the target object') : tr('Lier deux objets', 'Link two objects'),
+          {window.electronAPI && btn(tr('Image (copiée dans le board)', 'Image (copied into the board)'), () => { void addImage() }, <ImagePlus size={13} />)}
+          {btn(linkFrom ? tr('Clique l\'objet d\'arrivée', 'Click the target object') : tr('Lier deux objets', 'Link two objects'),
                 () => setLinkFrom(l => l ? null : 'armed'), <Link2 size={13} />, !!linkFrom)}
           {btn(tr('Cadre', 'Frame'), () => addAtMiddle('frame', { color: 'grey', text: `${tr('Cadre', 'Frame')} ${frames.length + 1}`, z: 0 }), <Frame size={13} />)}
           {btn(tr('Carte FLUX (asset, shot, publish)', 'FLUX card (asset, shot, publish)'),
                 () => { if (!project) toast.info(tr('Ouvre un projet pour poser une carte FLUX.', 'Open a project to drop a FLUX card.')); else setFluxPicker(s => !s) },
                 <Clapperboard size={13} />, fluxPicker)}
-          {btn(tr('Modeles de board', 'Board templates'), openTemplates, <LayoutTemplate size={13} />, showTemplates)}
+          {btn(tr('Modèles de board', 'Board templates'), openTemplates, <LayoutTemplate size={13} />, showTemplates)}
           {sep}
           {btn(tr('Stylo', 'Pen'), () => setTool(t => t === 'pen' ? 'select' : 'pen'), <PenLine size={13} />, tool === 'pen')}
           {btn(tr('Surligneur', 'Highlighter'), () => { setTool(t => t === 'highlighter' ? 'select' : 'highlighter'); setPenColor(c => c === 'ink' ? 'yellow' : c) },
@@ -950,7 +950,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
                 <Eraser size={13} />, tool === 'eraser')}
           {sep}
           {btn(tr('Annuler (Ctrl+Z, tes actions seulement)', 'Undo (Ctrl+Z, your own actions only)'), () => { history.undo().catch(fail) }, <Undo2 size={13} />, false, !history.canUndo)}
-          {btn(tr('Retablir (Ctrl+Y)', 'Redo (Ctrl+Y)'), () => { history.redo().catch(fail) }, <Redo2 size={13} />, false, !history.canRedo)}
+          {btn(tr('Rétablir (Ctrl+Y)', 'Redo (Ctrl+Y)'), () => { history.redo().catch(fail) }, <Redo2 size={13} />, false, !history.canRedo)}
         </>}
         <span style={{ flex: 1 }} />
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid var(--rule-2)', borderRadius: 5, padding: '0 6px', height: 24, background: 'var(--bg-deep)' }}>
@@ -961,16 +961,16 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
                  style={{ width: 110, border: 'none', outline: 'none', background: 'transparent', color: 'var(--ink)', fontSize: 12 }} />
           {query && <span className="cap" style={{ color: 'var(--ink-4)' }}>{matches.length ? `${Math.max(hit, 0) + 1}/${matches.length}` : '0'}</span>}
         </span>
-        {btn(tr('Magnetisme (grille et alignement ; Alt pour l\'ignorer)', 'Snapping (grid and alignment; Alt to skip)'), () => setSnap(s => !s), <Magnet size={13} />, snap)}
+        {btn(tr('Magnétisme (grille et alignement ; Alt pour l\'ignorer)', 'Snapping (grid and alignment; Alt to skip)'), () => setSnap(s => !s), <Magnet size={13} />, snap)}
         {btn(tr('Mini-carte', 'Minimap'), () => setShowMap(s => !s), <MapIcon size={13} />, showMap)}
         {btn(tr('Points du fond', 'Background dots'), toggleDots, <Grid3x3 size={13} />, dots)}
-        {btn(tr('Zoom arriere', 'Zoom out'), () => setView(v => ({ ...v, z: Math.max(ZOOM_MIN, v.z / 1.2) })), <Minus size={13} />)}
+        {btn(tr('Zoom arrière', 'Zoom out'), () => setView(v => ({ ...v, z: Math.max(ZOOM_MIN, v.z / 1.2) })), <Minus size={13} />)}
         <span className="cap" style={{ minWidth: 38, textAlign: 'center' }}>{Math.round(view.z * 100)} %</span>
         {btn(tr('Zoom avant', 'Zoom in'), () => setView(v => ({ ...v, z: Math.min(ZOOM_MAX, v.z * 1.2) })), <Plus size={13} />)}
         {btn(tr('Tout voir (Maj+1)', 'Fit (Shift+1)'), fit, <Maximize size={13} />)}
-        {btn(tr('Presenter les cadres', 'Present the frames'), startPresent, <Play size={13} />, false, !frames.length)}
+        {btn(tr('Présenter les cadres', 'Present the frames'), startPresent, <Play size={13} />, false, !frames.length)}
         {btn(tr('Exporter en PNG ou PDF', 'Export as PNG or PDF'), () => setShowExport(s => !s), <Download size={13} />, showExport, exporting || !cards.length)}
-        {!timer && canEdit && btn(tr('Minuteur partage', 'Shared timer'), () => setShowTimer(s => !s), <Timer size={13} />, showTimer)}
+        {!timer && canEdit && btn(tr('Minuteur partagé', 'Shared timer'), () => setShowTimer(s => !s), <Timer size={13} />, showTimer)}
       </div>
 
 
@@ -1013,13 +1013,13 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
                         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, pointerEvents: 'none' }}>
             {timer && (
               // Shared timer, floating and big enough to read from across the room (2026-10-30).
-              <div title={tr('Minuteur partage avec tout le board', 'Timer shared with the whole board')}
+              <div title={tr('Minuteur partagé avec tout le board', 'Timer shared with the whole board')}
                    style={{ pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 10,
                             fontSize: 24, fontWeight: 650, fontVariantNumeric: 'tabular-nums', boxShadow: '0 2px 10px oklch(0% 0 0 / 0.22)',
                             border: '1px solid var(--rule)', background: left === 0 ? 'oklch(88% 0.07 25)' : 'var(--paper)',
                             color: left === 0 ? 'oklch(35% 0.1 25)' : 'var(--ink)' }}>
-                <Timer size={20} />{left === 0 ? tr('Termine', 'Done') : clock(left)}
-                {canEdit && <button type="button" onClick={stopTimer} title={tr('Arreter le minuteur', 'Stop the timer')}
+                <Timer size={20} />{left === 0 ? tr('Terminé', 'Done') : clock(left)}
+                {canEdit && <button type="button" onClick={stopTimer} title={tr('Arrêter le minuteur', 'Stop the timer')}
                                     style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', padding: 0, display: 'inline-flex' }}><X size={16} /></button>}
               </div>
             )}
@@ -1028,13 +1028,13 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
         <div style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '4px 8px', background: 'var(--paper)', border: '1px solid var(--rule)', borderRadius: 8, boxShadow: '0 2px 8px oklch(0% 0 0 / 0.18)' }}>
           <span className="cap" style={{ marginRight: 6 }}>{tool === 'pen' ? tr('Stylo', 'Pen') : tr('Surligneur', 'Highlighter')}</span>
           {Object.entries(STROKES).filter(([k]) => k !== 'none').map(([k, css]) => swatch(k, css, penColor === k, () => setPenColor(k), true))}
-          <span className="cap" style={{ marginLeft: 8, color: 'var(--ink-4)' }}>{tr('Echap pour sortir', 'Esc to leave')}</span>
+          <span className="cap" style={{ marginLeft: 8, color: 'var(--ink-4)' }}>{tr('Échap pour sortir', 'Esc to leave')}</span>
         </div>
       )}
 
       {canEdit && selection.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '4px 8px', flexWrap: 'wrap', justifyContent: 'center', background: 'var(--paper)', border: '1px solid var(--rule)', borderRadius: 8, boxShadow: '0 2px 8px oklch(0% 0 0 / 0.18)' }}>
-          <span className="cap" style={{ marginRight: 6 }}>{selection.length} {tr('selectionne(s)', 'selected')}</span>
+          <span className="cap" style={{ marginRight: 6 }}>{selection.length} {tr('sélectionné(s)', 'selected')}</span>
           {selCards.length > 0 && <>
             {Object.entries(FILLS).map(([k, css]) => swatch(k, css, one(selCards, i => i.color) === k, () => style({ color: k })))}
             {sep}
@@ -1062,9 +1062,9 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
                                                  strokeDasharray={d === 'dashed' ? '5 3' : d === 'dotted' ? '1.5 2.5' : undefined} /></svg>,
                 (one(selLinks, i => i.dash ?? 'solid')) === d)}</span>
             ))}
-            {btn(tr('Fleche au debut', 'Arrow at start'), () => style({ arrow_start: one(selLinks, i => !!i.arrow_start) ? null : true }, 'links'), <MoveLeft size={13} />, !!one(selLinks, i => !!i.arrow_start))}
-            {btn(tr('Fleche a la fin', 'Arrow at end'), () => style({ arrow_end: one(selLinks, i => !!i.arrow_end) ? null : true }, 'links'), <MoveRight size={13} />, !!one(selLinks, i => !!i.arrow_end))}
-            {singleLink && <input key={singleLink.rid} ref={labelRef} defaultValue={singleLink.label ?? ''} placeholder={tr('Libelle', 'Label')}
+            {btn(tr('Flèche au début', 'Arrow at start'), () => style({ arrow_start: one(selLinks, i => !!i.arrow_start) ? null : true }, 'links'), <MoveLeft size={13} />, !!one(selLinks, i => !!i.arrow_start))}
+            {btn(tr('Flèche à la fin', 'Arrow at end'), () => style({ arrow_end: one(selLinks, i => !!i.arrow_end) ? null : true }, 'links'), <MoveRight size={13} />, !!one(selLinks, i => !!i.arrow_end))}
+            {singleLink && <input key={singleLink.rid} ref={labelRef} defaultValue={singleLink.label ?? ''} placeholder={tr('Libellé', 'Label')}
                                   onBlur={e => { if (e.target.value !== (singleLink.label ?? '')) update([{ rid: singleLink.rid, fields: { label: e.target.value || null } }]) }}
                                   onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                                   style={{ width: 120, height: 22, padding: '0 6px', border: '1px solid var(--rule-2)', borderRadius: 4, background: 'var(--bg-deep)', color: 'var(--ink)', fontSize: 12 }} />}
@@ -1074,17 +1074,17 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
             {btn(tr('Avancer d\u2019un cran (Ctrl+])', 'Bring forward (Ctrl+])'), () => orderStep(true), <OrderIcon up />)}
             {btn(tr('Reculer d\u2019un cran (Ctrl+[)', 'Send backward (Ctrl+[)'), () => orderStep(false), <OrderIcon />)}
             {btn(tr('Tout devant (Ctrl+Maj+])', 'Bring to front (Ctrl+Shift+])'), () => order(true), <OrderIcon up double />)}
-            {btn(tr('Tout derriere (Ctrl+Maj+[)', 'Send to back (Ctrl+Shift+[)'), () => order(false), <OrderIcon double />)}
+            {btn(tr('Tout derrière (Ctrl+Maj+[)', 'Send to back (Ctrl+Shift+[)'), () => order(false), <OrderIcon double />)}
             {selCards.some(c => c.group)
-              ? btn(tr('Degrouper (Ctrl+Maj+G)', 'Ungroup (Ctrl+Shift+G)'), () => group(false), <Ungroup size={13} />)
+              ? btn(tr('Dégrouper (Ctrl+Maj+G)', 'Ungroup (Ctrl+Shift+G)'), () => group(false), <Ungroup size={13} />)
               : btn(tr('Grouper (Ctrl+G)', 'Group (Ctrl+G)'), () => group(true), <Group size={13} />, false, selCards.length < 2)}
-            {btn(selCards.every(moveLocked) ? tr('Deverrouiller le deplacement (Ctrl+L)', 'Unlock moving (Ctrl+L)') : tr('Verrouiller le deplacement (Ctrl+L)', 'Lock moving (Ctrl+L)'), lock,
+            {btn(selCards.every(moveLocked) ? tr('Déverrouiller le déplacement (Ctrl+L)', 'Unlock moving (Ctrl+L)') : tr('Verrouiller le déplacement (Ctrl+L)', 'Lock moving (Ctrl+L)'), lock,
                   selCards.every(moveLocked) ? <Lock size={13} /> : <LockOpen size={13} />, selCards.every(moveLocked))}
-            {btn(selCards.every(textLocked) ? tr('Deverrouiller le texte (Ctrl+Maj+L)', 'Unlock the text (Ctrl+Shift+L)') : tr('Verrouiller le texte (Ctrl+Maj+L)', 'Lock the text (Ctrl+Shift+L)'), lockText,
+            {btn(selCards.every(textLocked) ? tr('Déverrouiller le texte (Ctrl+Maj+L)', 'Unlock the text (Ctrl+Shift+L)') : tr('Verrouiller le texte (Ctrl+Maj+L)', 'Lock the text (Ctrl+Shift+L)'), lockText,
                   <Type size={13} />, selCards.every(textLocked))}
             {btn(tr('Dupliquer (Ctrl+D)', 'Duplicate (Ctrl+D)'), duplicate, <Copy size={13} />)}
           </>}
-          {selection.length === 1 && byId.get(selection[0]) && btn(tr('Commentaires, reactions, auteur', 'Comments, reactions, author'),
+          {selection.length === 1 && byId.get(selection[0]) && btn(tr('Commentaires, réactions, auteur', 'Comments, reactions, author'),
                 () => setNotesFor(f => f === selection[0] ? null : selection[0]), <MessageSquare size={13} />, notesFor === selection[0])}
           {btn(tr('Supprimer (Suppr)', 'Delete (Del)'), () => remove(selection), <Trash2 size={13} />)}
         </div>
@@ -1095,10 +1095,10 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
         {presenting && current && (
           <div style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 6, zIndex: 6,
                         padding: '4px 8px', background: 'var(--paper)', border: '1px solid var(--rule)', borderRadius: 6, boxShadow: '0 2px 6px oklch(0% 0 0 / 0.2)' }}>
-            {btn(tr('Precedent', 'Previous'), () => setPresent(i => Math.max((i ?? 0) - 1, 0)), <ChevronLeft size={14} />, false, present === 0)}
+            {btn(tr('Précédent', 'Previous'), () => setPresent(i => Math.max((i ?? 0) - 1, 0)), <ChevronLeft size={14} />, false, present === 0)}
             <span className="cap" style={{ minWidth: 120, textAlign: 'center' }}>{(present ?? 0) + 1} / {frames.length} · {current.text || tr('Cadre', 'Frame')}</span>
             {btn(tr('Suivant', 'Next'), () => setPresent(i => Math.min((i ?? 0) + 1, frames.length - 1)), <ChevronRight size={14} />, false, present === frames.length - 1)}
-            {btn(tr('Quitter (Echap)', 'Leave (Esc)'), stopPresent, <X size={14} />)}
+            {btn(tr('Quitter (Échap)', 'Leave (Esc)'), stopPresent, <X size={14} />)}
           </div>
         )}
         {fluxPicker && <FluxPicker payload={production} onPick={addFlux} onClose={() => setFluxPicker(false)} />}
@@ -1107,7 +1107,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
                style={{ position: 'absolute', left: 10, top: 10, width: 280, zIndex: 8, background: 'var(--paper)', border: '1px solid var(--rule)',
                         borderRadius: 8, boxShadow: '0 4px 14px oklch(0% 0 0 / 0.2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--rule)' }}>
-              <span className="cap">{tr('Inserer un modele au centre', 'Insert a template in the middle')}</span>
+              <span className="cap">{tr('Inserer un modèle au centre', 'Insert a template in the middle')}</span>
               <span style={{ flex: 1 }} />
               {btn(tr('Fermer', 'Close'), () => setShowTemplates(false), <X size={13} />)}
             </div>
@@ -1133,8 +1133,8 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
                 {btn(tr('Fermer', 'Close'), () => setNotesFor(null), <X size={13} />)}
               </div>
               <div className="tp-note" style={{ padding: '6px 10px', fontSize: 11.5, color: 'var(--ink-3)', borderBottom: '1px solid var(--rule)' }}>
-                {tr('Cree par', 'Created by')} <b>{it._created_by || '?'}</b> {when(it._created_at)}<br />
-                {tr('Modifie par', 'Changed by')} <b>{it._by || '?'}</b> {when(it._at)}
+                {tr('Créé par', 'Created by')} <b>{it._created_by || '?'}</b> {when(it._created_at)}<br />
+                {tr('Modifié par', 'Changed by')} <b>{it._by || '?'}</b> {when(it._at)}
               </div>
               <div style={{ display: 'flex', gap: 4, padding: '6px 10px', borderBottom: '1px solid var(--rule)' }}>
                 {(Object.keys(EMOJI) as Emoji[]).map(k => {
@@ -1161,7 +1161,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
               </div>
               {canEdit && <div style={{ padding: 8, borderTop: '1px solid var(--rule)' }}>
                 <textarea value={draftComment} onChange={ev => setDraftComment(ev.target.value)} rows={2}
-                          placeholder={tr('Commenter (@nom previent l\u2019artiste, Ctrl+Entree pour envoyer)', 'Comment (@name notifies the artist, Ctrl+Enter to send)')}
+                          placeholder={tr('Commenter (@nom prévient l\u2019artiste, Ctrl+Entrée pour envoyer)', 'Comment (@name notifies the artist, Ctrl+Enter to send)')}
                           onKeyDown={ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); sendComment(notesFor) } }}
                           style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: 6, border: '1px solid var(--rule-2)', borderRadius: 5,
                                    background: 'var(--bg-deep)', color: 'var(--ink)', font: 'inherit', fontSize: 12.5 }} />
@@ -1195,9 +1195,9 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
                style={{ position: 'absolute', right: 10, top: 10, zIndex: 8, width: 240, background: 'var(--paper)', border: '1px solid var(--rule)',
                         borderRadius: 8, boxShadow: '0 4px 14px oklch(0% 0 0 / 0.2)', padding: 4 }}>
             {([['png', 'board', tr('PNG du board entier', 'PNG of the whole board'), true],
-               ['png', 'frame', tr('PNG du cadre selectionne', 'PNG of the selected frame'), selCards.some(c => c.type === 'frame')],
+               ['png', 'frame', tr('PNG du cadre sélectionné', 'PNG of the selected frame'), selCards.some(c => c.type === 'frame')],
                ['pdf', 'board', tr('PDF du board entier', 'PDF of the whole board'), true],
-               ['pdf', 'frame', tr('PDF des cadres selectionnes', 'PDF of the selected frames'), selCards.some(c => c.type === 'frame')],
+               ['pdf', 'frame', tr('PDF des cadres sélectionnés', 'PDF of the selected frames'), selCards.some(c => c.type === 'frame')],
                ['pdf', 'frames', tr('PDF de tous les cadres (ordre de lecture)', 'PDF of every frame (reading order)'), frames.length > 0]] as const)
               .map(([kind, scope, label, ok]) => (
                 <button key={`${kind}${scope}`} type="button" disabled={!ok} onClick={() => { void runExport(kind, scope) }}
@@ -1208,7 +1208,7 @@ export function BoardWidget({ page, widget: w, project, preview }: DataWidgetPro
         )}
         {showMap && !presenting && cards.length > 0 && <BoardMinimap boxes={boxes} viewport={viewport} onCenter={(x, y) => centreOn({ x, y, w: 0, h: 0 })} />}
         {data.error && <div className="tp-note" style={{ position: 'absolute', left: 10, bottom: 8, color: preview ? undefined : 'var(--err)' }}>
-          {preview ? tr('Apercu : enregistre la page pour lire ses donnees.', 'Preview: save the page to read its data.') : data.error}</div>}
+          {preview ? tr('Aperçu : enregistre la page pour lire ses données.', 'Preview: save the page to read its data.') : data.error}</div>}
         {data.loaded && !cards.length && !data.error && (
           <div className="tp-note" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-4)', pointerEvents: 'none' }}>
             {canEdit ? tr('Board vide : double clic pour poser une note', 'Empty board: double click to drop a note') : tr('Board vide', 'Empty board')}

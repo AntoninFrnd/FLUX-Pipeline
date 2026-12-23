@@ -121,8 +121,8 @@ function NoProject() {
       setCreated(r.name)   // advanced settings first, the project opens when they close
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
+  if (created) return <ProjectSettingsDialog project={created} creating onClose={() => setProject(created)} />
   return <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    {created && <ProjectSettingsDialog project={created} creating onClose={() => setProject(created)} />}
     <div style={{ width: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{projects.length ? tr('Aucun projet actif', 'No active project') : tr('Aucun projet', 'No project')}</div>
       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>

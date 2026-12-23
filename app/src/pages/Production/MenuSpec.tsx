@@ -483,11 +483,11 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
 }) {
   const { tr } = useTr()
   const { label, color, sub } = useMemo(() => {
-    if (tab.kind === 'settings') return { label: 'Settings', color: 'var(--accent)', sub: '' }
+    if (tab.kind === 'settings') return { label: tr('Paramètres', 'Settings'), color: 'var(--accent)', sub: '' }
     if (tab.kind === 'timeline') return { label: 'Timeline', color: 'var(--accent)', sub: '' }
     if (tab.kind === 'root') {
       if (rootLabel) return { label: rootLabel, color: 'var(--accent)', sub: '' }
-      if (!selectedRes) return { label: 'Tasks', color: 'var(--accent)', sub: '' }
+      if (!selectedRes) return { label: tr('Tâches', 'Tasks'), color: 'var(--accent)', sub: '' }
       const shim = toAssetShim(selectedRes)
       return {
         label: `${shim.type}${shim.type ? ' · ' : ''}${shim.name}`,
@@ -677,7 +677,7 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
   if (total === 0) {
     return (
       <div style={{ flex: 1, overflowY: 'auto', padding: '18px 20px', color: 'var(--ink-4)', fontSize: 11 }}>
-        {tr('Aucun asset lié à ce', 'No asset linked to this')} {entityKind === 'shot' ? 'shot' : 'seq'}{tr('. Ajoute-en depuis le menu Edit.', '. Add some from the Edit menu.')}
+        {tr('Aucun asset lié à ce', 'No asset linked to this')} {entityKind === 'shot' ? 'shot' : 'seq'}{tr('. Ajoute-en depuis le menu Modifier.', '. Add some from the Edit menu.')}
       </div>
     )
   }

@@ -107,7 +107,7 @@ function RunState({ state }: { state: ButtonRun | undefined }) {
     </div>
   }
   const last = state?.last
-  if (!last) return <div className="tp-note" style={{ color: 'var(--ink-4)' }}>{tr('jamais lance', 'never run')}</div>
+  if (!last) return <div className="tp-note" style={{ color: 'var(--ink-4)' }}>{tr('jamais lancé', 'never run')}</div>
   if (last.status === 'running' || last.status === 'queued') {
     return <div className="tp-note" style={{ color: 'var(--ink-3)' }}>{tr(`en cours, par ${last.user ?? '?'}`, `running, by ${last.user ?? '?'}`)}</div>
   }
@@ -276,7 +276,7 @@ export function PageRenderer({ page, issues = [], project, preview = false, sele
     if (target || !listeners || preview) return out
     for (const w of widgets) {
       if (w.kind === 'button' && !out[w.id] && !(listeners[w.id]?.length)) {
-        out[w.id] = tr('Aucun flow actif ne reagit a ce bouton', 'No active flow reacts to this button')
+        out[w.id] = tr('Aucun flow actif ne réagit à ce bouton', 'No active flow reacts to this button')
       }
     }
     return out
@@ -306,7 +306,7 @@ export function PageRenderer({ page, issues = [], project, preview = false, sele
       const names = target ? [target.flow] : (listeners?.[w.id] ?? []).map(l => l.flow)
       mark(w.id, { preview: names.length
         ? tr(`lancerait ${names.join(', ')}, valeurs ${JSON.stringify(vals)}`, `would run ${names.join(', ')}, values ${JSON.stringify(vals)}`)
-        : tr('aucun flow actif ne reagit a ce bouton', 'no active flow reacts to this button') })
+        : tr('aucun flow actif ne réagit à ce bouton', 'no active flow reacts to this button') })
       return
     }
     if (w.confirm && !window.confirm(w.confirm)) return
@@ -333,7 +333,7 @@ export function PageRenderer({ page, issues = [], project, preview = false, sele
       }
     } catch (err) {
       const e = err as HttpError
-      const msg = e.detail?.status === 'skipped' ? tr('Deja en cours', 'Already running') : e.message
+      const msg = e.detail?.status === 'skipped' ? tr('Déjà en cours', 'Already running') : e.message
       mark(w.id, { error: msg, pending: null })
     }
   }, [page, values, preview, project, widgets, mark, tr, target, listeners])
@@ -349,7 +349,7 @@ export function PageRenderer({ page, issues = [], project, preview = false, sele
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {errorCount > 0 && !preview && (
         <div className="tp-note" style={{ padding: '6px 10px', borderRadius: 6, background: 'var(--paper-2)', border: '1px solid var(--rule-2)', color: 'var(--ink-2)' }}>
-          {tr(`Cette page a ${errorCount} probleme(s) : les widgets concernes sont grises.`, `This page has ${errorCount} problem(s): the widgets concerned are greyed out.`)}
+          {tr(`Cette page a ${errorCount} problème(s) : les widgets concernés sont grises.`, `This page has ${errorCount} problem(s): the widgets concerned are greyed out.`)}
         </div>
       )}
       {extraActions}

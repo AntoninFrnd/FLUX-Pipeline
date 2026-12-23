@@ -100,7 +100,7 @@ export function ActivationDialog({ open, name, scope, project, blocked, dirty, s
   const deactivate = useCallback(() => {
     setBusy(true)
     flowsApi.deactivate(name, scope, project)
-      .then(state => { toast.info(tr(`${name} desactive`, `${name} deactivated`)); onChanged(state); load() })
+      .then(state => { toast.info(tr(`${name} désactivé`, `${name} deactivated`)); onChanged(state); load() })
       .catch((e: Error) => toast.error(e.message))
       .finally(() => setBusy(false))
   }, [name, scope, project, tr, onChanged, load])
@@ -122,17 +122,17 @@ export function ActivationDialog({ open, name, scope, project, blocked, dirty, s
             <>
               <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginBottom: 4 }}>
                 {gate.version
-                  ? tr(`Version enregistree ${v3(gate.version)}`, `Saved version ${v3(gate.version)}`)
+                  ? tr(`Version enregistrée ${v3(gate.version)}`, `Saved version ${v3(gate.version)}`)
                     + (gate.active ? tr(` ; actif : ${v3(gate.active_version)}`, `; active: ${v3(gate.active_version)}`) : tr(' ; inactif', '; inactive'))
                   : gate.reason}
-                {dirty && <span className="tag" style={{ marginLeft: 6 }}>{tr('modifie : Enregistrer et incrementer d\'abord', 'modified: Save and increment first')}</span>}
+                {dirty && <span className="tag" style={{ marginLeft: 6 }}>{tr('modifié : Enregistrer et incrémenter d\'abord', 'modified: Save and increment first')}</span>}
               </div>
-              {gate.legacy && <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>{tr('Un flow legacy_* ne s\'active pas (publish v1 jusqu\'a P8).', 'A legacy_* flow does not activate (v1 publish until P8).')}</div>}
+              {gate.legacy && <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>{tr('Un flow legacy_* ne s\'active pas (publish v1 jusqu\'à P8).', 'A legacy_* flow does not activate (v1 publish until P8).')}</div>}
 
               <div style={line}>
                 <Dot ok={gate.errors.length === 0} />
                 <div style={{ flex: 1 }}>
-                  <div style={{ color: 'var(--ink)' }}>{gate.errors.length === 0 ? tr('Aucune erreur', 'No error') : tr(`${gate.errors.length} erreur(s) : corrige puis incremente`, `${gate.errors.length} error(s): fix then increment`)}</div>
+                  <div style={{ color: 'var(--ink)' }}>{gate.errors.length === 0 ? tr('Aucune erreur', 'No error') : tr(`${gate.errors.length} erreur(s) : corrige puis incrémente`, `${gate.errors.length} error(s): fix then increment`)}</div>
                   {gate.errors.slice(0, 5).map((i, n) => <div key={n} style={{ color: 'var(--ink-3)', fontSize: 11 }}>{i.node && <span className="tag">{i.node}</span>} {msg(i)}</div>)}
                 </div>
               </div>
@@ -141,7 +141,7 @@ export function ActivationDialog({ open, name, scope, project, blocked, dirty, s
                 <Dot ok={allRead} warn />
                 <div style={{ flex: 1 }}>
                   <div style={{ color: 'var(--ink)' }}>
-                    {gate.warnings.length === 0 ? tr('Aucun avertissement', 'No warning') : tr(`${gate.warnings.length} avertissement(s) a lire`, `${gate.warnings.length} warning(s) to read`)}
+                    {gate.warnings.length === 0 ? tr('Aucun avertissement', 'No warning') : tr(`${gate.warnings.length} avertissement(s) à lire`, `${gate.warnings.length} warning(s) to read`)}
                   </div>
                   {gate.warnings.map(w => (
                     <label key={key(w)} style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--ink-2)', fontSize: 11, marginTop: 3, cursor: 'pointer' }}>
@@ -158,13 +158,13 @@ export function ActivationDialog({ open, name, scope, project, blocked, dirty, s
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ink)' }}>
                     <span style={{ flex: 1 }}>
-                      {gate.dry_run.ok ? tr(`Essai a blanc reussi sur ${v3(gate.version)}`, `Dry run passed on ${v3(gate.version)}`)
-                        : gate.dry_run.version ? tr(`Essai perime (${v3(gate.dry_run.version)}) : relance sur ${v3(gate.version)}`, `Stale dry run (${v3(gate.dry_run.version)}): run it on ${v3(gate.version)}`)
-                        : tr('Essai a blanc a faire', 'Dry run to do')}
+                      {gate.dry_run.ok ? tr(`Essai à blanc réussi sur ${v3(gate.version)}`, `Dry run passed on ${v3(gate.version)}`)
+                        : gate.dry_run.version ? tr(`Essai périmé (${v3(gate.dry_run.version)}) : relance sur ${v3(gate.version)}`, `Stale dry run (${v3(gate.dry_run.version)}): run it on ${v3(gate.version)}`)
+                        : tr('Essai à blanc à faire', 'Dry run to do')}
                     </span>
                     {starts.length > 0 && (
                       <select className="flow-dialog-input" style={{ width: 'auto', maxWidth: 170, marginTop: 0 }} value={pick}
-                              title={tr('Bouton de la page joue par l\'essai (valeurs par defaut de la page)', 'Page button played by the dry run (page default values)')}
+                              title={tr('Bouton de la page joue par l\'essai (valeurs par défaut de la page)', 'Page button played by the dry run (page default values)')}
                               onChange={e => setPick(e.target.value)}>
                         {starts.map(s => s.buttons.map(b => (
                           <option key={`${s.node}|${b.id}`} value={`${s.node}|${b.id}`}>{starts.length > 1 ? `${s.page} > ` : ''}{b.label}</option>
@@ -195,7 +195,7 @@ export function ActivationDialog({ open, name, scope, project, blocked, dirty, s
                     : null}
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 8 }}>
-                {gate.active && !blocked && <Btn sm ghost disabled={busy} onClick={deactivate}>{tr('Desactiver', 'Deactivate')}</Btn>}
+                {gate.active && !blocked && <Btn sm ghost disabled={busy} onClick={deactivate}>{tr('Désactiver', 'Deactivate')}</Btn>}
                 <Btn sm ghost onClick={onClose}>{tr('Fermer', 'Close')}</Btn>
                 {!blocked && gate.destructive.length === 0 && (
                   <Btn sm primary disabled={!ready || busy} onClick={activate}>{tr(`Activer ${v3(gate.version)}`, `Activate ${v3(gate.version)}`)}</Btn>

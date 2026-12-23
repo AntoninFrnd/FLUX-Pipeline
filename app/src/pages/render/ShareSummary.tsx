@@ -58,7 +58,7 @@ export function ShareSummary({ farm, project, shares }: {
   }, [shares, farm, jobs, pool])
 
   if (!shares) {
-    return <Section title={tr('Parts de la farm', 'Farm shares')}><div style={hint}>{tr("Parts de la farm inconnues : moteur injoignable, ou FLUX a relancer apres une mise a jour",
+    return <Section title={tr('Parts de la farm', 'Farm shares')}><div style={hint}>{tr("Parts de la farm inconnues : moteur injoignable, ou FLUX à relancer après une mise à jour",
       'Farm shares unknown: engine unreachable, or FLUX to restart after an update')}</div></Section>
   }
   const waiting = (except: string) => rows.some(r => r.name !== except && r.pending > 0)
@@ -71,8 +71,8 @@ export function ShareSummary({ farm, project, shares }: {
         const capped = r.cap > 0 && r.used >= r.cap
         let state = r.pending > 0 || r.used > 0 ? tr('dans sa part', 'within its share') : tr('rien en cours', 'idle')
         if (capped) state = tr(`au plafond (${r.cap})`, `at its cap (${r.cap})`)
-        else if (over) state = tr(`au-dessus : rend ~${r.used - r.nominal} PC au fil des fins de taches`, `above: gives ~${r.used - r.nominal} PCs back as tasks end`)
-        else if (r.used < r.nominal && r.pending > 0) state = tr('sous sa part : recupere des PC des que des taches finissent ailleurs', 'below: gets PCs as tasks end elsewhere')
+        else if (over) state = tr(`au-dessus : rend ~${r.used - r.nominal} PC au fil des fins de tâches`, `above: gives ~${r.used - r.nominal} PCs back as tasks end`)
+        else if (r.used < r.nominal && r.pending > 0) state = tr('sous sa part : récupère des PC dès que des tâches finissent ailleurs', 'below: gets PCs as tasks end elsewhere')
         const label = r.name === DEFAULT_SHARE ? tr('Autres (default)', 'Others (default)') : r.name
         return (
           <div key={r.name} style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5 }}>
@@ -91,7 +91,7 @@ export function ShareSummary({ farm, project, shares }: {
           </div>
         )
       })}
-      <div style={hint}>{tr('Estimation : utilises / part nominale (max = plafond). Tractor decide a chaque tache, rien n\'est tue.',
+      <div style={hint}>{tr('Estimation : utilisés / part nominale (max = plafond). Tractor décide à chaque tâche, rien n\'est tue.',
         'Estimate: used / nominal share (max = cap). Tractor decides at each task, nothing is killed.')}</div>
     </Section>
   )

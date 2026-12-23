@@ -61,6 +61,7 @@ export function WelcomeDialog() {
   const [last, setLast] = useState('')
   const [saved, setSaved] = useState({ first: '', last: '' })
   const [busy, setBusy] = useState(false)
+  const [askName, setAskName] = useState(false)
 
   const prepare = async (force: boolean) => {
     if (!project) return
@@ -71,6 +72,8 @@ export function WelcomeDialog() {
     setSeen(already)
     if (!force && already.includes(project)) return
     setFirst(profile.first_name); setLast(profile.last_name); setSaved({ first: profile.first_name, last: profile.last_name })
+    // The first launch already asked the name: ask again only when it is missing or on demand.
+    setAskName(force || !profile.first_name || !profile.last_name)
     setMe(notify); setStep(0); setOpen(true)
   }
 
@@ -81,7 +84,9 @@ export function WelcomeDialog() {
     return () => window.removeEventListener(OPEN_EVENT, show)
   }, [project]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const steps: StepKey[] = me?.project_has_bot ? ['name', 'profile', 'discord'] : ['name', 'profile']
+  const steps: StepKey[] = ['profile']
+  if (askName) steps.unshift('name')
+  if (me?.project_has_bot) steps.push('discord')
   const key = steps[Math.min(step, steps.length - 1)]
   const isLast = step >= steps.length - 1
 

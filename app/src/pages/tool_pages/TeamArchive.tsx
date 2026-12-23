@@ -24,7 +24,7 @@ export function TeamArchive({ project }: { project: string }) {
 
   const restore = (r: TeamRecord) =>
     teamApi.writeMeta(project, [{ op: 'put', rid: r.rid, fields: { archived: null } }])
-      .then(() => { toast.success(tr(`${label(r)} restaure dans Team`, `${label(r)} restored in Team`)); load() })
+      .then(() => { toast.success(tr(`${label(r)} restauré dans Team`, `${label(r)} restored in Team`)); load() })
       .catch(err => toast.error((err as Error).message))
 
   if (!items.length) return null

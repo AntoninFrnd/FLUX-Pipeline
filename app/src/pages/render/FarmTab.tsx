@@ -28,7 +28,7 @@ export function FarmTab({ farm, project, shares }: {
 
   if (!farm) return <div style={hint}>{tr('Chargement...', 'Loading...')}</div>
   if (farm.dry_run && farm.blades.length === 0) {
-    return <div style={hint}>{tr('Mode simulation : pont Tractor non configure.', 'Simulation mode: Tractor bridge not configured.')}</div>
+    return <div style={hint}>{tr('Mode simulation : pont Tractor non configuré.', 'Simulation mode: Tractor bridge not configured.')}</div>
   }
   const c = farm.counts
   const teams = Object.entries(farm.active_by_project).sort((a, b) => b[1] - a[1])
@@ -37,7 +37,7 @@ export function FarmTab({ farm, project, shares }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
-        {[{ k: 'alive', label: tr('Allumes', 'Alive'), color: 'var(--ink)' },
+        {[{ k: 'alive', label: tr('Allumés', 'Alive'), color: 'var(--ink)' },
           ...STATES.map(s => ({ k: s, label: bladeStateLabel(s, tr), color: BLADE_COLOR[s] }))].map(t => (
           <div key={t.k} style={{ ...card, padding: '8px 10px' }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: t.color }}>{c[t.k as keyof typeof c] ?? 0}</div>
@@ -48,7 +48,7 @@ export function FarmTab({ farm, project, shares }: {
 
       <ShareSummary farm={farm} project={project} shares={shares} />
 
-      <Section title={tr('Mon equipe', 'My team')}>
+      <Section title={tr('Mon équipe', 'My team')}>
         <div style={{ fontSize: 11.5, color: 'var(--ink-2)', display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Users size={12} /><b>{farm.tractor_project}</b></span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} title={tr('Blades en cours', 'Blades running')}>
@@ -58,11 +58,11 @@ export function FarmTab({ farm, project, shares }: {
             <Clock size={12} />{farm.schedule.enabled ? `${farm.schedule.start}-${farm.schedule.end}` : '24/24'}
           </span>
         </div>
-        <div style={hint}>{tr("Part de la farm : celle de l'equipe dans limits.config, Tractor equilibre lui-meme.",
+        <div style={hint}>{tr("Part de la farm : celle de l'équipe dans limits.config, Tractor équilibre lui-même.",
           "Farm share: the team's in limits.config, Tractor balances by itself.")}</div>
       </Section>
 
-      <Section title={tr('Par equipe (projet Tractor)', 'Per team (Tractor project)')}>
+      <Section title={tr('Par équipe (projet Tractor)', 'Per team (Tractor project)')}>
         {teams.length === 0 && <div style={hint}>{tr('La farm est libre.', 'The farm is idle.')}</div>}
         {teams.map(([name, n]) => {
           const own = name === farm.tractor_project

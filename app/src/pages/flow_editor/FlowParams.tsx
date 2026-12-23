@@ -103,7 +103,7 @@ function Orphans({ ids, label, onSelect, onAdd, disabled }: {
         <div key={key || '(vide)'} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           {nodes.map(id => <button key={id} type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => onSelect(id)}>{id}</button>)}
           <span style={{ fontFamily: 'var(--mono)', flex: 1 }}>{key || tr('(id vide)', '(empty id)')}</span>
-          {key && <button type="button" className="flow-tool" disabled={disabled} onClick={() => onAdd(key)} style={{ width: 'auto', padding: '0 6px', fontSize: 11 }}>{tr('Ajouter a l\'interface', 'Add to the interface')}</button>}
+          {key && <button type="button" className="flow-tool" disabled={disabled} onClick={() => onAdd(key)} style={{ width: 'auto', padding: '0 6px', fontSize: 11 }}>{tr('Ajouter à l\'interface', 'Add to the interface')}</button>}
         </div>
       ))}
     </div>
@@ -156,7 +156,7 @@ export function FlowParams({ doc, editable, onFields, onPlaceNode, onSelectNode 
   return (
     <>
       <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>{doc.name}</div>
-      <Row label={cap(tr('Libelle', 'Label'))}>
+      <Row label={cap(tr('Libellé', 'Label'))}>
         <ParamWidget kind="str" value={doc.label ?? ''} disabled={off}
                      onChange={v => onFields({ label: String(v) || undefined }, 'flow:label')} />
       </Row>
@@ -164,7 +164,7 @@ export function FlowParams({ doc, editable, onFields, onPlaceNode, onSelectNode 
         <ParamWidget kind="text" value={doc.description ?? ''} disabled={off}
                      onChange={v => onFields({ description: String(v) || undefined }, 'flow:description')} />
       </Row>
-      <Row label={cap(tr('Si deja en cours', 'If already running'))}>
+      <Row label={cap(tr('Si déjà en cours', 'If already running'))}>
         <ParamWidget kind="select" value={doc.run_policy ?? 'skip_if_running'} options={['skip_if_running', 'queue']} disabled={off}
                      onChange={v => onFields({ run_policy: v as FlowDoc['run_policy'] }, 'flow:run_policy')} />
       </Row>
@@ -172,7 +172,7 @@ export function FlowParams({ doc, editable, onFields, onPlaceNode, onSelectNode 
       <div style={{ marginTop: 12, padding: '6px 8px', borderRadius: 5, background: 'var(--paper-2)', fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.45 }}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
           <LogIn size={12} style={{ flexShrink: 0, marginTop: 2 }} />
-          <span>{tr('Entrees : ce que l\'on remplit avant de lancer le flow (formulaire du Run, page TOOL, FlowCall qui l\'appelle). Un node FlowInput les lit dans le graphe.',
+          <span>{tr('Entrées : ce que l\'on remplit avant de lancer le flow (formulaire du Run, page TOOL, FlowCall qui l\'appelle). Un node FlowInput les lit dans le graphe.',
                     'Inputs: what is filled in before the flow starts (Run form, TOOL page, calling FlowCall). A FlowInput node reads them in the graph.')}</span>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginTop: 4 }}>
@@ -182,7 +182,7 @@ export function FlowParams({ doc, editable, onFields, onPlaceNode, onSelectNode 
         </div>
       </div>
 
-      <Section title={tr('Entrees (interface)', 'Inputs (interface)')} disabled={off}
+      <Section title={tr('Entrées (interface)', 'Inputs (interface)')} disabled={off}
                onAdd={() => setIface({ ...iface, inputs: [...iface.inputs, { id: freeId(iface.inputs.map(x => x.id), 'input'), type: 'str' }] }, 'iface:add')}>
         {iface.inputs.length === 0 && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucune : le Run ne demande rien.', 'None: Run asks for nothing.')}</div>}
         {iface.inputs.map((inp, i) => (
@@ -190,16 +190,16 @@ export function FlowParams({ doc, editable, onFields, onPlaceNode, onSelectNode 
                 onId={v => setInput(i, { id: v }, `iface:in:${i}:id`)} onType={v => setInput(i, { type: v }, `iface:in:${i}:type`)}
                 onRemove={() => setIface({ ...iface, inputs: iface.inputs.filter((_, k) => k !== i) }, `iface:in:${i}:rm`)}>
             <div style={{ display: 'flex', gap: 4 }}>
-              <input value={inp.label ?? ''} disabled={off} placeholder={tr('Libelle', 'Label')} style={{ ...small, flex: 1 }}
+              <input value={inp.label ?? ''} disabled={off} placeholder={tr('Libellé', 'Label')} style={{ ...small, flex: 1 }}
                      onChange={e => setInput(i, { label: e.target.value || undefined }, `iface:in:${i}:label`)} />
             </div>
             {inp.type === 'select' && (
-              <input value={(inp.options ?? []).join(', ')} disabled={off} placeholder={tr('Choix, separes par des virgules', 'Choices, comma separated')} style={small}
+              <input value={(inp.options ?? []).join(', ')} disabled={off} placeholder={tr('Choix, séparés par des virgules', 'Choices, comma separated')} style={small}
                      onChange={e => setInput(i, { options: e.target.value.split(',').map(s => s.trim()).filter(Boolean) }, `iface:in:${i}:options`)} />
             )}
             <div style={{ display: 'flex' }}>
               <ParamWidget kind={inp.type === 'select' ? 'select' : kindOf(inp.type)} options={(inp.options ?? []).map(String)}
-                           value={inp.default} disabled={off} placeholder={tr('Defaut', 'Default')}
+                           value={inp.default} disabled={off} placeholder={tr('Défaut', 'Default')}
                            onChange={v => setInput(i, { default: storedValue(inp.type, v) }, `iface:in:${i}:default`)} />
             </div>
             <Usage nodes={readers[inp.id] ?? []} disabled={off || !onPlaceNode} onSelect={select} onPlace={() => place(FLOW_INPUT, inp.id)}
@@ -207,7 +207,7 @@ export function FlowParams({ doc, editable, onFields, onPlaceNode, onSelectNode 
           </Item>
         ))}
         <Orphans ids={orphanIn} disabled={off} onSelect={select}
-                 label={tr('FlowInput dont l\'entree n\'est pas declaree :', 'FlowInput whose input is not declared:')}
+                 label={tr('FlowInput dont l\'entrée n\'est pas déclarée :', 'FlowInput whose input is not declared:')}
                  onAdd={id => setIface({ ...iface, inputs: [...iface.inputs, { id, type: 'str' }] }, `iface:adopt:${id}`)} />
       </Section>
 
@@ -218,20 +218,20 @@ export function FlowParams({ doc, editable, onFields, onPlaceNode, onSelectNode 
           <Item key={i} id={out.id} type={out.type} types={OUTPUT_TYPES} disabled={off}
                 onId={v => setOutput(i, { id: v }, `iface:out:${i}:id`)} onType={v => setOutput(i, { type: v }, `iface:out:${i}:type`)}
                 onRemove={() => setIface({ ...iface, outputs: iface.outputs.filter((_, k) => k !== i) }, `iface:out:${i}:rm`)}>
-            <input value={out.label ?? ''} disabled={off} placeholder={tr('Libelle', 'Label')} style={small}
+            <input value={out.label ?? ''} disabled={off} placeholder={tr('Libellé', 'Label')} style={small}
                    onChange={e => setOutput(i, { label: e.target.value || undefined }, `iface:out:${i}:label`)} />
             <Usage nodes={writers[out.id] ?? []} disabled={off || !onPlaceNode} onSelect={select} onPlace={() => place(FLOW_OUTPUT, out.id)}
                    none={tr('Aucun FlowOutput ne la remplit.', 'No FlowOutput fills it.')} place={tr('Poser FlowOutput', 'Place FlowOutput')} />
           </Item>
         ))}
         <Orphans ids={orphanOut} disabled={off} onSelect={select}
-                 label={tr('FlowOutput dont la sortie n\'est pas declaree :', 'FlowOutput whose output is not declared:')}
+                 label={tr('FlowOutput dont la sortie n\'est pas déclarée :', 'FlowOutput whose output is not declared:')}
                  onAdd={id => setIface({ ...iface, outputs: [...iface.outputs, { id, type: 'any' }] }, `iface:adoptout:${id}`)} />
       </Section>
 
       <Section title={tr('Variables', 'Variables')} disabled={off}
                onAdd={() => onFields({ variables: [...vars, { name: freeId(vars.map(v => v.name), 'var'), type: 'str' }] }, 'vars:add')}>
-        {vars.length === 0 && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucune. Lues par GetVariable ou ${nom}, ecrites par SetVariable.', 'None. Read by GetVariable or ${name}, written by SetVariable.')}</div>}
+        {vars.length === 0 && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucune. Lues par GetVariable ou ${nom}, écrites par SetVariable.', 'None. Read by GetVariable or ${name}, written by SetVariable.')}</div>}
         {vars.map((v, i) => (
           <Item key={i} id={v.name} type={v.type} types={VARIABLE_TYPES} disabled={off}
                 onId={x => setVar(i, { name: x }, `vars:${i}:name`)} onType={x => setVar(i, { type: x }, `vars:${i}:type`)}

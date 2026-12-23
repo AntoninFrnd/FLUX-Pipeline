@@ -26,16 +26,16 @@ export function IssuesPanel({ issues, state, labels, canFix, onZoom, onFix, onCl
   return (
     <div style={{ height: 200, flexShrink: 0, display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--rule)', background: 'var(--paper)', fontSize: 11.5 }}>
       <div style={{ display: 'flex', alignItems: 'center', padding: '6px 10px', gap: 8, color: 'var(--ink-3)' }}>
-        <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{tr('Problemes', 'Problems')}</span>
+        <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{tr('Problèmes', 'Problems')}</span>
         <span>{tr(`${errors} erreur(s), ${warnings} avertissement(s)`, `${errors} error(s), ${warnings} warning(s)`)}</span>
-        {state === 'checking' && <span>{tr('Verification...', 'Checking...')}</span>}
-        {state === 'down' && <span style={{ color: 'var(--err)' }}>{tr('Verification indisponible', 'Check unavailable')}</span>}
+        {state === 'checking' && <span>{tr('Vérification...', 'Checking...')}</span>}
+        {state === 'down' && <span style={{ color: 'var(--err)' }}>{tr('Vérification indisponible', 'Check unavailable')}</span>}
         <span style={{ flex: 1 }} />
         <button type="button" className="flow-tool" onClick={onClose} title={tr('Fermer', 'Close')}><X size={12} /></button>
       </div>
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {state !== 'down' && issues.length === 0 && (
-          <div style={{ padding: '4px 10px', color: 'var(--ink-4)' }}>{tr('Aucun probleme.', 'No problem.')}</div>
+          <div style={{ padding: '4px 10px', color: 'var(--ink-4)' }}>{tr('Aucun problème.', 'No problem.')}</div>
         )}
         {sorted.map((i, k) => {
           const err = i.level === 'error'

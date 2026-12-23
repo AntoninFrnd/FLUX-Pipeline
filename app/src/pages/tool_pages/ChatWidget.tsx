@@ -293,7 +293,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
   }
   const copyLink = (channelKey: string, message?: string) => {
     navigator.clipboard.writeText(teamLink(page.id, channelKey, message))
-      .then(() => toast.success(tr('Lien copie : colle-le dans un message', 'Link copied: paste it in a message')))
+      .then(() => toast.success(tr('Lien copié : colle-le dans un message', 'Link copied: paste it in a message')))
       .catch(fail)
   }
   // Same type, group, access, topic, read only and limit; no messages; "<name>-copie" (P5).
@@ -333,7 +333,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
     if (!n) return
     // An archived channel never comes back here (Projects > Archived): the same name starts
     // empty under a new key (lighting-2) that shows "lighting" (2026-10-31).
-    if (channels.names.some(k => shownName(k) === n)) { toast.error(tr(`#${n} existe deja`, `#${n} already exists`)); return }
+    if (channels.names.some(k => shownName(k) === n)) { toast.error(tr(`#${n} existe déjà`, `#${n} already exists`)); return }
     let key = n
     for (let i = 2; channels.byName.has(key) || key === GENERAL; i++) key = `${n.slice(0, 32 - String(i).length - 1)}-${i}`
     const place = { type: type === 'text' ? null : type, group: group || null, order: channels.names.length + 1 }
@@ -403,8 +403,8 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
     setChannel(key); setThread(null)
     setAccessEdit({ value: accessOf(r) ?? groupAccess(key), kind: 'channel', rid: r?.rid, name: key, inherit: !!groupAccess(key) && !r?.access })
   }
-  if (!project) return <div className="tp-note" style={{ padding: 12 }}>{tr('Ouvre un projet : le chat est celui de son equipe.', 'Open a project: the chat is its team’s.')}</div>
-  if (preview) return <div className="tp-note" style={{ padding: 12 }}>{tr('Apercu : le chat d’equipe du projet s’affiche ici.', 'Preview: the project team chat shows here.')}</div>
+  if (!project) return <div className="tp-note" style={{ padding: 12 }}>{tr('Ouvre un projet : le chat est celui de son équipe.', 'Open a project: the chat is its team’s.')}</div>
+  if (preview) return <div className="tp-note" style={{ padding: 12 }}>{tr('Aperçu : le chat d’équipe du projet s’affiche ici.', 'Preview: the project team chat shows here.')}</div>
 
   const root = thread ? messages.find(m => m.id === thread) : undefined
   const locked = readOnly(chanRec) && !lead
@@ -509,7 +509,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
         {lead && (
           <div style={{ display: 'flex', gap: 4, margin: 6 }}>
             <button type="button" className="btn ghost sm" onClick={() => setNewChannel({ name: '', type: 'text', group: '' })}><Plus size={12} /> {tr('Canal', 'Channel')}</button>
-            <button type="button" className="btn ghost sm" title={tr('Groupe de canaux (categorie)', 'Channel group (category)')}
+            <button type="button" className="btn ghost sm" title={tr('Groupe de canaux (catégorie)', 'Channel group (category)')}
                     onClick={() => setGroupEdit({ name: '' })}><FolderPlus size={12} /> {tr('Groupe', 'Group')}</button>
           </div>
         )}
@@ -521,14 +521,14 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--rule)' }}>
           <b style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <ChanIcon rec={chanRec} size={13} /> {shownName(current)}</b>
-          {readOnly(chanRec) && <span className="tag" style={{ fontSize: 10 }} title={tr('Seuls les leads et superviseurs ecrivent ici', 'Only leads and supervisors post here')}>
+          {readOnly(chanRec) && <span className="tag" style={{ fontSize: 10 }} title={tr('Seuls les leads et superviseurs écrivent ici', 'Only leads and supervisors post here')}>
             {tr('lecture seule', 'read only')}</span>}
           {(accessOf(chanRec) ?? groupAccess(current)) && <span className="tag" style={{ fontSize: 10 }} title={accessLabel((accessOf(chanRec) ?? groupAccess(current))!)}>
             <Lock size={9} /> {accessOf(chanRec) ? tr('restreint', 'restricted') : tr('restreint (groupe)', 'restricted (group)')}</span>}
           <span style={{ flex: 1 }} />
           {(pinned.length > 0 || threads.length > 0) && (
             <button type="button" className="btn ghost sm" onClick={() => setPanel(v => !v)} style={{ background: panel ? 'var(--paper-2)' : undefined }}
-                    title={tr('Messages epingles et fils actifs', 'Pinned messages and active threads')}>
+                    title={tr('Messages épinglés et fils actifs', 'Pinned messages and active threads')}>
               <Pin size={12} /> {pinned.length} <MessageSquareReply size={12} /> {threads.length}</button>
           )}
         </div>
@@ -547,19 +547,19 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                    maxLength={fieldEdit.field === 'topic' ? 1000 : fieldEdit.field === 'voice_status' ? 120 : 32}
                    onKeyDown={e => { if (e.key === 'Enter') saveField(); if (e.key === 'Escape') setFieldEdit(null) }} style={{ ...input, flex: 1 }} />
             <button type="button" className="btn sm" onClick={saveField}>{tr('Enregistrer', 'Save')}</button>
-            <button type="button" className="btn ghost sm" onClick={() => setFieldEdit(null)}><X size={12} /></button>
+            <button aria-label={tr('Fermer', 'Close')} type="button" className="btn ghost sm" onClick={() => setFieldEdit(null)}><X size={12} /></button>
           </div>
         )}
         {accessEdit && (
           <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--rule)', background: 'var(--paper-2)' }}>
             <div className="cap" style={{ marginBottom: 4 }}>{accessEdit.kind === 'group'
-              ? tr(`Qui voit le groupe ${accessEdit.name} (ses canaux sans acces propre suivent)`, `Who sees the group ${accessEdit.name} (its channels without their own follow)`)
+              ? tr(`Qui voit le groupe ${accessEdit.name} (ses canaux sans accès propre suivent)`, `Who sees the group ${accessEdit.name} (its channels without their own follow)`)
               : tr(`Qui voit #${shownName(accessEdit.name)}`, `Who sees #${shownName(accessEdit.name)}`)}</div>
             {accessEdit.kind === 'channel' && groupAccess(accessEdit.name) && (
               <label className="cap" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 4 }}>
                 <input type="checkbox" checked={!!accessEdit.inherit}
                        onChange={e => setAccessEdit({ ...accessEdit, inherit: e.target.checked, value: e.target.checked ? groupAccess(accessEdit.name) : accessEdit.value })} />
-                {tr('Comme son groupe (synchronise)', 'Same as its group (synced)')}</label>
+                {tr('Comme son groupe (synchronisé)', 'Same as its group (synced)')}</label>
             )}
             {!accessEdit.inherit && <AccessPicker value={accessEdit.value} onChange={value => setAccessEdit({ ...accessEdit, value })} project={project} />}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
@@ -567,13 +567,13 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                 {tr('Les leads et superviseurs voient tous les canaux. Visible dans FLUX seulement : le fichier du chat reste lisible sur le partage.',
                     'Leads and supervisors see every channel. FLUX visibility only: the chat file stays readable on the share.')}</span>
               <button type="button" className="btn sm" onClick={() => saveAccess(accessEdit)}>{tr('Enregistrer', 'Save')}</button>
-              <button type="button" className="btn ghost sm" onClick={() => setAccessEdit(null)}><X size={12} /></button>
+              <button aria-label={tr('Fermer', 'Close')} type="button" className="btn ghost sm" onClick={() => setAccessEdit(null)}><X size={12} /></button>
             </div>
           </div>
         )}
         {panel && (
           <div style={{ padding: '4px 10px', borderBottom: '1px solid var(--rule)', background: 'var(--paper-2)', maxHeight: 180, overflow: 'auto' }}>
-            {pinned.length > 0 && <div className="cap" style={{ margin: '2px 0' }}>{tr('Epingles', 'Pinned')}</div>}
+            {pinned.length > 0 && <div className="cap" style={{ margin: '2px 0' }}>{tr('Épinglés', 'Pinned')}</div>}
             {pinned.map(m => (
               <div key={m.id} onClick={() => goTo(m.id)} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '1px 0' }}>
                 <Pin size={11} style={{ flex: 'none', color: 'var(--accent)' }} /><b>{m.user}</b>
@@ -594,7 +594,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
              style={{ flex: 1, overflow: 'auto', padding: '6px 4px' }}>
           {error && <div className="tp-note" style={{ color: 'var(--err)', padding: 8 }}>{error}</div>}
           {!roots.length && !error && <div className="tp-note" style={{ color: 'var(--ink-4)', padding: 12 }}>
-            {forum ? tr('Aucun post. La premiere ligne d’un message est le titre du post.', 'No post yet. The first line of a message is the post title.')
+            {forum ? tr('Aucun post. La première ligne d’un message est le titre du post.', 'No post yet. The first line of a message is the post title.')
                    : tr('Aucun message dans ce canal.', 'No message in this channel.')}</div>}
           {forum ? [...roots].reverse().map(m => (
             <div key={m.id} id={`team-msg-${m.id}`} onClick={() => setThread(m.id)}
@@ -603,7 +603,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
               <b style={{ fontSize: 13 }}>{postTitle(m)}</b>
               <div style={{ display: 'flex', gap: 8, fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>
                 <span>{m.user}</span><span>{m.date} {m.time}</span><span style={{ flex: 1 }} />
-                <span>{replies.get(m.id)?.length ?? 0} {tr('reponse(s)', 'reply(ies)')}</span>
+                <span>{replies.get(m.id)?.length ?? 0} {tr('réponse(s)', 'reply(ies)')}</span>
               </div>
             </div>
           )) : roots.map(m => (
@@ -614,10 +614,10 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
         </div>
         {locked
           ? <div className="tp-note" style={{ borderTop: '1px solid var(--rule)', padding: 10, color: 'var(--ink-4)' }}>
-              {tr('Lecture seule : seuls les leads et superviseurs ecrivent ici. Tu peux reagir aux messages.', 'Read only: only leads and supervisors post here. You can react to messages.')}</div>
+              {tr('Lecture seule : seuls les leads et superviseurs écrivent ici. Tu peux réagir aux messages.', 'Read only: only leads and supervisors post here. You can react to messages.')}</div>
           : <Composer users={users} project={project}
-                      placeholder={forum ? tr(`Nouveau post dans #${shownName(current)} : titre sur la premiere ligne (Maj+Entree)`, `New post in #${shownName(current)}: title on the first line (Shift+Enter)`)
-                                         : tr(`Message dans #${shownName(current)} (@nom previent l’artiste)`, `Message in #${shownName(current)} (@name notifies)`)}
+                      placeholder={forum ? tr(`Nouveau post dans #${shownName(current)} : titre sur la première ligne (Maj+Entrée)`, `New post in #${shownName(current)}: title on the first line (Shift+Enter)`)
+                                         : tr(`Message dans #${shownName(current)} (@nom prévient l’artiste)`, `Message in #${shownName(current)} (@name notifies)`)}
                       commands={commands} onCommand={text => runCommand(text)}
                       onSend={(message, attachments) => send({ message, attachments })} />}
       </div>
@@ -631,7 +631,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
             <MenuItem close={() => setMenu(null)} icon={<CheckCheck size={12} />} label={tr('Marquer comme lu', 'Mark as read')}
                       run={() => markRead(channels.sections.find(x => x.group?.rid === menu.group!.rid)?.names ?? [])} />
             <MenuItem close={() => setMenu(null)} icon={mutes.groups.includes(menu.group.rid) ? <Bell size={12} /> : <BellOff size={12} />}
-                      label={mutes.groups.includes(menu.group.rid) ? tr('Reactiver les notifications', 'Unmute') : tr('Mettre en sourdine', 'Mute')}
+                      label={mutes.groups.includes(menu.group.rid) ? tr('Réactiver les notifications', 'Unmute') : tr('Mettre en sourdine', 'Mute')}
                       run={() => toggleMute({ group: menu.group!.rid })} />
             {lead && <>
               <MenuItem close={() => setMenu(null)} icon={<Hash size={12} />} label={tr('Nouveau canal', 'New channel')} run={() => setNewChannel({ name: '', type: 'text', group: menu.group!.rid })} />
@@ -650,8 +650,8 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
               <div className="cap" style={{ padding: '3px 8px' }}># {shownName(name)}</div>
               <MenuItem close={() => setMenu(null)} icon={<CheckCheck size={12} />} label={tr('Marquer comme lu', 'Mark as read')} run={() => markRead([name])} />
               <MenuItem close={() => setMenu(null)} icon={mutes.channels.includes(name) ? <Bell size={12} /> : <BellOff size={12} />}
-                        label={mutes.channels.includes(name) ? tr('Reactiver les notifications', 'Unmute') : tr('Mettre en sourdine', 'Mute')}
-                        title={tr('Plus de telephone ni de non-lus, sauf une @mention de toi', 'No phone nor unread count, except an @mention of you')}
+                        label={mutes.channels.includes(name) ? tr('Réactiver les notifications', 'Unmute') : tr('Mettre en sourdine', 'Mute')}
+                        title={tr('Plus de téléphone ni de non-lus, sauf une @mention de toi', 'No phone nor unread count, except an @mention of you')}
                         run={() => toggleMute({ channel: name })} />
               <MenuItem close={() => setMenu(null)} icon={<Link2 size={12} />} label={tr('Copier le lien', 'Copy the link')} run={() => copyLink(name)} />
               {lead && <>
@@ -659,7 +659,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                 {!general && <MenuItem close={() => setMenu(null)} icon={<Pencil size={12} />} label={tr('Renommer...', 'Rename...')} run={() => editField(name, 'title')} />}
                 {r?.type !== 'voice' && <MenuItem close={() => setMenu(null)} icon={<Pencil size={12} />} label={tr('Sujet...', 'Topic...')} run={() => editField(name, 'topic')} />}
                 {!general && r?.type !== 'voice' && r?.type !== 'announcement' && (
-                  <MenuItem close={() => setMenu(null)} icon={<Megaphone size={12} />} label={r?.read_only ? tr('Tout le monde peut ecrire', 'Everyone can post') : tr('Lecture seule (leads ecrivent)', 'Read only (leads post)')}
+                  <MenuItem close={() => setMenu(null)} icon={<Megaphone size={12} />} label={r?.read_only ? tr('Tout le monde peut écrire', 'Everyone can post') : tr('Lecture seule (leads écrivent)', 'Read only (leads post)')}
                             run={() => void meta([{ op: 'put', rid: r!.rid, fields: { read_only: r?.read_only ? null : true } }])} />
                 )}
                 {r?.type === 'voice' && <>
@@ -676,10 +676,10 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                     ))}
                   </div>
                 )}
-                {!general && <MenuItem close={() => setMenu(null)} icon={<Copy size={12} />} label={tr('Dupliquer', 'Duplicate')} title={tr('Meme type, groupe, acces, sujet ; sans les messages', 'Same type, group, access, topic; no messages')} run={() => duplicate(name)} />}
+                {!general && <MenuItem close={() => setMenu(null)} icon={<Copy size={12} />} label={tr('Dupliquer', 'Duplicate')} title={tr('Même type, groupe, accès, sujet ; sans les messages', 'Same type, group, access, topic; no messages')} run={() => duplicate(name)} />}
                 {!general && <MenuItem close={() => setMenu(null)} icon={<Eye size={12} />} label={tr('Qui voit ce canal...', 'Who sees this channel...')} run={() => editAccess(name)} />}
                 {!general && <MenuItem close={() => setMenu(null)} icon={<Archive size={12} />} label={tr('Archiver', 'Archive')}
-                          run={() => setAskArchive({ label: `#${shownName(name)}`, note: tr('Les messages restent. Il revient depuis Projets > Archives du projet ; un nouveau canal du meme nom part vierge.', 'Messages stay. It comes back from Projects > Archived; a new channel with the same name starts empty.'), run: () => { void meta([{ op: 'put', rid: r!.rid, fields: { archived: true } }]); if (current === name) setChannel(GENERAL) } })} />}
+                          run={() => setAskArchive({ label: `#${shownName(name)}`, note: tr('Les messages restent. Il revient depuis Projets > Archives du projet ; un nouveau canal du même nom part vierge.', 'Messages stay. It comes back from Projects > Archived; a new channel with the same name starts empty.'), run: () => { void meta([{ op: 'put', rid: r!.rid, fields: { archived: true } }]); if (current === name) setChannel(GENERAL) } })} />}
               </>}
             </>
           })()}
@@ -693,7 +693,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                style={{ width: 320, padding: 14, background: 'var(--paper)', border: '1px solid var(--rule-2)', borderRadius: 8, boxShadow: '0 4px 16px oklch(0% 0 0 / 0.25)' }}>
             <b style={{ fontSize: 13 }}>{tr(`Archiver ${askArchive.label} ?`, `Archive ${askArchive.label}?`)}</b>
             <div className="tp-note" style={{ color: 'var(--ink-3)', margin: '6px 0 12px' }}>
-              {askArchive.note ?? tr('Les messages restent. Il revient depuis Projets > Archives du projet ; un nouveau canal du meme nom part vierge.', 'Messages stay. It comes back from Projects > Archived; a new channel with the same name starts empty.')}</div>
+              {askArchive.note ?? tr('Les messages restent. Il revient depuis Projets > Archives du projet ; un nouveau canal du même nom part vierge.', 'Messages stay. It comes back from Projects > Archived; a new channel with the same name starts empty.')}</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
               <button type="button" className="btn ghost sm" autoFocus onClick={() => setAskArchive(null)}>{tr('Annuler', 'Cancel')}</button>
               <button type="button" className="btn sm" onClick={() => { askArchive.run(); setAskArchive(null) }}><Archive size={12} /> {tr('Archiver', 'Archive')}</button>
@@ -707,7 +707,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
         <div style={{ width: 300, flex: 'none', borderLeft: '1px solid var(--rule)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid var(--rule)' }}>
             <b style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{forum ? postTitle(root) : tr('Fil', 'Thread')}</b><span style={{ flex: 1 }} />
-            <button type="button" className="btn ghost sm" onClick={() => setThread(null)}><X size={12} /></button>
+            <button aria-label={tr('Fermer', 'Close')} type="button" className="btn ghost sm" onClick={() => setThread(null)}><X size={12} /></button>
           </div>
           <div style={{ flex: 1, overflow: 'auto', padding: '6px 4px' }}>
             <Message m={root} users={userSet} reacts={reactions.get(root.id)} replies={0} pinned={pins.has(root.id)} lead={lead}
@@ -721,7 +721,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
           </div>
           {locked
             ? <div className="tp-note" style={{ borderTop: '1px solid var(--rule)', padding: 10, color: 'var(--ink-4)' }}>{tr('Lecture seule', 'Read only')}</div>
-            : <Composer users={users} project={project} placeholder={tr('Repondre dans le fil', 'Reply in the thread')}
+            : <Composer users={users} project={project} placeholder={tr('Répondre dans le fil', 'Reply in the thread')}
                         commands={commands} onCommand={text => runCommand(text, root.id)}
                         onSend={(message, attachments) => send({ message, attachments, reply_to: root.id })} />}
         </div>
@@ -762,7 +762,7 @@ function Message({ m, users, reacts, replies, pinned, lead, project, filesDir, o
       <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 12 }}>
         <b>{m.user}</b>
         {m.via && <span style={{ color: 'var(--ink-4)', fontSize: 11 }}>{tr(`pour ${m.via}`, `for ${m.via}`)}</span>}<span style={{ color: 'var(--ink-4)', fontSize: 11 }}>{m.date} {m.time}</span>
-        {m.edited && <span style={{ color: 'var(--ink-4)', fontSize: 11 }} title={m.edited}>{tr('(modifie)', '(edited)')}</span>}
+        {m.edited && <span style={{ color: 'var(--ink-4)', fontSize: 11 }} title={m.edited}>{tr('(modifié)', '(edited)')}</span>}
         {pinned && <Pin size={10} style={{ color: 'var(--accent)' }} />}
       </div>
       {edit !== null
@@ -770,7 +770,7 @@ function Message({ m, users, reacts, replies, pinned, lead, project, filesDir, o
             <textarea value={edit} autoFocus rows={Math.min(6, edit.split('\n').length + 1)} onChange={e => setEdit(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit() } if (e.key === 'Escape') setEdit(null) }}
                       style={{ fontSize: 13, padding: 6, border: '1px solid var(--rule-2)', borderRadius: 5, background: 'var(--bg-deep)', color: 'var(--ink)', resize: 'vertical' }} />
-            <span className="tp-note" style={{ color: 'var(--ink-4)' }}>{tr('Entree : enregistrer, Echap : annuler', 'Enter: save, Esc: cancel')}</span>
+            <span className="tp-note" style={{ color: 'var(--ink-4)' }}>{tr('Entrée : enregistrer, Échap : annuler', 'Enter: save, Esc: cancel')}</span>
           </div>
         : <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}><Text text={m.message} users={users} /></div>}
       {askDelete && (
@@ -802,15 +802,15 @@ function Message({ m, users, reacts, replies, pinned, lead, project, filesDir, o
                     style={{ ...chip, border: r.mine ? '1.5px solid var(--accent)' : '1px solid var(--rule-2)' }}>{EMOJI[e as TeamEmoji]} {r.n}</button>
           ))}
           {replies > 0 && onReply && <button type="button" onClick={onReply} style={{ ...chip, color: 'var(--accent)' }}>
-            {replies} {replies > 1 ? tr('reponses', 'replies') : tr('reponse', 'reply')}</button>}
+            {replies} {replies > 1 ? tr('réponses', 'replies') : tr('réponse', 'reply')}</button>}
         </div>
       ) : null}
       {hover && (
         <div style={{ position: 'absolute', right: 6, top: -10, display: 'flex', gap: 2, padding: 2, background: 'var(--paper)', border: '1px solid var(--rule)',
                       borderRadius: 6, boxShadow: '0 1px 4px oklch(0% 0 0 / 0.15)' }}>
           {(Object.keys(EMOJI) as TeamEmoji[]).map(e => <button key={e} type="button" onClick={() => onReact(m.id, e)} style={iconBtn}>{EMOJI[e]}</button>)}
-          {onReply && <button type="button" title={tr('Repondre dans un fil', 'Reply in a thread')} onClick={onReply} style={iconBtn}><MessageSquareReply size={13} /></button>}
-          {lead && onPin && <button type="button" title={pinned ? tr('Desepingler', 'Unpin') : tr('Epingler', 'Pin')} onClick={onPin} style={iconBtn}>
+          {onReply && <button type="button" title={tr('Répondre dans un fil', 'Reply in a thread')} onClick={onReply} style={iconBtn}><MessageSquareReply size={13} /></button>}
+          {lead && onPin && <button type="button" title={pinned ? tr('Désépingler', 'Unpin') : tr('Épingler', 'Pin')} onClick={onPin} style={iconBtn}>
             {pinned ? <PinOff size={13} /> : <Pin size={13} />}</button>}
           {onCopyLink && <button type="button" title={tr('Copier le lien du message', 'Copy the message link')} onClick={onCopyLink} style={iconBtn}><Link2 size={12} /></button>}
           {mine && edit === null && <button type="button" title={tr('Modifier', 'Edit')} onClick={() => setEdit(m.message)} style={iconBtn}><Pencil size={12} /></button>}
@@ -864,7 +864,7 @@ function Composer({ users, project, placeholder, commands, onCommand, onSend }: 
     if (!dropped.length) return
     e.preventDefault()
     const toPath = window.electronAPI?.pathForFile
-    if (!toPath) { toast.info(tr('Deposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+    if (!toPath) { toast.info(tr('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
     void attachPaths(dropped.map(f => toPath(f)).filter(Boolean))
   }
   const submit = async () => {
@@ -922,7 +922,7 @@ function Composer({ users, project, placeholder, commands, onCommand, onSend }: 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
           {files.map(f => <span key={f.file} className="tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <Paperclip size={10} />{f.name}
-            <button type="button" onClick={() => setFiles(x => x.filter(y => y.file !== f.file))} style={iconBtn}><X size={10} /></button></span>)}
+            <button aria-label={tr('Retirer le fichier', 'Remove the file')} type="button" onClick={() => setFiles(x => x.filter(y => y.file !== f.file))} style={iconBtn}><X size={10} /></button></span>)}
         </div>
       )}
       <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
@@ -930,7 +930,7 @@ function Composer({ users, project, placeholder, commands, onCommand, onSend }: 
                                                  onClick={() => { void pick() }}><Paperclip size={13} /></button>}
         <textarea value={text} onChange={e => { setText(e.target.value); setAsking(null) }} onKeyDown={onKey} rows={2} placeholder={placeholder}
                   style={{ ...input, flex: 1, height: 'auto', resize: 'none', padding: 6, fontFamily: 'inherit' }} />
-        <button type="button" className="btn sm" disabled={busy || (!text.trim() && !files.length)} onClick={() => { void submit() }}><Send size={13} /></button>
+        <button aria-label={tr('Envoyer', 'Send')} type="button" className="btn sm" disabled={busy || (!text.trim() && !files.length)} onClick={() => { void submit() }}><Send size={13} /></button>
       </div>
     </div>
   )

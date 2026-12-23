@@ -644,7 +644,7 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
                       for (let f = Math.ceil(f0 / rulerStep) * rulerStep; f <= f0 + seqFrames[i]; f += rulerStep) ticks.push(f)
                     }
                     return (
-                      <div key={seq.id} title={tr(`${seq.name} : ${seqFrames[i]} images, ${formatSeconds(seqFrames[i], fps)} a ${fps} fps`, `${seq.name}: ${seqFrames[i]} frames, ${formatSeconds(seqFrames[i], fps)} to ${fps} fps`)} style={{
+                      <div key={seq.id} title={tr(`${seq.name} : ${seqFrames[i]} images, ${formatSeconds(seqFrames[i], fps)} à ${fps} fps`, `${seq.name}: ${seqFrames[i]} frames, ${formatSeconds(seqFrames[i], fps)} to ${fps} fps`)} style={{
                         width: colWidths[i] - gap, marginRight: gap, position: 'relative', overflow: 'hidden',
                         borderLeft: i === 0 ? 'none' : '2px solid var(--rule-3)',
                         fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)',
@@ -676,7 +676,7 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
 
               {/* SEQ row */}
               <TrackRow
-                title="Sequence"
+                title={tr('Séquence', 'Sequence')}
                 subtitle={`${sequences.length} clip${sequences.length > 1 ? 's' : ''}`}
                 color="var(--prod-seq)"
                 height={effSeqH}
@@ -947,7 +947,7 @@ function ShotClip({ shot, frames, fps, onResizeDown, width, height, active, play
   // get a distinct fill — accent hue instead of the seq-derived color.
   const override = !shot.inherit_steps || !shot.inherit_assets
   const base = shotColorFromSeqColor(seqColor)
-  const range = hasRange(shot) ? `${shot.frame_start}-${shot.frame_end}` : tr('sans plage, defaut', 'no range, default')
+  const range = hasRange(shot) ? `${shot.frame_start}-${shot.frame_end}` : tr('sans plage, défaut', 'no range, default')
   return (
     <Clip
       width={width} height={height}
@@ -966,7 +966,7 @@ function ShotClip({ shot, frames, fps, onResizeDown, width, height, active, play
       title={
         `${shot.name}${shot.label ? ` — ${shot.label}` : ''}\n${frames} images, ${formatSeconds(frames, fps)} (${range})` +
         (hasMedia ? tr('\nAperçu disponible', '\nPreview available') : tr('\nRien de publié en Production', '\nNothing published in Production')) +
-        tr('\nBord droit : glisser pour changer la duree', '\nRight edge: drag to change the duration') +
+        tr('\nBord droit : glisser pour changer la durée', '\nRight edge: drag to change the duration') +
         (override ? '\nOverrides seq' : '') +
         (locked ? tr('\nVerrouillé', '\nLocked') : '')
       }
@@ -1069,7 +1069,7 @@ function Clip({ width, height, color, big, small, active, playing, dot, onClick,
       )}
       {onResizeDown && width >= 8 && (
         <div
-          title={tr('Glisser : duree du shot', 'Drag: shot duration')}
+          title={tr('Glisser : durée du shot', 'Drag: shot duration')}
           onMouseDown={e => {
             resizingRef.current = true
             const release = () => { resizingRef.current = false; window.removeEventListener('mouseup', release) }

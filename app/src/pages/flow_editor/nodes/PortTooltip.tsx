@@ -83,7 +83,7 @@ export function PortHelp({ port, current }: { port: PortSpec; current?: boolean 
       <div style={label}>{tr('Attendu', 'Expected')}</div>
       <div>
         {isExec
-          ? tr("Ordre d'execution : relie a un autre port d'execution.", 'Execution order: links to another execution port.')
+          ? tr("Ordre d'exécution : relie à un autre port d'exécution.", 'Execution order: links to another execution port.')
           : port.type === 'any'
             ? tr('Type inconnu (any) : accepte tout.', 'Unknown type (any): accepts anything.')
             : typeHint(port.type, tr)}
@@ -94,10 +94,10 @@ export function PortHelp({ port, current }: { port: PortSpec; current?: boolean 
           {port.choices.map(c => <div key={String(c)}>{choiceText(c)}</div>)}
         </>
       )}
-      {def && <><div style={label}>{tr('Defaut', 'Default')}</div><div>{def}</div></>}
+      {def && <><div style={label}>{tr('Défaut', 'Default')}</div><div>{def}</div></>}
       {port.example && <><div style={label}>{tr('Exemple', 'Example')}</div><div>{port.example}</div></>}
       {port.wirable === false && (
-        <div style={{ ...label, color: 'var(--ink-3)' }}>{tr('Reglage fixe : se regle ici, ne se relie pas.', 'Fixed setting: set here, cannot be linked.')}</div>
+        <div style={{ ...label, color: 'var(--ink-3)' }}>{tr('Réglage fixe : se règle ici, ne se relie pas.', 'Fixed setting: set here, cannot be linked.')}</div>
       )}
       {current && !isExec && (
         <>
@@ -118,12 +118,12 @@ function typeHint(type: string, tr: (fr: string, en: string) => string): string 
   const hints: Record<string, [string, string]> = {
     str: ['Du texte.', 'Text.'],
     int: ['Un nombre entier.', 'A whole number.'],
-    float: ['Un nombre (decimales acceptees).', 'A number (decimals accepted).'],
-    bool: ['Vrai ou faux (case a cocher).', 'True or false (checkbox).'],
-    path: ['Un chemin de fichier ($FLUX/... accepte).', 'A file path ($FLUX/... accepted).'],
-    dir: ['Un chemin de dossier ($FLUX/... accepte).', 'A folder path ($FLUX/... accepted).'],
+    float: ['Un nombre (décimales acceptées).', 'A number (decimals accepted).'],
+    bool: ['Vrai ou faux (case à cocher).', 'True or false (checkbox).'],
+    path: ['Un chemin de fichier ($FLUX/... accepté).', 'A file path ($FLUX/... accepted).'],
+    dir: ['Un chemin de dossier ($FLUX/... accepté).', 'A folder path ($FLUX/... accepted).'],
     dict: ['Un dictionnaire de valeurs (JSON).', 'A dictionary of values (JSON).'],
-    pattern: ['Un motif facon Houdini : *.png ^*_old*, vide = tout.', 'A Houdini style pattern: *.png ^*_old*, empty = all.'],
+    pattern: ['Un motif façon Houdini : *.png ^*_old*, vide = tout.', 'A Houdini style pattern: *.png ^*_old*, empty = all.'],
     publish: ['Un publish (FindPublishes, OnPublish, PublishFile).', 'A publish (FindPublishes, OnPublish, PublishFile).'],
     dcc_node: ['Un node de logiciel (Maya, Houdini...).', 'A software node (Maya, Houdini...).'],
   }

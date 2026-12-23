@@ -82,7 +82,7 @@ export function HoudiniBackupsReminder() {
     setBusy(true)
     try {
       const r = await api.applyHoudiniBackups(project, scan.items.map(i => i.id))
-      toast.success(tr(`${r.deleted} backup(s) Houdini supprime(s), ${humanSize(r.freed)} liberes`, `${r.deleted} Houdini backup(s) deleted, ${humanSize(r.freed)} freed`))
+      toast.success(tr(`${r.deleted} backup(s) Houdini supprimé(s), ${humanSize(r.freed)} libérés`, `${r.deleted} Houdini backup(s) deleted, ${humanSize(r.freed)} freed`))
       r.errors.slice(0, 3).forEach(e => toast.warning(e))
       close()
     } catch (e) {
@@ -93,14 +93,14 @@ export function HoudiniBackupsReminder() {
   }
 
   return (
-    <div role="dialog" aria-label={tr('Backups Houdini a nettoyer', 'Houdini backups to clean')} style={{
+    <div role="dialog" aria-label={tr('Backups Houdini à nettoyer', 'Houdini backups to clean')} style={{
       position: 'fixed', right: 18, bottom: 40, zIndex: 900, width: 320, padding: 14,
       background: 'var(--paper-2)', border: '1px solid var(--rule-2)', borderRadius: 8,
       boxShadow: '0 4px 14px rgba(0,0,0,0.25)', fontFamily: 'var(--sans)', fontSize: 11, color: 'var(--ink)',
     }}>
-      <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>{tr('Backups Houdini a nettoyer', 'Houdini backups to clean')}</div>
+      <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 6 }}>{tr('Backups Houdini à nettoyer', 'Houdini backups to clean')}</div>
       <div style={{ color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: 12 }}>
-        {project} : <b>{scan.items.length}</b> {tr('backup(s) de plus de', 'backup(s) older than')} {scan.days} {tr('jours,', 'days,')} {humanSize(scan.total_size)}{tr('. Le plus recent de chaque scene reste. Suppression definitive.', '. The most recent of each scene stays. Permanent deletion.')}
+        {project} : <b>{scan.items.length}</b> {tr('backup(s) de plus de', 'backup(s) older than')} {scan.days} {tr('jours,', 'days,')} {humanSize(scan.total_size)}{tr('. Le plus récent de chaque scène reste. Suppression définitive.', '. The most recent of each scene stays. Permanent deletion.')}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <Btn ghost sm disabled={busy} onClick={close}>{tr('Plus tard', 'Later')}</Btn>

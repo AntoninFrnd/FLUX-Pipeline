@@ -15,7 +15,7 @@ export const MARVELOUS_OPTIONS: ExportOption[] = [
   { key: 'thick',         label: 'Epaisseur', labelEn: 'Thickness',          type: 'bool',  default: false, tier: 'common' },
   { key: 'unified_uv',    label: 'UV unifiees', labelEn: 'Unified UVs',        type: 'bool',  default: false, tier: 'advanced' },
   { key: 'scale',         label: 'Echelle', labelEn: 'Scale',            type: 'float', default: 1.0,   tier: 'advanced',
-    hint: 'Multiplie les unites exportees (cm par defaut dans Marvelous)', hintEn: 'Multiplies the exported units (cm by default in Marvelous)' },
+    hint: 'Multiplie les unités exportées (cm par défaut dans Marvelous)', hintEn: 'Multiplies the exported units (cm by default in Marvelous)' },
   { key: 'with_zprj',     label: 'Publier aussi le .zprj', labelEn: 'Publish the .zprj too', type: 'bool', default: true, tier: 'common' },
 ]
 

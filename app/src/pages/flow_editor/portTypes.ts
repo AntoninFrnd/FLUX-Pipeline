@@ -23,19 +23,19 @@ export const IMPLICIT: Record<string, string[]> = {
 
 type Advice = [string, string]
 const ADVICE: Record<string, Advice> = {
-  'int>bool': ['un nombre n\'est pas un booleen : utilise Compare', 'a number is not a boolean: use Compare'],
-  'float>bool': ['un nombre n\'est pas un booleen : utilise Compare', 'a number is not a boolean: use Compare'],
-  'float>int': ['perte des decimales : utilise Math (round)', 'decimals would be lost: use Math (round)'],
+  'int>bool': ['un nombre n\'est pas un booléen : utilise Compare', 'a number is not a boolean: use Compare'],
+  'float>bool': ['un nombre n\'est pas un booléen : utilise Compare', 'a number is not a boolean: use Compare'],
+  'float>int': ['perte des décimales : utilise Math (round)', 'decimals would be lost: use Math (round)'],
   'str>path': ['un texte n\'est pas un chemin : passe par un node Path', 'a text is not a path: go through a Path node'],
   'str>dir': ['un texte n\'est pas un chemin : passe par un node Path', 'a text is not a path: go through a Path node'],
   'int>str': ['utilise Template ou StrFormat', 'use Template or StrFormat'],
   'float>str': ['utilise Template ou StrFormat', 'use Template or StrFormat'],
-  'path>dir': ['un chemin peut etre un fichier : prends la sortie dir de PathJoin ou de Path, ou parent de PathSplit pour le dossier d\'un fichier', 'a path can be a file: take the dir output of PathJoin or Path, or parent of PathSplit for the folder of a file'],
-  'dict>*': ['utilise JsonValue pour lire une cle', 'use JsonValue to read a key'],
+  'path>dir': ['un chemin peut être un fichier : prends la sortie dir de PathJoin ou de Path, ou parent de PathSplit pour le dossier d\'un fichier', 'a path can be a file: take the dir output of PathJoin or Path, or parent of PathSplit for the folder of a file'],
+  'dict>*': ['utilise JsonValue pour lire une clé', 'use JsonValue to read a key'],
   'publish>path': ['un publish est un enregistrement : lis son chemin avec PublishFields', 'a publish is a record: read its path with PublishFields'],
   'publish>*': ['un publish est un enregistrement : lis ses champs avec PublishFields ou PublishInfos', 'a publish is a record: read its fields with PublishFields or PublishInfos'],
   'str>dcc_node': ['un texte n\'est pas un node : utilise houFindNode / mayFindNodes', 'a text is not a node: use houFindNode / mayFindNodes'],
-  'str>pattern': ['un texte libre n\'est pas verifie comme motif : saisis-le dans le champ du node', 'a free text is not checked as a pattern: type it in the node field'],
+  'str>pattern': ['un texte libre n\'est pas vérifié comme motif : saisis-le dans le champ du node', 'a free text is not checked as a pattern: type it in the node field'],
 }
 
 export interface Connection { status: 'ok' | 'implicit' | 'incompatible'; reason_fr: string; reason_en: string; fix: string | null }
@@ -81,7 +81,7 @@ export function canConnect(src: PortType, dst: PortType): Connection {
   if (!isValidType(src) || !isValidType(dst)) return bad(src, dst, 'type inconnu', 'unknown type')
   if (src === dst) return OK
   if (src === 'exec' || dst === 'exec') {
-    return bad(src, dst, 'un lien d\'execution relie seulement deux ports d\'execution', 'an execution link only joins two execution ports')
+    return bad(src, dst, 'un lien d\'exécution relie seulement deux ports d\'exécution', 'an execution link only joins two execution ports')
   }
   if (dst === 'any') return IMPLICIT_OK
   const sb = base(src), db = base(dst)
@@ -90,7 +90,7 @@ export function canConnect(src: PortType, dst: PortType): Connection {
   }
   if (sb === 'list' && db === 'list') {
     return canConnect(LIST_RE.exec(src)![1], LIST_RE.exec(dst)![1]).status !== 'incompatible'
-      ? IMPLICIT_OK : bad(src, dst, 'les elements ne vont pas ensemble', 'the items do not match')
+      ? IMPLICIT_OK : bad(src, dst, 'les éléments ne vont pas ensemble', 'the items do not match')
   }
   if (sb === 'list') return bad(src, dst, 'mets un ForEach', 'add a ForEach', LIST_RE.exec(src)![1] === dst ? 'insert_foreach' : null)
   if (db === 'list' && LIST_RE.exec(dst)![1] === src) return bad(src, dst, 'ajoute un node ListAppend', 'add a ListAppend node')
@@ -98,7 +98,7 @@ export function canConnect(src: PortType, dst: PortType): Connection {
   const advice = ADVICE[`${sb}>${db}`] ?? ADVICE[`${sb}>*`]
   if (advice) return bad(src, dst, ...advice)
   if (sb === 'any') return bad(src, dst,
-    'la sortie est de type any (connu seulement au run) : choisis le type de la source (Value : reglage type) ou passe par un node de conversion (Path, Template, Compare)',
+    'la sortie est de type any (connu seulement au run) : choisis le type de la source (Value : réglage type) ou passe par un node de conversion (Path, Template, Compare)',
     'the output is of type any (only known at run time): set the source type (Value: type setting) or go through a conversion node (Path, Template, Compare)')
   return bad(src, dst, 'ajoute un node de conversion', 'add a conversion node')
 }
@@ -136,9 +136,9 @@ const portOf = (nodes: Record<string, FlowViewNode>, e: PortEnd) =>
 // the new link replaces the old one (reducers.connect).
 export function checkLink(nodes: Record<string, FlowViewNode>, links: FlowDocLink[], a: PortEnd, b: PortEnd): Connection & { from?: string; to?: string } {
   const refuse = (fr: string, en: string): Connection => ({ status: 'incompatible', reason_fr: fr, reason_en: en, fix: null })
-  if (a.side === b.side) return refuse('Relie une sortie a une entree.', 'Link an output to an input.')
+  if (a.side === b.side) return refuse('Relie une sortie à une entrée.', 'Link an output to an input.')
   const [src, dst] = a.side === 'out' ? [a, b] : [b, a]
-  if (src.node === dst.node) return refuse('Un node ne se relie pas a lui-meme.', 'A node does not link to itself.')
+  if (src.node === dst.node) return refuse('Un node ne se relie pas à lui-même.', 'A node does not link to itself.')
   const sp = portOf(nodes, src), dp = portOf(nodes, dst)
   if (!sp || !dp) return refuse('Port inconnu.', 'Unknown port.')
   const from = `${src.node}.${src.port}`, to = `${dst.node}.${dst.port}`

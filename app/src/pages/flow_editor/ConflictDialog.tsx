@@ -25,16 +25,16 @@ export function ConflictDialog({ conflict, onTheirs, onClose }: {
         <Dialog.Overlay className="flow-dialog-overlay" />
         <Dialog.Content className="flow-dialog" aria-describedby={undefined} style={{ width: 440 }}>
           <div className="flow-dialog-heading">
-            <Dialog.Title>{tr('Enregistre pendant que tu editais', 'Saved while you were editing')}</Dialog.Title>
+            <Dialog.Title>{tr('Enregistré pendant que tu éditais', 'Saved while you were editing')}</Dialog.Title>
             <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
           </div>
           <div style={{ fontSize: 12, color: 'var(--ink-2)', lineHeight: 1.5 }}>
-            {tr(`${who} a enregistre ce flow${at ? ` a ${at}` : ''} pendant que tu l'editais. Pas de fusion : choisis.`,
+            {tr(`${who} a enregistré ce flow${at ? ` à ${at}` : ''} pendant que tu l'éditais. Pas de fusion : choisis.`,
                 `${who} saved this flow${at ? ` at ${at}` : ''} while you were editing it. No merge: choose.`)}
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             <Btn sm ghost onClick={onClose}>{tr('Annuler', 'Cancel')}</Btn>
-            <Btn sm ghost onClick={onTheirs} title={tr('Ton document reste en brouillon local, propose a la reouverture', 'Your document stays as a local draft, offered when reopened')}>
+            <Btn sm ghost onClick={onTheirs} title={tr('Ton document reste en brouillon local, proposé à la réouverture', 'Your document stays as a local draft, offered when reopened')}>
               {tr('Voir sa version', 'See their version')}
             </Btn>
             <Btn sm primary onClick={() => { conflict?.retry(); onClose() }} title={tr('Sa version reste dans l\'historique', 'Their version stays in the history')}>

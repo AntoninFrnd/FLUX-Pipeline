@@ -569,7 +569,7 @@ function SavedList({ items, label, emptyMsg, removeLabel, onNavigate, onRemove, 
                   {s.project}{s.subpath.length > 0 ? ' / ' + s.subpath.join(' / ') : ''}
                 </div>
               </div>
-              <div
+              <div role="button" aria-label={tr('Retirer', 'Remove')}
                 onClick={e => { e.stopPropagation(); onRemove(s) }}
                 style={{ flexShrink: 0, padding: 4, borderRadius: 4, color: 'var(--ink-4)', cursor: 'pointer', opacity: 0.6 }}
                 onMouseEnter={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.color = 'var(--err)' }}
