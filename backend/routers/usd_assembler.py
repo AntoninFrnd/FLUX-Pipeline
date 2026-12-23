@@ -1,13 +1,12 @@
-# routers/usd_assembler.py — assemble published USD from a declarative recipe.
+# routers/usd_assembler.py — the /usd routes: publishes, component, assembly and shot stage.
 #
 # pxr is heavy and, on Windows, can abort a worker thread on teardown, so it must
-# NOT load at sidecar boot: the façade (which pulls pxr) is imported lazily inside
-# the handler, and the long compose/write runs in a thread via run_in_executor.
+# NOT load at sidecar boot: the builders (which pull pxr) are imported lazily inside
+# the handlers, and the long compose/write runs in a thread via run_in_executor.
 
 from __future__ import annotations
 
 import asyncio
-import json
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -20,19 +19,6 @@ from core.paths import get_project_path
 log = get_logger(__name__)
 router = APIRouter()
 
-# Where assembled layers are written under the project (config-overridable).
-_DEFAULT_OUTPUT_SUBDIR = "usd/assembly"
-_SCHEMA_PATH = Path(__file__).resolve().parent.parent / (
-    "features/usd_assembler/recipe/schema.json"
-)
-
-
-class AssembleRequest(BaseModel):
-    recipe: dict
-    project: str | None = None
-    strict: bool = True
-
-
 def _resolve_project(project: str | None) -> tuple[str, Path]:
     """Return (project_name, project_path) for *project* or the last active one."""
     name = project or config.get_last_project()
@@ -42,73 +28,6 @@ def _resolve_project(project: str | None) -> tuple[str, Path]:
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"project not found: {name}")
     return name, path
-
-
-def _run_assemble(recipe: dict, project_path: Path, strict: bool) -> dict:
-    """Blocking assemble pass (runs in an executor thread). Imports pxr lazily."""
-    from features.usd_assembler.resolve.flux_resolver import FluxResolver
-    from features.usd_assembler.usd_assembler_core import AssemblyError, assemble
-
-    ns = config.get("usd_assembler", {}) or {}
-    resolver = FluxResolver(project_path)
-    dest_dir = project_path / ns.get("output_subdir", _DEFAULT_OUTPUT_SUBDIR)
-
-    try:
-        result = assemble(
-            recipe, resolver=resolver, dest_dir=dest_dir, config=ns, strict=strict
-        )
-    except AssemblyError as exc:
-        return {
-            "success": False,
-            "issues": [
-                {"level": i.level, "msg": i.msg, "prim": i.prim} for i in exc.issues
-            ],
-        }
-
-    return {
-        "success": True,
-        "root": str(result.root),
-        "layers": [str(p) for p in result.layers],
-        "issues": [
-            {"level": i.level, "msg": i.msg, "prim": i.prim} for i in result.issues
-        ],
-    }
-
-
-@router.post("/assemble")
-async def assemble_recipe(req: AssembleRequest) -> dict:
-    """Assemble a recipe into published USD and return the written layer paths."""
-    _, project_path = _resolve_project(req.project)
-    loop = asyncio.get_running_loop()
-    try:
-        result = await loop.run_in_executor(
-            None, lambda: _run_assemble(req.recipe, project_path, req.strict)
-        )
-    except HTTPException:
-        raise
-    except Exception as exc:  # surface loader/resolver errors as 400s
-        log.exception("assemble failed")
-        raise HTTPException(status_code=400, detail=str(exc))
-
-    # Mirror the outcome into the logger so full messages are readable in the Flux console.
-    if result.get("success"):
-        log.info("USD assembly OK -> %s", result.get("root"))
-        for lyr in result.get("layers", []):
-            log.info("USD assembly layer: %s", lyr)
-    else:
-        log.error("USD assembly failed")
-    for iss in result.get("issues", []):
-        prim = f" [{iss['prim']}]" if iss.get("prim") else ""
-        (log.error if iss.get("level") == "error" else log.warning)(
-            "USD assembly %s%s: %s", iss.get("level"), prim, iss.get("msg")
-        )
-    return result
-
-
-@router.get("/schema")
-async def get_recipe_schema() -> dict:
-    """Return the recipe JSON Schema (drives the frontend recipe builder)."""
-    return json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
 @router.get("/layers")
@@ -486,19 +405,3 @@ async def generate_usd_shot(req: ShotStageRequest) -> dict:
     return {"ok": True, "changed": bool(res["version"]), "version": res["version"],
             "last": str(res["last"]) if res["last"] and Path(res["last"]).is_file() else "",
             "warnings": res["warnings"], "auto_cast": res["auto_cast"]}
-
-
-# ── crowd (A6 / A7, ADR 0022) ────────────────────────────────────────────────
-
-@router.get("/crowd/compat")
-async def crowd_compat(project: str | None = None) -> dict:
-    """Assets with a skeleton (signature, same-rig assets, fitting clips) + the clips."""
-    _, project_path = _resolve_project(project)
-    from features.usd_assembler.crowd import compatibility
-
-    loop = asyncio.get_running_loop()
-    try:
-        return await loop.run_in_executor(None, lambda: compatibility(project_path))
-    except Exception as exc:
-        log.exception("crowd compat failed")
-        raise HTTPException(status_code=400, detail=str(exc))

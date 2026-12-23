@@ -13,7 +13,6 @@ from flux_folders import Locks, ProjectConfigs, preset_library, relative_path
 from flux_folders.core.project_schema import (
     fps_of,
     heal,
-    resolution_of,
     sanitize_work_profiles,
     validate_project_config,
 )
@@ -40,11 +39,6 @@ class ProjectSchemaTest(unittest.TestCase):
         self.assertEqual((healed["project_id"], healed["fps"]), ("abc", 25))
         self.assertEqual(healed["usd"], {"up_axis": "Z", "meters_per_unit": 1.0})
         self.assertEqual(validate_project_config(healed), [])
-
-    def test_resolution_falls_back_on_malformed_values(self):
-        self.assertEqual(resolution_of({"resolution": [2048, 858]}), [2048, 858])
-        self.assertEqual(resolution_of({"resolution": [0, 858]}), [1920, 1080])
-        self.assertEqual(resolution_of(None), [1920, 1080])
 
     def test_frame_rate_falls_back_on_malformed_values(self):
         self.assertEqual(fps_of({"fps": 23.976}), 23.976)

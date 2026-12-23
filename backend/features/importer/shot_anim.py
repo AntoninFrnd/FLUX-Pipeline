@@ -1,11 +1,10 @@
-# shot_anim.py — the animations a FLUX Anim node can apply (2026-09-18, layout ADR 0097).
+# shot_anim.py — the published animation of each character of a shot (layout ADR 0097).
 #
 # A shot animation is the motion of one character: shot step anim, the character in the
 # task slot (dingo, dingo2 = a second dingo), its variants block / spline / polish...
-# (features/usd_export/departments.is_motion_only). An asset clip is an asset step anim
-# publish (the clip in the task slot). Both live in {entity}/{step}/{task}/{variant}/
-# with their vNNN/ folders and last/ pointer. The LOP "FLUX Anim" HDA lists them by
-# tokens and references the chosen one onto the character's prim.
+# (features/usd_export/departments.is_motion_only). It lives in
+# {shot}/{step}/{task}/{variant}/ with its vNNN/ folders and last/ pointer. The shot
+# stage reads them by tokens.
 
 from __future__ import annotations
 
@@ -100,31 +99,3 @@ def list_shot_anims(project_path: str | Path) -> list[dict[str, Any]]:
 
             items += _scan(layout.shot_root(project, seq, shot, ep) / step, toks, _accept)
     return sorted(items, key=lambda i: (i["seq"], i["shot"], i["character"], i["variant"]))
-
-
-def list_asset_clips(project_path: str | Path) -> list[dict[str, Any]]:
-    """Every published asset animation clip (asset step anim, ADR 0019 A6).
-
-    Returns [{"kind": "clip", "type", "name", "character", "clip", "base", "variant",
-    "last", "versions"}], sorted by name / clip / variant. ``clip`` is the task,
-    ``character`` = ``name`` (the asset).
-    """
-    from core.tokens_store import load_tokens
-    from features.usd_export.departments import CLIP_STEPS, contribution
-    from flux_naming import layout
-
-    project = Path(project_path)
-    tokens = load_tokens(project) or {}
-    items = []
-    for name, type_ in sorted((tokens.get("name") or {}).items()):
-        for step in sorted(CLIP_STEPS):
-            toks = {"project": project_token(project), "type": type_, "name": name, "step": step}
-
-            def _accept(base: str, task: str, _variant: str):
-                contrib = contribution(base)
-                if not contrib or contrib["kind"] != "clip":
-                    return None
-                return {"kind": "clip", "type": type_, "name": name, "character": name, "clip": task}
-
-            items += _scan(layout.asset_root(project, type_, name) / step, toks, _accept)
-    return sorted(items, key=lambda i: (i["name"], i["clip"], i["variant"]))

@@ -23,10 +23,7 @@ class ImporterLop(unittest.TestCase):
     def test_a_rebuild_keeps_the_settings_of_existing_nodes(self) -> None:
         # Live 2026-09-18: rebuilding reset every flux_importer to its defaults. The
         # snapshot must run before the new definition exists (createDigitalAsset).
-        from dcc.houdini.hda import flux_anim_hda
-
         for code in (flux_importer_lop_hda._build_code("x.hda", flux_importer_hda.PYTHON_MODULE),
-                     flux_anim_hda._build_code("x.hda"),
                      flux_importer_hda._build_code("x.hda", flux_importer_hda.PYTHON_MODULE)):
             compile(code, "build", "exec")
             self.assertLess(code.index("_flux_keep = {}"), code.index("createDigitalAsset"))

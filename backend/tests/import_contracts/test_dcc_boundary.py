@@ -59,9 +59,6 @@ class DccApiResolvesTests(unittest.TestCase):
         for target, *_ in HDA_BUILDS:
             module, func = target.split(":")
             self.assertTrue(callable(api.houdini_hda_builder(module, func)), target)
-        for module in ("flux_render_hda", "flux_sequence_hda", "flux_shot_switch_hda"):
-            self.assertIn("__TOKEN__", api.houdini_hda_build_code(module, "__TOKEN__"))
-        self.assertIsInstance(api.houdini_hda_module_functions("flux_sequence_hda"), str)
         self.assertTrue(hasattr(api.houdini_client(), "run"))
         presets = __import__("dcc.substance_painter.presets", fromlist=["x"])
         for name in ("bundled_presets", "find_installed_presets", "remove_presets"):

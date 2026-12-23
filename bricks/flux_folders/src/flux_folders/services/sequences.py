@@ -2,8 +2,7 @@
 
   shots/[{ep}/]{seq}/{shot}/
 Folders carry the bare numbers (010, 0020); the episode level exists only when the sequence belongs to an episode.
-A new shot is empty: a {step}, a {task} or usd/ is born with a publish, a saved work or by hand (ADR 0103). A new
-sequence gets its render scene in the background (ADR 0037), through the pipe's port.
+A new shot is empty: a {step}, a {task} or usd/ is born with a publish, a saved work or by hand (ADR 0103).
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from flux_naming.naming import format_ep, format_seq, format_shot
 from flux_naming.tokens import ep_of_seq, shot_key, shots_of_seq
 from flux_runtime.logs import get_logger
 
-from flux_folders.core.ports import JsonObject, RenderSceneStarter, TokenStore
+from flux_folders.core.ports import JsonObject, TokenStore
 
 log = get_logger(__name__)
 
@@ -24,9 +23,8 @@ log = get_logger(__name__)
 class Sequences:
     """The sequences and shots of a project."""
 
-    def __init__(self, tokens: TokenStore, start_render_scene: RenderSceneStarter) -> None:
+    def __init__(self, tokens: TokenStore) -> None:
         self._tokens = tokens
-        self._start_render_scene = start_render_scene
 
     def seq_label_for(self, project_path: Path, number: int) -> str:
         """Existing seq token with this number (any width), else a new padded label."""
@@ -51,8 +49,6 @@ class Sequences:
         if layout.seq_root(project_path, seq_label, ep_label).exists():
             raise FileExistsError(f"Sequence '{seq_label}' already exists")
         seq_path, _ = self._ensure_sequence(project_path, seq_label, _ep_label(ep))
-        # No sequence USD layer or light rig; the render scene of the sequence is built in the background.
-        self._start_render_scene(project_path, seq_label)
         log.info("Sequence created: %s", seq_path)
         return seq_path
 
@@ -117,9 +113,6 @@ class Sequences:
                 shot_path.mkdir(parents=True)
                 tally["shots"] += 1
 
-        if new_seq:
-            # After the shots: the render scene gets one block per shot.
-            self._start_render_scene(project_path, seq_label)
         if counts is not None:
             for key, value in tally.items():
                 counts[key] = counts.get(key, 0) + value

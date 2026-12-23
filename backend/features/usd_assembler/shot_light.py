@@ -1,4 +1,4 @@
-# shot_light.py — publish the light rigs of a shot and of a sequence (A5, layout ADR 0097).
+# shot_light.py — the light rigs of a shot (publish) and of a sequence (read), layout ADR 0097.
 #
 # Shot: the FLUX Shot node of the Houdini sequence scene ends with a Layer Break: the
 # lights the lighter adds after it are new layers. Its "Publier le light rig du shot"
@@ -7,8 +7,8 @@
 # {task}_main, vNNN/ + last/, ADR 0017) and the shot stage is regenerated (it sublayers
 # the light publishes, ADR 0020).
 # Sequence: the general rig of a sequence is the product light of the sequence,
-# shots/[ep/]seq/usd/light/vNNN/<base>_vNNN.usda + last/, never written in place. Every
-# shot stage of the sequence sublayers its last/ under its own layers ("sequence" role).
+# shots/[ep/]seq/usd/light/vNNN/<base>_vNNN.usda + last/. Every shot stage of the
+# sequence sublayers its last/ under its own layers ("sequence" role).
 
 from __future__ import annotations
 
@@ -154,143 +154,16 @@ def list_stage_shots(project_path: str | Path) -> list[dict]:
     return out
 
 
-# ── sequence light rig (FLUX Lighting node, 2026-09-25) ───────────────────
-
-def _seq_tokens(project_path: str | Path, seq: str) -> dict:
-    from core.tokens_store import load_tokens
-    from flux_naming.tokens import ep_of_seq
-
-    project = Path(project_path)
-    return {"project": project_token(project), "ep": ep_of_seq(load_tokens(project) or {}, seq), "seq": seq}
-
-
-def seq_light_base(project_path: str | Path, seq: str) -> str:
-    from flux_naming.naming import build_product_filename, get_base_name
-
-    return get_base_name(build_product_filename(_seq_tokens(project_path, seq), PRODUCT_LIGHT))
-
-
-def seq_light_dir(project_path: str | Path, seq: str) -> Path:
-    """``shots/[ep/]seq/usd/light``: the product folder (its vNNN/ and last/)."""
-    from flux_naming import layout
-
-    return layout.product_dir(Path(project_path), _seq_tokens(project_path, seq), PRODUCT_LIGHT)
-
+# ── sequence light rig (read by every shot stage of the sequence) ───────────────────
 
 def seq_light_last(project_path: str | Path, seq: str) -> Path:
     from core.publish_store import last_pointer as lp
-
-    return lp.last_path(seq_light_dir(project_path, seq), seq_light_base(project_path, seq), LIGHT_EXT)
-
-
-def seq_light_versions(project_path: str | Path, seq: str) -> dict[str, Path]:
-    """{vNNN: rig file} of the published sequence light rig, ascending."""
-    from core.publish_store.publish_layout import flat_version_path, version_dirs
-
-    folder, base = seq_light_dir(project_path, seq), seq_light_base(project_path, seq)
-    out = {}
-    for n, d in version_dirs(folder):
-        path = flat_version_path(folder, base, n, LIGHT_EXT)
-        if path.is_file():
-            out[d.name] = path
-    return out
-
-
-def list_sequences(project_path: str | Path) -> list[dict]:
-    """Sequences of the project for the FLUX Lighting menus.
-
-    [{"seq", "last" (published rig last/ or ""), "versions", "files" ({vNNN: rig file})}]."""
     from core.tokens_store import load_tokens
+    from flux_naming import layout
+    from flux_naming.naming import build_product_filename, get_base_name
+    from flux_naming.tokens import ep_of_seq
 
     project = Path(project_path)
-    out = []
-    for seq in sorted(((load_tokens(project) or {}).get("seq") or {})):
-        files = seq_light_versions(project, seq)
-        last = seq_light_last(project, seq)
-        out.append({"seq": seq, "last": str(last) if last.is_file() else "", "versions": list(files),
-                    "files": {v: str(p) for v, p in files.items()}})
-    return out
-
-
-def _flatten_rig(src: Path, base: str, previous: Path | None, dest: Path) -> list[str]:
-    """Write *src* to *dest* as one flat layer. Sublayers that are the previously
-    published rig (*base*) are FLATTENED in (edits of published lights keep the lights);
-    any other sublayer (the shot stage above the Layer Break) is dropped."""
-    from pxr import Sdf, Usd
-
-    warnings: list[str] = []
-    layer = Sdf.Layer.OpenAsAnonymous(str(src))
-    keep, dropped = [], []
-    for sub in list(layer.subLayerPaths):
-        # Resolved even when absolute: a junction or a short 8.3 name must still match the rig.
-        target = (src.parent / sub).resolve()
-        # A rig file: last/<base>_last.usda or vNNN/<base>_vNNN.usda of the same product.
-        is_rig = Path(sub).name.startswith(f"{base}_") and (
-            previous is None or target == previous.resolve()
-            or target.parent.parent == previous.resolve().parent.parent)
-        (keep if is_rig else dropped).append(str(target).replace("\\", "/"))
-    if dropped:
-        warnings.append(f"{len(dropped)} sublayer(s) hors light rig retire(s) (stage au-dessus du Layer Break)")
-    layer.subLayerPaths = keep
-    flat = Usd.Stage.Open(layer).Flatten()
-    flat.customLayerData = dict(flat.customLayerData, flux={"role": "sequence_light_rig"})
-    if not flat.Export(str(dest)):
-        raise ValueError(f"ecriture impossible : {dest}")
-    return warnings
-
-
-def publish_sequence_light(source: str | Path, project_path: str | Path, seq: str, *,
-                           user: str = "") -> dict:
-    """Publish *source* (layers after the FLUX Lighting node) as the sequence light rig,
-    then regenerate the stages of the sequence's shots (they sublayer its last/).
-
-    Returns {"base", "version", "folder", "root", "last", "stages": {shot: version|None},
-    "warnings"}. ValueError when the file is missing or holds no light definition."""
-    from pxr import Sdf
-
-    from core.tokens_store import load_tokens
-    from flux_naming.naming import format_version
-    from flux_naming.tokens import shots_of_seq
-    from core.publish_store import last_pointer as lp
-    from core.publish_store.modif_log import append_log
-    from core.publish_store.publish_layout import (
-        discard_rendered_version, flat_version_path, reserve_version,
-    )
-
-    from . import shot_stage as ss
-
-    src = Path(source)
-    if not src.is_file():
-        raise ValueError(f"fichier de lumieres introuvable : {src}")
-    layer = Sdf.Layer.FindOrOpen(str(src))
-    if layer is None:
-        raise ValueError(f"USD illisible : {src.name}")
-    project = Path(project_path)
-    base = seq_light_base(project, seq)
-    previous = seq_light_last(project, seq)
-    previous = previous if previous.is_file() else None
-    starts_from_rig = any(Path(s).name.startswith(f"{base}_") for s in layer.subLayerPaths)
-    if not layer.rootPrims and not starts_from_rig:
-        raise ValueError("aucune lumiere a publier : ajoute les lumieres apres le node FLUX Lighting")
-    if not _defines_prims(layer) and not starts_from_rig:
-        raise ValueError("le light rig ne contient que des modifications (over) : coche 'Partir du rig "
-                         "publie' dans FLUX Lighting, ou cree les lumieres apres le node")
-
-    parent = seq_light_dir(project, seq)
-    ver = reserve_version(parent, base, LIGHT_EXT)
-    root = flat_version_path(parent, base, ver, LIGHT_EXT)
-    try:
-        warnings = _flatten_rig(src, base, previous, root)
-    except Exception:
-        discard_rendered_version(parent, base, LIGHT_EXT, ver)
-        raise
-    last = lp.write_last(parent, base, LIGHT_EXT, root, ver, lp.MODE_LAYER, user=user)
-    version = format_version(ver)
-    append_log(parent, base, version, "light rig de sequence publie depuis FLUX Lighting", user or "flux")
-    stages = {}
-    for shot in shots_of_seq(load_tokens(project) or {}, seq):
-        if ss.stage_versions(project, seq, shot):
-            stages[shot] = ss.write_stage(project, seq, shot, user=user)["version"]
-    log.info("Sequence light %s %s -> %s (%d stage(s))", base, version, root, len(stages))
-    return {"base": base, "version": version, "folder": root.parent, "root": root, "last": last,
-            "stages": stages, "warnings": warnings}
+    tokens = {"project": project_token(project), "ep": ep_of_seq(load_tokens(project) or {}, seq), "seq": seq}
+    base = get_base_name(build_product_filename(tokens, PRODUCT_LIGHT))
+    return lp.last_path(layout.product_dir(project, tokens, PRODUCT_LIGHT), base, LIGHT_EXT)

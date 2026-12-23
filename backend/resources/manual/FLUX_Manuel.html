@@ -337,7 +337,7 @@ th { background:var(--soft); color:#fff; }
   shots/[&lt;ep&gt;/]&lt;seq&gt;/
       usd/light/                                lumière de base de la séquence
       &lt;seq&gt;_render.hip                         scène de rendu de la séquence
-      work/houdini/&lt;step&gt;/                      scènes de travail Houdini de la séquence
+      work/houdini/&lt;step&gt;/                      scènes de travail Houdini des plans
       &lt;shot&gt;/&lt;step&gt;/&lt;task&gt;/&lt;variant&gt;/vNNN    publishs du shot
       &lt;shot&gt;/usd/stage|light/                   stage USD et lumière du shot
       &lt;shot&gt;/work/houdini/&lt;step&gt;/               scènes de travail Houdini du shot</pre>
@@ -365,12 +365,11 @@ th { background:var(--soft); color:#fff; }
 <div class="stack">
 <div class="layer"><div class="k">LAYOUT</div><div class="v">Caméra (shelf Maya CAM) + placement → publish LAYOUT (preset caméra).</div></div>
 <div class="layer"><div class="k">ANIM</div><div class="v">Publisher mode Shot, step anim : une anim par perso (task = le perso : dingo, un 2e dingo : dingo2), variant = avancement (block, spline, polish).</div></div>
-<div class="layer"><div class="k">CFX / FX / CROWD</div><div class="v">Houdini : caches publiés dans le shot, FLUX Crowd pour les foules.</div></div>
+<div class="layer"><div class="k">CFX / FX / CROWD</div><div class="v">Houdini : caches publiés dans le shot.</div></div>
 <div class="layer o"><div class="k">Stage du shot</div><div class="v">Régénéré automatiquement après chaque publish du shot : tout le plan en un fichier USD.</div></div>
 </div>
 <h3>4. Lighting, rendu, compositing</h3>
 <ol>
-<li>Production, séquence : <b>Scène de rendu Houdini</b> crée <code>&lt;seq&gt;_render.hip</code> (lumières communes, un bloc par shot, Karma, AOV, cryptomattes).</li>
 <li>Light rig de séquence + light rig de shot par-dessus. Publish LIGHT.</li>
 <li>Rendu Karma (local aujourd'hui ; farm Tractor <span class="tag todo">prévu</span>), sortie <code>.exr</code>.</li>
 <li>Nuke : Read du rendu publié, comp, Write publié en COMP.</li>
@@ -487,7 +486,7 @@ th { background:var(--soft); color:#fff; }
 <tr><td><code>/stage</code> (LOP)</td><td>Type (Asset / Décor / Shot) → type d'asset ou séquence → élément → version. Asset / décor = reference sur <code>/assets/&lt;name&gt;</code>, shot = sublayer. Cases par link : un shader par géo, une anim par rig (anims off par défaut), proxy par groom.</td></tr>
 <tr><td><code>/obj</code> (SOP)</td><td>Menu Géométrie : proxy ou géo complète.</td></tr>
 </table>
-<p>Autres HDA : <b>FLUX Anim</b> (une ligne par perso, anim de plan ou clip, noise de rotation, bouton « Persos du plan »), <b>FLUX Shot</b>, <b>FLUX Crowd</b>, <b>FLUX Lighting</b>, <b>FLUX Sequence</b>, <b>FLUX Export</b>.</p>
+<p>Autres HDA : <b>FLUX Shot</b>, <b>FLUX Export</b>.</p>
 <h3>Maya</h3>
 <p>USD aplati en <code>.usda</code> temporaire (défaut, gère les chemins accentués) ou <code>mayaUsdProxyShape</code> (garde les variantes). Les imports FLUX sont tagués pour le bouton MAJ.</p>
 <h3>Autres logiciels</h3>
@@ -513,7 +512,6 @@ th { background:var(--soft); color:#fff; }
 <div class="stack">
 <div class="layer o"><div class="k">lighting</div><div class="v">light rig du shot, publish LIGHT</div></div>
 <div class="layer"><div class="k">fx, simulation</div><div class="v">caches FX / CFX</div></div>
-<div class="layer"><div class="k">crowd</div><div class="v">agents FLUX Crowd</div></div>
 <div class="layer"><div class="k">animation</div><div class="v">anim de chaque perso sur son instance</div></div>
 <div class="layer"><div class="k">layout</div><div class="v">caméra, placement</div></div>
 <div class="layer"><div class="k">casting</div><div class="v">les components et décors du plan</div></div>
@@ -589,7 +587,7 @@ th { background:var(--soft); color:#fff; }
 <table>
 <tr><th>Logiciel</th><th>Ce que FLUX installe</th><th>Ce que tu y fais</th><th>État</th></tr>
 <tr><td>Maya 2024</td><td>shelf FLUX, script de démarrage (port 7001-7008)</td><td>publish, import, MAJ, CAM / LIGHT, USD léger</td><td><span class="tag ok">validé</span></td></tr>
-<tr><td>Houdini 22</td><td>shelf, HDA FLUX, package <code>flux.json</code> (<code>$FLUX</code>), serveur interne (48884-48891), favoris <code>$FLUX</code></td><td>publish ROP, FLUX Import / Anim / Shot / Crowd / Lighting / Export, rendu</td><td><span class="tag ok">validé</span></td></tr>
+<tr><td>Houdini 22</td><td>shelf, HDA FLUX, package <code>flux.json</code> (<code>$FLUX</code>), serveur interne (48884-48891), favoris <code>$FLUX</code></td><td>publish ROP, FLUX Import / Shot / Export, rendu</td><td><span class="tag ok">validé</span></td></tr>
 <tr><td>ZBrush</td><td>plugin FLUX Bridge (9876-9883)</td><td>publish, .ztl à chaque clic FLUX, <b>Save +1</b>, auto-save (QuickSave)</td><td><span class="tag ok">validé</span></td></tr>
 <tr><td>Nuke</td><td>menu FLUX (7020-7027)</td><td>Read de publish, Write publié</td><td><span class="tag exp">expérimental</span></td></tr>
 <tr><td>Substance Painter</td><td>bridge + presets d'export de l'équipe (7030-7037)</td><td>export par map</td><td><span class="tag exp">expérimental</span></td></tr>
@@ -605,8 +603,6 @@ th { background:var(--soft); color:#fff; }
 <section class="chap" id="a18">
 <h1>A18. Lighting et rendu</h1>
 <ol>
-<li>Production → séquence → <b>Scène de rendu Houdini</b> : crée <code>shots/&lt;seq&gt;/&lt;seq&gt;_render.hip</code> depuis le template de l'équipe. Jamais écrasée si elle existe.</li>
-<li>Contenu : FLUX Sequence + COMMON_LIGHTS, puis par shot : FLUX Shot → SHOT_LIGHTS → Karma Cryptomatte → Karma Render Settings (résolution projet, AOV) → OUT + ROP Karma.</li>
 <li>Light rig de séquence (plus faible) + light rig de shot (au-dessus). Publish LIGHT → couche lighting du stage.</li>
 <li>Rendu Karma (usdrender / husk) en <code>.exr</code> multi-parties avec AOV et cryptomattes.</li>
 <li>Farm Tractor du studio : <span class="tag todo">prévu</span>. À la soumission, chaque last sera remplacé par sa vNNN (la farm ne lira jamais un last).</li>
@@ -660,9 +656,6 @@ th { background:var(--soft); color:#fff; }
 <tr><td>Créer le component d'un asset</td><td>USD → Bibliothèque → Nouveau component</td></tr>
 <tr><td>Caster un asset dans un shot</td><td>Production → shot → casting</td></tr>
 <tr><td>Régler la plage d'un shot</td><td>Production → shot</td></tr>
-<tr><td>Créer la scène de rendu</td><td>Production → séquence → Scène de rendu Houdini</td></tr>
-<tr><td>Anim de foule</td><td>Houdini → FLUX Crowd</td></tr>
-<tr><td>Noise sur l'anim d'un perso</td><td>Houdini → FLUX Anim</td></tr>
 <tr><td>Installer les outils d'un logiciel</td><td>Shelf Manager</td></tr>
 <tr><td>Planifier / proposer une tâche</td><td>Calendrier</td></tr>
 <tr><td>Parler à l'équipe</td><td>Accueil → chat, <code>@nom</code></td></tr>

@@ -6,7 +6,6 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from core import tokens_store as tok
 from features.folder_manager import api as ssc
@@ -21,9 +20,6 @@ class SeqShotLabels(unittest.TestCase):
         self.project = Path(self._tmp.name) / "proj"
         self.project.mkdir()
         tok.save_tokens(self.project, naming_tokens.build_default_tokens())
-        target = mock.patch.object(ssc, "create_sequence_render_scene_async")
-        target.start()
-        self.addCleanup(target.stop)
 
     def test_new_labels_are_padded_numbers(self) -> None:
         self.assertEqual((format_seq(10), format_shot(15)), ("010", "0015"))

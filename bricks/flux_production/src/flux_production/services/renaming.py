@@ -9,8 +9,6 @@ SAFETY CONTRACT
   refused with the files found (blockers).
 * FLUX-generated content (``<shot>/usd/``: stages, logs) is regenerated under the new name; the old folder goes
   to ARCHIVE (never a delete). The empty step / task folders are recreated as they were.
-* A sequence keeps its render scene (``shots/[ep/]<seq>/<seq>_render.hip`` + backups), renamed: the artist's
-  lighting work is not regenerated. Its FLUX nodes still name the old sequence (reported).
 * The planning side (new name + tombstone on the old one) is core.tombstones.rename_in_production.
 
 Names are token values (ADR 0097): bare numbers, "010" / "0020".
@@ -18,7 +16,6 @@ Names are token values (ADR 0097): bare numbers, "010" / "0020".
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +30,6 @@ from flux_production.core.tombstones import NUMBER_PATTERN
 from flux_production.services.entity_archive import EntityArchive
 
 GENERATED_DIR = USD_DIR
-BACKUP_DIR = "backup"
 
 
 class Renaming:
@@ -56,7 +52,6 @@ class Renaming:
         generated = {root / GENERATED_DIR}
         if kind == "seq" and path_exists_safe(root):
             generated |= {folder / GENERATED_DIR for folder in root.iterdir() if folder.is_dir()}
-            generated |= self._render_scene_paths(project_path, seq)
 
         files = _artist_files(root, generated)
         relative_paths: list[str] = []
@@ -109,8 +104,7 @@ class Renaming:
         return {"archived": archived, "path": str(new_path), "warnings": []}
 
     def _rename_sequence(self, project_path: Path, seq: str, new: str) -> dict[str, Any]:
-        """Every shot is rebuilt under the new sequence; the render scene is kept, renamed."""
-        warnings: list[str] = []
+        """Every shot is rebuilt under the new sequence."""
         episode = ep_of_seq(self._tokens.load(project_path), seq)
         main = self._archive.resolve_entity_rel(project_path, "seq", seq=seq)
         root = project_path / main if main else None
@@ -119,10 +113,6 @@ class Renaming:
         if root is not None and path_exists_safe(root):
             for folder in sorted(_number_folders(root)):
                 shots.append((folder.name, _folders_of(folder, {folder / GENERATED_DIR})))
-
-        found = self._folders.find_render_scene(project_path, seq)
-        render_old = found.with_suffix("") if found else self._folders.render_scene_base(project_path, seq)
-        kept = _scene_files(render_old)
 
         archived = ""
         if main and root is not None and path_exists_safe(root):
@@ -133,21 +123,6 @@ class Renaming:
         new_root = layout.seq_root(project_path, new, episode)
         new_root.mkdir(parents=True, exist_ok=True)
 
-        # The render scene (lighting work) comes back from the archive under the new name.
-        render_new = self._folders.render_scene_base(project_path, new)
-        archived_lighting = None
-        if archived and root is not None:
-            archived_lighting = project_path / archived / render_old.parent.relative_to(root)
-        _restore_render_scene(kept, archived_lighting, render_new.parent, seq, new)
-
-        if not kept:
-            self._folders.build_render_scene_later(project_path, new)
-        else:
-            warnings.append(
-                f"scene de rendu gardee ({render_new.name}) : ses FLUX Shot Import / FLUX Sequence / "
-                f"FLUX Render nomment encore {seq}, change la sequence dans leurs parametres"
-            )
-
         for shot_name, folders in shots:
             new_path = self._folders.create_shot(
                 project_path, int(new), int(shot_name), seq_label=new, shot_label=shot_name
@@ -155,38 +130,7 @@ class Renaming:
             for folder in folders:
                 (new_path / folder).mkdir(parents=True, exist_ok=True)
 
-        return {"archived": archived, "path": str(new_root), "warnings": warnings}
-
-    def _render_scene_paths(self, project_path: Path, seq: str) -> set[Path]:
-        """The render scene files of *seq* and their backup folder (kept by a rename)."""
-        base = self._folders.render_scene_base(project_path, seq)
-        paths = {base.parent / BACKUP_DIR}
-        if base.parent.exists():
-            paths |= {path for path in base.parent.glob(base.name + ".*") if path.is_file()}
-        return paths
-
-
-def _scene_files(base: Path) -> list[Path]:
-    """The files of the scene *base* (any extension, backups excluded)."""
-    if not base.parent.exists():
-        return []
-    return [path for path in base.parent.glob(base.name + ".*") if path.is_file()]
-
-
-def _restore_render_scene(kept: list[Path], archived_lighting: Path | None, target: Path, old: str, new: str) -> None:
-    """Copy the kept scene files and their backups, from the archive when it moved, under the new name."""
-    for path in kept:
-        source = archived_lighting / path.name if archived_lighting else path
-        if path_exists_safe(source):
-            target.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target / path.name.replace(old, new, 1))
-
-    if archived_lighting is None or not path_exists_safe(archived_lighting / BACKUP_DIR):
-        return
-    for path in (archived_lighting / BACKUP_DIR).iterdir():
-        if path.is_file():
-            (target / BACKUP_DIR).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, target / BACKUP_DIR / path.name.replace(old, new, 1))
+        return {"archived": archived, "path": str(new_root), "warnings": []}
 
 
 def _artist_files(root: Path, generated: set[Path]) -> list[Path]:

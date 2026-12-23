@@ -21,30 +21,3 @@ def sanitize_token(name: str) -> str:
     if _LEADING_DIGIT.match(token):
         token = f"_{token}"
     return token
-
-
-class PrimNamer:
-    """Build prim paths and variant names from pipeline identities.
-
-    Stateless and pure; identities are kept raw (only sanitised to legal tokens)
-    so paths round-trip cleanly back to the asset they came from.
-    """
-
-    def prim_name(self, entity: str) -> str:
-        """Return the leaf prim name for *entity* (a single path token)."""
-        return sanitize_token(entity)
-
-    def prim_path(self, entity: str, parent: str = "/") -> str:
-        """Return the absolute SdfPath for *entity* under *parent*."""
-        leaf = self.prim_name(entity)
-        if parent in ("", "/"):
-            return f"/{leaf}"
-        return f"{parent.rstrip('/')}/{leaf}"
-
-    def default_prim(self, entity: str) -> str:
-        """Return the defaultPrim leaf name for a root layer of *entity*."""
-        return self.prim_name(entity)
-
-    def variant_name(self, selection: str) -> str:
-        """Return a legal variant selection token."""
-        return sanitize_token(selection)

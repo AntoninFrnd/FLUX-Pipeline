@@ -169,21 +169,12 @@ class Routes(unittest.TestCase):
         self.assertEqual(lop["tasks"], ["light", "render"])
         sop = self.client.get("/work/tasks", params={"project": "PROJ", "category": "Sop"}).json()
         self.assertEqual(sop["tasks"], ["cfx", "fx"])
-        with mock.patch("features.folder_manager.api.sequence_shots",
-                        return_value=[{"shot": "sh010"}, {"shot": "sh020"}, {"shot": "sh030"}, {"shot": "sh040"}]):
-            tpl = self.client.get("/work/template",
-                                  params={"project": "PROJ", "task": "render", "seq": "seq010"}).json()
-        # Shipped templates (work_template_build.py): RENDER, then one per network.
-        self.assertEqual(tpl["source"], "flux")
-        self.assertTrue(tpl["scene"].endswith("resources/scenes/houdini/work/render.hip"))
-        for task, name in (("cfx", "default_sop.hip"), ("fx", "default_sop.hip"), ("light", "default_lop.hip")):
+        # Shipped templates (work_template_build.py): one per network.
+        for task, name in (("cfx", "default_sop.hip"), ("fx", "default_sop.hip"), ("light", "default_lop.hip"),
+                           ("render", "default_lop.hip")):
             path, source = ws.template_hip(self.project, task)
             self.assertEqual((path.name, source), (name, "flux"))
         self.assertEqual(list(ws.BUNDLED_TEMPLATES.glob("*.cpio")), [])
-        self.assertEqual((tpl["setup"]["seq"], tpl["setup"]["blocks"]), ("seq010", 4))
-        self.assertIn("def grow_to", tpl["setup"]["sequence_module"])
-        cfx = self.client.get("/work/template", params={"project": "PROJ", "task": "cfx"}).json()
-        self.assertIsNone(cfx["setup"])
         own = self.project / "template" / "houdini_work" / "CFX.hip"
         own.parent.mkdir(parents=True)
         own.write_bytes(b"x")

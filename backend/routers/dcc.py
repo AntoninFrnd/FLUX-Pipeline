@@ -19,7 +19,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Annotated, Any, cast
 
-from core import config, dcc_identity, dcc_instances, dcc_process, paths, tokens_store
+from core import config, dcc_identity, dcc_instances, dcc_process, paths
 from core.constants import DCC_COLORS, DCC_PORT_RANGES, DCC_PORTS
 from core.dcc_context import instance_context
 from core.dcc_instances import scan_instances
@@ -29,14 +29,9 @@ from dcc.houdini import autostart as _houdini_autostart
 from dcc.houdini import client as houdini_bridge
 from dcc.houdini import houdini_export, houdini_import, scene_import
 from dcc.houdini.hda import (
-    flux_anim_hda,
-    flux_crowd_hda,
     flux_exporter_hda,
     flux_importer_hda,
-    flux_lighting_hda,
-    flux_render_hda,
     flux_render_submit_hda,
-    flux_sequence_hda,
     flux_shot_switch_hda,
     flux_unreal_live_hda,
 )
@@ -2832,66 +2827,6 @@ async def houdini_exporter_export(req: HoudiniExporterRequest) -> JsonDict:
     )
 
 
-@router.get("/houdini/anim/module")
-async def houdini_anim_module() -> JsonDict:
-    """PythonModule of the FLUX Anim HDA, exec()'d by its bootstrap (no rebuild on fix)."""
-    return {"code": flux_anim_hda.MODULE_FUNCTIONS}
-
-
-@router.get("/houdini/anim/publishes")
-async def houdini_anim_publishes(project: str) -> JsonDict:
-    """Animations the FLUX Anim HDA can apply: shot animations (shot step anim, character
-    in the task slot) and asset clips (asset step anim), each with a key and a menu label."""
-
-    project_path = _existing_project(project)
-    loop = asyncio.get_running_loop()
-    items = await loop.run_in_executor(None, lambda: importer_api.list_anims(project_path))
-    return {"ok": True, "items": items}
-
-
-class AnimBuildRow(BaseModel):
-    key: str  # base name of the animation (list item key)
-    version: str = "last"
-    target: str  # prim of the character on the Houdini stage
-
-
-class AnimBuildRequest(BaseModel):
-    project: str
-    out: str  # layer file to write (HDA: $HIP/flux_anim/...)
-    rows: list[AnimBuildRow]
-    noise: JsonDict | None = None  # {"amplitude" (deg), "frequency" (Hz), "seed"}
-
-
-@router.post("/houdini/anim/build")
-async def houdini_anim_build(req: AnimBuildRequest) -> JsonDict:
-    """FLUX Anim (2026-09-26): one layer applying every chosen animation on its
-    character's prim, with the optional rotation noise, frame range and fps."""
-
-    project_path = _existing_project(req.project)
-    loop = asyncio.get_running_loop()
-
-    def _run() -> JsonDict:
-        items = {i["key"]: i for i in importer_api.list_anims(project_path)}
-        rows = []
-        for r in req.rows:
-            item = items.get(r.key)
-            rows.append(
-                {
-                    "label": (item or {}).get("label", r.key),
-                    "target": r.target,
-                    "file": importer_api.anim_file(item, r.version) if item else "",
-                }
-            )
-        return importer_api.build_anim_layer(req.out, rows, noise=req.noise)
-
-    try:
-        res = await loop.run_in_executor(None, _run)
-    except Exception as exc:
-        log.exception("FLUX Anim build failed")
-        return {"ok": False, "error": str(exc)}
-    return {"ok": True, **res}
-
-
 @router.get("/houdini/importer/open_hub")
 async def houdini_importer_open_hub() -> JsonDict:
     """Best-effort stub — signal to open/focus the FLUX Hub.
@@ -2924,12 +2859,6 @@ async def houdini_shot_switch_module() -> JsonDict:
     return {"code": flux_shot_switch_hda.MODULE_FUNCTIONS}
 
 
-@router.get("/houdini/flux_render/module")
-async def houdini_flux_render_module() -> JsonDict:
-    """PythonModule of the FLUX Render HDA (render buttons at the end of a shot branch)."""
-    return {"code": flux_render_hda.MODULE_FUNCTIONS}
-
-
 @router.get(
     "/houdini/flux_render_submit/module",
     description=("PythonModule of the FLUX Render Submit HDA (Tractor farm submission, ADR 0015)."),
@@ -2944,12 +2873,6 @@ async def houdini_flux_render_submit_module() -> JsonDict:
 )
 async def houdini_flux_unreal_live_module() -> JsonDict:
     return {"code": flux_unreal_live_hda.MODULE_FUNCTIONS}
-
-
-@router.get("/houdini/flux_sequence/module")
-async def houdini_flux_sequence_module() -> JsonDict:
-    """PythonModule of the FLUX Sequence HDA (number of shot blocks of a render scene)."""
-    return {"code": flux_sequence_hda.MODULE_FUNCTIONS}
 
 
 @router.get(
@@ -2971,136 +2894,7 @@ async def houdini_shot_switch_shots(project: str) -> JsonDict:
     return {"shots": shots}
 
 
-class SequenceRenderSceneRequest(BaseModel):
-    project: str
-    seq: str
-
-
-@router.post(
-    "/houdini/sequence-render-scene",
-    description=(
-        "Default render scene of a sequence (<SEQ>_render.hip): one FLUX Shot branch + one\n"
-        "Karma ROP per shot, built by an isolated hython, never overwritten (ADR 0036)."
-    ),
-)
-async def houdini_sequence_render_scene(req: SequenceRenderSceneRequest) -> JsonDict:
-
-    project_path = _existing_project(req.project)
-    loop = asyncio.get_running_loop()
-    res = await loop.run_in_executor(None, lambda: folders_api.create_sequence_render_scene(project_path, req.seq))
-    if not res.get("ok"):
-        raise HTTPException(status_code=500, detail=f"Scene de rendu non creee : {res.get('error')}")
-    return res
-
-
-# ── FLUX Crowd node (A7) ───────────────────────────────────────────
-
-
-@router.get("/houdini/crowd/module")
-async def houdini_crowd_module() -> JsonDict:
-    """PythonModule of the FLUX Crowd HDA, exec()'d by its bootstrap (no rebuild on fix)."""
-    return {"code": flux_crowd_hda.MODULE_FUNCTIONS}
-
-
-class CrowdBuildRequest(BaseModel):
-    project: str
-    seq: str = ""  # empty: preview without a shot (publish needs one)
-    shot: str = ""
-    group: str = "crowd"
-    points: list[JsonDict]  # [{"p": [x, y, z], "ry": deg, "scale": s}] from the SOP
-    components: list[str]
-    clips: list[str] = []
-    seed: int = 0
-    offset: list[float] = [0.0, 0.0]
-    speed: list[float] = [1.0, 1.0]
-    publish: bool = False
-    user: str | None = None
-    component_weights: dict[str, float] | None = None  # "more of this asset"
-    clip_weights: dict[str, float] | None = None  # "more of this animation"
-    sources: dict[str, JsonDict] | None = None  # {asset: {"file", "prim"}} of input 1
-    looks: dict[str, JsonDict] | None = None  # {asset: {"variants", "inactive"}} of input 1
-    rot_noise: float = 0.0  # degrees per joint and per agent
-    noise_freq: float = 1.0  # cycles per second, 0 = still offset
-    variations: int = 0  # prototypes per asset / clip, 0 = unique agents
-
-
-@router.get("/houdini/crowd/shots")
-async def houdini_crowd_shots(project: str) -> JsonDict:
-    """Every shot of the project (shot tokens), for the FLUX Crowd menus.
-
-    Unlike FLUX Shot, a crowd does not need a generated stage: its publish creates it
-    (2026-09-25: TEST_EN_DUR_V3 had shots but the menu said "aucun shot").
-    Shot folders made by hand have no shot token: they are healed from disk first,
-    as the Folder Manager does when it opens a project."""
-
-    project_path = _existing_project(project)
-
-    def _shots() -> list[tuple[str, str]]:
-        try:
-            folders_api.heal_tokens_from_disk(project_path)
-        except Exception:  # the tokens already there still list
-            log.exception("crowd shots: token heal failed")
-        return tokens_store.shot_keys(project_path)
-
-    loop = asyncio.get_running_loop()
-    pairs = await loop.run_in_executor(None, _shots)
-    return {"shots": [{"seq": seq, "shot": shot} for seq, shot in pairs]}
-
-
-@router.post("/houdini/crowd/build")
-async def houdini_crowd_build(req: CrowdBuildRequest) -> JsonDict:
-    """Preview (work layer in the shot) or publish (SEQ_SHOT_CROWD[_GROUP]) a crowd."""
-    from features.usd.api import build_crowd  # noqa: PLC0415  USD, loaded on use
-
-    project_path = _existing_project(req.project)
-    user = req.user or config.get("username") or ""
-    offset = (*req.offset, 0.0, 0.0)[:2]
-    speed = (*req.speed, 1.0, 1.0)[:2]
-    loop = asyncio.get_running_loop()
-    try:
-        res = await loop.run_in_executor(
-            None,
-            lambda: build_crowd(
-                project_path,
-                req.seq,
-                req.shot,
-                req.group,
-                req.points,
-                components=req.components,
-                clips=req.clips,
-                seed=req.seed,
-                offset=offset,
-                speed=speed,
-                publish=req.publish,
-                user=user,
-                component_weights=req.component_weights,
-                clip_weights=req.clip_weights,
-                sources=req.sources,
-                looks=req.looks,
-                rot_noise=max(0.0, req.rot_noise),
-                noise_freq=max(0.0, req.noise_freq),
-                variations=max(0, req.variations),
-            ),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    path = str(res["path"])
-    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
-
-    if actions_switch.portable_paths_enabled():
-        path = paths.to_flux_token(path)
-    return {
-        "ok": True,
-        "path": path,
-        "agents": res["agents"],
-        "warnings": res["warnings"],
-        "noised": res.get("noised", 0),
-        "info": res.get("info", []),
-        "variations": res.get("variations", 0),
-        "base": res.get("base", ""),
-        "version": res.get("version", ""),
-        "stage": res.get("stage"),
-    }
+# ── FLUX Shot light publish ────────────────────────────────────────
 
 
 class ShotLightPublishRequest(BaseModel):
@@ -3109,53 +2903,6 @@ class ShotLightPublishRequest(BaseModel):
     shot: str
     file: str  # light layer written by the FLUX Shot node (temp file)
     user: str | None = None
-
-
-@router.get("/houdini/lighting/module")
-async def houdini_lighting_module() -> JsonDict:
-    """PythonModule of the FLUX Lighting HDA, exec()'d by its bootstrap (no rebuild on fix)."""
-    return {"code": flux_lighting_hda.MODULE_FUNCTIONS}
-
-
-@router.get("/houdini/lighting/sequences")
-async def houdini_lighting_sequences(project: str) -> JsonDict:
-    """Sequences + their published light rig (FLUX Lighting menus)."""
-    from features.usd.api import list_sequences  # noqa: PLC0415  USD, loaded on use
-
-    project_path = _existing_project(project)
-    loop = asyncio.get_running_loop()
-    return {"sequences": await loop.run_in_executor(None, lambda: list_sequences(project_path))}
-
-
-class SequenceLightPublishRequest(BaseModel):
-    project: str
-    seq: str
-    file: str  # layers written by the FLUX Lighting node (temp file)
-    user: str | None = None
-
-
-@router.post("/houdini/sequence-light/publish")
-async def houdini_sequence_light_publish(req: SequenceLightPublishRequest) -> JsonDict:
-    """Publish the sequence light rig exported by FLUX Lighting (product light, vNNN/ + last/)."""
-    from features.usd.api import publish_sequence_light  # noqa: PLC0415  USD, loaded on use
-
-    project_path = _existing_project(req.project)
-    user = req.user or config.get("username") or ""
-    loop = asyncio.get_running_loop()
-    try:
-        res = await loop.run_in_executor(
-            None, lambda: publish_sequence_light(req.file, project_path, req.seq, user=user)
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {
-        "ok": True,
-        "base": res["base"],
-        "version": res["version"],
-        "last": str(res["last"] or ""),
-        "stages": res["stages"],
-        "warnings": res["warnings"],
-    }
 
 
 @router.post("/houdini/shot-light/publish")

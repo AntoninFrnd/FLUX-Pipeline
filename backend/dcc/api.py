@@ -71,18 +71,8 @@ def houdini_session(port: int) -> HoudiniClient:
 
 
 def houdini_hda_builder(module: str, func: str) -> HdaBuilder:
-    """dcc.houdini.hda.<module>.<func>, e.g. ("flux_render_hda", "build_hda")."""
+    """dcc.houdini.hda.<module>.<func>, e.g. ("flux_shot_switch_hda", "build_hda")."""
     return getattr(importlib.import_module(f"dcc.houdini.hda.{module}"), func)
-
-
-def houdini_hda_build_code(module: str, hda_path: str) -> str:
-    """The hython script that builds the HDA of dcc.houdini.hda.<module> at hda_path."""
-    return importlib.import_module(f"dcc.houdini.hda.{module}")._build_code(hda_path)
-
-
-def houdini_hda_module_functions(module: str) -> str:
-    """The PythonModule source of dcc.houdini.hda.<module>."""
-    return importlib.import_module(f"dcc.houdini.hda.{module}").MODULE_FUNCTIONS
 
 
 # ── Substance Painter presets ─────────────────────────────────────────────────

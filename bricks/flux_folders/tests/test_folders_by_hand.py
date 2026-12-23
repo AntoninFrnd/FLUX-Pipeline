@@ -18,7 +18,7 @@ class ByHand(unittest.TestCase):
         self.tokens = _Tokens()
         self.folders = TaskFolders(self.tokens)
         Assets(self.tokens).create(self.root, "char", "utah")
-        Sequences(self.tokens, lambda p, seq: None).create_shot(self.root, 10, 20, ep=1)
+        Sequences(self.tokens).create_shot(self.root, 10, 20, ep=1)
 
     def shot(self, **names):
         return TaskFolderRequest(seq="010", shot="0020", **names)

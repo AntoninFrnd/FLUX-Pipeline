@@ -51,7 +51,7 @@ STALE_WRITING_S = 15 * 60
 TASK_CATEGORY = {"cfx": "Sop", "fx": "Sop", "light": "Lop", "render": "Lop"}
 # A project overrides a shipped template with <project>/template/houdini_work/<step>.hip (or .hiplc / .hipnc).
 PROJECT_TEMPLATES = ("template", "houdini_work")
-# Scene extensions, by Houdini license (same rule as flux_folders core/scene_scripts.py).
+# Scene extensions, by Houdini license.
 HIP_EXTS = (".hip", ".hiplc", ".hipnc")
 # Scene extensions a version may have, by software.
 MAYA_EXTS = (".ma", ".mb")
@@ -213,7 +213,6 @@ def commit_version(
     node_types: list[object] | None = None,
     external_deps: list[object] | None = None,
     embedded_hdas: list[object] | None = None,
-    render_blocks: list[object] | None = None,
 ) -> Document:
     """Mark a reservation ``ok`` once the software has written the scene.
 
@@ -242,8 +241,6 @@ def commit_version(
             "committed": _now(),
         }
     )
-    if render_blocks is not None:
-        manifest["render_blocks"] = render_blocks
     _write_json(path, manifest)
     return {**manifest, "version": version, "scene": _posix(scene)}
 

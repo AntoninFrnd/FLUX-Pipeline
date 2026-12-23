@@ -30,15 +30,10 @@ HDA_BUILDS: tuple[HdaBuild, ...] = (
     HdaBuild("flux_exporter_hda:build_hda", "flux_exporter.hda", "hou.sopNodeTypeCategory()", "flux_exporter"),
     HdaBuild("flux_exporter_hda:build_hda_lop", "flux_exporter_lop.hda", "hou.lopNodeTypeCategory()", "flux_exporter"),
     HdaBuild("flux_exporter_hda:build_hda_obj", "flux_exporter_obj.hda", "hou.objNodeTypeCategory()", "flux_exporter"),
-    HdaBuild("flux_anim_hda:build_hda", "flux_anim.hda", "hou.lopNodeTypeCategory()", "flux_anim"),
-    HdaBuild("flux_lighting_hda:build_hda", "flux_lighting.hda", "hou.lopNodeTypeCategory()", "flux_lighting"),
     HdaBuild("flux_shot_switch_hda:build_hda", "flux_shot.hda", "hou.lopNodeTypeCategory()", "flux_shot"),
-    HdaBuild("flux_render_hda:build_hda", "flux_render.hda", "hou.lopNodeTypeCategory()", "flux_render"),
     HdaBuild(
         "flux_render_submit_hda:build_hda", "flux_render_submit.hda", "hou.lopNodeTypeCategory()", "flux_render_submit"
     ),
-    HdaBuild("flux_sequence_hda:build_hda", "flux_sequence.hda", "hou.lopNodeTypeCategory()", "flux_sequence"),
-    HdaBuild("flux_crowd_hda:build_hda", "flux_crowd.hda", "hou.lopNodeTypeCategory()", "flux_crowd"),
     HdaBuild("flux_work_hda:build_hda", "flux_work.hda", "hou.sopNodeTypeCategory()", "flux_work"),
     HdaBuild("flux_work_hda:build_hda_lop", "flux_work_lop.hda", "hou.lopNodeTypeCategory()", "flux_work"),
     HdaBuild("flux_unreal_live_hda:build_hda", "flux_unreal_live.hda", "hou.lopNodeTypeCategory()", "flux_unreal_live"),
@@ -86,8 +81,7 @@ result = _mine
 """
 
 # Makes the definition FLUX just wrote the one Houdini uses. Without it, an older definition of the same node type
-# (another otls dir, a copy embedded in the .hip, a package path) stays active and the rebuild "changes nothing"
-# (2026-09-25: FLUX Lighting still empty after a reinstall).
+# (another otls dir, a copy embedded in the .hip, a package path) stays active and the rebuild "changes nothing".
 PREFER_CODE = """
 import os
 _report = []

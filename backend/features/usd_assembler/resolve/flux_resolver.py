@@ -1,4 +1,4 @@
-# flux_resolver.py — the one bridge between recipe identities and the real Flux
+# flux_resolver.py — the one bridge between pipeline identities and the real Flux
 # published layout. Pure python (flux_naming layout + tokens, last_pointer, no pxr
 # except to read a defaultPrim), so no stage is composed to resolve a path.
 #
@@ -8,7 +8,6 @@
 #     assets/{type}/{name}/{step}/{task}/{variant}/vNNN/<base>_<layer>.usd     its layers
 #     assets/{type}/{name}/{step}/{task}/{variant}/last/<base>_last.usd        pointer (ADR 0017)
 # where <base> = {project}_{type}_{name}_{step}_{task}_{variant}.
-# The generated component (ADR 0097 point 3): assets/{type}/{name}/usd/component/{vNNN|last}/.
 
 from __future__ import annotations
 
@@ -18,10 +17,10 @@ from pathlib import Path
 from core.logger import get_logger
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.constants import LAST_LABEL, PRODUCT_COMPONENT, RESERVED_DIRS, RESERVED_TASK_DIRS
+from flux_naming.constants import LAST_LABEL, RESERVED_DIRS, RESERVED_TASK_DIRS
 from flux_naming.naming import (
     project_token,
-    build_product_filename, get_base_name, is_version_label, parse_filename, split_extension,
+    get_base_name, is_version_label, parse_filename, split_extension,
 )
 from flux_naming.tokens import type_of_name
 
@@ -294,28 +293,6 @@ class FluxResolver:
         return [out[k] for k in sorted(out)]
 
     # ── resolution ──────────────────────────────────────────────────────────────
-    def resolve_layer(self, name: str, step: str, layer: str, version: str = "latest",
-                      task: str = "", variant: str = "") -> ResolvedAsset:
-        """Freeze one layer file (model/skel/anim/cam/light/look) to a concrete path.
-
-        *version* is ``"latest"`` (follow last/) or ``"vNNN"`` (locked)."""
-        scanned = self._scan(name, step, task, variant)
-        if not scanned:
-            raise ResolveError(f"no layered USD published for '{name}' (step '{step}')")
-        want = _ACTIVE if version in ("latest", _ACTIVE) else version
-        info = scanned.get(want)
-        if info is None:
-            avail = ", ".join(sorted(scanned)) or "<none>"
-            raise ResolveError(f"version '{version}' not found for '{name}' (step '{step}'); "
-                               f"available: {avail}")
-        base, folder = info["base"], info["folder"]
-        matches = sorted(folder.glob(f"{base}_{layer}.*"))
-        if not matches:
-            raise ResolveError(f"layer '{layer}' not found in {folder} for '{name}'")
-        return ResolvedAsset(path=matches[0],
-                             default_prim=_default_prim(matches[0]) or sanitize_token(name),
-                             version=self._freeze_label(want, scanned))
-
     def resolve_root(self, name: str, step: str, version: str = "latest", task: str = "",
                      variant: str = "", base_name: str = "") -> ResolvedAsset:
         """Freeze the ROOT file of one publish, for a department contribution (ADR 0019).
@@ -353,27 +330,3 @@ class FluxResolver:
         nums = [int(v[1:]) for v in scanned if _VER_DIR_RE.match(v)]
         return _VERSION_LABEL.format(num=max(nums)) if nums else _ACTIVE
 
-    # ── generated component (assembly / shot references) ───────────────────────
-    def resolve(self, asset: str, version: str = "latest") -> ResolvedAsset:
-        """The component of *asset*: last/ pointer for "latest", else that vNNN file."""
-        from core.publish_store import last_pointer as lp
-
-        entity = self._entity(asset)
-        dest = layout.product_dir(self._project, entity, PRODUCT_COMPONENT)
-        base = get_base_name(build_product_filename(entity, PRODUCT_COMPONENT, "v001"))
-        default_prim = sanitize_token(asset)
-        if version in ("latest", _ACTIVE):
-            for ext in lp.LAYER_EXTS:
-                last = lp.read_last(dest, base, ext)
-                if last:
-                    versions = [d.name for d in _version_dirs(dest)]
-                    frozen = last.get("version") or (max(versions, key=lambda v: int(v[1:]))
-                                                     if versions else _ACTIVE)
-                    return ResolvedAsset(path=Path(last["path"]), default_prim=default_prim,
-                                         version=frozen)
-            raise ResolveError(f"no published component for asset '{asset}' in {dest}")
-        folder = dest / version
-        matches = sorted(folder.glob(f"{base}_{version}.*")) if folder.is_dir() else []
-        if not matches:
-            raise ResolveError(f"version '{version}' of asset '{asset}' not found in {dest}")
-        return ResolvedAsset(path=matches[0], default_prim=default_prim, version=version)

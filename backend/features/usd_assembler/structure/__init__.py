@@ -1,1 +1,1 @@
-# structure — naming / kinds / layout conventions (pure python, zero pxr).
+# structure — USD naming convention (pure python, zero pxr).

@@ -49,7 +49,6 @@ class FrozenBundleData(unittest.TestCase):
     def test_runtime_data_files_are_bundled(self) -> None:
         bundled = _bundled_sources()
         for rel in (
-            "features/usd_assembler/recipe/schema.json",
             "dcc/houdini/flux_houdini_server.py",
             "dcc/substance_designer/substance_designer_bridge.py",
             "dcc/marvelous/marvelous_bridge.py",

@@ -32,13 +32,8 @@ _PUBLIC: dict[str, tuple] = {
     "features.usd_assembler.component_auto": (
         ("refresh_component_from_publish", "refresh_from_publish_folder"),
     ),
-    "features.usd_assembler.crowd": (
-        "build_crowd",
-    ),
     "features.usd_assembler.shot_light": (
-        "list_sequences",
         "list_stage_shots",
-        "publish_sequence_light",
         "publish_shot_light",
     ),
     "features.usd_assembler.shot_render": (

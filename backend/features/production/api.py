@@ -158,7 +158,7 @@ class FluxModifLog:
 
 
 def _folder_manager() -> ModuleType:
-    # Loaded at call time: folder_manager pulls the launcher (hython render scene), which the notify
+    # Loaded at call time: folder_manager pulls the launcher, which the notify
     # bot actions must never load just by importing this door (tests/notify/test_no_render_path).
     from features.folder_manager import api  # noqa: PLC0415  launcher stays out of the bot path
 
@@ -185,18 +185,6 @@ class FluxFolders:
         return _folder_manager().create_shot(
             project_path, seq_number, shot_number, seq_label=seq_label, shot_label=shot_label
         )
-
-    def render_scene_base(self, project_path: Path, seq: str) -> Path:
-        """The render scene path of *seq*, without extension."""
-        return _folder_manager().render_scene_base(project_path, seq)
-
-    def find_render_scene(self, project_path: Path, seq: str) -> Path | None:
-        """The render scene of *seq*, None when not made yet."""
-        return _folder_manager().find_render_scene(project_path, seq)
-
-    def build_render_scene_later(self, project_path: Path, seq: str) -> None:
-        """Build the render scene of a new sequence in the background (hython)."""
-        _folder_manager().create_sequence_render_scene_async(project_path, seq)
 
 
 # ── planning ──────────────────────────────────────────────────────────────────

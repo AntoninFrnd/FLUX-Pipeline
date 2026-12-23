@@ -74,17 +74,6 @@ class CommitRequest(TaskRef):
     node_types: list[Any] = []
     external_deps: list[Any] = []
     embedded_hdas: list[Any] = []
-    render_blocks: list[Any] | None = None  # RENDER: base of the Timeline sync
-
-
-class RenderPlanRequest(TaskRef):
-    base_version: str = ""
-    blocks: list[Any] = []  # [{block, shot, range}] of the scene
-
-
-class RenderApplyRequest(TaskRef):
-    push: list[Any] = []
-    create: list[Any] = []
 
 
 class SaveRequest(TaskRef):
@@ -150,47 +139,14 @@ async def work_tasks(project: str, category: str = "") -> dict[str, Any]:
     return {"tasks": list(categories), "categories": categories}
 
 
-def _render_setup(project_path: Path, project: str, seq: str, shot: str) -> dict[str, Any]:
-    """What FLUX fills after loading the render template (same steps as the render
-    scene): FLUX Sequence, shot blocks, each block's imports and FLUX Render,
-    the project resolution."""
-    from dcc.houdini.hda.flux_sequence_hda import MODULE_FUNCTIONS  # noqa: PLC0415 - loaded on use
-    from features.folder_manager import api as folders  # noqa: PLC0415 - loaded on use
-
-    ranges = work_api.production_ranges(production_store.load_production(project), seq)
-    shots: list[dict[str, Any]] = [{"shot": shot.lower()}]
-    if not shot:
-        shots = folders.sequence_shots(project_path, seq)
-    for item in shots:
-        rng = ranges.get(str(item.get("shot", "")).lower())
-        item["range"] = list(rng) if rng else None
-    return {
-        "kind": "render_sequence",
-        "project": project,
-        "seq": seq.lower(),
-        "shots": shots,
-        "blocks": max(folders.MIN_SHOT_BLOCKS, len(shots)),
-        "resolution": folders.render_resolution(project_path),
-        "sequence_module": MODULE_FUNCTIONS,
-    }
-
-
 @router.get("/template")
-async def work_template(project: str, task: str, seq: str = "", shot: str = "") -> dict[str, Any]:
-    """Source of the w000 of a task (the project's template scene, else FLUX's). render
-    also gets its setup plan, applied by the Work when it opens w000."""
-    project_path = _project_path(project)
-    path, source = work_api.template_hip(project_path, task)
-    setup = None
-    if task.strip() == "render" and seq.strip():
-        setup = await asyncio.get_running_loop().run_in_executor(
-            None, lambda: _render_setup(project_path, project, seq, shot)
-        )
+async def work_template(project: str, task: str) -> dict[str, Any]:
+    """Source of the w000 of a task: the project's template scene, else FLUX's."""
+    path, source = work_api.template_hip(_project_path(project), task)
     return {
         "scene": str(path).replace("\\", "/") if path else "",
         "source": source,
         "category": work_api.TASK_CATEGORY.get(task.strip().lower(), ""),
-        "setup": setup,
     }
 
 
@@ -304,7 +260,6 @@ async def work_commit(req: CommitRequest) -> dict[str, Any]:
             node_types=req.node_types,
             external_deps=req.external_deps,
             embedded_hdas=req.embedded_hdas,
-            render_blocks=req.render_blocks,
         )
     )
 
@@ -383,43 +338,3 @@ async def autosave_recover(req: LockRequest) -> dict[str, Any]:
     return await _run(
         lambda: work_api.recover_autosave(folder, req.work_ref(), author=_author(req.author), host=req.host)
     )
-
-
-# ── RENDER <-> Production Timeline (bricks/flux_work render_sync) ─────────
-
-
-@router.post("/render-sync/plan")
-async def render_sync_plan(req: RenderPlanRequest) -> dict[str, Any]:
-    """Three-way compare scene / base version / Production for the render Work."""
-    folder = _folder(req)
-    base_blocks: list[dict[str, Any]] | None = None
-    if req.base_version:
-        versions: list[dict[str, Any]] = work_api.list_versions(folder)
-        manifest = next((version for version in versions if version["version"] == req.base_version), None)
-        if manifest is not None and "render_blocks" in manifest:
-            base_blocks = manifest.get("render_blocks") or []
-    production = await asyncio.get_running_loop().run_in_executor(
-        None, lambda: production_store.load_production(req.project)
-    )
-    return work_api.render_plan(req.blocks, base_blocks, production, req.seq)
-
-
-@router.post("/render-sync/apply")
-async def render_sync_apply(req: RenderApplyRequest) -> dict[str, Any]:
-    """Write the pushed ranges / created shots into Production through the normal save
-    (stages regenerated, open Houdini notified, folders of new shots created)."""
-    from routers.production import ProductionPayload, put_production  # noqa: PLC0415 - loaded on use
-
-    _project_path(req.project)
-    production = await asyncio.get_running_loop().run_in_executor(
-        None, lambda: production_store.load_production(req.project)
-    )
-    try:
-        done = work_api.render_apply(production, req.seq, req.push, req.create)
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    if done["updated"] or done["created"]:
-        saved = await put_production(req.project, ProductionPayload(production=production))
-        done["shot_stages"] = saved.get("shot_stages", [])
-    log.info("Render Work -> Production %s %s: %s", req.project, req.seq, done)
-    return done

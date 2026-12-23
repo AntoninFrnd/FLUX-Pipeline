@@ -1,6 +1,6 @@
 # Live 2026-09-27: a shot deleted in Production came back with its folder a few seconds
 # later (reconcile re-created it from its old publishes, a stale save re-synced it).
-# ADR 0097: everything of a sequence lives under shots/[ep/]seq (render scene, work/).
+# ADR 0097: everything of a sequence lives under shots/[ep/]seq (work/ included).
 
 from __future__ import annotations
 

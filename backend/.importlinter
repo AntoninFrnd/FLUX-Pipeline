@@ -724,7 +724,7 @@ forbidden_modules =
     flux_shelves
 
 # flux_folders left for bricks/ (bricks step 7): the folders of a project on disk (project.json, assets, sequences,
-# shots, presets, the sequence render scene, locks). It runs alone (its CLI on a project folder), so it imports only
+# shots, presets, locks). It runs alone (its CLI on a project folder), so it imports only
 # flux_runtime and flux_naming. The FLUX backend plugs in tokens.json, the JSON writer, the setup folder, the
 # repository, the launcher's hython, dcc.api and features.usd (features.folder_manager.api).
 [importlinter:contract:flux-folders-imports-only-runtime]
@@ -854,7 +854,6 @@ allowed_importers =
     features.usd_assembler
     features.usd_export
     routers.usd_assembler
-    features.importer.anim_apply
     features.importer.library_import
     features.importer.load_target
     features.importer.shot_anim
@@ -867,7 +866,6 @@ source_modules =
     features.usd
     features.usd_assembler
     features.usd_export
-    features.importer.anim_apply
     features.importer.library_import
     features.importer.load_target
     features.importer.shot_anim

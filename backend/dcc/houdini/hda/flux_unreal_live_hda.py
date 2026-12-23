@@ -15,7 +15,7 @@ Unreal (both softs open, a change in Houdini shows in Unreal without saving the 
     push runs ``delay`` seconds after the last cook (event loop, never inside the cook);
     mode Manuel: only the Push button. Push works in both modes (the maintainer's choice).
 
-Same bootstrap as FLUX Render: the HDA fetches its module from
+Bootstrap: the HDA fetches its module from
 GET /dcc/houdini/flux_unreal_live/module, so a fix needs no HDA rebuild.
 """
 

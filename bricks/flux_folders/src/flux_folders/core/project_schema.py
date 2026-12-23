@@ -151,22 +151,6 @@ def merge_settings(config: JsonObject, settings: JsonObject) -> JsonObject:
     return merged
 
 
-def resolution_of(config: JsonObject | None) -> list[int]:
-    """[width, height] of the config, the default when absent or malformed."""
-    resolution = (config or {}).get("resolution")
-    if not isinstance(resolution, list | tuple):
-        return list(DEFAULT_RESOLUTION)
-
-    values = list(cast("list[object]", resolution))
-    if len(values) != 2:
-        return list(DEFAULT_RESOLUTION)
-
-    for value in values:
-        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-            return list(DEFAULT_RESOLUTION)
-    return [cast("int", value) for value in values]
-
-
 def fps_of(config: JsonObject | None) -> float:
     """The frame rate of the config, the default when absent or malformed."""
     fps = (config or {}).get("fps")

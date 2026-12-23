@@ -1,9 +1,8 @@
 """What the folder manager asks of the pipe it runs in (ADR 0096, engine + ports).
 
 The brick lays out a project on disk (project.json, asset / sequence / shot folders, presets, Houdini scenes). Where
-the tokens live, where the setup folder is, which hython runs and which shots have a stage
-belong to the pipe: the FLUX backend plugs in core.tokens_store, core.project_setup, the
-repository, the launcher, dcc.api and features.usd.
+the tokens live and where the setup folder is belong to the pipe: the FLUX backend plugs in core.tokens_store,
+core.project_setup, the repository and dcc.api.
 """
 
 from __future__ import annotations
@@ -19,18 +18,6 @@ JsonObject = dict[str, object]
 
 # Called once a project identity (project_id) was created or adopted.
 IdentityCreated = Callable[[], object]
-
-# hython(.exe) of the Houdini the pipe resolves, None when there is none.
-HythonFinder = Callable[[], Path | None]
-
-# Runs a hython script and returns its `result` dict ({"ok": bool, ...}).
-HythonRunner = Callable[[str], JsonObject]
-
-# Shots that have a stage: [{"seq", "shot", "range", "fps"}, ...] of a project.
-StageShots = Callable[[Path], list[JsonObject]]
-
-# Starts the render scene of (project, seq) in the background.
-RenderSceneStarter = Callable[[Path, str], object]
 
 # The Painter export presets shipped with the pipe.
 BundledPainterPresets = Callable[[], list[str]]
@@ -82,16 +69,4 @@ class DocumentStore(Protocol):
 
     def set(self, collection: str, key: str, value: JsonObject) -> bool:
         """Store *value*; False on failure."""
-        ...
-
-
-class HdaSource(Protocol):
-    """The Houdini HDA build scripts of the pipe, run inside hython when an HDA is missing."""
-
-    def build_code(self, module: str, hda_path: str) -> str:
-        """Python that builds the HDA of *module* into *hda_path*."""
-        ...
-
-    def module_functions(self, module: str) -> str:
-        """Source of the helper functions of the HDA module *module*."""
         ...
