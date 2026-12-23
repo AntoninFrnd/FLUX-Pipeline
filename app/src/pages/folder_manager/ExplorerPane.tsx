@@ -871,7 +871,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                       {item.name}
                     </div>
                     {item.legacy && (
-                      <span title={tr("Ancien fichier du Constructeur : plus propose a l'import (clic droit pour le supprimer)", 'Old Builder file: no longer offered for import (right-click to delete it)')}
+                      <span title={tr("Ancien fichier du Constructeur : plus proposé à l'import (clic droit pour le supprimer)", 'Old Builder file: no longer offered for import (right-click to delete it)')}
                         style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 999, border: '1px solid var(--rule-2)', color: 'var(--ink-3)', background: 'var(--paper-2)' }}>
                         {tr('ancien', 'old')}
                       </span>

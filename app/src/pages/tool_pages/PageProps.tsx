@@ -73,7 +73,7 @@ function OptionsEditor({ options, onChange }: { options: { value: string; label?
       {options.map((o, k) => (
         <div key={k} style={{ display: 'flex', gap: 4, marginBottom: 3 }}>
           <input value={o.value} placeholder={tr('valeur', 'value')} onChange={e => onChange(options.map((x, j) => j === k ? { ...x, value: e.target.value } : x))} style={{ ...propInput, fontFamily: 'var(--mono)' }} />
-          <input value={o.label ?? ''} placeholder={tr('libelle', 'label')} onChange={e => onChange(options.map((x, j) => j === k ? { ...x, label: e.target.value } : x))} style={propInput} />
+          <input value={o.label ?? ''} placeholder={tr('libellé', 'label')} onChange={e => onChange(options.map((x, j) => j === k ? { ...x, label: e.target.value } : x))} style={propInput} />
           <button type="button" className="btn ghost sm" onClick={() => onChange(options.filter((_, j) => j !== k))}><Trash2 size={11} /></button>
         </div>
       ))}
@@ -133,24 +133,24 @@ export function WidgetProps({ doc, w, scope, project, flows, uses, onPatch, onRe
                onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                style={{ ...propInput, fontFamily: 'var(--mono)', borderColor: idBad ? 'var(--err)' : undefined }} />
       </PropRow>
-      {w.kind !== 'label' && <PropRow label={tr('Libelle', 'Label')}><Text value={w.label} onChange={v => onPatch({ label: v }, `w:${w.id}:label`)} /></PropRow>}
+      {w.kind !== 'label' && <PropRow label={tr('Libellé', 'Label')}><Text value={w.label} onChange={v => onPatch({ label: v }, `w:${w.id}:label`)} /></PropRow>}
       <PropRow label={tr('Info-bulle', 'Tooltip')}><Text value={w.tooltip} onChange={v => onPatch({ tooltip: v }, `w:${w.id}:tooltip`)} /></PropRow>
-      <PropRow label={tr('Poids', 'Weight')} tip={tr('Largeur relative dans la ligne (1 par defaut)', 'Relative width in the row (1 by default)')}>
+      <PropRow label={tr('Poids', 'Weight')} tip={tr('Largeur relative dans la ligne (1 par défaut)', 'Relative width in the row (1 by default)')}>
         <Num value={w.w} onChange={v => onPatch({ w: v }, `w:${w.id}:w`)} />
       </PropRow>
 
       {w.kind === 'button' && <>
         <UsedBy w={w} uses={uses} onOpenFlow={onOpenFlow} />
-        <PropRow label={tr('Icone', 'Icon')}><Pick value={w.icon} options={Object.keys(PAGE_ICONS).map(k => ({ value: k, label: k }))} empty="" onChange={v => onPatch({ icon: v }, `w:${w.id}:icon`)} /></PropRow>
-        <PropRow label={tr('Confirmer', 'Confirm')} tip={tr('Question posee avant de lancer (vide = aucune)', 'Question asked before running (empty = none)')}>
+        <PropRow label={tr('Icône', 'Icon')}><Pick value={w.icon} options={Object.keys(PAGE_ICONS).map(k => ({ value: k, label: k }))} empty="" onChange={v => onPatch({ icon: v }, `w:${w.id}:icon`)} /></PropRow>
+        <PropRow label={tr('Confirmer', 'Confirm')} tip={tr('Question posée avant de lancer (vide = aucune)', 'Question asked before running (empty = none)')}>
           <Text value={w.confirm} onChange={v => onPatch({ confirm: v }, `w:${w.id}:confirm`)} />
         </PropRow>
       </>}
 
       {isValueKind(w.kind) && <>
         <UsedBy w={w} uses={uses} onOpenFlow={onOpenFlow} />
-        <PropRow label={tr('Defaut', 'Default')}><Text value={w.default === undefined ? '' : String(w.default)} onChange={v => onPatch({ default: v === '' ? undefined : v }, `w:${w.id}:default`)} /></PropRow>
-        <PropRow label={tr('Se souvenir', 'Remember')} tip={tr('Garde la derniere saisie de chaque artiste', 'Keeps the last entry of each artist')}>
+        <PropRow label={tr('Défaut', 'Default')}><Text value={w.default === undefined ? '' : String(w.default)} onChange={v => onPatch({ default: v === '' ? undefined : v }, `w:${w.id}:default`)} /></PropRow>
+        <PropRow label={tr('Se souvenir', 'Remember')} tip={tr('Garde la dernière saisie de chaque artiste', 'Keeps the last entry of each artist')}>
           <Flag value={w.remember === 'user'} onChange={v => onPatch({ remember: v ? 'user' : undefined }, `w:${w.id}:remember`)} />
         </PropRow>
       </>}
@@ -159,7 +159,7 @@ export function WidgetProps({ doc, w, scope, project, flows, uses, onPatch, onRe
         <PropRow label="min"><Num value={w.min} onChange={v => onPatch({ min: v }, `w:${w.id}:min`)} /></PropRow>
         <PropRow label="max"><Num value={w.max} onChange={v => onPatch({ max: v }, `w:${w.id}:max`)} /></PropRow>
         <PropRow label={tr('Pas', 'Step')}><Num value={w.step} onChange={v => onPatch({ step: v }, `w:${w.id}:step`)} /></PropRow>
-        {w.kind === 'float' && <PropRow label={tr('Unite', 'Unit')}><Text value={w.unit} onChange={v => onPatch({ unit: v }, `w:${w.id}:unit`)} /></PropRow>}
+        {w.kind === 'float' && <PropRow label={tr('Unité', 'Unit')}><Text value={w.unit} onChange={v => onPatch({ unit: v }, `w:${w.id}:unit`)} /></PropRow>}
       </>}
       {w.kind === 'text' && <>
         <PropRow label={tr('Multiligne', 'Multiline')}><Flag value={w.multiline} onChange={v => onPatch({ multiline: v || undefined }, `w:${w.id}:ml`)} /></PropRow>
@@ -174,7 +174,7 @@ export function WidgetProps({ doc, w, scope, project, flows, uses, onPatch, onRe
 
       {isDataKind(w.kind) && w.kind !== 'members' && w.kind !== 'chat' && <>
         <div className="cap" style={{ margin: '10px 0 4px' }}>{tr('Source', 'Source')}</div>
-        <PropRow label={tr('Donnees', 'Data')}>
+        <PropRow label={tr('Données', 'Data')}>
           <Pick value={w.source?.data ?? (w.source?.flow ? '__flow' : undefined)}
                 options={[...doc.data.filter(d => (w.kind === 'board') === (d.kind === 'board')).map(d => ({ value: d.id, label: d.label || d.id })),
                           ...(w.kind !== 'board' ? [{ value: '__flow', label: tr('sortie d\'un flow', 'a flow output') }] : [])]}
@@ -221,7 +221,7 @@ export function FolderProps({ f, onPatch, onRename }: { f: PageFolder; onPatch: 
         <input value={idDraft} onChange={e => setIdDraft(e.target.value)} onBlur={() => { if (ID_RE.test(idDraft) && idDraft !== f.id) onRename(idDraft); else setIdDraft(f.id) }}
                style={{ ...propInput, fontFamily: 'var(--mono)' }} />
       </PropRow>
-      <PropRow label={tr('Libelle', 'Label')}><Text value={f.label} onChange={v => onPatch({ label: v }, `f:${f.id}:label`)} /></PropRow>
+      <PropRow label={tr('Libellé', 'Label')}><Text value={f.label} onChange={v => onPatch({ label: v }, `f:${f.id}:label`)} /></PropRow>
       <PropRow label={tr('Mode', 'Mode')}>
         <Pick value={f.mode ?? 'plain'} onChange={v => onPatch({ mode: v ?? 'plain' }, `f:${f.id}:mode`)}
               options={[{ value: 'plain', label: tr('bloc', 'block') }, { value: 'tabs', label: tr('onglet', 'tab') }, { value: 'collapsible', label: tr('repliable', 'collapsible') }]} />
@@ -240,14 +240,14 @@ export function DataProps({ spec, scope, onPatch, onRemove }: { spec: PageDataSp
   return (
     <div>
       <PropRow label="id"><span className="tag" style={{ fontFamily: 'var(--mono)' }}>{spec.id}</span></PropRow>
-      <PropRow label={tr('Libelle', 'Label')}><Text value={spec.label} onChange={v => onPatch({ label: v }, `d:${spec.id}:label`)} /></PropRow>
+      <PropRow label={tr('Libellé', 'Label')}><Text value={spec.label} onChange={v => onPatch({ label: v }, `d:${spec.id}:label`)} /></PropRow>
       {scope === 'team' && (
-        <PropRow label={tr('Rangement', 'Stored')} tip={tr('Par projet : chaque projet a ses donnees. Equipe : les memes pour tous.', 'Per project: each project has its own data. Team: the same for all.')}>
+        <PropRow label={tr('Rangement', 'Stored')} tip={tr('Par projet : chaque projet à ses données. Équipe : les mêmes pour tous.', 'Per project: each project has its own data. Team: the same for all.')}>
           <Pick value={spec.per ?? 'project'} onChange={v => onPatch({ per: v ?? 'project' }, `d:${spec.id}:per`)}
-                options={[{ value: 'project', label: tr('par projet', 'per project') }, { value: 'team', label: tr('equipe', 'team') }]} />
+                options={[{ value: 'project', label: tr('par projet', 'per project') }, { value: 'team', label: tr('équipe', 'team') }]} />
         </PropRow>
       )}
-      <PropRow label={tr('Qui ecrit', 'Who writes')}>
+      <PropRow label={tr('Qui écrit', 'Who writes')}>
         <Pick value={spec.write ?? 'all'} onChange={v => onPatch({ write: v ?? 'all' }, `d:${spec.id}:write`)}
               options={[{ value: 'all', label: tr('tous les artistes', 'every artist') }, { value: 'team_td', label: 'Team TD' }]} />
       </PropRow>
@@ -277,7 +277,7 @@ export function DataProps({ spec, scope, onPatch, onRemove }: { spec: PageDataSp
         </>}
       <div style={{ marginTop: 14 }}>
         <button type="button" className="btn ghost sm" onClick={onRemove} style={{ color: 'var(--err)' }}><Trash2 size={11} /> {tr('Retirer la collection', 'Remove the collection')}</button>
-        <div className="tp-note" style={{ color: 'var(--ink-4)', marginTop: 4 }}>{tr('Les donnees deja ecrites restent sur le disque.', 'Data already written stays on disk.')}</div>
+        <div className="tp-note" style={{ color: 'var(--ink-4)', marginTop: 4 }}>{tr('Les données déjà écrites restent sur le disque.', 'Data already written stays on disk.')}</div>
       </div>
     </div>
   )

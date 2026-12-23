@@ -210,7 +210,7 @@ function FlowBoxes() {
     setBoxes(next)
     api.setUserData({ flows_td: next.td, flows_team_td: next.team_td })
       .then(() => window.dispatchEvent(new Event(FLOW_RIGHTS_EVENT)))
-      .catch(() => { setBoxes(prev); toast.error(tr("Cases Flows non enregistrees", 'Flows boxes not saved')) })
+      .catch(() => { setBoxes(prev); toast.error(tr("Cases Flows non enregistrées", 'Flows boxes not saved')) })
   }
   const box = { ...row, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }
   return (
@@ -219,16 +219,16 @@ function FlowBoxes() {
         <input type="checkbox" disabled={!boxes} checked={!!boxes?.td}
           onChange={e => set({ td: e.target.checked, team_td: e.target.checked && !!boxes?.team_td })}
           style={{ accentColor: 'var(--accent)', margin: 0 }} />
-        {tr('TD : ouvrir l\'editeur de flows, modifier mes flows perso, essais a blanc', 'TD: open the flow editor, edit my personal flows, dry runs')}
+        {tr('TD : ouvrir l\'éditeur de flows, modifier mes flows perso, essais à blanc', 'TD: open the flow editor, edit my personal flows, dry runs')}
       </label>
       <label style={box}>
         <input type="checkbox" disabled={!boxes} checked={!!boxes?.team_td}
           onChange={e => set({ td: e.target.checked || !!boxes?.td, team_td: e.target.checked })}
           style={{ accentColor: 'var(--accent)', margin: 0 }} />
-        {tr('Team TD : modifier les flows de l\'equipe et des projets, migrer les actions v1', 'Team TD: edit the team and project flows, migrate the v1 actions')}
+        {tr('Team TD : modifier les flows de l\'équipe et des projets, migrer les actions v1', 'Team TD: edit the team and project flows, migrate the v1 actions')}
       </label>
       <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>
-        {tr('Garde-fou contre l\'erreur, pas une securite : n\'importe qui peut cocher ces cases. Distinct du profil de travail "TD / Avance".', 'A guard against mistakes, not security: anyone can tick these boxes. Separate from the "TD / Advanced" work profile.')}
+        {tr('Garde-fou contre l\'erreur, pas une sécurité : n\'importe qui peut cocher ces cases. Distinct du profil de travail "TD / Avancé".', 'A guard against mistakes, not security: anyone can tick these boxes. Separate from the "TD / Advanced" work profile.')}
       </div>
     </div>
   )

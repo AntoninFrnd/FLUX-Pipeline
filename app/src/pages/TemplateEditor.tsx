@@ -164,7 +164,7 @@ function BuiltinRow({ preset }: { preset: Preset }) {
           {preset.file}
         </div>
         <div style={{ fontSize: 11, marginTop: 6, color: 'var(--ink-3)' }}>
-          {preset.task} {tr('· Houdini · un FLUX Shot et un ROP Karma par shot. Launcher : Houdini, New Scene,', '· Houdini · one FLUX Shot and one Karma ROP per shot. Launcher: Houdini, New Scene,')} {preset.task}.
+          {preset.task} {tr('· Houdini · un FLUX Shot et un ROP Karma par shot. Launcher : Houdini, New Scène,', '· Houdini · one FLUX Shot and one Karma ROP per shot. Launcher: Houdini, New Scene,')} {preset.task}.
         </div>
       </div>
       <span style={{ fontSize: 11, color: 'var(--ink-3)', border: '1px solid var(--rule)', borderRadius: 5, padding: '2px 6px' }}>

@@ -113,7 +113,7 @@ export function ShotboardBody({ it }: { it: Item }) {
   const d = useContext(ShotboardContext)
   if (!d?.project) return <div style={note}>{tr('Ouvre un projet : le shotboard lit sa Production.', 'Open a project: the shotboard reads its Production.')}</div>
   if (!d.state) return <div style={note}>{tr('Chargement de Production...', 'Loading Production...')}</div>
-  if (!d.rows.length) return <div style={note}>{tr('Aucune sequence dans Production.', 'No sequence in Production.')}</div>
+  if (!d.rows.length) return <div style={note}>{tr('Aucune séquence dans Production.', 'No sequence in Production.')}</div>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: SB.gap, padding: SB.gap }}>
       {d.rows.map(r => (
@@ -180,7 +180,7 @@ const ShotCell = memo(function ShotCell({ board, seq, shot }: { board: Item; seq
           : free && media?.kind === 'video' && (
             <button type="button" title={tr('Ajouter une 2e image', 'Add a 2nd still')} onClick={() => put({ frame_at2: 1 })} style={iconBtn}><Plus size={12} /></button>)}
       </div>
-      <textarea value={idea} readOnly={!free} placeholder={free ? tr('Retake / idee', 'Retake / idea') : ''}
+      <textarea value={idea} readOnly={!free} placeholder={free ? tr('Retake / idée', 'Retake / idea') : ''}
                 onPointerDown={stop} onKeyDown={stop}
                 onFocus={() => { typing.current = true }}
                 onChange={e => setIdea(e.target.value)}
@@ -189,12 +189,12 @@ const ShotCell = memo(function ShotCell({ board, seq, shot }: { board: Item; seq
                          padding: 4, font: 'inherit', fontSize: 11.5, color: INK, background: 'white' }} />
       <div style={{ display: 'flex', gap: 4, alignItems: 'center', height: 22 }} onPointerDown={stop}>
         <select value={chosen} disabled={!d.canEdit || !tasks.length} onChange={e => setTask(e.target.value)}
-                title={tr('Tache qui recoit la retake dans Production', 'Task that gets the retake in Production')}
+                title={tr('Tâche qui reçoit la retake dans Production', 'Task that gets the retake in Production')}
                 style={{ flex: 1, minWidth: 0, height: 20, fontSize: 11, color: INK, background: 'white', border: '1px solid oklch(85% 0.01 250)', borderRadius: 4 }}>
           {tasks.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
         <button type="button" disabled={!d.canEdit || sending || !idea.trim() || !chosen} onClick={() => { void send() }}
-                title={tr('Ajouter cette idee aux retakes du shot dans Production', 'Add this idea to the shot retakes in Production')}
+                title={tr('Ajouter cette idée aux retakes du shot dans Production', 'Add this idea to the shot retakes in Production')}
                 style={{ ...iconBtn, gap: 3, padding: '0 6px', height: 20, border: '1px solid oklch(80% 0.01 250)', borderRadius: 4,
                          opacity: !d.canEdit || !idea.trim() ? 0.45 : 1 }}>
           <Send size={11} /> Retake

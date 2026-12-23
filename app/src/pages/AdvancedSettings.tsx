@@ -25,19 +25,19 @@ const inputStyle = {
 } as const
 
 const SWITCH_LABELS: Record<string, { label: string; help: string }> = {
-  conform_tx:              { label: 'Textures .tx au publish', help: 'Un publish de texture ecrit aussi un .tx mippe (OpenImageIO).' },
-  conform_tx_colorconvert: { label: 'Convertir la couleur dans le .tx', help: 'Les maps couleur passent en lineaire dans le .tx (sinon espace source).' },
-  proxy_usd:               { label: 'Proxy USD au publish', help: 'Un publish USD d\'asset ecrit aussi une geo proxy allegee (purpose proxy).' },
-  proxy_reduction:         { label: 'Reduction du proxy', help: 'Part des triangles retiree (0.9 = il en reste 10 %).' },
+  conform_tx:              { label: 'Textures .tx au publish', help: 'Un publish de texture écrit aussi un .tx mippé (OpenImageIO).' },
+  conform_tx_colorconvert: { label: 'Convertir la couleur dans le .tx', help: 'Les maps couleur passent en linéaire dans le .tx (sinon espace source).' },
+  proxy_usd:               { label: 'Proxy USD au publish', help: 'Un publish USD d\'asset écrit aussi une geo proxy allégée (purpose proxy).' },
+  proxy_reduction:         { label: 'Réduction du proxy', help: 'Part des triangles retirée (0.9 = il en reste 10 %).' },
   publish_max_parallel:    { label: 'Publishs simultanés sur ce poste', help: 'Les suivants attendent leur tour. Défaut 10.' },
   publish_max_mbps:        { label: 'Débit max par publish (Mo/s)', help: '0 = pas de limite. À régler après mesure.' },
-  portable_paths:          { label: 'Chemins portables $FLUX', help: 'Les chemins donnes a Houdini sont ecrits en $FLUX/... (scenes portables).' },
-  flows_hooks:             { label: 'Flows apres publish', help: 'Un publish reussi peut lancer les flows actifs OnPublish. Non = aucun flow apres publish.' },
-  houdini_autosave_minutes: { label: 'Autosave FLUX Work Houdini (minutes)', help: '0 = pas d autosave. Copie locale de la scene tous les N minutes (3 copies tournantes), proposee a la reprise apres un crash. Defaut 5.' },
-  houdini_backup_keep_days: { label: 'Cleaner des backups Houdini (jours)', help: '0 = cleaner coupe. Les backups Houdini (backup/, *_bak*) et les copies d autosave plus vieux que N jours sont proposes au nettoyage (Disque, et panneau des Supervisors a 13h et 18h). Le plus recent de chaque scene reste. Defaut 14.' },
-  flows_scheduler:        { label: 'Flows actifs sur ce poste', help: 'Horaires, nouveaux fichiers, conditions, scenes ouvertes. Pris en compte au prochain lancement de FLUX.' },
+  portable_paths:          { label: 'Chemins portables $FLUX', help: 'Les chemins donnés à Houdini sont écrits en $FLUX/... (scènes portables).' },
+  flows_hooks:             { label: 'Flows après publish', help: 'Un publish réussi peut lancer les flows actifs OnPublish. Non = aucun flow après publish.' },
+  houdini_autosave_minutes: { label: 'Autosave FLUX Work Houdini (minutes)', help: '0 = pas d\'autosave. Copie locale de la scène tous les N minutes (3 copies tournantes), proposée à la reprise après un crash. Défaut 5.' },
+  houdini_backup_keep_days: { label: 'Cleaner des backups Houdini (jours)', help: '0 = cleaner coupé. Les backups Houdini (backup/, *_bak*) et les copies d\'autosave plus vieux que N jours sont proposés au nettoyage (Disque, et panneau des Supervisors à 13h et 18h). Le plus récent de chaque scène reste. Défaut 14.' },
+  flows_scheduler:        { label: 'Flows actifs sur ce poste', help: 'Horaires, nouveaux fichiers, conditions, scènes ouvertes. Pris en compte au prochain lancement de FLUX.' },
 }
-const SOURCE_LABEL: Record<string, string> = { page: 'regle ici', lancement: 'variable au lancement', defaut: 'defaut' }
+const SOURCE_LABEL: Record<string, string> = { page: 'réglé ici', lancement: 'variable au lancement', defaut: 'défaut' }
 
 const SWITCH_LABELS_EN: Record<string, { label: string; help: string }> = {
   conform_tx:              { label: '.tx textures on publish', help: 'A texture publish also writes a mipmapped .tx (OpenImageIO).' },
@@ -141,7 +141,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
   const saveSwitch = (name: string, value: boolean | number | null) => {
     setError(''); setSaved('')
     api.putAdvancedSwitches({ [name]: value })
-      .then(r => { setSwitches(r); setNumDraft(draftsOf(r)); setSaved('Reglage applique') })
+      .then(r => { setSwitches(r); setNumDraft(draftsOf(r)); setSaved('Réglage appliqué') })
       .catch(e => setError(errMsg(e)))
   }
 
@@ -149,7 +149,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 760 }}>
       {adv && <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.5 }}>
         <AlertTriangle size={14} strokeWidth={1.75} color="var(--warn)" style={{ flexShrink: 0 }} />
-        {tr('Ces reglages changent la facon dont FLUX ecrit les fichiers. Une valeur fausse peut casser les publishs du projet : ne modifie que ce que tu comprends.', 'These settings change the way FLUX writes files. A wrong value can break the project publishes: only change what you understand.')}
+        {tr('Ces réglages changent la façon dont FLUX écrit les fichiers. Une valeur fausse peut casser les publishs du projet : ne modifie que ce que tu comprends.', 'These settings change the way FLUX writes files. A wrong value can break the project publishes: only change what you understand.')}
       </div>}
       {error && <div style={{ fontSize: 11, color: 'var(--err)', whiteSpace: 'pre-wrap' }}>{error}</div>}
       {saved && !error && <div style={{ fontSize: 11, color: 'var(--ok)' }}>{saved}</div>}
@@ -171,7 +171,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
           </div>
           </>}
           {adv && <>
-          <span className="cap">{tr('USD metres par unite', 'USD meters per unit')}</span>
+          <span className="cap">{tr('USD mètres par unité', 'USD meters per unit')}</span>
           <input style={{ ...inputStyle, width: 90 }} value={mpu} onChange={e => setMpu(e.target.value)} />
           <span className="cap">{tr('USD axe vertical', 'USD up axis')}</span>
           <select style={{ ...inputStyle, width: 90 }} value={upAxis} onChange={e => setUpAxis(e.target.value)}>
@@ -180,7 +180,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
           </select>
           <span className="cap">{tr('Config OCIO', 'OCIO config')}</span>
           <input style={inputStyle} value={ocio} onChange={e => setOcio(e.target.value)} placeholder={tr('vide = celle du logiciel', 'empty = the software one')} />
-          <span className="cap">{tr('Variables d\'env (CLE=valeur)', 'Env variables (KEY=value)')}</span>
+          <span className="cap">{tr('Variables d\'env (CLÉ=valeur)', 'Env variables (KEY=value)')}</span>
           <textarea style={{ ...inputStyle, minHeight: 54, resize: 'vertical' }} value={envText} onChange={e => setEnvText(e.target.value)} />
           <span className="cap">{tr('LAST : lien au-dela de (Go)', 'LAST: link above (GB)')}</span>
           <input style={{ ...inputStyle, width: 90 }} value={threshold} onChange={e => setThreshold(e.target.value)} />
@@ -206,7 +206,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 11, color: 'var(--ink)' }}>Flows (graph YAML)</div>
           <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 1 }}>
-            {tr('Editeur de flows. Publish par les flows : Parametres avances du projet, Publish en v2 (ADR 0070).', 'Flow editor. Publish through the flows: advanced project settings, Publish in v2 (ADR 0070).')}
+            {tr('Éditeur de flows. Publish par les flows : Paramètres avancés du projet, Publish en v2 (ADR 0070).', 'Flow editor. Publish through the flows: advanced project settings, Publish in v2 (ADR 0070).')}
           </div>
         </div>
         <Btn sm ghost disabled={!flowRights?.td} title={flowRights?.td ? undefined : tr('Coche TD dans ton profil', 'Tick TD in your profile')} onClick={() => {
@@ -245,7 +245,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
                   <Btn sm ghost onClick={() => saveSwitch(name, Number(numDraft[name]))}>{tr('Appliquer', 'Apply')}</Btn>
                 </div>
               )}
-              <Btn sm ghost disabled={sw.saved === null || sw.saved === undefined} title={tr('Revenir au defaut', 'Back to default')} onClick={() => saveSwitch(name, null)}>
+              <Btn sm ghost disabled={sw.saved === null || sw.saved === undefined} title={tr('Revenir au défaut', 'Back to default')} onClick={() => saveSwitch(name, null)}>
                 <RotateCcw size={10} strokeWidth={2} />
               </Btn>
             </div>

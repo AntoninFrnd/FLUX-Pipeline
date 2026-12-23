@@ -13,7 +13,7 @@ export const DESIGNER_OPTIONS: ExportOption[] = [
   { key: 'maps',  label: 'Maps des outputs', labelEn: 'Output maps', type: 'bool', default: true,  tier: 'common' },
   { key: 'sbsar', label: '.sbsar (cooke)',   type: 'bool', default: false, tier: 'common' },
   { key: 'sbs',   label: '.sbs (source)',    type: 'bool', default: false, tier: 'common',
-    hint: 'La derniere version sauvee du package', hintEn: 'The last saved version of the package' },
+    hint: 'La dernière version sauvée du package', hintEn: 'The last saved version of the package' },
   { key: 'size', label: 'Taille', labelEn: 'Size', type: 'enum', default: '', tier: 'common', dependsOn: 'maps',
     choices: [
       { value: '',     label: 'Taille du graph', labelEn: 'Graph size' },
@@ -33,7 +33,7 @@ export const DESIGNER_OPTIONS: ExportOption[] = [
     ] },
   { key: 'conform_tx', label: 'Conform .tx (Karma)', type: 'bool', default: false, tier: 'common', dependsOn: 'maps' },
   { key: 'tx_only', label: 'Export .tx seulement', labelEn: 'Export .tx only', type: 'bool', default: false, tier: 'common', dependsOn: 'conform_tx',
-    hint: 'Publie le .tx sans la texture source : plus leger', hintEn: 'Publishes the .tx without the source texture: lighter' },
+    hint: 'Publie le .tx sans la texture source : plus léger', hintEn: 'Publishes the .tx without the source texture: lighter' },
 ]
 
 export function defaultDesignerOptions(): Record<string, unknown> {

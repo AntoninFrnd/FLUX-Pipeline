@@ -91,7 +91,7 @@ export function TabMenu({ entries: all, x, y, filter, title, onPick, onClose }: 
         <Icon size={13} strokeWidth={1.75} color={info.color} />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.label}</span>
         {e.prefix && <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>{e.prefix}</span>}
-        {e.origin === 'equipe' && <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>{tr('equipe', 'team')}</span>}
+        {e.origin === 'equipe' && <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>{tr('équipe', 'team')}</span>}
       </div>
     )
   }
@@ -124,7 +124,7 @@ export function TabMenu({ entries: all, x, y, filter, title, onPick, onClose }: 
               )
             })}
         <div style={{ fontSize: 10.5, color: 'var(--ink-4)', padding: '3px 4px 1px', borderTop: '1px solid var(--rule)' }}>
-          {title ?? tr('Entree ajoute le node a la souris', 'Enter adds the node at the mouse')}
+          {title ?? tr('Entrée ajoute le node à la souris', 'Enter adds the node at the mouse')}
         </div>
       </div>
       {!ql && (

@@ -134,7 +134,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
   const [atHour, atMin] = atTime ? atTime.split(':') : ['', '']
   const setWhen = (day: string, hour: string, min: string) => setStartAt(day ? `${day}T${hour || '20'}:${min || '00'}` : '')
   const freezeAtStart = freeze && !!startAt && freezeWhen === 'start'
-  const freezeSummary = !freeze ? 'last' : freezeAtStart ? tr('gele au demarrage', 'frozen at start') : tr('gele', 'frozen')
+  const freezeSummary = !freeze ? 'last' : freezeAtStart ? tr('gelé au démarrage', 'frozen at start') : tr('gelé', 'frozen')
   const whenSummary = `${startAt ? startAt.replace('T', ' ') : tr('Maintenant', 'Now')}  ·  ${freezeSummary}`
 
   // ── last form of this artist: restored once shots are known, saved (debounced) on change ──
@@ -202,13 +202,13 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
       const r = await api.renderSubmit(body)
       setResult(r)
       if (r.dry_run) {
-        toast.success(tr("Simulation : job ecrit, rien n'est envoye a la farm", 'Simulation: job written, nothing sent to the farm'), {
+        toast.success(tr("Simulation : job écrit, rien n'est envoyé à la farm", 'Simulation: job written, nothing sent to the farm'), {
           action: { label: tr('Ouvrir le dossier', 'Open folder'), onClick: () => openFolder(r.files.alf) },
         })
       } else if (startAt) {
         const when = (r.start_at || startAt).replace('T', ' ')
-        toast.success(tr(`Job envoye (jid ${r.jid}), demarrera le ${when}`, `Job sent (jid ${r.jid}), will start on ${when}`))
-      } else toast.success(`${tr('Job envoye', 'Job sent')} (jid ${r.jid})`)
+        toast.success(tr(`Job envoyé (jid ${r.jid}), démarrera le ${when}`, `Job sent (jid ${r.jid}), will start on ${when}`))
+      } else toast.success(`${tr('Job envoyé', 'Job sent')} (jid ${r.jid})`)
       onSubmitted()
     } catch (e) { toast.error(errMsg(e)) }
     finally { setSubmitting(false) }
@@ -217,7 +217,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
   return (
     <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Toggle value={source} onChange={id => pickSource(id as Source)}
-        options={[{ id: 'shot', label: 'Shot' }, { id: 'usd', label: tr('USD publie', 'Published USD') }]} />
+        options={[{ id: 'shot', label: 'Shot' }, { id: 'usd', label: tr('USD publié', 'Published USD') }]} />
 
       {source === 'shot' ? (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -246,10 +246,10 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
         <Row label={tr('Fichier USD', 'USD file')}>
           {libItems.length > 0 && (
             <div style={{ marginBottom: 6 }}>
-              <div style={{ ...hint, marginBottom: 3 }}>{tr('Bibliotheque USD du projet, ou parcourir plus bas', 'Project USD library, or browse below')}</div>
+              <div style={{ ...hint, marginBottom: 3 }}>{tr('Bibliothèque USD du projet, ou parcourir plus bas', 'Project USD library, or browse below')}</div>
               <Select value={libItems.some(i => i.path === usdPath) ? usdPath : undefined}
                 onValueChange={p => { setUsdPath(p); void detectUsdRange(p) }}>
-                <SelectTrigger style={sel} title={tr('Bibliotheque USD du projet', 'Project USD library')} />
+                <SelectTrigger style={sel} title={tr('Bibliothèque USD du projet', 'Project USD library')} />
                 <SelectContent>
                   {libItems.map(i => <SelectItem key={i.path} value={i.path}>{i.label}</SelectItem>)}
                 </SelectContent>
@@ -265,7 +265,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-        <Row label={tr('Image debut', 'Start frame')}>
+        <Row label={tr('Image début', 'Start frame')}>
           <input type="number" style={input} value={frameStart} onChange={e => setFrameStart(e.target.value)} />
         </Row>
         <Row label={tr('Image fin', 'End frame')}>
@@ -280,8 +280,8 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
             </SelectContent>
           </Select>
         </Row>
-        <Row label={tr('Priorite', 'Priority')}
-          help={tr('Defaut 1, >1 = prend une part de la farm aux autres groupes', 'Default 1, >1 = takes farm share from other groups')}>
+        <Row label={tr('Priorité', 'Priority')}
+          help={tr('Défaut 1, >1 = prend une part de la farm aux autres groupes', 'Default 1, >1 = takes farm share from other groups')}>
           <input type="number" min={1} max={10000} style={input} value={priority}
             onChange={e => setPriority(Math.max(1, Math.min(10000, Math.round(Number(e.target.value) || 1))))} />
         </Row>
@@ -348,8 +348,8 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
               <Snowflake size={11} style={{ color: 'var(--ink-3)' }} />
               <Toggle value={freezeWhen} onChange={id => setFreezeWhen(id as RenderFreezeWhen)}
                 options={[
-                  { id: 'start', label: tr('Au demarrage', 'At start'), title: tr('Derniers publishs au moment du rendu', 'Latest publishes when the render starts') },
-                  { id: 'submit', label: tr('Maintenant', 'Now'), title: tr('Versions publiees en ce moment', 'Versions published right now') },
+                  { id: 'start', label: tr('Au démarrage', 'At start'), title: tr('Derniers publishs au moment du rendu', 'Latest publishes when the render starts') },
+                  { id: 'submit', label: tr('Maintenant', 'Now'), title: tr('Versions publiées en ce moment', 'Versions published right now') },
                 ]} />
             </span>
           )}
@@ -357,12 +357,12 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
       </Fold>
 
       {renderer === 'renderman' && (
-        <Fold title="Denoise" summary={denoise ? tr(`Apres le rendu${denoiseCross ? ' · crossframe' : ''}`, `After the render${denoiseCross ? ' · crossframe' : ''}`) : tr('Non', 'No')}
+        <Fold title="Denoise" summary={denoise ? tr(`Après le rendu${denoiseCross ? ' · crossframe' : ''}`, `After the render${denoiseCross ? ' · crossframe' : ''}`) : tr('Non', 'No')}
           open={denoiseOpen} onToggle={() => setDenoiseOpen(o => !o)}>
-          <Row label={tr('Apres ce rendu', 'After this render')}
+          <Row label={tr('Après ce rendu', 'After this render')}
             help={tr('Vers vNNN/denoised, AOV de denoise requis', 'Into vNNN/denoised, denoise AOVs required')}>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              <Check label={tr('Denoiser apres', 'Denoise after')} checked={denoise} onChange={setDenoise} />
+              <Check label={tr('Denoiser après', 'Denoise after')} checked={denoise} onChange={setDenoise} />
               {denoise && <Check label={tr('Entre images (crossframe)', 'Crossframe')} checked={denoiseCross} onChange={setDenoiseCross} />}
             </div>
           </Row>
@@ -380,10 +380,10 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--ink-2)' }}>
           <div>{result.title}{result.frames ? ` (${result.frames})` : ''}</div>
           <div style={hint}>
-            {result.maxactive ? tr(`${result.maxactive} morceaux en parallele max`, `${result.maxactive} chunks at once max`) : tr('Sans limite', 'No limit')}
+            {result.maxactive ? tr(`${result.maxactive} morceaux en parallèle max`, `${result.maxactive} chunks at once max`) : tr('Sans limite', 'No limit')}
             {result.service ? ` ; service : ${result.service}` : ''}
           </div>
-          {result.denoise && <div style={hint}>{tr(`Denoise apres le rendu : ${result.denoise}`, `Denoise after the render: ${result.denoise}`)}</div>}
+          {result.denoise && <div style={hint}>{tr(`Denoise après le rendu : ${result.denoise}`, `Denoise after the render: ${result.denoise}`)}</div>}
           {result.warnings.map((w, i) => <div key={i} style={warnText}>{w}</div>)}
           {result.priority_warning && <div style={warnText}>{result.priority_warning}</div>}
         </div>

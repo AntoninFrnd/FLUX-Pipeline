@@ -15,10 +15,10 @@ export interface FamilyInfo {
 }
 
 export const FAMILY_INFO: Record<Family, FamilyInfo> = {
-  event:    { color: 'var(--fam-event)',    icon: 'Zap',        fr: 'Evenements', en: 'Events' },
+  event:    { color: 'var(--fam-event)',    icon: 'Zap',        fr: 'Événements', en: 'Events' },
   data:     { color: 'var(--fam-data)',     icon: 'Database',   fr: 'Data',       en: 'Data' },
   logic:    { color: 'var(--fam-logic)',    icon: 'Split',      fr: 'Logique',    en: 'Logic' },
-  operator: { color: 'var(--fam-operator)', icon: 'Calculator', fr: 'Operateurs', en: 'Operators' },
+  operator: { color: 'var(--fam-operator)', icon: 'Calculator', fr: 'Opérateurs', en: 'Operators' },
   action:   { color: 'var(--fam-action)',   icon: 'Terminal',   fr: 'Actions',    en: 'Actions' },
   flux:     { color: 'var(--fam-flux)',     icon: 'Workflow',   fr: 'FLUX',       en: 'FLUX' },
   session:  { color: 'var(--fam-session)',  icon: 'Plug',       fr: 'Instances',  en: 'Instances' },

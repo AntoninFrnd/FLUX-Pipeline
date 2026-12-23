@@ -35,25 +35,25 @@ export function JobMenu({ job, pinned, x, y, onPick, onClose }: {
   if (mine && live) {
     items.push(state === 'paused'
       ? { id: 'resume', label: tr('Reprendre', 'Resume'), icon: <Play size={12} /> }
-      : { id: 'pause', label: tr('Pause des nouvelles taches', 'Pause new tasks'), icon: <Pause size={12} /> })
+      : { id: 'pause', label: tr('Pause des nouvelles tâches', 'Pause new tasks'), icon: <Pause size={12} /> })
     if (job.numError > 0) {
       items.push({ id: 'retry', label: tr('Relancer les erreurs', 'Retry errors'), icon: <RotateCcw size={12} /> })
       items.push({ id: 'skip_errors', label: tr('Ignorer les erreurs', 'Skip errors'), icon: <SkipForward size={12} /> })
     }
-    items.push({ id: 'restart', label: tr('Redemarrer le job', 'Restart job'), icon: <RefreshCcw size={12} />, danger: true })
+    items.push({ id: 'restart', label: tr('Redémarrer le job', 'Restart job'), icon: <RefreshCcw size={12} />, danger: true })
     // The engine only shuffles a job still in its queue ("unknown status" on a finished one, job 34031).
     if (state === 'waiting' || state === 'active' || state === 'paused') {
-      items.push({ id: 'shuffle_top', label: tr('Passer en tete de file', 'Shuffle to top'), icon: <ArrowUpToLine size={12} /> })
-      items.push({ id: 'priority', label: tr(`Priorite (${job.priority ?? '?'})...`, `Priority (${job.priority ?? '?'})...`), icon: <ArrowUpDown size={12} /> })
+      items.push({ id: 'shuffle_top', label: tr('Passer en tête de file', 'Shuffle to top'), icon: <ArrowUpToLine size={12} /> })
+      items.push({ id: 'priority', label: tr(`Priorité (${job.priority ?? '?'})...`, `Priority (${job.priority ?? '?'})...`), icon: <ArrowUpDown size={12} /> })
     }
     items.push({ id: 'lock', label: tr('Verrouiller', 'Lock'), icon: <Lock size={12} /> })
-    items.push({ id: 'unlock', label: tr('Deverrouiller', 'Unlock'), icon: <Unlock size={12} /> })
+    items.push({ id: 'unlock', label: tr('Déverrouiller', 'Unlock'), icon: <Unlock size={12} /> })
     items.push({ id: 'archive', label: tr('Archiver', 'Archive'), icon: <ArchiveX size={12} />, danger: true })
   }
   items.push({ id: 'trace', label: tr('Trace (pourquoi il attend)', 'Trace (why it waits)'), icon: <ScanSearch size={12} /> })
   items.push(pinned
-    ? { id: 'unpin', label: tr('Desepingler', 'Unpin'), icon: <PinOff size={12} /> }
-    : { id: 'pin', label: tr('Epingler en haut', 'Pin to top'), icon: <Pin size={12} /> })
+    ? { id: 'unpin', label: tr('Désépingler', 'Unpin'), icon: <PinOff size={12} /> }
+    : { id: 'pin', label: tr('Épingler en haut', 'Pin to top'), icon: <Pin size={12} /> })
 
   return (
     <div ref={ref} onClick={e => e.stopPropagation()}

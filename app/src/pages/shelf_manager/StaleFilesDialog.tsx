@@ -35,10 +35,10 @@ export function StaleFilesDialog({ dcc, version, items, onDone }: {
     setBusy(true); setError('')
     try {
       const res = await api.removeStaleShelfFiles(dcc, version, chosen)
-      const parts = [tr(`${res.removed.length} ancien(s) fichier(s) FLUX supprime(s)`,
+      const parts = [tr(`${res.removed.length} ancien(s) fichier(s) FLUX supprimé(s)`,
                         `${res.removed.length} old FLUX file(s) removed`)]
-      if (res.failed.length) parts.push(tr(`echec : ${res.failed.join(' ; ')}`, `failed: ${res.failed.join(' ; ')}`))
-      if (res.skipped.length) parts.push(tr(`${res.skipped.length} ignore(s) (plus perime(s))`, `${res.skipped.length} skipped (no longer stale)`))
+      if (res.failed.length) parts.push(tr(`échec : ${res.failed.join(' ; ')}`, `failed: ${res.failed.join(' ; ')}`))
+      if (res.skipped.length) parts.push(tr(`${res.skipped.length} ignoré(s) (plus périmé(s))`, `${res.skipped.length} skipped (no longer stale)`))
       onDone(parts.join(' | '))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -54,7 +54,7 @@ export function StaleFilesDialog({ dcc, version, items, onDone }: {
           {tr(`Anciens fichiers FLUX (${dcc} ${version})`, `Old FLUX files (${dcc} ${version})`)}
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 12, lineHeight: 1.5 }}>
-          {tr("Ces fichiers sont a FLUX mais ne sont plus ceux qu'il vient d'installer. Decoche ce que tu veux garder. Les HDA et shelves qui ne sont pas a FLUX ne sont jamais listes.",
+          {tr("Ces fichiers sont à FLUX mais ne sont plus ceux qu'il vient d'installer. Décoche ce que tu veux garder. Les HDA et shelves qui ne sont pas à FLUX ne sont jamais listes.",
               "These files are FLUX's but no longer the ones it just installed. Untick what you want to keep. HDAs and shelves that are not FLUX's are never listed.")}
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--ink-2)', marginBottom: 8, cursor: 'pointer' }}>

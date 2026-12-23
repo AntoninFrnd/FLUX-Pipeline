@@ -51,7 +51,7 @@ function NavItem({ icon: Icon, label, active, indent = false, notif = 0, notifRe
       onDragStart={detachable ? (e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', route!) }) : undefined}
       onDragEnd={detachable ? (e => detachIfOutside(e, route!)) : undefined}
       onContextMenu={detachable ? (e => { e.preventDefault(); window.electronAPI?.detachPage?.(route!) }) : undefined}
-      title={detachable ? tr('Glisser hors de la fenetre ou clic droit : ouvrir dans une fenetre', 'Drag out of the window or right-click: open in its own window') : undefined}
+      title={detachable ? tr('Glisser hors de la fenêtre ou clic droit : ouvrir dans une fenêtre', 'Drag out of the window or right-click: open in its own window') : undefined}
     >
       <span className="glyph"><Icon size={13} strokeWidth={1.75} /></span>
       <span style={{ flex: 1 }}>{label}</span>
@@ -178,10 +178,10 @@ export function Sidebar({ dccStatus }: Props) {
     const label = `${name} :${port}`
     try {
       const r = await api.closeDccInstance(statusKey, port, force)
-      if (r.closed) { toast.success(`${label} ${trNow('ferme', 'closed')}`); return }
+      if (r.closed) { toast.success(`${label} ${trNow('fermé', 'closed')}`); return }
       if (r.needs_force) {
-        toast.warning(trNow(`${label} ne s'est pas ferme`, `${label} did not close`), {
-          description: trNow("Une fenetre d'enregistrement est peut-etre ouverte dans le logiciel, ou la session n'a pas de fenetre. "
+        toast.warning(trNow(`${label} ne s'est pas fermé`, `${label} did not close`), {
+          description: trNow("Une fenêtre d'enregistrement est peut-être ouverte dans le logiciel, ou la session n'a pas de fenêtre. "
             + 'Forcer ferme sans enregistrer.', 'A save dialog may be open in the software, or the session has no window. Force quit without saving.'),
           duration: 12000,
           action: { label: trNow('Forcer', 'Force'), onClick: () => { void closeInstance(statusKey, name, port, true) } },
@@ -511,7 +511,7 @@ export function Sidebar({ dccStatus }: Props) {
         setAutostartInstalled(prev => ({ ...prev, [key]: true }))
         if (key === 'houdini') {
           toast.success(trNow('Plug Houdini installé', 'Houdini plug installed'), {
-            description: trNow('Relance Houdini quand tu le souhaites pour charger le plug et les modifications. Ta session reste ouverte.', 'Restart Houdini when you like to load the plug and the changes. Your session stays open.'),
+            description: trNow('Relance Houdini quand tu le souhaités pour charger le plug et les modifications. Ta session reste ouverte.', 'Restart Houdini when you like to load the plug and the changes. Your session stays open.'),
             duration: 10000,
           })
         }

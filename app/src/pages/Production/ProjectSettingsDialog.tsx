@@ -103,7 +103,7 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
   }
   if (s.type === 'object' && isObject(s.additionalProperties) && s.additionalProperties.type === 'string') {
     const obj = isObject(value) ? value : {}
-    return <label>{title}<BlurText multiline placeholder={tr('CLE=valeur (une par ligne)', 'KEY=value (one per line)')} value={Object.entries(obj).map(([k, v]) => `${k}=${String(v)}`).join('\n')}
+    return <label>{title}<BlurText multiline placeholder={tr('CLÉ=valeur (une par ligne)', 'KEY=value (one per line)')} value={Object.entries(obj).map(([k, v]) => `${k}=${String(v)}`).join('\n')}
       onCommit={text => onChange(Object.fromEntries(text.split('\n').map(l => l.trim()).filter(l => l.includes('=')).map(l => {
         const at = l.indexOf('='); return [l.slice(0, at).trim(), l.slice(at + 1).trim()]
       }).filter(([k]) => k)))} /></label>

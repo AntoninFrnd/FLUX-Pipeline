@@ -125,7 +125,7 @@ export function exportedAttrs(preset: UsdPreset, opts: Record<string, unknown>,
   }
   if (preset === 'camera') {
     return [
-      { usd: trNow('Camera (/cameras/<nom>)', 'Camera (/cameras/<name>)'), houdini: trNow('caméra LOP', 'camera LOP'), what: trNow('focale, apertures, clipping', 'focal length, apertures, clipping'), rename: false },
+      { usd: trNow('Caméra (/cameras/<nom>)', 'Camera (/cameras/<name>)'), houdini: trNow('caméra LOP', 'camera LOP'), what: trNow('focale, apertures, clipping', 'focal length, apertures, clipping'), rename: false },
       { usd: 'xformOp:transform', houdini: 'transform', what: opts.animated === false ? 'position' : trNow('position animée', 'animated position'), rename: false },
     ]
   }

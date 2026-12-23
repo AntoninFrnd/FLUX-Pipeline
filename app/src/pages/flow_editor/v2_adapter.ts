@@ -63,11 +63,11 @@ function specNode(id: string, node: FlowDocNode, spec: SpecIndex[string]): FlowV
     for (const [name, type] of Object.entries(ports.inputs ?? {})) {
       if (seen.has(name)) continue
       seen.add(name)
-      inputs.push({ name, type, value: params[name], doc_fr: 'Entree du flow appele', doc_en: 'Input of the called flow' })
+      inputs.push({ name, type, value: params[name], doc_fr: 'Entrée du flow appelé', doc_en: 'Input of the called flow' })
     }
     for (const [name, type] of Object.entries(ports.outputs ?? {})) {
       if (outputs.some(o => o.name === name)) continue
-      outputs.push({ name, type, doc_fr: 'Sortie du flow appele (son FlowOutput)', doc_en: 'Output of the called flow (its FlowOutput)' })
+      outputs.push({ name, type, doc_fr: 'Sortie du flow appelé (son FlowOutput)', doc_en: 'Output of the called flow (its FlowOutput)' })
     }
   }
   // ADR 0068: an InputsPageReader shows the buttons (exec) and fields of its page (params.ports,

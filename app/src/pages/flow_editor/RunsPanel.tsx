@@ -59,8 +59,8 @@ export function RunsPanel({ flow, project, refreshKey, openRunId, onOpen, onReco
 
   const statusLabel: Record<RunStatus, string> = {
     queued: tr('en attente', 'queued'), running: tr('en cours', 'running'), ok: tr('fini', 'done'),
-    error: tr('erreur', 'error'), cancelled: tr('annule', 'cancelled'), interrupted: tr('interrompu', 'interrupted'),
-    skipped: tr('saute', 'skipped'), refused: tr('refuse', 'refused'),
+    error: tr('erreur', 'error'), cancelled: tr('annulé', 'cancelled'), interrupted: tr('interrompu', 'interrupted'),
+    skipped: tr('sauté', 'skipped'), refused: tr('refusé', 'refused'),
   }
   const logs = record
     ? Object.entries(record.nodes).flatMap(([node, info]) => (info.logs ?? []).map(l => ({ node, ...l })))

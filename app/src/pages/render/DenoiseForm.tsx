@@ -34,8 +34,8 @@ export function DenoiseForm({ project, settings, onSubmitted }: {
         ...(start !== '' ? { frame_start: Number(start) } : {}), ...(end !== '' ? { frame_end: Number(end) } : {}),
       })
       setDone({ title: r.title, output: r.output, count: r.count, warnings: [...r.warnings, ...(r.priority_warning ? [r.priority_warning] : [])] })
-      toast.success(r.dry_run ? tr("Simulation : job denoise ecrit, rien n'est envoye", 'Simulation: denoise job written, nothing sent')
-        : tr(`Denoise envoye (${r.count} images)`, `Denoise sent (${r.count} frames)`), {
+      toast.success(r.dry_run ? tr("Simulation : job denoise écrit, rien n'est envoyé", 'Simulation: denoise job written, nothing sent')
+        : tr(`Denoise envoyé (${r.count} images)`, `Denoise sent (${r.count} frames)`), {
         action: { label: tr('Ouvrir le dossier', 'Open folder'), onClick: () => openFolder(r.files.alf) },
       })
       onSubmitted()
@@ -47,7 +47,7 @@ export function DenoiseForm({ project, settings, onSubmitted }: {
     <button type="button" onClick={() => setOpen(o => !o)}
       style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
       {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-      <span style={{ ...lbl, marginBottom: 0 }}>{tr('Denoiser une sequence deja rendue', 'Denoise an already rendered sequence')}</span>
+      <span style={{ ...lbl, marginBottom: 0 }}>{tr('Denoiser une séquence déjà rendue', 'Denoise an already rendered sequence')}</span>
     </button>
   )
   if (!open) return <div style={card}>{head}</div>
@@ -55,7 +55,7 @@ export function DenoiseForm({ project, settings, onSubmitted }: {
   return (
     <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {head}
-      <Row label={tr('Sequence (une image, un motif #### ou le dossier)', 'Sequence (one frame, a #### pattern or the folder)')}
+      <Row label={tr('Séquence (une image, un motif #### ou le dossier)', 'Sequence (one frame, a #### pattern or the folder)')}
         help={tr('RenderMan denoise_batch sur la farm, vers <dossier>/denoised. Les images doivent avoir les AOV de denoise RenderMan.',
           'RenderMan denoise_batch on the farm, into <folder>/denoised. The frames need the RenderMan denoise AOVs.')}>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -64,10 +64,10 @@ export function DenoiseForm({ project, settings, onSubmitted }: {
         </div>
       </Row>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Row label={tr('Image debut (vide = premiere)', 'Start frame (empty = first)')}>
+        <Row label={tr('Image début (vide = première)', 'Start frame (empty = first)')}>
           <input type="number" style={input} value={start} onChange={e => setStart(e.target.value)} />
         </Row>
-        <Row label={tr('Image fin (vide = derniere)', 'End frame (empty = last)')}>
+        <Row label={tr('Image fin (vide = dernière)', 'End frame (empty = last)')}>
           <input type="number" style={input} value={end} onChange={e => setEnd(e.target.value)} />
         </Row>
       </div>

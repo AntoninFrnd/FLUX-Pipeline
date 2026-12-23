@@ -35,7 +35,7 @@ export function NodeWriterDialog({ open, onClose, onSaved }: { open: boolean; on
     flowsApi.saveTeamNode(name, code)
       .then(r => {
         if (r.error) { setErr(r.error); onSaved(); return }
-        toast.success(tr(`Node ${name} enregistre (equipe)`, `Node ${name} saved (team)`))
+        toast.success(tr(`Node ${name} enregistré (équipe)`, `Node ${name} saved (team)`))
         onSaved()
         onClose()
       })
@@ -49,14 +49,14 @@ export function NodeWriterDialog({ open, onClose, onSaved }: { open: boolean; on
         <Dialog.Overlay className="flow-dialog-overlay" />
         <Dialog.Content className="flow-dialog" aria-describedby={undefined} style={{ width: 760, top: '8%' }}>
           <div className="flow-dialog-heading">
-            <Dialog.Title>{tr('Nouveau node Python (equipe)', 'New Python node (team)')}</Dialog.Title>
+            <Dialog.Title>{tr('Nouveau node Python (équipe)', 'New Python node (team)')}</Dialog.Title>
             <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
           </div>
           <label className="flow-dialog-label">{tr('Nom du fichier', 'File name')}</label>
           <input value={name} onChange={e => setName(e.target.value.toLowerCase())} className="flow-dialog-input" />
           <div className="flow-dialog-hint">
             {folder ? `${folder}\\${name}.py` : `config/extensions/nodes/${name}.py`}
-            {' · '}{tr('partage avec l\'equipe, recharge sans redemarrer', 'shared with the team, reloaded without a restart')}
+            {' · '}{tr('partagé avec l\'équipe, recharge sans redémarrer', 'shared with the team, reloaded without a restart')}
           </div>
           <textarea value={code} onChange={e => setCode(e.target.value)} spellCheck={false} rows={22}
                     style={{ marginTop: 6, fontFamily: 'var(--mono)', fontSize: 11, background: 'var(--paper-2)', color: 'var(--ink)', border: '1px solid var(--rule-2)', borderRadius: 6, padding: 8, resize: 'vertical' }} />

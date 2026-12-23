@@ -42,7 +42,7 @@ const TABS: { key: Tab; label: string; labelEn: string; hint: string; hintEn: st
   { key: 'doc',      label: 'Doc',    labelEn: 'Doc',      hint: 'Manuels de FLUX et des Flows', hintEn: 'FLUX and Flows manuals' },
 ]
 const SUBS: { key: Sub; label: string; labelEn: string }[] = [
-  { key: 'settings', label: 'Réglages', labelEn: 'Settings' }, { key: 'disk', label: 'Disque', labelEn: 'Disk' }, { key: 'templates', label: 'Editeur de Template', labelEn: 'Template Editor' },
+  { key: 'settings', label: 'Réglages', labelEn: 'Settings' }, { key: 'disk', label: 'Disque', labelEn: 'Disk' }, { key: 'templates', label: 'Éditeur de Template', labelEn: 'Template Editor' },
 ]
 const UNLOCK_KEY = 'settings.advancedUnlocked'
 

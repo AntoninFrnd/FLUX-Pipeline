@@ -35,7 +35,7 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
     if (openJid === jid) { setOpenJid(null); return }
     setOpenJid(jid); setTasks([])
     try { setTasks((await api.renderJobTasks(project, jid)).tasks ?? []) }
-    catch (e) { toast.error(`${tr('Taches indisponibles', 'Tasks unavailable')} : ${errMsg(e)}`) }
+    catch (e) { toast.error(`${tr('Tâches indisponibles', 'Tasks unavailable')} : ${errMsg(e)}`) }
   }
   const showLog = async (jid: number, tid: number) => {
     if (logOf?.tid === tid) { setLogOf(null); return }
@@ -45,15 +45,15 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
   }
   // Confirmation for what cannot be undone from FLUX (archive can: "Restaurer" in its toast).
   const CONFIRM: Partial<Record<RenderJobAction, (t: string) => string>> = {
-    kill: t => tr(`Arreter le job "${t}" ?`, `Kill job "${t}"?`),
-    restart: t => tr(`Redemarrer "${t}" ? Toutes les taches repartent de zero (images refaites).`, `Restart "${t}"? Every task runs again.`),
-    skip_errors: t => tr(`Ignorer les taches en erreur de "${t}" ? Leurs images manqueront.`, `Skip error tasks of "${t}"? Their frames will be missing.`),
-    archive: t => tr(`Archiver "${t}" ? Il disparait de la liste (restaurable).`, `Archive "${t}"? It leaves the list (can be restored).`),
+    kill: t => tr(`Arrêter le job "${t}" ?`, `Kill job "${t}"?`),
+    restart: t => tr(`Redémarrer "${t}" ? Toutes les tâches repartent de zéro (images refaites).`, `Restart "${t}"? Every task runs again.`),
+    skip_errors: t => tr(`Ignorer les tâches en erreur de "${t}" ? Leurs images manqueront.`, `Skip error tasks of "${t}"? Their frames will be missing.`),
+    archive: t => tr(`Archiver "${t}" ? Il disparaît de la liste (restaurable).`, `Archive "${t}"? It leaves the list (can be restored).`),
   }
   const DONE: Partial<Record<RenderJobAction, string>> = {
-    skip_errors: tr('Erreurs ignorees', 'Errors skipped'), restart: tr('Job redemarre', 'Job restarted'),
-    shuffle_top: tr('Job en tete de file', 'Job moved to top'), lock: tr('Job verrouille', 'Job locked'),
-    unlock: tr('Job deverrouille', 'Job unlocked'), restore: tr('Job restaure', 'Job restored'),
+    skip_errors: tr('Erreurs ignorées', 'Errors skipped'), restart: tr('Job redémarré', 'Job restarted'),
+    shuffle_top: tr('Job en tête de file', 'Job moved to top'), lock: tr('Job verrouillé', 'Job locked'),
+    unlock: tr('Job déverrouillé', 'Job unlocked'), restore: tr('Job restauré', 'Job restored'),
   }
   const jobAction = async (j: RenderJob, action: RenderJobAction) => {
     const ask = CONFIRM[action]
@@ -61,7 +61,7 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
     try {
       await api.renderJobAction(project, j.jid, action)
       if (action === 'archive') {
-        toast.success(tr(`"${j.title}" archive`, `"${j.title}" archived`), {
+        toast.success(tr(`"${j.title}" archivé`, `"${j.title}" archived`), {
           action: { label: tr('Restaurer', 'Restore'), onClick: () => void jobAction(j, 'restore') },
         })
       } else if (DONE[action]) toast.success(DONE[action]!)
@@ -71,14 +71,14 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
 
   // Priority of one of my FLUX jobs (tq chpri): higher = dispatched first, within the team's farm share.
   const changePriority = async (j: RenderJob) => {
-    const raw = window.prompt(tr(`Priorite de "${j.title}" (1 = comme tout le monde, plus haut = avant)`,
+    const raw = window.prompt(tr(`Priorité de "${j.title}" (1 = comme tout le monde, plus haut = avant)`,
       `Priority of "${j.title}" (1 = like everyone, higher = first)`), String(j.priority ?? 1))
     if (raw === null) return
     const value = Math.round(Number(raw))
-    if (!Number.isInteger(value) || value < 1 || value > 10000) { toast.error(tr('Priorite entre 1 et 10000', 'Priority between 1 and 10000')); return }
+    if (!Number.isInteger(value) || value < 1 || value > 10000) { toast.error(tr('Priorité entre 1 et 10000', 'Priority between 1 and 10000')); return }
     try {
       const r = await api.renderJobPriority(project, j.jid, value)
-      toast.success(tr(`Priorite ${value}`, `Priority ${value}`), { description: r.priority_warning ?? undefined })
+      toast.success(tr(`Priorité ${value}`, `Priority ${value}`), { description: r.priority_warning ?? undefined })
       reload()
     } catch (e) { toast.error(errMsg(e)) }
   }
@@ -114,21 +114,21 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <Toggle value={scope} onChange={id => setScope(id as RenderJobScope)}
-          options={[{ id: 'all', label: tr('Toute la farm', 'Whole farm') }, { id: 'team', label: tr('Equipe', 'Team') },
+          options={[{ id: 'all', label: tr('Toute la farm', 'Whole farm') }, { id: 'team', label: tr('Équipe', 'Team') },
             { id: 'mine', label: tr('Mes jobs FLUX', 'My FLUX jobs') }]} />
         <Toggle value={stateFilter} onChange={id => setStateFilter(id as StateFilter)}
-          options={[{ id: 'all', label: tr('Tous etats', 'Any state') }, { id: 'active', label: tr('En cours', 'Running') },
+          options={[{ id: 'all', label: tr('Tous états', 'Any state') }, { id: 'active', label: tr('En cours', 'Running') },
             { id: 'error', label: tr('Erreur', 'Error') }, { id: 'done', label: tr('Fini', 'Done') },
             { id: 'paused', label: 'Pause' }, { id: 'waiting', label: tr('En attente', 'Waiting') }]} />
         <Toggle value={String(days)} onChange={id => setDays(Number(id))}
           options={[{ id: '7', label: tr('7 j', '7 d') }, { id: '30', label: tr('30 j', '30 d') }, { id: '90', label: tr('90 j', '90 d') }]} />
       </div>
       {dryRun && jobs.length > 0 && (
-        <Banner>{tr('Simulation : actions bloquees', 'Simulation: actions blocked')}</Banner>
+        <Banner>{tr('Simulation : actions bloquées', 'Simulation: actions blocked')}</Banner>
       )}
       {shownJobs.length === 0 ? (
         <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-          {dryRun && jobs.length === 0 ? tr('Mode simulation : pont Tractor non configure', 'Simulation mode: Tractor bridge not configured') : tr('Aucun job.', 'No jobs.')}
+          {dryRun && jobs.length === 0 ? tr('Mode simulation : pont Tractor non configuré', 'Simulation mode: Tractor bridge not configured') : tr('Aucun job.', 'No jobs.')}
         </div>
       ) : (
         // flexShrink 0: with overflow hidden a flex item shrinks to the window and clips the list, so the page
@@ -164,7 +164,7 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
                     <span style={{ color: 'var(--ink-3)', minWidth: 28 }}>{pct}%</span>
                   </div>
                   <div style={{ color: 'var(--ink-3)' }} title={runningTitle}>{j.numActive}</div>
-                  <div style={{ color: 'var(--err)' }} title={tr('Taches en erreur', 'Tasks in error')}>{j.numError > 0 ? `${j.numError} ${tr('err.', 'err.')}` : ''}</div>
+                  <div style={{ color: 'var(--err)' }} title={tr('Tâches en erreur', 'Tasks in error')}>{j.numError > 0 ? `${j.numError} ${tr('err.', 'err.')}` : ''}</div>
                   <div style={{ color: 'var(--ink-3)' }} title={String(j.spooltime ?? '')}>{shortDate(j.spooltime)}</div>
                   <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }} onClick={e => e.stopPropagation()}>
                     {/* Actions only on FLUX jobs that can still change (never on a finished or deleted job). */}
@@ -173,7 +173,7 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
                         ? <button type="button" style={btn()} title={tr('Reprendre', 'Resume')} onClick={() => void jobAction(j, 'resume')}><Play size={11} /></button>
                         : <button type="button" style={btn()} title="Pause" onClick={() => void jobAction(j, 'pause')}><Pause size={11} /></button>}
                       {j.numError > 0 && <button type="button" style={btn()} title={tr('Relancer les erreurs', 'Retry errors')} onClick={() => void jobAction(j, 'retry')}><RotateCcw size={11} /></button>}
-                      <button type="button" style={btn(false, true)} title={tr('Arreter', 'Kill')} onClick={() => void jobAction(j, 'kill')}><Square size={11} /></button>
+                      <button type="button" style={btn(false, true)} title={tr('Arrêter', 'Kill')} onClick={() => void jobAction(j, 'kill')}><Square size={11} /></button>
                     </>}
                     {out && <button type="button" style={btn()} title={tr('Ouvrir le dossier', 'Open folder')} onClick={() => openDir(out)}><FolderOpen size={11} /></button>}
                     <button type="button" style={btn()} title={tr('Autres actions (ou clic droit)', 'More actions (or right click)')}
@@ -194,7 +194,7 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
                 {open && (
                   <div style={{ padding: '4px 12px 10px 28px', fontSize: 11, color: 'var(--ink-2)' }}>
                     {j.comment && <div style={{ ...hint, marginBottom: 4 }}>{j.comment}</div>}
-                    {tasks.length === 0 && <div style={hint}>{tr('Chargement des taches...', 'Loading tasks...')}</div>}
+                    {tasks.length === 0 && <div style={hint}>{tr('Chargement des tâches...', 'Loading tasks...')}</div>}
                     {tasks.map(t => (
                       <div key={t.tid}>
                         <div onClick={() => void showLog(j.jid, t.tid)} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0', cursor: 'pointer' }}>

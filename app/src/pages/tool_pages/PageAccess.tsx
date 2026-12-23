@@ -69,8 +69,8 @@ export function AccessPicker({ value, onChange }: { value: PageAccess | undefine
         <Chips title={tr('Personnes', 'People')} options={names} value={cur.users ?? []} onChange={v => patch({ users: v })} />
         <div className="tp-note" style={{ color: 'var(--ink-4)' }}>
           {isEveryone(value)
-            ? tr('Rien de coche : la page reste pour tout le monde.', 'Nothing ticked: the page stays for everyone.')
-            : tr('Les autres ne la voient pas (sauf qui edite les pages, sous "Other tools").', 'The others do not see it (except page editors, under "Other tools").')}
+            ? tr('Rien de coché : la page reste pour tout le monde.', 'Nothing ticked: the page stays for everyone.')
+            : tr('Les autres ne la voient pas (sauf qui édite les pages, sous "Autres outils").', 'The others do not see it (except page editors, under "Other tools").')}
         </div>
       </>}
     </div>
