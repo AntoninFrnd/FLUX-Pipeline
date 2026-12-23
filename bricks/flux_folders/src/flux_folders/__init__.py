@@ -11,7 +11,7 @@ from flux_folders.core.ports import (
     ProjectSetup,
     TokenStore,
 )
-from flux_folders.core.project_schema import PROJECT_SCHEMA, resolution_of, validate_project_config
+from flux_folders.core.project_schema import PROJECT_SCHEMA, fps_of, resolution_of, validate_project_config
 from flux_folders.core.relative_path import relative_path
 from flux_folders.infrastructure import preset_library
 from flux_folders.infrastructure.hython import hython_name, run_offline
@@ -46,6 +46,7 @@ __all__ = [
     "TaskFolders",
     "TokenStore",
     "ensure_artist_folders",
+    "fps_of",
     "hython_name",
     "is_direct_project_dir",
     "preset_library",

@@ -3,8 +3,8 @@
 The engine is the flux_launcher brick (bricks/flux_launcher): DCC detection, detached launch with a clean
 environment, bridge installs. This door plugs into it what only the FLUX backend knows: the exe paths
 chosen in the user settings (core.config), the frame-range startup scripts of backend/resources/startup
-with the FLUX default range, the Unreal host project (dcc.api, ADR 0052), and the version of each software
-the active project asks for (project.json "software_versions").
+with the FLUX default range, the Unreal host project (dcc.api, ADR 0052), and what the active project asks for:
+its frame rate and the version of each software (project.json "fps" and "software_versions").
 
 The detector and the launcher are built at each call, so a test that patches core.config or a name of this
 door (start_detached) is followed. The function names are the ones callers used before the brick existed.
@@ -18,6 +18,7 @@ from typing import cast
 
 from core import config, paths
 from core.constants import DEFAULT_FRAME_END, DEFAULT_FRAME_START
+from flux_folders import fps_of
 from flux_launcher import (
     LAUNCHER_KEYS,
     Detector,
@@ -123,7 +124,9 @@ def clean_environment() -> dict[str, str]:
 
 
 def launch_dcc(dcc_name: str, scene: str | None = None, version: str | None = None) -> bool:
-    """Start *dcc_name* detached from FLUX, on *scene* or empty on the FLUX frame range; True once started.
+    """Start *dcc_name* detached from FLUX, on *scene* or empty; True once started.
+
+    Empty, it starts on the FLUX frame range and the frame rate of the active project.
 
     *version* is for this launch only; without it, the version the active project asks for. Neither: the exe of
     the settings, else the newest install. VersionNotInstalledError when the version is not on this machine.
@@ -141,20 +144,29 @@ def _detector() -> Detector:
 
 
 def _launcher() -> Launcher:
-    empty_scene_start = EmptySceneStart(startup_scripts(STARTUP_DIR), DEFAULT_FRAME_START, DEFAULT_FRAME_END)
+    settings = _project_settings()
+    empty_scene_start = EmptySceneStart(
+        startup_scripts(STARTUP_DIR),
+        DEFAULT_FRAME_START,
+        DEFAULT_FRAME_END,
+        fps_of(settings) if settings else None,
+    )
     return Launcher(_detector(), start_detached, os.environ, empty_scene_start, _unreal_host_project)
 
 
-def _project_version(launcher_key: str) -> str | None:
-    """The version of *launcher_key* chosen in the settings of the active project, None without a choice."""
+def _project_settings() -> dict[str, object]:
+    """The settings of the active project, {} without a project."""
     from features.folder_manager import api as folders_door  # noqa: PLC0415  it imports this door back
 
     project = project_utils.get_current_project()
     if not project:
-        return None
+        return {}
+    return folders_door.read_project_config(paths.get_project_path(project)) or {}
 
-    settings = folders_door.read_project_config(paths.get_project_path(project)) or {}
-    versions = settings.get("software_versions")
+
+def _project_version(launcher_key: str) -> str | None:
+    """The version of *launcher_key* chosen in the settings of the active project, None without a choice."""
+    versions = _project_settings().get("software_versions")
     if not isinstance(versions, dict):
         return None
     return cast("dict[str, str]", versions).get(launcher_key)

@@ -25,7 +25,7 @@ class RenderScene(unittest.TestCase):
         self.project = Path(self.tmp.name) / "PROJ"
         self.project.mkdir()
         (self.project / "project.json").write_text(json.dumps(
-            {"project_id": "x", "fps": 24, "resolution": [2048, 858]}), encoding="utf-8")
+            {"project_id": "x", "fps": 25, "resolution": [2048, 858]}), encoding="utf-8")
         self.shots = [("seq001", "shot010"), ("seq001", "shot020"), ("seq002", "shot010")]
         staged = [{"seq": "seq001", "shot": "shot010", "range": [1001, 1048], "fps": 24.0}]
         self.patches = [
@@ -44,6 +44,7 @@ class RenderScene(unittest.TestCase):
         plan = hr.build_plan(self.project, "seq001")
         self.assertEqual(plan["seq"], "seq001")
         self.assertEqual(plan["resolution"], [2048, 858])
+        self.assertEqual(plan["fps"], 25)
         self.assertEqual([s["shot"] for s in plan["shots"]], ["shot010", "shot020"])
         by_name = {s["shot"]: s for s in plan["shots"]}
         self.assertEqual(by_name["shot010"]["range"], [1001, 1048])
@@ -63,7 +64,7 @@ class RenderScene(unittest.TestCase):
     def test_script_loads_the_template_and_grows_the_shot_blocks(self) -> None:
         script = render_scene_script(hr.build_plan(self.project, "seq001"), "C:/p/seq001_render")
         compile(script, "render_scene", "exec")                       # valid Python for hython
-        for needle in ("hou.hipFile.load", 'createNode("flux_sequence"', 'structure.setInput(0, top)',
+        for needle in ("hou.hipFile.load", 'hou.setFps(plan["fps"]', 'createNode("flux_sequence"', 'structure.setInput(0, top)',
                        'ns["grow_to"]', "reconstruis les HDA", "hou.setSessionModuleSource",
                        'plan["template_seq"]'):
             self.assertIn(needle, script, needle)

@@ -147,6 +147,11 @@ class ProjectVersion(unittest.TestCase):
         answer, exe = self.launch(version="2025")
         self.assertEqual((answer["launched"], exe), (True, self.maya_2025))
 
+    def test_empty_scene_gets_the_frame_rate_of_the_project(self):
+        self.settings = {"fps": 25}
+        self.launch()
+        self.assertEqual(self.start.call_args.args[1]["FLUX_FPS"], "25")
+
     def test_background_tools_use_the_project_version(self):
         for exe in (self.maya_2025, self.maya_2026):
             Path(exe).with_name("mayapy.exe").write_bytes(b"")

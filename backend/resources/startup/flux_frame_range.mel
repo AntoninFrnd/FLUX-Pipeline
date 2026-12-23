@@ -1,7 +1,7 @@
 // flux_frame_range.mel - run by Maya's -script flag when FLUX launches Maya without a scene.
-// Sets the FLUX default frame range on the new empty scene. The range comes from the
-// FLUX_FRAME_START / FLUX_FRAME_END env vars set by the launcher (features/launcher/api.py),
-// 1001-1050 when missing.
+// Sets the frame rate of the project (FLUX_FPS, Maya's own when missing) and the FLUX default frame
+// range (FLUX_FRAME_START / FLUX_FRAME_END, 1001-1050 when missing) on the new empty scene. The launcher
+// sets these env vars (features/launcher/api.py).
 
 global proc flux_apply_frame_range()
 {
@@ -11,6 +11,12 @@ global proc flux_apply_frame_range()
     string $e = `getenv "FLUX_FRAME_END"`;
     if ($s != "") $start = $s;
     if ($e != "") $end = $e;
+
+    // Before the range: changing the rate moves it. Maya refuses the rates outside its own list.
+    string $fps = `getenv "FLUX_FPS"`;
+    if ($fps != "" && catchQuiet(`currentUnit -time ($fps + "fps")`))
+        warning ("[FLUX] Maya has no " + $fps + " fps, set the frame rate by hand");
+
     playbackOptions -minTime $start -maxTime $end -animationStartTime $start -animationEndTime $end;
     currentTime $start;
     print ("[FLUX] frame range " + $start + "-" + $end + "\n");

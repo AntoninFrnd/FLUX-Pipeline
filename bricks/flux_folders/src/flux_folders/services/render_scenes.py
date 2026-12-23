@@ -6,7 +6,7 @@ renderpass). FLUX only adds:
     last block, shifted like the others, never deletes;
   * per shot block, the render chain crypto_shotnnn -> render_settings_shotnnn -> flux_render_shotnnn (copied from
     block 1's) and its ROP /out/render_<seq>_shotnnn (node names lowercase, ADR 0097);
-  * the project resolution on every Render Settings, the sequence name on the ROPs.
+  * the project frame rate, the project resolution on every Render Settings, the sequence name on the ROPs.
 The shot blocks are slots (shot001, shot002...): the artist puts a FLUX Shot Import at the top of a branch to load a
 shot, FLUX Render follows it. Made in an isolated hython; an existing render scene is never overwritten.
 """
@@ -63,6 +63,7 @@ class RenderScenes:
         self,
         tokens: TokenStore,
         resolution: Callable[[Path], list[int]],
+        fps: Callable[[Path], float],
         stage_shots: StageShots,
         hdas: HdaSource,
         run_hython: HythonRunner,
@@ -70,6 +71,7 @@ class RenderScenes:
     ) -> None:
         self._tokens = tokens
         self._resolution = resolution
+        self._fps = fps
         self._stage_shots = stage_shots
         self._hdas = hdas
         self._run_hython = run_hython
@@ -180,6 +182,7 @@ class RenderScenes:
             "shots": shots,
             "blocks": max(MIN_SHOT_BLOCKS, len(shots)),
             "resolution": self._resolution(project_path),
+            "fps": self._fps(project_path),
             "template": str(self.template).replace("\\", "/"),
             "template_seq": TEMPLATE_SEQ,
             "required": list(REQUIRED_TYPES),

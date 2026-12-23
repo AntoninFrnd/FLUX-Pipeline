@@ -74,8 +74,8 @@ class Launching(unittest.TestCase):
         detector = Detector(ChosenPaths(exe or self.exe), self.no_installs)
         return Launcher(detector, self.start, {"PYTHONPATH": "leak"}, empty_scene_start, default_scene)
 
-    def frame_range(self, script=None):
-        return EmptySceneStart({"maya": ("-script", str(script or self.script))}, 1001, 1050)
+    def frame_range(self, script=None, fps=None):
+        return EmptySceneStart({"maya": ("-script", str(script or self.script))}, 1001, 1050, fps)
 
     def test_empty_maya_runs_the_frame_range_script(self):
         self.assertTrue(self.launcher(self.frame_range()).launch_dcc("maya"))
@@ -83,6 +83,12 @@ class Launching(unittest.TestCase):
         self.assertEqual(arguments, [self.exe, "-script", str(self.script)])
         self.assertEqual((environment["FLUX_FRAME_START"], environment["FLUX_FRAME_END"]), ("1001", "1050"))
         self.assertNotIn("PYTHONPATH", environment)
+        self.assertNotIn("FLUX_FPS", environment)
+
+    def test_empty_maya_gets_the_frame_rate(self):
+        for fps, sent in ((25, "25"), (24.0, "24"), (23.976, "23.976")):
+            self.assertTrue(self.launcher(self.frame_range(fps=fps)).launch_dcc("maya"))
+            self.assertEqual(self.started[-1][1]["FLUX_FPS"], sent)
 
     def test_scene_keeps_its_own_range(self):
         self.assertTrue(self.launcher(self.frame_range()).launch_dcc("maya", r"D:\prod\render.ma"))

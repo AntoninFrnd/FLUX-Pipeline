@@ -1,4 +1,4 @@
-"""Start DCCs detached from the launcher, with a clean environment, on a scene or on the pipe's frame range.
+"""Start DCCs detached from the launcher, with a clean environment, on a scene or on the pipe's frame range and rate.
 
 A DCC must never be a child of the FLUX backend: closing FLUX kills the backend's process tree, and with
 it an open Maya with unsaved work. The process start is a port (StartProcess) so the rules stay testable.
@@ -54,12 +54,14 @@ class Launcher:
         environment = self.clean_environment()
         startup = ()
 
-        # An empty Maya or Houdini starts on the pipe's frame range; a scene keeps its own.
+        # An empty Maya or Houdini starts on the pipe's frame range and rate; a scene keeps its own.
         if not scene:
             startup = self._startup_arguments(launcher_key)
         if startup:
             environment["FLUX_FRAME_START"] = str(self._empty_scene_start.frame_start)
             environment["FLUX_FRAME_END"] = str(self._empty_scene_start.frame_end)
+        if startup and self._empty_scene_start.fps:
+            environment["FLUX_FPS"] = f"{self._empty_scene_start.fps:g}"
 
         return self.launch_exe(exe, scene, startup=startup, environment=environment, label=launcher_key)
 
