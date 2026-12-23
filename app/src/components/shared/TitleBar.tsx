@@ -19,12 +19,12 @@ interface Props {
 }
 
 /* ── bouton traffic light ── */
-function WinBtn({ hoverBg, icon: Icon, action }: {
-  hoverBg: string; icon: LucideIcon; action: () => void
+function WinBtn({ hoverBg, icon: Icon, action, label }: {
+  hoverBg: string; icon: LucideIcon; action: () => void; label: string
 }) {
   const [hov, setHov] = useState(false)
   return (
-    <div
+    <div role="button" aria-label={label}
       onClick={action}
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
@@ -263,12 +263,12 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
 
       {/* ── traffic lights ── */}
       <div className="no-drag" style={{ display: 'flex', gap: 7, alignItems: 'center', marginLeft: 4, flexShrink: 0 }}>
-        <WinBtn hoverBg="#ffbd2e" icon={Minus}     action={() => window.electronAPI?.windowMinimize()} />
-        <WinBtn hoverBg="#28c940" icon={Maximize2} action={() => window.electronAPI?.windowMaximize()} />
+        <WinBtn hoverBg="#ffbd2e" icon={Minus}     label={tr('Réduire', 'Minimize')} action={() => window.electronAPI?.windowMinimize()} />
+        <WinBtn hoverBg="#28c940" icon={Maximize2} label={tr('Agrandir', 'Maximize')} action={() => window.electronAPI?.windowMaximize()} />
         {/* A detached page window (U4) closes at once, once the page guards agree
             (closeGuard.ts: the Flows editor saves first); the slide-to-confirm is only
             for the main window, which quits FLUX. */}
-        <WinBtn hoverBg="#ff5f57" icon={X}         action={() => {
+        <WinBtn hoverBg="#ff5f57" icon={X}         label={tr('Fermer', 'Close')} action={() => {
           if (!IS_DETACHED_WINDOW) { setConfirmClose(true); return }
           runCloseGuards().then(ok => { if (ok) window.electronAPI?.windowClose() })
         }} />

@@ -264,7 +264,7 @@ function Cards({ page, widget: w, project, preview }: DataWidgetProps) {
                style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 60 }}>
             {group && <div className="cap" style={{ display: 'flex', alignItems: 'center' }}>
               <span style={{ flex: 1 }}>{col.label}</span>
-              {canEdit && <button type="button" className="btn ghost sm" onClick={() => setAdding(col.value)}><Plus size={11} /></button>}
+              {canEdit && <button aria-label={tr('Ajouter', 'Add')} type="button" className="btn ghost sm" onClick={() => setAdding(col.value)}><Plus size={11} /></button>}
             </div>}
             {!group && canEdit && <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding('')}><Plus size={11} /> {tr('Carte', 'Card')}</button>}
             {adding === col.value && <RecordForm fields={writable(fields)} initial={group ? { [group.id]: groupValue(col.value) } : {}}
@@ -278,7 +278,7 @@ function Cards({ page, widget: w, project, preview }: DataWidgetProps) {
                   {others.map(f => fieldText(r, f) && <div key={f.id} className="tp-note" style={{ color: 'var(--ink-3)' }}>{f.label || f.id} : {fieldText(r, f)}</div>)}
                   <div className="tp-note" style={{ color: 'var(--ink-4)', display: 'flex' }}>
                     <span style={{ flex: 1 }}>{r._by}</span>
-                    {canEdit && <button type="button" className="btn ghost sm" style={{ padding: '0 4px' }} onClick={() => { data.del(r.rid).catch(fail) }}><Trash2 size={11} /></button>}
+                    {canEdit && <button aria-label={tr('Supprimer', 'Delete')} type="button" className="btn ghost sm" style={{ padding: '0 4px' }} onClick={() => { data.del(r.rid).catch(fail) }}><Trash2 size={11} /></button>}
                   </div>
                 </div>)}
           </div>
@@ -331,9 +331,9 @@ function Calendar({ page, widget: w, project, preview }: DataWidgetProps) {
   return (
     <div style={box}>
       <Title w={w} right={<div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-        <button type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={13} /></button>
+        <button aria-label={tr('Mois précédent', 'Previous month')} type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={13} /></button>
         <span style={{ fontSize: 12, minWidth: 120, textAlign: 'center' }}>{label}</span>
-        <button type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={13} /></button>
+        <button aria-label={tr('Mois suivant', 'Next month')} type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={13} /></button>
       </div>} />
       {(adding || editingRec) && dateField && <div style={{ padding: 8 }}>
         <RecordForm fields={writable(fields)}

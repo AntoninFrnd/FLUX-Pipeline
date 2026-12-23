@@ -74,7 +74,7 @@ function OptionsEditor({ options, onChange }: { options: { value: string; label?
         <div key={k} style={{ display: 'flex', gap: 4, marginBottom: 3 }}>
           <input value={o.value} placeholder={tr('valeur', 'value')} onChange={e => onChange(options.map((x, j) => j === k ? { ...x, value: e.target.value } : x))} style={{ ...propInput, fontFamily: 'var(--mono)' }} />
           <input value={o.label ?? ''} placeholder={tr('libellé', 'label')} onChange={e => onChange(options.map((x, j) => j === k ? { ...x, label: e.target.value } : x))} style={propInput} />
-          <button type="button" className="btn ghost sm" onClick={() => onChange(options.filter((_, j) => j !== k))}><Trash2 size={11} /></button>
+          <button aria-label={tr('Supprimer', 'Delete')} type="button" className="btn ghost sm" onClick={() => onChange(options.filter((_, j) => j !== k))}><Trash2 size={11} /></button>
         </div>
       ))}
       <button type="button" className="btn ghost sm" onClick={() => onChange([...options, { value: `v${options.length + 1}` }])}><Plus size={11} /> {tr('Option', 'Option')}</button>
@@ -264,7 +264,7 @@ export function DataProps({ spec, scope, onPatch, onRemove }: { spec: PageDataSp
                 {FIELD_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
               <input type="checkbox" title={tr('Obligatoire', 'Required')} checked={!!f.required} onChange={e => setFields(fields.map((x, j) => j === k ? { ...x, required: e.target.checked || undefined } : x), `d:${spec.id}:f${k}:req`)} />
-              <button type="button" className="btn ghost sm" onClick={() => setFields(fields.filter((_, j) => j !== k), `d:${spec.id}:rm${k}`)}><Trash2 size={11} /></button>
+              <button aria-label={tr('Supprimer', 'Delete')} type="button" className="btn ghost sm" onClick={() => setFields(fields.filter((_, j) => j !== k), `d:${spec.id}:rm${k}`)}><Trash2 size={11} /></button>
             </div>
           ))}
           {fields.filter(f => f.type === 'select').map(f => (

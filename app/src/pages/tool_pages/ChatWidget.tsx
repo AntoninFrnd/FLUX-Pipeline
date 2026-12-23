@@ -547,7 +547,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                    maxLength={fieldEdit.field === 'topic' ? 1000 : fieldEdit.field === 'voice_status' ? 120 : 32}
                    onKeyDown={e => { if (e.key === 'Enter') saveField(); if (e.key === 'Escape') setFieldEdit(null) }} style={{ ...input, flex: 1 }} />
             <button type="button" className="btn sm" onClick={saveField}>{tr('Enregistrer', 'Save')}</button>
-            <button type="button" className="btn ghost sm" onClick={() => setFieldEdit(null)}><X size={12} /></button>
+            <button aria-label={tr('Fermer', 'Close')} type="button" className="btn ghost sm" onClick={() => setFieldEdit(null)}><X size={12} /></button>
           </div>
         )}
         {accessEdit && (
@@ -567,7 +567,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                 {tr('Les leads et superviseurs voient tous les canaux. Visible dans FLUX seulement : le fichier du chat reste lisible sur le partage.',
                     'Leads and supervisors see every channel. FLUX visibility only: the chat file stays readable on the share.')}</span>
               <button type="button" className="btn sm" onClick={() => saveAccess(accessEdit)}>{tr('Enregistrer', 'Save')}</button>
-              <button type="button" className="btn ghost sm" onClick={() => setAccessEdit(null)}><X size={12} /></button>
+              <button aria-label={tr('Fermer', 'Close')} type="button" className="btn ghost sm" onClick={() => setAccessEdit(null)}><X size={12} /></button>
             </div>
           </div>
         )}
@@ -707,7 +707,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
         <div style={{ width: 300, flex: 'none', borderLeft: '1px solid var(--rule)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid var(--rule)' }}>
             <b style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{forum ? postTitle(root) : tr('Fil', 'Thread')}</b><span style={{ flex: 1 }} />
-            <button type="button" className="btn ghost sm" onClick={() => setThread(null)}><X size={12} /></button>
+            <button aria-label={tr('Fermer', 'Close')} type="button" className="btn ghost sm" onClick={() => setThread(null)}><X size={12} /></button>
           </div>
           <div style={{ flex: 1, overflow: 'auto', padding: '6px 4px' }}>
             <Message m={root} users={userSet} reacts={reactions.get(root.id)} replies={0} pinned={pins.has(root.id)} lead={lead}
@@ -922,7 +922,7 @@ function Composer({ users, project, placeholder, commands, onCommand, onSend }: 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
           {files.map(f => <span key={f.file} className="tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <Paperclip size={10} />{f.name}
-            <button type="button" onClick={() => setFiles(x => x.filter(y => y.file !== f.file))} style={iconBtn}><X size={10} /></button></span>)}
+            <button aria-label={tr('Retirer le fichier', 'Remove the file')} type="button" onClick={() => setFiles(x => x.filter(y => y.file !== f.file))} style={iconBtn}><X size={10} /></button></span>)}
         </div>
       )}
       <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
@@ -930,7 +930,7 @@ function Composer({ users, project, placeholder, commands, onCommand, onSend }: 
                                                  onClick={() => { void pick() }}><Paperclip size={13} /></button>}
         <textarea value={text} onChange={e => { setText(e.target.value); setAsking(null) }} onKeyDown={onKey} rows={2} placeholder={placeholder}
                   style={{ ...input, flex: 1, height: 'auto', resize: 'none', padding: 6, fontFamily: 'inherit' }} />
-        <button type="button" className="btn sm" disabled={busy || (!text.trim() && !files.length)} onClick={() => { void submit() }}><Send size={13} /></button>
+        <button aria-label={tr('Envoyer', 'Send')} type="button" className="btn sm" disabled={busy || (!text.trim() && !files.length)} onClick={() => { void submit() }}><Send size={13} /></button>
       </div>
     </div>
   )

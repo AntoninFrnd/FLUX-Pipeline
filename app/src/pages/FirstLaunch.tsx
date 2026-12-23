@@ -212,7 +212,7 @@ export function FirstLaunch() {
                   boxSizing: 'border-box',
                 }}
               />
-              <div
+              <div role="button"
                 onClick={() => void handleBrowse()}
                 title={tr('Parcourir…', 'Browse…')}
                 style={{
