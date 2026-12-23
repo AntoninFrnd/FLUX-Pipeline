@@ -1,5 +1,5 @@
 // TaskDetail — the light task panel (2026-11-06): status, artist, last publish, version,
-// Ouvrir, Folder Manager, then folded notes, comments, subtasks, publishes, media, USD, path.
+// Importer, Folder Manager, then folded notes, comments, subtasks, publishes, media, USD, path.
 //
 // Also used for the Subtask view; when `subtaskFilter` is set, the Subtasks
 // section is hidden and detail state (notes/completion/comments) writes into
@@ -216,7 +216,7 @@ export function TaskDetail({
             </label>
           )}
           <div className="task-panel-actions">
-            <OpenInMenu project={project || ''} relPath={selRel} label={tr('Ouvrir', 'Open')} />
+            <OpenInMenu project={project || ''} relPath={selRel} label={tr('Importer', 'Import')} />
             <button onClick={openTaskFolder} title={tr('Ouvrir dans le Folder Manager', 'Open in the Folder Manager')} className="task-panel-btn">
               <FolderTree size={11} strokeWidth={1.75} />Folder Manager
             </button>
@@ -595,7 +595,7 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
   const { tr } = useTr()
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
   const comment = (p.description || '').trim()
-  // "Ouvrir dans >" like the Folder Manager (2026-09-26): the published file.
+  // "Importer dans >" like the Folder Manager (2026-09-26): the published file.
   const { project } = useProject()
   const rel = p.dest_folder && project ? projectRelPath(project, `${p.dest_folder}/${p.file}`) : ''
   return (

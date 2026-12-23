@@ -17,7 +17,7 @@ import { useProject } from '../../ProjectContext'
 import { useSessionState } from '../../hooks/useSessionState'
 import { FileSvg, FolderSvg, getExt, parseVersionMeta } from './icons'
 import { ContextMenu, DeleteModal, MoveModal, RenameModal } from './ItemModals'
-import { buildOpenInTargets } from './open_in'
+import { doubleClickTarget, fileExt, importTargets } from './open_in'
 import {
   TILE_SIZES, USD_EXTS, currentItemKey, resolveOpenPath, sameNav, savedKey, trNow, useFolderManager,
 } from './shared'
@@ -90,7 +90,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
 
   // Context menu & item modals
   const [ctxMenu, setCtxMenu]             = useState<CtxMenu | null>(null)
-  // V4: what "Ouvrir dans..." loads for the right-clicked USD file (asset first, layer second).
+  // V4: what "Importer dans" loads for the right-clicked USD file (asset first, layer second).
   const [loadTargets, setLoadTargets]     = useState<{ name: string; lt: LoadTargets } | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<ExplorerItem[] | null>(null)
   const [deleteError, setDeleteError]     = useState('')
@@ -345,13 +345,6 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
 
   // ── Item actions ────────────────────────────────────────────────────────────
 
-  const handleDoubleClick = useCallback((item: ExplorerItem) => {
-    if (!item.isDir) return
-    fm.addToRecents(item, nav)
-    if (nav.kind === 'root') navigateTo({ kind: 'inside', project: item.name, subpath: [] })
-    else navigateTo({ kind: 'inside', project: nav.project, subpath: [...nav.subpath, item.name] })
-  }, [nav, navigateTo, fm])
-
   const handleRightClick = useCallback((e: React.MouseEvent, item: ExplorerItem) => {
     e.preventDefault()
     e.stopPropagation()
@@ -364,13 +357,31 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
     setCtxMenu({ x: e.clientX, y: e.clientY, items: ctxItems })
     setLoadTargets(null)
     const one = ctxItems.length === 1 ? ctxItems[0] : null
-    if (one && !one.isDir && nav.kind === 'inside' && USD_EXTS.has('.' + (one.name.split('.').pop() ?? '').toLowerCase())) {
+    if (one && !one.isDir && nav.kind === 'inside' && USD_EXTS.has(fileExt(one.name))) {
       const rel = [...nav.subpath, one.name].join('/')
       api.getLoadTargets(nav.project, rel)
         .then(lt => setLoadTargets({ name: one.name, lt }))
         .catch(() => setLoadTargets(null))
     }
   }, [selectedNames, items, nav])
+
+  // A folder is entered; a file is imported into the software that can take it, or its
+  // menu opens when several can.
+  const handleDoubleClick = useCallback(async (e: React.MouseEvent, item: ExplorerItem) => {
+    if (item.isDir) {
+      fm.addToRecents(item, nav)
+      if (nav.kind === 'root') navigateTo({ kind: 'inside', project: item.name, subpath: [] })
+      else navigateTo({ kind: 'inside', project: nav.project, subpath: [...nav.subpath, item.name] })
+      return
+    }
+    if (nav.kind !== 'inside') return
+    const rel = [...nav.subpath, item.name].join('/')
+    const lt = USD_EXTS.has(fileExt(item.name)) ? await api.getLoadTargets(nav.project, rel).catch(() => null) : null
+    const target = doubleClickTarget(importTargets({ project: nav.project, rel, dccStatus: fm.dccStatus, loadTargets: lt }))
+    if (target === 'choose') handleRightClick(e, item)
+    else if (target) target.run()
+    else toast.info(tr(`Aucun logiciel ouvert ne peut importer ${item.name}`, `No open software can import ${item.name}`))
+  }, [nav, navigateTo, fm, handleRightClick, tr])
 
   const handleRename = useCallback(async (item: ExplorerItem, newName: string) => {
     if (nav.kind !== 'inside') return
@@ -779,7 +790,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                       lastClickedRef.current = item.name
                       setSelectedNames(new Set([item.name]))
                     }}
-                    onDoubleClick={e => { e.stopPropagation(); handleDoubleClick(item) }}
+                    onDoubleClick={e => { e.stopPropagation(); void handleDoubleClick(e, item) }}
                     onContextMenu={e => handleRightClick(e, item)}
                     onMouseEnter={() => setHoveredName(item.name)}
                     onMouseLeave={() => setHoveredName(null)}
@@ -861,9 +872,9 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
           onDelete={() => setDeleteConfirm(ctxMenu.items)}
           onCopyPath={ctxMenu.items.length === 1 ? () => handleCopyPath(ctxMenu.items[0]) : undefined}
           onCopyRelativePath={ctxMenu.items.length === 1 ? () => void handleCopyRelativePath(ctxMenu.items[0]) : undefined}
-          openInTargets={nav.kind === 'inside'
-            ? buildOpenInTargets({ project: nav.project, subpath: nav.subpath, items: ctxMenu.items,
-                                   dccStatus: fm.dccStatus, loadTargets })
+          openInTargets={nav.kind === 'inside' && ctxMenu.items.length === 1 && !ctxMenu.items[0].isDir
+            ? importTargets({ project: nav.project, rel: [...nav.subpath, ctxMenu.items[0].name].join('/'), dccStatus: fm.dccStatus,
+                              loadTargets: loadTargets?.name === ctxMenu.items[0].name ? loadTargets.lt : null })
             : []}
           onClose={() => setCtxMenu(null)}
         />

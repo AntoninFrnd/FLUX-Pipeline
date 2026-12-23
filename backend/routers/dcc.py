@@ -27,7 +27,7 @@ from core.publish_store import publish_layout, resolve
 from dcc import texture_convert
 from dcc.houdini import autostart as _houdini_autostart
 from dcc.houdini import client as houdini_bridge
-from dcc.houdini import houdini_export, houdini_import
+from dcc.houdini import houdini_export, houdini_import, scene_import
 from dcc.houdini.hda import (
     flux_anim_hda,
     flux_crowd_hda,
@@ -295,6 +295,15 @@ def _existing_project(project: str, status: int = 404) -> Path:
     if not project_path.exists():
         raise HTTPException(status_code=status, detail=f"Projet introuvable : {project}")
     return project_path
+
+
+def _project_file(project: str, rel_path: str) -> Path:
+    """Existing file of the project; a path that leaves the project folder is refused like a missing one."""
+    project_path = _existing_project(project).resolve()
+    target = (project_path / rel_path).resolve()
+    if not paths.is_subpath(target, project_path) or not target.is_file():
+        raise HTTPException(status_code=404, detail=f"Fichier introuvable : {rel_path}")
+    return target
 
 
 class ActiveInstanceRequest(BaseModel):
@@ -593,10 +602,7 @@ async def houdini_import_lop(req: HoudiniLopImportRequest) -> JsonDict:
 
     if req.mode not in ("reference", "payload", "sublayer"):
         raise HTTPException(status_code=400, detail=f"Mode inconnu : {req.mode}")
-    pp = paths.get_project_path(req.project)
-    target = (pp / req.rel_path).resolve()
-    if not pp.exists() or not paths.is_subpath(target, pp.resolve()) or not target.is_file():
-        raise HTTPException(status_code=404, detail=f"Fichier introuvable : {req.rel_path}")
+    target = _project_file(req.project, req.rel_path)
 
     file_value = str(target)
     from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
@@ -609,6 +615,28 @@ async def houdini_import_lop(req: HoudiniLopImportRequest) -> JsonDict:
     if not resp.get("ok"):
         raise HTTPException(status_code=503, detail=resp.get("error", "Import LOP echoue"))
     return resp
+
+
+class HoudiniSceneImportRequest(BaseModel):
+    project: str
+    rel_path: str
+    accept_license: bool = False  # the artist agreed that the session becomes non-commercial
+
+
+@router.post("/houdini/import/scene")
+async def houdini_import_scene(req: HoudiniSceneImportRequest) -> JsonDict:
+    """Merge a .hip of the project into the scene open in Houdini, which keeps its name and its unsaved work."""
+    scene = _project_file(req.project, req.rel_path)
+    if scene.suffix.lower() not in scene_import.SCENE_EXTS:
+        raise HTTPException(status_code=400, detail=f"Pas une scene Houdini : {scene.name}")
+
+    loop = asyncio.get_running_loop()
+    response = await loop.run_in_executor(
+        None, lambda: scene_import.import_scene(scene, accept_license=req.accept_license)
+    )
+    if not response.get("ok"):
+        raise HTTPException(status_code=503, detail=response.get("error", "Import de la scene echoue"))
+    return response
 
 
 @router.post("/houdini/importer/create_node")
@@ -635,8 +663,8 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
     selected_file = ""
     if req.rel_path and req.project:
         pp = paths.get_project_path(req.project)
-        cand = pp / req.rel_path.replace("/", "\\")
-        if cand.exists():
+        cand = (pp / req.rel_path).resolve()
+        if paths.is_subpath(cand, pp.resolve()) and cand.exists():
             selected_file = str(cand)
 
     # F2: store portable "$FLUX/..." tokens on the created / re-pathed node so the
@@ -1053,11 +1081,7 @@ async def maya_import_file(req: MayaImportRequest) -> JsonDict:
     if ext not in _MAYA_IMPORT_EXTS:
         raise HTTPException(status_code=400, detail=f"Format non supporté pour l'import Maya : {ext}")
 
-    project_path = _existing_project(req.project_name, status=400)
-
-    file_path = project_path / req.rel_path.replace("/", "\\")
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail=f"Fichier introuvable : {file_path}")
+    file_path = _project_file(req.project_name, req.rel_path)
     if req.mode == "proxy" and ext not in _USD_IMPORT_EXTS:
         raise HTTPException(status_code=400, detail="Le mode proxy USD ne s'applique qu'a un fichier USD")
 

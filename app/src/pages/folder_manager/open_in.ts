@@ -1,6 +1,7 @@
-// "Open in" targets of the Folder Manager right-click menu: every currently-CONNECTED
-// DCC that can import the clicked file. Plain functions (no view state) so every
-// explorer view shares them.
+// "Import into" targets of a project file: every currently-CONNECTED DCC that can import
+// it. One list for the Folder Manager (right click, double click) and for the ImportMenu
+// of the other pages. FLUX never opens a scene, it imports it into the open one
+// (the maintainer, 2026-12-23), so no save can be overwritten.
 
 import { toast } from 'sonner'
 import { api } from '../../api/client'
@@ -8,7 +9,6 @@ import type { LoadTargets } from '../../api/client'
 import { readActiveInstancePort } from '../../hooks/useActiveInstances'
 import type { DccStatusMap } from '../../types'
 import { USD_EXTS, trNow } from './shared'
-import type { ExplorerItem } from './shared'
 
 // Files a Houdini LOP loads directly (USD + Houdini's USD file format plugins).
 const LOP_IMPORT_EXTS = new Set(['.usd', '.usda', '.usdc', '.usdz', '.abc', '.bgeo', '.sc', '.geo', '.obj',
@@ -16,18 +16,23 @@ const LOP_IMPORT_EXTS = new Set(['.usd', '.usda', '.usdc', '.usdz', '.abc', '.bg
 const LOP_MODE_LABELS = { reference: 'Reference', payload: 'Payload', sublayer: 'Sublayer' } as const
 type LopMode = keyof typeof LOP_MODE_LABELS
 
+// What the import node of a SOP / OBJ network reads (backend houdini_import._EXT_MAP).
+const HOUDINI_IMPORT_EXTS = new Set(['.usd', '.usda', '.usdc', '.usdz', '.abc', '.bgeo', '.sc', '.geo', '.obj',
+                                     '.fbx', '.vdb', '.ply', '.stl'])
+const HOUDINI_SCENE_EXTS = new Set(['.hip', '.hiplc', '.hipnc'])
+
 const MAYA_IMPORT_EXTS = new Set(['.obj', '.fbx', '.ma', '.mb', '.abc', '.usd', '.usda', '.usdc', '.usdz'])
 
 // Nuke Read supports image/plate formats; Photoshop opens raster/PSD files.
 const NUKE_IMPORT_EXTS = new Set(['.exr', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.dpx', '.mov', '.psd', '.hdr', '.tga'])
 const PS_OPEN_EXTS     = new Set(['.psd', '.psb', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.gif'])
 // Marvelous import_api: meshes, its own project / garment / avatar / fabric files, DXF patterns.
-export const MARVELOUS_IMPORT_EXTS = new Set(['.obj', '.fbx', '.abc', '.glb', '.gltf', '.zprj', '.zpac', '.avt', '.zfab', '.dxf'])
+const MARVELOUS_IMPORT_EXTS = new Set(['.obj', '.fbx', '.abc', '.glb', '.gltf', '.zprj', '.zpac', '.avt', '.zfab', '.dxf'])
 
-const isOffline = (msg: string) => /urlopen|refused|connect|actively refused|WinError/i.test(msg)
+const isOffline = (msg: string) => /urlopen|refused|connect|actively refused|WinError|répond pas/i.test(msg)
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : trNow('Erreur inconnue', 'Unknown error'))
 
-async function openInHoudini(project: string, rel_path: string, name: string) {
+async function importInHoudini(project: string, rel_path: string, name: string) {
   // DCC imports can take a while (big USD stages): keep a spinner toast until done.
   const id = toast.loading(trNow(`Import de ${name} dans Houdini…`, `Importing ${name} into Houdini…`))
   try {
@@ -54,6 +59,34 @@ async function openInHoudini(project: string, rel_path: string, name: string) {
   }
 }
 
+/** Merge a .hip into the open Houdini scene, which keeps its name and its unsaved work. */
+export async function importSceneInHoudini(project: string, rel_path: string, name: string, acceptLicense = false): Promise<void> {
+  const id = toast.loading(trNow(`Import de ${name} dans la scène Houdini ouverte…`, `Importing ${name} into the open Houdini scene…`))
+  try {
+    const scene = (await api.importSceneInHoudini(project, rel_path, acceptLicense)).result
+    if (scene.needs_license_confirmation) {
+      toast.dismiss(id)
+      const agreed = window.confirm(trNow(
+        `${name} est une scène ${scene.license} (licence limitée).\nL'importer passe tout ce Houdini en ${scene.license} : la scène ouverte sera enregistrée avec cette licence, sans retour possible.\n\nImporter quand même ?`,
+        `${name} is a ${scene.license} scene (limited license).\nImporting it turns this whole Houdini into ${scene.license}: the open scene will be saved with that license, with no way back.\n\nImport anyway?`))
+      if (agreed) await importSceneInHoudini(project, rel_path, name, true)
+      return
+    }
+    if (scene.license_changed) {
+      toast.warning(trNow(`${name} importé : ce Houdini est maintenant en licence ${scene.license}`, `${name} imported: this Houdini now runs as ${scene.license}`), { id, duration: 10000 })
+    } else if (scene.warning) {
+      toast.warning(trNow(`${name} importé, Houdini signale : ${scene.warning}`, `${name} imported, Houdini reports: ${scene.warning}`), { id, duration: 10000 })
+    } else {
+      toast.success(trNow(`${name} importé dans la scène Houdini ouverte`, `${name} imported into the open Houdini scene`), { id })
+    }
+  } catch (e) {
+    const msg = errMsg(e)
+    toast.error(isOffline(msg)
+      ? trNow('Houdini non connecté : lance Houdini depuis FLUX puis réessaie', 'Houdini not connected: launch Houdini from FLUX then try again')
+      : trNow(`Import Houdini échoué : ${msg}`, `Houdini import failed: ${msg}`), { id })
+  }
+}
+
 async function importHoudiniLop(project: string, rel_path: string, name: string, mode: LopMode) {
   const label = LOP_MODE_LABELS[mode]
   const id = toast.loading(trNow(`${label} de ${name} dans Houdini…`, `${label} of ${name} in Houdini…`))
@@ -72,20 +105,20 @@ async function importHoudiniLop(project: string, rel_path: string, name: string,
   }
 }
 
-async function openInMaya(project: string, rel_path: string, name: string, mode: 'import' | 'proxy' = 'import') {
+async function importInMaya(project: string, rel_path: string, name: string, mode: 'import' | 'proxy' = 'import') {
   const id = toast.loading(trNow(`Import de ${name} dans Maya…`, `Importing ${name} into Maya…`))
   try {
     await api.importFileInMaya(project, rel_path, readActiveInstancePort('Maya') ?? undefined, mode)
     toast.success(trNow(`${name} importé dans Maya`, `${name} imported into Maya`), { id })
   } catch (e) {
     const msg = errMsg(e)
-    toast.error(msg.includes('répond pas')
+    toast.error(isOffline(msg)
       ? trNow('Maya non connecté : ouvre Maya avec le bridge FLUX actif (commandPort 7001)', 'Maya not connected: open Maya with the FLUX bridge active (commandPort 7001)')
       : trNow(`Import Maya échoué : ${msg}`, `Maya import failed: ${msg}`), { id })
   }
 }
 
-async function openInNuke(project: string, rel_path: string, name: string) {
+async function importInNuke(project: string, rel_path: string, name: string) {
   const id = toast.loading(trNow(`Import de ${name} dans Nuke…`, `Importing ${name} into Nuke…`))
   try {
     await api.nukeImportPath(project, rel_path)
@@ -95,7 +128,7 @@ async function openInNuke(project: string, rel_path: string, name: string) {
   }
 }
 
-export async function openInMarvelous(project: string, rel_path: string, name: string) {
+async function importInMarvelous(project: string, rel_path: string, name: string) {
   const id = toast.loading(trNow(`Import de ${name} dans Marvelous…`, `Importing ${name} into Marvelous…`))
   try {
     await api.importInMarvelous(project, rel_path)
@@ -115,65 +148,61 @@ async function openInPhotoshop(project: string, rel_path: string, name: string) 
   }
 }
 
-export function buildOpenInTargets(args: {
+export interface ImportTarget { soft: string; label: string; run: () => void }
+
+/** Extension of *name* in lower case, with its dot. */
+export const fileExt = (name: string) => '.' + (name.split('.').pop() ?? '').toLowerCase()
+
+/** Targets of one file, the usual one of each software first. *loadTargets*: what the pipeline loads for a USD file. */
+export function importTargets({ project, rel, dccStatus, loadTargets }: {
   project:     string
-  subpath:     string[]
-  items:       ExplorerItem[]
+  rel:         string   // project-relative file path
   dccStatus:   DccStatusMap
-  loadTargets: { name: string; lt: LoadTargets } | null
-}): { dcc: string; onClick: () => void }[] {
-  const { project, subpath, items, dccStatus, loadTargets } = args
-  if (items.length !== 1) return []
-  const item = items[0]
-  if (item.isDir) return []
-  const rel = [...subpath, item.name].join('/')
-  const ext = '.' + (item.name.split('.').pop() ?? '').toLowerCase()
-  const houdini = !!dccStatus['Houdini']?.connected
-  const maya    = !!dccStatus['Maya']?.connected
-  const targets: { dcc: string; onClick: () => void }[] = []
-  // V4 (ADR 0019 points 5 and 7): a USD file opens what the pipeline loads (the asset,
-  // the decor or the shot), the department layer alone comes second.
-  const lt = loadTargets?.name === item.name ? loadTargets.lt : null
+  loadTargets: LoadTargets | null
+}): ImportTarget[] {
+  const name = rel.split('/').pop() || rel
+  const ext = fileExt(name)
+  const connected = (soft: string) => !!dccStatus[soft]?.connected
+  const targets: ImportTarget[] = []
+  const add = (soft: string, label: string, run: () => Promise<void>) => targets.push({ soft, label, run: () => void run() })
+
   // Houdini LOP: this exact file as Reference / Payload / Sublayer, into the
   // selected LOP of that kind or a new one (any USD-readable format).
-  const lopTargets = houdini && LOP_IMPORT_EXTS.has(ext)
-    ? (Object.keys(LOP_MODE_LABELS) as LopMode[]).map(mode => ({
-        dcc: `Houdini LOP : ${LOP_MODE_LABELS[mode]}`,
-        onClick: () => void importHoudiniLop(project, rel, item.name, mode),
-      }))
-    : []
-  if (USD_EXTS.has(ext) && lt) {
-    for (const t of lt.targets) {
-      const label = t.primary ? t.label : trNow('couche seule', 'layer only')
-      if (houdini) {
-        targets.push({ dcc: `Houdini : ${label}`, onClick: () => void openInHoudini(project, t.rel_path, item.name) })
-      }
-      if (maya) {
-        targets.push({ dcc: trNow(`Maya : ${label} (aplati)`, `Maya: ${label} (flattened)`), onClick: () => void openInMaya(project, t.rel_path, item.name) })
-        if (t.primary) {
-          targets.push({ dcc: trNow(`Maya : ${label} (proxy USD, variantes)`, `Maya: ${label} (USD proxy, variants)`), onClick: () => void openInMaya(project, t.rel_path, item.name, 'proxy') })
-        }
+  const addLops = () => {
+    if (!connected('Houdini') || !LOP_IMPORT_EXTS.has(ext)) return
+    for (const mode of Object.keys(LOP_MODE_LABELS) as LopMode[]) {
+      add('Houdini', `Houdini LOP : ${LOP_MODE_LABELS[mode]}`, () => importHoudiniLop(project, rel, name, mode))
+    }
+  }
+
+  // V4 (ADR 0019 points 5 and 7): a USD file loads what the pipeline loads (the asset,
+  // the decor or the shot), the department layer alone comes second.
+  if (USD_EXTS.has(ext) && loadTargets) {
+    for (const t of loadTargets.targets) {
+      const what = t.primary ? t.label : trNow('couche seule', 'layer only')
+      if (connected('Houdini')) add('Houdini', `Houdini : ${what}`, () => importInHoudini(project, t.rel_path, name))
+      if (connected('Maya')) {
+        add('Maya', trNow(`Maya : ${what} (aplati)`, `Maya: ${what} (flattened)`), () => importInMaya(project, t.rel_path, name))
+        if (t.primary) add('Maya', trNow(`Maya : ${what} (proxy USD, variantes)`, `Maya: ${what} (USD proxy, variants)`), () => importInMaya(project, t.rel_path, name, 'proxy'))
       }
     }
-    targets.push(...lopTargets)
+    addLops()
     return targets
   }
-  if (houdini) {
-    targets.push({ dcc: 'Houdini', onClick: () => void openInHoudini(project, rel, item.name) })
-  }
-  targets.push(...lopTargets)
-  if (maya && MAYA_IMPORT_EXTS.has(ext)) {
-    targets.push({ dcc: 'Maya', onClick: () => void openInMaya(project, rel, item.name) })
-  }
-  if (dccStatus['Nuke']?.connected && NUKE_IMPORT_EXTS.has(ext)) {
-    targets.push({ dcc: 'Nuke', onClick: () => void openInNuke(project, rel, item.name) })
-  }
-  if (dccStatus['Marvelous']?.connected && MARVELOUS_IMPORT_EXTS.has(ext)) {
-    targets.push({ dcc: 'Marvelous', onClick: () => void openInMarvelous(project, rel, item.name) })
-  }
+
+  if (connected('Houdini') && HOUDINI_SCENE_EXTS.has(ext)) add('Houdini', 'Houdini', () => importSceneInHoudini(project, rel, name))
+  if (connected('Houdini') && HOUDINI_IMPORT_EXTS.has(ext)) add('Houdini', 'Houdini', () => importInHoudini(project, rel, name))
+  addLops()
+  if (connected('Maya') && MAYA_IMPORT_EXTS.has(ext)) add('Maya', 'Maya', () => importInMaya(project, rel, name))
+  if (connected('Nuke') && NUKE_IMPORT_EXTS.has(ext)) add('Nuke', 'Nuke', () => importInNuke(project, rel, name))
+  if (connected('Marvelous') && MARVELOUS_IMPORT_EXTS.has(ext)) add('Marvelous', 'Marvelous', () => importInMarvelous(project, rel, name))
   // Photoshop is external COM (no scan entry); offer it for raster/PSD files.
-  if (PS_OPEN_EXTS.has(ext)) {
-    targets.push({ dcc: 'Photoshop', onClick: () => void openInPhotoshop(project, rel, item.name) })
-  }
+  if (PS_OPEN_EXTS.has(ext)) add('Photoshop', 'Photoshop', () => openInPhotoshop(project, rel, name))
   return targets
+}
+
+/** What a double click does: import when one software can take the file, "choose" when several can. */
+export function doubleClickTarget(targets: ImportTarget[]): ImportTarget | 'choose' | null {
+  if (!targets.length) return null
+  return targets.every(t => t.soft === targets[0].soft) ? targets[0] : 'choose'
 }

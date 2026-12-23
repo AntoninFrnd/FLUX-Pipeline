@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, Trash2 } from 'lucide-react'
 import { api } from '../../api/client'
 import { FolderSvg } from './icons'
+import type { ImportTarget } from './open_in'
 import type { ExplorerItem } from './shared'
 import { useTr } from '../../i18n'
 
@@ -188,13 +189,13 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
   onCopyPath?:      () => void
   onCopyRelativePath?: () => void
   // Every currently-connected, import-capable DCC for this item (built from live status).
-  openInTargets?:   { dcc: string; onClick: () => void }[]
+  openInTargets?:   ImportTarget[]
   onClose:          () => void
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const { tr } = useTr()
   const [openInHovered, setOpenInHovered] = useState(false)
-  // "Open in" submenu: opens on the left / moves up when the window has no room
+  // "Import into" submenu: opens on the left / moves up when the window has no room
   // (2026-09-26: half of it was off screen, right of the Folder Manager).
   const subRef = useRef<HTMLDivElement>(null)
   const [subFlip, setSubFlip] = useState<{ left: boolean; dy: number }>({ left: false, dy: 0 })
@@ -289,7 +290,7 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
               background: openInHovered ? 'var(--accent-soft)' : 'transparent',
               transition: 'background 0.06s',
             }}>
-              <span>Open in</span>
+              <span>{tr('Importer dans', 'Import into')}</span>
               <ChevronRight size={11} strokeWidth={2} />
             </div>
             {openInHovered && (
@@ -302,9 +303,9 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
               }}>
                 {openInTargets.map(target => (
                   <div
-                    key={target.dcc}
-                    onClick={() => { target.onClick(); onClose() }}
-                    title={target.dcc}
+                    key={target.label}
+                    onClick={() => { target.run(); onClose() }}
+                    title={target.label}
                     style={{
                       padding: '6px 12px', fontSize: 11, cursor: 'pointer',
                       color: 'var(--ink-2)', display: 'block',
@@ -314,7 +315,7 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
                     onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-soft)' }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                   >
-                    {target.dcc}
+                    {target.label}
                   </div>
                 ))}
               </div>

@@ -261,33 +261,6 @@ async def work_start(req: LockRequest) -> dict[str, Any]:
     )
 
 
-class LaunchRequest(BaseModel):
-    path: str
-
-
-@router.post("/open")
-async def work_open(req: LockRequest) -> dict[str, Any]:
-    """Production "Ouvrir le travail Houdini": the task's scene (w000 copied first when
-    it has none) sent to a running Houdini, which asks the artist when its scene is not
-    blank; no Houdini answering -> a new one on the scene."""
-    from dcc.houdini import work_open as wo  # noqa: PLC0415 - loaded on use
-
-    started = await work_start(req)
-    res = await asyncio.get_running_loop().run_in_executor(None, lambda: wo.open_in_houdini(started["hip"]))
-    return {**res, "version": started["version"], "created_template": started["created_template"]}
-
-
-@router.post("/launch")
-async def work_launch(req: LaunchRequest) -> dict[str, Any]:
-    """ "Nouvelle instance" chosen in Houdini: a new Houdini on that work scene. Only a
-    FLUX Work version is accepted (never an arbitrary file)."""
-    from dcc.houdini import work_open as wo  # noqa: PLC0415 - loaded on use
-
-    if work_api.identify(req.path) is None:
-        raise HTTPException(status_code=400, detail=f"Pas une scene FLUX Work : {req.path}")
-    return await asyncio.get_running_loop().run_in_executor(None, lambda: wo.launch_work(req.path))
-
-
 @router.get("/identify")
 async def work_identify(path: str) -> dict[str, Any]:
     """Task of an opened scene from its manifest; {"work": None} for a free scene."""

@@ -993,11 +993,16 @@ export const api = {
       'POST', `/folder/projects/${encodeURIComponent(project)}/presets/${encodeURIComponent(presetId)}/launch`,
       { dcc }),
 
-  // FLUX Work (ADR 0090): the task's .hip sent to a running Houdini, or a new one launched.
-  openHoudiniWork: (project: string, seq: string, shot: string, task: string) =>
-    apiCall<{ ok: boolean; mode: 'sent' | 'launched' | 'failed'; port: number | null; hip: string;
-              version: string; created_template: boolean }>(
-      'POST', '/dcc/houdini/work/open', { project, seq, shot, task }),
+  // FLUX Work (ADR 0090): saved scenes wNNN of a task, oldest first.
+  getHoudiniWorkStatus: (project: string, seq: string, shot: string, task: string) =>
+    apiCall<{ versions: { version: string; state: string; hip: string; author?: string; date?: string; comment?: string }[] }>(
+      'GET', `/dcc/houdini/work/status?${new URLSearchParams({ project, seq, shot, task })}`),
+
+  // Merge a .hip into the open Houdini scene (never opened: no save can be overwritten).
+  importSceneInHoudini: (project: string, rel_path: string, accept_license: boolean) =>
+    apiCall<{ ok: boolean; result: { merged: boolean; needs_license_confirmation?: boolean; license: string;
+                                     license_changed?: boolean; warning?: string; nodes?: string[] } }>(
+      'POST', '/dcc/houdini/import/scene', { project, rel_path, accept_license }),
 
   // DCC
   // ADR 0097 template read back from a path: entity keys + version, "" when absent.

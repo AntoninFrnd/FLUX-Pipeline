@@ -9,7 +9,7 @@ are responsible for passing an already-resolved absolute file path.
 Supported import extensions:
     .abc                    → Alembic SOP
     .usd / .usda / .usdc    → USD Import SOP
-    .bgeo / .bgeo.sc / .geo / .obj  → File SOP
+    .bgeo / .bgeo.sc / .geo / .obj / .ply / .stl / .vdb  → File SOP
     .fbx                    → KineFX FBX Character Import (SOP; carries boneCapture)
 
 Skinned assets (Maya UsdSkel light export or FBX with skin) can be imported as a
@@ -59,6 +59,9 @@ _EXT_MAP: dict[str, tuple[str, str]] = {
     ".bgeo.sc": ("file", "file"),
     ".geo": ("file", "file"),
     ".obj": ("file", "file"),
+    ".ply": ("file", "file"),
+    ".stl": ("file", "file"),
+    ".vdb": ("file", "file"),
     ".fbx": ("kinefx::fbxcharacterimport", ""),  # handled via create_character_import_node
 }
 

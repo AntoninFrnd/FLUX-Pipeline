@@ -58,7 +58,7 @@ paths = [
     "backend/dcc/houdini/autostart.py",
     "backend/dcc/houdini/houdini_export.py",
     "backend/dcc/houdini/flux_houdini_server.py",
-    "backend/dcc/houdini/work_open.py",
+    "backend/dcc/houdini/scene_import.py",
     "backend/dcc/houdini/client.py",
     "backend/dcc/houdini/work_template_build.py",
     "backend/dcc/houdini/shot_sync.py",
