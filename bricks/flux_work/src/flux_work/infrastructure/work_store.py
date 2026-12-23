@@ -1,18 +1,19 @@
-"""FLUX Work: versions of a Houdini work scene (ADR 0051, ADR 0090: one work = one scene).
+"""FLUX Work: versions of a Maya or Houdini work scene (ADR 0051, 0090, 0103: one work = one scene).
 
-One folder per (seq, shot, step) (ADR 0097, 2026-11-30)::
+One folder per entity, software and step::
 
-    shots/[<ep>/]<seq>/[<shot>/]work/houdini/<step>/
+    assets/<type>/<name>/work/<maya|houdini>/<step>/
+    shots/[<ep>/]<seq>/[<shot>/]work/<maya|houdini>/<step>/
         w000.hip + w000.json       template (version 0), copied by FLUX
         w001.hipnc + w001.json ... versions, never overwritten, no LAST
         lock.json                  indicative lock (who, host, since)
 
-The scene extension follows the Houdini license that saved it (.hip / .hiplc / .hipnc). Houdini writes the scene
-itself (ADR 0005). This module handles the metadata of one task folder: listing, reservation of the next number
-(exclusive creation of ``wNNN.json``, state ``writing``), commit (``state: ok`` once the scene is on disk), the lock,
-the divergence check and the copy of the template into ``w000``. Several artists by mistake (not at the same time)
-must never overwrite each other: a number is taken by an atomic create, never reused. A manifest carries the
-project / seq / shot / task, so an opened scene knows its task from its own path (``identify``).
+The extension of a Houdini scene follows the license that saved it (.hip / .hiplc / .hipnc). The software writes
+the scene itself (ADR 0005). This module handles the metadata of one task folder: listing, reservation of the next
+number (exclusive creation of ``wNNN.json``, state ``writing``), commit (``state: ok`` once the scene is on disk), the
+lock, the divergence check and the copy of the template into ``w000``. Several artists by mistake (not at the same time)
+must never overwrite each other: a number is taken by an atomic create, never reused. A manifest carries its
+work (``WorkRef``), so an opened scene knows its task from its own path (``identify``).
 Where the task folder lives (project tokens and layout) is the pipe's business: the caller passes the folder.
 """
 
@@ -25,18 +26,20 @@ import re
 import shutil
 import socket
 import time
+from dataclasses import asdict, fields
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
 from flux_runtime.logs import get_logger
 
-from flux_houdini_work.core.ports import Document
+from flux_work.core.ports import Document
+from flux_work.core.work_ref import WorkRef
 
 log = get_logger(__name__)
 
-# The FLUX Work folders of a sequence or shot: <...>/work/houdini/<step> (flux_naming WORK_DIR is "work").
-WORK_SUBDIR = ("work", "houdini")
+# The works of an entity: <entity>/work/<software>/<step> (flux_naming WORK_DIR is "work").
+WORK_DIR = "work"
 VERSION_RE = re.compile(r"^w(\d{3,})\.json$")
 LOCK_NAME = "lock.json"
 STATE_WRITING = "writing"
@@ -50,6 +53,10 @@ TASK_CATEGORY = {"cfx": "Sop", "fx": "Sop", "light": "Lop", "render": "Lop"}
 PROJECT_TEMPLATES = ("template", "houdini_work")
 # Scene extensions, by Houdini license (same rule as flux_folders core/scene_scripts.py).
 HIP_EXTS = (".hip", ".hiplc", ".hipnc")
+# Scene extensions a version may have, by software.
+MAYA_EXTS = (".ma", ".mb")
+SOFTWARE_EXTS = {"houdini": HIP_EXTS, "maya": MAYA_EXTS}
+SCENE_EXTS = (*HIP_EXTS, *MAYA_EXTS)
 
 
 class WorkError(ValueError):
@@ -76,12 +83,12 @@ def template_hip(project_path: str | Path, task: str, bundled: Path) -> tuple[Pa
     on the default scene of the task's network (SOP or LOP).
     """
     task = (task or "").strip()
-    own = _first_hip(Path(project_path).joinpath(*PROJECT_TEMPLATES), task) if task else None
+    own = _first_file(Path(project_path).joinpath(*PROJECT_TEMPLATES), task, HIP_EXTS) if task else None
     if own is not None:
         return own, "project"
 
     for stem in (task, "default_" + TASK_CATEGORY.get(task, "Sop").lower()):
-        shipped = _first_hip(bundled, stem) if stem else None
+        shipped = _first_file(bundled, stem, HIP_EXTS) if stem else None
         if shipped is not None:
             return shipped, "flux"
     return None, ""
@@ -113,8 +120,8 @@ def list_versions(folder: str | Path) -> list[Document]:
         data = _read_json(path) or {"state": "unreadable"}
         version = version_name(int(match.group(1)))
         data["version"] = version
-        hip = _first_hip(folder, version)
-        data["hip"] = _posix(hip) if hip else ""
+        scene = _scene_of(folder, version)
+        data["scene"] = _posix(scene) if scene else ""
         if data.get("state") == STATE_WRITING:
             try:
                 data["stale"] = now - path.stat().st_mtime > STALE_WRITING_S
@@ -134,30 +141,31 @@ def latest_ok(folder: str | Path) -> Document | None:
 
 def reserve_version(
     folder: str | Path,
+    ref: WorkRef,
     *,
     author: str,
     host: str = "",
     based_on: str = "",
     comment: str = "",
-    houdini_version: str = "",
+    software_version: str = "",
     license: str = "",
     category: str = "",
-    seq: str = "",
-    shot: str = "",
-    task: str = "",
-    project: str = "",
     ext: str = "",
     template: bool = False,
 ) -> Document:
     """Take the next number by creating ``wNNN.json`` exclusively (state ``writing``).
 
     Two hosts asking at the same time get two different numbers. *template* reserves ``w000`` (refused when it
-    already exists). *ext* = scene extension (default: the one of *license*). Returns the manifest + target paths
-    (``hip``).
+    already exists). *ext* = scene extension (default: .ma for Maya, the one of *license* for Houdini). Returns the
+    manifest + the path to write (``scene``).
     """
     folder = Path(folder)
-    ext = (ext or hip_ext_for_license(license)).lower()
-    if ext not in HIP_EXTS:
+    allowed = SOFTWARE_EXTS.get(ref.software)
+    if allowed is None:
+        raise WorkError(f"Logiciel de travail inconnu : {ref.software!r}")
+    default_ext = hip_ext_for_license(license) if ref.software == "houdini" else allowed[0]
+    ext = (ext or default_ext).lower()
+    if ext not in allowed:
         raise WorkError(f"Extension de scene invalide : {ext!r}")
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -172,13 +180,10 @@ def reserve_version(
         "host": host or socket.gethostname(),
         "date": _now(),
         "comment": comment or "",
-        "houdini_version": houdini_version or "",
+        "software_version": software_version or "",
         "license": license or "",
         "category": category or "",
-        "project": project or "",
-        "seq": seq,
-        "shot": shot,
-        "task": task,
+        **asdict(ref),
     }
 
     # The exclusive create is the reservation: a number another host took first is skipped, never shared.
@@ -197,7 +202,7 @@ def reserve_version(
 
     version = version_name(number)
     log.info("Work version reserved: %s/%s by %s", folder, version, author)
-    return {**manifest, "version": version, "hip": _posix(folder / (version + ext)), "manifest": _posix(path)}
+    return {**manifest, "version": version, "scene": _posix(folder / (version + ext)), "manifest": _posix(path)}
 
 
 def commit_version(
@@ -210,7 +215,7 @@ def commit_version(
     embedded_hdas: list[object] | None = None,
     render_blocks: list[object] | None = None,
 ) -> Document:
-    """Mark a reservation ``ok`` once Houdini has written the scene.
+    """Mark a reservation ``ok`` once the software has written the scene.
 
     No content hash: two identical saves of a .hip differ, the scene's own dirty flag replaces it.
     """
@@ -222,15 +227,15 @@ def commit_version(
         raise WorkError(f"Version inconnue : {version}")
     if manifest.get("state") != STATE_WRITING:
         raise WorkError(f"{version} n'est pas en cours d'ecriture (etat {manifest.get('state')})")
-    hip = _first_hip(folder, version)
-    if hip is None:
-        raise WorkError(f"Scene {version} absente : la sauvegarde Houdini n'a pas abouti")
+    scene = _scene_of(folder, version)
+    if scene is None:
+        raise WorkError(f"Scene {version} absente : la sauvegarde n'a pas abouti")
 
     manifest.update(
         {
             "state": STATE_OK,
-            "size": size or hip.stat().st_size,
-            "file": hip.name,
+            "size": size or scene.stat().st_size,
+            "file": scene.name,
             "node_types": node_types or [],
             "external_deps": external_deps or [],
             "embedded_hdas": embedded_hdas or [],
@@ -240,7 +245,7 @@ def commit_version(
     if render_blocks is not None:
         manifest["render_blocks"] = render_blocks
     _write_json(path, manifest)
-    return {**manifest, "version": version, "hip": _posix(hip)}
+    return {**manifest, "version": version, "scene": _posix(scene)}
 
 
 def abort_version(folder: str | Path, version: str) -> bool:
@@ -252,7 +257,7 @@ def abort_version(folder: str | Path, version: str) -> bool:
     if manifest is None or manifest.get("state") == STATE_OK:
         return False
 
-    for leftover in [folder / (version + ext) for ext in HIP_EXTS] + [path]:
+    for leftover in [folder / (version + ext) for ext in SCENE_EXTS] + [path]:
         with contextlib.suppress(FileNotFoundError):
             leftover.unlink()
     return True
@@ -262,15 +267,12 @@ def start_work(
     folder: str | Path,
     project_path: str | Path,
     bundled: Path,
+    ref: WorkRef,
     *,
-    project: str,
-    seq: str,
-    shot: str,
-    task: str,
     author: str = "",
     host: str = "",
 ) -> Document:
-    """What to open for a task: its newest committed scene.
+    """What Houdini opens for a task: its newest committed scene.
 
     A task without any version gets its template copied into ``w000`` first (never over an existing file);
     Houdini then opens w000, sets the task and saves w001 right away.
@@ -280,23 +282,20 @@ def start_work(
     created = False
 
     if latest is None:
-        source, origin = template_hip(project_path, task, bundled)
+        source, origin = template_hip(project_path, ref.task, bundled)
         if source is None:
-            raise WorkError(f"Aucun template Houdini pour la tache {task}")
+            raise WorkError(f"Aucun template Houdini pour la tache {ref.task}")
         reserved = reserve_version(
             folder,
+            ref,
             author=author,
             host=host,
             comment="template",
-            category=TASK_CATEGORY.get(task.lower(), ""),
-            project=project,
-            seq=seq,
-            shot=shot,
-            task=task,
+            category=TASK_CATEGORY.get(ref.task.lower(), ""),
             ext=source.suffix,
             template=True,
         )
-        target = Path(str(reserved["hip"]))
+        target = Path(str(reserved["scene"]))
         try:
             with source.open("rb") as src, target.open("xb") as dst:
                 shutil.copyfileobj(src, dst)
@@ -310,26 +309,31 @@ def start_work(
 
     if latest is None:
         raise WorkError(f"Version w000 illisible dans {folder}")
-    return {"hip": latest["hip"], "version": latest["version"], "created_template": created, "folder": _posix(folder)}
+    return {
+        "scene": latest["scene"],
+        "version": latest["version"],
+        "created_template": created,
+        "folder": _posix(folder),
+    }
 
 
 def identify(path: str | Path) -> Document | None:
-    """Task of an opened scene ``.../wNNN.<hip ext>`` from its manifest.
+    """Task of an opened scene ``.../wNNN.<ext>`` from its manifest.
 
     None when the file is not a FLUX Work version (a free scene).
     """
     path = Path(path)
-    if path.suffix.lower() not in HIP_EXTS or not re.match(r"^w\d{3,}$", path.stem):
+    if path.suffix.lower() not in SCENE_EXTS or not re.match(r"^w\d{3,}$", path.stem):
         return None
     manifest = _read_json(path.with_suffix(".json"))
     if not manifest or not manifest.get("task"):
         return None
 
+    work: Document = {}
+    for field in fields(WorkRef):
+        work[field.name] = manifest.get(field.name, "")
     return {
-        "project": manifest.get("project", ""),
-        "seq": manifest.get("seq", ""),
-        "shot": manifest.get("shot", ""),
-        "task": manifest.get("task", ""),
+        **work,
         "version": path.stem,
         "state": manifest.get("state", ""),
         "category": manifest.get("category", ""),
@@ -412,12 +416,17 @@ def task_status(folder: str | Path, *, based_on: str = "", author: str = "", hos
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 
-def _first_hip(folder: Path, stem: str) -> Path | None:
-    for ext in HIP_EXTS:
+def _first_file(folder: Path, stem: str, exts: tuple[str, ...]) -> Path | None:
+    for ext in exts:
         path = folder / (stem + ext)
         if path.is_file():
             return path
     return None
+
+
+def _scene_of(folder: Path, version: str) -> Path | None:
+    """The scene file of *version*, whatever software wrote it."""
+    return _first_file(folder, version, SCENE_EXTS)
 
 
 def _number(version: str) -> int:

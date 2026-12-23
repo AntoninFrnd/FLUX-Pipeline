@@ -1,8 +1,8 @@
-# CONTEXT - `backend/features/houdini_work/`
+# CONTEXT - `backend/features/work/`
 
 > Decision : ADR 0051 puis ADR 0090 (un travail = une scene `.hip`).
 
-FLUX Work (travail Houdini versionne par tache). Le moteur vit dans `bricks/flux_houdini_work` (bricks etape 7) ;
+FLUX Work (travail Houdini versionne par tache). Le moteur vit dans `bricks/flux_work` (bricks etape 7) ;
 `api.py` est la porte : elle branche `work_dir` (tokens + layout `flux_naming`), les templates livres
 (`BUNDLED_TEMPLATES`), l'index pipeline (`features.system`) et la Timeline (`features.production`).
 `infrastructure/work_store.py` de la brique (fonctions sur disque) :
@@ -35,8 +35,8 @@ Work RENDER <-> Timeline Production, comparaison a trois scene / `render_blocks`
 les ids d'un nouveau scan, journal `.flux_cleanup/houdini_backups/`. Routes dans `routers/folder_manager.py`
 (`/folder/projects/{p}/cleanup/houdini-backups`) ; UI : onglet Disque et panneau des Supervisors a 13h / 18h.
 
-Routes : `routers/houdini_work.py`, montees sous `/dcc/houdini/work` (`tasks`, `status`, `reserve`, `commit`, `abort`,
+Routes : `routers/work.py`, montees sous `/work` (`tasks`, `status`, `reserve`, `commit`, `abort`,
 `start`, `identify`, `lock`, `unlock`, `module`, `shots`, `template`, `render-sync/plan`,
 `render-sync/apply`). Production importe une version `wNNN` dans la scene
 ouverte (`POST /dcc/houdini/import/scene`, `dcc/houdini/scene_import.py`), elle ne l'ouvre jamais. Auteur par defaut = utilisateur courant du backend.
-Tests : regles dans `bricks/flux_houdini_work/tests/`, porte et routes dans `tests/houdini_work/`. CLI : `flux houdini-work`.
+Tests : regles dans `bricks/flux_work/tests/`, porte et routes dans `tests/work/`. CLI : `flux work`.

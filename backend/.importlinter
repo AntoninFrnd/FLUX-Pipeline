@@ -37,13 +37,13 @@ root_packages =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
-# flux_naming, flux_runtime, flux_dispatcher, flux_activity, flux_launcher, flux_production, flux_review, flux_calendar, flux_roles, flux_team, flux_accounts, flux_settings, flux_system, flux_publisher, flux_importer, flux_shelves, flux_houdini_work, flux_folders, flux_render, flux_notify and flux_flows live in bricks/<name>/src: run from backend/
+# flux_naming, flux_runtime, flux_dispatcher, flux_activity, flux_launcher, flux_production, flux_review, flux_calendar, flux_roles, flux_team, flux_accounts, flux_settings, flux_system, flux_publisher, flux_importer, flux_shelves, flux_work, flux_folders, flux_render, flux_notify and flux_flows live in bricks/<name>/src: run from backend/
 # with them on the path, PowerShell:
-#   $env:PYTHONPATH = "..\bricks\flux_naming\src;..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src;..\bricks\flux_production\src;..\bricks\flux_review\src;..\bricks\flux_calendar\src;..\bricks\flux_roles\src;..\bricks\flux_team\src;..\bricks\flux_accounts\src;..\bricks\flux_settings\src;..\bricks\flux_system\src;..\bricks\flux_publisher\src;..\bricks\flux_importer\src;..\bricks\flux_shelves\src;..\bricks\flux_houdini_work\src;..\bricks\flux_folders\src;..\bricks\flux_render\src;..\bricks\flux_notify\src;..\bricks\flux_flows\src"
+#   $env:PYTHONPATH = "..\bricks\flux_naming\src;..\bricks\flux_runtime\src;..\bricks\flux_dispatcher\src;..\bricks\flux_activity\src;..\bricks\flux_launcher\src;..\bricks\flux_production\src;..\bricks\flux_review\src;..\bricks\flux_calendar\src;..\bricks\flux_roles\src;..\bricks\flux_team\src;..\bricks\flux_accounts\src;..\bricks\flux_settings\src;..\bricks\flux_system\src;..\bricks\flux_publisher\src;..\bricks\flux_importer\src;..\bricks\flux_shelves\src;..\bricks\flux_work\src;..\bricks\flux_folders\src;..\bricks\flux_render\src;..\bricks\flux_notify\src;..\bricks\flux_flows\src"
 #   lint-imports
 
 [importlinter:contract:no-json-manager-in-stores]
@@ -99,7 +99,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -136,7 +136,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -176,7 +176,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -219,7 +219,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -261,7 +261,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -304,7 +304,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -340,7 +340,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -383,7 +383,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -420,7 +420,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -458,7 +458,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -496,7 +496,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -534,7 +534,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -572,7 +572,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -609,7 +609,7 @@ forbidden_modules =
     flux_system
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -645,7 +645,7 @@ forbidden_modules =
     flux_system
     flux_publisher
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -683,20 +683,20 @@ forbidden_modules =
     flux_system
     flux_publisher
     flux_importer
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
 
-# flux_houdini_work left for bricks/ (bricks step 7): FLUX Work, the versions of a Houdini work scene, its autosave
+# flux_work left for bricks/ (bricks step 7): FLUX Work, the versions of a Houdini work scene, its autosave
 # copies, the cleaner of its backups and the render <-> Production Timeline compare. It runs alone (its CLI on a task
 # folder), so it imports only flux_runtime. The FLUX backend plugs in the work folder layout (tokens, flux_naming),
-# the shipped templates, the pipeline index and the Production lookups (features.houdini_work.api).
-[importlinter:contract:flux-houdini-work-imports-only-runtime]
-name = flux_houdini_work imports nothing from FLUX but flux_runtime
+# the shipped templates, the pipeline index and the Production lookups (features.work.api).
+[importlinter:contract:flux-work-imports-only-runtime]
+name = flux_work imports nothing from FLUX but flux_runtime
 type = forbidden
 source_modules =
-    flux_houdini_work
+    flux_work
 forbidden_modules =
     core
     features
@@ -756,7 +756,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
 
 # flux_notify left for bricks/ (bricks step 7): the notify settings and Discord links in the setup folder,
 # the local send queue, the Discord bots of this PC, their DM buttons and the headless bot process. Its CLI
@@ -792,7 +792,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
 
@@ -834,7 +834,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
 
 # The USD block (bricks step 3): usd_assembler, usd_export and usd are rewritten together after the
@@ -931,6 +931,7 @@ forbidden_modules =
     dcc.texture_convert
     dcc.texture_publish
     dcc.unreal
+    dcc.work_sessions
     dcc.user_dirs
     dcc.zbrush
 ignore_imports =
@@ -967,7 +968,7 @@ forbidden_modules =
     flux_publisher
     flux_importer
     flux_shelves
-    flux_houdini_work
+    flux_work
     flux_folders
     flux_render
     flux_notify
@@ -1142,15 +1143,15 @@ ignore_imports =
     ** -> features.shelf_manager.api
 unmatched_ignore_imports_alerting = none
 
-[importlinter:contract:houdini_work-door]
-name = features.houdini_work is imported only through features.houdini_work.api
+[importlinter:contract:work-door]
+name = features.work is imported only through features.work.api
 type = protected
 protected_modules =
-    features.houdini_work
+    features.work
 allowed_importers =
-    routers.houdini_work
+    routers.work
 ignore_imports =
-    ** -> features.houdini_work.api
+    ** -> features.work.api
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:render-door]

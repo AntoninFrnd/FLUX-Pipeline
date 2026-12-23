@@ -3,8 +3,8 @@ FLUX - FLUX Work HDA, SOP and LOP (ADR 0051, ADR 0090: one work = one scene).
 
 A locked controller, one per scene. The artist's content is the whole scene, saved as
 ``wNNN.hip`` (extension from the license) through the backend routes
-``/dcc/houdini/work/*`` (features/houdini_work). The HDA holds a tiny bootstrap; the
-controller code is served by ``GET /dcc/houdini/work/module`` (MODULE_FUNCTIONS), so a
+``/work/*`` (features/work). The HDA holds a tiny bootstrap; the
+controller code is served by ``GET /work/module`` (MODULE_FUNCTIONS), so a
 fix needs no HDA rebuild.
 
 Rules (ADR 0051 / 0090):
@@ -43,7 +43,7 @@ log = get_logger(__name__)
 
 NODE_NAME = "flux_work"
 LABEL = "FLUX Work"
-API = "/dcc/houdini/work"
+API = "/work"
 
 BOOTSTRAP: str = """
 import json, os, urllib.request
@@ -56,7 +56,7 @@ def _flux_port():
         return 8765
 
 def _load():
-    with urllib.request.urlopen(f"http://127.0.0.1:{_flux_port()}/dcc/houdini/work/module", timeout=3) as _r:
+    with urllib.request.urlopen(f"http://127.0.0.1:{_flux_port()}/work/module", timeout=3) as _r:
         exec(json.loads(_r.read())["code"], globals())
 
 try:
@@ -92,7 +92,7 @@ except Exception:
 MODULE_FUNCTIONS: str = '''
 import json, os, socket, time, urllib.error, urllib.parse, urllib.request
 
-_API = "/dcc/houdini/work"
+_API = "/work"
 NODE_TYPE = "flux_work"
 # Scene variable -> menu it comes from (Copy Path Relative of the Folder Manager uses them).
 SCENE_VARS = (("PROD", "project"), ("SEQ", "seq"), ("SHOT", "shot"), ("TASK", "task"), ("ASSET", "asset"))
@@ -308,7 +308,7 @@ def _version_tuple(text):
             break
     return tuple(out)
 
-# ── render template setup and <-> Production Timeline (flux_houdini_work core/render_sync.py) ──
+# ── render template setup and <-> Production Timeline (flux_work core/render_sync.py) ──
 
 def _render_setup(stage, plan):
     """render template = the maintainer's render scene (ADR 0037): FLUX Sequence, shot blocks, each
@@ -495,7 +495,8 @@ def bind(node):
     if "work" not in w:
         _status(node, "FLUX injoignable : %s" % w.get("error", "")); return
     work = w["work"]
-    if not work:
+    # The menus of this node name a sequence or a shot: the scene of an asset stays free here.
+    if not work or not work.get("seq"):
         return
     ref = {k: work.get(k, "") for k in CONTEXT}
     for k, v in ref.items():
@@ -530,7 +531,7 @@ def bind(node):
     if msg:
         _status(node, "%s %s  %s" % (_label(ref), work["version"], msg))
 
-# â”€â”€ autosave and recovery (flux_houdini_work infrastructure/autosave.py, ADR 0090 point 6) â”€â”€
+# â”€â”€ autosave and recovery (flux_work infrastructure/autosave.py, ADR 0090 point 6) â”€â”€
 
 _AUTOSAVE_TICK_S = 20.0       # the event loop callback only looks at the clock
 
@@ -635,10 +636,10 @@ def _offer_recovery(node, ref, version):
     if choice != 0:
         return False
     r = _post(_API + "/autosave/recover", dict(ref, author="", host=_host()))
-    if not r.get("hip"):
+    if not r.get("scene"):
         _status(node, "Recuperation refusee : %s" % (r.get("error") or r))
         return False
-    _defer(lambda: _open_scene(r["hip"]))
+    _defer(lambda: _open_scene(r["scene"]))
     return True
 
 def _open_scene(path):
@@ -657,20 +658,20 @@ def load(node):
     want = _pval(node, "version") or "latest"
     if want == "latest":
         r = _post(_API + "/start", dict(ref, author="", host=_host()))
-        if not r.get("hip"):
+        if not r.get("scene"):
             _status(node, "Ouverture refusee : %s" % (r.get("error") or r)); return False
-        path = r["hip"]
+        path = r["scene"]
     else:
         st = _task_status(ref)
         if "versions" not in st:
             _status(node, "FLUX injoignable : %s" % st.get("error", "")); return False
         target = next((v for v in _mine(node, st["versions"]) if v["version"] == want), None)
-        if target is None or not target.get("hip"):
+        if target is None or not target.get("scene"):
             _status(node, "Version introuvable : %s" % want); return False
-        if _version_tuple(target.get("houdini_version")) > _version_tuple(hou.applicationVersionString()):
+        if _version_tuple(target.get("software_version")) > _version_tuple(hou.applicationVersionString()):
             _status(node, "%s sauvee avec Houdini %s, plus recent que cette session : refus"
-                    % (target["version"], target.get("houdini_version"))); return False
-        path = target["hip"]
+                    % (target["version"], target.get("software_version"))); return False
+        path = target["scene"]
     if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(hou.hipFile.path())):
         _say("Cette version est deja ouverte."); return False
     if is_dirty():
@@ -741,7 +742,7 @@ def save(node, comment=None, template=False):
             _status(node, err); return False
     text = _pval(node, "comment") if comment is None else comment
     r = _post(_API + "/reserve", dict(ref, author="", host=_host(), based_on=loaded, comment=text,
-                                      houdini_version=hou.applicationVersionString(),
+                                      software_version=hou.applicationVersionString(),
                                       license=str(hou.licenseCategory()).split(".")[-1],
                                       category=node.type().category().name()))
     if not r.get("version"):
@@ -755,7 +756,7 @@ def save(node, comment=None, template=False):
     _set(node, "comment", "")
     _status(node, ("Sauve : %s %s  " % (_label(ref), r["version"]) + report).strip())
     try:
-        hou.hipFile.save(r["hip"])
+        hou.hipFile.save(r["scene"])
     except Exception as exc:
         for k, v in before.items():
             _set(node, k, v)

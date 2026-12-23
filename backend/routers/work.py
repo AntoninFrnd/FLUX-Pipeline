@@ -1,21 +1,26 @@
-"""FLUX Work (ADR 0051, ADR 0090): versions of a Houdini work scene, for the FLUX Work HDA and the Production menu.
+"""FLUX Work (ADR 0051, 0090, 0103): versions of a Maya or Houdini work scene, for the FLUX Work HDA and Production.
 
-Metadata and the template copy only: Houdini writes the .hip itself (ADR 0005). Mounted at /dcc/houdini/work.
+Metadata and the template copy only: the software writes its scene itself (ADR 0005). Mounted at /work.
 """
 
 from __future__ import annotations
 
 import asyncio
+import socket
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
 from core import config, paths, tokens_store
+from dcc.work_sessions import HoudiniSession, MayaSession
 from fastapi import APIRouter, HTTPException
-from features.houdini_work import api as work_api
 from features.production import api as production_store
+from features.work import api as work_api
 from flux_runtime.logs import get_logger
+from flux_work import Session
 from pydantic import BaseModel
+
+from routers.dcc import maya_target
 
 T = TypeVar("T")
 
@@ -27,10 +32,27 @@ WORK_TASKS = ("cfx", "fx", "light", "render")
 
 
 class TaskRef(BaseModel):
+    """A work: an asset (type, name), a shot (seq, shot) or a whole sequence (seq)."""
+
     project: str
-    seq: str
-    shot: str = ""  # empty = sequence task
     task: str
+    software: str = "houdini"
+    type: str = ""
+    name: str = ""
+    seq: str = ""
+    shot: str = ""
+
+    def work_ref(self) -> work_api.WorkRef:
+        """The same work, as FLUX Work names it."""
+        return work_api.WorkRef(
+            project=self.project,
+            task=self.task,
+            software=self.software,
+            type=self.type,
+            name=self.name,
+            seq=self.seq,
+            shot=self.shot,
+        )
 
 
 class ReserveRequest(TaskRef):
@@ -38,7 +60,7 @@ class ReserveRequest(TaskRef):
     host: str = ""
     based_on: str = ""
     comment: str = ""
-    houdini_version: str = ""
+    software_version: str = ""
     license: str = ""
     category: str = ""  # Sop | Lop
     ext: str = ""  # scene extension, default from license
@@ -64,6 +86,12 @@ class RenderApplyRequest(TaskRef):
     create: list[Any] = []
 
 
+class SaveRequest(TaskRef):
+    comment: str = ""
+    port: int | None = None  # the Maya chosen in FLUX
+    confirmed: bool = False  # the artist answered the questions of a first call
+
+
 class VersionRequest(TaskRef):
     version: str
 
@@ -83,7 +111,7 @@ def _project_path(project: str) -> Path:
 
 def _folder(ref: TaskRef) -> Path:
     try:
-        return work_api.work_dir(_project_path(ref.project), ref.seq, ref.shot, ref.task)
+        return work_api.work_dir(_project_path(ref.project), ref.work_ref())
     except work_api.WorkError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -150,7 +178,7 @@ async def work_template(project: str, task: str, seq: str = "", shot: str = "") 
             None, lambda: _render_setup(project_path, project, seq, shot)
         )
     return {
-        "hip": str(path).replace("\\", "/") if path else "",
+        "scene": str(path).replace("\\", "/") if path else "",
         "source": source,
         "category": work_api.TASK_CATEGORY.get(task.strip().lower(), ""),
         "setup": setup,
@@ -202,23 +230,51 @@ async def work_status(
     return await _run(lambda: work_api.task_status(folder, based_on=based_on, author=_author(author), host=host))
 
 
+@router.post("/versions")
+async def work_versions(req: TaskRef) -> dict[str, Any]:
+    """The saved scenes of a step, Maya and Houdini together, newest first."""
+    project_path = _project_path(req.project)
+    return {"versions": await _run(lambda: work_api.work_versions(project_path, req.work_ref()))}
+
+
+@router.post("/save")
+async def work_save(req: SaveRequest) -> dict[str, Any]:
+    """Save the scene open in the software as the next version. {"saved": False, "questions"} = ask the artist,
+    then call again with *confirmed*."""
+    folder = _folder(req)
+    author = _author("")
+    session: Session = HoudiniSession()
+    if req.software == "maya":
+        session = MayaSession(await maya_target(req.port))
+
+    saved = await _run(
+        lambda: work_api.save_open_scene(
+            folder,
+            req.work_ref(),
+            session,
+            author=author,
+            host=socket.gethostname(),
+            comment=req.comment,
+            confirmed=req.confirmed,
+        )
+    )
+    return saved
+
+
 @router.post("/reserve")
 async def work_reserve(req: ReserveRequest) -> dict[str, Any]:
     folder = _folder(req)
     return await _run(
         lambda: work_api.reserve_version(
             folder,
+            req.work_ref(),
             author=_author(req.author),
             host=req.host,
             based_on=req.based_on,
             comment=req.comment,
-            houdini_version=req.houdini_version,
+            software_version=req.software_version,
             license=req.license,
             category=req.category,
-            project=req.project,
-            seq=req.seq,
-            shot=req.shot,
-            task=req.task,
             ext=req.ext,
             template=req.template,
         )
@@ -248,16 +304,7 @@ async def work_start(req: LockRequest) -> dict[str, Any]:
     folder = _folder(req)
     project_path = _project_path(req.project)
     return await _run(
-        lambda: work_api.start_work(
-            folder,
-            project_path,
-            project=req.project,
-            seq=req.seq,
-            shot=req.shot,
-            task=req.task,
-            author=_author(req.author),
-            host=req.host,
-        )
+        lambda: work_api.start_work(folder, project_path, req.work_ref(), author=_author(req.author), host=req.host)
     )
 
 
@@ -285,7 +332,7 @@ async def work_unlock(req: LockRequest) -> dict[str, Any]:
     return {"released": await _run(lambda: work_api.release_lock(folder, author=_author(req.author), host=req.host))}
 
 
-# ── Autosave and recovery (bricks/flux_houdini_work autosave) ───
+# ── Autosave and recovery (bricks/flux_work autosave) ───
 
 
 class SlotRequest(TaskRef):
@@ -314,7 +361,7 @@ async def autosave_candidate(project: str, seq: str, task: str, shot: str = "") 
     """Autosave newer than the newest version of the work, to propose at opening."""
     ref = TaskRef(project=project, seq=seq, shot=shot, task=task)
     folder = _folder(ref)
-    return {"candidate": await _run(lambda: work_api.autosave_candidate(folder, project, seq, shot, task))}
+    return {"candidate": await _run(lambda: work_api.autosave_candidate(folder, ref.work_ref()))}
 
 
 @router.post("/autosave/recover")
@@ -322,19 +369,11 @@ async def autosave_recover(req: LockRequest) -> dict[str, Any]:
     """The newest autosave becomes the next version wNNN+1 (never an overwrite)."""
     folder = _folder(req)
     return await _run(
-        lambda: work_api.recover_autosave(
-            folder,
-            project=req.project,
-            seq=req.seq,
-            shot=req.shot,
-            task=req.task,
-            author=_author(req.author),
-            host=req.host,
-        )
+        lambda: work_api.recover_autosave(folder, req.work_ref(), author=_author(req.author), host=req.host)
     )
 
 
-# ── RENDER <-> Production Timeline (bricks/flux_houdini_work render_sync) ─────────
+# ── RENDER <-> Production Timeline (bricks/flux_work render_sync) ─────────
 
 
 @router.post("/render-sync/plan")

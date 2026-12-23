@@ -194,7 +194,7 @@ export interface PainterChannel { id: string; label: string; gray: boolean }
 export interface DesignerGraph { id: string; current?: boolean; outputs: { id: string; label: string }[] }
 export interface DesignerPackage { path: string; name: string; graphs: DesignerGraph[] }
 
-// Houdini backups / autosave copies to delete (brick flux_houdini_work, services/backup_cleaner.py, ADR 0092).
+// Houdini backups / autosave copies to delete (brick flux_work, services/backup_cleaner.py, ADR 0092).
 export interface HoudiniBackupItem {
   id: string; where: 'projet' | 'autosave'; scene: string; name: string; path: string
   size: number; mtime: number; age_days: number
@@ -996,7 +996,7 @@ export const api = {
   // FLUX Work (ADR 0090): saved scenes wNNN of a task, oldest first.
   getHoudiniWorkStatus: (project: string, seq: string, shot: string, task: string) =>
     apiCall<{ versions: { version: string; state: string; hip: string; author?: string; date?: string; comment?: string }[] }>(
-      'GET', `/dcc/houdini/work/status?${new URLSearchParams({ project, seq, shot, task })}`),
+      'GET', `/work/status?${new URLSearchParams({ project, seq, shot, task })}`),
 
   // Merge a .hip into the open Houdini scene (never opened: no save can be overwritten).
   importSceneInHoudini: (project: string, rel_path: string, accept_license: boolean) =>

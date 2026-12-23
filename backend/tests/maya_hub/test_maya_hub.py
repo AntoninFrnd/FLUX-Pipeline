@@ -111,7 +111,7 @@ class Routes(unittest.TestCase):
         app.include_router(dcc_router.router, prefix="/dcc")
         client = TestClient(app)
         with mock.patch.object(maya_hub, "update_imports", side_effect=maya_hub.MayaHubError(503, "Maya ne repond pas")), \
-             mock.patch.object(dcc_router, "_maya_target", new=mock.AsyncMock(return_value=7001)):
+             mock.patch.object(dcc_router, "maya_target", new=mock.AsyncMock(return_value=7001)):
             r = client.post("/dcc/maya/update-imports", json={})
         self.assertEqual((r.status_code, r.json()["detail"]), (503, "Maya ne repond pas"))
 

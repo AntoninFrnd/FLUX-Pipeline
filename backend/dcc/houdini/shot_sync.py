@@ -57,7 +57,7 @@ for _node in (_type.instances() if _type is not None else ()):
     if _res is not None:
         result.append([_node.path(), _res])
 # A render Work (FLUX Work LOP) loaded on one of these sequences follows the Timeline:
-# new shots get their block, ranges are pulled (flux_houdini_work core/render_sync.py).
+# new shots get their block, ranges are pulled (flux_work core/render_sync.py).
 _wtype = hou.lopNodeTypeCategory().nodeTypes().get("flux_work")
 for _node in (_wtype.instances() if _wtype is not None else ()):
     try:

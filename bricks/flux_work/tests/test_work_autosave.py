@@ -9,8 +9,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_houdini_work.infrastructure import autosave as au
-from flux_houdini_work.infrastructure import work_store as ws
+from flux_work import WorkRef
+from flux_work.infrastructure import autosave as au
+from flux_work.infrastructure import work_store as ws
 
 
 def _write(path: Path, body: bytes = b"hip", mtime: float | None = None) -> Path:
@@ -92,31 +93,31 @@ class Recovery(unittest.TestCase):
         self.folder = tmp / "share" / "work"
         self.ref = {"project": "PROJ", "seq": "seq010", "shot": "sh020", "task": "cfx"}
         for number in (1, 2):  # w001, w002 committed
-            r = ws.reserve_version(self.folder, author="a", ext=".hipnc", **self.ref)
-            Path(r["hip"]).write_bytes(b"work %d" % number)
+            r = ws.reserve_version(self.folder, WorkRef(**self.ref), author="a", ext=".hipnc")
+            Path(r["scene"]).write_bytes(b"work %d" % number)
             ws.commit_version(self.folder, r["version"])
-        self.w2 = Path(ws.latest_ok(self.folder)["hip"])
+        self.w2 = Path(ws.latest_ok(self.folder)["scene"])
         os.utime(self.w2, (1000.0, 1000.0))
         self.dir = au.autosave_dir(self.root, **self.ref)
 
     def test_no_autosave_no_candidate(self):
-        self.assertIsNone(au.candidate(self.root, self.folder, **self.ref))
+        self.assertIsNone(au.candidate(self.root, self.folder, WorkRef(**self.ref)))
 
     def test_older_autosave_not_proposed(self):
         _write(self.dir / "a0.hipnc", mtime=900.0)
-        self.assertIsNone(au.candidate(self.root, self.folder, **self.ref))
+        self.assertIsNone(au.candidate(self.root, self.folder, WorkRef(**self.ref)))
         with self.assertRaises(ws.WorkError):
-            au.recover(self.root, self.folder, **self.ref)
+            au.recover(self.root, self.folder, WorkRef(**self.ref))
 
     def test_newer_autosave_becomes_next_version(self):
         _write(self.dir / "a0.hipnc", b"old copy", mtime=1100.0)
         _write(self.dir / "a1.hipnc", b"crash copy", mtime=1200.0)
-        found = au.candidate(self.root, self.folder, **self.ref)
+        found = au.candidate(self.root, self.folder, WorkRef(**self.ref))
         self.assertEqual(Path(found["path"]).name, "a1.hipnc")
         self.assertEqual(found["based_on"], "w002")
-        done = au.recover(self.root, self.folder, author="adam", host="pc", **self.ref)
+        done = au.recover(self.root, self.folder, WorkRef(**self.ref), author="adam", host="pc")
         self.assertEqual(done["version"], "w003")
-        self.assertEqual(Path(done["hip"]).read_bytes(), b"crash copy")
+        self.assertEqual(Path(done["scene"]).read_bytes(), b"crash copy")
         self.assertEqual(self.w2.read_bytes(), b"work 2")  # never overwritten
         latest = ws.latest_ok(self.folder)
         self.assertEqual((latest["version"], latest["based_on"]), ("w003", "w002"))
@@ -124,8 +125,8 @@ class Recovery(unittest.TestCase):
 
     def test_after_recovery_nothing_is_proposed_again(self):
         _write(self.dir / "a0.hipnc", b"crash copy", mtime=1200.0)
-        au.recover(self.root, self.folder, **self.ref)
-        self.assertIsNone(au.candidate(self.root, self.folder, **self.ref))
+        au.recover(self.root, self.folder, WorkRef(**self.ref))
+        self.assertIsNone(au.candidate(self.root, self.folder, WorkRef(**self.ref)))
 
 
 if __name__ == "__main__":

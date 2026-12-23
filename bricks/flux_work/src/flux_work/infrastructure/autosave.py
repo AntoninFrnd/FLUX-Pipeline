@@ -21,8 +21,9 @@ from pathlib import Path
 
 from flux_runtime.logs import get_logger
 
-from flux_houdini_work.core.ports import Document
-from flux_houdini_work.infrastructure import work_store
+from flux_work.core.ports import Document
+from flux_work.core.work_ref import WorkRef
+from flux_work.infrastructure import work_store
 
 log = get_logger(__name__)
 
@@ -140,17 +141,18 @@ def newer_autosave(
     return best[0] if best else None
 
 
-def candidate(root: str | Path, folder: str | Path, project: str, seq: str, shot: str, task: str) -> Document | None:
+def candidate(root: str | Path, folder: str | Path, ref: WorkRef) -> Document | None:
     """Autosave to propose when the work opens: newer than the newest committed version."""
     latest = work_store.latest_ok(folder)
-    if latest is None or not latest.get("hip"):
+    if latest is None or not latest.get("scene"):
         return None
     try:
-        work_mtime = Path(str(latest["hip"])).stat().st_mtime
+        work_mtime = Path(str(latest["scene"])).stat().st_mtime
     except OSError:
         return None
 
-    path = newer_autosave(list_autosaves(autosave_dir(root, project, seq, shot, task)), work_mtime)
+    copies = list_autosaves(autosave_dir(root, ref.project, ref.seq, ref.shot, ref.task))
+    path = newer_autosave(copies, work_mtime)
     if path is None:
         return None
     return {"path": str(path).replace("\\", "/"), "mtime": path.stat().st_mtime, "based_on": latest["version"]}
@@ -159,11 +161,8 @@ def candidate(root: str | Path, folder: str | Path, project: str, seq: str, shot
 def recover(
     root: str | Path,
     folder: str | Path,
+    ref: WorkRef,
     *,
-    project: str,
-    seq: str,
-    shot: str,
-    task: str,
     author: str = "",
     host: str = "",
 ) -> Document:
@@ -173,7 +172,7 @@ def recover(
     folder.
     """
     folder = Path(folder)
-    found = candidate(root, folder, project, seq, shot, task)
+    found = candidate(root, folder, ref)
     if found is None:
         raise work_store.WorkError("Aucune sauvegarde automatique plus recente")
 
@@ -181,21 +180,18 @@ def recover(
     latest = work_store.latest_ok(folder) or {}
     reserved = work_store.reserve_version(
         folder,
+        ref,
         author=author,
         host=host,
         based_on=str(found["based_on"]),
         comment="recuperation autosave",
-        houdini_version=str(latest.get("houdini_version", "")),
+        software_version=str(latest.get("software_version", "")),
         license=str(latest.get("license", "")),
         category=str(latest.get("category", "")),
-        project=project,
-        seq=seq,
-        shot=shot,
-        task=task,
         ext=source.suffix,
     )
     version = str(reserved["version"])
-    target = Path(str(reserved["hip"]))
+    target = Path(str(reserved["scene"]))
     try:
         with source.open("rb") as src, target.open("xb") as dst:
             shutil.copyfileobj(src, dst)
@@ -205,4 +201,4 @@ def recover(
 
     done = work_store.commit_version(folder, version)
     log.info("Autosave recovered: %s -> %s", source, target)
-    return {"version": done["version"], "hip": done["hip"], "based_on": found["based_on"]}
+    return {"version": done["version"], "scene": done["scene"], "based_on": found["based_on"]}

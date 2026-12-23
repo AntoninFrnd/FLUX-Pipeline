@@ -800,16 +800,16 @@ class HoudiniBackupsApply(BaseModel):
 @router.get("/projects/{project_name}/cleanup/houdini-backups")
 async def get_houdini_backups(project_name: str) -> dict[str, Any]:
     """Houdini backups / autosave copies older than the setting."""
-    from features.houdini_work import api as houdini_work_api  # noqa: PLC0415 - loaded on use
+    from features.work import api as work_api  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
-    return await _cleanup_call(lambda: houdini_work_api.scan_backups(project_path, project_name))
+    return await _cleanup_call(lambda: work_api.scan_backups(project_path, project_name))
 
 
 @router.post("/projects/{project_name}/cleanup/houdini-backups")
 async def post_houdini_backups(project_name: str, req: HoudiniBackupsApply) -> dict[str, Any]:
     """Delete the validated backups that a fresh scan still lists, journal written."""
-    from features.houdini_work import api as houdini_work_api  # noqa: PLC0415 - loaded on use
+    from features.work import api as work_api  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
-    return await _cleanup_call(lambda: houdini_work_api.delete_backups(project_path, project_name, req.ids))
+    return await _cleanup_call(lambda: work_api.delete_backups(project_path, project_name, req.ids))

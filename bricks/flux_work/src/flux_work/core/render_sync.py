@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from flux_houdini_work.core.ports import Document, Timeline
+from flux_work.core.ports import Document, Timeline
 
 FrameRange = tuple[int, int]
 

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from features.houdini_work import api as bc
+from features.work import api as bc
 from features.system import api as system_api
 
 DAY = 86400.0

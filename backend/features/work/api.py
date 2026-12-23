@@ -1,6 +1,6 @@
-"""Public door of houdini_work: the only module other code imports from features.houdini_work.
+"""Public door of FLUX Work: the only module other code imports from features.work.
 
-FLUX Work (ADR 0051, ADR 0090) left for bricks/flux_houdini_work (bricks step 7): versions, lock and templates of a
+FLUX Work (ADR 0051, ADR 0090) left for bricks/flux_work (bricks step 7): versions, lock and templates of a
 task folder, the autosave copies, the cleaner of the Houdini backups and the render <-> Production Timeline compare.
 This door plugs in what only FLUX knows, read at each call so fixtures that patch it are followed:
 
@@ -12,15 +12,20 @@ This door plugs in what only FLUX knows, read at each call so fixtures that patc
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from core.tokens_store import load_tokens
-from flux_houdini_work import Document, Timeline
-from flux_houdini_work.core import render_sync
-from flux_houdini_work.infrastructure import autosave, work_store
-from flux_houdini_work.infrastructure.autosave import autosave_dir, autosave_root, next_slot_path
-from flux_houdini_work.infrastructure.autosave import interval_minutes as autosave_interval_minutes
-from flux_houdini_work.infrastructure.work_store import (
+from flux_naming import layout
+from flux_naming.constants import RESERVED_DIRS
+from flux_naming.naming import validate_token
+from flux_naming.tokens import ep_of_seq
+from flux_work import SOFTWARE_EXTS, Document, Timeline, WorkRef
+from flux_work.core import render_sync
+from flux_work.infrastructure import autosave, work_store
+from flux_work.infrastructure.autosave import autosave_dir, autosave_root, next_slot_path
+from flux_work.infrastructure.autosave import interval_minutes as autosave_interval_minutes
+from flux_work.infrastructure.work_store import (
     TASK_CATEGORY,
     WorkError,
     abort_version,
@@ -35,12 +40,10 @@ from flux_houdini_work.infrastructure.work_store import (
     take_lock,
     task_status,
 )
-from flux_houdini_work.services import backup_cleaner
-from flux_houdini_work.services.backup_cleaner import apply as delete_backups
-from flux_houdini_work.services.backup_cleaner import keep_days as backup_keep_days
-from flux_naming import layout
-from flux_naming.naming import validate_token
-from flux_naming.tokens import ep_of_seq
+from flux_work.services import backup_cleaner
+from flux_work.services.backup_cleaner import apply as delete_backups
+from flux_work.services.backup_cleaner import keep_days as backup_keep_days
+from flux_work.services.save_open_scene import save_open_scene
 
 from features.production import api as production_api
 from features.system import api as system_api
@@ -53,6 +56,7 @@ __all__ = [
     "BUNDLED_TEMPLATES",
     "TASK_CATEGORY",
     "WorkError",
+    "WorkRef",
     "abort_version",
     "autosave_candidate",
     "autosave_dir",
@@ -73,32 +77,49 @@ __all__ = [
     "render_apply",
     "render_plan",
     "reserve_version",
+    "save_open_scene",
     "scan_backups",
     "start_work",
     "take_lock",
     "task_status",
     "template_hip",
     "work_dir",
+    "work_versions",
 ]
 
 
-def work_dir(project_path: str | Path, seq: str, shot: str, task: str) -> Path:
-    """Folder of a work task (*task* = a shot step: fx, cfx, light, render). *shot* empty = a sequence task.
+def work_dir(project_path: str | Path, ref: WorkRef) -> Path:
+    """Folder of a work: {asset, shot or sequence folder}/work/<software>/<step>.
 
-    Layout: shots/[ep/]seq/[shot/]work/houdini/<step>. The step must be one of the project's
-    step_shot tokens (matched as is, no case folding: D61).
+    The step only needs a valid name: one made by hand is worth as much as a step of the project's list.
     """
     project = Path(project_path)
-    seq = _check_name("Sequence", seq)
-    task = _check_name("Tache", task)
-    shot = _check_name("Shot", shot) if (shot or "").strip() else ""
+    task = _check_name("Etape", ref.task)
+    if task in RESERVED_DIRS:
+        raise WorkError(f"Etape reservee : {task!r}")
+    if ref.software not in SOFTWARE_EXTS:
+        raise WorkError(f"Logiciel de travail inconnu : {ref.software!r}")
 
-    tokens = load_tokens(project) or {}
-    if task not in (tokens.get("step_shot") or []):
-        raise WorkError(f"Etape de plan inconnue : {task}")
-    ep = ep_of_seq(tokens, seq)
-    base = layout.shot_root(project, seq, shot, ep) if shot else layout.seq_root(project, seq, ep)
-    return base.joinpath(*work_store.WORK_SUBDIR, task)
+    if ref.name:
+        entity = layout.asset_root(project, _check_name("Type", ref.type), _check_name("Asset", ref.name))
+    else:
+        seq = _check_name("Sequence", ref.seq)
+        entity = layout.seq_root(project, seq, ep_of_seq(load_tokens(project) or {}, seq))
+        if ref.shot:
+            entity = entity / _check_name("Shot", ref.shot)
+    return entity / work_store.WORK_DIR / ref.software / task
+
+
+def work_versions(project_path: str | Path, ref: WorkRef) -> list[Document]:
+    """The saved scenes of a step in every software, newest first; templates and failed saves are left out."""
+    found: list[Document] = []
+    for software in SOFTWARE_EXTS:
+        folder = work_dir(project_path, replace(ref, software=software))
+        for version in list_versions(folder):
+            if version.get("state") == "ok" and version.get("scene") and version["version"] != "w000":
+                found.append({**version, "software": software})
+    found.sort(key=_saved_at, reverse=True)
+    return found
 
 
 def template_hip(project_path: str | Path, task: str) -> tuple[Path | None, str]:
@@ -107,49 +128,20 @@ def template_hip(project_path: str | Path, task: str) -> tuple[Path | None, str]
 
 
 def start_work(
-    folder: str | Path,
-    project_path: str | Path,
-    *,
-    project: str,
-    seq: str,
-    shot: str,
-    task: str,
-    author: str = "",
-    host: str = "",
+    folder: str | Path, project_path: str | Path, ref: WorkRef, *, author: str = "", host: str = ""
 ) -> Document:
     """What to open for a task: its newest committed scene, the template copied into w000 when it has none."""
-    return work_store.start_work(
-        folder,
-        project_path,
-        BUNDLED_TEMPLATES,
-        project=project,
-        seq=seq,
-        shot=shot,
-        task=task,
-        author=author,
-        host=host,
-    )
+    return work_store.start_work(folder, project_path, BUNDLED_TEMPLATES, ref, author=author, host=host)
 
 
-def autosave_candidate(folder: str | Path, project: str, seq: str, shot: str, task: str) -> Document | None:
+def autosave_candidate(folder: str | Path, ref: WorkRef) -> Document | None:
     """Autosave of this machine newer than the newest version of the work, to propose at opening."""
-    return autosave.candidate(autosave.autosave_root(), folder, project, seq, shot, task)
+    return autosave.candidate(autosave.autosave_root(), folder, ref)
 
 
-def recover_autosave(
-    folder: str | Path,
-    *,
-    project: str,
-    seq: str,
-    shot: str,
-    task: str,
-    author: str = "",
-    host: str = "",
-) -> Document:
+def recover_autosave(folder: str | Path, ref: WorkRef, *, author: str = "", host: str = "") -> Document:
     """The newest autosave of the work becomes the next version wNNN+1 (never an overwrite)."""
-    return autosave.recover(
-        autosave.autosave_root(), folder, project=project, seq=seq, shot=shot, task=task, author=author, host=host
-    )
+    return autosave.recover(autosave.autosave_root(), folder, ref, author=author, host=host)
 
 
 def scan_backups(
@@ -179,6 +171,10 @@ def render_plan(
 def render_apply(production: Document, seq: str, push: list[Document], create: list[Document]) -> dict[str, list[str]]:
     """Write the pushed ranges and created shots into *production* (in place); locked shots are kept."""
     return render_sync.apply(_timeline(), production, seq, push, create)
+
+
+def _saved_at(version: Document) -> str:
+    return str(version.get("date") or "")
 
 
 def _check_name(kind: str, value: str) -> str:

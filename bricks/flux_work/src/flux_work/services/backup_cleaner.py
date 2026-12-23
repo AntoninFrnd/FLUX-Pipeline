@@ -30,8 +30,8 @@ from typing import cast
 
 from flux_runtime.logs import get_logger
 
-from flux_houdini_work.core.ports import Document, IndexedDirs
-from flux_houdini_work.infrastructure import autosave, work_store
+from flux_work.core.ports import Document, IndexedDirs
+from flux_work.infrastructure import autosave, work_store
 
 log = get_logger(__name__)
 
@@ -44,6 +44,9 @@ BACKUP_SUBDIR = "backup"
 _SKIP_DIRS = {".flux_cleanup", "_backup_flux", ".git", "node_modules"}
 _BAK_RE = re.compile(r"^(?P<scene>.+?)_bak\d*$", re.IGNORECASE)
 _VERSION_RE = re.compile(r"^w\d{3,}$", re.IGNORECASE)
+_WORK_FOLDER = (work_store.WORK_DIR, "houdini")
+# <project>/user/<ARTIST> belongs to the artists (flux_naming ARTISTS_DIR): nothing there is ever listed.
+_ARTISTS_DIR = "user"
 _HIP_EXTS = tuple(ext.lower() for ext in work_store.HIP_EXTS)
 _DAY_S = 86400.0
 # An index entry of a task folder has at least <...>/work/houdini/<TASK>.
@@ -151,7 +154,9 @@ def _task_dirs(project: Path, indexed_dirs: IndexedDirs | None) -> Iterator[Path
 
     for dirpath, dirnames, _files in os.walk(project):
         here = Path(dirpath)
-        if here.name.lower() == work_store.WORK_SUBDIR[1] and here.parent.name.lower() == work_store.WORK_SUBDIR[0]:
+        if here == project and _ARTISTS_DIR in dirnames:
+            dirnames.remove(_ARTISTS_DIR)
+        if here.name.lower() == _WORK_FOLDER[1] and here.parent.name.lower() == _WORK_FOLDER[0]:
             for name in dirnames:
                 yield here / name
             dirnames[:] = []
@@ -183,14 +188,15 @@ def _total_size(entries: Iterable[Mapping[str, object]]) -> int:
 
 def _indexed_task_dirs(project: Path, dirs: list[str]) -> Iterator[Path]:
     """Task folders among the index *dirs* that still exist, same rules as the walk."""
-    marker = [part.lower() for part in work_store.WORK_SUBDIR[:2]]
     for relative in dirs:
         parts = relative.split("/")
         # Never leave the project.
         if len(parts) < _MIN_TASK_PARTS or any(_is_unsafe_part(part) for part in parts):
             continue
         lower = [part.lower() for part in parts]
-        first = next((i for i in range(len(parts) - 1) if lower[i : i + 2] == marker), None)
+        if lower[0] == _ARTISTS_DIR:
+            continue
+        first = next((i for i in range(len(parts) - 1) if tuple(lower[i : i + 2]) == _WORK_FOLDER), None)
         if first != len(parts) - _MIN_TASK_PARTS:
             continue
         if any(_is_skipped_dir(part) for part in parts[:-1]):

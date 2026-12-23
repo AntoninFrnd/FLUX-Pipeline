@@ -11,8 +11,8 @@ from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from features.houdini_work import api as ws
-from routers import houdini_work
+from features.work import api as ws
+from routers import work as work_router
 
 ENV_MINUTES = "FLUX_HOUDINI_AUTOSAVE_MINUTES"
 
@@ -48,7 +48,7 @@ class Routes(unittest.TestCase):
         self.project.mkdir()
         self.local = tmp / "local"
         app = FastAPI()
-        app.include_router(houdini_work.router, prefix="/dcc/houdini/work")
+        app.include_router(work_router.router, prefix="/work")
         self.client = TestClient(app)
         patches = [
             mock.patch("core.paths.get_project_path", return_value=self.project),
@@ -58,17 +58,17 @@ class Routes(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.ref = {"project": "PROJ", "seq": "seq010", "shot": "sh020", "task": "cfx"}
-        self.folder = ws.work_dir(self.project, "seq010", "sh020", "cfx")
+        self.folder = ws.work_dir(self.project, ws.WorkRef(**self.ref))
 
     def test_config(self) -> None:
-        body = self.client.get("/dcc/houdini/work/autosave/config").json()
+        body = self.client.get("/work/autosave/config").json()
         self.assertEqual(body["minutes"], 9)
         self.assertTrue(body["dir"].replace("\\", "/").endswith("FLUX/houdini_autosave"))
 
     def test_slot_returns_local_path_and_rotates(self) -> None:
         names = []
         for i in range(4):
-            res = self.client.post("/dcc/houdini/work/autosave/slot", json={**self.ref, "ext": ".hipnc"}).json()
+            res = self.client.post("/work/autosave/slot", json={**self.ref, "ext": ".hipnc"}).json()
             path = Path(res["path"])
             self.assertTrue(str(path).replace("\\", "/").startswith(str(self.local).replace("\\", "/")))
             self.assertNotIn(str(self.project).replace("\\", "/"), res["path"])
@@ -77,20 +77,20 @@ class Routes(unittest.TestCase):
         self.assertEqual(names, ["a0.hipnc", "a1.hipnc", "a2.hipnc", "a0.hipnc"])
 
     def test_candidate_and_recover(self) -> None:
-        r = ws.reserve_version(self.folder, author="a", ext=".hipnc", **self.ref)
-        Path(r["hip"]).write_bytes(b"w1")
+        r = ws.reserve_version(self.folder, ws.WorkRef(**self.ref), author="a", ext=".hipnc")
+        Path(r["scene"]).write_bytes(b"w1")
         ws.commit_version(self.folder, "w001")
-        os.utime(r["hip"], (500.0, 500.0))
-        url = "/dcc/houdini/work/autosave/candidate"
+        os.utime(r["scene"], (500.0, 500.0))
+        url = "/work/autosave/candidate"
         self.assertIsNone(self.client.get(url, params=self.ref).json()["candidate"])
-        slot = self.client.post("/dcc/houdini/work/autosave/slot", json={**self.ref, "ext": ".hipnc"}).json()
+        slot = self.client.post("/work/autosave/slot", json={**self.ref, "ext": ".hipnc"}).json()
         _write(Path(slot["path"]), b"crash", mtime=900.0)
         cand = self.client.get(url, params=self.ref).json()["candidate"]
         self.assertEqual(cand["based_on"], "w001")
-        res = self.client.post("/dcc/houdini/work/autosave/recover", json=self.ref).json()
+        res = self.client.post("/work/autosave/recover", json=self.ref).json()
         self.assertEqual(res["version"], "w002")
-        self.assertEqual(Path(res["hip"]).read_bytes(), b"crash")
-        again = self.client.post("/dcc/houdini/work/autosave/recover", json=self.ref)
+        self.assertEqual(Path(res["scene"]).read_bytes(), b"crash")
+        again = self.client.post("/work/autosave/recover", json=self.ref)
         self.assertEqual(again.status_code, 409)
 
 

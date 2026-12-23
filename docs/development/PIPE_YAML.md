@@ -22,7 +22,7 @@ The active bricks of the project. No key = every brick.
 
 - Required, always in the list: `accounts`, `folders`, `production`, `roles`, `settings`, `system`. The rest of the pipe
   asks them at every step.
-- Optional: `activity`, `calendar`, `dispatcher`, `flows`, `houdini_work`, `importer`, `launcher`, `notify`, `publisher`,
+- Optional: `activity`, `calendar`, `dispatcher`, `flows`, `importer`, `launcher`, `notify`, `publisher`,
   `render`, `review`, `shelves`, `team`.
 
 An inactive brick stays loaded, because one backend serves several projects. In this project:

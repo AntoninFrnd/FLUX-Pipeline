@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import unittest
 
-from flux_houdini_work.core import render_sync as rsync
+from flux_work.core import render_sync as rsync
 
 
 class FakeTimeline:

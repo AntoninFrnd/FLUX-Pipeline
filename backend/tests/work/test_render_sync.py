@@ -11,9 +11,9 @@ from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from features.houdini_work import api as ws
+from features.work import api as ws
 from features.production import api as store
-from routers import houdini_work
+from routers import work as work_router
 
 
 def _production(**ranges) -> dict:
@@ -72,16 +72,17 @@ class Routes(unittest.TestCase):
                    side_effect=lambda project: self.prod).start()
         self.addCleanup(mock.patch.stopall)
         app = FastAPI()
-        app.include_router(houdini_work.router, prefix="/dcc/houdini/work")
+        app.include_router(work_router.router, prefix="/work")
         self.client = TestClient(app)
         self.ref = {"project": "PROJ", "seq": "seq010", "shot": "", "task": "render"}
 
     def test_plan_reads_the_blocks_of_the_base_version(self) -> None:
-        folder = ws.work_dir(self.project, "seq010", "", "render")
-        r = ws.reserve_version(folder, author="adam", host="PC1", template=True)
-        Path(r["hip"]).write_bytes(b"x")
+        render = ws.WorkRef(project="PROJ", task="render", seq="seq010")
+        folder = ws.work_dir(self.project, render)
+        r = ws.reserve_version(folder, render, author="adam", host="PC1", template=True)
+        Path(r["scene"]).write_bytes(b"x")
         ws.commit_version(folder, "w000", render_blocks=_blocks(sh010=(1001, 1040), sh020=(1001, 1050)))
-        got = self.client.post("/dcc/houdini/work/render-sync/plan",
+        got = self.client.post("/work/render-sync/plan",
                                json={**self.ref, "base_version": "w000",
                                      "blocks": _blocks(sh010=(1001, 1090), sh020=(1001, 1050))}).json()
         self.assertEqual([p["shot"] for p in got["push"]], ["sh010"])
@@ -93,7 +94,7 @@ class Routes(unittest.TestCase):
             saved.append(payload.production)
             return {"success": True, "shot_stages": ["seq010_SH010 v002"]}
         with mock.patch("routers.production.put_production", side_effect=fake_put):
-            got = self.client.post("/dcc/houdini/work/render-sync/apply",
+            got = self.client.post("/work/render-sync/apply",
                                    json={**self.ref, "push": [{"shot": "sh010", "range": [1001, 1090]}],
                                          "create": [{"shot": "sh030", "range": [1001, 1020]}]}).json()
         self.assertEqual((got["updated"], got["created"]), (["sh010"], ["sh030"]))

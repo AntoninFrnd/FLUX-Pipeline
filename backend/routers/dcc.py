@@ -255,7 +255,7 @@ def _resolve_target_port(dcc: str, port: int | None) -> int:
     return port
 
 
-async def _maya_target(port: int | None) -> int:
+async def maya_target(port: int | None) -> int:
     """Maya port for an export / publish: never a Maya with no window (a session that
     never finished quitting keeps its port and an empty scene, live 2026-09-18)."""
 
@@ -1085,7 +1085,7 @@ async def maya_import_file(req: MayaImportRequest) -> JsonDict:
     if req.mode == "proxy" and ext not in _USD_IMPORT_EXTS:
         raise HTTPException(status_code=400, detail="Le mode proxy USD ne s'applique qu'a un fichier USD")
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         return await loop.run_in_executor(
@@ -1109,7 +1109,7 @@ async def maya_update_imports(req: MayaUpdateImportsRequest) -> JsonDict:
     imports stay frozen. Called by the shelf button "MAJ" of the Maya that asks.
     The logic lives in dcc/maya/maya_hub.py (shared with the Flows node mayUpdateRef)."""
 
-    port = await _maya_target(req.port)
+    port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         out = await loop.run_in_executor(None, lambda: maya_hub.update_imports(port, call=import_prep.call_maya_update))
@@ -1122,7 +1122,7 @@ async def maya_update_imports(req: MayaUpdateImportsRequest) -> JsonDict:
 async def maya_anim_range(scope: str = "scene", port: int | None = None) -> JsonDict:
     """First / last key of the animation to export (U1): selection and its hierarchy
     (scope=selection) or the whole scene; the playback range when there is no key."""
-    target = await _maya_target(port)
+    target = await maya_target(port)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
         None,
@@ -1145,7 +1145,7 @@ async def maya_usd_preview(
     skeleton tree + skinned meshes (rig), moving joints (anim) or materials (look)."""
     if preset not in ("model", "rig", "anim", "look", "camera", "light"):
         raise HTTPException(status_code=400, detail=f"preset inconnu : {preset}")
-    target = await _maya_target(port)
+    target = await maya_target(port)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
         None,
@@ -1171,7 +1171,7 @@ async def maya_usd_preview(
 async def maya_character_instances(name: str, port: int | None = None) -> JsonDict:
     """Instances of one character in the Maya scene (U2): top nodes / namespaces named
     after it or FLUX imports of it, with their instance number (DINGO_02 -> 2)."""
-    target = await _maya_target(port)
+    target = await maya_target(port)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
         None,
@@ -1268,7 +1268,7 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
         f"options_b64='{opts_b64}')"
     )
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         result = await loop.run_in_executor(
@@ -1370,7 +1370,7 @@ async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
         f"run_look_export(r'{out_path}', r'{result_path}', scope='{req.scope}')"
     )
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         sent = await loop.run_in_executor(
@@ -1439,7 +1439,7 @@ async def _maya_flow_publish(
     (None, warning) when it failed before its core (the route publishes by v1). A refusal is
     a 409 with the team's message, a failure after the core a 503: never a second publish."""
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     is_anim = bool(ext in MAYA_ANIM_EXTS and req.frame_range and len(req.frame_range) >= 2)
     values = {
         "name": req.filename,
@@ -1520,7 +1520,7 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
         from flux_actions import runner  # noqa: PLC0415  loads pxr
 
         scope = "scene" if req.scope == "scene" else "selection"
-        target_port = await _maya_target(req.port)
+        target_port = await maya_target(req.port)
         # One animated file over the range (abc / USD): independent of is_sequence.
         is_anim = bool(ext in MAYA_ANIM_EXTS and req.frame_range and len(req.frame_range) >= 2)
         dest = await loop.run_in_executor(
@@ -1592,7 +1592,7 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
     # Timeout: 30s for static exports, 600s for animated ABC (100 frames can be slow)
     export_timeout = 600.0 if is_anim else 120.0
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     try:
         result = await loop.run_in_executor(
             None, lambda: maya_connection.send_command_direct(cmd, timeout=export_timeout, port=target_port)

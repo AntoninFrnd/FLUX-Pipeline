@@ -1,4 +1,4 @@
-"""flux-houdini-work command line on a plain task folder and project."""
+"""flux-work command line on a plain task folder and project."""
 
 from __future__ import annotations
 
@@ -11,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_houdini_work.infrastructure import work_store
-from flux_houdini_work.ui import cli
+from flux_work import WorkRef
+from flux_work.infrastructure import work_store
+from flux_work.ui import cli
 
 
 class CliTests(unittest.TestCase):
@@ -29,13 +30,15 @@ class CliTests(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_status_and_identify(self):
-        reserved = work_store.reserve_version(self.folder, author="adam", task="fx", seq="seq010")
-        Path(reserved["hip"]).write_bytes(b"scene")
+        reserved = work_store.reserve_version(
+            self.folder, WorkRef(project="PROJ", task="fx", seq="seq010"), author="adam"
+        )
+        Path(reserved["scene"]).write_bytes(b"scene")
         work_store.commit_version(self.folder, "w001")
         code, out, _err = self.run_cli("status", self.folder, "--based-on", "w001")
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["latest"], "w001")
-        code, out, _err = self.run_cli("identify", reserved["hip"])
+        code, out, _err = self.run_cli("identify", reserved["scene"])
         self.assertEqual((code, json.loads(out)["task"]), (0, "fx"))
         code, out, _err = self.run_cli("identify", self.root / "free.hip")
         self.assertEqual(json.loads(out), None)

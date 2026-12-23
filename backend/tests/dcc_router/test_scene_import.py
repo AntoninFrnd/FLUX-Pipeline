@@ -74,7 +74,7 @@ class SceneImport(unittest.TestCase):
 
     def test_maya_refuses_a_file_outside_the_project(self) -> None:
         with (
-            mock.patch.object(dcc, "_maya_target", new=mock.AsyncMock(return_value=7001)),
+            mock.patch.object(dcc, "maya_target", new=mock.AsyncMock(return_value=7001)),
             mock.patch.object(maya_hub, "import_into_maya", return_value={"ok": True}) as imported,
         ):
             inside = self.client.post("/dcc/maya/import", json={"project_name": "PROJ", "rel_path": "shot.ma"})

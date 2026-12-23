@@ -1,9 +1,9 @@
 """Command line of FLUX Work, without the FLUX backend.
 
-`flux-houdini-work status FOLDER [--based-on wNNN] [--author A --host H]` prints what the HDA shows for a task folder;
-`flux-houdini-work identify SCENE` prints the task of an opened scene (null for a free scene);
-`flux-houdini-work autosave` prints this machine's autosave interval and folder;
-`flux-houdini-work backups PROJECT_DIR PROJECT_NAME [--days N]` lists the Houdini backups the cleaner would delete
+`flux-work status FOLDER [--based-on wNNN] [--author A --host H]` prints what the HDA shows for a task folder;
+`flux-work identify SCENE` prints the task of an opened scene (null for a free scene);
+`flux-work autosave` prints this machine's autosave interval and folder;
+`flux-work backups PROJECT_DIR PROJECT_NAME [--days N]` lists the Houdini backups the cleaner would delete
 (it walks the project: no pipeline index here). Deleting stays in FLUX, where a user validates the list.
 """
 
@@ -14,8 +14,8 @@ import json
 import sys
 from pathlib import Path
 
-from flux_houdini_work.infrastructure import autosave, work_store
-from flux_houdini_work.services import backup_cleaner
+from flux_work.infrastructure import autosave, work_store
+from flux_work.services import backup_cleaner
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,7 +48,7 @@ def _apply(arguments: argparse.Namespace) -> object:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="flux-houdini-work", description="FLUX Work: Houdini work scene versions.")
+    parser = argparse.ArgumentParser(prog="flux-work", description="FLUX Work: Houdini work scene versions.")
     commands = parser.add_subparsers(dest="command", required=True)
 
     status = commands.add_parser("status", help="versions, lock and divergence of a task folder")

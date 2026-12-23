@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_houdini_work.services import backup_cleaner as bc
+from flux_work.services import backup_cleaner as bc
 
 DAY = 86400.0
 NOW = 2_000_000_000.0

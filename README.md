@@ -145,7 +145,7 @@ USD assembly, for example, is part of the backend for now.
 | Automation and farm | `flux_flows` `flux_dispatcher` `flux_render` |
 | Production and team | `flux_production` `flux_calendar` `flux_activity` `flux_team` `flux_notify` `flux_review` |
 | People and settings | `flux_accounts` `flux_roles` `flux_settings` |
-| 3D software | `flux_launcher` `flux_shelves` `flux_houdini_work` |
+| 3D software | `flux_launcher` `flux_shelves` `flux_work` |
 | Foundations | `flux_contracts` `flux_runtime` `flux_system` |
 
 A brick installs without the app. For example, the one that finds and starts the 3D software of a machine:
