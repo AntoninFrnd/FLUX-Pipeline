@@ -51,11 +51,14 @@ class ForceRemoveReadOnly(unittest.TestCase):
         held = self.root / "SHOT" / "held.ma"
         held.parent.mkdir()
         held.write_text("x")
+        neighbour = held.with_name("a_neighbour.ma")
+        neighbour.write_text("x")
         for target in (held.parent, held):
             with self.subTest(target=target.name), held.open(), self.assertRaises(OSError) as caught:
                 files.force_remove(target)
-            self.assertEqual(Path(caught.exception.filename), target)
+            self.assertEqual(Path(caught.exception.filename), held)
             self.assertTrue(held.exists())
+            self.assertTrue(neighbour.exists())
 
         files.force_rmtree(held.parent)
         self.assertFalse(held.parent.exists())
@@ -65,9 +68,20 @@ class ForceRemoveReadOnly(unittest.TestCase):
         folder.mkdir()
         (folder / "a.ma").write_text("x")
         refused = PermissionError(13, "held", str(folder))
+        rename = os.rename
 
-        with mock.patch("os.rename", side_effect=refused), mock.patch("time.sleep"), self.assertRaises(PermissionError):
+        def refuse_the_folder(source, target):
+            if Path(source) == folder:
+                raise refused
+            rename(source, target)
+
+        with (
+            mock.patch("os.rename", side_effect=refuse_the_folder),
+            mock.patch("time.sleep"),
+            self.assertRaises(PermissionError) as caught,
+        ):
             files.force_rmtree(folder)
+        self.assertEqual(caught.exception.filename, str(folder))
         self.assertEqual([p.name for p in self.root.iterdir()], ["SHOT"])
         self.assertEqual((folder / "a.ma").read_text(), "x")
 

@@ -83,8 +83,8 @@ def force_remove(path: Path | str) -> None:
 def force_rmtree(path: Path | str) -> None:
     """Delete the folder *path*, clearing the read-only bits; nothing to do when it does not exist.
 
-    The folder is renamed first: Windows refuses that while another program holds a file inside, so the OSError
-    then carries the folder in `filename` and nothing is lost.
+    The folder is renamed first: Windows refuses that while another program holds a file inside, so nothing is lost.
+    The OSError then carries that file in `filename`, or the folder when no file can be blamed (a program is in it).
 
     On Windows shutil.rmtree stops with "access denied" at the first read-only entry, common in archived publishes.
     """
@@ -93,7 +93,14 @@ def force_rmtree(path: Path | str) -> None:
         return
 
     doomed = target.with_name(TEMP_PREFIX + uuid.uuid4().hex[:8])
-    retry_refused(lambda: os.rename(target, doomed))
+    try:
+        retry_refused(lambda: os.rename(target, doomed))
+    except PermissionError as refused:
+        held = _held_file(target)
+        if held is None:
+            raise
+        raise PermissionError(refused.errno, refused.strerror, str(held)) from refused
+
     try:
         _rmtree_read_only(doomed)
     except OSError:
@@ -101,6 +108,20 @@ def force_rmtree(path: Path | str) -> None:
         with contextlib.suppress(OSError):
             os.rename(doomed, target)
         raise
+
+
+def _held_file(folder: Path) -> Path | None:
+    """The first file of *folder* another program holds, or None."""
+    for path in folder.rglob("*"):
+        if not path.is_file():
+            continue
+
+        # Renamed to its own name, a file does not change, but Windows checks that nobody holds it.
+        try:
+            os.rename(path, path)
+        except PermissionError:
+            return path
+    return None
 
 
 def _rmtree_read_only(folder: Path) -> None:
