@@ -98,7 +98,7 @@ class ActionNodesTest(unittest.TestCase):
         self.write("shot/SEQ010/SH010/a.txt")
         f = self.write("shot/SEQ010/notes.txt")
         sim = self.sim("action.delete", {"path": "shot/SEQ010/SH010"})
-        self.assertIn("deplacerait", sim["lines"][0]["text_fr"])
+        self.assertIn("déplacerait", sim["lines"][0]["text_fr"])
         self.assertIn("ARCHIVE", sim["lines"][0]["text_fr"])
         out = self.call("action.delete", {"path": "shot/SEQ010/SH010"})
         dest = Path(out["archived_to"])
@@ -170,7 +170,7 @@ class ActionNodesTest(unittest.TestCase):
             self.sim("action.copy", {"source": str(src), "dest": str(dst)})
         self.assertEqual(dst.read_text(), "old")
         sim = self.sim("action.copy", {"source": str(src), "dest": str(dst)}, {"overwrite": True})
-        self.assertIn("en ecraserait 1", sim["lines"][0]["text_fr"])
+        self.assertIn("en écraserait 1", sim["lines"][0]["text_fr"])
         out = self.call("action.copy", {"source": str(src), "dest": str(dst)}, {"overwrite": True})
         self.assertEqual(Path(out["path"]), dst)
         self.assertEqual(dst.read_text(), "new")
@@ -251,12 +251,12 @@ class ActionNodesTest(unittest.TestCase):
         with self.assertRaises(NodeError):
             self.call("action.write_json", {"path": "r/x.json", "data": {"a": object()}})
         # T1: dir linked to Path.dir of a folder not created yet arrives empty: say why
-        with self.assertRaisesRegex(NodeError, "relie mais vide"):
+        with self.assertRaisesRegex(NodeError, "relié mais vide"):
             self.call("action.write_json", {"dir": "", "data": {"a": 1}}, {"name": "x.json"})
 
     def test_write_text_modes(self):
         sim = self.sim("action.write_text", {"path": "n.txt", "text": "a"})
-        self.assertIn("ecrirait", sim["lines"][0]["text_fr"])
+        self.assertIn("écrirait", sim["lines"][0]["text_fr"])
         p = Path(self.call("action.write_text", {"path": "n.txt", "text": "a"})["path"])
         with self.assertRaises(NodeError):
             self.call("action.write_text", {"path": "n.txt", "text": "b"})

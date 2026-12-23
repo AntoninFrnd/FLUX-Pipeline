@@ -44,7 +44,7 @@ def _ok(answer: object, what: str) -> Values:
     if not (resp.get("ok") or resp.get("status") == "ok"):
         msg = str(resp.get("error") or resp.get("msg") or "echec")
         if msg.lower().startswith("unknown action"):
-            msg = "bridge trop ancien pour ce node : reinstalle le bridge depuis FLUX puis relance le logiciel"
+            msg = "bridge trop ancien pour ce node : réinstalle le bridge depuis FLUX puis relance le logiciel"
         raise NodeError(f"{what} : {msg}")
     return resp
 
@@ -74,7 +74,7 @@ _NK = dc.session_port("nuke", "Nuke")
     inputs=[
         dc.EXEC,
         _NK,
-        port("path", "path", "Script a ouvrir (.nk)", "Script to open (.nk)", "$FLUX/PROJ/shot010_comp_v004.nk"),
+        port("path", "path", "Script à ouvrir (.nk)", "Script to open (.nk)", "$FLUX/PROJ/shot010_comp_v004.nk"),
     ],
     outputs=[dc.THEN, dc.ERR, port("scene", "path", "Script ouvert", "Opened script")],
     params=[dc.flag("new", "Script vide (ignore path)", "Empty script (path ignored)"), dc.DISCARD],
@@ -90,7 +90,7 @@ _NK = dc.session_port("nuke", "Nuke")
     shelf=211,
     aliases=["ouvrir", "open", "script", "nk"],
     doc_fr="Ouvre un script Nuke (ou un script vide). Refuse si le script courant a des modifications non "
-    "enregistrees, sauf discard_changes.",
+    "enregistrées, sauf discard_changes.",
     doc_en="Opens a Nuke script (or an empty one). Refused when the current script has unsaved changes, unless "
     "discard_changes.",
 )
@@ -123,7 +123,7 @@ def nk_open_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "",
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Script enregistre", "Saved script")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Script enregistré", "Saved script")],
     params=[dc.OVERWRITE],
     session="nuke",
     live_only=True,
@@ -157,7 +157,7 @@ def nk_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         _NK,
         port("path", "path", "Nouveau nom du script", "New script name", "$FLUX/PROJ/shot010_comp.nk", required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Script enregistre", "Saved script")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Script enregistré", "Saved script")],
     params=[
         dc.flag("copy", "Copie : le script ouvert garde son nom", "Copy: the open script keeps its name"),
         dc.INCREMENT,
@@ -172,7 +172,7 @@ def nk_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ),
     shelf=213,
     aliases=["enregistrer sous", "save as", "version"],
-    doc_fr="Enregistre le script sous un autre nom (copy : le script ouvert garde son nom ; increment : version "
+    doc_fr="Enregistre le script sous un autre nom (copy : le script ouvert garde son nom ; incrément : version "
     "suivante libre).",
     doc_en="Saves the script under another name (copy: the open script keeps its name; increment: next free version).",
 )
@@ -201,17 +201,17 @@ dc.run_script_node("nuke", "nk", "Nuke", _NK, 214)
         port(
             "path",
             "path",
-            "Fichier de sortie (#### ou %04d pour une sequence)",
+            "Fichier de sortie (#### ou %04d pour une séquence)",
             "Output file (#### or %04d for a sequence)",
             "$FLUX/PROJ/comp/shot010.%04d.exr",
             required=True,
         ),
-        port("node", "dcc_node", "Node a ecrire (vide = selection)", "Node to write (empty = selection)", "Merge1"),
+        port("node", "dcc_node", "Node à écrire (vide = selection)", "Node to write (empty = selection)", "Merge1"),
     ],
     outputs=[
         dc.THEN,
         dc.ERR,
-        port("files", "list[path]", "Fichier ecrit (motif pour une sequence)", "Written file (pattern for a sequence)"),
+        port("files", "list[path]", "Fichier écrit (motif pour une séquence)", "Written file (pattern for a sequence)"),
     ],
     params=[
         port(
@@ -230,13 +230,13 @@ dc.run_script_node("nuke", "nk", "Nuke", _NK, 214)
     effect=True,
     destructive=dc.IF_OVERWRITE,
     simulate=dc.sim(
-        lambda i, p: f"ecrirait {i.get('node') or 'la selection'} vers {i.get('path')}",
+        lambda i, p: f"écrirait {i.get('node') or 'la sélection'} vers {i.get('path')}",
         lambda i, p: {"files": [str(i.get("path"))] if i.get("path") else []},
         "path",
     ),
     shelf=215,
     aliases=["exporter", "write", "export", "exr"],
-    doc_fr="Ecrit un node (ou la selection) avec un Write temporaire, sur une plage ou l'image courante.",
+    doc_fr="Écrit un node (ou la sélection) avec un Write temporaire, sur une plage ou l'image courante.",
     doc_en="Writes a node (or the selection) with a temporary Write, on a range or the current frame.",
 )
 def nk_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -267,15 +267,15 @@ def nk_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "path",
             "path",
-            "Image ou sequence a lire",
+            "Image ou séquence à lire",
             "Image or sequence to read",
             "$FLUX/PROJ/render/beauty.%04d.exr",
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("nodes", "list[dcc_node]", "Read cree", "Created Read")],
+    outputs=[dc.THEN, dc.ERR, port("nodes", "list[dcc_node]", "Read créé", "Created Read")],
     params=[
-        port("frame_range", "str", "Plage de la sequence : 1001-1050", "Sequence range", "1001-1050"),
+        port("frame_range", "str", "Plage de la séquence : 1001-1050", "Sequence range", "1001-1050"),
         port("colorspace", "str", "Espace couleur du Read", "Read colorspace", "rendering", default="rendering"),
     ],
     session="nuke",
@@ -284,7 +284,7 @@ def nk_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=dc.sim(lambda i, p: f"lirait {i.get('path')}", lambda i, p: {"nodes": []}, "path"),
     shelf=216,
     aliases=["importer", "read", "lire", "import"],
-    doc_fr="Cree un Read dans Nuke pour une image ou une sequence.",
+    doc_fr="Crée un Read dans Nuke pour une image ou une séquence.",
     doc_en="Creates a Read in Nuke for an image or a sequence.",
 )
 def nk_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -303,8 +303,8 @@ def nk_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "dcc.nk_render",
     "nkRender",
     icon="Film",
-    inputs=[dc.EXEC, _NK, port("node", "dcc_node", "Write a executer", "Write to execute", "Write1", required=True)],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Images ecrites", "Written images")],
+    inputs=[dc.EXEC, _NK, port("node", "dcc_node", "Write à exécuter", "Write to execute", "Write1", required=True)],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Images écrites", "Written images")],
     params=[
         port(
             "frame_range",
@@ -322,7 +322,7 @@ def nk_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=dc.sim(lambda i, p: f"rendrait le Write {i.get('node')}", lambda i, p: {"files": []}),
     shelf=217,
     aliases=["rendu", "render", "write", "executer"],
-    doc_fr="Execute un Write existant avec ses reglages, sur une plage. Refuse d'ecraser la premiere image sans "
+    doc_fr="Exécute un Write existant avec ses réglages, sur une plage. Refuse d'écraser la première image sans "
     "overwrite.",
     doc_en="Executes an existing Write with its settings, on a range. Refuses to overwrite the first image "
     "without overwrite.",
@@ -342,7 +342,7 @@ def nk_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     )
     first = dc.call(s, head + "result = _w['file'].evaluate(_a)\n")
     if first and Path(str(first)).exists() and not params.get("overwrite"):
-        raise NodeError(f"{first} existe deja : coche overwrite pour l'ecraser")
+        raise NodeError(f"{first} existe déjà : coche overwrite pour l'écraser")
     code = head + (
         "nuke.execute(_w, _a, _b)\nresult = []\n"
         "for _f in range(_a, _b + 1):\n    result.append(_w['file'].evaluate(_f))\n"
@@ -357,7 +357,7 @@ def nk_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[dc.EXEC_OPT, _NK],
     outputs=[
         dc.THEN_OPT,
-        port("nodes", "list[dcc_node]", "Nodes trouves", "Nodes found"),
+        port("nodes", "list[dcc_node]", "Nodes trouvés", "Nodes found"),
         port("count", "int", "Nombre", "Count", 2),
     ],
     params=[
@@ -370,7 +370,7 @@ def nk_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     live_only=True,
     shelf=218,
     aliases=["chercher", "find", "nodes", "write"],
-    doc_fr="Les nodes du script dont le nom passe le motif (et de la classe donnee). Lecture.",
+    doc_fr="Les nodes du script dont le nom passe le motif (et de la classe donnée). Lecture.",
     doc_en="The script nodes whose name passes the pattern (and of the given class). Read only.",
 )
 def nk_find_nodes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -409,7 +409,7 @@ _SP = dc.session_port("painter", "Painter")
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Textures ecrites", "Written textures")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Textures écrites", "Written textures")],
     params=[
         port(
             "preset",
@@ -485,7 +485,7 @@ def sp_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[
         dc.EXEC,
         _SP,
-        port("path", "path", "Projet a ouvrir (.spp)", "Project to open (.spp)", "$FLUX/PROJ/chair_tex_v003.spp"),
+        port("path", "path", "Projet à ouvrir (.spp)", "Project to open (.spp)", "$FLUX/PROJ/chair_tex_v003.spp"),
         port(
             "mesh",
             "path",
@@ -501,13 +501,13 @@ def sp_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     effect=True,
     destructive=dc.IF_DISCARD,
     simulate=dc.sim(
-        lambda i, p: f"creerait un projet depuis {i.get('mesh')}" if i.get("mesh") else f"ouvrirait {i.get('path')}",
+        lambda i, p: f"créerait un projet depuis {i.get('mesh')}" if i.get("mesh") else f"ouvrirait {i.get('path')}",
         lambda i, p: {"scene": str(i.get("path") or "")},
     ),
     shelf=234,
     aliases=["ouvrir", "open", "projet", "spp", "nouveau", "mesh"],
-    doc_fr="Ouvre un projet Painter, ou en cree un depuis un mesh. Refuse si le projet courant a des "
-    "modifications non enregistrees, sauf discard_changes.",
+    doc_fr="Ouvre un projet Painter, ou en crée un depuis un mesh. Refuse si le projet courant a des "
+    "modifications non enregistrées, sauf discard_changes.",
     doc_en="Opens a Painter project, or creates one from a mesh. Refused when the current project has unsaved "
     "changes, unless discard_changes.",
 )
@@ -527,14 +527,14 @@ def sp_open_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "spSaveScene",
     icon="Save",
     inputs=[dc.EXEC, _SP],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Projet enregistre", "Saved project")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Projet enregistré", "Saved project")],
     session="painter",
     live_only=True,
     effect=True,
     simulate=dc.sim(lambda i, p: "sauverait le projet en place", lambda i, p: {"path": ""}),
     shelf=235,
     aliases=["enregistrer", "save"],
-    doc_fr="Enregistre le projet Painter en place (un projet jamais enregistre demande spSaveAs).",
+    doc_fr="Enregistre le projet Painter en place (un projet jamais enregistré demande spSaveAs).",
     doc_en="Saves the Painter project in place (a never saved project needs spSaveAs).",
 )
 def sp_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -558,7 +558,7 @@ def sp_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Projet enregistre", "Saved project")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Projet enregistré", "Saved project")],
     params=[
         dc.flag("copy", "Copie : le projet ouvert garde son nom", "Copy: the open project keeps its name"),
         dc.INCREMENT,
@@ -573,7 +573,7 @@ def sp_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ),
     shelf=236,
     aliases=["enregistrer sous", "save as", "version", "copie"],
-    doc_fr="Enregistre le projet sous un autre nom (copy : le projet ouvert garde son nom ; increment : version "
+    doc_fr="Enregistre le projet sous un autre nom (copy : le projet ouvert garde son nom ; incrément : version "
     "suivante libre).",
     doc_en="Saves the project under another name (copy: the open project keeps its name; increment: next free "
     "version).",
@@ -610,18 +610,18 @@ SP_USAGES = [
     inputs=[
         dc.EXEC,
         _SP,
-        port("path", "path", "Fichier a importer", "File to import", "$FLUX/PROJ/chair_mod.fbx", required=True),
+        port("path", "path", "Fichier à importer", "File to import", "$FLUX/PROJ/chair_mod.fbx", required=True),
     ],
     outputs=[
         dc.THEN,
         dc.ERR,
-        port("url", "str", "Ressource ajoutee (vide pour un mesh)", "Added resource (empty for a mesh)"),
+        port("url", "str", "Ressource ajoutée (vide pour un mesh)", "Added resource (empty for a mesh)"),
     ],
     params=[
         port(
             "kind",
             "str",
-            "mesh = remplace le mesh du projet ; resource = ajoute a l'etagere du projet",
+            "mesh = remplace le mesh du projet ; resource = ajoute à l'étagère du projet",
             "mesh = replaces the project mesh; resource = adds to the project shelf",
             "resource",
             default="resource",
@@ -653,8 +653,8 @@ SP_USAGES = [
     ),
     shelf=237,
     aliases=["importer", "import", "mesh", "texture", "ressource", "retake"],
-    doc_fr="Importe dans le projet Painter ouvert : remplace le mesh (retake modelisation) ou ajoute une "
-    "ressource (texture, smart material...) a l'etagere du projet.",
+    doc_fr="Importe dans le projet Painter ouvert : remplace le mesh (retake modélisation) ou ajoute une "
+    "ressource (texture, smart material...) à l'étagère du projet.",
     doc_en="Imports into the open Painter project: replaces the mesh (modeling retake) or adds a resource "
     "(texture, smart material...) to the project shelf.",
 )
@@ -744,18 +744,18 @@ def bridge_verb_nodes(
         destructive=dc.IF_DISCARD if discard_param else None,
         simulate=dc.sim(
             lambda i, p: (
-                f"creerait un projet depuis {i.get('mesh')}" if i.get("mesh") else f"ouvrirait {i.get('path')}"
+                f"créerait un projet depuis {i.get('mesh')}" if i.get("mesh") else f"ouvrirait {i.get('path')}"
             ),
             lambda i, p: {"scene": str(i.get("path") or "")},
         ),
         shelf=shelf,
         aliases=["ouvrir", "open", "projet", "scene"] + (["nouveau", "mesh"] if mesh_new else []),
         doc_fr=f"Ouvre un projet {label}"
-        + (", ou en cree un depuis un mesh" if mesh_new else "")
+        + (", ou en crée un depuis un mesh" if mesh_new else "")
         + (
-            ". Refuse si le projet courant a des modifications non enregistrees, sauf discard_changes."
+            ". Refuse si le projet courant a des modifications non enregistrées, sauf discard_changes."
             if discard_param
-            else " (s'ajoute aux projets ouverts, rien n'est remplace)."
+            else " (s'ajoute aux projets ouverts, rien n'est remplacé)."
         ),
         doc_en=f"Opens a {label} project"
         + (", or creates one from a mesh" if mesh_new else "")
@@ -791,7 +791,7 @@ def bridge_verb_nodes(
         f"{prefix}SaveScene",
         icon="Save",
         inputs=[dc.EXEC, session_port],
-        outputs=[dc.THEN, dc.ERR, port("path", "path", "Projet enregistre", "Saved project")],
+        outputs=[dc.THEN, dc.ERR, port("path", "path", "Projet enregistré", "Saved project")],
         session=soft,
         live_only=True,
         effect=True,
@@ -820,7 +820,7 @@ def bridge_verb_nodes(
             session_port,
             port("path", "path", save_as_doc[0], save_as_doc[1], save_as_example, required=True),
         ],
-        outputs=[dc.THEN, dc.ERR, port("path", "path", "Fichier enregistre", "Saved file")],
+        outputs=[dc.THEN, dc.ERR, port("path", "path", "Fichier enregistré", "Saved file")],
         params=as_params,
         session=soft,
         live_only=True,
@@ -831,7 +831,7 @@ def bridge_verb_nodes(
         ),
         shelf=shelf + 2,
         aliases=["enregistrer sous", "save as", "version", "copie"],
-        doc_fr=save_as_doc[0] + " (increment : version suivante libre).",
+        doc_fr=save_as_doc[0] + " (incrément : version suivante libre).",
         doc_en=save_as_doc[1] + " (increment: next free version).",
     )
     def _save_as(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -860,7 +860,7 @@ def bridge_verb_nodes(
             inputs=[
                 dc.EXEC,
                 session_port,
-                port("path", "path", "Fichier a importer", "File to import", import_example, required=True),
+                port("path", "path", "Fichier à importer", "File to import", import_example, required=True),
             ],
             outputs=[dc.THEN, dc.ERR],
             params=[
@@ -918,7 +918,7 @@ _SD = dc.session_port("designer", "Designer")
         _SD,
         port("path", "dir", "Dossier de sortie", "Output folder", "$FLUX/PROJ/textures/rock", required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers ecrits", "Written files")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers écrits", "Written files")],
     params=[
         port(
             "graphs",
@@ -1016,20 +1016,20 @@ def _sim_cook(_ctx: NodeContext, inputs: Values, _params: Values) -> Values:
         port(
             "dest",
             "path",
-            "Fichier .sbsar a ecrire",
+            "Fichier .sbsar à écrire",
             ".sbsar file to write",
             "$FLUX/PROJ/sbsar/rock.sbsar",
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", ".sbsar ecrit", "Written .sbsar")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", ".sbsar écrit", "Written .sbsar")],
     params=[dc.OVERWRITE],
     effect=True,
     destructive=dc.IF_OVERWRITE,
     simulate=_sim_cook,
     shelf=243,
     aliases=["cuire", "cook", "sbsar", "sbscooker"],
-    doc_fr="Cuit un .sbs en .sbsar avec sbscooker (a cote de Designer), sans ouvrir Designer.",
+    doc_fr="Cuit un .sbs en .sbsar avec sbscooker (à côté de Designer), sans ouvrir Designer.",
     doc_en="Cooks a .sbs into a .sbsar with sbscooker (next to Designer), without opening Designer.",
 )
 def sd_cook(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -1042,7 +1042,7 @@ def sd_cook(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     dc.exists_guard(str(dest), bool(params.get("overwrite")))
     cooker = find_sbscooker()
     if cooker is None:
-        raise NodeError("sbscooker introuvable (a cote de Substance Designer : Parametres > Logiciels)")
+        raise NodeError("sbscooker introuvable (à côté de Substance Designer : Paramètres > Logiciels)")
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
         subprocess.run(
@@ -1052,11 +1052,11 @@ def sd_cook(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             timeout=600,
         )
     except subprocess.CalledProcessError as exc:
-        raise NodeError(f"sbscooker a echoue : {(exc.stderr or b'').decode('utf-8', 'replace')[-400:]}") from None
+        raise NodeError(f"sbscooker a échoué : {(exc.stderr or b'').decode('utf-8', 'replace')[-400:]}") from None
     except subprocess.TimeoutExpired:
         raise NodeError("sbscooker : timeout (600 s)") from None
     if not dest.is_file():
-        raise NodeError("sbscooker n'a rien ecrit")
+        raise NodeError("sbscooker n'a rien écrit")
     return {"path": str(dest)}
 
 
@@ -1075,7 +1075,7 @@ _MVD = dc.session_port("marvelous", "Marvelous")
         port("path", "dir", "Dossier de sortie", "Output folder", "$FLUX/PROJ/cloth/dress", required=True),
         port("name", "str", "Nom des fichiers", "File name", "dress_sim", required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers ecrits", "Written files")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers écrits", "Written files")],
     params=[
         port("format", "str", "abc, obj, fbx, usd, zprj", "abc, obj, fbx, usd, zprj", "abc", default="abc"),
         port("options", "dict", "Options d'export Marvelous", "Marvelous export options", {}),
@@ -1122,13 +1122,13 @@ def mvd_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "path",
             "path",
-            "Fichier a importer (avatar, obj, abc...)",
+            "Fichier à importer (avatar, obj, abc...)",
             "File to import",
             "$FLUX/demo/assets/char/body/geo/modeling/main/last/demo_char_body_geo_modeling_main_last.obj",
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("nodes", "list[dcc_node]", "Fonction d'import utilisee", "Import function used")],
+    outputs=[dc.THEN, dc.ERR, port("nodes", "list[dcc_node]", "Fonction d'import utilisée", "Import function used")],
     params=[port("options", "dict", "Options d'import Marvelous", "Marvelous import options", {})],
     session="marvelous",
     live_only=True,
@@ -1136,7 +1136,7 @@ def mvd_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=dc.sim(lambda i, p: f"importerait {i.get('path')}", lambda i, p: {"nodes": []}, "path"),
     shelf=252,
     aliases=["importer", "import", "avatar"],
-    doc_fr="Importe un fichier dans la scene Marvelous ouverte.",
+    doc_fr="Importe un fichier dans la scène Marvelous ouverte.",
     doc_en="Imports a file into the open Marvelous scene.",
 )
 def mvd_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -1207,7 +1207,7 @@ def _release_now(client: Any) -> None:  # noqa: ANN401  <same>
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichier ecrit", "Written file")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichier écrit", "Written file")],
     params=[port("options", "dict", "Options d'export (obj, fbx)", "Export options (obj, fbx)", {}), dc.OVERWRITE],
     session="zbrush",
     live_only=True,
@@ -1216,8 +1216,8 @@ def _release_now(client: Any) -> None:  # noqa: ANN401  <same>
     simulate=dc.sim(lambda i, p: f"exporterait l'outil actif vers {i.get('path')}", lambda i, p: {"files": []}, "path"),
     shelf=261,
     aliases=["exporter", "export", "ztl", "obj", "fbx", "sculpt"],
-    doc_fr="Exporte l'outil actif de ZBrush (.ztl, .obj, .fbx selon l'extension). ZBrush est toujours relache "
-    "apres, meme en cas d'erreur ou d'annulation.",
+    doc_fr="Exporte l'outil actif de ZBrush (.ztl, .obj, .fbx selon l'extension). ZBrush est toujours relâche "
+    "après, même en cas d'erreur ou d'annulation.",
     doc_en="Exports the active ZBrush tool (.ztl, .obj, .fbx by extension). ZBrush is always released after, "
     "even on error or cancel.",
 )
@@ -1286,7 +1286,7 @@ _MARI = dc.session_port("mari", "Mari")
         _MARI,
         port("path", "dir", "Dossier de sortie", "Output folder", "$FLUX/PROJ/textures/chair", required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Textures ecrites", "Written textures")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Textures écrites", "Written textures")],
     params=[
         port(
             "format",
@@ -1306,7 +1306,7 @@ _MARI = dc.session_port("mari", "Mari")
     simulate=dc.sim(lambda i, p: f"exporterait les channels vers {i.get('path')}", lambda i, p: {"files": []}, "path"),
     shelf=271,
     aliases=["exporter", "export", "textures", "udim"],
-    doc_fr="Exporte les channels de la geo courante de Mari dans un dossier (un export a la fois).",
+    doc_fr="Exporte les channels de la geo courante de Mari dans un dossier (un export à la fois).",
     doc_en="Exports the channels of Mari's current geo to a folder (one export at a time).",
 )
 def mari_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -1374,7 +1374,7 @@ bridge_verb_nodes(
     import_kinds=["image", "object", "version"],
     import_doc=(
         "image = dans l'Image Manager ; object = nouvel objet ; version = nouvelle version de "
-        "geometrie de l'objet courant (retake)",
+        "géométrie de l'objet courant (retake)",
         "image = into the Image Manager; object = new object; version = new geometry version "
         "of the current object (retake)",
     ),
@@ -1389,7 +1389,7 @@ bridge_verb_nodes(
     _ZB,
     264,
     open_doc=(
-        "Projet .zpr (remplace la scene, demande discard_changes) ou tool .ztl (ajoute un tool). "
+        "Projet .zpr (remplace la scène, demande discard_changes) ou tool .ztl (ajoute un tool). "
         "ZBrush doit attendre FLUX (Export FLUX clique)",
         "Project .zpr (replaces the scene, needs discard_changes) or tool .ztl (adds a tool). "
         "ZBrush must wait for FLUX (Export FLUX clicked)",
@@ -1418,7 +1418,7 @@ bridge_verb_nodes(
     _SD,
     245,
     open_doc=(
-        "Package .sbs a charger (s'ajoute aux packages ouverts)",
+        "Package .sbs à charger (s'ajoute aux packages ouverts)",
         "Package .sbs to load (added to the open packages)",
     ),
     open_example="$FLUX/PROJ/wood_planks_v002.sbs",
@@ -1447,7 +1447,7 @@ bridge_verb_nodes(
     _MVD,
     255,
     open_doc=(
-        "Projet .zprj (remplace la scene, demande discard_changes)",
+        "Projet .zprj (remplace la scène, demande discard_changes)",
         "Project .zprj (replaces the scene, needs discard_changes)",
     ),
     open_example="$FLUX/PROJ/dress_cloth_v003.zprj",

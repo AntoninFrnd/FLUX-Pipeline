@@ -32,7 +32,7 @@ def as_path(ctx: NodeContext, value: Value, what: str = "chemin") -> Path:
         try:
             return folders.expand_root(text)
         except Exception as exc:  # noqa: BLE001  <whatever the host raises is the node's message>
-            raise NodeError(f"`$FLUX` ne peut pas etre resolu sur ce poste : {exc}") from None
+            raise NodeError(f"`$FLUX` ne peut pas être résolu sur ce poste : {exc}") from None
 
     path = Path(text)
     if not path.is_absolute():
@@ -48,7 +48,7 @@ def as_list(value: Value, what: str = "liste") -> list[Value]:
         return []
     if isinstance(value, (list, tuple, set)):
         return list(cast("list[Value]", value))
-    raise NodeError(f"{what} : liste attendue, recu {type(cast(object, value)).__name__}")
+    raise NodeError(f"{what} : liste attendue, reçu {type(cast(object, value)).__name__}")
 
 
 def as_bool(value: Value, default: bool = False) -> bool:
@@ -61,7 +61,7 @@ def as_bool(value: Value, default: bool = False) -> bool:
         return True
     if text in ("0", "false", "no", "non", "off"):
         return False
-    raise NodeError(f"booleen attendu, recu {value!r}")
+    raise NodeError(f"booléen attendu, reçu {value!r}")
 
 
 def check_destructive_target(path: Path) -> Path:

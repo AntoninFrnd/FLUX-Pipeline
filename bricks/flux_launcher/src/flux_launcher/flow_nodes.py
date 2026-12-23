@@ -91,7 +91,7 @@ def use_launcher(launch: LaunchFile) -> None:
 
 
 def _run_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Path, str]:
-    path = as_path(ctx, inputs.get("path"), "fichier a ouvrir")
+    path = as_path(ctx, inputs.get("path"), "fichier à ouvrir")
     soft = str(params.get("soft") or "auto").strip().lower()
 
     if soft == "auto":
@@ -126,16 +126,16 @@ def _simulate_run(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "path",
             "path",
-            "Scene ou fichier a ouvrir",
+            "Scène ou fichier à ouvrir",
             "Scene or file to open",
             "assets/CHR/HERO/HERO_mod.ma",
             required=True,
         ),
     ],
     outputs=[
-        port("then", "exec", "Suite si reussi", "Next step on success"),
+        port("then", "exec", "Suite si réussi", "Next step on success"),
         port("on_error", "exec", "Suite en cas d'erreur", "Next step on error"),
-        port("launched", "bool", "Le logiciel a demarre", "The software started", True),
+        port("launched", "bool", "Le logiciel a démarré", "The software started", True),
     ],
     params=[
         port(
@@ -152,7 +152,7 @@ def _simulate_run(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=_simulate_run,
     shelf=50,
     aliases=["ouvrir", "open", "lancer", "launch"],
-    doc_fr="Ouvre un fichier dans son logiciel (Maya, Houdini, Nuke...), detache de FLUX.",
+    doc_fr="Ouvre un fichier dans son logiciel (Maya, Houdini, Nuke...), détaché de FLUX.",
     doc_en="Opens a file in its software (Maya, Houdini, Nuke...), detached from FLUX.",
 )
 def run(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -162,7 +162,7 @@ def run(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         raise NodeError(f"Fichier introuvable : {path}")
 
     if not _launch(soft, str(path)):
-        raise NodeError(f"{soft} n'a pas pu etre lance : logiciel introuvable sur ce poste (Reglages > Logiciels)")
+        raise NodeError(f"{soft} n'a pas pu être lancé : logiciel introuvable sur ce poste (Réglages > Logiciels)")
 
     ctx.log(f"{path} ouvert avec {soft}")
     return {"launched": True}

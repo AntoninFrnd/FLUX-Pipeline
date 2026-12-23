@@ -51,7 +51,7 @@ def _payload(ctx: NodeContext) -> Values:
         )
     ],
     aliases=["bouton"],
-    doc_fr="Ancien depart de page (ADR 0068) : remplace par InputsPageReader. Ne part plus que par Run dans l'editeur.",
+    doc_fr="Ancien départ de page (ADR 0068) : remplacé par InputsPageReader. Ne part plus que par Run dans l'éditeur.",
     doc_en="Old page start (ADR 0068): replaced by InputsPageReader. Only starts with Run in the editor.",
 )
 async def button(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -65,7 +65,7 @@ async def button(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     outputs=[_THEN, _VALUES],
     shelf=0,
     aliases=["start", "depart", "run"],
-    doc_fr="Depart a la main (Run de l'editeur) ou par un autre flow.",
+    doc_fr="Départ à la main (Run de l'éditeur) ou par un autre flow.",
     doc_en="Manual start (editor Run) or from another flow.",
 )
 async def manual(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -90,11 +90,11 @@ SCENE_SOFTS = ("maya", "houdini", "nuke")  # nuke: P6b (its bridge gives the ope
     icon="CalendarClock",
     outputs=[
         _THEN,
-        port("fired_at", "str", "Creneau qui a declenche (ISO)", "Slot that fired (ISO)", "2026-10-23T08:00:00"),
+        port("fired_at", "str", "Créneau qui a déclenché (ISO)", "Slot that fired (ISO)", "2026-10-23T08:00:00"),
         port(
             "missed",
             "bool",
-            "Vrai pour un rattrapage (FLUX etait ferme a l'heure)",
+            "Vrai pour un rattrapage (FLUX était fermé à l'heure)",
             "True for a catch up (FLUX was closed at the time)",
             False,
         ),
@@ -103,7 +103,7 @@ SCENE_SOFTS = ("maya", "houdini", "nuke")  # nuke: P6b (its bridge gives the ope
         port(
             "days",
             "str",
-            "daily, ou jours separes par des virgules (mon,tue,...)",
+            "daily, ou jours séparés par des virgules (mon,tue,...)",
             "daily, or days separated by commas (mon,tue,...)",
             "mon,tue,wed,thu,fri",
             default="daily",
@@ -112,7 +112,7 @@ SCENE_SOFTS = ("maya", "houdini", "nuke")  # nuke: P6b (its bridge gives the ope
         port(
             "time",
             "str",
-            "Heure HH:MM (heure du poste qui execute)",
+            "Heure HH:MM (heure du poste qui exécute)",
             "Time HH:MM (executing host)",
             "08:00",
             default="08:00",
@@ -121,7 +121,7 @@ SCENE_SOFTS = ("maya", "houdini", "nuke")  # nuke: P6b (its bridge gives the ope
         port(
             "missed",
             "str",
-            "Creneau manque : catch_up_once (rattrape une fois) ou skip",
+            "Créneau manqué : catch_up_once (rattrape une fois) ou skip",
             "Missed slot: catch_up_once or skip",
             "catch_up_once",
             default="catch_up_once",
@@ -131,8 +131,8 @@ SCENE_SOFTS = ("maya", "houdini", "nuke")  # nuke: P6b (its bridge gives the ope
     ],
     shelf=2,
     aliases=["horaire", "cron", "planifier", "heure"],
-    doc_fr="Part a heure fixe, tous les jours ou certains jours. Un creneau manque (FLUX ferme) est "
-    "rattrape une fois au prochain lancement par defaut. Le run prend les defauts de l'interface.",
+    doc_fr="Part à heure fixe, tous les jours ou certains jours. Un créneau manqué (FLUX fermé) est "
+    "rattrapé une fois au prochain lancement par défaut. Le run prend les défauts de l'interface.",
     doc_en="Starts at a fixed time, every day or on some days. A missed slot (FLUX closed) is caught up "
     "once at the next start by default. The run takes the interface defaults.",
 )
@@ -163,7 +163,7 @@ async def schedule(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "every_s",
             "int",
-            "Frequence du scan en secondes (min 5)",
+            "Fréquence du scan en secondes (min 5)",
             "Scan frequency in seconds (min 5)",
             30,
             default=30,
@@ -182,7 +182,7 @@ async def schedule(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     shelf=3,
     aliases=["fichier", "dossier", "surveiller", "watch", "drop"],
     doc_fr="Part pour chaque nouveau fichier qui arrive dans un dossier. Le premier scan sert de base : les "
-    "fichiers deja la ne declenchent rien.",
+    "fichiers déjà la ne déclenchent rien.",
     doc_en="Starts for each new file that arrives in a folder. The first scan is a baseline: files already "
     "there trigger nothing.",
 )
@@ -214,7 +214,7 @@ async def new_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "every_s",
             "int",
-            "Frequence de l'evaluation en secondes (min 5)",
+            "Fréquence de l'evaluation en secondes (min 5)",
             "Evaluation frequency in seconds (min 5)",
             30,
             default=30,
@@ -223,8 +223,8 @@ async def new_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ],
     shelf=4,
     aliases=["quand", "condition", "si", "trigger"],
-    doc_fr="Part quand la condition passe de faux a vrai. La premiere evaluation sert de base ; une erreur "
-    "est notee dans le journal sans declencher.",
+    doc_fr="Part quand la condition passe de faux à vrai. La première évaluation sert de base ; une erreur "
+    "est notée dans le journal sans déclencher.",
     doc_en="Starts when the condition goes from false to true. The first evaluation is a baseline; an error "
     "is logged without firing.",
 )
@@ -242,7 +242,7 @@ def _filter(name: str, fr: str, en: str, example: str) -> Port:
     icon="PackageCheck",
     outputs=[
         _THEN,
-        port("publish", "publish", "Le publish qui vient de reussir", "The publish that just succeeded"),
+        port("publish", "publish", "Le publish qui vient de réussir", "The publish that just succeeded"),
         port("project", "str", "Projet du publish", "Project of the publish", "MYPROJ"),
         _INFOS,
     ],
@@ -264,7 +264,7 @@ def _filter(name: str, fr: str, en: str, example: str) -> Port:
         ),
         _filter("type", "Type de l'asset (char, props...)", "Asset type (char, props...)", "char"),
         _filter("name", "Nom de l'asset (hero...)", "Asset name (hero...)", "hero"),
-        _filter("seq", "Sequence (010...)", "Sequence (010...)", "010"),
+        _filter("seq", "Séquence (010...)", "Sequence (010...)", "010"),
         _filter("shot", "Plan (0010...)", "Shot (0010...)", "00*"),
         _filter("step", "Step (rig, geo, anim...)", "Step (rig, geo, anim...)", "rig geo"),
         _filter("task", "Task (rigging, blocking...)", "Task (rigging, blocking...)", "rigging"),
@@ -272,25 +272,25 @@ def _filter(name: str, fr: str, en: str, example: str) -> Port:
         _filter("project", "Projet", "Project", "demo"),
         _filter(
             "soft",
-            "Logiciels (maya, houdini...) qui ont publie, envoye par le Publisher (un .abc "
-            "publie depuis Maya compte pour maya)",
+            "Logiciels (maya, houdini...) qui ont publié, envoyé par le Publisher (un .abc "
+            "publié depuis Maya compte pour maya)",
             "Softs (maya, houdini...) that published, sent by "
             "the Publisher (an .abc published from Maya counts as maya)",
             "maya",
         ),
         _filter(
             "file_type",
-            "Types de fichier (scene, usd, cache, texture, image, video, capture...)",
+            "Types de fichier (scène, usd, cache, texture, image, vidéo, capture...)",
             "File types (scene, usd, cache, texture, image, video, capture...)",
             "usd",
         ),
         _filter("file", "Motif sur le nom du fichier", "Pattern on the file name", "*_modeling_*"),
     ],
     shelf=5,
-    aliases=["publish", "apres publish", "after publish", "publie"],
-    doc_fr="Part apres chaque publish reussi sur ce poste, si FLUX y est ouvert (tous les logiciels). Les filtres "
+    aliases=["publish", "après publish", "after publish", "publie"],
+    doc_fr="Part après chaque publish réussi sur ce poste, si FLUX y est ouvert (tous les logiciels). Les filtres "
     "(mode, asset, plan, step, task, variante, projet, logiciel, type et nom de fichier) choisissent les publishs qui "
-    "le declenchent ; vide = tout. Un publish filtre ne cree aucun run. Le logiciel est celui qui publie (envoye par "
+    "le déclenchent ; vide = tout. Un publish filtré ne crée aucun run. Le logiciel est celui qui publie (envoyé par "
     "le Publisher).",
     doc_en="Starts after each successful publish on this workstation, if FLUX is open there (every soft). The filters "
     "(mode, asset, shot, step, task, variant, project, soft, file type and file name) pick the publishes that fire it; "
@@ -325,7 +325,7 @@ async def on_publish(ctx: NodeContext, inputs: Values, params: Values) -> Values
     icon="FolderOpen",
     outputs=[
         _THEN,
-        port("scene", "path", "Scene ouverte", "Opened scene", "$FLUX/PROJ/shot010_anim_v003.ma"),
+        port("scene", "path", "Scène ouverte", "Opened scene", "$FLUX/PROJ/shot010_anim_v003.ma"),
         port("soft", "str", "Logiciel", "Software", "maya"),
         port(
             "session", "session[*]", "Session de l'instance (nodes DCC, P6)", "Session of the instance (DCC nodes, P6)"
@@ -345,7 +345,7 @@ async def on_publish(ctx: NodeContext, inputs: Values, params: Values) -> Values
         port(
             "every_s",
             "int",
-            "Frequence de scrutation en secondes (min 2)",
+            "Fréquence de scrutation en secondes (min 2)",
             "Polling frequency in seconds (min 2)",
             5,
             default=5,
@@ -354,8 +354,8 @@ async def on_publish(ctx: NodeContext, inputs: Values, params: Values) -> Values
     ],
     shelf=6,
     aliases=["scene", "ouverture", "open", "maya", "houdini"],
-    doc_fr="Part quand une autre scene est ouverte dans Maya, Houdini ou Nuke sur ce poste (scrutation de "
-    "l'instance, toutes les 5 s par defaut).",
+    doc_fr="Part quand une autre scène est ouverte dans Maya, Houdini ou Nuke sur ce poste (scrutation de "
+    "l'instance, toutes les 5 s par défaut).",
     doc_en="Starts when another scene is opened in Maya, Houdini or Nuke on this workstation (instance polling, "
     "every 5 s by default).",
 )
@@ -449,7 +449,7 @@ _COMMAND_EXAMPLE = {
         port(
             "dir",
             "dir",
-            "Le meme chemin si c'est un dossier existant, sinon vide (a zipper, a lister...)",
+            "Le même chemin si c'est un dossier existant, sinon vide (à zipper, à lister...)",
             "The same path when it is an existing folder, else empty (to zip, to list...)",
             "//server/proj/SEQ010",
         ),
@@ -461,8 +461,8 @@ _COMMAND_EXAMPLE = {
             "//server/proj",
         ),
         port("args", "list[str]", "Tous les arguments", "All the arguments", ["//server/proj/SEQ010"]),
-        port("text", "str", "Texte brut apres la commande", "Raw text after the command", '"//server/proj/SEQ010"'),
-        port("user", "str", "Artiste qui a tape la commande", "Artist who typed the command", "ADAM"),
+        port("text", "str", "Texte brut après la commande", "Raw text after the command", '"//server/proj/SEQ010"'),
+        port("user", "str", "Artiste qui a tapé la commande", "Artist who typed the command", "ADAM"),
         port("channel", "str", "Canal du message", "Channel of the message", "general"),
         port(
             "values",
@@ -485,9 +485,9 @@ _COMMAND_EXAMPLE = {
         port(
             "help",
             "str",
-            "Aide montree pendant la saisie",
+            "Aide montrée pendant la saisie",
             "Help shown while typing",
-            '"<dossier>" : zippe le dossier a cote de lui',
+            '"<dossier>" : zippe le dossier à côté de lui',
             wirable=False,
         ),
         port(
@@ -513,7 +513,7 @@ _COMMAND_EXAMPLE = {
     aliases=["commande", "chat", "team", "slash", "/"],
     doc_fr='Part quand un artiste tape /nom dans le chat de la page Team (ex. /zip "//serveur/projet/SEQ010"). '
     "Le flow tourne sur le poste de l'artiste, s'il voit le canal ; flow perso = commande pour soi. "
-    "TeamReply repond dans le fil du message.",
+    "TeamReply répond dans le fil du message.",
     doc_en='Starts when an artist types /name in the chat of the Team page (e.g. /zip "//server/proj/SEQ010"). '
     "The flow runs on the workstation of the artist, if they see the channel; perso flow = a command for "
     "oneself. TeamReply answers in the thread of the message.",

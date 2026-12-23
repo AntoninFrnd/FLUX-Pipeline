@@ -26,13 +26,13 @@ _OWN_PARAMS = ("flow", "version", "timeout_s", "ports")
     outputs=[
         port("then", "exec"),
         port("on_error", "exec"),
-        port("run_id", "str", "Run du flow appele", "Run of the called flow"),
+        port("run_id", "str", "Run du flow appelé", "Run of the called flow"),
     ],
     params=[
         port(
             "flow",
             "str",
-            "Nom du flow appele (perso, projet, equipe, livre)",
+            "Nom du flow appelé (perso, projet, équipe, livré)",
             "Called flow name (perso, project, team, shipped)",
             "export_caches",
             required=True,
@@ -40,7 +40,7 @@ _OWN_PARAMS = ("flow", "version", "timeout_s", "ports")
         port(
             "version",
             "str",
-            "current (fichier de travail) ou un numero de version",
+            "current (fichier de travail) ou un numéro de version",
             "current (working file) or a version number",
             "current",
             default="current",
@@ -48,7 +48,7 @@ _OWN_PARAMS = ("flow", "version", "timeout_s", "ports")
     ],
     shelf=90,
     aliases=["sous-flow", "appeler", "subflow"],
-    doc_fr="Appelle un autre flow : ses parametres exposes deviennent les entrees, ses FlowOutput les sorties.",
+    doc_fr="Appelle un autre flow : ses paramètres exposes deviennent les entrees, ses FlowOutput les sorties.",
     doc_en="Calls another flow: its exposed parameters become inputs, its FlowOutput nodes the outputs.",
 )
 async def flow_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -80,7 +80,7 @@ async def flow_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "id",
             "str",
-            "Quelle sortie de l'interface du flow remplir (menu : les sorties declarees dans le panneau du flow)",
+            "Quelle sortie de l'interface du flow remplir (menu : les sorties déclarées dans le panneau du flow)",
             "Which flow interface output to fill (menu: the outputs declared in the flow panel)",
             "scene",
             required=True,
@@ -88,7 +88,7 @@ async def flow_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ],
     shelf=91,
     aliases=["sortie", "retour", "output"],
-    doc_fr="Rend une valeur au FlowCall qui a appele ce flow : elle sort sur le port du meme nom du FlowCall. "
+    doc_fr="Rend une valeur au FlowCall qui a appelé ce flow : elle sort sur le port du même nom du FlowCall. "
     "Lance seul, le flow garde la valeur dans son run.",
     doc_en="Gives a value back to the FlowCall that called this flow: it comes out on the FlowCall port of the "
     "same name. Run alone, the flow keeps the value in its run.",

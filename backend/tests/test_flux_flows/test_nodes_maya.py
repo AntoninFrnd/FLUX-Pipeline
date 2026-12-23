@@ -63,7 +63,7 @@ class MayaNodes(unittest.TestCase):
         export_call = [c for c in self.cmds.calls if c[2].get("exportAll")][0]
         self.assertEqual(export_call[2]["type"], "mayaBinary")
         rec, _ = self.run_node("dcc.may_save_as", inputs={"path": str(self.tmp / "c.obj")})
-        self.assertIn("extension de scene", rec["nodes"]["n"]["error"])
+        self.assertIn("extension de scène", rec["nodes"]["n"]["error"])
 
     def test_find_set_get(self) -> None:
         rec, value = self.run_node("dcc.may_find_nodes", {"pattern": "*_geo ^tmp*", "type": "transform"}, out="nodes")
@@ -86,9 +86,9 @@ class MayaNodes(unittest.TestCase):
         self.assertEqual(value, ["chair_model_LAST:root"])
         asked = [c for c in self.cmds.calls if c[2].get("reference")][0]
         self.assertEqual(asked[2]["type"], "mayaAscii")         # the reference of the hub, not a second one
-        with mock.patch("dcc.maya.maya_hub.import_into_maya", return_value={"ok": True, "file": "x.ma"}) as imp:
+        with mock.patch("dcc.maya.maya_hub.import_into_maya", return_value={"ok": True, "file": "x.ma", "nodes": ["|chair_grp"]}) as imp:
             rec, value = self.run_node("dcc.may_import", inputs={"path": str(src)}, out="nodes")
-        self.assertEqual(value, ["x.ma"])
+        self.assertEqual(value, ["|chair_grp"])                 # the nodes Maya created, not the file
         self.assertEqual(imp.call_args.kwargs["mode"], "import")
 
     def test_update_ref_dry_lists_and_real_replaces(self) -> None:
@@ -107,7 +107,7 @@ class MayaNodes(unittest.TestCase):
 
         fake = mock.Mock()
         fake.run.return_value = {"ok": True, "result": True}
-        self.assertEqual(maya_module_call(fake, "maya_update", "run_list")["error"], "Maya n'a rien renvoye")
+        self.assertEqual(maya_module_call(fake, "maya_update", "run_list")["error"], "Maya n'a rien renvoyé")
         code = fake.run.call_args.args[0]
         self.assertIn("from dcc.maya import maya_update as _mu", code)
         self.assertIsInstance(MayaLiveSession(1), MayaLiveSession)

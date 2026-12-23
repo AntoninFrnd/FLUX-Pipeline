@@ -68,7 +68,7 @@ class HoudiniNodes(unittest.TestCase):
         self.assertEqual((rec["status"], self.hou.file), ("ok", str(target).replace("\\", "/")))
         target.write_text("x")
         rec, _ = self.run_node("dcc.hou_save_scene", inputs={"path": str(target)})
-        self.assertIn("existe deja", rec["nodes"]["n"]["error"])
+        self.assertIn("existe déjà", rec["nodes"]["n"]["error"])
         rec, _ = self.run_node("dcc.hou_save_scene", {"overwrite": True}, {"path": str(target)})
         self.assertEqual(rec["status"], "ok")
 

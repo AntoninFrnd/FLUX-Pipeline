@@ -42,22 +42,22 @@ def _resp(resp: dict[str, Any], what: str) -> dict[str, Any]:
     inputs=[
         dc.EXEC,
         _S,
-        port("path", "path", "Scene a ouvrir (.hip)", "Scene to open (.hip)", "$FLUX/PROJ/shot010_fx_v003.hip"),
+        port("path", "path", "Scène à ouvrir (.hip)", "Scene to open (.hip)", "$FLUX/PROJ/shot010_fx_v003.hip"),
     ],
-    outputs=[dc.THEN, dc.ERR, port("scene", "path", "Scene ouverte", "Opened scene")],
-    params=[dc.flag("new", "Scene vide (ignore path)", "Empty scene (path ignored)"), dc.DISCARD],
+    outputs=[dc.THEN, dc.ERR, port("scene", "path", "Scène ouverte", "Opened scene")],
+    params=[dc.flag("new", "Scène vide (ignore path)", "Empty scene (path ignored)"), dc.DISCARD],
     session="houdini",
     effect=True,
     destructive=dc.IF_DISCARD,
     simulate=dc.sim(
-        lambda i, p: "viderait la scene" if p.get("new") else f"ouvrirait {i.get('path')}",
+        lambda i, p: "viderait la scène" if p.get("new") else f"ouvrirait {i.get('path')}",
         lambda i, p: {"scene": str(i.get("path") or "")},
         "path",
     ),
     shelf=171,
     aliases=["ouvrir", "open", "load", "hip"],
-    doc_fr="Ouvre une scene dans Houdini (ou une scene vide). Refuse si la scene courante a des "
-    "modifications non enregistrees, sauf discard_changes.",
+    doc_fr="Ouvre une scène dans Houdini (ou une scène vide). Refuse si la scène courante a des "
+    "modifications non enregistrées, sauf discard_changes.",
     doc_en="Opens a scene in Houdini (or an empty one). Refused when the current scene has unsaved "
     "changes, unless discard_changes.",
 )
@@ -94,19 +94,19 @@ def hou_open_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "",
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scene enregistree", "Saved scene")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scène enregistrée", "Saved scene")],
     params=[dc.OVERWRITE],
     session="houdini",
     effect=True,
     destructive=dc.IF_OVERWRITE,
     simulate=dc.sim(
-        lambda i, p: "sauverait la scene" + (f" sous {i.get('path')}" if i.get("path") else " en place"),
+        lambda i, p: "sauverait la scène" + (f" sous {i.get('path')}" if i.get("path") else " en place"),
         lambda i, p: {"path": str(i.get("path") or "")},
         "path",
     ),
     shelf=172,
     aliases=["enregistrer", "save", "sauver"],
-    doc_fr="Enregistre la scene Houdini en place, ou sous un autre nom (.hip, .hiplc, .hipnc).",
+    doc_fr="Enregistre la scène Houdini en place, ou sous un autre nom (.hip, .hiplc, .hipnc).",
     doc_en="Saves the Houdini scene in place, or under another name (.hip, .hiplc, .hipnc).",
 )
 def hou_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -116,7 +116,7 @@ def hou_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     path = dc.path_input(ctx, inputs.get("path"), "path")
     ext = Path(path).suffix.lower() or ".hip"
     if ext not in SCENE_EXTS:
-        raise NodeError(f"extension de scene inconnue `{ext}` ({', '.join(SCENE_EXTS)})")
+        raise NodeError(f"extension de scène inconnue `{ext}` ({', '.join(SCENE_EXTS)})")
     dc.exists_guard(path, bool(params.get("overwrite")))
     return {"path": str(_resp(dcc_api.houdini_export_scene(path, ext, client=s), "houSaveScene").get("path") or path)}
 
@@ -128,11 +128,11 @@ def hou_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[
         dc.EXEC,
         _S,
-        port("path", "path", "Nouveau nom de la scene", "New scene name", "$FLUX/PROJ/shot010_fx.hip", required=True),
+        port("path", "path", "Nouveau nom de la scène", "New scene name", "$FLUX/PROJ/shot010_fx.hip", required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scene enregistree", "Saved scene")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scène enregistrée", "Saved scene")],
     params=[
-        dc.flag("copy", "Copie : la scene ouverte garde son nom", "Copy: the open scene keeps its name"),
+        dc.flag("copy", "Copie : la scène ouverte garde son nom", "Copy: the open scene keeps its name"),
         dc.INCREMENT,
         dc.OVERWRITE,
     ],
@@ -146,7 +146,7 @@ def hou_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ),
     shelf=173,
     aliases=["enregistrer sous", "save as", "copie", "version"],
-    doc_fr="Enregistre la scene sous un autre nom ; copy garde le nom de la scene ouverte, increment ajoute "
+    doc_fr="Enregistre la scène sous un autre nom ; copy garde le nom de la scène ouverte, incrément ajoute "
     "la version suivante libre (_v001, _v002...).",
     doc_en="Saves the scene under another name; copy keeps the open scene name, increment adds the next "
     "free version (_v001, _v002...).",
@@ -183,7 +183,7 @@ dc.run_script_node(SOFT, "hou", "Houdini", _S, 174)
         port("path", "path", "Fichier de sortie", "Output file", "$FLUX/PROJ/geo/rock.bgeo.sc", required=True),
         _NODE,
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers ecrits", "Written files")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers écrits", "Written files")],
     params=[
         port(
             "format",
@@ -202,28 +202,28 @@ dc.run_script_node(SOFT, "hou", "Houdini", _S, 174)
         port(
             "scope",
             "str",
-            "Sans node : selection (premier node selectionne)",
+            "Sans node : sélection (premier node sélectionné)",
             "Without node: selection (first selected node)",
             "selection",
             default="selection",
             choices=("selection",),
             wirable=False,
         ),
-        port("options", "dict", "Parms du ROP a regler", "ROP parms to set", {"trange": 1}),
+        port("options", "dict", "Parms du ROP à régler", "ROP parms to set", {"trange": 1}),
         dc.OVERWRITE,
     ],
     session="houdini",
     effect=True,
     destructive=dc.IF_OVERWRITE,
     simulate=dc.sim(
-        lambda i, p: f"exporterait {i.get('node') or 'la selection'} vers {i.get('path')}",
+        lambda i, p: f"exporterait {i.get('node') or 'la sélection'} vers {i.get('path')}",
         lambda i, p: {"files": [str(i.get("path"))] if i.get("path") else []},
         "path",
     ),
     shelf=175,
     aliases=["exporter", "export", "abc", "bgeo", "usd", "cache"],
-    doc_fr="Exporte un node (ou le premier node selectionne) vers un fichier : reutilise le ROP ou en cree un "
-    "(geometry, alembic, usd), regle la sortie et le cuit.",
+    doc_fr="Exporte un node (ou le premier node sélectionné) vers un fichier : réutilise le ROP ou en crée un "
+    "(geometry, alembic, usd), règle la sortie et le cuit.",
     doc_en="Exports a node (or the first selected node) to a file: reuses the ROP or creates one (geometry, "
     "alembic, usd), sets the output and cooks it.",
 )
@@ -242,7 +242,7 @@ def hou_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         if selected is None:
             selected = dc.call(s, "result = [n.path() for n in hou.selectedNodes()]")
         if not selected:
-            raise NodeError("aucun node : relie `node` ou selectionne un node dans Houdini")
+            raise NodeError("aucun node : relie `node` ou sélectionne un node dans Houdini")
         node = selected[0]
     _resp(
         dcc_api.houdini_export_via_node(
@@ -263,18 +263,18 @@ def hou_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "path",
             "path",
-            "Fichier a importer",
+            "Fichier à importer",
             "File to import",
             "$FLUX/demo/assets/props/chair/geo/modeling/main/last/demo_props_chair_geo_modeling_main_last.usd",
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("nodes", "list[dcc_node]", "Nodes crees ou modifies", "Created or changed nodes")],
+    outputs=[dc.THEN, dc.ERR, port("nodes", "list[dcc_node]", "Nodes créés ou modifies", "Created or changed nodes")],
     params=[
         port(
             "mode",
             "str",
-            "node : node d'import dans `network` ; reference, payload, sublayer : LOP",
+            "node : node d'import dans `network` ; référence, payload, sublayer : LOP",
             "node: import node in `network`; reference, payload, sublayer: LOP",
             "node",
             default="node",
@@ -297,8 +297,8 @@ def hou_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ),
     shelf=176,
     aliases=["importer", "import", "reference", "charger"],
-    doc_fr="Importe un fichier dans Houdini : node d'import adapte a l'extension dans un reseau, ou "
-    "Reference / Payload / Sublayer dans un reseau LOP.",
+    doc_fr="Importe un fichier dans Houdini : node d'import adapté à l'extension dans un réseau, ou "
+    "Référence / Payload / Sublayer dans un réseau LOP.",
     doc_en="Imports a file into Houdini: an import node fitting the extension in a network, or a "
     "Reference / Payload / Sublayer in a LOP network.",
 )
@@ -365,7 +365,7 @@ _FIND_PARAMS = [
     inputs=[dc.EXEC_OPT, _S],
     outputs=[
         dc.THEN_OPT,
-        port("node", "dcc_node", "Premier node trouve", "First node found", "/obj/geo1/OUT"),
+        port("node", "dcc_node", "Premier node trouvé", "First node found", "/obj/geo1/OUT"),
         port("found", "bool", "Vrai si un node est trouve", "True when a node is found", True),
     ],
     params=_FIND_PARAMS,
@@ -390,7 +390,7 @@ def hou_find_node(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[dc.EXEC_OPT, _S],
     outputs=[
         dc.THEN_OPT,
-        port("nodes", "list[dcc_node]", "Nodes trouves", "Nodes found"),
+        port("nodes", "list[dcc_node]", "Nodes trouvés", "Nodes found"),
         port("count", "int", "Nombre", "Count", 3),
     ],
     params=_FIND_PARAMS,
@@ -424,7 +424,7 @@ def hou_find_nodes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=dc.sim(lambda i, p: f"cuirait {i.get('node')}", lambda i, p: {"cooked": False}),
     shelf=179,
     aliases=["cuire", "cook", "rop", "calculer"],
-    doc_fr="Cuit un node : un ROP est rendu (sur sa plage ou `frame_range`), un autre node est recalcule.",
+    doc_fr="Cuit un node : un ROP est rendu (sur sa plage ou `frame_range`), un autre node est recalculé.",
     doc_en="Cooks a node: a ROP is rendered (on its range or `frame_range`), another node is recomputed.",
 )
 def hou_cook_node(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -449,13 +449,13 @@ def hou_cook_node(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "houRender",
     icon="Film",
     inputs=[dc.EXEC, _S, _NODE_REQ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Images ecrites", "Written images")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Images écrites", "Written images")],
     params=[
         port("frame_range", "str", "Plage : 1001-1050", "Range: 1001-1050", "1001-1050"),
         port(
             "output",
             "path",
-            "Sortie ($F4 pour le numero d'image) ; vide = celle du ROP",
+            "Sortie ($F4 pour le numéro d'image) ; vide = celle du ROP",
             "Output ($F4 for the frame number); empty = the ROP's",
             "$FLUX/PROJ/render/beauty.$F4.exr",
         ),
@@ -470,7 +470,7 @@ def hou_cook_node(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ),
     shelf=180,
     aliases=["rendu", "render", "karma", "mantra", "images"],
-    doc_fr="Rend un ROP (Karma, Mantra...) sur une plage, vers `output` si donne. Rend la liste des images ecrites.",
+    doc_fr="Rend un ROP (Karma, Mantra...) sur une plage, vers `output` si donné. Rend la liste des images écrites.",
     doc_en="Renders a ROP (Karma, Mantra...) on a range, to `output` when given. Returns the written images.",
 )
 def hou_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -517,7 +517,7 @@ def hou_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=dc.sim(lambda i, p: f"mettrait {i.get('node')}.{i.get('parm')} = {i.get('value')!r}"),
     shelf=181,
     aliases=["parm", "parametre", "set", "regler"],
-    doc_fr="Regle la valeur d'un parm d'un node Houdini.",
+    doc_fr="Règle la valeur d'un parm d'un node Houdini.",
     doc_en="Sets the value of a parm of a Houdini node.",
 )
 def hou_set_parm(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -537,11 +537,11 @@ def hou_set_parm(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "houGetParm",
     icon="Gauge",
     inputs=[dc.EXEC_OPT, _S, _NODE_REQ, port("parm", "str", "Nom du parm", "Parm name", "tx", required=True)],
-    outputs=[dc.THEN_OPT, port("value", "any", "Valeur evaluee", "Evaluated value", 1.5)],
+    outputs=[dc.THEN_OPT, port("value", "any", "Valeur évaluée", "Evaluated value", 1.5)],
     session="houdini",
     shelf=182,
     aliases=["parm", "lire", "get", "valeur"],
-    doc_fr="Lit la valeur evaluee d'un parm d'un node Houdini. Lecture.",
+    doc_fr="Lit la valeur évaluée d'un parm d'un node Houdini. Lecture.",
     doc_en="Reads the evaluated value of a parm of a Houdini node. Read only.",
 )
 def hou_get_parm(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -565,12 +565,12 @@ def hou_get_parm(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "houSelectedNodes",
     icon="Crosshair",
     inputs=[dc.EXEC_OPT, _S],
-    outputs=[dc.THEN_OPT, port("nodes", "list[dcc_node]", "Nodes selectionnes", "Selected nodes")],
+    outputs=[dc.THEN_OPT, port("nodes", "list[dcc_node]", "Nodes sélectionnés", "Selected nodes")],
     session="houdini",
     live_only=True,
     shelf=183,
     aliases=["selection", "selected", "choisis"],
-    doc_fr="Les nodes selectionnes dans Houdini (session Live). Lecture.",
+    doc_fr="Les nodes sélectionnés dans Houdini (session Live). Lecture.",
     doc_en="The nodes selected in Houdini (Live session). Read only.",
 )
 def hou_selected(ctx: NodeContext, inputs: Values, params: Values) -> Values:
