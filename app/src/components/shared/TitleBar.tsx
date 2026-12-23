@@ -68,6 +68,19 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
     return () => window.removeEventListener('flux:open-activity', open)
   }, [])
 
+  // The bell panel never follows to another page.
+  useEffect(() => { setBellOpen(false) }, [pathname])
+
+  // Escape closes it wherever the focus is; a menu open inside the panel takes Escape first.
+  useEffect(() => {
+    if (!bellOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.launcher-menu, .xpick-strip')) setBellOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [bellOpen])
+
   // Refresh without restart: broadcast a global event that the shell hooks
   // (settings, activity, DCC paths) listen for and re-fetch on.
   const handleRefresh = () => {
@@ -84,7 +97,8 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
   }
 
   return (
-    <div className="drag-region" style={{
+    // A window drag area swallows clicks: none while the bell panel waits for an outside click.
+    <div className={bellOpen ? undefined : 'drag-region'} style={{
       height: 42, padding: '0 14px',
       borderBottom: '1px solid var(--rule)',
       background: 'var(--bg-deep)',
