@@ -18,6 +18,8 @@ Zone a risque (tous les DCC + projets existants). Le layout par sous-dossier de 
 * Classement : taille > `storage.live_link_threshold_gb` (hors USD) -> link ; sequence / `.vdb` -> link ; `storage.live_mode` du `project.json` (`{".abc": "link"}`) ; USD -> layer ; reste -> copie.
 * live verrouille : 3 essais, puis warning ; le `vNNN` reste valide, la fonction retourne le fichier version.
 * Ecrivains directs (ROP Houdini + scene `.hip`, Nuke Write/script, Photoshop), U3b : `reserve_version` (premier NNN libre fichier + dossier sequence) -> le DCC ecrit `<base>_vNNN.ext` ou `<base>_vNNN/` -> `finalize_rendered_version` (ou `features.publisher.api.finalize_publish` quand la sortie peut etre de l'USD : memes hooks qu'un publish) derive live (sequence = `.link` avec `pattern`). Echec : `discard_rendered_version`. `archive_flat_live` reste pour compat (plus d'appelant).
+* Live bloquee (`core/publish_store/live_lock.py`) : tous les formats et elements de la tache sur une version choisie ; qui, quand, pourquoi sont notes dans
+  chaque pointeur (`lock_*`). Un publish ecrit sa version sans bouger live et repond `live_lock` {version, by, reason}.
 * Lecteurs : `read_live`, `find_live_file` (suit `.link`), `published_files` (cache `.flux.json` et temporaires), `next_publish_version` (preflight), `live_version_label`.
 
 ## Charge reseau (2026-10-22)

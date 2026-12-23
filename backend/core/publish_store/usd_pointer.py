@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Generator, Mapping
 from pathlib import Path
@@ -67,7 +68,10 @@ class UnreadableUsdError(OSError):
 
 
 def read_layer_flux(path: Path) -> dict[str, str] | None:
-    """What a pointer layer notes about its version (version, target, published_at, user), None for another file."""
+    """What a pointer layer notes about its version (version, target, published_at, user, lock), None for another file.
+
+    Raises PermissionError when the file stays refused: it must not pass for a pointer without notes.
+    """
     if _is_text(path):
         try:
             entries = _text_metadata(path)
@@ -92,7 +96,7 @@ def read_usd_root_info(path: Path) -> dict[str, Any]:
     """The metadata a pointer layer repeats, as far as they can be read (empty for an unreadable file)."""
     try:
         return _root_info(path)
-    except UnreadableUsdError as exc:
+    except OSError as exc:
         log.debug("%s", exc)
         return {}
 
@@ -163,7 +167,7 @@ def _is_text(path: Path) -> bool:
     try:
         with retry_refused(lambda: open(path, "rb")) as stream:
             return stream.read(len(TEXT_MAGIC)) == TEXT_MAGIC
-    except OSError:
+    except FileNotFoundError:
         return False
 
 
@@ -184,10 +188,11 @@ def _text_metadata(path: Path) -> Entries:
 
     The header has no size limit (notes, long comments): the read grows until its closing parenthesis.
     """
-    size = path.stat().st_size
     length = _FIRST_READ_BYTES
     while True:
-        with open(path, "rb") as stream:
+        # A publish that replaces the pointer refuses it for a moment.
+        with retry_refused(lambda: open(path, "rb")) as stream:
+            size = os.fstat(stream.fileno()).st_size
             text = stream.read(length).decode("utf-8", errors="replace")
         entries = _parse_header(text, is_whole=length >= size)
         if entries is not None:
