@@ -285,5 +285,15 @@ def mount_bricks(
 BRICK_STATES = mount_bricks(app)
 
 
-if __name__ == "__main__":
+def serve() -> None:
+    """Run the API, also from a windowed exe started by a double click, which has no stdout or stderr."""
+    # uvicorn asks each stream if it is a terminal: a missing one gets a null stream, open as long as the process.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="info")
+
+
+if __name__ == "__main__":
+    serve()
