@@ -10,7 +10,6 @@ import stat
 import sys
 import tempfile
 import time
-import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -83,8 +82,8 @@ def force_remove(path: Path | str) -> None:
 def force_rmtree(path: Path | str) -> None:
     """Delete the folder *path*, clearing the read-only bits; nothing to do when it does not exist.
 
-    The folder is renamed first: Windows refuses that while another program holds a file inside, so the OSError
-    then carries the folder in `filename` and nothing is lost.
+    Raises OSError on the first entry that cannot be deleted (held open by another program), with its path in
+    `filename`; what was deleted before it is gone.
 
     On Windows shutil.rmtree stops with "access denied" at the first read-only entry, common in archived publishes.
     """
@@ -92,23 +91,11 @@ def force_rmtree(path: Path | str) -> None:
     if not target.exists():
         return
 
-    doomed = target.with_name(TEMP_PREFIX + uuid.uuid4().hex[:8])
-    retry_refused(lambda: os.rename(target, doomed))
-    try:
-        _rmtree_read_only(doomed)
-    except OSError:
-        # Whatever is left goes back under its own name, where the user looks for it.
-        with contextlib.suppress(OSError):
-            os.rename(doomed, target)
-        raise
-
-
-def _rmtree_read_only(folder: Path) -> None:
     # Python 3.12 replaced onerror by onexc; Maya still runs older ones.
     if sys.version_info >= (3, 12):
-        shutil.rmtree(folder, onexc=_clear_read_only_and_retry)
+        shutil.rmtree(target, onexc=_clear_read_only_and_retry)
     else:
-        shutil.rmtree(folder, onerror=_clear_read_only_and_retry)
+        shutil.rmtree(target, onerror=_clear_read_only_and_retry)
 
 
 def _clear_read_only_and_retry(operation: Callable[[str], object], path: str, _error: object) -> None:
