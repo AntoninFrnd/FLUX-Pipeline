@@ -52,8 +52,8 @@ export function LiveVersion({ entity, traits, label }: { entity: EntityRef; trai
       {label && <span style={{ color: 'var(--ink-3)' }}>{label}</span>}
       <span style={{ color: 'var(--accent-hi)' }}>Live {state.version}</span>
       <LockSummary state={state} />
-      {state.can_lock && <Btn sm ghost onClick={() => setLocking(open => !open)}>{tr('Verrouiller', 'Lock')}</Btn>}
-      {state.can_lock && state.lock && <Btn sm ghost disabled={busy} onClick={unlock}>{tr('Déverrouiller', 'Unlock')}</Btn>}
+      {state.can_lock && <Btn sm ghost onClick={() => setLocking(open => !open)}>{tr('Bloquer', 'Lock')}</Btn>}
+      {state.can_lock && state.lock && <Btn sm ghost disabled={busy} onClick={unlock}>{tr('Débloquer', 'Unlock')}</Btn>}
     </div>
     {locking && state.can_lock && <LockForm entity={entity} traits={traits} current={state.version}
       onClose={() => setLocking(false)} onLocked={() => { setLocking(false); refresh() }} />}
@@ -67,7 +67,7 @@ function LockSummary({ state }: { state: LiveState }) {
   const when = new Date(at).toLocaleString()
   const newer = state.newest === state.version ? '' : tr(` (dernière : ${state.newest})`, ` (newest: ${state.newest})`)
   return <span style={{ color: 'var(--warn)' }}>
-    {tr(`Verrouillée par ${by} le ${when} : ${reason}`, `Locked by ${by} on ${when}: ${reason}`)}{newer}
+    {tr(`Bloquée par ${by} le ${when} : ${reason}`, `Locked by ${by} on ${when}: ${reason}`)}{newer}
   </span>
 }
 
@@ -93,7 +93,7 @@ function LockForm({ entity, traits, current, onClose, onLocked }: {
       }
       const list = missing.join(', ')
       const agreed = window.confirm(tr(
-        `${version} n'existe pas en ${list}. Verrouiller quand même sur ${version} ?`,
+        `${version} n'existe pas en ${list}. Bloquer quand même sur ${version} ?`,
         `${version} does not exist in ${list}. Lock on ${version} anyway?`,
       ))
       if (agreed) await send(true)
