@@ -9,7 +9,7 @@ from flux_roles.core.errors import RoleError
 
 
 def _roles(**members):
-    return {"created_by": None, "members": dict(members), "legacy": False}
+    return {"created_by": None, "members": dict(members), "members_only": False, "legacy": False}
 
 
 class RankTests(unittest.TestCase):
@@ -71,6 +71,8 @@ class NamesTests(unittest.TestCase):
     def test_member_rows_never_offer_to_demote_the_last_supervisor(self):
         rows = {row["name"]: row for row in ranks.member_rows(_roles(SUP="supervisor"), ["EVA"], "SUP")}
         self.assertEqual(rows["SUP"]["assignable"], ["supervisor"])
+        self.assertFalse(rows["SUP"]["removable"])
+        self.assertTrue(rows["EVA"]["removable"])
         self.assertEqual(rows["EVA"]["assignable"], list(ranks.ROLES))
 
 

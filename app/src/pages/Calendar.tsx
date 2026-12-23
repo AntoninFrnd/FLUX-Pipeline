@@ -852,7 +852,7 @@ export function Calendar() {
     window.addEventListener('flux:refresh', onRefresh)
     return () => { stop(); window.removeEventListener('flux:refresh', onRefresh) }
   }, [load])
-  useEffect(() => { api.listUsers().then(r => setUsers(r.users)).catch(() => setUsers([])) }, [])
+  useEffect(() => { api.listUsers(project).then(r => setUsers(r.users)).catch(() => setUsers([])) }, [project])
 
   const shown = useMemo(() => items.filter(it => (!who || same(it.owner, who)) && (!shotScope || calendarLinksShot(it.link, sequence, shot))), [items, who, shotScope, sequence, shot])
   useEffect(() => {

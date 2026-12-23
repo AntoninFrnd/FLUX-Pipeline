@@ -48,11 +48,11 @@ class ProjectRoles:
         return self.location(project)
 
     def read(self, project: str) -> Roles:
-        """{created_by, members {NAME: role}, legacy}, under the current names. Never raises."""
+        """{created_by, members {NAME: role}, members_only, legacy}, under the current names. Never raises."""
         try:
             path = self.path(project)
         except RuntimeError:
-            return {"created_by": None, "members": {}, "legacy": True}
+            return {"created_by": None, "members": {}, "members_only": False, "legacy": True}
 
         stored = read_roles_file(path)
         if stored is None:
@@ -62,11 +62,25 @@ class ProjectRoles:
                 for name in self.legacy_supervisors()
                 if ranks.normalize_name(name)
             }
-            return {"created_by": None, "members": self._current(members), "legacy": True}
+            return {"created_by": None, "members": self._current(members), "members_only": False, "legacy": True}
 
         created_by = ranks.normalize_name(str(stored.get("created_by") or "")) or None
         members = ranks.clean_members(stored.get("members"))
-        return {"created_by": created_by, "members": self._current(members), "legacy": False}
+        return {
+            "created_by": created_by,
+            "members": self._current(members),
+            "members_only": stored.get("members_only") is True,
+            "legacy": False,
+        }
+
+    def is_on_project(self, project: str, user: str | None = None) -> bool:
+        """True when *user* (default: the active user) works on *project*; also true when nobody is logged in."""
+        who = self._who(user)
+        return not who or ranks.is_on_project(self.read(project), who)
+
+    def people(self, project: str, users: Iterable[str]) -> list[str]:
+        """Names of the artists on *project*, *users* being the artists of the pipe."""
+        return sorted(ranks.members_with(self.read(project), users))
 
     def role_of(self, project: str, user: str | None, roles: Roles | None = None) -> str | None:
         """Role of *user* on the project, None without a user."""
@@ -113,9 +127,29 @@ class ProjectRoles:
             roles = self.read(project)
             ranks.check_set_role(roles, actor, target, new_role)
             members = {**roles["members"], target: new_role}
-            write_roles_file(path, roles["created_by"], members, actor)
+            write_roles_file(path, {**roles, "members": members}, actor)
 
         log.info("Role of %s on %s set to %s by %s", target, project, new_role, actor)
+        return self.read(project)
+
+    def remove(self, project: str, target: str, users: Iterable[str], actor: str | None = None) -> Roles:
+        """Take *target* off the project (as *actor*, default the active user). Returns the roles after the change.
+
+        On a project that had everyone, the other artists of the pipe (*users*) are written in first: they stay.
+        """
+        actor = self._who(actor)
+        target = ranks.normalize_name(target)
+        self._refuse_out_of_entry(project, actor)
+
+        path = self.path(project)
+        with roles_file_lock(path):
+            roles = self.read(project)
+            ranks.check_remove(roles, actor, target)
+            members = ranks.members_with(roles, users)
+            members.pop(target, None)
+            write_roles_file(path, {**roles, "members": members, "members_only": True}, actor)
+
+        log.info("%s taken off %s by %s", target, project, actor)
         return self.read(project)
 
     def claim_supervisor(self, project: str, user: str | None = None) -> Roles:
@@ -132,7 +166,7 @@ class ProjectRoles:
             if current:
                 raise RoleError(f"{project} a deja un Supervisor ({', '.join(current)})")
             members = {**roles["members"], user: ranks.SUPERVISOR}
-            write_roles_file(path, roles["created_by"], members, user)
+            write_roles_file(path, {**roles, "members": members}, user)
 
         log.warning("%s claimed supervisor of %s (project had none)", user, project)
         return self.read(project)
@@ -141,11 +175,17 @@ class ProjectRoles:
         """At project creation: the creator is its supervisor. No creator = claimable later."""
         name = ranks.normalize_name(creator)
         members = {name: ranks.SUPERVISOR} if name else {}
-        write_roles_file(self.path(project), name or None, members, name or None)
+        roles: Roles = {"created_by": name or None, "members": members, "members_only": True}
+        write_roles_file(self.path(project), roles, name or None)
 
     def summary(self, project: str, users: Iterable[str], user: str | None = None) -> dict[str, object]:
-        """Every artist with their role, and what the active user can do (body of GET /roles/{project})."""
+        """The artists of the project with their role, the others of the pipe (*users*), and the active user's rights.
+
+        Body of GET /roles/{project}.
+        """
         roles = self.read(project)
+        pipe_artists = {ranks.normalize_name(name) for name in users}
+        on_project = ranks.members_with(roles, pipe_artists)
         me = self._who(user)
         current_supervisors = ranks.supervisors(roles)
         return {
@@ -162,7 +202,8 @@ class ProjectRoles:
                 "role": self.role_of(project, me, roles),
                 "can": {action: self.can(project, action, me, roles) for action in ranks.ACTIONS},
             },
-            "members": ranks.member_rows(roles, users, me),
+            "members": ranks.member_rows(roles, pipe_artists, me),
+            "others": sorted(pipe_artists - set(on_project)),
             "note_fr": NOTE_FR,
         }
 

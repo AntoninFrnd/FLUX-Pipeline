@@ -336,8 +336,9 @@ export const api = {
   removeWorkspace: (path: string) =>
     apiCall<WorkspacesInfo>('POST', '/settings/workspaces/remove', { path }),
 
-  listUsers: () =>
-    apiCall<{ users: string[] }>('GET', '/settings/users'),
+  // `project`: only the artists on it.
+  listUsers: (project?: string) =>
+    apiCall<{ users: string[] }>('GET', '/settings/users' + (project ? `?project=${encodeURIComponent(project)}` : '')),
 
   // `project` is required to rename ANOTHER artist (lead) and to delete one (supervisor).
   renameUser: (old: string, next: string, project?: string) =>

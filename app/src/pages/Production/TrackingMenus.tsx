@@ -8,15 +8,17 @@ import { api } from '../../api/client'
 import { assignDepartment, departmentHasArtist } from './taskActions'
 import type { DepartmentSort } from './tableRows'
 import { viewportRect } from '../../components/shared/tooltipPosition'
+import { useProject } from '../../ProjectContext'
 import { useTr } from '../../i18n'
 
 export function DepartmentSortMenu({ department, sort, onSort, setState, state }: { department: ProductionDepartment; sort: DepartmentSort; onSort: (sort: DepartmentSort) => void; setState?: (patch: (prev: ProductionState) => ProductionState) => void; state?: ProductionState }) {
   const { tr } = useTr()
+  const { project } = useProject()
   const [open, setOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
   const [users, setUsers] = useState<string[] | null>(null)
   const [search, setSearch] = useState('')
-  const pickArtist = () => { setAssignOpen(true); setSearch(''); setUsers(null); void api.listUsers().then(r => setUsers(r.users)).catch(() => setUsers([])) }
+  const pickArtist = () => { setAssignOpen(true); setSearch(''); setUsers(null); void api.listUsers(project).then(r => setUsers(r.users)).catch(() => setUsers([])) }
   const has = (name: string) => !!state && departmentHasArtist(state, department, name)
   // Several artists per department: a click toggles that artist, the dialog stays open.
   const toggle = (name: string) => setState?.(prev => assignDepartment(prev, department, name, departmentHasArtist(prev, department, name) ? 'remove' : 'add'))

@@ -136,11 +136,12 @@ class ProjectPatch(BaseModel):
     include_text: bool | None = None
 
 
-def _without_channel(store: NotifyStore, cfg: dict[str, Any]) -> list[str]:
+def _without_channel(project: str, store: NotifyStore, cfg: dict[str, Any]) -> list[str]:
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
     from utils.user_utils import list_users  # noqa: PLC0415 - loaded on use
 
     names: list[str] = []
-    for name in list_users():
+    for name in roles_api.people_of(project, list_users()):
         if not notify.has_channel(store.read_user(name), cfg):
             names.append(name)
     return names
@@ -157,7 +158,7 @@ async def get_project(project: str) -> dict[str, Any]:
 
     store = notify.kit().store
     cfg = await _io(lambda: store.read_project(project))
-    missing = await _io(lambda: _without_channel(store, cfg))
+    missing = await _io(lambda: _without_channel(project, store, cfg))
     return {
         "settings": notify.public_project(cfg),
         "without_channel": missing,

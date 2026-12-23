@@ -87,15 +87,58 @@ class ProjectRolesTests(_Project):
             raise RuntimeError("no root")
 
         roles = ProjectRoles(no_root, lambda: "A", list, same_name, no_entry_refusal, any_non_empty_name)
-        self.assertEqual(roles.read("PROJ"), {"created_by": None, "members": {}, "legacy": True})
+        self.assertEqual(roles.read("PROJ"), {"created_by": None, "members": {}, "members_only": False, "legacy": True})
 
     def test_summary_lists_users_and_rights(self):
         self.roles().init_project("PROJ", "ADAM")
         body = self.roles().summary("PROJ", ["eva"])
         self.assertEqual(body["me"]["role"], "supervisor")
         self.assertTrue(body["me"]["can"]["delete_project"])
-        self.assertEqual([member["name"] for member in body["members"]], ["ADAM", "EVA"])
+        self.assertEqual([member["name"] for member in body["members"]], ["ADAM"])
+        self.assertEqual(body["others"], ["EVA"])
         self.assertFalse(body["can_claim"])
+
+
+class WhoIsOnTheProjectTests(_Project):
+    def older_project(self):
+        self.file.write_text(json.dumps({"created_by": "ADAM", "members": {"ADAM": "supervisor"}}), "utf-8")
+
+    def test_a_new_project_has_only_its_artists(self):
+        self.roles().init_project("PROJ", "ADAM")
+        self.assertFalse(self.roles().is_on_project("PROJ", "eva"))
+        self.roles().set_role("PROJ", "EVA", "artist")
+        self.assertTrue(self.roles().is_on_project("PROJ", "eva"))
+        self.assertEqual(self.roles().people("PROJ", ["ADAM", "EVA", "BOB"]), ["ADAM", "EVA"])
+
+    def test_an_older_project_has_everyone_even_after_a_role_change(self):
+        self.older_project()
+        self.roles().set_role("PROJ", "EVA", "lead")
+        self.assertTrue(self.roles().is_on_project("PROJ", "BOB"))
+        self.assertEqual(self.roles().people("PROJ", ["BOB", "EVA"]), ["ADAM", "BOB", "EVA"])
+
+    def test_removing_from_an_older_project_keeps_the_others(self):
+        self.older_project()
+        roles = self.roles().remove("PROJ", "eva", ["ADAM", "EVA", "BOB"])
+        self.assertEqual(roles["members"], {"ADAM": "supervisor", "BOB": "artist"})
+        self.assertFalse(self.roles().is_on_project("PROJ", "EVA"))
+
+    def test_who_may_remove(self):
+        self.roles().init_project("PROJ", "ADAM")
+        self.roles().set_role("PROJ", "LEO", "lead")
+        self.roles().set_role("PROJ", "EVA", "artist")
+        for actor, target in (("EVA", "LEO"), ("LEO", "ADAM"), ("ADAM", "ADAM"), ("", "EVA")):
+            with self.subTest(actor=actor, target=target), self.assertRaises(RoleError):
+                self.roles().remove("PROJ", target, [], actor=actor)
+        self.assertNotIn("EVA", self.roles().remove("PROJ", "EVA", [], actor="LEO")["members"])
+
+    def test_a_project_without_supervisor_is_open_to_all(self):
+        self.roles().init_project("PROJ", None)
+        self.assertTrue(self.roles().is_on_project("PROJ", "EVA"))
+
+    def test_nobody_logged_in_sees_the_project(self):
+        self.roles().init_project("PROJ", "ADAM")
+        self.user = None
+        self.assertTrue(self.roles().is_on_project("PROJ"))
 
 
 if __name__ == "__main__":

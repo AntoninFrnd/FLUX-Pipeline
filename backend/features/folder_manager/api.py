@@ -141,9 +141,7 @@ def create_project(
     project_name: str, projects_root: Path | None = None, *, painter_presets: list[str] | None = None
 ) -> Path:
     """Create a project under *projects_root* (DOSSIER_PROJETS by default); FileExistsError / ValueError."""
-    project_path = _projects(projects_root).create(project_name, painter_presets)
-    ensure_artist_folders(project_path, user_utils.list_users())
-    return project_path
+    return _projects(projects_root).create(project_name, painter_presets)
 
 
 def project_exists(project_name: str, projects_root: Path | None = None) -> bool:

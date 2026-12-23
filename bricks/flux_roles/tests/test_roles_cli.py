@@ -31,7 +31,10 @@ class CliTests(unittest.TestCase):
         body = json.loads(out)
         self.assertEqual(code, 0)
         self.assertEqual(body["me"]["role"], "lead")
-        self.assertEqual([member["name"] for member in body["members"]], ["ADAM", "BOB", "EVA"])
+        self.assertEqual([member["name"] for member in body["members"]], ["ADAM", "EVA"])
+        self.assertEqual(body["others"], ["BOB"])
+        self.assertEqual(self.run_cli("remove", "ADAM", "EVA")[0], 0)
+        self.assertEqual(self.run_cli("remove", "ADAM", "ADAM")[0], 1)
 
     def test_refused_change_exits_1(self):
         self.run_cli("init", "ADAM")

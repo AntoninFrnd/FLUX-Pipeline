@@ -34,10 +34,10 @@ function readCachedProject(): string {
   }
 }
 
-/** The project to open: the backend's, else the last one used here, else the first; an unread (empty) list rejects none. */
-export function pickProject(active: string, cached: string, list: string[]): string {
-  const known = (name: string) => !!name && (list.length === 0 || list.includes(name))
-  return [active, cached].find(known) ?? list[0] ?? ''
+/** The project to open: the backend's, else the last one used here, else the first; an unread list (null) rejects none. */
+export function pickProject(active: string, cached: string, list: string[] | null): string {
+  const known = (name: string) => !!name && (!list || list.includes(name))
+  return [active, cached].find(known) ?? list?.[0] ?? ''
 }
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
@@ -72,7 +72,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       lockedProject.current = locked
       if (list) setProjects(list)
       else retry = setTimeout(() => void load(), RETRY_MS)
-      const pick = pickProject(active, readCachedProject(), list ?? [])
+      const pick = pickProject(active, readCachedProject(), list)
       setProjectState(pick)
       try {
         if (pick) localStorage.setItem(LS_KEY, pick)

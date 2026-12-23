@@ -1,8 +1,9 @@
-// ProjectRoles.tsx - Parametres > Projet > Roles (ADR 0064): junior < artist < lead < supervisor.
+// ProjectRoles.tsx - Parametres > Projet > Artistes (ADR 0064): who is on the project, junior < artist < lead <
+// supervisor. Having a role puts an artist on the project; the others do not see it.
 // The backend says which roles the active user may give each artist; the UI only offers those.
 
 import { useEffect, useState } from 'react'
-import { Shield } from 'lucide-react'
+import { Shield, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { rolesApi, type ProjectRole, type RolesSummary } from '../../api/roles'
 import { Btn, SecTitle } from '../../components/shared/ui'
@@ -22,25 +23,35 @@ const HINTS_EN: Record<ProjectRole, string> = {
   supervisor: '+ appoints Supervisors, manages accounts, deletes the project.',
 }
 
-export function ProjectRoles({ project }: { project: string }) {
+// `onChange`: the artists of the project changed. `version`: they changed elsewhere, read them again.
+export function ProjectRoles({ project, version, onChange }: { project: string; version: number; onChange: () => void }) {
   const { tr } = useTr()
   const [data, setData] = useState<RolesSummary | null>(null)
   const [busy, setBusy] = useState(false)
+  const [toRemove, setToRemove] = useState<string | null>(null)
   const refresh = () => rolesApi.get(project).then(setData).catch(e => toast.error(e instanceof Error ? e.message : String(e)))
-  useEffect(() => { setData(null); void refresh() }, [project])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setData(null); setToRemove(null) }, [project])
+  useEffect(() => { void refresh() }, [project, version])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (call: () => Promise<RolesSummary>, ok: string) => {
     setBusy(true)
-    try { setData(await call()); toast.success(ok) }
+    try { setData(await call()); toast.success(ok); onChange() }
     catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
     finally { setBusy(false) }
+  }
+
+  const remove = async (name: string) => {
+    setToRemove(null)
+    await run(() => rolesApi.remove(project, name), tr(`${name} n'est plus sur le projet`, `${name} is no longer on the project`))
+    // One who leaves no longer sees the project: FLUX opens another one.
+    if (name === data?.me.user) window.location.reload()
   }
 
   if (!data) return null
   const label = (r: ProjectRole | null) => (r ? data.labels[r] : tr('aucun', 'none'))
   return (
     <>
-      <SecTitle>{tr('Rôles du projet', 'Project roles')}</SecTitle>
+      <SecTitle>{tr('Artistes du projet', 'Project artists')}</SecTitle>
       <div className="card" style={{ padding: '8px 12px', fontSize: 11, color: 'var(--ink-2)', lineHeight: 1.5 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Shield size={14} strokeWidth={1.75} color="var(--ink-3)" />
@@ -55,7 +66,7 @@ export function ProjectRoles({ project }: { project: string }) {
           )}
         </div>
         <div style={{ marginTop: 4, color: 'var(--ink-4)' }}>
-          {tr('Sans rôle donné, un artiste est', 'Without a given role, an artist is')} {data.labels[data.default_role]}. {data.note_fr}
+          {tr('Un artiste qui n\'est pas dans cette liste ne voit pas le projet.', 'An artist who is not in this list does not see the project.')} {data.note_fr}
         </div>
       </div>
       <div className="card" style={{ padding: '4px 12px' }}>
@@ -72,8 +83,24 @@ export function ProjectRoles({ project }: { project: string }) {
             ) : (
               <span title={tr(HINTS[m.role], HINTS_EN[m.role])} style={{ fontSize: 11, color: m.listed ? 'var(--ink-2)' : 'var(--ink-4)' }}>{data.labels[m.role]}</span>
             )}
+            {m.removable && (toRemove === m.name ? <>
+              <Btn sm ghost disabled={busy} style={{ color: 'var(--err)' }} onClick={() => void remove(m.name)}>{tr('Retirer du projet', 'Remove from the project')}</Btn>
+              <Btn sm ghost onClick={() => setToRemove(null)}>{tr('Annuler', 'Cancel')}</Btn>
+            </> : (
+              <Btn sm ghost disabled={busy} title={tr('Retirer du projet (son compte et ses fichiers restent)', 'Remove from the project (their account and files stay)')} onClick={() => setToRemove(m.name)}><X size={11} /></Btn>
+            ))}
           </div>
         ))}
+        {data.me.can.manage_roles && data.others.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+            <UserPlus size={14} strokeWidth={1.75} color="var(--ink-3)" />
+            <select value="" disabled={busy} onChange={e => void run(() => rolesApi.set(project, e.target.value, data.default_role), tr(`${e.target.value} est sur le projet`, `${e.target.value} is on the project`))}
+              style={{ height: 24, fontSize: 11, background: 'var(--paper-2)', color: 'var(--ink)', border: '1px solid var(--rule-2)', borderRadius: 5 }}>
+              <option value="" disabled>{tr('Ajouter un artiste au projet', 'Add an artist to the project')}</option>
+              {data.others.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </div>
+        )}
       </div>
     </>
   )

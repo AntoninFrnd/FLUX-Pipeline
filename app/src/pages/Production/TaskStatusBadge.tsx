@@ -81,8 +81,8 @@ export function TaskStatusBadge({ project, state, setState, entity, task, subtas
   const assign = (name: string) => { setState(prev => applyTaskSelection(prev, targets, { kind: 'artist', value: name })); setAssignOpen(false) }
   const pickArtist = async () => {
     setAssignOpen(true); setLoading(true); setError(''); setSearch('')
-    try { const result = await api.listUsers(); setUsers(result.users) }
-    catch { setError(tr('Impossible de charger les artistes du pipe. Réessayez.', 'Could not load the pipe artists. Try again.')) }
+    try { const result = await api.listUsers(project); setUsers(result.users) }
+    catch { setError(tr('Impossible de charger les artistes du projet. Réessayez.', 'Could not load the project artists. Try again.')) }
     finally { setLoading(false) }
   }
   const takeTask = async () => {

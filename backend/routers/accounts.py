@@ -49,11 +49,19 @@ class ProfilesAtRequest(BaseModel):
 
 
 @router.get("/users")
-async def list_users() -> dict[str, Any]:
-    """Return existing usernames (for first-launch suggestions)."""
+async def list_users(project: str = "") -> dict[str, Any]:
+    """The artists of the pipe, or only those on *project*."""
+
+    def _users() -> list[str]:
+        users = user_utils.list_users()
+        if not project:
+            return users
+        from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
+        return roles_api.people_of(project, users)
+
     loop = asyncio.get_running_loop()
-    users = await loop.run_in_executor(None, user_utils.list_users)
-    return {"users": users}
+    return {"users": await loop.run_in_executor(None, _users)}
 
 
 @router.get("/users/profiles")

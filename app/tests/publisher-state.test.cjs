@@ -13,8 +13,12 @@ test('the backend project wins, then the last one used here, then the first of t
 })
 
 test('a list that could not be read keeps the known project', () => {
-  assert.equal(pickProject('', 'c', []), 'c')
-  assert.equal(pickProject('', '', []), '')
+  assert.equal(pickProject('', 'c', null), 'c')
+  assert.equal(pickProject('', '', null), '')
+})
+
+test('an artist who is on no project opens none, even one used here before', () => {
+  assert.equal(pickProject('', 'c', []), '')
 })
 
 test('a publish toast names the file, its version and its format', () => {

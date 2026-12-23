@@ -172,8 +172,11 @@ async def put_work_profiles(project_name: str, payload: WorkProfilesPayload) -> 
 
 @router.get("/projects")
 async def get_projects() -> dict[str, Any]:
+    """The projects the active user is on."""
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
     loop = asyncio.get_running_loop()
-    projects = await loop.run_in_executor(None, list_projects)
+    projects = await loop.run_in_executor(None, lambda: roles_api.visible_projects(list_projects()))
     return {"projects": projects}
 
 

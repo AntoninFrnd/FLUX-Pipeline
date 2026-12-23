@@ -3,6 +3,9 @@
 junior < artist < lead < supervisor. The creator of a project is its supervisor; anyone not listed is an artist.
 A project created before roles (no roles.json) takes the studio's legacy supervisors.
 
+Who is on a project: the artists with a role in its file. A project created before that rule ("members_only" absent)
+has every artist of the pipe on it, until the first one is removed.
+
 Who changes what: a lead sets junior / artist / lead on anyone who is not a supervisor; a supervisor sets anything,
 demoting another supervisor (or themself) included. The last supervisor can never be demoted. A project without any
 supervisor can be claimed once.
@@ -85,6 +88,14 @@ def role_in(roles: Roles, user: str) -> str:
     return roles["members"].get(user, DEFAULT_ROLE)
 
 
+def is_on_project(roles: Roles, user: str) -> bool:
+    """True when an already normalized *user* works on the project of *roles*, and so sees it.
+
+    A project without any supervisor stays open to all, or nobody could claim it.
+    """
+    return not roles["members_only"] or user in roles["members"] or not supervisors(roles)
+
+
 def supervisors(roles: Roles) -> list[str]:
     """Names of the project's supervisors, sorted."""
     return sorted(name for name, role in roles["members"].items() if role == SUPERVISOR)
@@ -124,10 +135,32 @@ def check_set_role(roles: Roles, actor: str, target: str, new_role: str) -> None
         raise RoleError(f"{target} est le dernier Supervisor du projet : nomme un autre Supervisor d'abord")
 
 
+def check_remove(roles: Roles, actor: str, target: str) -> None:
+    """Raise RoleError when *actor* may not take *target* off the project."""
+    if not actor:
+        raise RoleError("Connecte-toi a ton compte pour retirer un artiste du projet")
+
+    actor_role = role_in(roles, actor)
+    if not has_rank(actor_role, "manage_roles"):
+        raise RoleError(f"Role Lead requis pour retirer un artiste du projet (tu es {LABELS[actor_role]})")
+    if not assignable_roles(actor_role, role_in(roles, target)):
+        raise RoleError("Un Lead ne peut pas retirer un Supervisor du projet")
+    if supervisors(roles) == [target]:
+        raise RoleError(f"{target} est le dernier Supervisor du projet : nomme un autre Supervisor d'abord")
+
+
+def members_with(roles: Roles, users: Iterable[str]) -> dict[str, str]:
+    """{NAME: role} of everyone on the project, *users* being the artists of the pipe."""
+    if roles["members_only"]:
+        return dict(roles["members"])
+    everyone = {normalize_name(user): DEFAULT_ROLE for user in users if normalize_name(user)}
+    return everyone | roles["members"]
+
+
 def member_rows(roles: Roles, users: Iterable[str], me: str) -> list[dict[str, object]]:
-    """Every artist of *users* or of the file, with the roles *me* may give them (none when nobody is logged in)."""
+    """Every artist on the project, with the roles *me* may give them (none when nobody is logged in)."""
     my_role = role_in(roles, me) if me else None
-    names = sorted({normalize_name(user) for user in users if normalize_name(user)} | set(roles["members"]))
+    names = sorted(members_with(roles, users))
     last_supervisor = supervisors(roles)
 
     rows: list[dict[str, object]] = []
@@ -141,6 +174,12 @@ def member_rows(roles: Roles, users: Iterable[str], me: str) -> list[dict[str, o
 
             options.append(option)
         rows.append(
-            {"name": name, "role": role, "listed": name in roles["members"], "assignable": options if me else []}
+            {
+                "name": name,
+                "role": role,
+                "listed": name in roles["members"],
+                "assignable": options if me else [],
+                "removable": bool(options) and last_supervisor != [name],
+            }
         )
     return rows

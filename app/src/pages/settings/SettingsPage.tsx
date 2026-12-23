@@ -1,8 +1,8 @@
 // SettingsPage.tsx - /settings, three scopes never mixed (retake 06, ADR 0046):
 //   User    : the artist and this machine (UserSettings).
 //   Projet  : the active project, shared by every artist (scope said before editing),
-//             plus the pipe artists (create / rename / delete, moved from Avance and
-//             from the TitleBar profile popover).
+//             plus its artists (add / remove, role) and their accounts (create / rename /
+//             delete).
 //   Avance  : risky settings behind "Understand" (N8): project technique + publish
 //             switches, Disque, Editeur de Template (moved from the Pipeline sidebar),
 //             uninstall.
@@ -16,6 +16,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ClipboardList, Check, KeyRound, Lock, Pencil, Trash2, UserPlus, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type UserProfile } from '../../api/client'
+import { rolesApi } from '../../api/roles'
 import { EMPTY_NEW_ARTIST, NewArtistFields, newArtistError, newArtistPayload, type NewArtistValue } from '../FirstLaunch'
 import { Btn, SecTitle } from '../../components/shared/ui'
 import { ExpandPicker } from '../../components/shared/ExpandPicker'
@@ -104,6 +105,9 @@ function ProjectTab({ currentUser }: { currentUser: string }) {
   const { tr } = useTr()
   const { project } = useProject()
   const navigate = useNavigate()
+  // The list of artists and the list of their accounts are read again when one of them changes the project's artists.
+  const [version, setVersion] = useState(0)
+  const artistsChanged = () => setVersion(v => v + 1)
   if (!project) return <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucun projet actif : choisis-en un pour voir ses réglages.', 'No active project: pick one to see its settings.')}</div>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 760 }}>
@@ -123,11 +127,11 @@ function ProjectTab({ currentUser }: { currentUser: string }) {
         <span style={{ flex: 1, fontSize: 11, color: 'var(--ink-2)' }}>{tr('Colonnes, statuts et dépendances du suivi : Production > Paramètres.', 'Columns, statuses and tracking dependencies: Production > Settings.')}</span>
         <Btn sm ghost onClick={() => navigate('/production')}>Production</Btn>
       </div>
-      <ProjectRoles project={project} />
+      <ProjectRoles project={project} version={version} onChange={artistsChanged} />
+      <SecTitle>{tr('Comptes des artistes du projet', 'Accounts of the project artists')}</SecTitle>
+      <NewArtist project={project} onCreated={artistsChanged} />
+      <OtherUsers currentUser={currentUser} version={version} />
       <DiscordProjectSettings project={project} />
-      <SecTitle>{tr('Artistes du pipe', 'Pipe artists')}</SecTitle>
-      <NewArtist />
-      <OtherUsers currentUser={currentUser} />
       <div style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>{tr('Unités USD, OCIO, variables d\'env et stockage des versions : onglet Avancé.', 'USD units, OCIO, env variables and version storage: Advanced tab.')}</div>
     </div>
   )
@@ -147,18 +151,31 @@ function AdvancedTab() {
 }
 
 // Create an artist from first + last name (identifier computed by the backend, optional
-// password), switch to it and reload.
-function NewArtist() {
+// password) and put them on the project. Lead or supervisor: nobody else may add an artist.
+function NewArtist({ project, onCreated }: { project: string; onCreated: () => void }) {
   const { tr } = useTr()
   const [value, setValue] = useState<NewArtistValue>(EMPTY_NEW_ARTIST)
   const [busy, setBusy] = useState(false)
+  const [mayAdd, setMayAdd] = useState(false)
+  useEffect(() => {
+    let alive = true
+    setMayAdd(false)
+    rolesApi.get(project).then(r => { if (alive) setMayAdd(r.me.can.manage_roles) }).catch(() => { /* stays hidden */ })
+    return () => { alive = false }
+  }, [project])
   const create = async () => {
     const err = newArtistError(value)
     if (err) { toast.error(err); return }
     setBusy(true)
-    try { await api.createUser({ ...newArtistPayload(value), switch: true }); window.location.reload() }
-    catch (e) { toast.error(e instanceof Error ? e.message : String(e)); setBusy(false) }
+    try {
+      const { id } = await api.createUser({ ...newArtistPayload(value), switch: false })
+      await rolesApi.set(project, id, 'artist')
+      setValue(EMPTY_NEW_ARTIST)
+      toast.success(tr(`${id} est créé et sur le projet`, `${id} is created and on the project`))
+    } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
+    finally { setBusy(false); onCreated() }
   }
+  if (!mayAdd) return null
   const ready = !!value.first.trim() && !!value.last.trim()
   return (
     <div className="card" style={{ padding: '8px 12px', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -166,7 +183,7 @@ function NewArtist() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <NewArtistFields compact value={value} onChange={setValue} onSubmit={() => void create()} />
       </div>
-      <Btn sm ghost disabled={busy || !ready} title={tr('Crée l\'artiste et bascule dessus', 'Creates the artist and switches to them')} onClick={() => void create()}>{tr('Créer et basculer', 'Create and switch')}</Btn>
+      <Btn sm ghost disabled={busy || !ready} title={tr('Crée le compte de l\'artiste et le met sur le projet', 'Creates the account of the artist and puts them on the project')} onClick={() => void create()}>{tr('Créer et ajouter', 'Create and add')}</Btn>
     </div>
   )
 }
@@ -207,9 +224,9 @@ function RenameFields({ user, first, last, onChange, onSubmit, onCancel }: {
   )
 }
 
-// Rename / delete OTHER artists (old accounts). One's own user is in the User tab.
+// Rename / delete the accounts of the OTHER artists of the project. One's own user is in the User tab.
 // Rename = first / last name for a lead or supervisor; delete = supervisor.
-function OtherUsers({ currentUser }: { currentUser: string }) {
+function OtherUsers({ currentUser, version }: { currentUser: string; version: number }) {
   const { tr } = useTr()
   const { project } = useProject()
   const [profiles, setProfiles] = useState<UserProfile[]>([])
@@ -217,20 +234,20 @@ function OtherUsers({ currentUser }: { currentUser: string }) {
   const [names, setNames] = useState({ first: '', last: '' })
   const [confirm, setConfirm] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState<string | null>(null)
-  const refresh = () => api.listUserProfiles()
-    .then(d => setProfiles(d.profiles.filter(p => p.id.toUpperCase() !== currentUser.toUpperCase())))
+  const refresh = () => Promise.all([api.listUserProfiles(), api.listUsers(project)])
+    .then(([all, onProject]) => setProfiles(all.profiles.filter(p => onProject.users.includes(p.id) && p.id.toUpperCase() !== currentUser.toUpperCase())))
     .catch(() => setProfiles([]))
-  useEffect(() => { void refresh() }, [currentUser])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void refresh() }, [currentUser, project, version])   // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (call: () => Promise<{ message: string }>) => {
     try { toast.success((await call()).message); setRenaming(null); setConfirm(null); setConfirmReset(null); await refresh() }
     catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }   // 403 messages explain the needed role
   }
   const proj = project || undefined
-  if (!profiles.length) return <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucun autre utilisateur.', 'No other user.')}</div>
+  if (!profiles.length) return <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Aucun autre artiste sur ce projet.', 'No other artist on this project.')}</div>
   return (
     <div className="card" style={{ padding: '4px 12px' }}>
       {profiles.map(p => { const u = p.id; const full = `${p.first_name} ${p.last_name}`.trim(); return (
-        <div key={u}style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', borderBottom: '1px solid var(--rule)' }}>
+        <div key={u} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', borderBottom: '1px solid var(--rule)' }}>
           {renaming === u
             ? <RenameFields user={u} first={names.first} last={names.last} onChange={(first, last) => setNames({ first, last })}
                 onSubmit={() => void run(() => api.renameUserByName(u, names.first.trim(), names.last.trim(), proj))}

@@ -769,7 +769,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
           </div>
         ) : items.length === 0 && nav.kind === 'root' ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: 'var(--ink-3)', fontSize: 12 }}>
-            {tr('Aucun projet. Les projets se créent dans Production.', 'No project yet. Projects are created in Production.')}
+            {tr('Aucun projet. Les projets se créent dans Production ; pour voir celui d\'une équipe, demande à son Lead de t\'ajouter.', 'No project yet. Projects are created in Production; to see a team project, ask its Lead to add you.')}
             <button className="btn primary" onClick={() => navigateRoute('/production')}>{tr('Créer un projet dans Production', 'Create a project in Production')}</button>
           </div>
         ) : items.length === 0 ? (

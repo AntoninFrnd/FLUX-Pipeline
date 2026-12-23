@@ -24,8 +24,21 @@ class ProjectPayload(BaseModel):
 
 @router.get("/current")
 def get_current_project() -> dict[str, Any]:
-    """Return the active project name (may be None on a fresh workspace)."""
-    return {"project": project_utils.get_current_project()}
+    """The active project, None on a fresh workspace or for an artist who is on no project.
+
+    After a change of artist the stored project may be one the new artist is not on: the first of theirs replaces it.
+    """
+    # Imported here: the router import stays light.
+    from features.roles import api as roles_api  # noqa: PLC0415
+
+    current = project_utils.get_current_project()
+    if not current or roles_api.is_on_project(current):
+        return {"project": current}
+
+    visible = roles_api.visible_projects(project_utils.list_projects())
+    first = visible[0] if visible else ""
+    project_utils.set_current_project(first)
+    return {"project": first or None}
 
 
 @router.put("/current")
@@ -36,10 +49,13 @@ def set_current_project(payload: ProjectPayload) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"Project not found: {name!r}")
     # Imported here: the router import stays as light as before.
     from features.accounts import api as accounts_api  # noqa: PLC0415
+    from features.roles import api as roles_api  # noqa: PLC0415
 
     refused = accounts_api.sup_entry_refusal(name)
     if refused:
         raise HTTPException(status_code=403, detail=refused)
+    if not roles_api.is_on_project(name):
+        raise HTTPException(status_code=403, detail=f"Tu n'es pas sur le projet {name} : demande à un Lead de t'ajouter.")
     project_utils.set_current_project(name)
     # First open by this code: move the root setup files into _flux_setup/, then
     # create/heal project.json. Never blocks.

@@ -145,6 +145,7 @@ class SetRoleTests(_Workspace):
             pr.set_role("PROJ", "EVA", "junior", actor="")
 
     def test_summary_lists_options(self):
+        pr.set_role("PROJ", "EVA", "artist", actor="LEA")
         out = pr.summary("PROJ", ["EVA", "ADAM", "LEA"], user="LEA")
         by_name = {m["name"]: m for m in out["members"]}
         self.assertEqual(by_name["EVA"]["assignable"], ["junior", "artist", "lead"])

@@ -3,6 +3,7 @@
 `flux-roles --file F show [--as USER] [USERS...]` prints every artist with their role and what USER may do;
 `flux-roles --file F init CREATOR` starts the file with its creator as supervisor;
 `flux-roles --file F set ACTOR TARGET ROLE` gives ROLE to TARGET;
+`flux-roles --file F remove ACTOR TARGET [USERS...]` takes TARGET off the project;
 `flux-roles --file F claim USER` makes USER supervisor of a file that has none.
 Names compare as written (case ignored): renames, studio supervisors and supervisor entries need the FLUX backend.
 """
@@ -64,6 +65,9 @@ def _apply(roles: ProjectRoles, arguments: argparse.Namespace) -> object:
     if arguments.command == "set":
         return roles.set_role(_PROJECT, arguments.target, arguments.role, actor=arguments.actor)
 
+    if arguments.command == "remove":
+        return roles.remove(_PROJECT, arguments.target, arguments.users, actor=arguments.actor)
+
     return roles.claim_supervisor(_PROJECT, arguments.user)
 
 
@@ -83,6 +87,11 @@ def _parser() -> argparse.ArgumentParser:
     set_role.add_argument("actor", help="who gives it")
     set_role.add_argument("target", help="who receives it")
     set_role.add_argument("role", choices=ROLES)
+
+    remove = commands.add_parser("remove", help="take an artist off the project")
+    remove.add_argument("actor", help="who removes")
+    remove.add_argument("target", help="who leaves")
+    remove.add_argument("users", nargs="*", help="artists who stay, on a project that had everyone")
 
     claim = commands.add_parser("claim", help="become supervisor of a file that has none")
     claim.add_argument("user")

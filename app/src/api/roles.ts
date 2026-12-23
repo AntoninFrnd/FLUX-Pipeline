@@ -9,6 +9,7 @@ export interface RoleMember {
   role: ProjectRole
   listed: boolean            // false = default role (not written in roles.json)
   assignable: ProjectRole[]  // roles the active user may give this member
+  removable: boolean         // the active user may take this member off the project
 }
 
 export interface RolesSummary {
@@ -21,7 +22,8 @@ export interface RolesSummary {
   supervisors: string[]
   can_claim: boolean
   me: { user: string | null; role: ProjectRole | null; can: Record<string, boolean> }
-  members: RoleMember[]
+  members: RoleMember[]      // the artists on the project
+  others: string[]           // the artists of the pipe who are not
   note_fr: string
 }
 
@@ -31,5 +33,7 @@ export const rolesApi = {
   get: (project: string) => apiCall<RolesSummary>('GET', `/roles/${enc(project)}`),
   set: (project: string, user: string, role: ProjectRole) =>
     apiCall<RolesSummary>('PUT', `/roles/${enc(project)}`, { user, role }),
+  remove: (project: string, user: string) =>
+    apiCall<RolesSummary>('DELETE', `/roles/${enc(project)}/${enc(user)}`),
   claim: (project: string) => apiCall<RolesSummary>('POST', `/roles/${enc(project)}/claim`),
 }

@@ -154,6 +154,7 @@ class ProjectScopeTests(_Studio):
 
     def test_everything_is_back_after_leaving(self):
         self.switch("SUP")
+        pr.set_role("OTHER", "SUP", pr.ARTIST, actor="EVA")
         self.assertEqual(self.client.put("/project/current", json={"project": "OTHER"}).status_code, 200)
 
     def test_settings_expose_the_entry_for_the_banner(self):

@@ -37,7 +37,7 @@ class RouteGateTests(_Gates):
     def test_roles_routes(self):
         body = self.client.get("/roles/PROJ").json()
         self.assertEqual(body["me"]["role"], "supervisor")
-        self.assertIn("EVA", [m["name"] for m in body["members"]])
+        self.assertIn("EVA", body["others"])
         r = self.client.put("/roles/PROJ", json={"user": "EVA", "role": "lead"})
         self.assertEqual(r.status_code, 200, r.text)
         self.user = "JUN"
