@@ -1,6 +1,9 @@
 """
 FLUX - FLUX Work HDA, SOP and LOP (ADR 0051, ADR 0090: one work = one scene).
 
+It handles sequences and shots, saved in ``shots/[ep/]<seq>/[<shot>/]work/houdini/<step>/``. The work of an asset,
+and any Maya work, is saved from FLUX (``POST /work/save``), which also saves a scene that holds this node.
+
 A locked controller, one per scene. The artist's content is the whole scene, saved as
 ``wNNN.hip`` (extension from the license) through the backend routes
 ``/work/*`` (features/work). The HDA holds a tiny bootstrap; the
