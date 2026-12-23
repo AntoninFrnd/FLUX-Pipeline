@@ -171,6 +171,7 @@ class RetakeEventTests(StoreCase):
             [(event["type"], event["recipients"], event["ref"]) for event in events],
             [("retake", ["LEA"], {"id": "s_1", "task": "anim"})],
         )
+        self.assertEqual(events[0]["text"], "x")
         after["shots"][0]["step_details"]["anim"]["comments"].append({"id": "c_2", "text": "note"})
         self.assertEqual(production_changes(after, after, project="PROJ", author="TOM"), [])
 

@@ -6,6 +6,14 @@ export function publishVersion(file: string): string {
   return /_(v\d{3,})(?=\.|$)/i.exec(file)?.[1] ?? ''
 }
 
+/** What the version list shows: version, format and task ("v001 · usd · geo"), since one version may exist in several formats. */
+export function publishLabel(publish: ProductionPublish): string {
+  const version = publishVersion(publish.file)
+  if (!version) return publish.file
+  const format = /\.([^.]+)$/.exec(publish.file)?.[1].toLowerCase()
+  return [version, format, publish.task].filter(Boolean).join(' · ')
+}
+
 /** Newest first, by date + time (ISO date + HH:MM sort lexicographically). */
 export function sortPublishes(publishes: ProductionPublish[]): ProductionPublish[] {
   return [...publishes].sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`))

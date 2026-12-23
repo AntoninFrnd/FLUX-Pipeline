@@ -13,6 +13,7 @@ test('categories follow the Activity page filters',()=>{
  assert.equal(actionToType('publish'),'publish')
  assert.equal(actionToType('export_failed'),'publish')
  assert.equal(actionToType('comment'),'comment')
+ assert.equal(actionToType('retake comment'),'comment')
  assert.equal(actionToType('publish error'),'publish')
  assert.equal(actionToType('error'),'error')
  assert.equal(actionToType('install'),'update')

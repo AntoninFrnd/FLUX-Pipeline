@@ -27,3 +27,9 @@ test('a version request finds its publish and ignores case', () => {
   assert.equal(m.publishOfVersion(sorted, 'v009'), null)
   assert.equal(m.publishOfVersion(sorted, undefined), null)
 })
+test('the version list tells the formats of one version apart', () => {
+  assert.equal(m.publishLabel({ ...pub('HERO_v001.usd'), task: 'geo' }), 'v001 · usd · geo')
+  assert.equal(m.publishLabel({ ...pub('HERO_v001.FBX'), task: '' }), 'v001 · fbx')
+  assert.equal(m.publishLabel(pub('HERO_v001')), 'v001')
+  assert.equal(m.publishLabel(pub('HERO_last.ma')), 'HERO_last.ma')
+})

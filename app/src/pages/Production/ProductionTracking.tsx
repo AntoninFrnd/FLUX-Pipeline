@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom'
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { CreateMenu, type CreateKind } from './CreateMenu'
 import { ProjectPicker } from '../../components/shared/ProjectPicker'
-import { CalendarClock, Check, ChevronDown, ChevronRight, ImagePlus, Search, Settings2, UserRound, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronDown, ChevronRight, ImagePlus, Plus, Search, Settings2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import { useSettings } from '../../hooks/useSettings'
 import type { ProductionDependency, ProductionPublish, ProductionState, ProductionStep, ProductionThumbnail } from '../../types'
 import type { Selection } from './Production'
-import { blockers, dependencyLabel, effectiveCasting, effectiveTasks, ensureTrackingTask, assigneeIncludes, taskAssignedTo, trackingTaskStatus, trackingDepartments, trackingLocked } from './tracking'
+import { blockers, dependencyLabel, effectiveCasting, effectiveTasks, ensureTrackingTask, firstToCreate, assigneeIncludes, taskAssignedTo, trackingTaskStatus, trackingDepartments, trackingLocked } from './tracking'
 import type { TrackingEntity } from './tracking'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { EntityContextMenu } from './EntityContextMenu'
@@ -157,6 +157,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   const patchThumbnail = (entityId: string, thumbnail: ProductionThumbnail) => setState(prev => ({
     ...prev, shots: prev.shots.map(e => e.id === entityId ? { ...e, thumbnail } : e), assets: prev.assets.map(e => e.id === entityId ? { ...e, thumbnail } : e),
   }))
+  const first = firstToCreate(state, mode)
   const beginCreate = (kind: CreateKind) => {
     const seq = filter.kind === 'seq' ? state.sequences.find(s => s.id === filter.id) : selection.kind === 'seq' ? state.sequences.find(s => s.id === selection.id) : state.sequences[0]
     setSelection(mode === 'shot' && seq ? { kind: 'seq', id: seq.id } : { kind: 'none' })
@@ -277,10 +278,39 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           </Fragment>
         })}</tbody>)}
       </table>
-      {!entities.length && <div className="tracking-empty"><strong>{loading ? tr('Chargement...', 'Loading...') : tr('Aucun résultat', 'No result')}</strong><span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Show.', 'Change the search or the Show filter.')}</span>{!loading && filter.kind === 'all' && !query && !onlyEntityId && <button onClick={() => beginCreate(mode === 'asset' ? 'asset' : state.sequences.length ? 'shot' : 'seq')}>Create</button>}</div>}
+      {!entities.length && <div className="tracking-empty">
+        {loading ? <strong>{tr('Chargement...', 'Loading...')}</strong>
+          : first ? <>
+            <strong>{tr(...FIRST_STEP[first].title)}</strong>
+            <span>{tr(...FIRST_STEP[first].hint)}</span>
+            <button onClick={() => beginCreate(first)}><Plus size={13} /> {tr(...FIRST_STEP[first].button)}</button>
+          </> : <>
+            <strong>{tr('Aucun résultat', 'No result')}</strong>
+            <span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Show.', 'Change the search or the Show filter.')}</span>
+          </>}
+      </div>}
     </div>
     <div className="tracking-footer"><span>{tr('Ctrl + molette pour zoomer · Ctrl / Shift + clic sur un badge pour sélectionner', 'Ctrl + wheel to zoom · Ctrl / Shift + click a badge to select')}</span><span>{selectedTargets.length ? tr('Clic droit pour les actions · Clic dans le vide ou Échap pour effacer', 'Right-click for actions · Click an empty area or press Esc to clear') : tr('Clic droit sur un statut ou un shot pour les actions', 'Right-click a status or a shot for actions')}</span></div>
   </div>
+}
+
+/** What an empty page says, [fr, en], by the thing to create first. */
+const FIRST_STEP: Record<'asset' | 'seq' | 'shot', Record<'title' | 'hint' | 'button', [string, string]>> = {
+  asset: {
+    title: ['Aucun asset pour le moment', 'No asset yet'],
+    hint: ['Commencez par votre premier asset : un personnage, un décor ou un accessoire.', 'Start with your first asset: a character, a set or a prop.'],
+    button: ['Créer un asset', 'Create an asset'],
+  },
+  seq: {
+    title: ['Aucune séquence pour le moment', 'No sequence yet'],
+    hint: ['Commencez par votre première séquence, puis ajoutez-y des shots.', 'Start with your first sequence, then add shots to it.'],
+    button: ['Créer une séquence', 'Create a sequence'],
+  },
+  shot: {
+    title: ['Aucun shot pour le moment', 'No shot yet'],
+    hint: ['Ajoutez le premier shot de votre séquence.', 'Add the first shot of your sequence.'],
+    button: ['Créer un shot', 'Create a shot'],
+  },
 }
 
 /** Retake B3: one row per subtask (known subtasks + reviewed ones), under the column of its task. */
