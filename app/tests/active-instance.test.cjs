@@ -28,6 +28,11 @@ test('the chosen one closed, one left: FLUX moves to it and says so',()=>{
  assert.deepEqual(r.choices.Houdini,{port:48885,pid:20})
  assert.equal(r.lost[0].taken.port,48885)
 })
+test('restarted alone on the same port: FLUX follows it without a word',()=>{
+ const r=reconcileChoices({Houdini:{port:48884,pid:10}},st({port:48884,pid:99}),{})
+ assert.deepEqual(r.choices.Houdini,{port:48884,pid:99})
+ assert.equal(r.lost.length,0)
+})
 test('port taken back by another process counts as closed, several left: no choice',()=>{
  const other={port:48884,pid:99}
  const r=reconcileChoices({Houdini:{port:48884,pid:10}},st(other,b),{})

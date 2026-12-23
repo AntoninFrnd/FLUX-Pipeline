@@ -300,7 +300,7 @@ export function ActivityPanel({ onClose }: { onClose: () => void }) {
                     style={{ marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', direction: 'rtl', textAlign: 'left' }}
                     title={r.dest_folder}
                   >
-                    {r.dest_folder}
+                    <bdi>{r.dest_folder}</bdi>
                   </div>
                 )}
               </div>
