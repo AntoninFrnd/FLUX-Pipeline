@@ -333,8 +333,8 @@ def _send_through(session: Session) -> Callable[..., str | None]:
         port(
             "nodes",
             "list[dcc_node]",
-            "Fichier importe (tag FLUX pour la MAJ)",
-            "Imported file (FLUX tag for the update)",
+            "Nœuds créés dans Maya (import et proxy marqués pour la MAJ)",
+            "Nodes created in Maya (import and proxy tagged for the update)",
         ),
     ],
     params=[
@@ -374,9 +374,7 @@ def may_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         )
     except dcc_api.maya_hub_error() as exc:
         raise NodeError(str(exc)) from None
-    if mode == "reference":
-        return {"nodes": got["nodes"][:200]}
-    return {"nodes": [got.get("file") or str(path)]}
+    return {"nodes": got["nodes"][:200]}
 
 
 def _hub_call(session: Session) -> Callable[..., dict[str, Any] | None]:

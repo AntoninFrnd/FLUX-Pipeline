@@ -86,9 +86,9 @@ class MayaNodes(unittest.TestCase):
         self.assertEqual(value, ["chair_model_LAST:root"])
         asked = [c for c in self.cmds.calls if c[2].get("reference")][0]
         self.assertEqual(asked[2]["type"], "mayaAscii")         # the reference of the hub, not a second one
-        with mock.patch("dcc.maya.maya_hub.import_into_maya", return_value={"ok": True, "file": "x.ma"}) as imp:
+        with mock.patch("dcc.maya.maya_hub.import_into_maya", return_value={"ok": True, "file": "x.ma", "nodes": ["|chair_grp"]}) as imp:
             rec, value = self.run_node("dcc.may_import", inputs={"path": str(src)}, out="nodes")
-        self.assertEqual(value, ["x.ma"])
+        self.assertEqual(value, ["|chair_grp"])                 # the nodes Maya created, not the file
         self.assertEqual(imp.call_args.kwargs["mode"], "import")
 
     def test_update_ref_dry_lists_and_real_replaces(self) -> None:
