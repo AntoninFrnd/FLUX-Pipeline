@@ -16,9 +16,9 @@ from pathlib import Path
 
 from flux_usd.core.departments import DEPARTMENTS
 from flux_usd.core.reports import Level, UsdFileError
-from flux_usd.services.checking import Expected, check_file
-from flux_usd.services.cleaning import clean_file
-from flux_usd.services.inspection import inspect_file
+from flux_usd.services.format.checking import Expected, check_file
+from flux_usd.services.format.cleaning import clean_file
+from flux_usd.services.format.inspection import inspect_file
 
 
 def main(argv: list[str] | None = None) -> int:

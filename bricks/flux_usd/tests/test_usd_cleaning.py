@@ -19,7 +19,7 @@ class DepartmentTests(UsdSceneTestCase):
                 root = layer.GetPrimAtPath("/jerome")
                 self.assertEqual(layer.defaultPrim, "jerome")
                 self.assertEqual(root.specifier, Sdf.SpecifierDef)
-                self.assertEqual((root.typeName, root.kind), (rules.root_type, rules.kind))
+                self.assertEqual((root.typeName, root.kind), (rules.root_types[0], rules.kind))
 
     def test_model_keeps_the_geometry_only(self):
         report, layer = self.clean(CHARACTER, "model")

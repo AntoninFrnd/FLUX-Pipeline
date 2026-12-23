@@ -2,19 +2,22 @@
 
 Reads, cleans and checks one USD file written by the native export of Maya or Houdini, department by department
 (model, look, rig, anim, camera). Imports nothing from FLUX, only `pxr`: usd-core in the backend, the one of the DCC
-inside Maya and Houdini. Putting the department files together is not here yet.
+inside Maya and Houdini. The five departments share one code path: what differs is their row in `core/departments.py`.
+
+`services/format/` works on one file. Putting the files together (component, assembly, shot) will be its neighbour
+`services/assembly/`, built on the same `core` and `infrastructure`.
 
 | Layer | Holds |
 | --- | --- |
-| `core/departments.py` | the table of what each department keeps, writes and drops |
+| `core/departments.py` | the table of the departments: what each keeps, writes, drops and checks |
 | `core/reports.py` | `FileSummary`, `CleanReport`, `Finding`, `UsdFileError` |
 | `infrastructure/usd_files.py` | open a file without the USD cache, follow and rewrite the paths in it |
-| `services/inspection.py` | `inspect_file`: what a file holds |
-| `services/cleaning.py` | `clean_file`: native export to department file, the export is never modified |
-| `services/content.py` | removes what a department must not carry, variants included |
-| `services/root.py` | one root prim with the name of the entity, links kept |
-| `services/textures.py` | colour space of each texture |
-| `services/checking.py` | `check_file`: problems, blocking or warning, with where and why |
+| `services/format/inspection.py` | `inspect_file`: what a file holds |
+| `services/format/cleaning.py` | `clean_file`: native export to department file, the export is never modified |
+| `services/format/content.py` | removes what a department must not carry, variants included |
+| `services/format/root.py` | one root prim with the name of the entity, links kept |
+| `services/format/textures.py` | colour space of each texture |
+| `services/format/checking.py` | `check_file`: problems, blocking or warning, with where and why |
 | `ui/cli.py` | `flux-usd inspect`, `clean`, `check` |
 
 ```

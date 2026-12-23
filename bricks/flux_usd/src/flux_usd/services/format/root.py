@@ -10,7 +10,7 @@ from pxr import Sdf
 
 from flux_usd.core.departments import GEOMETRY, GROUPS
 from flux_usd.core.reports import UsdFileError
-from flux_usd.services.content import prim_types
+from flux_usd.services.format.content import prim_types
 
 # Everything goes through this name first: the final one may already be used inside the file.
 _TEMPORARY_ROOT = Sdf.Path("/__fluxRoot")

@@ -12,11 +12,11 @@ from pathlib import Path
 
 from pxr import Sdf, UsdGeom
 
-from flux_usd.core.departments import Department
+from flux_usd.core.departments import Check, Department
 from flux_usd.core.reports import Finding, Level, Removal, UsdFileError
 from flux_usd.infrastructure.usd_files import external_files, open_copy
-from flux_usd.services.content import prim_types, remove_foreign_content
-from flux_usd.services.textures import find_textures
+from flux_usd.services.format.content import prim_types, remove_foreign_content
+from flux_usd.services.format.textures import find_textures
 
 # What USD reads when a file gives no frame rate, no unit and no axis.
 _DEFAULT_FPS = 24.0
@@ -58,7 +58,8 @@ def check_file(file: Path, department: Department, expected: Expected) -> list[F
 
     context = _Context(file, layer, prim_types(layer), department, expected)
     findings: list[Finding] = []
-    for check in (*_COMMON_CHECKS, *_DEPARTMENT_CHECKS.get(department.name, ())):
+    department_checks = [_DEPARTMENT_CHECKS[check] for check in department.checks]
+    for check in (*_COMMON_CHECKS, *department_checks):
         findings.extend(check(context))
     return sorted(findings, key=lambda finding: finding.level is not Level.BLOCKING)
 
@@ -107,8 +108,8 @@ def _check_root(context: _Context) -> Iterator[Finding]:
     department = context.department
     if root.kind != department.kind:
         yield _warning("kind", root, f"kind {root.kind!r}, expected {department.kind!r}")
-    if root.typeName not in (department.root_type, "Camera"):
-        yield _warning("rootType", root, f"type {root.typeName!r}, expected {department.root_type!r}")
+    if root.typeName not in department.root_types:
+        yield _warning("rootType", root, f"type {root.typeName!r}, expected {department.root_types[0]!r}")
 
 
 def _check_units(context: _Context) -> Iterator[Finding]:
@@ -232,9 +233,9 @@ def _check_single_camera(context: _Context) -> Iterator[Finding]:
         yield _file_warning(context, "severalCameras", f"{len(cameras)} cameras ({names}): the render needs one")
 
 
-_Check = Callable[[_Context], Iterator[Finding]]
+_RunCheck = Callable[[_Context], Iterator[Finding]]
 
-_COMMON_CHECKS: tuple[_Check, ...] = (
+_COMMON_CHECKS: tuple[_RunCheck, ...] = (
     _check_fps,
     _check_color_spaces,
     _check_root,
@@ -244,12 +245,13 @@ _COMMON_CHECKS: tuple[_Check, ...] = (
     _check_foreign_content,
     _check_needed_content,
 )
-_DEPARTMENT_CHECKS: dict[str, tuple[_Check, ...]] = {
-    "model": (_check_hidden_prims,),
-    "look": (_check_materials,),
-    "rig": (_check_skin,),
-    "anim": (_check_animation, _check_frame_range),
-    "camera": (_check_single_camera, _check_frame_range),
+_DEPARTMENT_CHECKS: dict[Check, _RunCheck] = {
+    Check.HIDDEN_PRIMS: _check_hidden_prims,
+    Check.MATERIALS: _check_materials,
+    Check.SKIN: _check_skin,
+    Check.ANIMATION: _check_animation,
+    Check.FRAME_RANGE: _check_frame_range,
+    Check.SINGLE_CAMERA: _check_single_camera,
 }
 
 

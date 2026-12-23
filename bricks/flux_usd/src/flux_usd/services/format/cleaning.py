@@ -13,9 +13,9 @@ from pxr import Sdf
 from flux_usd.core.departments import Department
 from flux_usd.core.reports import CleanReport
 from flux_usd.infrastructure.usd_files import open_merged, write_layer
-from flux_usd.services.content import remove_foreign_content
-from flux_usd.services.root import gather_under_root, geometry_roots
-from flux_usd.services.textures import share_known_color_spaces
+from flux_usd.services.format.content import remove_foreign_content
+from flux_usd.services.format.root import gather_under_root, geometry_roots
+from flux_usd.services.format.textures import share_known_color_spaces
 
 
 def clean_file(source: Path, destination: Path, department: Department, name: str, fps: float) -> CleanReport:
@@ -45,10 +45,12 @@ def clean_file(source: Path, destination: Path, department: Department, name: st
 
 def _finish_root(root: Sdf.PrimSpec, department: Department) -> None:
     root.specifier = Sdf.SpecifierDef
-    if department.root_type and root.typeName != "Camera":
-        root.typeName = department.root_type
-    elif not department.root_type:
+    if root.typeName not in department.root_types:
+        # USD refuses an empty type: it is removed first, then written when there is one.
         root.ClearInfo("typeName")
+        root_type = department.root_types[0]
+        if root_type:
+            root.typeName = root_type
 
     if department.kind:
         root.kind = department.kind

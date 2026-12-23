@@ -1,1 +1,1 @@
-"""Use cases of the brick: inspect, clean and check one USD file."""
+"""Use cases of the brick, one package per level: `format` works on one USD file."""
