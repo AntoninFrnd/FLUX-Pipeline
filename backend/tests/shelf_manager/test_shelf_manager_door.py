@@ -66,7 +66,7 @@ class HoudiniThroughTheDoor(_Machine):
     def test_missing_types_are_built_through_the_houdini_driver(self) -> None:
         reply = {
             "ok": True,
-            "result": {"home": str(self.houdini_prefs), "version": "22.0", "missing": ["flux_lighting.hda"]},
+            "result": {"home": str(self.houdini_prefs), "version": "22.0", "missing": ["flux_unreal_live.hda"]},
         }
 
         def build(module, func):
@@ -78,7 +78,7 @@ class HoudiniThroughTheDoor(_Machine):
         ):
             result = api.ensure_hdas_in_session()
         self.assertTrue(result["built"], result)
-        self.assertTrue((self.houdini_prefs / "otls" / "flux_lighting.hda").is_file())
+        self.assertTrue((self.houdini_prefs / "otls" / "flux_unreal_live.hda").is_file())
 
     def test_stale_scan_lists_only_flux_files(self) -> None:
         otls = self.houdini_prefs / "otls"

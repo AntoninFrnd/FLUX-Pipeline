@@ -13,14 +13,12 @@ Writes into *out_dir* (default ``backend/resources/scenes/houdini``):
 
 and into its ``work`` folder:
 
-* ``render.hip``      the maintainer's sequence render scene (``flux_template_sequence_render.hip``)
-                      with a FLUX Work LOP in ``/stage``;
 * ``default_sop.hip`` ``/obj/work`` geo: FLUX Work SOP, ``IN_ANIM`` -> ``OUT_WORK``;
 * ``default_lop.hip`` ``/stage``: FLUX Work LOP and ``OUT_WORK``.
 
 The FLUX Work context stays empty: FLUX copies a template into ``w000`` and the Work
 fills it from the task's manifest when the scene opens. The extension of the outputs
-is .hip (a Commercial licence); rerun when the render scene or the defaults change.
+is .hip (a Commercial licence); rerun when the defaults change.
 Houdini writes its save folder and its HDA folder into the scenes: put *out_dir* and
 HOUDINI_USER_PREF_DIR in a neutral folder, then copy the results here.
 Never load a .hipnc here: it turns the whole session non-commercial, and every file saved after it.
@@ -42,7 +40,6 @@ from typing import TYPE_CHECKING, Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = os.path.normpath(os.path.join(HERE, "..", "..", "resources", "scenes", "houdini"))
-RENDER_SOURCE = os.path.join(SCENES, "flux_template_sequence_render.hip")
 SEQUENCE_BASE = "flux_template_sequence.hip"
 WORK_NODE = "flux_work"
 
@@ -147,21 +144,6 @@ def _render_nodes(last: hou.Node) -> hou.Node:
     return rop
 
 
-def build_render(out_dir: str) -> dict[str, Any]:
-    import hou  # noqa: PLC0415 - only inside Houdini
-
-    hou.hipFile.load(RENDER_SOURCE, suppress_save_prompt=True, ignore_load_warnings=True)
-    stage = hou.node("/stage")
-    if stage is None:
-        raise RuntimeError(f"/stage absent de {RENDER_SOURCE}")
-    work = _work_node(stage, "Lop")
-    top = min(
-        (n.position() for n in stage.children() if n != work), key=lambda p: (-p[1], p[0]), default=hou.Vector2(0, 0)
-    )
-    work.setPosition(top + hou.Vector2(-4, 1.5))
-    return _save(os.path.join(out_dir, "render.hip"))
-
-
 def build_default_sop(out_dir: str) -> dict[str, Any]:
     import hou  # noqa: PLC0415 - only inside Houdini
 
@@ -224,7 +206,6 @@ def build(out_dir: str) -> dict[str, Any]:
     return {
         "ok": True,
         "sequence_base": build_sequence_base(out_dir),
-        "render": build_render(work_dir),
         "default_sop": build_default_sop(work_dir),
         "default_lop": build_default_lop(work_dir),
     }

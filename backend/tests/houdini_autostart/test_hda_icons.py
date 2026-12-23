@@ -7,8 +7,7 @@ import unittest
 from pathlib import Path
 
 from dcc.houdini.hda import (
-    flux_anim_hda, flux_crowd_hda, flux_exporter_hda, flux_importer_hda, flux_importer_lop_hda,
-    flux_lighting_hda, flux_render_hda, flux_shot_switch_hda, flux_work_hda,
+    flux_exporter_hda, flux_importer_hda, flux_importer_lop_hda, flux_shot_switch_hda, flux_work_hda,
 )
 
 _SVG = Path(flux_importer_hda.__file__).parents[3] / "resources" / "shelves" / "houdini" / "flux_hda.svg"
@@ -25,14 +24,10 @@ class HdaIcons(unittest.TestCase):
         codes = {
             "importer": flux_importer_hda._build_code("x.hda", pm),
             "importer_lop": flux_importer_lop_hda._build_code("x.hda", pm),
-            "anim": flux_anim_hda._build_code("x.hda"),
             "exporter": flux_exporter_hda._build_code("x.hda", "Sop"),
             "exporter_lop": flux_exporter_hda._build_code("x.hda", "Lop"),
             "exporter_obj": flux_exporter_hda._build_code("x.hda", "Object"),
-            "lighting": flux_lighting_hda._build_code("x.hda"),
             "shot": flux_shot_switch_hda._build_code("x.hda"),
-            "crowd": flux_crowd_hda._build_code("x.hda"),
-            "render": flux_render_hda._build_code("x.hda"),
             "work": flux_work_hda._build_code("x.hda"),
             "work_lop": flux_work_hda._build_code("x.hda", "Lop"),
         }
@@ -44,20 +39,8 @@ class HdaIcons(unittest.TestCase):
                 self.assertNotIn("IconImage", code)
 
 
-class RenderAndShotImport(unittest.TestCase):
-    # 2026-09-27: render buttons on FLUX Render (end of the branch), FLUX Shot shown as
-    # "FLUX Shot Import" with its "Assets et variantes" rows.
-    def test_flux_render_holds_the_render_buttons(self) -> None:
-        code = flux_render_hda._build_code("x.hda")
-        compile(code, "build", "exec")
-        compile(flux_render_hda.MODULE_FUNCTIONS, "module", "exec")
-        compile(flux_render_hda.BOOTSTRAP, "bootstrap", "exec")
-        for token in ('"btn_render_rop"', '"btn_render_shot"', '"btn_render_seq"', '"render_picture"',
-                      '"shot_node"', "min_num_inputs=1"):
-            self.assertIn(token, code)
-        for fn in ("def sync_shot", "def _upstream_shot", "def create_render_rop", "def render_sequence"):
-            self.assertIn(fn, flux_render_hda.MODULE_FUNCTIONS)
-
+class ShotImport(unittest.TestCase):
+    # 2026-09-27: FLUX Shot is shown as "FLUX Shot Import" with its "Assets et variantes" rows.
     def test_flux_shot_import_has_variants_and_no_render_button(self) -> None:
         code = flux_shot_switch_hda._build_code("x.hda")
         compile(code, "build", "exec")
@@ -71,44 +54,6 @@ class RenderAndShotImport(unittest.TestCase):
             self.assertIn(token, code)
         self.assertIn("SetVariantSelection", flux_shot_switch_hda.APPLY_VARIANTS)
         self.assertNotIn("hdaModule", flux_shot_switch_hda.APPLY_VARIANTS)   # works with FLUX closed
-
-
-class CrowdHda(unittest.TestCase):
-    def test_the_crowd_node_is_valid_python_and_has_the_geometry_menu(self) -> None:
-        code = flux_crowd_hda._build_code("x.hda")
-        compile(code, "build", "exec")
-        compile(flux_crowd_hda.MODULE_FUNCTIONS, "module", "exec")
-        compile(flux_crowd_hda.BOOTSTRAP, "bootstrap", "exec")
-        for token in ('"geo_display"', '"points_sop"', "StringToggle", "/crowd/**/geo/proxy",
-                      "max_num_inputs=3", '_rows("asset"', '_rows("clip"', '"btn_inputs"'):
-            self.assertIn(token, code)
-        for fn in ("def generate", "def publish", "def menu_assets", "def menu_clips", "def read_inputs",
-                   "def _input_points", "def _input_assets", "def _input_clips", '"component_weights"'):
-            self.assertIn(fn, flux_crowd_hda.MODULE_FUNCTIONS)
-
-    def test_the_inputs_are_named_assets_points_anims(self) -> None:
-        from unittest import mock
-
-        from dcc.houdini.hda.hda_common import INPUT_LABELS
-
-        class _Sec:
-            text = ('{\n    name\tflux_crowd\n    script\tflux_crowd\n    label\t"FLUX Crowd"\n\n'
-                    '    inputlabel\t1\t"Sub-Network Input #1"\n    parm {\n    }\n}\n')
-
-            def contents(self):
-                return self.text
-
-            def setContents(self, t):
-                self.text = t
-
-        sec = _Sec()
-        hou = mock.MagicMock()
-        hou.hdaDefinition.return_value.sections.return_value = {"DialogScript": sec}
-        exec(INPUT_LABELS, {"hou": hou, "_CATEGORY": 1, "_NAME": "flux_crowd", "_HDA_PATH": "x.hda",
-                            "_INPUT_LABELS": ("Assets", "Points", "Anims")})
-        self.assertNotIn("Sub-Network", sec.text)
-        self.assertIn('label\t"FLUX Crowd"\n    inputlabel\t1\t"Assets"\n    inputlabel\t2\t"Points"\n'
-                      '    inputlabel\t3\t"Anims"', sec.text)
 
 
 class ExporterHda(unittest.TestCase):

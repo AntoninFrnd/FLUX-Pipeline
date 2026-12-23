@@ -6,9 +6,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
-from features.folder_manager import api as ssc
 from core.tokens_store import save_tokens
 from flux_naming.tokens import build_default_tokens
 from features.production.api import ref_media as production_ref_media
@@ -27,9 +25,6 @@ class _Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.project.parent, True)
         self.tokens = build_default_tokens()
         save_tokens(self.project, self.tokens)
-        patcher = mock.patch.object(ssc, "create_sequence_render_scene_async", return_value=None)
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
 
 class SyncCountsWhatItCreates(_Base):

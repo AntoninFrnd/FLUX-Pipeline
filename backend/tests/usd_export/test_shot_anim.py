@@ -201,13 +201,6 @@ class ShotAnimPublish(unittest.TestCase):
         self.assertEqual(list(item["versions"]), ["v001", "v002"])
         self.assertEqual(Path(item["last"]), self.dest / "last" / f"{_SHOT_BASE}_last.usda")
 
-    def test_the_houdini_anim_node_scripts_are_valid_python(self) -> None:
-        from dcc.houdini.hda import flux_anim_hda
-
-        compile(flux_anim_hda.BOOTSTRAP, "bootstrap", "exec")
-        compile(flux_anim_hda.MODULE_FUNCTIONS, "module", "exec")
-        compile(flux_anim_hda._build_code("C:/tmp/flux_anim.hda"), "build", "exec")
-
     def test_no_motion_is_refused(self) -> None:
         with self.assertRaises(ValueError):
             publish_light_asset(_rig(None), self.project, fmt="usda", dest_dir=self.dest,

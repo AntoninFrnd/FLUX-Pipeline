@@ -131,26 +131,26 @@ class LiveHdaBuild(_Tmp):
         self.assertIn("_FLUX_EXPECTED", houdini.sent[0])
 
     def test_one_failure_is_reported_and_others_still_built(self):
-        ok, message = self.hdas(FakeHoudini(), "flux_lighting_hda").build_live([self.otls])
+        ok, message = self.hdas(FakeHoudini(), "flux_unreal_live_hda").build_live([self.otls])
         self.assertFalse(ok)
-        self.assertIn("flux_lighting", message)
+        self.assertIn("flux_unreal_live", message)
         self.assertIn("boom", message)
-        self.assertFalse((self.otls / "flux_lighting.hda").exists())
-        self.assertTrue((self.otls / "flux_crowd.hda").exists())
+        self.assertFalse((self.otls / "flux_unreal_live.hda").exists())
+        self.assertTrue((self.otls / "flux_render_submit.hda").exists())
 
     def test_old_definitions_are_named(self):
         rows = [
-            {"type": "Lop/flux_lighting", "ok": True, "others": ["C:/old/otls/flux_lighting.hda"]},
+            {"type": "Lop/flux_unreal_live", "ok": True, "others": ["C:/old/otls/flux_unreal_live.hda"]},
             {"type": "Sop/flux_importer", "ok": False, "error": "definition FLUX non chargee", "others": []},
         ]
         _ok, message = self.hdas(FakeHoudini(replies=[{"ok": True, "result": rows}])).build_live([self.otls])
-        self.assertIn("C:/old/otls/flux_lighting.hda", message)
+        self.assertIn("C:/old/otls/flux_unreal_live.hda", message)
         self.assertIn("Sop/flux_importer : definition FLUX non chargee", message)
 
     def test_failed_live_build_is_not_reported_as_installed(self):
         (self.root / "home" / "houdini22.0").mkdir(parents=True)
         reply = {"ok": True, "result": [str(self.root / "home" / "houdini22.0"), "22.0"]}
-        ok, message = self.hdas(FakeHoudini(replies=[reply]), "flux_lighting_hda").install("22.0")
+        ok, message = self.hdas(FakeHoudini(replies=[reply]), "flux_unreal_live_hda").install("22.0")
         self.assertFalse(ok)
         self.assertIn("ancienne version", message)
 
@@ -161,12 +161,12 @@ class LiveHdaBuild(_Tmp):
         reply = {"ok": True, "result": [str(self.root / "docs" / "houdini22.0"), "22.0"]}
         ok, _ = self.hdas(FakeHoudini(replies=[reply])).install("22.0")
         self.assertTrue(ok)
-        self.assertTrue((docs_otls / "flux_anim.hda").is_file())
-        self.assertFalse((self.otls / "flux_anim.hda").exists())
+        self.assertTrue((docs_otls / "flux_shot.hda").is_file())
+        self.assertFalse((self.otls / "flux_shot.hda").exists())
 
         ok, message = self.hdas(FakeHoudini(connected=False)).install("22.0")
         self.assertTrue(ok)
-        self.assertTrue((self.otls / "flux_anim.hda").is_file())
+        self.assertTrue((self.otls / "flux_shot.hda").is_file())
         self.assertNotIn("prochaine ouverture", message)
 
     def test_offline_install_with_empty_staging_is_not_a_failure(self):
@@ -199,12 +199,12 @@ class HdasBuiltWhenHoudiniOpens(_Tmp):
 
     def test_missing_types_trigger_a_live_build_into_the_read_prefs(self):
         home = self.root / "docs" / "houdini22.0"
-        reply = {"ok": True, "result": {"home": str(home), "version": "22.0", "missing": ["flux_lighting.hda"]}}
+        reply = {"ok": True, "result": {"home": str(home), "version": "22.0", "missing": ["flux_unreal_live.hda"]}}
         houdini = FakeHoudini(replies=[reply])
         hdas = HoudiniHdas(houdini=houdini, build_hda=fake_builder(), dirs=self.dirs, staging=self.root / "s")
         result = hdas.ensure_in_session()
         self.assertTrue(result["built"])
-        self.assertTrue((home / "otls" / "flux_lighting.hda").is_file())
+        self.assertTrue((home / "otls" / "flux_unreal_live.hda").is_file())
         compile(houdini.sent[0], "<check>", "exec")
         self.assertIn("'flux_work_lop.hda'", houdini.sent[0])
 
@@ -222,7 +222,7 @@ class HdaBackupPurge(unittest.TestCase):
             otls = Path(tmp) / "otls"
             backup = otls / "backup"
             backup.mkdir(parents=True)
-            for name in ("flux_anim_bak1.hda", "flux_importer_lop_bak12.hda"):
+            for name in ("flux_shot_bak1.hda", "flux_importer_lop_bak12.hda"):
                 (backup / name).write_bytes(b"x")
             (backup / "studio_tool_bak1.hda").write_bytes(b"x")
             self.assertEqual(purge_hda_backups([otls, Path(tmp) / "missing"]), 2)

@@ -16,7 +16,7 @@ Rules (ADR 0051 / 0090):
   menus are then locked; a free scene keeps them editable and "Sauver" adopts it as the
   next version of the chosen task.
 * Never overwrite: every save is a new version and the scene takes its name. Opening the
-  template ``w000`` saves ``w001`` at once (render: after its setup from Production).
+  template ``w000`` saves ``w001`` at once.
 * Dirty = ``hou.hipFile.hasUnsavedChanges()``. Opening another version over unsaved
   changes asks Sauver / Abandonner / Annuler. Never a merge.
 * Lock held by another artist: read-only until "Reprendre". A newer version than the
@@ -216,10 +216,6 @@ def _defer(fn):
     except ImportError:
         fn()
 
-def _stage(node):
-    """Network holding the scene content the Work drives (render: /stage)."""
-    return node.parent()
-
 def is_dirty(node=None):
     import hou
     return hou.hipFile.hasUnsavedChanges()
@@ -311,181 +307,6 @@ def _version_tuple(text):
             break
     return tuple(out)
 
-# ── render template setup and <-> Production Timeline (flux_work core/render_sync.py) ──
-
-def _render_setup(stage, plan):
-    """render template = the maintainer's render scene (ADR 0037): FLUX Sequence, shot blocks, each
-    block's imports and FLUX Render, the project resolution. Same steps as the render
-    scene generator (flux_folders core/scene_scripts.py), on /stage."""
-    import hou
-    ns = {}
-    exec(plan["sequence_module"], ns)
-    seq = plan["seq"]
-    top = stage.node("flux_sequence") or stage.createNode("flux_sequence", "flux_sequence")
-    for name, value in (("project", plan["project"]), ("seq", seq), ("shot_count", plan["blocks"])):
-        if top.parm(name) is not None:
-            top.parm(name).set(value)
-    structure = stage.node("STRUCTURE")
-    if structure is not None and not top.outputs() and not structure.inputs():
-        structure.setInput(0, top)
-        top.setPosition(structure.position() + hou.Vector2(0, 1.5))
-    ns["grow_to"](stage, plan["blocks"], plan["project"], seq)
-    real = [s["shot"] for s in plan["shots"]]
-    for n in ns["shot_numbers"](stage):
-        shot = real[n - 1] if n - 1 < len(real) else ""
-        rng = plan["shots"][n - 1].get("range") if n - 1 < len(real) else None
-        for prefix in ns["BLOCK_PARMS"]:
-            block = stage.node(ns["block_node"](prefix, n))
-            if block is None:
-                continue
-            for pname, pval in (("project", plan["project"]), ("seq", seq), ("shot", shot)):
-                if block.parm(pname) is not None and (pval or pname != "shot"):
-                    block.parm(pname).set(pval)
-        if rng:
-            _set_block_range(stage, "shot%03d" % n, rng)
-    if top.parm("status_msg") is not None:
-        top.parm("status_msg").set("%d shot(s)" % plan["blocks"])
-    for rs in stage.children():
-        if rs.type().name().startswith("karmarendersettings") and rs.parmTuple("resolution") is not None:
-            if rs.parm("res_mode") is not None:
-                rs.parm("res_mode").set("manual")
-            for p, v in zip(rs.parmTuple("resolution"), plan["resolution"]):
-                p.lock(False)
-                p.deleteAllKeyframes()
-                p.set(v)
-
-# FLUX Render of block shotnnn (flux_sequence_hda block_node("flux_render", n)).
-RENDER_PREFIX = "flux_render_"
-
-def _is_render(ref):
-    return ref.get("task") == "render"
-
-def _render_blocks(stage):
-    """[{block, shot, range}] of the render Work: one per flux_render_shotnnn."""
-    out = []
-    for fr in stage.children():
-        if not fr.name().startswith(RENDER_PREFIX + "shot") or fr.parm("frame_rangex") is None:
-            continue
-        try:
-            rng = [int(fr.evalParm("frame_rangex")), int(fr.evalParm("frame_rangey"))]
-        except Exception:
-            rng = None
-        shot = fr.parm("shot").evalAsString() if fr.parm("shot") is not None else ""
-        out.append({"block": fr.name()[len(RENDER_PREFIX):], "shot": shot, "range": rng})
-    return sorted(out, key=lambda b: b["block"])
-
-def _set_block_range(stage, block, rng):
-    """The block's range as plain values on FLUX Render (stops following the import)."""
-    fr = stage.node(RENDER_PREFIX + block)
-    if fr is None or not rng:
-        return False
-    for comp, value in zip(("x", "y"), rng):
-        p = fr.parm("frame_range" + comp)
-        if p is not None:
-            p.deleteAllKeyframes()
-            p.set(int(value))
-    return True
-
-def _add_blocks(node, ref, stage, missing):
-    """Shots of the Timeline without a block: new blocks through FLUX Sequence."""
-    tpl = _get(_API + "/template", **ref)
-    module = (tpl.get("setup") or {}).get("sequence_module")
-    if not module or not missing:
-        return []
-    ns = {}
-    exec(module, ns)
-    before = list(ns["shot_numbers"](stage))
-    ns["grow_to"](stage, len(before) + len(missing), ref["project"], ref["seq"])
-    new = [n for n in ns["shot_numbers"](stage) if n not in before]
-    added = []
-    for n, item in zip(new, missing):
-        for prefix in ns["BLOCK_PARMS"]:
-            block = stage.node(ns["block_node"](prefix, n))
-            if block is None:
-                continue
-            for pname, pval in (("project", ref["project"]), ("seq", ref["seq"]), ("shot", item["shot"])):
-                if block.parm(pname) is not None:
-                    block.parm(pname).set(pval)
-        _set_block_range(stage, "shot%03d" % n, item.get("range"))
-        added.append(item["shot"])
-    top = stage.node("flux_sequence")
-    if top is not None and top.parm("shot_count") is not None:
-        top.parm("shot_count").set(len(ns["shot_numbers"](stage)))
-    return added
-
-def _follow_timeline(node, ref, stage, version):
-    """Opening: the Timeline changes made since *version* go into the blocks."""
-    plan = _post(_API + "/render-sync/plan", dict(ref, base_version=version, blocks=_render_blocks(stage)))
-    if "pull" not in plan:
-        return "Timeline non lue : %s" % plan.get("error", "")
-    pulled = [p["shot"] for p in plan["pull"] if _set_block_range(stage, p["block"], p["range"])]
-    added = _add_blocks(node, ref, stage, plan["missing"]) if not ref["shot"] else []
-    parts = []
-    if pulled:
-        parts.append("plage(s) suivie(s) : " + ", ".join(pulled))
-    if added:
-        parts.append("shot(s) ajoute(s) : " + ", ".join(added))
-    return ("Timeline FLUX : " + " ; ".join(parts) + " (a sauver)") if parts else ""
-
-def follow_timeline_from_flux(node, project, changed):
-    """FLUX saved the Production (dcc/houdini/shot_sync.py): a render Work on one of the
-    changed sequences takes the Timeline now, as an opening would (ranges pulled, blocks
-    added for new shots, the scene then has to be saved). None = not concerned."""
-    ref = _ref(node, loaded=True)
-    if not _is_render(ref) or ref["project"] != project:
-        return None
-    if not any(str(seq) == ref["seq"] for seq, _shot in changed):
-        return None
-    if _ro(node):
-        return "read_only"
-    msg = _follow_timeline(node, ref, _stage(node), _pval(node, "loaded_version"))
-    if msg:
-        _status(node, msg)
-    return msg or "unchanged"
-
-def _push_timeline(ref, stage, loaded):
-    """Save: the blocks changed in Houdini go to Production (asked when both sides
-    changed, confirmed for new shots). Returns (blocks to store, error, report)."""
-    plan = _post(_API + "/render-sync/plan", dict(ref, base_version=loaded, blocks=_render_blocks(stage)))
-    if "push" not in plan:
-        return None, "Timeline non lue : %s" % plan.get("error", ""), ""
-    push, create = list(plan["push"]), list(plan["create"])
-    pull = list(plan["pull"])
-    for c in plan["conflicts"]:
-        flux = c.get("flux")
-        choice = _ask("Shot %s modifie dans Houdini ET dans la Timeline FLUX.\\nHoudini : %d-%d\\nFLUX : %s\\n"
-                      "Quelle plage garder ?" % (c["shot"], c["houdini"][0], c["houdini"][1],
-                                                 "%d-%d" % tuple(flux) if flux else "aucune"),
-                      ("Garder Houdini", "Garder FLUX"), default=1, close=1)
-        if choice == 0 or not flux:
-            push.append({"block": c["block"], "shot": c["shot"], "range": c["houdini"]})
-        else:
-            pull.append({"block": c["block"], "shot": c["shot"], "range": flux})
-    if create:
-        choice = _ask("Creer dans Production %d shot(s) absent(s) de la Timeline ?\\n%s"
-                      % (len(create), ", ".join("%s (%d-%d)" % (c["shot"], c["range"][0], c["range"][1]) for c in create)),
-                      ("Creer", "Ne pas creer", "Annuler"), default=0, close=2)
-        if choice == 2:
-            return None, "Sauvegarde annulee", ""
-        if choice == 1:
-            create = []
-    for p in pull:
-        _set_block_range(stage, p["block"], p["range"])
-    report = []
-    if push or create:
-        done = _post(_API + "/render-sync/apply", dict(ref, push=push, create=create))
-        if "updated" not in done:
-            return None, "Timeline non mise a jour : %s" % (done.get("error") or done), ""
-        if done["updated"]:
-            report.append("Timeline mise a jour : " + ", ".join(done["updated"]))
-        if done["created"]:
-            report.append("shot(s) cree(s) : " + ", ".join(done["created"]))
-        if done["locked"]:
-            report.append("verrouille(s), non change(s) : " + ", ".join(done["locked"]))
-    if pull:
-        report.append("plage(s) FLUX gardee(s) : " + ", ".join(p["shot"] for p in pull))
-    return _render_blocks(stage), "", "  ".join(report)
-
 # ── opening: the scene tells its task ──
 
 def bind(node):
@@ -514,23 +335,16 @@ def bind(node):
     if not read_only:
         _autosave_arm(node)
     if work["version"] == "w000":
-        if _is_render(ref):
-            tpl = _get(_API + "/template", **ref)
-            setup = tpl.get("setup") or {}
-            if setup.get("kind") == "render_sequence":
-                _render_setup(_stage(node), setup)
         if read_only:
             _status(node, "Template ouvert, verrou de %s@%s : Reprendre puis Sauver"
                     % (holder.get("author"), holder.get("host"))); return
-        save(node, comment="template", template=True)
+        save(node, comment="template")
         return
     if not read_only and _offer_recovery(node, ref, work["version"]):
         return
     msg = ""
     if read_only:
         msg = "LECTURE SEULE (verrou %s@%s, Reprendre pour sauver)" % (holder.get("author"), holder.get("host"))
-    if _is_render(ref) and not read_only:
-        msg = _follow_timeline(node, ref, _stage(node), work["version"])
     if msg:
         _status(node, "%s %s  %s" % (_label(ref), work["version"], msg))
 
@@ -697,11 +511,9 @@ def load(node):
     _defer(lambda: _open_scene(path))
     return True
 
-def save(node, comment=None, template=False):
+def save(node, comment=None):
     """New version of the scene (Sauver). The scene takes its name; never an overwrite.
-    A free scene (no task yet) becomes the next version of the task of the menus.
-    *template*: w001 saved from the template at opening (render blocks stored as set up,
-    nothing pushed to Production)."""
+    A free scene (no task yet) becomes the next version of the task of the menus."""
     import hou
     adopt = not _bound(node)
     ref = _ref(node) if adopt else _ref(node, loaded=True)
@@ -734,15 +546,6 @@ def save(node, comment=None, template=False):
                           ("Sauver quand meme", "Annuler"), default=1, close=1)
             if choice != 0:
                 _status(node, "Sauvegarde annulee : %s plus recente que %s" % (st["latest"], loaded)); return False
-    blocks, report = None, ""
-    if _is_render(ref) and template:
-        blocks = _render_blocks(_stage(node))
-    elif _is_render(ref):
-        # Production first: a failed save after it never makes the next opening undo
-        # the artist's ranges (scene == Production then, nothing to pull).
-        blocks, err, report = _push_timeline(ref, _stage(node), loaded)
-        if err:
-            _status(node, err); return False
     text = _pval(node, "comment") if comment is None else comment
     r = _post(_API + "/reserve", dict(ref, author="", host=_host(), based_on=loaded, comment=text,
                                       software_version=hou.applicationVersionString(),
@@ -757,7 +560,7 @@ def save(node, comment=None, template=False):
         _set(node, "loaded_" + k, v)
     _set(node, "loaded_version", r["version"])
     _set(node, "comment", "")
-    _status(node, ("Sauve : %s %s  " % (_label(ref), r["version"]) + report).strip())
+    _status(node, "Sauve : %s %s" % (_label(ref), r["version"]))
     try:
         hou.hipFile.save(r["scene"])
     except Exception as exc:
@@ -765,7 +568,7 @@ def save(node, comment=None, template=False):
             _set(node, k, v)
         _post(_API + "/abort", dict(ref, version=r["version"]))
         _status(node, "Ecriture Houdini echouee : %s" % exc); return False
-    c = _post(_API + "/commit", dict(ref, version=r["version"], render_blocks=blocks))
+    c = _post(_API + "/commit", dict(ref, version=r["version"]))
     if c.get("state") != "ok":
         _post(_API + "/abort", dict(ref, version=r["version"]))
         _status(node, "Commit refuse : %s (scene non versionnee, resauve)" % (c.get("error") or c)); return False

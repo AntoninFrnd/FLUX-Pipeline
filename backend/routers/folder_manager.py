@@ -14,10 +14,8 @@ from core.publish_store.publish_layout import holds_publish
 from core.tokens_store import load_tokens
 from fastapi import APIRouter, HTTPException
 from features.folder_manager.api import (
-    BUILTIN_PREFIX,
     PROJECT_SCHEMA,
     TaskFolderRequest,
-    builtin_presets,
     create_asset,
     create_project,
     create_sequence,
@@ -31,7 +29,6 @@ from features.folder_manager.api import (
     list_projects,
     list_shots,
     load_locks,
-    open_builtin_preset,
     project_exists,
     read_work_profiles,
     relative_path,
@@ -637,14 +634,11 @@ def _preset_or_400(result: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("/projects/{project_name}/presets")
-async def get_presets(project_name: str, builtin: bool = False) -> dict[str, Any]:
-    """The project's presets; builtin=1 adds the read-only presets shipped by FLUX
-    (Template Editor, New Scene menu), never the folder manager drop buttons."""
+async def get_presets(project_name: str) -> dict[str, Any]:
+    """The project's presets."""
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     presets = await loop.run_in_executor(None, lambda: preset_manager.list_presets(project_path))
-    if builtin:
-        presets = presets + await loop.run_in_executor(None, lambda: builtin_presets(project_path))
     return {"presets": presets}
 
 
@@ -715,17 +709,13 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
     """Launch *req.dcc* on a throwaway copy of the preset's scene ("New Scene").
 
     The preset template is copied to a temp dir first so opening it is non-destructive
-    — saving over the New Scene can never corrupt the shared template. A FLUX built-in
-    preset (sequence render) opens a copy beside the sequence's own scene, built when missing.
+    — saving over the New Scene can never corrupt the shared template.
     """
     from features.launcher.api import VersionNotInstalledError, launch_dcc  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
-    if preset_id.startswith(BUILTIN_PREFIX):
-        prep = await loop.run_in_executor(None, lambda: open_builtin_preset(project_path, preset_id))
-    else:
-        prep = await loop.run_in_executor(None, lambda: preset_manager.prepare_new_scene(project_path, preset_id))
+    prep = await loop.run_in_executor(None, lambda: preset_manager.prepare_new_scene(project_path, preset_id))
     if not prep.get("ok"):
         raise HTTPException(status_code=400, detail=prep.get("error", "preset introuvable"))
     scene = cast("str", prep["path"])

@@ -76,42 +76,6 @@ if pane is not None and pane.pwd() != parent:
 ]]></script>
   </tool>
 
-  <tool name="flux_tool_anim" label="FLUX Anim" icon="opdef:/Lop/flux_anim?IconSVG">
-    <helpText><![CDATA[Shot animation: character casting and published motion (ADR 0020).]]></helpText>
-    <script scriptType="python"><![CDATA[
-import hou
-
-TYPE_NAME = "flux_anim"
-pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-here = pane.pwd() if pane else None
-cats = [c for c in (hou.lopNodeTypeCategory(), hou.sopNodeTypeCategory(), hou.objNodeTypeCategory())
-        if hou.nodeType(c, TYPE_NAME) is not None]
-if not cats:
-    hou.ui.displayMessage(
-        "HDA FLUX absent : " + TYPE_NAME + ". Installe la shelf Houdini depuis FLUX (Shelf Manager).",
-        severity=hou.severityType.Error)
-    raise hou.InterruptedError()
-# Placed where the network editor is: /stage (LOP), a geo network (SOP), /obj (OBJ).
-# A context without this node: /obj gets a geo holding the SOP one, else /stage.
-if here is not None and here.childTypeCategory() in cats:
-    parent = here
-elif (here is not None and here.childTypeCategory() == hou.objNodeTypeCategory()
-      and hou.sopNodeTypeCategory() in cats):
-    parent = here.createNode("geo", TYPE_NAME + "_geo")
-elif hou.lopNodeTypeCategory() in cats:
-    parent = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")
-elif hou.sopNodeTypeCategory() in cats:
-    parent = hou.node("/obj").createNode("geo", TYPE_NAME + "_geo")
-else:
-    parent = hou.node("/obj")
-node = parent.createNode(TYPE_NAME)
-node.moveToGoodPosition()
-node.setSelected(True, clear_all_selected=True)
-if pane is not None and pane.pwd() != parent:
-    pane.setPwd(parent)
-]]></script>
-  </tool>
-
   <tool name="flux_tool_shot" label="FLUX Shot" icon="opdef:/Lop/flux_shot?IconSVG">
     <helpText><![CDATA[Shot branch of a sequence scene: stage, ROP and render per shot (ADR 0023).]]></helpText>
     <script scriptType="python"><![CDATA[
@@ -148,155 +112,12 @@ if pane is not None and pane.pwd() != parent:
 ]]></script>
   </tool>
 
-  <tool name="flux_tool_crowd" label="FLUX Crowd" icon="opdef:/Lop/flux_crowd?IconSVG">
-    <helpText><![CDATA[FLUX crowd agents (ADR 0022).]]></helpText>
-    <script scriptType="python"><![CDATA[
-import hou
-
-TYPE_NAME = "flux_crowd"
-pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-here = pane.pwd() if pane else None
-cats = [c for c in (hou.lopNodeTypeCategory(), hou.sopNodeTypeCategory(), hou.objNodeTypeCategory())
-        if hou.nodeType(c, TYPE_NAME) is not None]
-if not cats:
-    hou.ui.displayMessage(
-        "HDA FLUX absent : " + TYPE_NAME + ". Installe la shelf Houdini depuis FLUX (Shelf Manager).",
-        severity=hou.severityType.Error)
-    raise hou.InterruptedError()
-# Placed where the network editor is: /stage (LOP), a geo network (SOP), /obj (OBJ).
-# A context without this node: /obj gets a geo holding the SOP one, else /stage.
-if here is not None and here.childTypeCategory() in cats:
-    parent = here
-elif (here is not None and here.childTypeCategory() == hou.objNodeTypeCategory()
-      and hou.sopNodeTypeCategory() in cats):
-    parent = here.createNode("geo", TYPE_NAME + "_geo")
-elif hou.lopNodeTypeCategory() in cats:
-    parent = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")
-elif hou.sopNodeTypeCategory() in cats:
-    parent = hou.node("/obj").createNode("geo", TYPE_NAME + "_geo")
-else:
-    parent = hou.node("/obj")
-node = parent.createNode(TYPE_NAME)
-node.moveToGoodPosition()
-node.setSelected(True, clear_all_selected=True)
-if pane is not None and pane.pwd() != parent:
-    pane.setPwd(parent)
-]]></script>
-  </tool>
   <tool name="flux_tool_work" label="FLUX Work" icon="opdef:/Sop/flux_work?IconSVG">
     <helpText><![CDATA[Versioned work of a shot / sequence task (CFX, FX...): Charger, Sauver, never overwritten (ADR 0051). SOP, in a geo network.]]></helpText>
     <script scriptType="python"><![CDATA[
 import hou
 
 TYPE_NAME = "flux_work"
-pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-here = pane.pwd() if pane else None
-cats = [c for c in (hou.lopNodeTypeCategory(), hou.sopNodeTypeCategory(), hou.objNodeTypeCategory())
-        if hou.nodeType(c, TYPE_NAME) is not None]
-if not cats:
-    hou.ui.displayMessage(
-        "HDA FLUX absent : " + TYPE_NAME + ". Installe la shelf Houdini depuis FLUX (Shelf Manager).",
-        severity=hou.severityType.Error)
-    raise hou.InterruptedError()
-# Placed where the network editor is: /stage (LOP), a geo network (SOP), /obj (OBJ).
-# A context without this node: /obj gets a geo holding the SOP one, else /stage.
-if here is not None and here.childTypeCategory() in cats:
-    parent = here
-elif (here is not None and here.childTypeCategory() == hou.objNodeTypeCategory()
-      and hou.sopNodeTypeCategory() in cats):
-    parent = here.createNode("geo", TYPE_NAME + "_geo")
-elif hou.lopNodeTypeCategory() in cats:
-    parent = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")
-elif hou.sopNodeTypeCategory() in cats:
-    parent = hou.node("/obj").createNode("geo", TYPE_NAME + "_geo")
-else:
-    parent = hou.node("/obj")
-node = parent.createNode(TYPE_NAME)
-node.moveToGoodPosition()
-node.setSelected(True, clear_all_selected=True)
-if pane is not None and pane.pwd() != parent:
-    pane.setPwd(parent)
-]]></script>
-  </tool>
-
-  <tool name="flux_tool_lighting" label="FLUX Lighting" icon="opdef:/Lop/flux_lighting?IconSVG">
-    <helpText><![CDATA[Sequence / shot light rig (ADR 0021).]]></helpText>
-    <script scriptType="python"><![CDATA[
-import hou
-
-TYPE_NAME = "flux_lighting"
-pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-here = pane.pwd() if pane else None
-cats = [c for c in (hou.lopNodeTypeCategory(), hou.sopNodeTypeCategory(), hou.objNodeTypeCategory())
-        if hou.nodeType(c, TYPE_NAME) is not None]
-if not cats:
-    hou.ui.displayMessage(
-        "HDA FLUX absent : " + TYPE_NAME + ". Installe la shelf Houdini depuis FLUX (Shelf Manager).",
-        severity=hou.severityType.Error)
-    raise hou.InterruptedError()
-# Placed where the network editor is: /stage (LOP), a geo network (SOP), /obj (OBJ).
-# A context without this node: /obj gets a geo holding the SOP one, else /stage.
-if here is not None and here.childTypeCategory() in cats:
-    parent = here
-elif (here is not None and here.childTypeCategory() == hou.objNodeTypeCategory()
-      and hou.sopNodeTypeCategory() in cats):
-    parent = here.createNode("geo", TYPE_NAME + "_geo")
-elif hou.lopNodeTypeCategory() in cats:
-    parent = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")
-elif hou.sopNodeTypeCategory() in cats:
-    parent = hou.node("/obj").createNode("geo", TYPE_NAME + "_geo")
-else:
-    parent = hou.node("/obj")
-node = parent.createNode(TYPE_NAME)
-node.moveToGoodPosition()
-node.setSelected(True, clear_all_selected=True)
-if pane is not None and pane.pwd() != parent:
-    pane.setPwd(parent)
-]]></script>
-  </tool>
-
-  <tool name="flux_tool_render" label="FLUX Render" icon="opdef:/Lop/flux_render?IconSVG">
-    <helpText><![CDATA[Render of one shot block, under its Render Settings: range, camera, ROP, render (ADR 0037).]]></helpText>
-    <script scriptType="python"><![CDATA[
-import hou
-
-TYPE_NAME = "flux_render"
-pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
-here = pane.pwd() if pane else None
-cats = [c for c in (hou.lopNodeTypeCategory(), hou.sopNodeTypeCategory(), hou.objNodeTypeCategory())
-        if hou.nodeType(c, TYPE_NAME) is not None]
-if not cats:
-    hou.ui.displayMessage(
-        "HDA FLUX absent : " + TYPE_NAME + ". Installe la shelf Houdini depuis FLUX (Shelf Manager).",
-        severity=hou.severityType.Error)
-    raise hou.InterruptedError()
-# Placed where the network editor is: /stage (LOP), a geo network (SOP), /obj (OBJ).
-# A context without this node: /obj gets a geo holding the SOP one, else /stage.
-if here is not None and here.childTypeCategory() in cats:
-    parent = here
-elif (here is not None and here.childTypeCategory() == hou.objNodeTypeCategory()
-      and hou.sopNodeTypeCategory() in cats):
-    parent = here.createNode("geo", TYPE_NAME + "_geo")
-elif hou.lopNodeTypeCategory() in cats:
-    parent = hou.node("/stage") or hou.node("/").createNode("lopnet", "stage")
-elif hou.sopNodeTypeCategory() in cats:
-    parent = hou.node("/obj").createNode("geo", TYPE_NAME + "_geo")
-else:
-    parent = hou.node("/obj")
-node = parent.createNode(TYPE_NAME)
-node.moveToGoodPosition()
-node.setSelected(True, clear_all_selected=True)
-if pane is not None and pane.pwd() != parent:
-    pane.setPwd(parent)
-]]></script>
-  </tool>
-
-  <tool name="flux_tool_sequence" label="FLUX Sequence" icon="opdef:/Lop/flux_sequence?IconSVG">
-    <helpText><![CDATA[Settings of a render scene, top of the tree: number of shot blocks, Appliquer (ADR 0037).]]></helpText>
-    <script scriptType="python"><![CDATA[
-import hou
-
-TYPE_NAME = "flux_sequence"
 pane = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
 here = pane.pwd() if pane else None
 cats = [c for c in (hou.lopNodeTypeCategory(), hou.sopNodeTypeCategory(), hou.objNodeTypeCategory())
@@ -365,13 +186,8 @@ if pane is not None and pane.pwd() != here:
   <toolshelf name="flux" label="FLUX">
     <memberTool name="flux_tool_import"/>
     <memberTool name="flux_tool_export"/>
-    <memberTool name="flux_tool_anim"/>
     <memberTool name="flux_tool_shot"/>
-    <memberTool name="flux_tool_crowd"/>
     <memberTool name="flux_tool_work"/>
-    <memberTool name="flux_tool_lighting"/>
-    <memberTool name="flux_tool_render"/>
-    <memberTool name="flux_tool_sequence"/>
     <memberTool name="flux_tool_unreal_live"/>
   </toolshelf>
 </shelfDocument>

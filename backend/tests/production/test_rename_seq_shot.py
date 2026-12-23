@@ -8,7 +8,6 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from features.folder_manager import api as ssc
 from core.tokens_store import load_tokens, save_tokens
@@ -30,20 +29,11 @@ class RenameSeqShot(unittest.TestCase):
         self.project.mkdir()
         self.addCleanup(shutil.rmtree, self.project.parent, True)
         save_tokens(self.project, build_default_tokens())
-        self.patches = [mock.patch.object(ssc, "create_sequence_render_scene_async"),
-                        mock.patch("features.folder_manager.api.create_sequence_render_scene_async")]
-        for p in self.patches:
-            p.start()
-            self.addCleanup(p.stop)
         ssc.create_shot(self.project, 1, 10)
         ssc.create_shot(self.project, 1, 20)
         (self.project / "shots/001/0010/anim/blocking").mkdir(parents=True)
         (self.project / "shots/001/0010/usd").mkdir(exist_ok=True)     # the shot stage (FLUX)
         (self.project / "shots/001/0010/usd/stage.usda").write_text("generated", encoding="utf-8")
-        # The render scene of the sequence (ADR 0038, layout ADR 0097) and its backups.
-        (self.project / "shots/001/001_render.hip").write_text("lighting work", encoding="utf-8")
-        (self.project / "shots/001/backup").mkdir()
-        (self.project / "shots/001/backup/001_render_bak1.hip").write_text("old", encoding="utf-8")
 
     def test_an_empty_shot_is_renamed_on_disk(self) -> None:
         self.assertEqual(rename.rename_blockers(self.project, "shot", "001", "0010"), [])
@@ -64,19 +54,15 @@ class RenameSeqShot(unittest.TestCase):
         self.assertEqual(rename.rename_blockers(self.project, "shot", "001", "0010"),
                          ["shots/001/0010/anim/blocking/proj_sq001_sh0010_anim_blocking_main_last.usd"])
 
-    def test_a_sequence_is_renamed_with_its_shots_and_keeps_its_render_scene(self) -> None:
+    def test_a_sequence_is_renamed_with_its_shots(self) -> None:
         self.assertEqual(rename.rename_blockers(self.project, "seq", "001"), [])
         prod = _production()
         rename.rename_in_production(prod, "seq", "001", "", "005")
-        res = rename.rename_on_disk(self.project, "seq", "001", "", "005")
+        rename.rename_on_disk(self.project, "seq", "001", "", "005")
         self.assertEqual(prod["sequences"][0]["name"], "005")
         for rel in ("shots/005/0010/anim/blocking", "shots/005/0020"):
             self.assertTrue((self.project / rel).is_dir(), rel)
         self.assertFalse((self.project / "shots/001").exists())
-        kept = self.project / "shots/005/005_render.hip"
-        self.assertEqual(kept.read_text(encoding="utf-8"), "lighting work")
-        self.assertTrue((self.project / "shots/005/backup/005_render_bak1.hip").is_file())
-        self.assertTrue(any("001" in w for w in res["warnings"]))
         tokens = load_tokens(self.project)
         self.assertIn("005", tokens["seq"])
         self.assertNotIn("001", tokens["seq"])

@@ -5,12 +5,12 @@ No farm logic here: the node only calls POST /render/submit, the same route as t
 Tractor page of the launcher (freeze LAST -> vNNN, Tractor job, team settings).
 
   * the shot (project / sequence / shot, frame range) comes from the FLUX Shot Import
-    found upstream, like FLUX Render;
+    found upstream;
   * Source "Shot publie": the backend freezes and renders the published shot stage;
   * Source "Entree LOP": the input stage is written with a USD ROP to
     <shot>/render/_stages/<SEQ>_<SHOT>_<date>.usd (never overwritten), then rendered.
 
-Same bootstrap as FLUX Render: the real module is fetched from
+Bootstrap: the real module is fetched from
 GET /dcc/houdini/flux_render_submit/module, so a fix needs no HDA rebuild.
 """
 

@@ -1,7 +1,7 @@
 """What production asks of the pipe it runs in (ADR 0096, engine + ports).
 
 The FLUX backend plugs in its metadata repository, its token store (tokens.json), the publication log of a
-folder (modif_logs.json), the folder manager (asset / shot folders, render scenes) and the setup-folder routing
+folder (modif_logs.json), the folder manager (asset / shot folders) and the setup-folder routing
 of project-relative paths. The brick's own command line needs none of them: it only reads the disk.
 """
 
@@ -66,7 +66,7 @@ class ModifLog(Protocol):
 
 
 class ProjectFolders(Protocol):
-    """The folder manager: asset, sequence and shot folders, the render scene of a sequence."""
+    """The folder manager: asset, sequence and shot folders."""
 
     def create_asset(self, project_path: Path, type_: str, name: str) -> Path:
         """Create an asset root; ValueError for an unknown type or a name of another type."""
@@ -82,16 +82,4 @@ class ProjectFolders(Protocol):
         self, project_path: Path, seq_number: int, shot_number: int, seq_label: str, shot_label: str
     ) -> Path:
         """Create a shot folder; returns it."""
-        ...
-
-    def render_scene_base(self, project_path: Path, seq: str) -> Path:
-        """The render scene path of *seq*, without extension."""
-        ...
-
-    def find_render_scene(self, project_path: Path, seq: str) -> Path | None:
-        """The render scene of *seq*, None when not made yet."""
-        ...
-
-    def build_render_scene_later(self, project_path: Path, seq: str) -> None:
-        """Start building the render scene of a new sequence in the background."""
         ...

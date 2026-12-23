@@ -4,7 +4,7 @@
 
 FLUX Work : les versions de travail Maya et Houdini, un dossier par entite, logiciel et step. Le moteur vit dans `bricks/flux_work` (bricks etape 7) ;
 `api.py` est la porte : elle branche `work_dir` (tokens + layout `flux_naming`), les templates livres
-(`BUNDLED_TEMPLATES`), l'index pipeline (`features.system`) et la Timeline (`features.production`).
+(`BUNDLED_TEMPLATES`), et l'index pipeline (`features.system`).
 `infrastructure/work_store.py` de la brique (fonctions sur disque) :
 * `work_dir(project_path, WorkRef)` (porte) : `assets/{type}/{name}/work/{maya|houdini}/{step}` ou
   `shots/[{ep}/]{seq}/[{shot}/]work/{maya|houdini}/{step}`. *task* = un step, declare ou libre ; `shot` vide = travail
@@ -24,14 +24,10 @@ FLUX Work : les versions de travail Maya et Houdini, un dossier par entite, logi
   `release_lock` (seul le detenteur). `task_status` : versions, `latest`, `read_only`, `diverged` (`based_on` != derniere).
 * Templates : `template_hip` (projet `template/houdini_work/<step>.hip*` > FLUX `<step>.hip` > FLUX
   `default_sop.hip` / `default_lop.hip` selon `TASK_CATEGORY`). FLUX livre `resources/scenes/houdini/work/`
-  (`render.hip`, `default_sop.hip`, `default_lop.hip`, noms de nodes en minuscules), construits par `dcc/houdini/work_template_build.py` (hython).
+  (`default_sop.hip`, `default_lop.hip`, noms de nodes en minuscules), construits par `dcc/houdini/work_template_build.py` (hython).
 
 Les manifestes vivent avec les scenes dans le dossier de travail (comme les fichiers publies), pas dans le
 MetadataRepository : ils decrivent des octets ecrits par le logiciel (ADR 0005).
-
-`core/render_sync.py` de la brique (addendum ADR 0051, suivi en direct via `dcc/houdini/shot_sync.py` -> `follow_timeline_from_flux`) :
-Work RENDER <-> Timeline Production, comparaison a trois scene / `render_blocks` de la version chargee / Production
-(porte `render_plan` : push, pull, conflicts, create, missing ; `render_apply` : plages + shots crees, verrous respectes).
 
 `services/backup_cleaner.py` de la brique (ADR 0090 point 8, ADR 0092) : porte `scan_backups` / `delete_backups` des backups Houdini des dossiers FLUX Work
 (`backup/`, `*_bak*`, jamais `wNNN`) et des copies d'autosave du projet sur ce poste, plus vieux que `keep_days()`
@@ -42,7 +38,6 @@ les ids d'un nouveau scan, journal `.flux_cleanup/houdini_backups/`. Routes dans
 Routes : `routers/work.py`, montees sous `/work`. Production : `POST /work/versions` (scenes sauvees d'un step, les deux
 logiciels, plus recente d'abord) et `POST /work/save` (scene ouverte -> version suivante, cree aussi `user/<ARTISTE>`).
 HDA FLUX Work, sequences et shots seulement (`tasks`, `status`, `reserve`, `commit`, `abort`,
-`start`, `identify`, `lock`, `unlock`, `module`, `shots`, `template`, `render-sync/plan`,
-`render-sync/apply`). Production importe une version `wNNN` dans la scene
+`start`, `identify`, `lock`, `unlock`, `module`, `shots`, `template`). Production importe une version `wNNN` dans la scene
 ouverte (`POST /dcc/houdini/import/scene`, `dcc/houdini/scene_import.py`), elle ne l'ouvre jamais. Auteur par defaut = utilisateur courant du backend.
 Tests : regles dans `bricks/flux_work/tests/`, porte et routes dans `tests/work/`. CLI : `flux work`.

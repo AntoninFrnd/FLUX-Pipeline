@@ -7,15 +7,11 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from features.folder_manager import api as ssc
 from core.tokens_store import save_tokens
 from flux_naming.tokens import build_default_tokens
 from features.production.api import sync_production_to_disk
-
-_NO_HIP = {"ok": False, "error": "test"}
-
 
 def _subdirs(folder: Path) -> set[str]:
     return {p.name for p in folder.iterdir() if p.is_dir()}
@@ -27,9 +23,6 @@ class ShotBase(unittest.TestCase):
         self.project.mkdir()
         self.addCleanup(shutil.rmtree, self.project.parent, True)
         save_tokens(self.project, build_default_tokens())
-        patcher = mock.patch.object(ssc, "create_sequence_render_scene_async", return_value=_NO_HIP)
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
     def test_folder_manager_and_production_give_the_same_folders(self) -> None:
         fm = ssc.create_shot(self.project, 1, 10)

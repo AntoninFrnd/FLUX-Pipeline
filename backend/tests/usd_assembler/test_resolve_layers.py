@@ -1,6 +1,6 @@
 # Resolve layered-USD publishes off a real-shaped ADR 0097 layout. Exercises
-# FluxResolver.list_layer_versions + resolve_layer (latest vs locked, missing
-# layer/version -> ResolveError), the suggestion lists and the component resolve.
+# FluxResolver.list_layer_versions + resolve_root (latest vs locked, missing
+# version -> ResolveError) and the suggestion lists.
 
 from __future__ import annotations
 
@@ -71,28 +71,13 @@ class ResolveLayers(unittest.TestCase):
         tok.save_tokens(self.project, tokens)
         self.assertEqual(FluxResolver(self.project).list_layer_versions("ghost", _STEP), {})
 
-    def test_resolve_layer_latest(self) -> None:
-        resolved = self.resolver.resolve_layer(_NAME, _STEP, "model", "latest")
-        self.assertEqual(resolved.path.name, f"{_BASE}_model.usd")
-        self.assertEqual(resolved.path.parent.name, "v002")
-        self.assertEqual(resolved.version, "v002")
-
-    def test_resolve_layer_locked_version(self) -> None:
-        resolved = self.resolver.resolve_layer(_NAME, _STEP, "skel", "v001")
-        self.assertEqual(resolved.path.parent.name, "v001")
-        self.assertEqual(resolved.version, "v001")
-
-    def test_missing_layer_raises(self) -> None:
-        with self.assertRaises(ResolveError):
-            self.resolver.resolve_layer(_NAME, _STEP, "skel", "v002")
-
     def test_missing_version_raises(self) -> None:
         with self.assertRaises(ResolveError):
-            self.resolver.resolve_layer(_NAME, _STEP, "model", "v099")
+            self.resolver.resolve_root(_NAME, _STEP, "v099")
 
     def test_unknown_asset_raises(self) -> None:
         with self.assertRaises(ResolveError):
-            self.resolver.resolve_layer("nope", _STEP, "model", "latest")
+            self.resolver.resolve_root("nope", _STEP, "latest")
 
     def test_resolve_root_layered_and_flat(self) -> None:
         root = self.resolver.resolve_root(_NAME, _STEP, "v001")
@@ -138,12 +123,12 @@ class SuggestAndNarrow(unittest.TestCase):
                          [("modeling", "main"), ("sculpt", "crete"), ("sculpt", "main")])
 
     def test_resolve_narrows_to_variant(self) -> None:
-        r = self.resolver.resolve_layer(_NAME, "geo", "model", "latest", task="sculpt", variant="crete")
+        r = self.resolver.resolve_root(_NAME, "geo", "latest", task="sculpt", variant="crete")
         self.assertEqual(r.path.parts[-4:-2], ("sculpt", "crete"))
 
     def test_resolve_wrong_variant_raises(self) -> None:
         with self.assertRaises(ResolveError):
-            self.resolver.resolve_layer(_NAME, "geo", "model", "latest", task="sculpt", variant="ghost")
+            self.resolver.resolve_root(_NAME, "geo", "latest", task="sculpt", variant="ghost")
 
 
 class ResolveLayersPointer(unittest.TestCase):
@@ -159,27 +144,9 @@ class ResolveLayersPointer(unittest.TestCase):
             lp.write_last(vdir, _BASE, ".usd", v2, 2, lp.MODE_LAYER,
                           layer_target=f"v002/{_BASE}.usd")
             resolver = FluxResolver(project)
-            resolved = resolver.resolve_layer(_NAME, _STEP, "model", "latest")
-            self.assertEqual(resolved.path, v2 / f"{_BASE}_model.usd")
+            resolved = resolver.resolve_root(_NAME, _STEP, "latest")
+            self.assertEqual(resolved.path, v2 / f"{_BASE}.usd")
             self.assertEqual(resolved.version, "v002")
-
-
-class ResolveComponent(unittest.TestCase):
-    def test_component_last_and_version(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            project = _new_project(Path(tmp))
-            entity = {"project": "proj", "type": "char", "name": _NAME}
-            v1 = layout.product_file(project, entity, "component", "v001")
-            _touch(v1)
-            dest = layout.product_dir(project, entity, "component")
-            lp.write_last(dest, "proj_char_utah_component", ".usda", v1, 1, lp.MODE_LAYER)
-            resolver = FluxResolver(project)
-            latest = resolver.resolve(_NAME)
-            self.assertEqual(latest.path, layout.product_file(project, entity, "component"))
-            self.assertEqual(latest.version, "v001")
-            self.assertEqual(resolver.resolve(_NAME, "v001").path, v1)
-            with self.assertRaises(ResolveError):
-                resolver.resolve(_NAME, "v009")
 
 
 class FreezeLabel(unittest.TestCase):

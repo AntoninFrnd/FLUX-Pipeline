@@ -2,8 +2,8 @@
 
 The engine is the flux_folders brick (bricks/flux_folders). This door plugs in what only FLUX knows: tokens.json
 (core.tokens_store), the setup folder (core.project_setup), the repository
-(locks, logical-key migration), the projects root (core.paths), the hython of the launcher, the HDA build code and
-the Painter presets of dcc.api, the list of shot stages of features.usd and backend/resources/scenes/houdini.
+(locks, logical-key migration), the projects root (core.paths), the Painter presets of dcc.api and
+backend/resources/scenes/houdini.
 Services are built at each call and read core.* through its modules, so tests that patch core.* or this door are
 followed.
 """
@@ -14,49 +14,35 @@ from pathlib import Path
 
 from core import constants, paths, project_setup, repository_factory, tokens_store
 from flux_folders import (
-    BUILTIN_PREFIX,
-    MIN_SHOT_BLOCKS,
     PROJECT_SCHEMA,
     Assets,
     JsonObject,
     Locks,
     ProjectConfigs,
     Projects,
-    RenderScenes,
     Sequences,
     TaskFolder,
     TaskFolderRequest,
     TaskFolders,
     ensure_artist_folders,
-    fps_of,
-    hython_name,
     is_direct_project_dir,
     preset_library,
-    resolution_of,
-    run_offline,
     validate_project_config,
 )
 from flux_folders import relative_path as tokens_relative_path
 from flux_naming.tokens import TokensDocument
 
 __all__ = [
-    "BUILTIN_PREFIX",
-    "MIN_SHOT_BLOCKS",
     "PROJECT_SCHEMA",
     "TaskFolder",
     "TaskFolderRequest",
-    "build_plan",
-    "builtin_presets",
     "create_asset",
     "create_project",
     "create_sequence",
-    "create_sequence_render_scene",
-    "create_sequence_render_scene_async",
     "create_shot",
     "create_task_folder",
     "ensure_artist_folders",
     "ensure_project_config",
-    "find_render_scene",
     "find_task_folder",
     "heal_tokens_from_disk",
     "is_direct_project_dir",
@@ -65,18 +51,13 @@ __all__ = [
     "list_projects",
     "list_shots",
     "load_locks",
-    "open_builtin_preset",
     "preset_library",
     "project_config_path",
     "project_exists",
     "read_project_config",
     "read_work_profiles",
     "relative_path",
-    "render_resolution",
-    "render_scene_base",
-    "run_hython",
     "seq_label_for",
-    "sequence_shots",
     "set_lock",
     "set_painter_presets",
     "shot_label_for",
@@ -88,7 +69,6 @@ __all__ = [
 ]
 
 HOUDINI_RESOURCES = Path(__file__).resolve().parents[2] / "resources" / "scenes" / "houdini"
-RENDER_TEMPLATE = HOUDINI_RESOURCES / "flux_template_sequence_render.hip"
 
 
 # ── project.json ──────────────────────────────────────────────────────────────
@@ -127,11 +107,6 @@ def write_work_profiles(project_path: Path, profiles: object) -> list[JsonObject
 def set_painter_presets(project_path: Path, names: list[str]) -> None:
     """Record the Painter export presets the project uses."""
     _configs().set_painter_presets(project_path, names)
-
-
-def render_resolution(project_path: Path) -> list[int]:
-    """[width, height] the render scene of this project uses (project_config.json, else FLUX's default)."""
-    return resolution_of(read_project_config(Path(project_path)))
 
 
 # ── projects and assets ───────────────────────────────────────────────────────
@@ -240,61 +215,6 @@ def create_task_folder(project_path: Path, request: TaskFolderRequest) -> TaskFo
     return TaskFolders(_TokenStore()).create(project_path, request)
 
 
-# ── render scene of a sequence ────────────────────────────────────────────────
-
-
-def render_scene_base(project_path: Path, seq: str) -> Path:
-    """shots/[<ep>/]<seq>/<seq>_render, no extension."""
-    return _render_scenes().base(project_path, seq)
-
-
-def find_render_scene(project_path: Path, seq: str) -> Path | None:
-    """The render scene of *seq*, None when not made yet."""
-    return _render_scenes().find(project_path, seq)
-
-
-def sequence_shots(project_path: Path, seq: str) -> list[JsonObject]:
-    """Shots of *seq*, with the range / fps of their stage when it exists."""
-    return _render_scenes().sequence_shots(project_path, seq)
-
-
-def build_plan(project_path: Path, seq: str) -> JsonObject:
-    """Everything the hython script of the render scene of *seq* needs, as plain JSON."""
-    return _render_scenes().build_plan(project_path, seq)
-
-
-def builtin_presets(project_path: Path) -> list[JsonObject]:
-    """The render scene presets of the Template Editor (template + one per sequence)."""
-    return _render_scenes().builtin_presets(project_path)
-
-
-def open_builtin_preset(project_path: Path, preset_id: str) -> JsonObject:
-    """Copy to open for a built-in preset id, its scene built if missing."""
-    return _render_scenes().open_builtin_preset(project_path, preset_id)
-
-
-def create_sequence_render_scene(project_path: Path, seq: str) -> JsonObject:
-    """Build <seq>_render.hip in hython (never overwrites)."""
-    return _render_scenes().create(project_path, seq)
-
-
-def create_sequence_render_scene_async(project_path: Path, seq: str) -> bool:
-    """Build the render scene of a new sequence in the background; False when one is already running."""
-    return _render_scenes().create_async(project_path, seq)
-
-
-def run_hython(script: str) -> JsonObject:
-    """Run *script* in an isolated hython, of the Houdini version the active project asks for."""
-    # The launcher stays out of the bot path.
-    from features.launcher.api import VersionNotInstalledError, find_next_to  # noqa: PLC0415
-
-    try:
-        hython = find_next_to("houdini", hython_name())
-    except VersionNotInstalledError as exc:
-        return {"ok": False, "error": str(exc)}
-    return run_offline(hython, script)
-
-
 # ── locks ─────────────────────────────────────────────────────────────────────
 
 
@@ -331,28 +251,11 @@ def _projects(projects_root: Path | None) -> Projects:
 
 
 def _sequences() -> Sequences:
-    # Read from this module at each call, so a test patching the door is followed.
-    return Sequences(_TokenStore(), create_sequence_render_scene_async)
-
-
-def _render_scenes() -> RenderScenes:
-    return RenderScenes(
-        _TokenStore(), render_resolution, _project_fps, _stage_shots, _HdaSource(), run_hython, RENDER_TEMPLATE
-    )
-
-
-def _project_fps(project_path: Path) -> float:
-    return fps_of(read_project_config(project_path))
+    return Sequences(_TokenStore())
 
 
 def _locks() -> Locks:
     return Locks(_Repository(), _SetupFolder())
-
-
-def _stage_shots(project_path: Path) -> list[JsonObject]:
-    from features.usd.api import list_stage_shots  # noqa: PLC0415  pxr loads on use, never at start
-
-    return list_stage_shots(project_path)
 
 
 def _bundled_painter_presets() -> list[str]:
@@ -396,15 +299,3 @@ class _Repository:
 
     def set(self, collection: str, key: str, value: JsonObject) -> bool:
         return repository_factory.get_repository().set(collection, key, value)  # pyright: ignore[reportUnknownMemberType]
-
-
-class _HdaSource:
-    def build_code(self, module: str, hda_path: str) -> str:
-        from dcc import api as dcc_api  # noqa: PLC0415  the Houdini driver loads on use
-
-        return dcc_api.houdini_hda_build_code(module, hda_path)
-
-    def module_functions(self, module: str) -> str:
-        from dcc import api as dcc_api  # noqa: PLC0415  the Houdini driver loads on use
-
-        return dcc_api.houdini_hda_module_functions(module)

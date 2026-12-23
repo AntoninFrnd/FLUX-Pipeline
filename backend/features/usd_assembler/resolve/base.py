@@ -1,11 +1,9 @@
-# base.py — resolver abstraction. Pure python (no pxr): turns a pipeline identity
-# (asset + symbolic version) into a resolved, frozen USD path.
+# base.py — what a resolution returns or raises. Pure python (no pxr).
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
@@ -20,18 +18,6 @@ class ResolvedAsset:
     path: Path
     default_prim: str
     version: str
-
-
-@runtime_checkable
-class AssetResolver(Protocol):
-    """Resolve an asset identity to a published USD file.
-
-    Implementations must be deterministic and must raise (never silently fall
-    back) when nothing is published for the requested identity.
-    """
-
-    def resolve(self, asset: str, version: str = "latest") -> ResolvedAsset:
-        ...
 
 
 class ResolveError(RuntimeError):

@@ -31,7 +31,6 @@ class _TempProject(unittest.TestCase):
         self.addCleanup(self.flux.stop)
         for patch in (
             mock.patch.dict(os.environ, QUIET),
-            mock.patch("features.folder_manager.api.create_sequence_render_scene_async"),
             mock.patch("routers.production._require_role"),
         ):
             patch.start()

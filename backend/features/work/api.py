@@ -1,13 +1,12 @@
 """Public door of FLUX Work: the only module other code imports from features.work.
 
 FLUX Work (ADR 0051, ADR 0090) left for bricks/flux_work (bricks step 7): versions, lock and templates of a
-task folder, the autosave copies, the cleaner of the Houdini backups and the render <-> Production Timeline compare.
+task folder, the autosave copies and the cleaner of the Houdini backups.
 This door plugs in what only FLUX knows, read at each call so fixtures that patch it are followed:
 
 * where a task folder lives: the project's tokens (``core.tokens_store``) and the ``flux_naming`` layout;
 * the templates shipped with FLUX (``BUNDLED_TEMPLATES``, ``backend/resources/scenes/houdini/work``);
-* the pipeline index of a project (``features.system``), so the cleaner's scan need not walk;
-* the Production Timeline lookups (``features.production``) of the render sync.
+* the pipeline index of a project (``features.system``), so the cleaner's scan need not walk.
 """
 
 from __future__ import annotations
@@ -20,8 +19,7 @@ from flux_naming import layout
 from flux_naming.constants import RESERVED_DIRS
 from flux_naming.naming import validate_token
 from flux_naming.tokens import ep_of_seq
-from flux_work import SOFTWARE_EXTS, Document, Timeline, WorkRef
-from flux_work.core import render_sync
+from flux_work import SOFTWARE_EXTS, Document, WorkRef
 from flux_work.infrastructure import autosave, work_store
 from flux_work.infrastructure.autosave import autosave_dir, autosave_root, next_slot_path
 from flux_work.infrastructure.autosave import interval_minutes as autosave_interval_minutes
@@ -45,7 +43,6 @@ from flux_work.services.backup_cleaner import apply as delete_backups
 from flux_work.services.backup_cleaner import keep_days as backup_keep_days
 from flux_work.services.save_open_scene import save_open_scene
 
-from features.production import api as production_api
 from features.system import api as system_api
 
 # Templates (w000 source) shipped with FLUX: <step>.hip, else default_sop / default_lop.hip by the step's network
@@ -70,12 +67,9 @@ __all__ = [
     "latest_ok",
     "list_versions",
     "next_slot_path",
-    "production_ranges",
     "read_lock",
     "recover_autosave",
     "release_lock",
-    "render_apply",
-    "render_plan",
     "reserve_version",
     "save_open_scene",
     "scan_backups",
@@ -156,23 +150,6 @@ def scan_backups(
     return backup_cleaner.scan(project_path, project_name, days=days, now=now, root=root, indexed_dirs=_indexed_dirs)
 
 
-def production_ranges(production: Document, seq: str) -> dict[str, tuple[int, int] | None]:
-    """{shot: (start, end) | None} of the sequence's shots in Production, Timeline order."""
-    return render_sync.production_ranges(_timeline(), production, seq)
-
-
-def render_plan(
-    blocks: list[Document], base_blocks: list[Document] | None, production: Document, seq: str
-) -> dict[str, list[Document]]:
-    """Three-way compare scene / base version / Production of the render Work."""
-    return render_sync.plan(_timeline(), blocks, base_blocks, production, seq)
-
-
-def render_apply(production: Document, seq: str, push: list[Document], create: list[Document]) -> dict[str, list[str]]:
-    """Write the pushed ranges and created shots into *production* (in place); locked shots are kept."""
-    return render_sync.apply(_timeline(), production, seq, push, create)
-
-
 def _saved_at(version: Document) -> tuple[str, str]:
     """Date then version: the date has no fraction of a second, two quick saves share it."""
     return str(version.get("date") or ""), str(version["version"])
@@ -189,8 +166,3 @@ def _indexed_dirs(project: Path) -> list[str] | None:
     """The folders of the project's pipeline index, None when it has none usable."""
     index = system_api.load_pipeline_index(project)
     return None if index is None else list(index["dirs"])
-
-
-def _timeline() -> Timeline:
-    """The Production lookups, from the module as it is at call time (tests patch it)."""
-    return production_api

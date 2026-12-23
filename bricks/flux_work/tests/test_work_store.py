@@ -95,13 +95,6 @@ class Versions(unittest.TestCase):
         with self.assertRaises(ws.WorkError):  # committed twice
             ws.commit_version(self.folder, "w001")
 
-    def test_render_blocks_are_kept_in_the_manifest(self):
-        ws.reserve_version(self.folder, CFX, author="adam")
-        _hip(self.folder, "w001")
-        blocks = [{"block": "shot001", "shot": "sh010", "range": [1001, 1040]}]
-        ws.commit_version(self.folder, "w001", render_blocks=blocks)
-        self.assertEqual(ws.list_versions(self.folder)[0]["render_blocks"], blocks)
-
     def test_extension_follows_the_license(self):
         self.assertEqual(ws.hip_ext_for_license("Commercial"), ".hip")
         self.assertEqual(ws.hip_ext_for_license("licenseCategoryType.Indie"), ".hiplc")

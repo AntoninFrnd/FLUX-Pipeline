@@ -15,21 +15,17 @@ drives the scene from it:
 Several FLUX Shot nodes can sit side by side in one sequence scene (ADR 0023, the
 template is made by the team): common lights upstream feed every shot (the node's
 input), each shot has its own branch (its lights after its Layer Break, published with
-"Publier le light rig du shot") and its own render ROP ("Creer le ROP du shot"), which
-follows this node: frame range, camera, output ``render_picture``. "Rendre ce shot"
-renders one shot, "Rendre la sequence" every FLUX Shot of the same sequence, one after
-the other, each with its own range and camera.
+"Publier le light rig du shot").
 
-2026-09-27: shown as "FLUX Shot Import" (the node type stays ``flux_shot``: the scenes
-already made keep their nodes). The render buttons moved to FLUX Render, at the bottom of
-the branch under the Render Settings (flux_render_hda.py); ``render_picture`` /
-``render_rop`` stay hidden here so the scenes that read them keep working. New section
+Shown as "FLUX Shot Import" (the node type stays ``flux_shot``: the scenes already made
+keep their nodes). It has no render button; ``render_picture`` / ``render_rop`` stay
+hidden so the scenes that read them keep working. Section
 "Assets et variantes": every asset of the shot (on / off) and each of its variant sets
 (shaders, geo / groom files, anim sub-task, ADR 0024), chosen per node; the inner
 ``apply_variants`` Python LOP authors the choices (self-contained), above the Layer Break (never in the
 shot light publish).
 
-Same bootstrap pattern as FLUX Anim: the HDA holds a few lines that fetch the real
+Bootstrap: the HDA holds a few lines that fetch the real
 module from GET /dcc/houdini/shot_switch/module, so a fix needs no HDA rebuild.
 """
 
@@ -671,8 +667,7 @@ _ptg.append(hou.ButtonParmTemplate("btn_publish_light", "Publier le light rig du
                                    script_callback="hou.phm().publish_light(kwargs['node'])",
                                    script_callback_language=_PY,
                                    help="Publishes the layers authored after this node as the shot light rig (vNNN + last)"))
-# Rendering moved to FLUX Render (under the Render Settings). Kept hidden: scenes made
-# before read render_picture / render_rop by expression.
+# Hidden: render ROPs of existing scenes read render_picture / render_rop by expression.
 _ptg.append(hou.StringParmTemplate("render_picture", "Images du shot", 1, default_value=({RENDER_PICTURE!r},),
                                    string_type=hou.stringParmType.FileReference, is_hidden=True))
 _ptg.append(hou.StringParmTemplate("render_rop", "ROP du shot", 1, default_value=("",),

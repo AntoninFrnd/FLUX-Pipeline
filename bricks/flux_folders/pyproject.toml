@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "flux-folders"
 version = "0.1.0"
-description = "The folders of a project on disk: project.json, assets, sequences, shots, presets, render scenes, locks."
+description = "The folders of a project on disk: project.json, assets, sequences, shots, presets, locks."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MPL-2.0"

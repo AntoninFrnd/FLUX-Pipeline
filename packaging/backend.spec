@@ -78,14 +78,11 @@ hidden = (
 # Non-Python files the backend reads next to its own modules (Path(__file__)...).
 # PyInstaller only packs .py into the PYZ, so each must be listed here or the
 # frozen app hits FileNotFoundError (-> bare HTTP 500): the action YAML drive every
-# engine publish (Maya, Houdini, generic, texture conform, USD proxy), schema.json
-# validates USD recipes, and the DCC plugin sources are copied into the softwares.
+# engine publish (Maya, Houdini, generic, texture conform, USD proxy), and the DCC plugin sources are copied into the softwares.
 app_datas = [
     (str(ROOT / "backend/flux_actions/config/*.yml"), "flux_actions/config"),
     # Shipped v2 flows (legacy_* today, publish_<soft> from P8): a folder = copied recursively.
     (str(ROOT / "bricks/flux_flows/src/flux_flows/shipped"), "flux_flows/shipped"),
-    (str(ROOT / "backend/features/usd_assembler/recipe/schema.json"),
-     "features/usd_assembler/recipe"),
     (str(ROOT / "backend/dcc/houdini/flux_houdini_server.py"), "dcc/houdini"),
     (str(ROOT / "backend/dcc/mari/mari_bridge.py"), "dcc/mari"),
     # Flows P6c: dcc_side templates of the extension bridges, copied by the installer.
@@ -127,7 +124,7 @@ app_datas = [
 # bricks/flux_importer/src: entity -> file to load, file browser, import updates behind features.importer.api (step 7).
 # bricks/flux_shelves/src: DCC shelves, HDAs and UI files behind features.shelf_manager.api (bricks step 7).
 # bricks/flux_work/src: FLUX Work versions, autosave, backup cleaner behind features.work.api (step 7).
-# bricks/flux_folders/src: project folders, project.json, presets, render scenes behind features.folder_manager.api.
+# bricks/flux_folders/src: project folders, project.json, presets behind features.folder_manager.api.
 # bricks/flux_render/src: Tractor jobs, bridge, farm Shares, render settings, freeze behind features.render.api (step 7).
 # bricks/flux_flows/src: the flow engine, its nodes and shipped flows, its routes and server (bricks step 7).
 # bricks/flux_notify/src: notify settings, send queue, Discord bots and headless bot behind features.notify.api.
