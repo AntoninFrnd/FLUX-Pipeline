@@ -67,6 +67,20 @@ class MaybeGenerateProxyTests(unittest.TestCase):
             self.assertIsNotNone(proxy_path)
             self.assertTrue(Path(proxy_path).exists())
 
+    def test_on_generates_proxy_from_inside_a_running_action(self):
+        """The publish engine calls the hook while its own event loop runs."""
+
+        async def publish_step(src: Path):
+            return _run(src)
+
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "asset.usda"
+            _make_grid_usd(src, 50)
+            with mock.patch.dict("os.environ", {"FLUX_PROXY_USD": "1"}, clear=False):
+                proxy_path = asyncio.run(publish_step(src))
+            self.assertIsNotNone(proxy_path)
+            self.assertTrue(Path(proxy_path).exists())
+
     def test_on_but_non_usd_returns_none(self):
         with tempfile.TemporaryDirectory() as d:
             scene = Path(d) / "scene.mb"

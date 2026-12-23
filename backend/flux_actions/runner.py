@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,25 @@ GENERATE_PROXY_ACTION = Path(__file__).parent / "config" / "generate_proxy.yml"
 
 # The resolve step name inside publish.yml (last step of a preview run).
 _RESOLVE_STEP = "resolve"
+
+
+def _run_to_end(query: ActionQuery, stop_after: str | None = None) -> Status:
+    """Run *query* and wait for it, also from inside a running action.
+
+    A publish action calls the proxy action from its after-publish hook: its own event loop is then running on
+    this thread, and asyncio refuses a second one there. The nested action gets a thread of its own.
+    """
+
+    def run() -> Status:
+        return asyncio.run(query.execute(stop_after=stop_after))
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return run()
+
+    with ThreadPoolExecutor(max_workers=1) as nested:
+        return nested.submit(run).result()
 
 
 def _build_publish_query(
@@ -88,7 +108,7 @@ def run_publish_action(
         query.set_parameter("select", "select", "target_name", target_name)
     query.set_parameter("publish", "publish", "description", description)
 
-    status = asyncio.run(query.execute())
+    status = _run_to_end(query)
     if status is not Status.COMPLETED:
         return None
 
@@ -138,7 +158,7 @@ def run_maya_publish_action(
     query.set_parameter("publish", "publish", "description", description)
 
     try:
-        status = asyncio.run(query.execute())
+        status = _run_to_end(query)
         if status is not Status.COMPLETED:
             return None
         dest = query.buffer.steps["publish"].commands["publish"].outputs.get("dest_path")
@@ -203,7 +223,7 @@ def run_houdini_publish_action(
         query.set_parameter("cook", "cook", "attr_filter", attr_filter)
     query.set_parameter("cook", "cook", "description", description)
 
-    status = asyncio.run(query.execute())
+    status = _run_to_end(query)
     if status is not Status.COMPLETED:
         return None
 
@@ -252,7 +272,7 @@ def run_conform_texture_action(
         query.set_parameter("conform", "conform", "color_out", color_out)
     query.set_parameter("conform", "conform", "force", force)
 
-    status = asyncio.run(query.execute())
+    status = _run_to_end(query)
     if status is not Status.COMPLETED:
         return None
     return dict(query.buffer.steps["conform"].commands["conform"].outputs)
@@ -285,7 +305,7 @@ def run_generate_proxy_action(
         query.set_parameter("proxy", "proxy", "min_tris", min_tris)
     query.set_parameter("proxy", "proxy", "force", force)
 
-    status = asyncio.run(query.execute())
+    status = _run_to_end(query)
     if status is not Status.COMPLETED:
         return None
     return dict(query.buffer.steps["proxy"].commands["proxy"].outputs)
@@ -334,7 +354,7 @@ def preview_publish_action(
     if target_name is not None:
         query.set_parameter("select", "select", "target_name", target_name)
 
-    status = asyncio.run(query.execute(stop_after=_RESOLVE_STEP))
+    status = _run_to_end(query, stop_after=_RESOLVE_STEP)
     if status is not Status.COMPLETED:
         return None
 
