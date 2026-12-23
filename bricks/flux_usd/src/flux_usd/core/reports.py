@@ -80,3 +80,13 @@ class Finding:
     where: str
     """The prim or the file concerned."""
     message: str
+
+
+@dataclass(frozen=True)
+class BuildReport:
+    """What an assembly wrote, and what the reader must know about it."""
+
+    files: list[str]
+    """Every file written, the one to open first. Empty when the build waits: nothing on disk changed."""
+    findings: list[Finding]
+    """Why the build waits (blocking), or what is worth a look (warning)."""
