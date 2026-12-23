@@ -56,7 +56,7 @@ def import_into_maya(
     """Import *file_path* into the Maya on commandPort *port* (.obj .fbx .ma .mb .abc, USD
     flattened to ASCII, a mayaUsdProxyShape in ``proxy`` mode, or a Maya reference in
     ``reference`` mode). An import or a proxy is tagged {project, source, stamp, mode} for
-    the MAJ update. Returns {"ok": True, "file"}."""
+    the MAJ update. Returns {"ok": True, "file", "nodes"}, nodes = what Maya created."""
     from features.importer.api import source_stamp  # noqa: PLC0415 - loaded when used
 
     if send is None:
@@ -118,6 +118,7 @@ def import_into_maya(
         # Read the envelope; mirror Maya's logs into the hub logger (Flux console) and
         # keep error lines for the failure detail.
         ok = False
+        nodes: list[str] = []
         maya_errors: list[str] = []
         if os.path.exists(result_path):
             try:
@@ -127,6 +128,7 @@ def import_into_maya(
                 envelope = None
             if envelope:
                 ok = bool(envelope.get("ok"))
+                nodes = envelope.get("nodes", [])
                 for rec in envelope.get("logs", []):
                     lvl = str(rec.get("level", "INFO")).upper()
                     text = f"[Maya] {rec.get('msg', '')}"
@@ -141,7 +143,7 @@ def import_into_maya(
             reason = f" ({' | '.join(maya_errors)})" if maya_errors else ""
             log.error("Import Maya échoué : %s%s", fp_fwd, reason)
             raise MayaHubError(500, f"Import Maya échoué : {Path(fp_fwd).name}{reason}")
-        return {"ok": True, "file": fp_fwd}
+        return {"ok": True, "file": fp_fwd, "nodes": nodes}
     finally:
         shutil.rmtree(result_dir, ignore_errors=True)
 
