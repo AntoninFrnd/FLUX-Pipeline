@@ -29,6 +29,19 @@ class CliTests(UsdSceneTestCase):
         self.assertEqual((code, report["moved"]), (0, {"/hero": "/jerome"}))
         self.assertEqual(self.run_cli("check", result, *options), (0, []))
 
+    def test_build_component(self):
+        geometry = self.folder / "publish" / "model.usda"
+        self.clean(CHARACTER, "model")
+        plan = self.write(json.dumps({"name": "hero", "geometry": "publish/model.usda"}), "plan.json")
+
+        code, report = self.run_cli("build-component", plan, self.folder / "component")
+        self.assertEqual((code, len(report["files"]), report["findings"]), (0, 2, []))
+        geometry.unlink()
+        code, report = self.run_cli("build-component", plan, self.folder / "component")
+        self.assertEqual((code, report["files"], report["findings"][0]["code"]), (1, [], "unreadable"))
+        plan.write_text("[]", encoding="utf-8")
+        self.assertEqual(self.run_cli("build-component", plan, self.folder / "component"), (2, None))
+
     def test_blocking_problem_gives_exit_code_1(self):
         file = self.write(CHARACTER)
         code, findings = self.run_cli("check", file, "--department", "model", "--name", "hero", "--fps", 30)

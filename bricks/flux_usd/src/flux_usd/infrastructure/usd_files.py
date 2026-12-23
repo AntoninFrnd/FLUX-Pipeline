@@ -11,6 +11,7 @@ and editing a cached layer would change the scene open in the DCC.
 from __future__ import annotations
 
 import os
+import uuid
 from pathlib import Path, PureWindowsPath
 
 from pxr import Sdf, Tf, Usd, UsdUtils
@@ -81,12 +82,16 @@ def write_layer(layer: Sdf.Layer, source_folder: Path, destination: Path) -> Non
         return _relative_path(path, source_folder, destination.parent)
 
     UsdUtils.ModifyAssetPaths(layer, relative)
+    # Written beside, then put in place in one move: nobody reads a half-written file, a failure keeps the old one.
+    temporary = destination.with_name(f"{destination.stem}.{uuid.uuid4().hex}{destination.suffix}")
     try:
-        is_written = layer.Export(str(destination))
-    except Tf.ErrorException as exc:
+        if not layer.Export(str(temporary)):
+            raise UsdFileError(f"{destination} cannot be written")
+        temporary.replace(destination)
+    except (Tf.ErrorException, OSError) as exc:
         raise UsdFileError(f"{destination} cannot be written: {exc}") from exc
-    if not is_written:
-        raise UsdFileError(f"{destination} cannot be written")
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _relative_path(path: str, source_folder: Path, result_folder: Path) -> str:
