@@ -30,6 +30,10 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(clean_environment(environ, windows=True), {"PATH": "p"})
         self.assertEqual(clean_environment(environ, windows=False), {"HOME": "/h", "PATH": "p"})
 
+    def test_the_key_log_an_antivirus_sets_in_flux_is_removed(self):
+        environ = {"SSLKEYLOGFILE": r"\\.\aswMonFltProxy\1", "PATH": "p"}
+        self.assertEqual(clean_environment(environ, windows=True), {"PATH": "p"})
+
     def test_every_argument_is_quoted(self):
         command = start_command([r"C:\Program Files\Maya\bin\maya.exe", r"D:\prod\shot 010.ma"])
         self.assertEqual(command, r'start "" "C:\Program Files\Maya\bin\maya.exe" "D:\prod\shot 010.ma"')

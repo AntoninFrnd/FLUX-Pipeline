@@ -9,7 +9,8 @@ from collections.abc import Mapping, Sequence
 
 # Variables the launcher's own runtime sets that must not reach a DCC. A PyInstaller bundle sets PYTHON*,
 # _MEIPASS and SSL_CERT_*; the Microsoft Store Python sets PYTHONUSERBASE, so Houdini (also Python 3.13)
-# would import the pip usd-core pxr instead of its own and break every LOP stage.
+# would import the pip usd-core pxr instead of its own and break every LOP stage. An antivirus sets
+# SSLKEYLOGFILE in FLUX only: Maya's OpenSSL dies on it ("no OPENSSL_Applink") at its first secure connection.
 LEAKING_VARIABLES: tuple[str, ...] = (
     "_MEIPASS",
     "_MEIPASS2",
@@ -26,6 +27,7 @@ LEAKING_VARIABLES: tuple[str, ...] = (
     "PYTHONUSERBASE",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
+    "SSLKEYLOGFILE",
     "LD_LIBRARY_PATH",
     "DYLD_LIBRARY_PATH",
 )
