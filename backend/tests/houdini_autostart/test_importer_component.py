@@ -303,5 +303,18 @@ class ImporterComponent(unittest.TestCase):
         compile(flux_importer_lop_hda.APPLY_COMPONENT, "apply", "exec")
 
 
+class ImporterOffline(unittest.TestCase):
+    def test_resolve_without_flux_keeps_the_import(self) -> None:
+        ns: dict = {}
+        exec(flux_importer_hda._MODULE_FUNCTIONS, ns)
+        node = _Node(project="proj", source_mode="tokens", resolved_path="/p/hero.usda")
+
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("refused")):
+            ns["resolve_path"](node)
+
+        self.assertEqual(node.evalParm("resolved_path"), "/p/hero.usda")
+        self.assertIn("FLUX injoignable", node.evalParm("status_msg"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -46,7 +46,7 @@ try:
         exec(json.loads(_r.read())["code"], globals())
 except Exception as _offline_err:
     # Safe stubs so the HDA never hard-errors when FLUX is not running.
-    # resolve_path tente une reconnexion à chaque appel (bouton ↺ Resolve).
+    # Every button tries to reach FLUX again, then says it is offline.
     def _try_reconnect():
         try:
             with urllib.request.urlopen(
@@ -62,12 +62,15 @@ except Exception as _offline_err:
                "menu_step","menu_task","menu_variant","menu_version",
                "menu_lib_item","menu_lib_version","menu_lib_type","menu_lib_seq"):
         globals()[_n] = _dead_menu
-    def resolve_path(node):
+    def _offline(node, name):
         if _try_reconnect():
-            globals()["resolve_path"](node)
+            globals()[name](node)
             return
         node.parm("status_msg").set("FLUX offline : démarre le backend puis clique ↺ Resolve")
-    move_to_local = use_hub = on_created = on_loaded = on_lib_filter = on_component_toggle = _noop
+    def resolve_path(node): _offline(node, "resolve_path")
+    def move_to_local(node): _offline(node, "move_to_local")
+    def use_hub(node): _offline(node, "use_hub")
+    on_created = on_loaded = on_lib_filter = on_component_toggle = _noop
     on_dept_change = on_kind_change = _noop
 '''
 
@@ -112,7 +115,7 @@ def _get(path, _timeout=1.5, **params):
         with urllib.request.urlopen(url, timeout=_timeout) as r:
             return json.loads(r.read())
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
 
 # Resolve opens the USD in the backend (skeleton probe, component): the first pxr import
 # of the sidecar alone can exceed the menus' 1.5 s, and a timeout emptied the path
@@ -129,7 +132,7 @@ def _post(path, payload, _timeout=_RESOLVE_TIMEOUT):
         with urllib.request.urlopen(req, timeout=_timeout) as r:
             return json.loads(r.read())
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
 
 def _set_status(node, msg):
     p = node.parm("status_msg")
@@ -258,7 +261,9 @@ def on_kind_change(node):
 
 
 def _library(node):
-    project = _pval(node, "project")
+    return _project_library(_pval(node, "project"))
+
+def _project_library(project):
     if not project:
         return []
     return _cached(f"library:{project}",
@@ -667,6 +672,9 @@ def _reload_sop(node):
                 pass
 
 def _apply(node, r):
+    if r.get("_offline"):                    # never empty an import that works
+        _set_status(node, "Import actuel garde : " + r["error"])
+        return
     p = node.parm("resolved_path")
     if r.get("ok") and r.get("path"):
         if p: p.set(r["path"])
@@ -730,8 +738,8 @@ def move_to_local(node):
 # ── use hub ───────────────────────────────────────────────────────────────────
 
 def use_hub(node):
-    _set_status(node, "Opening FLUX Hub…")
-    _get("/dcc/houdini/importer/open_hub")
+    r = _get("/dcc/houdini/importer/open_hub")
+    _set_status(node, r["error"] if r.get("_offline") else "Opening FLUX Hub…")
 
 
 # ── lifecycle ─────────────────────────────────────────────────────────────────
@@ -744,7 +752,7 @@ def _prefetch(node):
         if project:
             _cached(f"tokens:{project}",
                     lambda: _get("/dcc/houdini/importer/tokens", project=project).get("tokens", {}))
-            _library(node)
+            _project_library(project)        # never the node: it can be deleted meanwhile
     threading.Thread(target=_work, daemon=True).start()
 
 def on_created(node):
@@ -1152,7 +1160,7 @@ except Exception:
 _hda_def.save(_HDA_PATH)
 
 # ── 7. Install and clean up ───────────────────────────────────────────────────
-hou.hda.installFile(_HDA_PATH, oplibraries_file=None, change_oplibraries_file=False)
+hou.hda.installFile(_HDA_PATH, "Scanned Asset Library Directories", change_oplibraries_file=False)
 _geo.destroy()
 {RESTORE}
 result = {{"ok": True, "path": _HDA_PATH, "node_type": _NODE_NAME}}

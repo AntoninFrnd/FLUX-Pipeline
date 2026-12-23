@@ -117,7 +117,7 @@ def _post(path, payload, timeout=900):
         except Exception:
             return {"ok": False, "error": str(exc)}
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "FLUX injoignable (%s)" % exc}
 
 _TTL = 30.0
 _cache = {}
@@ -157,7 +157,9 @@ def _projects():
     return _cached("projects", fetch)
 
 def _tokens(node):
-    project = _pval(node, "project")
+    return _project_tokens(_pval(node, "project"))
+
+def _project_tokens(project):
     if not project:
         return {}
     def fetch():
@@ -310,11 +312,10 @@ def export_geo(node):
     threading.Thread(target=_work, daemon=True).start()
 
 def _prefetch(node):
-    project = _pval(node, "project")
+    project = _pval(node, "project")         # read here: the node can be deleted before the thread runs
     def _work():
         _projects()
-        if project:
-            _tokens(node)
+        _project_tokens(project)
     threading.Thread(target=_work, daemon=True).start()
 
 def on_created(node):
