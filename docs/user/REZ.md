@@ -75,8 +75,11 @@ démarrage du backend.
 | `FLUX_DESIGNER_PORT` | Port Designer. | `7040` |
 | `FLUX_MARI_PORT` | Port Mari. | `7070` |
 
-Priorité pour un exécutable : chemin choisi dans les réglages FLUX, puis la variable, puis la
-détection automatique (registre Windows, launcher Epic, dossiers par défaut). Une variable qui
+Priorité pour un exécutable : version choisie dans les réglages du projet, puis chemin choisi dans les
+réglages FLUX, puis la variable, puis la détection automatique (registre Windows, launcher Epic, dossiers
+par défaut). La version du projet est cherchée dans le chemin choisi et la variable, ou sans variable dans
+la détection ; si aucun n'a cette version, FLUX ne lance rien et le dit. Elle vaut aussi pour les outils
+de fond (hython, mayapy). Une variable qui
 désigne un fichier absent est signalée une fois dans le log et ignorée. Un chemin venant de la
 variable n'est pas enregistré dans les réglages.
 
