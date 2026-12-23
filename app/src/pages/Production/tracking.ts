@@ -188,6 +188,13 @@ export function patchTrackingDetail(state: ProductionState, entityId: string, ta
   return { ...next, assets: next.assets.map(patch), shots: next.shots.map(patch) }
 }
 
+/** The first thing to create on an empty page: an asset, a sequence, then a shot; null once the page has rows. */
+export function firstToCreate(state: ProductionState, mode: 'asset' | 'shot'): 'asset' | 'seq' | 'shot' | null {
+  if (mode === 'asset') return state.assets.length ? null : 'asset'
+  if (!state.sequences.length) return 'seq'
+  return state.shots.length ? null : 'shot'
+}
+
 export function trackingLocked(state: ProductionState, entity: TrackingEntity): boolean {
   return 'seq_id' in entity && Boolean(entity.locked || state.sequences.find(s => s.id === entity.seq_id)?.locked)
 }
