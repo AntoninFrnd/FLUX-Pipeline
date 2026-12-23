@@ -173,8 +173,9 @@ def render_apply(production: Document, seq: str, push: list[Document], create: l
     return render_sync.apply(_timeline(), production, seq, push, create)
 
 
-def _saved_at(version: Document) -> str:
-    return str(version.get("date") or "")
+def _saved_at(version: Document) -> tuple[str, str]:
+    """Date then version: the date has no fraction of a second, two quick saves share it."""
+    return str(version.get("date") or ""), str(version["version"])
 
 
 def _check_name(kind: str, value: str) -> str:

@@ -224,6 +224,16 @@ class Routes(unittest.TestCase):
         listed = self.client.post("/work/versions", json=rig).json()["versions"]
         self.assertEqual({version["software"] for version in listed}, {"maya", "houdini"})
 
+    def test_two_saves_in_the_same_second_stay_newest_first(self) -> None:
+        saved = {"state": "ok", "scene": "x.hip", "date": "2026-01-01T10:00:00+00:00"}
+        stored = [{**saved, "version": "w001"}, {**saved, "version": "w002"}]
+        ref = _shot("010", "0020", "fx")
+
+        with mock.patch.object(ws, "list_versions", side_effect=[[], stored]):
+            listed = ws.work_versions(self.project, ref)
+
+        self.assertEqual([version["version"] for version in listed], ["w002", "w001"])
+
 
 if __name__ == "__main__":
     unittest.main()

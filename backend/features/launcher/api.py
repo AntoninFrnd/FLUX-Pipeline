@@ -81,7 +81,10 @@ def list_dcc_candidates(dcc_key: str) -> list[str]:
 def installed_versions() -> dict[str, list[str]]:
     """{launcher key: versions on this machine, best first} of every DCC; [] when none can be told."""
     detector = _detector()
-    return {launcher_key: list(detector.versions(launcher_key)) for launcher_key in sorted(LAUNCHER_KEYS)}
+    installed: dict[str, list[str]] = {}
+    for launcher_key in sorted(LAUNCHER_KEYS):
+        installed[launcher_key] = list(detector.versions(launcher_key))
+    return installed
 
 
 def resolve_exe(dcc_name: str) -> str | None:
