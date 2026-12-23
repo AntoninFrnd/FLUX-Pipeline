@@ -128,6 +128,7 @@ app_datas = [
 # bricks/flux_render/src: Tractor jobs, bridge, farm Shares, render settings, freeze behind features.render.api (step 7).
 # bricks/flux_flows/src: the flow engine, its nodes and shipped flows, its routes and server (bricks step 7).
 # bricks/flux_notify/src: notify settings, send queue, Discord bots and headless bot behind features.notify.api.
+# bricks/flux_usd/src: read, clean and check a USD file per department.
 pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(ROOT / "bricks" / "flux_naming" / "src"),
           str(ROOT / "bricks" / "flux_runtime" / "src"), str(ROOT / "bricks" / "flux_dispatcher" / "src"),
           str(ROOT / "bricks" / "flux_activity" / "src"), str(ROOT / "bricks" / "flux_launcher" / "src"),
@@ -142,6 +143,7 @@ pathex = [str(ROOT / "backend"), str(ROOT / "bricks" / "flux_contracts"), str(RO
           str(ROOT / "bricks" / "flux_folders" / "src"),
           str(ROOT / "bricks" / "flux_render" / "src"),
           str(ROOT / "bricks" / "flux_notify" / "src"),
+          str(ROOT / "bricks" / "flux_usd" / "src"),
           str(ROOT / "bricks" / "flux_flows" / "src")]
 
 a = Analysis(
