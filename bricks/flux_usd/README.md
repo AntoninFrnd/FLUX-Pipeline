@@ -1,8 +1,8 @@
 # flux_usd
 
 Reads, cleans and checks one USD file written by the native export of Maya or Houdini, department by department
-(model, look, rig, anim, camera), then assembles the published files. Imports nothing from FLUX, only `pxr`: usd-core in the backend, the one of the DCC
-inside Maya and Houdini. The five departments share one code path: what differs is their row in `core/departments.py`.
+(model, look, rig, anim, cfx, fx, camera), then assembles the published files. Imports nothing from FLUX, only `pxr`:
+usd-core in the backend, the one of the DCC inside Maya and Houdini. The departments share one code path: what differs is their row in `core/departments.py`.
 
 `services/format/` works on one file. `services/assembly/` puts files together: it writes paths, never a copy of the work.
 
@@ -10,24 +10,35 @@ inside Maya and Houdini. The five departments share one code path: what differs 
 | --- | --- |
 | `core/departments.py` | the table of the departments: what each keeps, writes, drops and checks |
 | `core/component_plan.py` | `ComponentPlan`: the file of each department of one asset |
+| `core/assembly_plan.py` | `AssemblyPlan`, `AssetCopy`: the copies of a decor and the layers that place them |
+| `core/shot_plan.py` | `ShotPlan`, `Element`, `SHOT_ORDER`: the casting of a shot, and which department wins |
 | `core/reports.py` | `FileSummary`, `CleanReport`, `BuildReport`, `Finding`, `UsdFileError` |
 | `infrastructure/usd_files.py` | open a file without the USD cache, follow and rewrite the paths in it |
 | `services/format/inspection.py` | `inspect_file`: what a file holds |
 | `services/format/cleaning.py` | `clean_file`: native export to department file, the export is never modified |
 | `services/format/content.py` | removes what a department must not carry, variants included |
-| `services/format/root.py` | one root prim with the name of the entity, links kept |
+| `services/format/root.py` | one root, the name of the asset or the path of the element in its shot, links kept |
 | `services/format/textures.py` | colour space of each texture |
 | `services/format/checking.py` | `check_file`: problems, blocking or warning, with where and why |
 | `services/assembly/component.py` | `build_component`: the assembled asset |
+| `services/assembly/assembly.py` | `build_assembly`: the decor |
+| `services/assembly/shot.py` | `build_shot`: the shot |
+| `services/assembly/layers.py` | what the three builders share: files that cannot be read, new layers, copies of an asset |
 | `services/assembly/fitting.py` | do the departments fit together: removed parts, skin weights, units, default variants |
 | `services/assembly/variants.py` | the variants of an asset, nested sets included |
-| `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component` |
+| `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component`, `build-assembly`, `build-shot` |
 
 ```
-python -m flux_usd clean export.usda hero_model.usd --department model --name hero --fps 25
-python -m flux_usd check hero_model.usd --department model --name hero --fps 25
+python -m flux_usd clean export.usda hero_model.usd --department model --prim hero --fps 25
+python -m flux_usd check hero_model.usd --department model --prim hero --fps 25
 python -m flux_usd build-component hero.json asset/usd/component/main
+python -m flux_usd clean export.usda hero01.usd --department anim --prim /assets/char/hero01 --fps 25
+python -m flux_usd build-assembly street.json street/usd
+python -m flux_usd build-shot sh0020.json sh0020/usd/stage
 ```
+
+`--prim` is the name of the asset, or for a file of a shot (anim, cfx, fx) the path of its element. An anim or cfx file
+only writes on an asset that the casting brings; an fx file brings its own geometry and materials.
 
 `hero.json`, its paths relative to itself:
 `{"name": "hero", "file_stem": "hero_component", "geometry": "model/live/hero.usd", "look": "look/live/hero.usd"}`.
@@ -39,9 +50,28 @@ true` builds anyway. A component already there still follows its `live/` paths: 
 together, build it with the paths of those versions. Build again after each publish: new work shows up alone, but the variant names and the size known
 before loading are those of the last build.
 
+`street.json` and `sh0020.json`, their paths relative to themselves too:
+
+```json
+{"name": "street", "file_stem": "street", "fps": 25,
+ "copies": [{"name": "lamp01", "asset_type": "prop", "file": "lamp/usd/component/main/lamp.usda",
+             "variants": {"lod": "low"}}],
+ "layers": ["dressing/live/street.usd"]}
+```
+```json
+{"file_stem": "sh0020", "fps": 25, "frame_range": [1001, 1100],
+ "copies": [{"name": "hero01", "asset_type": "char", "file": "hero/usd/component/main/hero_component.usda"}],
+ "layers": {"layout": ["layout/live/sh0020.usd"], "sequence": ["light.usd", "decor.usd"]},
+ "elements": {"animation": [{"prim": "/assets/char/hero01", "file": "anim/live/hero01.usd"}]},
+ "removed": ["/sets/street"]}
+```
+
+In `elements`, anim files go under `animation`, cfx files under `simulation`, fx files under `fx`.
+
 Blocking: unreadable file, frame rate other than the project's, texture without a colour space. The rest warns; going
 past a warning, and writing why, is the job of the caller.
 
 Limits: units are never converted, only compared. The content of a referenced USD is reported and not cleaned;
-sublayers are merged. In an anim file, points without time samples are removed: they are the rest shape.
+sublayers are merged. An fx file with one cache per frame is not stitched. In an anim or cfx file, points without time
+samples are removed: they are the rest shape.
 The fit is read from the files alone: same number of points in another order, or a renamed UV set, is not seen.
