@@ -1,1 +1,1 @@
-"""Assembly level: put the published files together, never copy them."""
+"""Assembly level: build the asset, the decor and the shot from the published files."""

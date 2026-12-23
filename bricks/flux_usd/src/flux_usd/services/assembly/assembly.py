@@ -1,6 +1,7 @@
 """Build a decor: copies of assets, placed by the set dressing.
 
-`assembly.usda` is what the shots reference. It only stacks the dressing over `contents.usda`, the list of the copies.
+`<file_stem>.usda` is what the shots reference. It only stacks the dressing over `<file_stem>_contents.usda`, the list
+of the copies.
 """
 
 # pxr ships no type stubs.
@@ -18,9 +19,6 @@ from pxr import Kind, Sdf, Usd
 from flux_usd.core.assembly_plan import AssemblyPlan, AssetCopy
 from flux_usd.core.reports import BuildReport, Finding, Level, UsdFileError
 from flux_usd.infrastructure.usd_files import open_copy, write_layer
-
-ASSEMBLY_FILE = "assembly.usda"
-CONTENTS_FILE = "contents.usda"
 
 
 def build_assembly(plan: AssemblyPlan, folder: Path) -> BuildReport:
@@ -57,10 +55,12 @@ def _entry_layer(plan: AssemblyPlan, contents: str) -> Sdf.Layer:
 
 def _write_decor(plan: AssemblyPlan, contents: Sdf.Layer, folder: Path) -> list[str]:
     """Write both files of the decor; returns them, the one to open first."""
+    entry_file = folder / f"{plan.file_stem}.usda"
+    contents_file = folder / f"{plan.file_stem}_contents.usda"
     # The entry last: whoever opens it finds the other one.
-    write_layer(contents, folder, folder / CONTENTS_FILE)
-    write_layer(_entry_layer(plan, f"./{CONTENTS_FILE}"), folder, folder / ASSEMBLY_FILE)
-    return [str(folder / name) for name in (ASSEMBLY_FILE, CONTENTS_FILE)]
+    write_layer(contents, folder, contents_file)
+    write_layer(_entry_layer(plan, f"./{contents_file.name}"), folder, entry_file)
+    return [str(entry_file), str(contents_file)]
 
 
 def _decor_warnings(plan: AssemblyPlan, contents: Sdf.Layer) -> list[Finding]:

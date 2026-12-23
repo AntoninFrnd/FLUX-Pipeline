@@ -32,6 +32,8 @@ class AssemblyPlan:
 
     name: str
     """Name of the root prim."""
+    file_stem: str
+    """Name of the file to open, without extension: the brick knows no naming rule."""
     fps: float
     copies: tuple[AssetCopy, ...]
     layers: tuple[Path, ...] = ()

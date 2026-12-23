@@ -139,7 +139,7 @@ def "sets" (
 )
 {
     def "street" (
-        prepend references = @../../street/assembly.usda@
+        prepend references = @../../street/proj_street.usda@
     )
     {
     }
@@ -195,7 +195,7 @@ class ShotTestCase(AssemblyTestCase):
         self.built = self.folder / "shot"
 
     def build(self, **options):
-        return build_shot(ShotPlan(25, (1, 10), **options), self.built)
+        return build_shot(ShotPlan("proj_sh0020", 25, (1, 10), **options), self.built)
 
     def open(self, **options):
         report = self.build(**options)
@@ -212,7 +212,7 @@ class ShotTestCase(AssemblyTestCase):
         """The decor of the sequence: a street with two lamps."""
         lamp = self.publish("lamp")
         lamps = tuple(AssetCopy(name, "prop", lamp) for name in ("lamp01", "lamp02"))
-        build_assembly(AssemblyPlan("street", 25, lamps), self.folder / "street")
+        build_assembly(AssemblyPlan("street", "proj_street", 25, lamps), self.folder / "street")
         return self.layer("sequence/decor/decor.usda", SEQUENCE_DECOR)
 
 
@@ -283,7 +283,10 @@ class WholeShotTests(ShotTestCase):
 
     def test_every_path_is_relative(self):
         files = sorted(self.built.iterdir())
-        self.assertEqual([file.name for file in files], ["animation.usda", "casting.usda", "shot.usda"])
+        self.assertEqual(
+            [file.name for file in files],
+            ["proj_sh0020.usda", "proj_sh0020_animation.usda", "proj_sh0020_casting.usda"],
+        )
         for file in files:
             for path in Sdf.Layer.OpenAsAnonymous(str(file)).GetExternalReferences():
                 self.assertTrue(path.startswith(("./", "../")), path)
@@ -316,7 +319,7 @@ class ShotRuleTests(ShotTestCase):
 
     def test_decor_cast_by_the_shot_replaces_the_one_of_the_sequence(self):
         crate = AssetCopy("crate01", "prop", self.publish("crate"))
-        decor = build_assembly(AssemblyPlan("street", 25, (crate,)), self.folder / "other").files[0]
+        decor = build_assembly(AssemblyPlan("street", "proj_street", 25, (crate,)), self.folder / "other").files[0]
         copy = AssetCopy("street", "set", Path(decor), is_decor=True)
         stage = self.open(copies=(copy,), layers={"sequence": (self.sequence_decor(),)})
         props = stage.GetPrimAtPath("/sets/street/prop").GetChildren()
@@ -369,10 +372,11 @@ class ShotRuleTests(ShotTestCase):
             {"copies": oaks},
         ):
             with self.subTest(options), self.assertRaises(ValueError):
-                ShotPlan(25, (1, 10), **options)
+                ShotPlan("proj_sh0020", 25, (1, 10), **options)
 
     def test_plan_in_json(self):
         document = {
+            "file_stem": "proj_sh0020",
             "fps": 25,
             "frame_range": [1, 10],
             "copies": [{"name": "hero01", "asset_type": "char", "file": "hero.usda", "variants": {"lod": "low"}}],
@@ -381,6 +385,7 @@ class ShotRuleTests(ShotTestCase):
             "removed": ["/sets/street"],
         }
         expected = ShotPlan(
+            file_stem="proj_sh0020",
             fps=25,
             frame_range=(1, 10),
             copies=(AssetCopy("hero01", "char", self.folder / "hero.usda", {"lod": "low"}),),

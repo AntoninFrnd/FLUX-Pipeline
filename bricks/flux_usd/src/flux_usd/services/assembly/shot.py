@@ -1,7 +1,7 @@
 """Build a shot: its casting, and the layers of the departments stacked in the order of `SHOT_ORDER`.
 
-`shot.usda` only stacks. The copies are in `casting.usda`, and a department that works element by element has a small
-file with its name, which stacks the file of each element: two characters are published apart.
+`<file_stem>.usda` only stacks. The copies are in `<file_stem>_casting.usda`, and a department that works element by
+element has a small file with its name, which stacks the file of each element: two characters are published apart.
 """
 
 # pxr ships no type stubs.
@@ -28,8 +28,6 @@ from flux_usd.services.assembly.assembly import (
     new_layer,
     open_unloaded,
 )
-
-SHOT_FILE = "shot.usda"
 
 _Stages = dict[Element, Usd.Stage]
 
@@ -116,13 +114,14 @@ def _entry_layer(plan: ShotPlan, generated: dict[str, str]) -> Sdf.Layer:
 
 def _write_shot(plan: ShotPlan, generated: dict[str, Sdf.Layer], folder: Path) -> list[str]:
     """Write every file of the shot; returns them, the one to open first."""
-    names = {department: f"{department}.usda" for department in generated}
+    entry_file = folder / f"{plan.file_stem}.usda"
+    names = {department: f"{plan.file_stem}_{department}.usda" for department in generated}
     # The entry last: whoever opens it finds the others.
     for department, layer in generated.items():
         write_layer(layer, folder, folder / names[department])
     entry = _entry_layer(plan, {department: f"./{name}" for department, name in names.items()})
-    write_layer(entry, folder, folder / SHOT_FILE)
-    return [str(folder / name) for name in (SHOT_FILE, *names.values())]
+    write_layer(entry, folder, entry_file)
+    return [str(entry_file), *(str(folder / name) for name in names.values())]
 
 
 def _shot_warnings(plan: ShotPlan, generated: dict[str, Sdf.Layer]) -> list[Finding]:

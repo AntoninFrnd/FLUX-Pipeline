@@ -60,6 +60,8 @@ class Element:
 class ShotPlan:
     """A shot to build."""
 
+    file_stem: str
+    """Name of the file to open, without extension: the brick knows no naming rule."""
     fps: float
     frame_range: tuple[float, float]
     """First and last frame of the cut, without the handles."""

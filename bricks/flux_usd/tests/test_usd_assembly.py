@@ -160,7 +160,7 @@ class AssemblyTests(AssemblyTestCase):
         self.built = self.folder / "street" / "assembly"
 
     def build(self, *copies, **options):
-        return build_assembly(AssemblyPlan("street", 25, copies, **options), self.built)
+        return build_assembly(AssemblyPlan("street", "proj_street", 25, copies, **options), self.built)
 
     def open(self, *copies, **options):
         report = self.build(*copies, **options)
@@ -186,10 +186,11 @@ class AssemblyTests(AssemblyTestCase):
     def test_paths_are_relative_and_follow_live(self):
         self.publish("lamp")
         report = self.build(self.lamp())
-        self.assertEqual([Path(file).name for file in report.files], ["assembly.usda", "contents.usda"])
+        self.assertEqual([Path(file).name for file in report.files], ["proj_street.usda", "proj_street_contents.usda"])
 
         paths = [Sdf.Layer.OpenAsAnonymous(file).GetExternalReferences() for file in report.files]
-        self.assertEqual([list(found) for found in paths], [["./contents.usda"], ["../../assets/lamp/live/lamp.usda"]])
+        expected = [["./proj_street_contents.usda"], ["../../assets/lamp/live/lamp.usda"]]
+        self.assertEqual([list(found) for found in paths], expected)
 
     def test_republished_asset_shows_up_without_building(self):
         self.publish("lamp")
@@ -218,7 +219,7 @@ class AssemblyTests(AssemblyTestCase):
 
     def test_only_assets_are_shared(self):
         self.publish("lamp")
-        house = build_assembly(AssemblyPlan("house", 25, (self.lamp(),)), self.folder / "house").files[0]
+        house = build_assembly(AssemblyPlan("house", "proj_house", 25, (self.lamp(),)), self.folder / "house").files[0]
         inner = AssetCopy("house01", "set", Path(house), is_decor=True)
         stage = self.open(self.lamp(), self.lamp("lamp02"), inner)
 
@@ -269,12 +270,15 @@ class AssemblyTests(AssemblyTestCase):
     def test_plan_in_json(self):
         document = {
             "name": "street",
+            "file_stem": "proj_street",
             "fps": 25,
             "copies": [{"name": "lamp01", "asset_type": "prop", "file": "assets/lamp/live/lamp.usda"}],
             "layers": ["dressing.usda"],
         }
         plan = read_assembly_plan(json.loads(json.dumps(document)), self.folder)
-        self.assertEqual(plan, AssemblyPlan("street", 25, (self.lamp(),), (self.folder / "dressing.usda",)))
+        self.assertEqual(
+            plan, AssemblyPlan("street", "proj_street", 25, (self.lamp(),), (self.folder / "dressing.usda",))
+        )
 
         for wrong in ({**document, "color": "red"}, {"name": "street", "fps": 25}):
             with self.assertRaises(ValueError):
