@@ -98,9 +98,15 @@ def _name(label: str, raw: str, reserved: frozenset[str]) -> str:
     name = format_token(raw)
     if not name or validate_token(name) is not None:
         raise ValueError(f"{label} : donne un nom avec des lettres et des chiffres")
-    if name.lower() in reserved or is_version_label(name.lower()) or _WORK_VERSION.fullmatch(name):
+    if is_reserved_name(name, reserved):
         raise ValueError(f"{label} : le nom {name} est réservé par FLUX")
     return name
+
+
+def is_reserved_name(name: str, reserved: frozenset[str]) -> bool:
+    """True for a name FLUX keeps for itself: *reserved*, a published version or a work version."""
+    lowered = name.lower()
+    return lowered in reserved or is_version_label(lowered) or _WORK_VERSION.fullmatch(name) is not None
 
 
 def _entity_name(label: str, value: str) -> str:

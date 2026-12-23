@@ -6,16 +6,18 @@ usd/ and the {step} / {task} / ... folders are born with a publish, a saved work
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import cast
 
 from flux_naming import layout
-from flux_naming.constants import ASSETS_DIR, SHOTS_DIR
+from flux_naming.constants import ASSETS_DIR, RESERVED_DIRS, SHOTS_DIR
 from flux_naming.naming import format_token, validate_token
 from flux_naming.tokens import names_of_type, shot_key, type_of_name
 from flux_runtime.logs import get_logger
 
 from flux_folders.core.ports import TokenStore
+from flux_folders.services.task_folders import is_reserved_name
 
 log = get_logger(__name__)
 
@@ -64,24 +66,29 @@ class Assets:
         return asset_path
 
     def heal_from_disk(self, project_path: Path) -> int:
-        """Register on-disk assets / sequences / shots that have no token yet; the number of tokens added.
+        """Register on-disk assets / sequences / shots / steps that have no token yet; the number of tokens added.
 
-        Scans assets/{type}/{name} and shots/[{ep}/]{seq}/{shot} (the episode level is read when the project has ep
+        Scans assets/{type}/{name}/{step} and shots/[{ep}/]{seq}/{shot}/{step} (the episode level is read when the project has ep
         tokens). Only folders whose names are valid token values are taken. Idempotent and non-destructive.
         """
         tokens = self._tokens.load(project_path)
         names = cast("dict[str, object]", tokens.setdefault("name", {}))
         seqs = cast("dict[str, object]", tokens.setdefault("seq", {}))
         shots = cast("dict[str, object]", tokens.setdefault("shot", {}))
+        asset_steps = cast("list[str]", tokens.setdefault("step", []))
+        shot_steps = cast("list[str]", tokens.setdefault("step_shot", []))
         added = 0
 
         for type_dir in _subdirs(project_path / ASSETS_DIR):
             if type_dir.name not in tokens.get("type", []):
                 continue
             for asset_dir in _subdirs(type_dir):
-                if asset_dir.name not in names and validate_token(asset_dir.name) is None:
+                if validate_token(asset_dir.name) is not None:
+                    continue
+                if asset_dir.name not in names:
                     names[asset_dir.name] = type_dir.name
                     added += 1
+                added += _add_new_steps(asset_dir, asset_steps)
 
         shots_root = project_path / SHOTS_DIR
         seq_dirs: list[tuple[str | None, Path]] = []
@@ -99,14 +106,17 @@ class Assets:
                 seqs[seq_dir.name] = ep
                 added += 1
             for shot_dir in _subdirs(seq_dir):
+                if not shot_dir.name.isdigit():
+                    continue
                 key = shot_key(seq_dir.name, shot_dir.name)
-                if shot_dir.name.isdigit() and key not in shots:
+                if key not in shots:
                     shots[key] = {}
                     added += 1
+                added += _add_new_steps(shot_dir, shot_steps)
 
         if added:
             self._tokens.save(project_path, tokens)
-            log.info("Token auto-heal: added %d name/seq/shot token(s) for %s", added, project_path)
+            log.info("Token auto-heal: added %d name/seq/shot/step token(s) for %s", added, project_path)
         return added
 
     def names(self, project_path: Path, type_: str | None = None) -> list[str]:
@@ -117,12 +127,29 @@ class Assets:
         return sorted(cast("dict[str, object]", tokens.get("name", {})))
 
 
+def _add_new_steps(entity_dir: Path, known: list[str]) -> int:
+    """Add to *known* the step folders of an asset or a shot made outside FLUX; the number added.
+
+    A step missing from the tokens is neither offered by the Publisher nor accepted by a publish.
+    """
+    added = 0
+    for step_dir in _subdirs(entity_dir):
+        name = step_dir.name
+        if name in known or validate_token(name) is not None or is_reserved_name(name, RESERVED_DIRS):
+            continue
+        known.append(name)
+        added += 1
+    return added
+
+
 def _subdirs(folder: Path) -> list[Path]:
+    """Visible child folders. os.scandir: on a share, one round trip for the folder instead of one per child."""
+    children: list[Path] = []
     try:
-        children: list[Path] = []
-        for child in folder.iterdir():
-            if child.is_dir() and not child.name.startswith("."):
-                children.append(child)
-        return children
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                if entry.is_dir() and not entry.name.startswith("."):
+                    children.append(Path(entry.path))
     except OSError:
         return []
+    return children
