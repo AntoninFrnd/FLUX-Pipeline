@@ -55,7 +55,7 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     job, info = _render_plan(ctx, inputs, params, dry=True)
     frames = info["frames"]
     text = (
-        f"rendrait {info['usd']} frames {frames[0]}-{frames[1]} ({len(job.tasks)} tache(s), {info['backend']}) "
+        f"rendrait {info['usd']} frames {frames[0]}-{frames[1]} ({len(job.tasks)} tâche(s), {info['backend']}) "
         f"dans {info['output']}"
     )
     lines = [{"kind": "dispatch", "text_fr": text, "path": info["output"]}]
@@ -72,30 +72,30 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "seq",
             "str",
-            "Sequence du plan a rendre (ou usd)",
+            "Séquence du plan à rendre (ou usd)",
             "Sequence of the shot to render (or usd)",
             "010",
             tokens="seq",
         ),
-        port("shot", "str", "Plan a rendre (0010)", "Shot to render (0010)", "0010", tokens="shot"),
+        port("shot", "str", "Plan à rendre (0010)", "Shot to render (0010)", "0010", tokens="shot"),
         port(
             "usd",
             "path",
-            "Ou un USD publie a rendre (a la place du plan)",
+            "Ou un USD publié à rendre (à la place du plan)",
             "Or a published USD to render (instead of the shot)",
             "$FLUX/proj/shots/010/0010/usd/stage/last/proj_sq010_sh0010_stage_last.usda",
         ),
         port(
             "frame_start",
             "int",
-            "Premiere frame (vide : celle du plan ou du USD)",
+            "Première frame (vide : celle du plan ou du USD)",
             "First frame (empty: the shot's or the USD's)",
             1001,
         ),
         port(
             "frame_end",
             "int",
-            "Derniere frame (vide : celle du plan ou du USD)",
+            "Dernière frame (vide : celle du plan ou du USD)",
             "Last frame (empty: the shot's or the USD's)",
             1100,
         ),
@@ -104,7 +104,7 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port("then", "exec"),
         port("on_error", "exec"),
         port(
-            "job_id", "str", "Le job envoye (a relier a WaitJob)", "The job sent (link it to WaitJob)", "tractor:1234"
+            "job_id", "str", "Le job envoyé (à relier à WaitJob)", "The job sent (link it to WaitJob)", "tractor:1234"
         ),
         port(
             "output",
@@ -113,8 +113,8 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "Images folder (render/vNNN)",
             "$FLUX/proj/shots/010/0010/render/render/main/v003",
         ),
-        port("usd", "path", "USD rendu (version gelee)", "Rendered USD (frozen version)"),
-        port("frames", "list[int]", "Plage rendue [debut, fin]", "Rendered range [start, end]", [1001, 1100]),
+        port("usd", "path", "USD rendu (version gelée)", "Rendered USD (frozen version)"),
+        port("frames", "list[int]", "Plage rendue [début, fin]", "Rendered range [start, end]", [1001, 1100]),
         port("backend", "str", "Backend du dispatcher (local, tractor)", "Dispatcher backend", "tractor"),
     ],
     params=[
@@ -131,14 +131,14 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "chunk_size",
             "int",
-            "Frames par tache (vide : config du dispatcher)",
+            "Frames par tâche (vide : config du dispatcher)",
             "Frames per task (empty: dispatcher config)",
             5,
         ),
         port(
             "freeze",
             "bool",
-            "Geler LAST -> vNNN avant le rendu (recommande)",
+            "Geler LAST -> vNNN avant le rendu (recommandé)",
             "Freeze LAST -> vNNN before rendering (recommended)",
             True,
             default=True,
@@ -146,7 +146,7 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "priority",
             "int",
-            "Priorite du job (vide : config du dispatcher)",
+            "Priorité du job (vide : config du dispatcher)",
             "Job priority (empty: dispatcher config)",
             100,
         ),
@@ -155,8 +155,8 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=simulate_render,
     shelf=99,
     aliases=["render", "rendu", "husk", "karma", "renderman", "farm", "tractor"],
-    doc_fr="Rend un plan (ou un USD publie) avec husk, Karma ou RenderMan : gele LAST -> vNNN, une tache par "
-    "paquet de frames, images dans render/vNNN. Envoye au dispatcher du pipe (local ou farm).",
+    doc_fr="Rend un plan (ou un USD publié) avec husk, Karma ou RenderMan : gèle LAST -> vNNN, une tâche par "
+    "paquet de frames, images dans render/vNNN. Envoyé au dispatcher du pipe (local ou farm).",
     doc_en="Renders a shot (or a published USD) with husk, Karma or RenderMan: freezes LAST -> vNNN, one task "
     "per chunk of frames, images in render/vNNN. Sent to the dispatcher of the pipe (local or farm).",
 )
@@ -170,7 +170,7 @@ def render_shot(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         report = _plugged_host().submit(job, _project_path(ctx))
     except RenderRefusedError as exc:
         raise NodeError(str(exc), code=ERROR_CODE) from exc
-    ctx.log(f"rendu {job.title} : job {report['job_id']} ({report['backend']}, {len(job.tasks)} tache(s))")
+    ctx.log(f"rendu {job.title} : job {report['job_id']} ({report['backend']}, {len(job.tasks)} tâche(s))")
     return _render_outputs(info, report["job_id"])
 
 
@@ -204,7 +204,7 @@ def _render_plan(ctx: NodeContext, inputs: Values, params: Values, dry: bool) ->
 
 def _plugged_host() -> RenderHost:
     if _host is None:
-        raise NodeError("RenderShot : aucun dispatcher branche pour preparer le rendu", code=ERROR_CODE)
+        raise NodeError("RenderShot : aucun dispatcher branché pour préparer le rendu", code=ERROR_CODE)
     return _host
 
 

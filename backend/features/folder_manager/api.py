@@ -3,8 +3,9 @@
 The engine is the flux_folders brick (bricks/flux_folders). This door plugs in what only FLUX knows: tokens.json
 (core.tokens_store), the setup folder (core.project_setup), the repository
 (locks, logical-key migration), the projects root (core.paths), the hython of the launcher, the HDA build code and
-the Painter presets of dcc.api, the shot stages of features.usd and backend/resources/scenes/houdini. Services are
-built at each call and read core.* through its modules, so tests that patch core.* or this door are followed.
+the Painter presets of dcc.api, the list of shot stages of features.usd and backend/resources/scenes/houdini.
+Services are built at each call and read core.* through its modules, so tests that patch core.* or this door are
+followed.
 """
 
 from __future__ import annotations
@@ -23,6 +24,10 @@ from flux_folders import (
     Projects,
     RenderScenes,
     Sequences,
+    TaskFolder,
+    TaskFolderRequest,
+    TaskFolders,
+    ensure_artist_folders,
     hython_name,
     is_direct_project_dir,
     preset_library,
@@ -37,6 +42,8 @@ __all__ = [
     "BUILTIN_PREFIX",
     "MIN_SHOT_BLOCKS",
     "PROJECT_SCHEMA",
+    "TaskFolder",
+    "TaskFolderRequest",
     "build_plan",
     "builtin_presets",
     "create_asset",
@@ -45,9 +52,11 @@ __all__ = [
     "create_sequence_render_scene",
     "create_sequence_render_scene_async",
     "create_shot",
+    "create_task_folder",
+    "ensure_artist_folders",
     "ensure_project_config",
-    "ensure_shot_base",
     "find_render_scene",
+    "find_task_folder",
     "heal_tokens_from_disk",
     "is_direct_project_dir",
     "is_locked",
@@ -70,7 +79,6 @@ __all__ = [
     "set_lock",
     "set_painter_presets",
     "shot_label_for",
-    "shot_step_dirs",
     "update_sequence",
     "validate_project_config",
     "with_setup",
@@ -146,7 +154,7 @@ def list_projects(projects_root: Path | None = None) -> list[str]:
 
 
 def create_asset(project_path: Path, type_: str, asset_name: str) -> Path:
-    """Create assets/{type}/{name}/ (+ usd/) and register the name token."""
+    """Create assets/{type}/{name}/ and register the name token."""
     return Assets(_TokenStore()).create(project_path, type_, asset_name)
 
 
@@ -194,20 +202,10 @@ def create_shot(
     seq_label: str | None = None,
     shot_label: str | None = None,
 ) -> Path:
-    """Create a shot with its step folders and its stage; FileExistsError when there."""
+    """Create a shot folder; FileExistsError when there."""
     return _sequences().create_shot(
         project_path, seq_number, shot_number, ep=ep, seq_label=seq_label, shot_label=shot_label
     )
-
-
-def ensure_shot_base(project_path: Path, seq_label: str, shot_label: str) -> list[Path]:
-    """The shot folder and its step folders, create-only; what was created."""
-    return _sequences().ensure_shot_base(project_path, seq_label, shot_label)
-
-
-def shot_step_dirs(project_path: Path, seq_label: str, shot_label: str) -> list[Path]:
-    """The {step} folder of every shot step of the project."""
-    return _sequences().shot_step_dirs(project_path, seq_label, shot_label)
 
 
 def update_sequence(
@@ -219,13 +217,26 @@ def update_sequence(
     seq_label: str | None = None,
     counts: dict[str, int] | None = None,
 ) -> Path:
-    """Idempotent sequence + shots + step / task folders for Production."""
+    """Idempotent sequence + shots for Production."""
     return _sequences().update_sequence(project_path, seq_number, shots, ep=ep, seq_label=seq_label, counts=counts)
 
 
 def list_shots(project_path: Path, seq_number: int | None = None) -> list[str]:
     """Sorted "seq/shot" keys, optionally of a single sequence."""
     return _sequences().shots(project_path, seq_number)
+
+
+# ── task folders made by hand ─────────────────────────────────────────────────
+
+
+def find_task_folder(project_path: Path, request: TaskFolderRequest) -> TaskFolder:
+    """Where a folder made by hand would go; ValueError with the reason when a name is refused."""
+    return TaskFolders(_TokenStore()).find(project_path, request)
+
+
+def create_task_folder(project_path: Path, request: TaskFolderRequest) -> TaskFolder:
+    """Create a task folder by hand; ValueError, or FileExistsError when it is there."""
+    return TaskFolders(_TokenStore()).create(project_path, request)
 
 
 # ── render scene of a sequence ────────────────────────────────────────────────
@@ -257,7 +268,7 @@ def builtin_presets(project_path: Path) -> list[JsonObject]:
 
 
 def open_builtin_preset(project_path: Path, preset_id: str) -> JsonObject:
-    """Scene to open for a built-in preset id, built if missing."""
+    """Copy to open for a built-in preset id, its scene built if missing."""
     return _render_scenes().open_builtin_preset(project_path, preset_id)
 
 
@@ -272,10 +283,15 @@ def create_sequence_render_scene_async(project_path: Path, seq: str) -> bool:
 
 
 def run_hython(script: str) -> JsonObject:
-    """Run *script* in an isolated hython of the Houdini the launcher resolves."""
-    from features.launcher.api import find_next_to  # noqa: PLC0415  the launcher stays out of the bot path
+    """Run *script* in an isolated hython, of the Houdini version the active project asks for."""
+    # The launcher stays out of the bot path.
+    from features.launcher.api import VersionNotInstalledError, find_next_to  # noqa: PLC0415
 
-    return run_offline(find_next_to("houdini", hython_name()), script)
+    try:
+        hython = find_next_to("houdini", hython_name())
+    except VersionNotInstalledError as exc:
+        return {"ok": False, "error": str(exc)}
+    return run_offline(hython, script)
 
 
 # ── locks ─────────────────────────────────────────────────────────────────────
@@ -315,7 +331,7 @@ def _projects(projects_root: Path | None) -> Projects:
 
 def _sequences() -> Sequences:
     # Read from this module at each call, so a test patching the door is followed.
-    return Sequences(_TokenStore(), create_sequence_render_scene_async, _write_shot_stage)
+    return Sequences(_TokenStore(), create_sequence_render_scene_async)
 
 
 def _render_scenes() -> RenderScenes:
@@ -324,12 +340,6 @@ def _render_scenes() -> RenderScenes:
 
 def _locks() -> Locks:
     return Locks(_Repository(), _SetupFolder())
-
-
-def _write_shot_stage(project_path: Path, seq: str, shot: str) -> object:
-    from features.usd.api import write_stage  # noqa: PLC0415  pxr loads on the first shot, never at start
-
-    return write_stage(project_path, seq, shot)
 
 
 def _stage_shots(project_path: Path) -> list[JsonObject]:

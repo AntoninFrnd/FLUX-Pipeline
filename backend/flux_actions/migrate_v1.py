@@ -4,10 +4,10 @@ On demand only, never at startup (several machines, no race), idempotent, the or
 
     backend/flux_actions/config/*.yml -> bricks/flux_flows/src/flux_flows/shipped/legacy_<name>.flow.yml
         dev script, run once and reviewed in the diff:  python -m flux_actions.migrate_v1 --shipped
-    CONFIG/actions/*.yml -> team flows (CONFIG/extensions/flows/), v001, inactive, history "migrate"
+    config/actions/*.yml -> team flows (config/extensions/flows/), v001, inactive, history "migrate"
         copies of a shipped action become legacy_<name>, actions created by the team keep their name
         (POST /flows/migrate {dry_run}, Team TD)
-    CONFIG/nodes/*.py -> copied to CONFIG/extensions/nodes/ (inert for v2: no @flow_node)
+    config/nodes/*.py -> copied to config/extensions/nodes/ (inert for v2: no @flow_node)
 
 Conversion: event.manual, then one node per command chained by exec in v1 order (steps by (index, name),
 commands in file order). call_function -> flux.call_function, any other command -> flux.legacy_command. A v1
@@ -346,14 +346,14 @@ def migrate_shipped(
 
 
 def migrate_team_config(*, user: str, dry_run: bool = True) -> dict[str, Any]:
-    """POST /flows/migrate: the real CONFIG/ folders (rights checked by the router)."""
+    """POST /flows/migrate: the real config/ folders (rights checked by the router)."""
     # Imported here: the team's folders and commands are only needed to migrate.
     from flux_flows import locations  # noqa: PLC0415
 
     from flux_actions import catalog  # noqa: PLC0415
     from flux_actions import commands as _commands  # noqa: F401, PLC0415  # pyright: ignore[reportUnusedImport]
 
-    catalog.load_user_nodes()  # team commands used by CONFIG/actions
+    catalog.load_user_nodes()  # team commands used by config/actions
     shipped_names: list[str] = []
     for path in v1_config_dir().glob("*.yml"):
         shipped_names.append(path.stem)
@@ -379,7 +379,7 @@ def migrate_team(
     user: str,
     dry_run: bool = True,
 ) -> dict[str, Any]:
-    """CONFIG/actions/*.yml to team flows. Returns the report.
+    """config/actions/*.yml to team flows. Returns the report.
 
     A team flow is never overwritten: an existing one is "unchanged" (same content) or "exists" (edited since).
     """

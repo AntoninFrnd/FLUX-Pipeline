@@ -70,13 +70,13 @@ class FluxFolders:
         return self.project_dir(project) / constants.SETUP_DIR
 
     def config_dir(self) -> Path:
-        """<FLUX_ROOT>/CONFIG."""
+        """<FLUX_ROOT>/config."""
         from core import paths  # noqa: PLC0415
 
         return paths.get_config_dir()
 
     def user_dir(self, user: str) -> Path:
-        """<FLUX_ROOT>/USER/<user>."""
+        """<FLUX_ROOT>/user_spec/<user>."""
         from core import paths  # noqa: PLC0415
 
         return paths.get_user_dir(user)
@@ -180,13 +180,13 @@ class FluxPrograms:
         return launcher_door.launch_exe(exe, scene, label=label)
 
     def dcc_exe(self, launcher_key: str) -> str | None:
-        """The exe chosen in the settings, else the best one detected."""
+        """The exe in the version of the active project, else the settings' one, else the best detected."""
         from features.launcher import api as launcher_door  # noqa: PLC0415
 
         return launcher_door.resolve_exe(launcher_key)
 
     def program_next_to(self, launcher_key: str, program: str) -> Path | None:
-        """*program* next to the exe of a DCC, chosen exe first."""
+        """*program* next to a DCC in the version of the active project, else next to the exe of the settings."""
         from features.launcher import api as launcher_door  # noqa: PLC0415
 
         return launcher_door.find_next_to(launcher_key, program)

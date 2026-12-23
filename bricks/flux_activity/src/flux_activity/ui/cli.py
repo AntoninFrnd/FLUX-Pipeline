@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="flux-activity", description="FLUX activity feeds of one root folder.")
-    parser.add_argument("--root", type=Path, required=True, help="the FLUX root folder (holds CONFIG/)")
+    parser.add_argument("--root", type=Path, required=True, help="the FLUX root folder (holds config/)")
     commands = parser.add_subparsers(dest="command", required=True)
 
     events = commands.add_parser("events", help="print the journal, newest first")

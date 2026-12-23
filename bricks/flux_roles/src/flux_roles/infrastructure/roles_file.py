@@ -1,7 +1,8 @@
 """roles.json on the shared drive, and the journal of the supervisor entries beside it.
 
-roles.json: {"schema_version": 1, "created_by": "ADAM", "members": {"ADAM": "supervisor"}, "updated_by": "MILO",
-"updated_at": "<iso>"}. Writes go through flux_runtime (temp file then rename, a lock across workstations).
+roles.json: {"schema_version": 1, "created_by": "ADAM", "members_only": true, "members": {"ADAM": "supervisor"},
+"updated_by": "MILO", "updated_at": "<iso>"}. Writes go through flux_runtime (temp file then rename, a lock across
+workstations).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from typing import Any
 
 from flux_runtime.json_files import append_lock, read_json, write_json
 
-from flux_roles.core.ports import JournalLine
+from flux_roles.core.ports import JournalLine, Roles
 from flux_roles.core.ranks import SCHEMA_VERSION
 
 ACCESS_JOURNAL_NAME = "sup_access.jsonl"
@@ -28,12 +29,13 @@ def read_roles_file(path: Path) -> dict[str, Any] | None:
     return stored if isinstance(stored, dict) else None
 
 
-def write_roles_file(path: Path, created_by: str | None, members: dict[str, str], actor: str | None) -> None:
-    """Replace roles.json with *members*, signed by *actor*; raises OSError when the write failed."""
+def write_roles_file(path: Path, roles: Roles, actor: str | None) -> None:
+    """Replace roles.json with *roles*, signed by *actor*; raises OSError when the write failed."""
     document = {
         "schema_version": SCHEMA_VERSION,
-        "created_by": created_by,
-        "members": dict(sorted(members.items())),
+        "created_by": roles["created_by"],
+        "members_only": roles["members_only"],
+        "members": dict(sorted(roles["members"].items())),
         "updated_by": actor,
         "updated_at": now_iso(),
     }

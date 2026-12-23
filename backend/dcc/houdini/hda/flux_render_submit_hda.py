@@ -91,7 +91,7 @@ def _post(path, payload, timeout=300):
             detail = str(exc)
         return {"ok": False, "error": detail}
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "FLUX injoignable (%s)" % exc}
 
 def _pval(node, name):
     p = node.parm(name)

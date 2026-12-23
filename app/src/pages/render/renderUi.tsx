@@ -58,7 +58,7 @@ export function bladeStateLabel(state: RenderBladeState, tr: Tr): string {
 export function stateLabel(state: string, tr: Tr): string {
   const labels: Record<string, [string, string]> = {
     active: ['En cours', 'Running'], error: ['Erreur', 'Error'], done: ['Fini', 'Done'],
-    paused: ['Pause', 'Paused'], waiting: ['En attente', 'Waiting'], deleted: ['Supprime', 'Deleted'],
+    paused: ['Pause', 'Paused'], waiting: ['En attente', 'Waiting'], deleted: ['Supprimé', 'Deleted'],
   }
   const l = labels[state]
   return l ? tr(l[0], l[1]) : state
@@ -104,8 +104,8 @@ export function ShareBaseInfo() {
         <div style={{ position: 'absolute', top: '100%', left: 0, zIndex: 20, width: 280, marginTop: 4, padding: '8px 10px',
           background: 'var(--paper)', border: '1px solid var(--rule-2)', borderRadius: 6, boxShadow: '0 2px 8px rgba(0,0,0,.12)',
           fontSize: 11, color: 'var(--ink-2)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div><b>{tr('Machines allumees', 'Machines on')}</b> : {tr('vues par Tractor dans les 15 dernieres minutes, occupees ou non.', 'seen by Tractor in the last 15 minutes, busy or not.')}</div>
-          <div><b>{tr('Machines libres', 'Free machines')}</b> : {tr("aucun rendu Tractor en cours, mais pas forcement sans personne dessus.", 'no Tractor render running, but not necessarily nobody at the desk.')}</div>
+          <div><b>{tr('Machines allumées', 'Machines on')}</b> : {tr('vues par Tractor dans les 15 dernières minutes, occupées ou non.', 'seen by Tractor in the last 15 minutes, busy or not.')}</div>
+          <div><b>{tr('Machines libres', 'Free machines')}</b> : {tr("aucun rendu Tractor en cours, mais pas forcément sans personne dessus.", 'no Tractor render running, but not necessarily nobody at the desk.')}</div>
         </div>
       )}
     </span>

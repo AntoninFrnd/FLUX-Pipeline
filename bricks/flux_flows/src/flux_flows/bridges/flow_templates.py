@@ -1,5 +1,5 @@
 """The flows of an extension bridge (P6c, 01 §12): its Instance node and
-its publish, written into the team scope (CONFIG/extensions/flows/) as team nodes
+its publish, written into the team scope (config/extensions/flows/) as team nodes
 (node_type, dcc_nodes.py), so they show in Tab / Shelf without rebuilding FLUX.
 
   <prefix>_instance   node session.<prefix>_instance around session.ext_instance_core
@@ -64,7 +64,7 @@ links:
   - {from: out_version.then, to: out_state.exec}
   - {from: core.state, to: out_state.value}
 notes:
-  - {id: k1, pos: [0, 720], text: "Node d'equipe cree depuis le bridge d'extension __SOFT__ (CONFIG/extensions/bridges/__SOFT__/bridge.yml)."}
+  - {id: k1, pos: [0, 720], text: "Node d'equipe cree depuis le bridge d'extension __SOFT__ (config/extensions/bridges/__SOFT__/bridge.yml)."}
 """  # noqa: E501  <YAML written as is into a flow file>
 
 PUBLISH = """\

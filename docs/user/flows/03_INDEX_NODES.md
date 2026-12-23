@@ -771,7 +771,7 @@ licence du logiciel pendant le script. En essai a blanc : rien n'est lance.
 * Sorties : `result` (dictionnaire), `log` (sortie du logiciel).
 * Reglages : `soft` (houdini, maya), `args`, `timeout_s` (600).
 
-Exemple : `RunHeadless (soft: houdini, script: $FLUX/CONFIG/scripts/cache_sim.py, scene: $FLUX/PROJ/fx_v004.hip)`.
+Exemple : `RunHeadless (soft: houdini, script: $FLUX/config/scripts/cache_sim.py, scene: $FLUX/PROJ/fx_v004.hip)`.
 
 ### action.batch : Batch
 
@@ -1039,7 +1039,7 @@ Exemple : `OnPublish` > `PageDataWrite (team, messages, fields: {text: "publish 
 ## Dispatcher
 
 Envoyer du travail au dispatcher du pipe (ADR 0067). Aucun node ne nomme une farm : la config du dispatcher
-(`CONFIG/dispatcher.json`, surchargee par le projet) choisit le backend, `local` (ce poste) ou `tractor` (la farm de
+(`config/dispatcher.json`, surchargee par le projet) choisit le backend, `local` (ce poste) ou `tractor` (la farm de
 l'ecole, reglages de `render.json`). Le meme flow tourne a la maison et au studio. Une tache ne lance qu'un programme
 declare dans `programs` de la config (husk, hython, mayapy par defaut), jamais une commande libre. En essai a blanc,
 rien n'est envoye (`job_id` = `dry:...`) ; avec Tractor en simulation, le job est ecrit (.alf) sans partir (etat
@@ -2213,7 +2213,7 @@ Exemple : `ZBrushInstance` > `zbImport` > `zbSaveScene`.
 
 ## Logiciels en extension (bridge maison, P6c)
 
-Un logiciel que FLUX ne livre pas s'ajoute par un `bridge.yml` dans `CONFIG/extensions/bridges/<soft>/` (voir `docs/user/FLOWS_BRIDGE_3DSMAX.md`). Flows > Bridges > "Creer les nodes" ecrit deux nodes d'equipe : `<Logiciel>Instance` (`session.<prefixe>_instance`) et `<prefixe>Publish` (`dcc.<prefixe>_publish`).
+Un logiciel que FLUX ne livre pas s'ajoute par un `bridge.yml` dans `config/extensions/bridges/<soft>/` (voir `docs/user/FLOWS_BRIDGE_3DSMAX.md`). Flows > Bridges > "Creer les nodes" ecrit deux nodes d'equipe : `<Logiciel>Instance` (`session.<prefixe>_instance`) et `<prefixe>Publish` (`dcc.<prefixe>_publish`).
 
 ### session.ext_instance_core : ExtensionInstanceCore
 

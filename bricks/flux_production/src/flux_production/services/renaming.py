@@ -154,7 +154,6 @@ class Renaming:
             )
             for folder in folders:
                 (new_path / folder).mkdir(parents=True, exist_ok=True)
-            self._folders.ensure_shot_base(project_path, new, shot_name)
 
         return {"archived": archived, "path": str(new_root), "warnings": warnings}
 

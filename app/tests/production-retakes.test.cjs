@@ -64,3 +64,18 @@ test('subtask badge clearing supersedes parent approval and later review restore
   const restored = actions.setTaskStatus(cleared, cleared.shots[0], task, 'pass', 'WIP')
   assert.equal(tracking.taskStatus(restored.shots[0], task), 'WIP')
 })
+test('a retake comment sends the task back and keeps its other fields', () => {
+  const s = fixture()
+  const details = actions.sendToRetake(s, s.shots[0], task, '').shots[0].step_details
+  assert.deepEqual(details.light, { ...s.shots[0].step_details.light, status: 'RTK' })
+  const onPass = actions.sendToRetake(s, s.shots[0], task, 'pass').shots[0].step_details
+  assert.equal(onPass['light|pass'].status, 'RTK')
+  assert.equal(actions.sendToRetake(s, s.shots[0], task, '', ['TODO', 'WIP']), s)
+})
+test('an empty page names the first thing to create', () => {
+  const s = fixture()
+  assert.equal(tracking.firstToCreate(s, 'asset'), 'asset')
+  assert.equal(tracking.firstToCreate(s, 'shot'), null)
+  assert.equal(tracking.firstToCreate({ ...s, shots: [] }, 'shot'), 'shot')
+  assert.equal(tracking.firstToCreate({ ...s, shots: [], sequences: [] }, 'shot'), 'seq')
+})

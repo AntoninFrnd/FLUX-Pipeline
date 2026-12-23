@@ -85,7 +85,7 @@ export function FluxCardBody({ fluxRef: itemRef }: { fluxRef?: string }) {
   if (!ctx?.payload) return <div style={{ opacity: 0.6 }}>{tr('Chargement de Production...', 'Loading Production...')}</div>
   if (!target?.entity) return (
     <div style={{ opacity: 0.7 }}>
-      <b>{itemRef?.split(':').pop()}</b><br />{tr('Introuvable dans Production (renomme ou autre projet).', 'Not found in Production (renamed or other project).')}
+      <b>{itemRef?.split(':').pop()}</b><br />{tr('Introuvable dans Production (renommé ou autre projet).', 'Not found in Production (renamed or other project).')}
     </div>
   )
   const { entity } = target
@@ -113,7 +113,7 @@ export function FluxCardBody({ fluxRef: itemRef }: { fluxRef?: string }) {
           ? (target.publish
               ? <span style={{ fontSize: 11, opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {target.publish.file} · {target.publish.user} · {target.publish.date}</span>
-              : <span style={{ fontSize: 11, opacity: 0.6 }}>{tr('Aucun publish pour cette tache', 'No publish for this task')}</span>)
+              : <span style={{ fontSize: 11, opacity: 0.6 }}>{tr('Aucun publish pour cette tâche', 'No publish for this task')}</span>)
           : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
               {tasks.map(t => {
                 const st = taskStatus(entity, t) || 'TODO'
@@ -164,7 +164,7 @@ export function FluxPicker({ payload, onPick, onClose }: { payload: ProductionPa
       </div>
       {!state ? <div className="tp-note" style={{ padding: 10 }}>{tr('Chargement de Production...', 'Loading Production...')}</div>
         : entity ? <>
-          <div className="cap" style={{ padding: '6px 10px' }}>{entity.ref.split(':')[1]} : {tr('quelle tache ?', 'which task?')}</div>
+          <div className="cap" style={{ padding: '6px 10px' }}>{entity.ref.split(':')[1]} : {tr('quelle tâche ?', 'which task?')}</div>
           <div style={{ overflow: 'auto' }}>
             {effectiveTasks(state, entity.e).map(t => (
               <div key={t.id} className="tp-row" onClick={() => onPick(`publish:${entity.ref}/${t.name}`)} style={rowStyle}>{t.name}</div>

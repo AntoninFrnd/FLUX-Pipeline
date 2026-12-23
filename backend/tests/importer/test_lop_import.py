@@ -70,6 +70,42 @@ class ImportIntoLop(unittest.TestCase):
         self.assertIn("'$FLUX/p/DINGO.usda'", sent[0])
 
 
+class ChecksInHoudini(unittest.TestCase):
+    """The generated code runs here on a stand-in for hou; the real one was observed in hython 22.0.474."""
+
+    def test_a_node_in_error_is_a_failed_import(self) -> None:
+        node = mock.Mock()
+        node.path.return_value = "/obj/geo1/alembic1"
+        node.errors.return_value = ("Unable to read file",)
+        hou = mock.Mock(OperationFailed=RuntimeError)
+        hou.node.return_value = node
+        with self.assertRaisesRegex(RuntimeError, "/obj/geo1/alembic1 : Unable to read file"):
+            exec(hi._CHECK_CODE, {"hou": hou, "result": {"node_path": "/obj/geo1/alembic1"}})
+
+    def test_every_import_checks_its_node(self) -> None:
+        client = mock.Mock()
+        client.run.return_value = {"ok": True, "result": {}}
+        hi.create_import_node("/obj/geo1", "C:/p/a.obj", client=client)
+        hi.create_native_import_in_context("C:/p/a.obj", client=client)
+        hi.create_flux_importer_node("P", client=client)
+        hi.create_usd_context_import("C:/p/a.usd", {"default_prim": "A"}, client=client)
+        hi.set_path_on_selected_if_match("C:/p/a.obj", client=client)
+        hi.import_into_lop("C:/p/a.obj", client=client)
+        self.assertEqual(client.run.call_count, 6)
+        for call in client.run.call_args_list:
+            self.assertTrue(call.args[0].endswith(hi._CHECK_CODE))
+
+    def test_flux_changes_only_for_another_workspace(self) -> None:
+        for current, changed in (("D:/old", True), ("D:/new", False)):
+            client = mock.Mock()
+            hi.use_workspace(Path("D:/new"), client=client)
+            hou = mock.Mock()
+            hou.getenv.return_value = current
+            with mock.patch.dict("sys.modules", hou=hou):
+                exec(client.run.call_args.args[0], {})
+            self.assertEqual(hou.putenv.called, changed, current)
+
+
 class LopImportRoute(unittest.IsolatedAsyncioTestCase):
     async def test_missing_file_is_404(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -92,6 +128,7 @@ class LopImportRoute(unittest.IsolatedAsyncioTestCase):
             f.write_bytes(b"x")
             with mock.patch("core.paths.get_project_path", return_value=Path(tmp)), \
                  mock.patch("flux_actions.switch.portable_paths_enabled", return_value=False), \
+                 mock.patch("dcc.houdini.houdini_import.use_workspace", return_value={"ok": True}), \
                  mock.patch("dcc.houdini.houdini_import.import_into_lop",
                             return_value={"ok": True, "result": {"handled": True}}) as imp:
                 req = dcc_router.HoudiniLopImportRequest(project="P", rel_path="geo/box.abc", mode="payload")

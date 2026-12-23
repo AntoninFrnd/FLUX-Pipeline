@@ -28,7 +28,7 @@ FLUX_Pipeline/
 │   ├── requirements.txt, .importlinter (contrats d'imports)
 │   ├── core/                 config, paths, constants, api_auth, logger, repository json/sqlite/remote,
 │   │                         storage local/object, dcc_instances, dcc_context, socket_manager, migration JSON->SQLite
-│   ├── features/             activity, calendar, folder_manager, houdini_work (FLUX Work, ADR 0051), importer, launcher, production, publisher,
+│   ├── features/             activity, calendar, folder_manager, work (FLUX Work: Maya and Houdini work versions), importer, launcher, production, publisher,
 │   │                         render (porte de bricks/flux_render, scripts farm dans farm_scripts/ ; router routers/render.py, page pages/Render.tsx + onglets pages/render/* (EnvPanel = config farm verrouillee), HDA flux_render_submit_hda.py),
 │   │                         review (Keyframe Pro, ADR 0047), settings, shelf_manager, system, usd_assembler, usd_export, usd (public door: usd/api.py)
 │   ├── flux_core/            moteur d'actions (zero dependance FLUX/DCC)
@@ -107,5 +107,5 @@ Doivent rester a la racine : `index.html`, `vite.config.ts`, `postcss.config.js`
 | `out/` (`web/`, `electron/`, `backend/`, `installers/`, `cache/`) ; `dist/`, `build/`, `release/`, `dist-electron/`, `INSTALLEURS/` = anciens dossiers de sortie | builds |
 | `node_modules/`, `__pycache__/`, `.venv/` | dependances |
 | `config.json` | config machine (dev : racine du repo) |
-| `USER/`, `CONFIG/`, `DOSSIER_PROJETS/`, `test/` | donnees locales FLUX_ROOT de dev |
+| `user_spec/`, `config/`, `DOSSIER_PROJETS/`, `test/` | donnees locales FLUX_ROOT de dev |
 | `PRIVATE/`, `state/`, `scratchpad/` | fichiers locaux du mainteneur |

@@ -1,5 +1,5 @@
 // BridgesDialog.tsx — Flows > Bridges (P6c, 01 §12): the extension bridges of
-// CONFIG/extensions/bridges/ (a soft added without rebuilding FLUX). One row per bridge:
+// config/extensions/bridges/ (a soft added without rebuilding FLUX). One row per bridge:
 // manifest, errors (a broken bridge is shown alone, the others load), exe found, install
 // state on this machine. Installer / Desinstaller act on this machine; a conflict (a file
 // FLUX did not write) changes nothing until "Remplacer" (backup made). "Creer les nodes"
@@ -34,8 +34,8 @@ export function BridgesDialog({ open, canCreate, onClose, onNodes }: {
   useEffect(() => { if (open) { setConflict({}); load() } }, [open, load])
 
   const stateLabel = (s: BridgeInstallState): string => ({
-    installed: tr('installe', 'installed'), absent: tr('non installe', 'not installed'),
-    partial: tr('incomplet', 'partial'), outdated: tr('a mettre a jour', 'to update'),
+    installed: tr('installé', 'installed'), absent: tr('non installé', 'not installed'),
+    partial: tr('incomplet', 'partial'), outdated: tr('à mettre à jour', 'to update'),
     conflict: tr('conflit', 'conflict'), error: tr('erreur', 'error'),
   })[s]
 
@@ -67,8 +67,8 @@ export function BridgesDialog({ open, canCreate, onClose, onNodes }: {
       .then(r => {
         const written = r.flows.filter(f => f.status === 'written').map(f => f.name)
         const kept = r.flows.filter(f => f.status === 'kept').map(f => f.name)
-        if (written.length) toast.success(tr(`Nodes crees : ${written.join(', ')}`, `Nodes created: ${written.join(', ')}`))
-        if (kept.length) toast.info(tr(`Deja presents, gardes : ${kept.join(', ')}`, `Already there, kept: ${kept.join(', ')}`))
+        if (written.length) toast.success(tr(`Nodes créés : ${written.join(', ')}`, `Nodes created: ${written.join(', ')}`))
+        if (kept.length) toast.info(tr(`Déjà présents, gardés : ${kept.join(', ')}`, `Already there, kept: ${kept.join(', ')}`))
         onNodes()
       })
       .catch((e: Error) => toast.error(e.message))
@@ -89,8 +89,8 @@ export function BridgesDialog({ open, canCreate, onClose, onNodes }: {
             <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
           </div>
           <div style={small}>
-            {tr('Un logiciel ajoute sans recompiler FLUX : bridge.yml + script cote logiciel dans ', 'A software added without rebuilding FLUX: bridge.yml + software-side script in ')}
-            <span className="tag">{data?.dir ?? 'CONFIG/extensions/bridges'}</span>
+            {tr('Un logiciel ajouté sans recompiler FLUX : bridge.yml + script côté logiciel dans ', 'A software added without rebuilding FLUX: bridge.yml + software-side script in ')}
+            <span className="tag">{data?.dir ?? 'config/extensions/bridges'}</span>
             {tr(' (exemple : docs/user/FLOWS_BRIDGE_3DSMAX.md).', ' (example: docs/user/FLOWS_BRIDGE_3DSMAX.md).')}
           </div>
           {error && <div style={{ fontSize: 12, color: 'var(--err)', marginTop: 6 }}>{error}</div>}
@@ -122,13 +122,13 @@ export function BridgesDialog({ open, canCreate, onClose, onNodes }: {
                   {b.ok && (
                     <>
                       <div style={{ ...small, marginTop: 3 }}>
-                        {b.exe ? tr(`Logiciel : ${b.exe}`, `Software: ${b.exe}`) : tr('Logiciel non trouve (exe_hints)', 'Software not found (exe_hints)')}
+                        {b.exe ? tr(`Logiciel : ${b.exe}`, `Software: ${b.exe}`) : tr('Logiciel non trouvé (exe_hints)', 'Software not found (exe_hints)')}
                         {b.install?.target && <> ; {tr('dossier', 'folder')} {b.install.target}</>}
                       </div>
                       {b.install?.error && <div style={{ color: 'var(--err)', fontSize: 11, marginTop: 3 }}>{b.install.error}</div>}
                       {files.length > 0 && (
                         <div style={{ color: 'var(--warn)', fontSize: 11, marginTop: 3 }}>
-                          {tr(`Fichiers differents deja presents : ${files.join(', ')}. Remplacer les sauvegarde avant.`,
+                          {tr(`Fichiers différents déjà présents : ${files.join(', ')}. Remplacer les sauvegarde avant.`,
                               `Different files already there: ${files.join(', ')}. Replace backs them up first.`)}
                         </div>
                       )}
@@ -136,19 +136,19 @@ export function BridgesDialog({ open, canCreate, onClose, onNodes }: {
                         {files.length > 0
                           ? <Btn sm disabled={busy === b.soft} onClick={() => install(b, true)}>{tr('Remplacer (sauvegarde)', 'Replace (backup)')}</Btn>
                           : <Btn sm disabled={busy === b.soft || st === 'installed' || st === 'error'} onClick={() => install(b, false)}>
-                              {st === 'outdated' ? tr('Mettre a jour', 'Update') : tr('Installer', 'Install')}
+                              {st === 'outdated' ? tr('Mettre à jour', 'Update') : tr('Installer', 'Install')}
                             </Btn>}
-                        <Btn sm ghost disabled={busy === b.soft || st === 'absent' || st === 'error'} onClick={() => uninstall(b)}>{tr('Desinstaller', 'Uninstall')}</Btn>
+                        <Btn sm ghost disabled={busy === b.soft || st === 'absent' || st === 'error'} onClick={() => uninstall(b)}>{tr('Désinstaller', 'Uninstall')}</Btn>
                         <div style={{ flex: 1 }} />
                         <input
                           value={sceneExt[b.soft] ?? ''} placeholder=".max" disabled={!canCreate}
                           onChange={e => setSceneExt(x => ({ ...x, [b.soft]: e.target.value }))}
-                          title={tr('Extension des scenes du logiciel (modele de publish)', 'Scene extension of the software (publish template)')}
+                          title={tr('Extension des scènes du logiciel (modèle de publish)', 'Scene extension of the software (publish template)')}
                           style={{ width: 64, fontSize: 11, padding: '3px 6px', background: 'var(--paper-2)', border: '1px solid var(--rule-2)', borderRadius: 4, color: 'var(--ink)' }}
                         />
                         <Btn sm ghost disabled={!canCreate || busy === b.soft} onClick={() => createNodes(b)}
-                             title={canCreate ? tr(`Ecrit ${m?.prefix}_instance et ${m?.prefix}_publish dans les flows d'equipe`, `Writes ${m?.prefix}_instance and ${m?.prefix}_publish into the team flows`) : tr('Case Team TD requise', 'Team TD box required')}>
-                          {tr('Creer les nodes', 'Create the nodes')}
+                             title={canCreate ? tr(`Écrit ${m?.prefix}_instance et ${m?.prefix}_publish dans les flows d'équipe`, `Writes ${m?.prefix}_instance and ${m?.prefix}_publish into the team flows`) : tr('Case Team TD requise', 'Team TD box required')}>
+                          {tr('Créer les nodes', 'Create the nodes')}
                         </Btn>
                       </div>
                     </>

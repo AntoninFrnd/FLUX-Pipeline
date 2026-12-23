@@ -23,7 +23,7 @@ class _Base(unittest.TestCase):
 
 
 class ProductionSyncCreatesFolders(_Base):
-    def test_asset_step_task_created(self):
+    def test_the_asset_is_created_its_steps_stay_in_the_planning(self):
         asset = store.add_asset(self.data, "char", "hero")
         row = store.add_step(asset, "rig", step_tokens=["rig"])
         store.add_known_task(row, "body")
@@ -31,21 +31,9 @@ class ProductionSyncCreatesFolders(_Base):
         created = sync_production_to_disk(self.proj, self.data)
 
         root = self.proj / "assets" / "char" / "hero"
-        self.assertTrue((root / "usd").is_dir())
-        self.assertTrue((root / "rig" / "body").is_dir())
+        self.assertEqual(list(root.iterdir()), [])
         self.assertEqual(created["assets"], 1)
         self.assertEqual(load_tokens(self.proj)["name"]["hero"], "char")
-
-    def test_reserved_task_is_not_materialized(self):
-        asset = store.add_asset(self.data, "props", "sword")
-        row = store.add_step(asset, "geo", step_tokens=["geo"])
-        row["known_tasks"] += ["last", "ref"]
-
-        sync_production_to_disk(self.proj, self.data)
-
-        step_dir = self.proj / "assets" / "props" / "sword" / "geo"
-        self.assertTrue(step_dir.is_dir())
-        self.assertEqual(list(step_dir.iterdir()), [])
 
     def test_unknown_type_is_not_an_asset_root(self):
         store.add_asset(self.data, "vehicle", "car")
@@ -80,12 +68,13 @@ class ProductionSyncNeverDestroys(_Base):
         store.add_step(a1, "rig", step_tokens=["rig"])
         sync_production_to_disk(self.proj, self.data)
         old_root = self.proj / "assets" / "char" / "oldname"
+        (old_root / "rig").mkdir()
         (old_root / "rig" / "keep.txt").write_text("keep")
 
         a1["name"] = "newname"
         sync_production_to_disk(self.proj, self.data)
 
-        self.assertTrue((self.proj / "assets" / "char" / "newname" / "rig").is_dir())
+        self.assertTrue((self.proj / "assets" / "char" / "newname").is_dir())
         self.assertEqual((old_root / "rig" / "keep.txt").read_text(), "keep")
 
 

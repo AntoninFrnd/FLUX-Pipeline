@@ -117,7 +117,7 @@ class ProjectBricks(unittest.TestCase):
 
     def test_command_line_refuses_the_flow_in_that_project(self) -> None:
         self._without("activity")
-        store.save_flow({"team": self.root / "CONFIG" / "extensions" / "flows"}, "team", NOTIFY, user="LEA")
+        store.save_flow({"team": self.root / "config" / "extensions" / "flows"}, "team", NOTIFY, user="LEA")
         said, answer = io.StringIO(), io.StringIO()
         with mock.patch.object(flux_cli, "use_saved_artist"), redirect_stderr(said), redirect_stdout(answer), \
                 mock.patch("core.config.get_current_user", return_value="LEA"), \

@@ -1,9 +1,9 @@
 """Sequence and shot folders (ADR 0097) and their seq / shot tokens.
 
-  shots/[{ep}/]{seq}/{shot}/{step}/        one {step} folder per shot step of the project
+  shots/[{ep}/]{seq}/{shot}/
 Folders carry the bare numbers (010, 0020); the episode level exists only when the sequence belongs to an episode.
-{task} / {variant} / {version} folders come from a declared task or a publish. A new sequence gets its render scene
-in the background (ADR 0037), a new shot its stage (ADR 0020): both through the pipe's ports.
+A new shot is empty: a {step}, a {task} or usd/ is born with a publish, a saved work or by hand (ADR 0103). A new
+sequence gets its render scene in the background (ADR 0037), through the pipe's port.
 """
 
 from __future__ import annotations
@@ -12,11 +12,11 @@ from pathlib import Path
 from typing import cast
 
 from flux_naming import layout
-from flux_naming.naming import format_ep, format_seq, format_shot, format_token, validate_token
+from flux_naming.naming import format_ep, format_seq, format_shot
 from flux_naming.tokens import ep_of_seq, shot_key, shots_of_seq
 from flux_runtime.logs import get_logger
 
-from flux_folders.core.ports import JsonObject, RenderSceneStarter, ShotStageWriter, TokenStore
+from flux_folders.core.ports import JsonObject, RenderSceneStarter, TokenStore
 
 log = get_logger(__name__)
 
@@ -24,12 +24,9 @@ log = get_logger(__name__)
 class Sequences:
     """The sequences and shots of a project."""
 
-    def __init__(
-        self, tokens: TokenStore, start_render_scene: RenderSceneStarter, write_shot_stage: ShotStageWriter
-    ) -> None:
+    def __init__(self, tokens: TokenStore, start_render_scene: RenderSceneStarter) -> None:
         self._tokens = tokens
         self._start_render_scene = start_render_scene
-        self._write_shot_stage = write_shot_stage
 
     def seq_label_for(self, project_path: Path, number: int) -> str:
         """Existing seq token with this number (any width), else a new padded label."""
@@ -64,23 +61,6 @@ class Sequences:
         ep = ep_of_seq(self._tokens.load(project_path), seq_label)
         return layout.shot_root(project_path, seq_label, shot_label, ep)
 
-    def shot_step_dirs(self, project_path: Path, seq_label: str, shot_label: str) -> list[Path]:
-        """The {step} folder of every shot step of the project (step_shot tokens)."""
-        shot_path = self.shot_path_of(project_path, seq_label, shot_label)
-        steps = cast("list[str]", self._tokens.load(project_path).get("step_shot", []))
-        return [shot_path / step for step in steps]
-
-    def ensure_shot_base(self, project_path: Path, seq_label: str, shot_label: str) -> list[Path]:
-        """The one folder base of a shot (Folder Manager and Production alike): the shot folder and its step folders.
-        Create-only; returns what was created."""
-        created: list[Path] = []
-        shot_path = self.shot_path_of(project_path, seq_label, shot_label)
-        for folder in [shot_path, *self.shot_step_dirs(project_path, seq_label, shot_label)]:
-            if not folder.exists():
-                folder.mkdir(parents=True, exist_ok=True)
-                created.append(folder)
-        return created
-
     def create_shot(
         self,
         project_path: Path,
@@ -91,8 +71,7 @@ class Sequences:
         seq_label: str | None = None,
         shot_label: str | None = None,
     ) -> Path:
-        """Create shots/[{ep}/]{seq}/{shot}/ with its step folders (parent sequence included); FileExistsError when
-        the shot already exists."""
+        """Create shots/[{ep}/]{seq}/{shot}/ (parent sequence included); FileExistsError when it already exists."""
         seq_label = seq_label or self.seq_label_for(project_path, seq_number)
         shot_label = shot_label or self.shot_label_for(project_path, seq_label, shot_number)
         seq_path, _ = self._ensure_sequence(project_path, seq_label, _ep_label(ep))
@@ -101,29 +80,9 @@ class Sequences:
             raise FileExistsError(f"Shot '{shot_label}' already exists at {shot_path}")
 
         self._tokens.add(project_path, "shot", shot_key(seq_label, shot_label))
-        self.ensure_shot_base(project_path, seq_label, shot_label)
-        # The shot stage exists from the start; the folder stands even without it.
-        try:
-            self._write_shot_stage(project_path, seq_label, shot_label)
-        except Exception as exc:  # noqa: BLE001  the pipe's USD layer never breaks the folder
-            log.warning("Shot stage not written for %s/%s: %s", seq_label, shot_label, exc)
+        shot_path.mkdir(parents=True)
         log.info("Shot created: %s", shot_path)
         return shot_path
-
-    def shot_task_dir(
-        self, project_path: Path, seq_label: str, shot_label: str, step: str, task: str | None = None
-    ) -> Path | None:
-        """.../{shot}/{step}[/{task}], None when *step* is not a shot step of the project or *task* is invalid."""
-        step = format_token(step)
-        if step not in self._tokens.load(project_path).get("step_shot", []):
-            return None
-        folder = self.shot_path_of(project_path, seq_label, shot_label) / step
-        if task:
-            task = format_token(task)
-            if validate_token(task):
-                return None
-            folder = folder / task
-        return folder
 
     def update_sequence(
         self,
@@ -137,12 +96,10 @@ class Sequences:
     ) -> Path:
         """Idempotent create_sequence + create_shot for Production.
 
-        *shots*: ``[{"number": int, "label": str?, "steps": [{"step": str, "tasks": [str]}]}]``. Ensures the
-        sequence, each shot with its step folders, and each declared {step}/{task} folder. Never overwrites or
-        deletes. When *counts* is given, the folders really created are added under ``sequences`` / ``shots`` /
-        ``steps`` / ``tasks``.
+        *shots*: ``[{"number": int, "label": str?}]``. Ensures the sequence and each shot. Never overwrites or deletes.
+        When *counts* is given, the folders really created are added under ``sequences`` / ``shots``.
         """
-        tally = {"sequences": 0, "shots": 0, "steps": 0, "tasks": 0}
+        tally = {"sequences": 0, "shots": 0}
         seq_label = seq_label or self.seq_label_for(project_path, seq_number)
         seq_path, new_seq = self._ensure_sequence(project_path, seq_label, _ep_label(ep))
         tally["sequences"] += int(new_seq)
@@ -155,12 +112,10 @@ class Sequences:
                 project_path, seq_label, int(cast("int", number))
             )
             shot_path = seq_path / shot_label
-            if not shot_path.exists():
-                tally["shots"] += 1
             self._tokens.add(project_path, "shot", shot_key(seq_label, shot_label))
-            base = self.ensure_shot_base(project_path, seq_label, shot_label)
-            tally["steps"] += sum(1 for folder in base if folder != shot_path)
-            tally["tasks"] += self._ensure_task_folders(project_path, seq_label, shot_label, shot.get("steps"))
+            if not shot_path.exists():
+                shot_path.mkdir(parents=True)
+                tally["shots"] += 1
 
         if new_seq:
             # After the shots: the render scene gets one block per shot.
@@ -199,18 +154,6 @@ class Sequences:
         if not known:
             self._tokens.add(project_path, "seq", seq_label, ep)
         return seq_path, created
-
-    def _ensure_task_folders(self, project_path: Path, seq_label: str, shot_label: str, steps: object) -> int:
-        """Create the declared {step}/{task} folders of a shot; how many were created."""
-        created = 0
-        for entry in cast("list[JsonObject]", steps or []):
-            for task in cast("list[str]", entry.get("tasks", []) or []):
-                step = str(entry.get("step", ""))
-                folder = self.shot_task_dir(project_path, seq_label, shot_label, step, task)
-                if folder is not None and not folder.exists():
-                    folder.mkdir(parents=True, exist_ok=True)
-                    created += 1
-        return created
 
 
 def _number(label: str) -> int | None:

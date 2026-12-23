@@ -3,7 +3,8 @@
 The engine is the flux_launcher brick (bricks/flux_launcher): DCC detection, detached launch with a clean
 environment, bridge installs. This door plugs into it what only the FLUX backend knows: the exe paths
 chosen in the user settings (core.config), the frame-range startup scripts of backend/resources/startup
-with the FLUX default range, and the Unreal host project (dcc.api, ADR 0052).
+with the FLUX default range, the Unreal host project (dcc.api, ADR 0052), and the version of each software
+the active project asks for (project.json "software_versions").
 
 The detector and the launcher are built at each call, so a test that patches core.config or a name of this
 door (start_detached) is followed. The function names are the ones callers used before the brick existed.
@@ -13,27 +14,32 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import cast
 
-from core import config
+from core import config, paths
 from core.constants import DEFAULT_FRAME_END, DEFAULT_FRAME_START
 from flux_launcher import (
     LAUNCHER_KEYS,
     Detector,
     EmptySceneStart,
     Launcher,
+    VersionNotInstalledError,
     install_all_bridges,
     start_detached,
     startup_scripts,
 )
 from flux_runtime.logs import get_logger
+from utils import project_utils
 
 __all__ = [
     "DCC_FRONTEND_KEYS",
+    "VersionNotInstalledError",
     "clean_environment",
     "find_dcc_exe",
     "find_next_to",
     "get_installed_dccs",
     "install_all_bridges",
+    "installed_versions",
     "launch_dcc",
     "launch_exe",
     "list_dcc_candidates",
@@ -72,8 +78,23 @@ def list_dcc_candidates(dcc_key: str) -> list[str]:
     return _detector().candidates(dcc_key)
 
 
+def installed_versions() -> dict[str, list[str]]:
+    """{launcher key: versions on this machine, best first} of every DCC; [] when none can be told."""
+    detector = _detector()
+    installed: dict[str, list[str]] = {}
+    for launcher_key in sorted(LAUNCHER_KEYS):
+        installed[launcher_key] = list(detector.versions(launcher_key))
+    return installed
+
+
 def resolve_exe(dcc_name: str) -> str | None:
-    """The exe of *dcc_name*: the one chosen in the settings, else the best one detected, else None."""
+    """The exe of *dcc_name* in the version of the active project, else the settings' one, else the best detected.
+
+    VersionNotInstalledError when the version of the project is not on this machine; None when nothing is found.
+    """
+    version = _project_version(dcc_name)
+    if version:
+        return _detector().resolve_version(dcc_name, version)
     return _detector().resolve(dcc_name)
 
 
@@ -88,8 +109,12 @@ def set_custom_exe_path(dcc_name: str, path: str) -> None:
 
 
 def find_next_to(dcc_key: str, program: str) -> Path | None:
-    """*program* (hython.exe, mayapy.exe) installed next to the exe of *dcc_key*, chosen exe first."""
-    return _detector().find_next_to(dcc_key, program)
+    """*program* (hython.exe, mayapy.exe) next to *dcc_key* in the version of the active project.
+
+    Without one, next to the exe of the settings, else the newest install that has it. VersionNotInstalledError
+    when the version of the project is not on this machine: a scene is never built in another one.
+    """
+    return _detector().find_next_to(dcc_key, program, _project_version(dcc_key))
 
 
 def clean_environment() -> dict[str, str]:
@@ -97,9 +122,13 @@ def clean_environment() -> dict[str, str]:
     return _launcher().clean_environment()
 
 
-def launch_dcc(dcc_name: str, scene: str | None = None) -> bool:
-    """Start *dcc_name* detached from FLUX, on *scene* or empty on the FLUX frame range; True once started."""
-    return _launcher().launch_dcc(dcc_name, scene)
+def launch_dcc(dcc_name: str, scene: str | None = None, version: str | None = None) -> bool:
+    """Start *dcc_name* detached from FLUX, on *scene* or empty on the FLUX frame range; True once started.
+
+    *version* is for this launch only; without it, the version the active project asks for. Neither: the exe of
+    the settings, else the newest install. VersionNotInstalledError when the version is not on this machine.
+    """
+    return _launcher().launch_dcc(dcc_name, scene, version or _project_version(dcc_name))
 
 
 def launch_exe(exe: str, scene: str | None = None, *, label: str | None = None) -> bool:
@@ -114,6 +143,21 @@ def _detector() -> Detector:
 def _launcher() -> Launcher:
     empty_scene_start = EmptySceneStart(startup_scripts(STARTUP_DIR), DEFAULT_FRAME_START, DEFAULT_FRAME_END)
     return Launcher(_detector(), start_detached, os.environ, empty_scene_start, _unreal_host_project)
+
+
+def _project_version(launcher_key: str) -> str | None:
+    """The version of *launcher_key* chosen in the settings of the active project, None without a choice."""
+    from features.folder_manager import api as folders_door  # noqa: PLC0415  it imports this door back
+
+    project = project_utils.get_current_project()
+    if not project:
+        return None
+
+    settings = folders_door.read_project_config(paths.get_project_path(project)) or {}
+    versions = settings.get("software_versions")
+    if not isinstance(versions, dict):
+        return None
+    return cast("dict[str, str]", versions).get(launcher_key)
 
 
 def _unreal_host_project(launcher_key: str, exe: str) -> str | None:

@@ -70,7 +70,7 @@ def _isolate_activity_feed() -> None:
     """Point the activity feed (and its monthly archives) at a temp dir for the whole run.
 
     2026-09-30: tests that publish into a temp project called log_publish, which
-    wrote into the REAL team feed (CONFIG/activite.json on the shared FLUX_ROOT): 532
+    wrote into the REAL team feed (config/activite.json on the shared FLUX_ROOT): 532
     fake "PROJ" publishes. Tests that pass their own path or patch these names still
     win (they patch after this).
     """

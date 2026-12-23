@@ -1,7 +1,7 @@
 # doc_keys.py - logical document keys for shared metadata backends.
 #
 # The stores address documents by what they already compute: an absolute path
-# (project folder, publish folder, CONFIG file) or a project name. A path is only
+# (project folder, publish folder, config file) or a project name. A path is only
 # valid on the machine that computed it, so a base shared between machines must not
 # store it. This module translates, at the repository seam, store keys <-> logical keys:
 #

@@ -104,15 +104,15 @@ class Convert(unittest.TestCase):
 class Team(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_mig_team_"))
-        self.actions = self.tmp / "CONFIG" / "actions"
+        self.actions = self.tmp / "config" / "actions"
         self.actions.mkdir(parents=True)
         shutil.copy(migrate_v1.v1_config_dir() / "publish.yml", self.actions / "publish.yml")
         (self.actions / "my_tool.yml").write_text(CUSTOM, encoding="utf-8")
-        self.nodes_src = self.tmp / "CONFIG" / "nodes"
+        self.nodes_src = self.tmp / "config" / "nodes"
         self.nodes_src.mkdir()
         (self.nodes_src / "mine.py").write_text("# v1 node\n", encoding="utf-8")
-        self.nodes_dst = self.tmp / "CONFIG" / "extensions" / "nodes"
-        self.roots = {"team": self.tmp / "CONFIG" / "extensions" / "flows"}
+        self.nodes_dst = self.tmp / "config" / "extensions" / "nodes"
+        self.roots = {"team": self.tmp / "config" / "extensions" / "flows"}
         self.before = {p.name: p.read_bytes() for p in self.actions.iterdir()}
 
     def tearDown(self) -> None:

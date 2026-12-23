@@ -21,10 +21,9 @@ class SeqShotLabels(unittest.TestCase):
         self.project = Path(self._tmp.name) / "proj"
         self.project.mkdir()
         tok.save_tokens(self.project, naming_tokens.build_default_tokens())
-        for target in (mock.patch.object(ssc, "create_sequence_render_scene_async"),
-                       mock.patch.object(ssc, "_write_shot_stage")):
-            target.start()
-            self.addCleanup(target.stop)
+        target = mock.patch.object(ssc, "create_sequence_render_scene_async")
+        target.start()
+        self.addCleanup(target.stop)
 
     def test_new_labels_are_padded_numbers(self) -> None:
         self.assertEqual((format_seq(10), format_shot(15)), ("010", "0015"))

@@ -214,7 +214,7 @@ class Routes(Base):
     def setUp(self):
         super().setUp()
         self.render_json.write_text('{"dry_run": true}', encoding="utf-8")
-        (self.tmp / "CONFIG").mkdir()
+        (self.tmp / "config").mkdir()
         self.denied = False
 
         def require(project, action, user=None):
@@ -229,7 +229,7 @@ class Routes(Base):
             mock.patch.object(render.project_utils, "get_project_path", return_value=str(self.tmp)),
             mock.patch.object(render.config, "get_current_user", return_value="adam"),
             mock.patch.object(render.roles_api, "require", side_effect=require),
-            mock.patch.object(studio_config, "studio_path", return_value=self.tmp / "CONFIG" / "studio.json"),
+            mock.patch.object(studio_config, "studio_path", return_value=self.tmp / "config" / "studio.json"),
             mock.patch.object(studio_config.paths, "get_flux_root", return_value=str(self.tmp)),
         ):
             p.start()
@@ -243,7 +243,7 @@ class Routes(Base):
     def test_link_create_edit_and_roles(self):
         r = self.client.put("/render/studio-env", params={"project": "P"}, json={"farm": {"engine": "e:1"}})
         self.assertEqual(r.status_code, 400)  # no link yet
-        link = "CONFIG/env.json"
+        link = "config/env.json"
         r = self.client.put("/render/studio-env/link", params={"project": "P"}, json={"link": link})
         self.assertEqual(r.status_code, 400)  # file missing, create not asked
         r = self.client.put("/render/studio-env/link", params={"project": "P"}, json={"link": link, "create": True})

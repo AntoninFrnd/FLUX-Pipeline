@@ -21,9 +21,9 @@ export const START_NODE: Record<StartKind, string> = {
 function startChoices(tr: (fr: string, en: string) => string): { kind: StartKind; label: string; hint: string }[] {
   return [
     { kind: 'page', label: tr('Bouton de page', 'Page button'), hint: tr('un bouton d\'une page TOOL', 'a TOOL page button') },
-    { kind: 'manual', label: tr('A la main', 'By hand'), hint: tr('Run dans l\'editeur, ou appele par un autre flow', 'Run in the editor, or called by another flow') },
-    { kind: 'publish', label: tr('Apres un publish', 'After a publish'), hint: tr('quand un publish se termine', 'when a publish ends') },
-    { kind: 'schedule', label: tr('Horaire', 'Schedule'), hint: tr('chaque jour a une heure donnee', 'every day at a given time') },
+    { kind: 'manual', label: tr('À la main', 'By hand'), hint: tr('Run dans l\'éditeur, ou appelé par un autre flow', 'Run in the editor, or called by another flow') },
+    { kind: 'publish', label: tr('Après un publish', 'After a publish'), hint: tr('quand un publish se termine', 'when a publish ends') },
+    { kind: 'schedule', label: tr('Horaire', 'Schedule'), hint: tr('chaque jour à une heure donnée', 'every day at a given time') },
     { kind: 'file', label: tr('Nouveau fichier', 'New file'), hint: tr('quand un fichier arrive dans un dossier', 'when a file lands in a folder') },
   ]
 }
@@ -34,7 +34,7 @@ export function scopeChoices(rights: FlowRights | null | undefined, project: str
     : scope === 'perso' ? tr('Case TD requise', 'TD box required') : tr('Case Team TD requise', 'Team TD box required')
   return [
     { scope: 'perso', label: tr('Perso', 'Personal'), hint: tr('pour toi, sur ton poste', 'for you, on your computer'), disabled: noBox('perso') },
-    { scope: 'team', label: tr('Pipe (equipe)', 'Pipe (team)'), hint: tr('toute l\'equipe, tous les projets', 'the whole team, every project'), disabled: noBox('team') },
+    { scope: 'team', label: tr('Pipe (équipe)', 'Pipe (team)'), hint: tr('toute l\'équipe, tous les projets', 'the whole team, every project'), disabled: noBox('team') },
     { scope: 'project', label: project ? tr(`Projet ${project}`, `Project ${project}`) : tr('Projet', 'Project'),
       hint: tr('les postes qui ouvrent ce projet', 'the computers that open this project'),
       disabled: project ? noBox('project') : tr('Aucun projet actif', 'No active project') },
@@ -88,12 +88,12 @@ export function NameDialog({ open, title, initialName, choices, initialScope, as
             className="flow-dialog-input"
           />
           <div className="flow-dialog-hint" style={{ color: valid || !name ? 'var(--ink-4)' : 'var(--err)' }}>
-            {tr('Minuscules, chiffres et _ (2 a 41 caracteres, commence par une lettre).',
+            {tr('Minuscules, chiffres et _ (2 à 41 caractères, commence par une lettre).',
                 'Lowercase, digits and _ (2 to 41 characters, starts with a letter).')}
           </div>
           </>}
           {askScope && <>
-          <label className="flow-dialog-label">{tr('Categorie', 'Category')}</label>
+          <label className="flow-dialog-label">{tr('Catégorie', 'Category')}</label>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {choices.map(c => (
               <label key={c.scope} title={c.disabled} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12,
@@ -119,7 +119,7 @@ export function NameDialog({ open, title, initialName, choices, initialScope, as
           </>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <Btn sm ghost onClick={onClose}>{tr('Annuler', 'Cancel')}</Btn>
-            <Btn sm primary disabled={!valid || !scope} onClick={submit}>{confirmLabel ?? tr('Creer', 'Create')}</Btn>
+            <Btn sm primary disabled={!valid || !scope} onClick={submit}>{confirmLabel ?? tr('Créer', 'Create')}</Btn>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -128,9 +128,9 @@ export function NameDialog({ open, title, initialName, choices, initialScope, as
 }
 
 const STATUS: Record<string, [string, string]> = {
-  would_write: ['a ecrire', 'to write'], written: ['ecrit', 'written'], unchanged: ['deja migre', 'already migrated'],
-  exists: ['existe (modifie, garde)', 'exists (edited, kept)'], failed: ['echec', 'failed'],
-  copied: ['copie', 'copied'], conflict: ['different, garde', 'differs, kept'],
+  would_write: ['à écrire', 'to write'], written: ['écrit', 'written'], unchanged: ['déjà migré', 'already migrated'],
+  exists: ['existe (modifié, gardé)', 'exists (edited, kept)'], failed: ['échec', 'failed'],
+  copied: ['copié', 'copied'], conflict: ['différent, gardé', 'differs, kept'],
 }
 
 export function MigrateDialog({ report, busy, onClose, onConfirm }: {
@@ -153,11 +153,11 @@ export function MigrateDialog({ report, busy, onClose, onConfirm }: {
             <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
           </div>
           <div className="flow-dialog-hint">
-            {tr('Actions de CONFIG/actions vers des flows d\'equipe inactifs (v001). Les originaux ne sont jamais modifies ; le publish tourne encore sur v1.',
-                'CONFIG/actions to inactive team flows (v001). Originals are never changed; publish still runs on v1.')}
+            {tr('Actions de config/actions vers des flows d\'équipe inactifs (v001). Les originaux ne sont jamais modifiés ; le publish tourne encore sur v1.',
+                'config/actions to inactive team flows (v001). Originals are never changed; publish still runs on v1.')}
           </div>
           <div style={{ maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3, margin: '10px 0' }}>
-            {(report?.actions ?? []).length === 0 && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Aucune action d\'equipe.', 'No team action.')}</div>}
+            {(report?.actions ?? []).length === 0 && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Aucune action d\'équipe.', 'No team action.')}</div>}
             {(report?.actions ?? []).map(a => (
               <div key={a.action} style={{ fontSize: 12, display: 'flex', gap: 8 }}>
                 <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink)' }}>{a.action}</span>

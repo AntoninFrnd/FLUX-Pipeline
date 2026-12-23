@@ -83,7 +83,7 @@ def current_value(name: str) -> object:
     from flux_flows import events as flows_events  # noqa: PLC0415
     from flux_flows import scheduler as flows_scheduler  # noqa: PLC0415
 
-    from features.houdini_work import api as houdini_work_api  # noqa: PLC0415
+    from features.work import api as work_api  # noqa: PLC0415
 
     readers = {
         "conform_tx": switch.conform_tx_enabled,
@@ -95,8 +95,8 @@ def current_value(name: str) -> object:
         "publish_max_mbps": copy_limits.max_mbps,
         "flows_hooks": flows_events.hooks_enabled,
         "flows_scheduler": flows_scheduler.enabled,
-        "houdini_autosave_minutes": houdini_work_api.autosave_interval_minutes,
-        "houdini_backup_keep_days": houdini_work_api.backup_keep_days,
+        "houdini_autosave_minutes": work_api.autosave_interval_minutes,
+        "houdini_backup_keep_days": work_api.backup_keep_days,
     }
     return readers[name]()
 

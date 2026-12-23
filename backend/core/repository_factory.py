@@ -84,7 +84,7 @@ _repository: JsonFileRepository | LogicalKeyRepository | None = None
 
 
 def _sqlite_db_path() -> Path:
-    """The configured SQLite base, or CONFIG/metadata.db (needs FLUX_ROOT)."""
+    """The configured SQLite base, or config/metadata.db (needs FLUX_ROOT)."""
     from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 
     db_path = paths.get_sqlite_path()

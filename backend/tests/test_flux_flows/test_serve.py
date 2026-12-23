@@ -38,7 +38,7 @@ class RealServer(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp(prefix="flux_flows_serve_"))
         cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
         root = cls.tmp / "root"
-        settings = root / "USER" / "ADAM" / "UserSettings" / "User.json"
+        settings = root / "user_spec" / "ADAM" / "UserSettings" / "User.json"
         settings.parent.mkdir(parents=True)
         settings.write_text(json.dumps({"flows_td": True}), encoding="utf-8")
         machine = cls.tmp / "machine"

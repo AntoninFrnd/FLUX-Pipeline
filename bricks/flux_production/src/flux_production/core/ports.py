@@ -75,17 +75,13 @@ class ProjectFolders(Protocol):
     def update_sequence(
         self, project_path: Path, seq_number: int, shots: list[dict[str, Any]], seq_label: str, counts: dict[str, int]
     ) -> Path:
-        """Ensure a sequence, its shots and their step / task folders exist (create-only); adds to *counts*."""
+        """Ensure a sequence and its shots exist (create-only); adds to *counts*."""
         ...
 
     def create_shot(
         self, project_path: Path, seq_number: int, shot_number: int, seq_label: str, shot_label: str
     ) -> Path:
-        """Create a shot folder with its step folders; returns it."""
-        ...
-
-    def ensure_shot_base(self, project_path: Path, seq: str, shot: str) -> None:
-        """Create the base folders of a shot when missing."""
+        """Create a shot folder; returns it."""
         ...
 
     def render_scene_base(self, project_path: Path, seq: str) -> Path:

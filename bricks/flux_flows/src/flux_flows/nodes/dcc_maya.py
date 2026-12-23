@@ -38,7 +38,7 @@ dc.instance_node(SOFT, icon="Box", shelf=190)
 def _scene_type(path: str) -> str:
     ext = Path(path).suffix.lower()
     if ext not in SCENE_TYPES:
-        raise NodeError(f"extension de scene Maya inconnue `{ext}` (.ma, .mb)")
+        raise NodeError(f"extension de scène Maya inconnue `{ext}` (.ma, .mb)")
     return SCENE_TYPES[ext]
 
 
@@ -65,9 +65,9 @@ def maya_module_call(
     try:
         resp = session.run(code, timeout)
         if not resp.get("ok"):
-            return None if "ne repond pas" in str(resp.get("error")) else {"ok": False, "error": resp.get("error")}
+            return None if "ne répond pas" in str(resp.get("error")) else {"ok": False, "error": resp.get("error")}
         if not os.path.exists(result_path):
-            return {"ok": False, "error": "Maya n'a rien renvoye"}
+            return {"ok": False, "error": "Maya n'a rien renvoyé"}
         with open(result_path, encoding="utf-8") as fh:
             return json.load(fh)
     finally:
@@ -85,23 +85,23 @@ def maya_module_call(
         dc.EXEC,
         _S,
         port(
-            "path", "path", "Scene a ouvrir (.ma, .mb)", "Scene to open (.ma, .mb)", "$FLUX/PROJ/shot010_anim_v003.ma"
+            "path", "path", "Scène à ouvrir (.ma, .mb)", "Scene to open (.ma, .mb)", "$FLUX/PROJ/shot010_anim_v003.ma"
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("scene", "path", "Scene ouverte", "Opened scene")],
-    params=[dc.flag("new", "Scene vide (ignore path)", "Empty scene (path ignored)"), dc.DISCARD],
+    outputs=[dc.THEN, dc.ERR, port("scene", "path", "Scène ouverte", "Opened scene")],
+    params=[dc.flag("new", "Scène vide (ignore path)", "Empty scene (path ignored)"), dc.DISCARD],
     session="maya",
     effect=True,
     destructive=dc.IF_DISCARD,
     simulate=dc.sim(
-        lambda i, p: "viderait la scene" if p.get("new") else f"ouvrirait {i.get('path')}",
+        lambda i, p: "viderait la scène" if p.get("new") else f"ouvrirait {i.get('path')}",
         lambda i, p: {"scene": str(i.get("path") or "")},
         "path",
     ),
     shelf=191,
     aliases=["ouvrir", "open", "scene"],
-    doc_fr="Ouvre une scene dans Maya (ou une scene vide). Refuse si la scene courante a des modifications "
-    "non enregistrees, sauf discard_changes.",
+    doc_fr="Ouvre une scène dans Maya (ou une scène vide). Refuse si la scène courante a des modifications "
+    "non enregistrées, sauf discard_changes.",
     doc_en="Opens a scene in Maya (or an empty one). Refused when the current scene has unsaved changes, "
     "unless discard_changes.",
 )
@@ -134,19 +134,19 @@ def may_open_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "",
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scene enregistree", "Saved scene")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scène enregistrée", "Saved scene")],
     params=[dc.OVERWRITE],
     session="maya",
     effect=True,
     destructive=dc.IF_OVERWRITE,
     simulate=dc.sim(
-        lambda i, p: "sauverait la scene" + (f" sous {i.get('path')}" if i.get("path") else " en place"),
+        lambda i, p: "sauverait la scène" + (f" sous {i.get('path')}" if i.get("path") else " en place"),
         lambda i, p: {"path": str(i.get("path") or "")},
         "path",
     ),
     shelf=192,
     aliases=["enregistrer", "save", "sauver"],
-    doc_fr="Enregistre la scene Maya en place, ou sous un autre nom (.ma, .mb).",
+    doc_fr="Enregistre la scène Maya en place, ou sous un autre nom (.ma, .mb).",
     doc_en="Saves the Maya scene in place, or under another name (.ma, .mb).",
 )
 def may_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -175,11 +175,11 @@ def may_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[
         dc.EXEC,
         _S,
-        port("path", "path", "Nouveau nom de la scene", "New scene name", "$FLUX/PROJ/shot010_anim.ma", required=True),
+        port("path", "path", "Nouveau nom de la scène", "New scene name", "$FLUX/PROJ/shot010_anim.ma", required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scene enregistree", "Saved scene")],
+    outputs=[dc.THEN, dc.ERR, port("path", "path", "Scène enregistrée", "Saved scene")],
     params=[
-        dc.flag("copy", "Copie : la scene ouverte garde son nom", "Copy: the open scene keeps its name"),
+        dc.flag("copy", "Copie : la scène ouverte garde son nom", "Copy: the open scene keeps its name"),
         dc.INCREMENT,
         dc.OVERWRITE,
     ],
@@ -193,8 +193,8 @@ def may_save_scene(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ),
     shelf=193,
     aliases=["enregistrer sous", "save as", "copie", "version"],
-    doc_fr="Enregistre la scene sous un autre nom ; copy garde le nom de la scene ouverte (export de tout), "
-    "increment ajoute la version suivante libre.",
+    doc_fr="Enregistre la scène sous un autre nom ; copy garde le nom de la scène ouverte (export de tout), "
+    "incrément ajoute la version suivante libre.",
     doc_en="Saves the scene under another name; copy keeps the open scene name (export all), increment adds "
     "the next free version.",
 )
@@ -237,12 +237,12 @@ dc.run_script_node(SOFT, "may", "Maya", _S, 194)
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers ecrits", "Written files")],
+    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers écrits", "Written files")],
     params=[
         port(
             "scope",
             "str",
-            "scene ou selection",
+            "scène ou sélection",
             "scene or selection",
             "selection",
             default="selection",
@@ -263,7 +263,7 @@ dc.run_script_node(SOFT, "may", "Maya", _S, 194)
     ),
     shelf=195,
     aliases=["exporter", "export", "abc", "fbx", "usd", "cache"],
-    doc_fr="Exporte la scene ou la selection de Maya vers un fichier (meme export que le Publisher Maya).",
+    doc_fr="Exporte la scène ou la sélection de Maya vers un fichier (même export que le Publisher Maya).",
     doc_en="Exports the Maya scene or selection to a file (same export as the Maya Publisher).",
 )
 def may_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -288,7 +288,7 @@ def may_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         ctx.log(f"[Maya] {rec.get('msg', '')}", "error" if str(rec.get("level")).upper() == "ERROR" else "info")
     if not resp.get("ok") or not out.exists():
         reason = " | ".join(errors) or resp.get("error") or "fichier absent"
-        raise NodeError(f"export Maya echoue : {reason}")
+        raise NodeError(f"export Maya échoué : {reason}")
     return {"files": [str(out)]}
 
 
@@ -321,7 +321,7 @@ def _send_through(session: Session) -> Callable[..., str | None]:
         port(
             "path",
             "path",
-            "Fichier a importer (.ma .mb .abc .fbx .obj .usd)",
+            "Fichier à importer (.ma .mb .abc .fbx .obj .usd)",
             "File to import",
             "$FLUX/demo/assets/props/chair/geo/modeling/main/last/demo_props_chair_geo_modeling_main_last.fbx",
             required=True,
@@ -333,15 +333,15 @@ def _send_through(session: Session) -> Callable[..., str | None]:
         port(
             "nodes",
             "list[dcc_node]",
-            "Fichier importe (tag FLUX pour la MAJ)",
-            "Imported file (FLUX tag for the update)",
+            "Nœuds créés dans Maya (import et proxy marqués pour la MAJ)",
+            "Nodes created in Maya (import and proxy tagged for the update)",
         ),
     ],
     params=[
         port(
             "mode",
             "str",
-            "import, reference ou proxy (USD : mayaUsdProxyShape)",
+            "import, référence ou proxy (USD : mayaUsdProxyShape)",
             "import, reference or proxy (USD: mayaUsdProxyShape)",
             "import",
             default="import",
@@ -356,7 +356,7 @@ def _send_through(session: Session) -> Callable[..., str | None]:
     ),
     shelf=196,
     aliases=["importer", "import", "reference", "charger"],
-    doc_fr="Importe un fichier dans Maya comme le Hub (USD aplati, import marque pour la MAJ) ; reference = "
+    doc_fr="Importe un fichier dans Maya comme le Hub (USD aplati, import marqué pour la MAJ) ; référence = "
     "reference Maya ; proxy = USD vivant (mayaUsdProxyShape).",
     doc_en="Imports a file into Maya like the Hub (USD flattened, import tagged for the update); reference = "
     "Maya reference; proxy = live USD (mayaUsdProxyShape).",
@@ -367,14 +367,6 @@ def may_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     if not path.exists():
         raise NodeError(f"fichier introuvable : {path}")
     mode = str(params.get("mode") or "import")
-    if mode == "reference":
-        ns = re.sub(r"[^A-Za-z0-9_]", "_", path.stem)
-        got = dc.call(
-            s,
-            f"result = cmds.file({str(path).replace(chr(92), '/')!r}, reference=True, "
-            f"namespace={ns!r}, returnNewNodes=True) or []\n",
-        )
-        return {"nodes": [str(n) for n in got][:200]}
     project, rel = _project_of(path)
     try:
         got = dcc_api.maya_import(
@@ -382,7 +374,7 @@ def may_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         )
     except dcc_api.maya_hub_error() as exc:
         raise NodeError(str(exc)) from None
-    return {"nodes": [got.get("file") or str(path)]}
+    return {"nodes": got["nodes"][:200]}
 
 
 def _hub_call(session: Session) -> Callable[..., dict[str, Any] | None]:
@@ -415,7 +407,7 @@ def _sim_update(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         }
     todo = [e["node"] for e in out["items"] if e["status"] == "update"]
     lines = [{"kind": "dcc", "text_fr": f"remplacerait {n}"} for n in todo] or [
-        {"kind": "dcc", "text_fr": "aucun import a mettre a jour"}
+        {"kind": "dcc", "text_fr": "aucun import à mettre à jour"}
     ]
     return {"lines": lines, "outputs": {"updated": todo, "skipped": out["skipped"]}}
 
@@ -433,14 +425,14 @@ def _sim_update(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         dc.THEN,
         dc.ERR,
         port("updated", "list[dcc_node]", "Imports remplaces", "Replaced imports"),
-        port("skipped", "int", "Imports deja a jour ou figes (vNNN)", "Imports up to date or frozen (vNNN)"),
+        port("skipped", "int", "Imports déjà à jour ou figés (vNNN)", "Imports up to date or frozen (vNNN)"),
     ],
     session="maya",
     effect=True,
     simulate=_sim_update,
     shelf=197,
     aliases=["maj", "update", "mettre a jour", "last"],
-    doc_fr="Met a jour les imports FLUX de la scene dont le LAST a change (comme le bouton MAJ) ; les imports "
+    doc_fr="Met à jour les imports FLUX de la scène dont le LAST a changé (comme le bouton MAJ) ; les imports "
     "vNNN restent figes.",
     doc_en="Updates the FLUX imports of the scene whose LAST changed (like the MAJ button); vNNN imports stay frozen.",
 )
@@ -477,13 +469,13 @@ def _playblast_target(ctx: NodeContext, inputs: Values) -> str:
         port(
             "path",
             "path",
-            "Fichier video, ou base des images (sequence)",
+            "Fichier vidéo, ou base des images (séquence)",
             "Video file, or image base (sequence)",
             "$FLUX/PROJ/review/shot010_anim.mov",
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("file", "path", "Video ou premiere image", "Video or first image")],
+    outputs=[dc.THEN, dc.ERR, port("file", "path", "Vidéo ou première image", "Video or first image")],
     params=[
         port(
             "frame_range",
@@ -496,7 +488,7 @@ def _playblast_target(ctx: NodeContext, inputs: Values) -> str:
         port(
             "format",
             "str",
-            "mov, mp4 ou sequence (PNG)",
+            "mov, mp4 ou séquence (PNG)",
             "mov, mp4 or sequence (PNG)",
             "mov",
             default="mov",
@@ -515,15 +507,15 @@ def _playblast_target(ctx: NodeContext, inputs: Values) -> str:
     ),
     shelf=198,
     aliases=["playblast", "video", "capture", "review"],
-    doc_fr="Capture la vue active de Maya (playblast) en video ou en images. Session Live seulement : il faut "
-    "une vue a l'ecran.",
+    doc_fr="Capture la vue active de Maya (playblast) en vidéo ou en images. Session Live seulement : il faut "
+    "une vue à l'écran.",
     doc_en="Captures the active Maya view (playblast) as a video or images. Live session only: a view must be "
     "on screen.",
 )
 def may_playblast(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     s = dc.need_session(ctx, inputs)
     if not s.live:
-        raise NodeError("mayPlayblast demande une session Live (une vue a l'ecran)")
+        raise NodeError("mayPlayblast demande une session Live (une vue à l'écran)")
     fr = dc.frame_range(params.get("frame_range"))
     size = str(params.get("size") or "").lower().replace(" ", "")
     width = height = 0
@@ -544,7 +536,7 @@ def may_playblast(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     }
     got = maya_module_call(s, "maya_playblast", "run_playblast", json.dumps(cfg), timeout=1800.0)
     if got is None:
-        raise NodeError("Maya ne repond pas (commandPort)")
+        raise NodeError("Maya ne répond pas (commandPort)")
     if not got.get("ok"):
         raise NodeError(f"playblast : {got.get('error')}")
     return {"file": str(got.get("file") or "")}
@@ -557,7 +549,7 @@ def may_playblast(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[dc.EXEC_OPT, _S],
     outputs=[
         dc.THEN_OPT,
-        port("nodes", "list[dcc_node]", "Nodes trouves (chemins complets)", "Nodes found (full paths)"),
+        port("nodes", "list[dcc_node]", "Nodes trouvés (chemins complets)", "Nodes found (full paths)"),
         port("count", "int", "Nombre", "Count", 4),
     ],
     params=[
@@ -577,7 +569,7 @@ def may_playblast(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     session="maya",
     shelf=199,
     aliases=["chercher", "find", "ls", "nodes"],
-    doc_fr="Les nodes de la scene dont le nom court passe le motif (et du type donne). Lecture.",
+    doc_fr="Les nodes de la scène dont le nom court passe le motif (et du type donné). Lecture.",
     doc_en="The scene nodes whose short name passes the pattern (and of the given type). Read only.",
 )
 def may_find_nodes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -608,7 +600,7 @@ def may_find_nodes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         _NODE_REQ,
         port("attr", "str", "Attribut", "Attribute", "visibility", required=True),
         port(
-            "value", "any", "Valeur (liste pour un attribut compose)", "Value (list for a compound)", 1, required=True
+            "value", "any", "Valeur (liste pour un attribut composé)", "Value (list for a compound)", 1, required=True
         ),
     ],
     outputs=[dc.THEN, dc.ERR],
@@ -617,7 +609,7 @@ def may_find_nodes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=dc.sim(lambda i, p: f"mettrait {i.get('node')}.{i.get('attr')} = {i.get('value')!r}"),
     shelf=200,
     aliases=["attribut", "set", "regler", "setattr"],
-    doc_fr="Regle un attribut d'un node Maya (texte, nombre, booleen, ou liste pour un attribut compose).",
+    doc_fr="Règle un attribut d'un node Maya (texte, nombre, booléen, ou liste pour un attribut composé).",
     doc_en="Sets an attribute of a Maya node (text, number, bool, or a list for a compound).",
 )
 def may_set_attr(ctx: NodeContext, inputs: Values, params: Values) -> Values:

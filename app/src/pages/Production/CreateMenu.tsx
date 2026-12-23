@@ -9,6 +9,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { ChevronDown, Plus, X } from 'lucide-react'
 import { api } from '../../api/client'
 import { useProject } from '../../ProjectContext'
+import { MenuTrigger } from './MenuTrigger'
 import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import './tracking.css'
 import { useTr } from '../../i18n'   // dialog styles, also needed when opened from the Folder Manager
@@ -28,11 +29,9 @@ export function CreateMenu({ mode, hasSequences, onCreate }: {
   const [newProject, setNewProject] = useState(false)
   return (<>
     <Menu.Root modal={false}>
-      <Menu.Trigger asChild>
-        <button type="button" className="production-create-trigger" aria-label="Create">
-          <Plus size={13} /> Create <ChevronDown size={12} />
-        </button>
-      </Menu.Trigger>
+      <MenuTrigger className="production-create-trigger">
+        <Plus size={13} /> {tr('Créer', 'Create')} <ChevronDown size={12} />
+      </MenuTrigger>
       <Menu.Portal>
         <Menu.Content className="production-context-menu" align="start" sideOffset={4} collisionPadding={10}>
           {kinds.map(kind => {

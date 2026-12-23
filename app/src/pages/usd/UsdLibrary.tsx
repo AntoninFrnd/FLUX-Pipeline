@@ -404,8 +404,8 @@ function NewComponent({ project, creatable, onCreated }: {
         <option value="">{tr('usd.comp.pickAsset')}</option>
         {creatable.map(n => <option key={n} value={n}>{n}</option>)}
       </select>
-      <Btn sm primary disabled={busy || !name} onClick={() => void create()}><Check size={11} strokeWidth={2} /></Btn>
-      <Btn sm ghost disabled={busy} onClick={() => setOpen(false)}><X size={11} strokeWidth={2} /></Btn>
+      <Btn title={trNow('Valider', 'Confirm')} sm primary disabled={busy || !name} onClick={() => void create()}><Check size={11} strokeWidth={2} /></Btn>
+      <Btn title={trNow('Annuler', 'Cancel')} sm ghost disabled={busy} onClick={() => setOpen(false)}><X size={11} strokeWidth={2} /></Btn>
     </div>
   )
 }
@@ -593,8 +593,8 @@ function NewLink({ comp, steps, taken, busy, onAdd, defaultStep = '' }: {
           title={fmtOf(path) ? undefined : tr('usd.comp.needExt')}
           style={{ ...selectStyle, flex: 2, minWidth: 200, fontFamily: 'var(--mono)', cursor: 'text' }} />
       )}
-      <Btn sm primary disabled={busy || !ok} onClick={add}><Check size={11} strokeWidth={2} /></Btn>
-      <Btn sm ghost onClick={reset}><X size={11} strokeWidth={2} /></Btn>
+      <Btn title={trNow('Valider', 'Confirm')} sm primary disabled={busy || !ok} onClick={add}><Check size={11} strokeWidth={2} /></Btn>
+      <Btn title={trNow('Annuler', 'Cancel')} sm ghost onClick={reset}><X size={11} strokeWidth={2} /></Btn>
     </div>
   )
 }
@@ -765,8 +765,8 @@ function ComponentDetail({ project, comp, steps, rules, onChanged, onOpenAssembl
               onChange={e => setNewBlock(cleanId(e.target.value))}
               onKeyDown={e => { if (e.key === 'Enter') addBlock(); if (e.key === 'Escape') setNewBlock(null) }}
               style={{ ...selectStyle, width: 180, fontFamily: 'var(--mono)', cursor: 'text' }} />
-            <Btn sm primary disabled={!blockOk} onClick={addBlock}><Check size={11} strokeWidth={2} /></Btn>
-            <Btn sm ghost onClick={() => setNewBlock(null)}><X size={11} strokeWidth={2} /></Btn>
+            <Btn title={trNow('Valider', 'Confirm')} sm primary disabled={!blockOk} onClick={addBlock}><Check size={11} strokeWidth={2} /></Btn>
+            <Btn title={trNow('Annuler', 'Cancel')} sm ghost onClick={() => setNewBlock(null)}><X size={11} strokeWidth={2} /></Btn>
             {/* The project's tasks that have no block yet: one click names the block. */}
             {steps
               .filter(d => !draft.blocks.some(b => b.name.toLowerCase() === blockOfStep(rules, d).toLowerCase()))
@@ -867,7 +867,7 @@ function NewAssembly({ project, assemblies, onCreated }: {
         {assemblies.map(a => <option key={a.name} value={a.name}>{tr('usd.lib.copyOf', { name: a.name })}</option>)}
       </select>
       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-        <Btn sm ghost disabled={busy} onClick={() => setOpen(false)}><X size={11} strokeWidth={2} /></Btn>
+        <Btn title={trNow('Annuler', 'Cancel')} sm ghost disabled={busy} onClick={() => setOpen(false)}><X size={11} strokeWidth={2} /></Btn>
         <Btn sm primary disabled={busy || !valid} onClick={() => void create()}>
           <Check size={11} strokeWidth={2} /> {tr('usd.lib.create')}
         </Btn>
@@ -1097,7 +1097,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
                   onClick={() => void edit([{ op: 'relink', name, component: target, version }])}>
                   <Check size={11} strokeWidth={2} /> {tr('usd.lib.apply')}
                 </Btn>
-                <Btn sm ghost disabled={busy} onClick={() => setEditing(null)}><X size={11} strokeWidth={2} /></Btn>
+                <Btn title={trNow('Annuler', 'Cancel')} sm ghost disabled={busy} onClick={() => setEditing(null)}><X size={11} strokeWidth={2} /></Btn>
               </div>
             )}
             {rowEdit === 'rename' && (
@@ -1109,7 +1109,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
                   onClick={() => void edit([{ op: 'rename', name, new_name: newName }])}>
                   <Check size={11} strokeWidth={2} /> {tr('usd.lib.apply')}
                 </Btn>
-                <Btn sm ghost disabled={busy} onClick={() => setEditing(null)}><X size={11} strokeWidth={2} /></Btn>
+                <Btn title={trNow('Annuler', 'Cancel')} sm ghost disabled={busy} onClick={() => setEditing(null)}><X size={11} strokeWidth={2} /></Btn>
               </div>
             )}
           </div>

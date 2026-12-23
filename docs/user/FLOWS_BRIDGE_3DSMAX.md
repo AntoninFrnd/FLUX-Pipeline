@@ -10,7 +10,7 @@
 Un logiciel que FLUX ne livre pas s'ajoute **sans recompiler l'exe** :
 
 ```
-CONFIG/extensions/bridges/max/
+config/extensions/bridges/max/
   bridge.yml               le manifeste (strict : une cle inconnue est une erreur)
   dcc_side/
     flux_max_bridge.py     le script que 3ds Max lance (copie adaptee de tcp_json_server.py)
@@ -105,7 +105,7 @@ L'installation ecrit `flux_max_bridge.json` a cote (soft, ports) : le script le 
 ## 5. Nodes et publish
 
 Flows > Bridges > "Creer les nodes" (Team TD, extension de scene `.max`) ecrit dans
-`CONFIG/extensions/flows/` :
+`config/extensions/flows/` :
 
 * `max_instance` = node `3dsMaxInstance` (`session.max_instance`) : se connecte a 3ds Max ouvert,
   sinon le lance (`exe_hints`) et attend le bridge. Live seulement.

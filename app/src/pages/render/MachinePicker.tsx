@@ -63,7 +63,7 @@ export function MachinePicker({ blades, selected, onChange, hideOffline = true, 
           <button type="button" style={btn()} onClick={() => setMany(shown.map(b => b.name), true)}>
             {tr(`Cocher ces ${shown.length}`, `Check these ${shown.length}`)}
           </button>
-          <button type="button" style={btn()} onClick={() => setMany(shown.map(b => b.name), false)}>{tr('Decocher', 'Uncheck')}</button>
+          <button type="button" style={btn()} onClick={() => setMany(shown.map(b => b.name), false)}>{tr('Décocher', 'Uncheck')}</button>
           <span style={hint}>{tr(`${selected.length} choisi(s)`, `${selected.length} picked`)}</span>
         </>}
       </div>

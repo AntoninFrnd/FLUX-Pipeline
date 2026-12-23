@@ -37,7 +37,7 @@ export function ProductionSettings({ project, state, mode, setState }: Props) {
     setError(''); setSaved(true)
   }
   return <div className="production-tracking production-settings-page">
-    <div className="tracking-settings-heading"><h2>Settings · {mode === 'shot' ? 'Shots' : 'Assets'}</h2><button onClick={() => setAdvanced(true)}>{tr('Paramètres avancés du projet', 'Advanced project settings')}</button><button onClick={save}>{tr('Enregistrer', 'Save')}</button></div>
+    <div className="tracking-settings-heading"><h2>{tr('Paramètres', 'Settings')} · {mode === 'shot' ? 'Shots' : 'Assets'}</h2><button onClick={() => setAdvanced(true)}>{tr('Paramètres avancés du projet', 'Advanced project settings')}</button><button onClick={save}>{tr('Enregistrer', 'Save')}</button></div>
     {advanced && <ProjectSettingsDialog project={project} onClose={() => setAdvanced(false)} />}
     <p>{tr('Fixe : TODO par défaut. Optionnel : vide jusqu’à la première review. Glissez les trois barres pour réordonner les colonnes.', 'Fixed: TODO by default. Optional: empty until the first review. Drag the three bars to reorder the columns.')}</p>
     <p>{tr('Ajouter ou supprimer un département ici ne crée ni ne supprime de dossier sur disque. Ses tâches et reviews sont conservées.', 'Adding or removing a department here neither creates nor deletes a folder on disk. Its tasks and reviews are kept.')}</p>
@@ -56,6 +56,6 @@ export function ProductionSettings({ project, state, mode, setState }: Props) {
         <button aria-label={tr(`Supprimer ${d.name}`, `Delete ${d.name}`)} onClick={() => { setDraft(prev => prev.filter(x => x.id !== d.id).map(x => ({ ...x, depends_on: x.depends_on.filter(id => id !== d.id) }))); setSaved(false) }}><X size={13} /></button>
       </div>)}
     </div>
-    <div className="tracking-settings-actions"><button onClick={() => { setDraft(prev => [...prev, { id: `${mode}:${crypto.randomUUID()}`, name: tr('Département', 'Department'), scope: mode, step_tokens: [], statuses: [...STATUS_TOKENS], depends_on: [], active: true, fixed: false }]); setSaved(false) }}><Plus size={13} />{tr('Département', 'Department')}</button>{saved && <span role="status">{tr('Settings enregistrés.', 'Settings saved.')}</span>}{error && <span role="alert">{error}</span>}</div>
+    <div className="tracking-settings-actions"><button onClick={() => { setDraft(prev => [...prev, { id: `${mode}:${crypto.randomUUID()}`, name: tr('Département', 'Department'), scope: mode, step_tokens: [], statuses: [...STATUS_TOKENS], depends_on: [], active: true, fixed: false }]); setSaved(false) }}><Plus size={13} />{tr('Département', 'Department')}</button>{saved && <span role="status">{tr('Paramètres enregistrés.', 'Settings saved.')}</span>}{error && <span role="alert">{error}</span>}</div>
   </div>
 }

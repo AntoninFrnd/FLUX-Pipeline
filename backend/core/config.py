@@ -16,6 +16,7 @@ from core.constants import (
     THEME_DEFAULT_FG,
     THEME_DEFAULT_SURFACE,
     THEME_LEGACY_DEFAULT_ACCENT,
+    USERS_DIR,
 )
 from core.repository_factory import get_repository
 
@@ -84,7 +85,7 @@ def is_first_launch() -> bool:
 
 
 def create_user(name: str, workspace: str | Path) -> None:
-    """Write defaults into config.json and create USER/<name>/ in the workspace.
+    """Write defaults into config.json and create user_spec/<name>/ in the workspace.
 
     Called once at the end of the first-launch wizard.
     Merges with any existing config.json keys so workspace/username written
@@ -102,7 +103,7 @@ def create_user(name: str, workspace: str | Path) -> None:
     cfg["username"] = name
     _save(cfg)
 
-    user_dir = Path(workspace) / "USER" / name
+    user_dir = Path(workspace) / USERS_DIR / name
     user_dir.mkdir(parents=True, exist_ok=True)
     log.info("User '%s' ready — workspace=%s", name, workspace)
 

@@ -50,6 +50,16 @@ class TokenHealFromDisk(unittest.TestCase):
         self.assertEqual(tokens["seq"]["010"], "001")
         self.assertIn("010/0020", tokens["shot"])
 
+    def test_adds_the_steps_with_a_valid_free_name(self):
+        for name in ("sculpt", "geo", "usd", "work", "v001", "w001", "My step"):
+            (self.proj / "assets" / "char" / "utah" / name).mkdir(parents=True)
+        (self.proj / "shots" / "010" / "0020" / "fxFire").mkdir(parents=True)
+        before = load_tokens(self.proj)
+        heal_tokens_from_disk(self.proj)
+        tokens = load_tokens(self.proj)
+        self.assertEqual(tokens["step"], [*before["step"], "sculpt"])
+        self.assertEqual(tokens["step_shot"], [*before["step_shot"], "fxFire"])
+
     def test_idempotent_second_run_adds_nothing(self):
         (self.proj / "assets" / "char" / "utah").mkdir(parents=True)
         (self.proj / "shots" / "010" / "0020").mkdir(parents=True)
@@ -63,10 +73,10 @@ class CreateAsset(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.proj, True)
         save_tokens(self.proj, build_default_tokens())
 
-    def test_root_and_usd_folder_and_token(self):
+    def test_root_and_token(self):
         path = create_asset(self.proj, "char", "Big Rock")
         self.assertEqual(path, self.proj / "assets" / "char" / "bigRock")
-        self.assertTrue((path / "usd").is_dir())
+        self.assertTrue(path.is_dir())
         self.assertEqual(list_assets(self.proj, "char"), ["bigRock"])
         with self.assertRaises(FileExistsError):
             create_asset(self.proj, "char", "bigRock")

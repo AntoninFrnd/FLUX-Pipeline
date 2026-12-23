@@ -21,5 +21,5 @@ account. Imports only `flux_runtime` from FLUX (import-linter contract `flux-acc
 | `services/artist_rename.py` | `ArtistRename`: checks, records move, alias, identity follows |
 | `ui/cli.py` | `flux-accounts --folder F list`, `new-id`, `rename`, `resolve`, `password`, `check` |
 
-The FLUX backend (`backend/features/accounts/api.py`) plugs in the USER/ records and their User.json, the alias table
-in CONFIG/, the artist name rule, the per-machine config and the active user, which it follows after a rename.
+The FLUX backend (`backend/features/accounts/api.py`) plugs in the user_spec/ records and their User.json, the alias table
+in config/, the artist name rule, the per-machine config and the active user, which it follows after a rename.

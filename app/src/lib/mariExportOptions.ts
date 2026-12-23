@@ -11,7 +11,7 @@ export type { ExportOption }
 export const MARI_OPTIONS: ExportOption[] = [
   { key: 'conform_tx', label: 'Conform .tx (Karma)', type: 'bool', default: true, tier: 'common' },
   { key: 'tx_only', label: 'Export .tx seulement', labelEn: 'Export .tx only', type: 'bool', default: false, tier: 'common', dependsOn: 'conform_tx',
-    hint: 'Publie le .tx sans la texture source : plus leger', hintEn: 'Publishes the .tx without the source texture: lighter' },
+    hint: 'Publie le .tx sans la texture source : plus léger', hintEn: 'Publishes the .tx without the source texture: lighter' },
 ]
 
 // Build the default value map.

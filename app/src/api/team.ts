@@ -50,7 +50,7 @@ export const teamApi = {
     apiCall<{ success: boolean }>('PATCH', `/activity/chat/${encodeURIComponent(id)}`, { project, message }),
   deleteMessage: (project: string, id: string) =>
     apiCall<{ success: boolean }>('DELETE', `/activity/chat/${encodeURIComponent(id)}?project=${p(project)}`),
-  // Muted channels / groups of this artist (P5): kept in USER/<artist>/team_mutes.json.
+  // Muted channels / groups of this artist (P5): kept in user_spec/<artist>/team_mutes.json.
   mutes: (project: string) => apiCall<TeamMutes>('GET', `/team/${p(project)}/mutes`),
   setMutes: (project: string, mutes: TeamMutes) => apiCall<TeamMutes>('PUT', `/team/${p(project)}/mutes`, mutes),
 }

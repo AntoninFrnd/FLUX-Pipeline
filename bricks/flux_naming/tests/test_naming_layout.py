@@ -31,6 +31,12 @@ class TestFormat(unittest.TestCase):
         self.assertIsNotNone(naming.validate_token("a_b"))
         self.assertIsNotNone(naming.validate_token(""))
 
+    def test_is_token_folder(self):
+        reserved = frozenset({"usd", "work"})
+        self.assertTrue(naming.is_token_folder("fxFire", reserved))
+        for name in ("My step", "usd", "v001", "last", "w001"):
+            self.assertFalse(naming.is_token_folder(name, reserved), name)
+
     def test_numbers(self):
         self.assertEqual(naming.format_version(3), "v003")
         self.assertEqual(naming.parse_version("v012"), 12)

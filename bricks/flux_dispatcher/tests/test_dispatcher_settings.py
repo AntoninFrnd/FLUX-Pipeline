@@ -21,7 +21,7 @@ def write_json(path: Path, data: dict) -> None:
 class SettingsTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
-        self.pipe = self.tmp / "CONFIG" / "dispatcher.json"
+        self.pipe = self.tmp / "config" / "dispatcher.json"
         write_json(
             self.pipe,
             {"backend": "local", "local": {"max_parallel": 2}, "programs": {"py": {"local": sys.executable}}},

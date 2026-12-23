@@ -40,13 +40,13 @@ class MigrateFunctions(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.flows = [
-            self._save("CONFIG/extensions/flows/daily.flow.yml", FLOW),
-            self._save("CONFIG/extensions/flows/daily/versions/daily_v001.flow.yml", FLOW),
-            self._save("USER/ADAM/flows/mine.flow.yml", FLOW),
+            self._save("config/extensions/flows/daily.flow.yml", FLOW),
+            self._save("config/extensions/flows/daily/versions/daily_v001.flow.yml", FLOW),
+            self._save("user_spec/ADAM/flows/mine.flow.yml", FLOW),
             self._save("DOSSIER_PROJETS/DEMO/_flux_setup/flows/shot.flow.yml", FLOW),
             self._save("DOSSIER_PROJETS/DEMO/_flux_setup/pages/board.page.yml", FLOW),
         ]
-        self.action = self._save("CONFIG/actions/my_tool.yml", ACTION)
+        self.action = self._save("config/actions/my_tool.yml", ACTION)
 
     def _save(self, name: str, text: str) -> Path:
         path = self.root / name
@@ -76,10 +76,10 @@ class MigrateFunctions(unittest.TestCase):
             self.assertEqual(path.read_bytes().decode("utf-8"), FLOW.replace(OLD, NEW))
         self.assertEqual(self.action.read_bytes().decode("utf-8"), ACTION.replace(OLD, NEW))
 
-        backup = next((self.root / "CONFIG").glob("_backup_functions_*"))
+        backup = next((self.root / "config").glob("_backup_functions_*"))
         copies = [p for p in backup.rglob("*") if p.is_file()]
         self.assertEqual(len(copies), 6)
-        self.assertEqual((backup / "CONFIG/actions/my_tool.yml").read_bytes().decode("utf-8"), ACTION)
+        self.assertEqual((backup / "config/actions/my_tool.yml").read_bytes().decode("utf-8"), ACTION)
 
     def test_a_second_run_only_lists_what_is_left_to_do_by_hand(self) -> None:
         self._run("--write")
@@ -89,7 +89,7 @@ class MigrateFunctions(unittest.TestCase):
         self.assertEqual((code, OLD in text, GONE in text), (1, False, True))
 
     def test_a_broken_file_is_listed_and_the_others_are_done(self) -> None:
-        broken = self._save("CONFIG/extensions/flows/broken.flow.yml", "nodes: [")
+        broken = self._save("config/extensions/flows/broken.flow.yml", "nodes: [")
         _code, text = self._run("--write")
         self.assertIn("IGNORE", text)
         self.assertEqual(broken.read_text(encoding="utf-8"), "nodes: [")
@@ -97,7 +97,7 @@ class MigrateFunctions(unittest.TestCase):
 
     def test_a_folder_that_is_not_a_pipe_is_refused(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(migrate_functions.main([str(self.root / "USER")]), 2)
+            self.assertEqual(migrate_functions.main([str(self.root / "user_spec")]), 2)
 
     def test_an_old_reference_fails_and_names_the_command(self) -> None:
         for reference in (OLD, GONE, "features.activity.api:never_existed"):

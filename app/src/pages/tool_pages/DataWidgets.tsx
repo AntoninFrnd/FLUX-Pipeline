@@ -70,7 +70,7 @@ export function FieldInput({ field, value, onChange, autoFocus }: { field: PageD
 function State({ data, empty, preview }: { data: PageData; empty: string; preview?: boolean }) {
   const { tr } = useTr()
   // Editor preview of a collection not saved yet: the backend does not know it.
-  if (data.error && preview) return <div className="tp-note" style={{ padding: 10 }}>{tr('Apercu : enregistre la page pour lire ses donnees.', 'Preview: save the page to read its data.')}</div>
+  if (data.error && preview) return <div className="tp-note" style={{ padding: 10 }}>{tr('Aperçu : enregistre la page pour lire ses données.', 'Preview: save the page to read its data.')}</div>
   if (data.error) return <div className="tp-note" style={{ color: 'var(--err)', padding: 10 }}>{data.error}</div>
   if (!data.loaded) return <div className="tp-note" style={{ color: 'var(--ink-4)', padding: 10 }}>{tr('Chargement...', 'Loading...')}</div>
   if (!data.records.length) return <div className="tp-note" style={{ color: 'var(--ink-4)', padding: 10 }}>{empty}</div>
@@ -154,9 +154,9 @@ function Feed({ page, widget: w, project, preview }: DataWidgetProps) {
       {data.canWrite && !preview && (
         <div style={{ display: 'flex', gap: 6, padding: 8, borderTop: '1px solid var(--rule)' }}>
           <textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={onKey} rows={1}
-                    placeholder={group && current ? tr(`Message dans #${current}`, `Message in #${current}`) : tr('Ecrire un message', 'Write a message')}
+                    placeholder={group && current ? tr(`Message dans #${current}`, `Message in #${current}`) : tr('Écrire un message', 'Write a message')}
                     style={{ ...input, flex: 1, height: 32, padding: '6px 8px', resize: 'none' }} />
-          <button type="button" className="btn primary" onClick={send} disabled={!draft.trim()} title={tr('Envoyer (Entree)', 'Send (Enter)')}><Send size={13} /></button>
+          <button type="button" className="btn primary" onClick={send} disabled={!draft.trim()} title={tr('Envoyer (Entrée)', 'Send (Enter)')}><Send size={13} /></button>
         </div>
       )}
     </div>
@@ -264,7 +264,7 @@ function Cards({ page, widget: w, project, preview }: DataWidgetProps) {
                style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 60 }}>
             {group && <div className="cap" style={{ display: 'flex', alignItems: 'center' }}>
               <span style={{ flex: 1 }}>{col.label}</span>
-              {canEdit && <button type="button" className="btn ghost sm" onClick={() => setAdding(col.value)}><Plus size={11} /></button>}
+              {canEdit && <button aria-label={tr('Ajouter', 'Add')} type="button" className="btn ghost sm" onClick={() => setAdding(col.value)}><Plus size={11} /></button>}
             </div>}
             {!group && canEdit && <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding('')}><Plus size={11} /> {tr('Carte', 'Card')}</button>}
             {adding === col.value && <RecordForm fields={writable(fields)} initial={group ? { [group.id]: groupValue(col.value) } : {}}
@@ -278,7 +278,7 @@ function Cards({ page, widget: w, project, preview }: DataWidgetProps) {
                   {others.map(f => fieldText(r, f) && <div key={f.id} className="tp-note" style={{ color: 'var(--ink-3)' }}>{f.label || f.id} : {fieldText(r, f)}</div>)}
                   <div className="tp-note" style={{ color: 'var(--ink-4)', display: 'flex' }}>
                     <span style={{ flex: 1 }}>{r._by}</span>
-                    {canEdit && <button type="button" className="btn ghost sm" style={{ padding: '0 4px' }} onClick={() => { data.del(r.rid).catch(fail) }}><Trash2 size={11} /></button>}
+                    {canEdit && <button aria-label={tr('Supprimer', 'Delete')} type="button" className="btn ghost sm" style={{ padding: '0 4px' }} onClick={() => { data.del(r.rid).catch(fail) }}><Trash2 size={11} /></button>}
                   </div>
                 </div>)}
           </div>
@@ -331,9 +331,9 @@ function Calendar({ page, widget: w, project, preview }: DataWidgetProps) {
   return (
     <div style={box}>
       <Title w={w} right={<div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-        <button type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={13} /></button>
+        <button aria-label={tr('Mois précédent', 'Previous month')} type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={13} /></button>
         <span style={{ fontSize: 12, minWidth: 120, textAlign: 'center' }}>{label}</span>
-        <button type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={13} /></button>
+        <button aria-label={tr('Mois suivant', 'Next month')} type="button" className="btn ghost sm" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={13} /></button>
       </div>} />
       {(adding || editingRec) && dateField && <div style={{ padding: 8 }}>
         <RecordForm fields={writable(fields)}
@@ -370,7 +370,7 @@ function Calendar({ page, widget: w, project, preview }: DataWidgetProps) {
 
 // -- members ------------------------------------------------------------------------------------------
 
-// The artists of the pipeline (USER/ folders), alphabetical. Presence is gone (ADR 0091).
+// The artists of the pipeline (user_spec/ folders), alphabetical. Presence is gone (ADR 0091).
 
 function Members({ widget: w }: DataWidgetProps) {
   const { tr } = useTr()
@@ -422,7 +422,7 @@ function FlowOutput({ widget: w, project }: DataWidgetProps) {
       <Title w={w} right={run && <span className="tp-note">{w.source?.flow} {ago(run.summary.ended, lang)}</span>} />
       <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
         {run === undefined && <span className="tp-note" style={{ color: 'var(--ink-4)' }}>{tr('Chargement...', 'Loading...')}</span>}
-        {run === null && <span className="tp-note" style={{ color: 'var(--ink-4)' }}>{tr('Le flow n\'a pas encore tourne.', 'The flow has not run yet.')}</span>}
+        {run === null && <span className="tp-note" style={{ color: 'var(--ink-4)' }}>{tr('Le flow n\'a pas encore tourné.', 'The flow has not run yet.')}</span>}
         {rows.map((v, k) => <div key={k} style={{ fontSize: 12, color: 'var(--ink-2)', wordBreak: 'break-all' }}>{typeof v === 'string' ? v : JSON.stringify(v)}</div>)}
       </div>
     </div>

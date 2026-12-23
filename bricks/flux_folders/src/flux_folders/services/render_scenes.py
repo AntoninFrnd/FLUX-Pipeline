@@ -17,6 +17,7 @@ import shutil
 import tempfile
 import threading
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import cast
 
@@ -76,7 +77,7 @@ class RenderScenes:
 
     def builtin_presets(self, project_path: Path) -> list[JsonObject]:
         """The template preset, then one read-only "Rendu <seq>" preset per sequence (Houdini, seq); launching one
-        builds <seq>_render.hip when missing and opens the real scene."""
+        builds <seq>_render.hip when missing and opens a copy of it."""
         presets: list[JsonObject] = [
             {
                 "id": TEMPLATE_PRESET_ID,
@@ -104,12 +105,12 @@ class RenderScenes:
         return presets
 
     def open_builtin_preset(self, project_path: Path, preset_id: str) -> JsonObject:
-        """Scene to open for a built-in preset id: the sequence render scene, built if missing."""
+        """Scene to open for a built-in preset id: a copy of the template or of the sequence render scene."""
         if preset_id == TEMPLATE_PRESET_ID:
             return self.open_template_copy()
         if not preset_id.startswith(BUILTIN_PREFIX):
             return {"ok": False, "error": f"Preset FLUX inconnu : {preset_id}"}
-        return self.create(project_path, preset_id[len(BUILTIN_PREFIX) :])
+        return self.open_scene_copy(project_path, preset_id[len(BUILTIN_PREFIX) :])
 
     def open_template_copy(self) -> JsonObject:
         """A throwaway copy of the template (looking at it never changes what every new sequence starts from)."""
@@ -118,6 +119,24 @@ class RenderScenes:
         destination = Path(tempfile.mkdtemp(prefix="flux_render_template_")) / self.template.name
         shutil.copy2(self.template, destination)
         return {"ok": True, "created": False, "path": str(destination)}
+
+    def open_scene_copy(self, project_path: Path, seq: str) -> JsonObject:
+        """A dated copy of the render scene of *seq* (built when missing), so a save never overwrites the original.
+
+        It stays beside the original, not in a temp folder: the images go to $HIP/render, and the artist's work must
+        not vanish with a temp cleanup.
+        """
+        built = self.create(project_path, seq)
+        if not built["ok"]:
+            return built
+
+        original = Path(cast("str", built["path"]))
+        copy = original.with_stem(f"{original.stem}_{datetime.now():%Y%m%d_%H%M%S}")
+        try:
+            shutil.copy2(original, copy)
+        except OSError as exc:
+            return {"ok": False, "error": f"Copie de la scene de rendu impossible : {exc}"}
+        return {**built, "path": str(copy)}
 
     def base(self, project_path: Path, seq: str) -> Path:
         """shots/[<ep>/]<seq>/<seq>_render (no extension): the render scene alone at the root of the sequence,

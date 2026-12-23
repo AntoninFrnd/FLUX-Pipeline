@@ -89,7 +89,7 @@ A few known traps:
 * Never write into `houdini.env` (Houdini 22 crash); `$FLUX` comes from the `flux.json` package.
 * Never let the pip `usd-core` reach Houdini's own Python.
 * No SQLite on OneDrive or a network share. File bytes never go through the HTTP API.
-* Never commit `config.json`, `USER/`, `CONFIG/`, `DOSSIER_PROJETS/` or build outputs.
+* Never commit `config.json`, `user_spec/`, `config/`, `DOSSIER_PROJETS/` or build outputs.
 * A new YAML in `backend/flux_actions/config/` must be tracked: check with `git check-ignore`.
 
 ## After you code

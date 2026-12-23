@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import os
 import sys
 import time
@@ -216,7 +217,9 @@ async def log_slow_requests(request: Request, call_next: RequestResponseEndpoint
         invalidate_scan_cache()
     ms = (time.perf_counter() - start) * 1000
     if ms >= _SLOW_MS:
-        log.warning("[slow] %s %s %.0f ms", request.method, request.url.path, ms)
+        # The ping of a closed software waits for its timeout: slow by nature, not a warning.
+        level = logging.DEBUG if request.url.path.endswith("/ping") else logging.WARNING
+        log.log(level, "[slow] %s %s %.0f ms", request.method, request.url.path, ms)
     return response
 
 
@@ -282,5 +285,15 @@ def mount_bricks(
 BRICK_STATES = mount_bricks(app)
 
 
-if __name__ == "__main__":
+def serve() -> None:
+    """Run the API, also from a windowed exe started by a double click, which has no stdout or stderr."""
+    # uvicorn asks each stream if it is a terminal: a missing one gets a null stream, open as long as the process.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="info")
+
+
+if __name__ == "__main__":
+    serve()

@@ -102,6 +102,13 @@ export function FirstLaunch() {
   const [loading, setLoading]     = useState(false)
   const [error, setError]         = useState<string | null>(null)
 
+  // Propose the workspace this PC already knows, without overwriting what was typed.
+  useEffect(() => {
+    api.getSettings()
+      .then(s => { const known = s.workspace; if (known) setWorkspace(typed => typed || known) })
+      .catch(() => { /* no backend yet: empty field */ })
+  }, [])
+
   const handleWorkspace = async () => {
     if (!workspace.trim()) { setError(tr('Chemin requis', 'Path required')); return }
     setLoading(true)
@@ -212,7 +219,7 @@ export function FirstLaunch() {
                   boxSizing: 'border-box',
                 }}
               />
-              <div
+              <div role="button"
                 onClick={() => void handleBrowse()}
                 title={tr('Parcourir…', 'Browse…')}
                 style={{

@@ -1,5 +1,5 @@
-# test_accounts_core.py - the accounts door on FLUX (USER/ records, config prefs, alias table) and the account routes.
-# The rules themselves are tested in bricks/flux_accounts/tests. Runs on a temporary USER/ (core.paths.get_users_dir
+# test_accounts_core.py - the accounts door on FLUX (user_spec/ records, config prefs, alias table) and the account routes.
+# The rules themselves are tested in bricks/flux_accounts/tests. Runs on a temporary user_spec/ (core.paths.get_users_dir
 # patched) and an in-memory prefs dict, so nothing touches the real workspace or config.json.
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ class _TempWorkspace(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
-        self.users = self.root / "USER"
+        self.users = self.root / "user_spec"
         self.users.mkdir()
         self.prefs: dict = {}
         self.active = {"name": "ALICE"}
@@ -107,7 +107,7 @@ class FirstLaunchProfilesTests(_TempWorkspace):
 class RenameDoorTests(_TempWorkspace):
     def test_alias_table_sits_in_config_beside_user(self):
         accounts.rename_user("BOB", "ROBERT")
-        self.assertTrue((self.root / "CONFIG" / "user_aliases.json").is_file())
+        self.assertTrue((self.root / "config" / "user_aliases.json").is_file())
         self.assertEqual(accounts.load_aliases(), {"BOB": "ROBERT"})
         self.assertTrue(accounts.same_user("bob", "ROBERT"))
         self.assertTrue(accounts.is_retired_name("BOB"))
@@ -206,6 +206,21 @@ class AccountRouteTests(_TempWorkspace):
             res = self.client.post("/settings/users/BOB/reset-password", json={"project": "P"})
             self.assertEqual(res.status_code, 200, res.text)
         self.assertFalse(accounts.read_profile("BOB")["has_password"])
+
+    def test_delete_refused_by_the_disk_is_a_500(self):
+        held = PermissionError("settings.json is held")
+        with mock.patch("features.roles.api.require", return_value=None), \
+                mock.patch("core.paths.force_rmtree", side_effect=held):
+            res = self.client.delete("/settings/users/BOB?project=P")
+        self.assertEqual(res.status_code, 500, res.text)
+        self.assertIn("settings.json is held", res.json()["detail"])
+
+    def test_delete_bad_request_is_a_400(self):
+        with mock.patch("features.roles.api.require", return_value=None):
+            for name in ("ALICE", "NOBODY"):
+                with self.subTest(name=name):
+                    res = self.client.delete(f"/settings/users/{name}?project=P")
+                    self.assertEqual(res.status_code, 400, res.text)
 
     def test_rename_refused_is_a_400(self):
         res = self.client.put("/settings/users/rename", json={"old": "ALICE", "new": "BOB"})

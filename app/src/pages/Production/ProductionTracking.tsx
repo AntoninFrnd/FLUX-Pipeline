@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom'
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { CreateMenu, type CreateKind } from './CreateMenu'
 import { ProjectPicker } from '../../components/shared/ProjectPicker'
-import { CalendarClock, Check, ChevronDown, ChevronRight, ImagePlus, Search, Settings2, UserRound, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronDown, ChevronRight, ImagePlus, Plus, Search, Settings2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import { useSettings } from '../../hooks/useSettings'
 import type { ProductionDependency, ProductionPublish, ProductionState, ProductionStep, ProductionThumbnail } from '../../types'
 import type { Selection } from './Production'
-import { blockers, dependencyLabel, effectiveCasting, effectiveTasks, ensureTrackingTask, assigneeIncludes, taskAssignedTo, trackingTaskStatus, trackingDepartments, trackingLocked } from './tracking'
+import { blockers, dependencyLabel, effectiveCasting, effectiveTasks, ensureTrackingTask, firstToCreate, assigneeIncludes, taskAssignedTo, trackingTaskStatus, trackingDepartments, trackingLocked } from './tracking'
 import type { TrackingEntity } from './tracking'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { EntityContextMenu } from './EntityContextMenu'
@@ -157,6 +157,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   const patchThumbnail = (entityId: string, thumbnail: ProductionThumbnail) => setState(prev => ({
     ...prev, shots: prev.shots.map(e => e.id === entityId ? { ...e, thumbnail } : e), assets: prev.assets.map(e => e.id === entityId ? { ...e, thumbnail } : e),
   }))
+  const first = firstToCreate(state, mode)
   const beginCreate = (kind: CreateKind) => {
     const seq = filter.kind === 'seq' ? state.sequences.find(s => s.id === filter.id) : selection.kind === 'seq' ? state.sequences.find(s => s.id === selection.id) : state.sequences[0]
     setSelection(mode === 'shot' && seq ? { kind: 'seq', id: seq.id } : { kind: 'none' })
@@ -171,7 +172,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
       <button className="tracking-sort-toggle" aria-pressed={deadlineMine} title={t('prod.sort.deadlineMineHint')} onClick={() => setDeadlineMine(!deadlineMine)}><CalendarClock size={13} /> {t('prod.sort.deadlineMine')}</button>
       <ProductionShowMenu filter={filter} onChange={setFilter} sequences={state.sequences}
         departments={allDepartments} departmentPref={workPrefs.productionDepartments} onDepartmentPref={v => setWorkPref('productionDepartments', v)} />
-      <button onClick={onSettings}><Settings2 size={13} /> Settings</button>
+      <button onClick={onSettings}><Settings2 size={13} /> {tr('Paramètres', 'Settings')}</button>
       <CreateMenu mode={mode} hasSequences={state.sequences.length > 0} onCreate={beginCreate} />
     </div>
     <div ref={scrollRef} className="tracking-scroll" tabIndex={0} aria-label={tr('Tableau de suivi de production', 'Production tracking table')} onKeyDown={e => {
@@ -189,7 +190,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             <tr className="tracking-sequence-heading"><td colSpan={columnCount}><div className="tracking-sequence-bar">
               <button aria-label={`${collapsed.has(group.id) ? t('prod.table.expand') : t('prod.table.collapse')} ${assetGroupLabel(group.assetType ?? '')}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
               <strong className="tracking-asset-class">{assetGroupLabel(group.assetType ?? '')}</strong>
-              <span className="tracking-sequence-count">{group.entities.length} {t('prod.assetGroup.count')}</span>
+              <span className="tracking-sequence-count">{group.entities.length} {group.entities.length > 1 ? 'assets' : 'asset'}</span>
             </div></td></tr>
           </>}
           {mode === 'shot' && <>
@@ -197,7 +198,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             <tr className="tracking-sequence-heading"><td colSpan={columnCount}><div className="tracking-sequence-bar">
               <button aria-label={`${collapsed.has(group.id) ? t('prod.table.expand') : t('prod.table.collapse')} ${group.sequence?.name ?? tr('Séquence manquante', 'Missing sequence')}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
               {group.sequence ? <SequenceEditMenu sequence={group.sequence} onEdit={() => { setSelection({ kind: 'seq', id: group.sequence!.id }); onEdit() }} /> : <span>{tr('Séquence manquante', 'Missing sequence')}</span>}
-              {group.sequence?.label && <span className="tracking-muted">{group.sequence.label}</span>}<span className="tracking-sequence-count">{group.entities.length} shots</span>
+              {group.sequence?.label && <span className="tracking-muted">{group.sequence.label}</span>}<span className="tracking-sequence-count">{group.entities.length} {group.entities.length > 1 ? 'shots' : 'shot'}</span>
             </div></td></tr>
           </>}
           {!collapsed.has(group.id) && group.entities.map(entity => {
@@ -277,10 +278,39 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           </Fragment>
         })}</tbody>)}
       </table>
-      {!entities.length && <div className="tracking-empty"><strong>{loading ? tr('Chargement...', 'Loading...') : tr('Aucun résultat', 'No result')}</strong><span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Show.', 'Change the search or the Show filter.')}</span>{!loading && filter.kind === 'all' && !query && !onlyEntityId && <button onClick={() => beginCreate(mode === 'asset' ? 'asset' : state.sequences.length ? 'shot' : 'seq')}>Create</button>}</div>}
+      {!entities.length && <div className="tracking-empty">
+        {loading ? <strong>{tr('Chargement...', 'Loading...')}</strong>
+          : first ? <>
+            <strong>{tr(...FIRST_STEP[first].title)}</strong>
+            <span>{tr(...FIRST_STEP[first].hint)}</span>
+            <button onClick={() => beginCreate(first)}><Plus size={13} /> {tr(...FIRST_STEP[first].button)}</button>
+          </> : <>
+            <strong>{tr('Aucun résultat', 'No result')}</strong>
+            <span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Show.', 'Change the search or the Show filter.')}</span>
+          </>}
+      </div>}
     </div>
     <div className="tracking-footer"><span>{tr('Ctrl + molette pour zoomer · Ctrl / Shift + clic sur un badge pour sélectionner', 'Ctrl + wheel to zoom · Ctrl / Shift + click a badge to select')}</span><span>{selectedTargets.length ? tr('Clic droit pour les actions · Clic dans le vide ou Échap pour effacer', 'Right-click for actions · Click an empty area or press Esc to clear') : tr('Clic droit sur un statut ou un shot pour les actions', 'Right-click a status or a shot for actions')}</span></div>
   </div>
+}
+
+/** What an empty page says, [fr, en], by the thing to create first. */
+const FIRST_STEP: Record<'asset' | 'seq' | 'shot', Record<'title' | 'hint' | 'button', [string, string]>> = {
+  asset: {
+    title: ['Aucun asset pour le moment', 'No asset yet'],
+    hint: ['Commencez par votre premier asset : un personnage, un décor ou un accessoire.', 'Start with your first asset: a character, a set or a prop.'],
+    button: ['Créer un asset', 'Create an asset'],
+  },
+  seq: {
+    title: ['Aucune séquence pour le moment', 'No sequence yet'],
+    hint: ['Commencez par votre première séquence, puis ajoutez-y des shots.', 'Start with your first sequence, then add shots to it.'],
+    button: ['Créer une séquence', 'Create a sequence'],
+  },
+  shot: {
+    title: ['Aucun shot pour le moment', 'No shot yet'],
+    hint: ['Ajoutez le premier shot de votre séquence.', 'Add the first shot of your sequence.'],
+    button: ['Créer un shot', 'Create a shot'],
+  },
 }
 
 /** Retake B3: one row per subtask (known subtasks + reviewed ones), under the column of its task. */

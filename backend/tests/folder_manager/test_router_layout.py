@@ -46,6 +46,15 @@ class RouterLayout(unittest.TestCase):
         self.assertEqual(self._run(fm.suggest_tokens("proj", "variant", name="ogre", step="rig",
                                                      task="rigging"))["suggestions"], ["main"])
 
+    def test_folders_with_an_invalid_name_are_not_suggested(self) -> None:
+        self._run(fm.post_asset(fm.AssetCreate(project="proj", type="char", name="ogre")))
+        ogre = self.project / "assets" / "char" / "ogre"
+        for folder in ("My step/x", "rig/My task", "rig/v001", "rig/rigging/My variant", "rig/rigging/main"):
+            (ogre / folder).mkdir(parents=True)
+        for field, expected in (("step", ["rig"]), ("task", ["rigging"]), ("variant", ["main"])):
+            found = self._run(fm.suggest_tokens("proj", field, name="ogre", step="rig", task="rigging"))
+            self.assertEqual(found["suggestions"], expected)
+
     def test_sequence_and_shot_with_episode(self) -> None:
         seq = self._run(fm.post_sequence(fm.SequenceCreate(project="proj", seq_number=10, ep=1)))
         self.assertEqual(seq["seq"], "010")
@@ -58,12 +67,20 @@ class RouterLayout(unittest.TestCase):
         self.assertEqual(set(listed["padding"]), {"ep", "seq", "shot"})
         self.assertEqual(self._run(fm.get_shots("proj", "010"))["shots"], ["010/0020"])
 
-    def test_directory_registers_a_name_on_its_type(self) -> None:
-        (self.project / "assets" / "props").mkdir(parents=True, exist_ok=True)
-        self._run(fm.post_directory(fm.DirectoryCreate(project="proj", subpath="assets/props",
-                                                       name="chaise", token="chaise", token_type="name")))
-        self.assertTrue((self.project / "assets" / "props" / "chaise").is_dir())
-        self.assertEqual(naming_tokens.type_of_name(tok.load_tokens(self.project), "chaise"), "props")
+    def test_a_folder_made_by_hand_is_suggested_like_any_task(self) -> None:
+        self._run(fm.post_asset(fm.AssetCreate(project="proj", type="char", name="ogre")))
+        asked = {"project": "proj", "type": "char", "name": "ogre", "step": "sculpt", "task": "zbrush"}
+        shown = self._run(fm.post_task_folder(fm.TaskFolderCreate(**asked, preview=True)))
+        self.assertEqual((shown["rel_path"], shown["exists"]), ("assets/char/ogre/sculpt/zbrush", False))
+        self.assertFalse((self.project / shown["rel_path"]).exists())
+
+        self._run(fm.post_task_folder(fm.TaskFolderCreate(**asked)))
+        self.assertTrue((self.project / shown["rel_path"]).is_dir())
+        self.assertIn("sculpt", tok.load_tokens(self.project)["step"])
+        self.assertEqual(self._run(fm.suggest_tokens("proj", "task", name="ogre", step="sculpt"))["suggestions"], ["zbrush"])
+        with self.assertRaises(fm.HTTPException) as refused:
+            self._run(fm.post_task_folder(fm.TaskFolderCreate(**asked)))
+        self.assertEqual(refused.exception.status_code, 409)
 
 
 if __name__ == "__main__":

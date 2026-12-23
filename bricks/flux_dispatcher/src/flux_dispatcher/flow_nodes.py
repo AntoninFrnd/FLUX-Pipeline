@@ -41,7 +41,7 @@ _EXITS = [port("then", "exec"), port("on_error", "exec")]
 _JOB_IN = port(
     "job_id",
     "str",
-    "Le job a suivre (sortie job_id de Submit ou RenderShot)",
+    "Le job à suivre (sortie job_id de Submit ou RenderShot)",
     "The job to follow (job_id output of Submit or RenderShot)",
     "local:1a2b3c4d5e",
     required=True,
@@ -49,14 +49,14 @@ _JOB_IN = port(
 _STATE = port(
     "state",
     "str",
-    "waiting, active, done, error, cancelled, ou simulated (essai a blanc, Tractor en simulation)",
+    "waiting, active, done, error, cancelled, ou simulated (essai à blanc, Tractor en simulation)",
     "waiting, active, done, error, cancelled, or simulated (dry run, Tractor simulation)",
     "done",
 )
 _COUNTS = [
-    port("done", "int", "Taches finies", "Tasks done", 3),
-    port("total", "int", "Taches du job", "Tasks of the job", 4),
-    port("errors", "int", "Taches en erreur", "Tasks in error", 0),
+    port("done", "int", "Tâches finies", "Tasks done", 3),
+    port("total", "int", "Tâches du job", "Tasks of the job", 4),
+    port("errors", "int", "Tâches en erreur", "Tasks in error", 0),
 ]
 
 
@@ -93,7 +93,7 @@ def simulate_submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         job_id = f"{DRY_PREFIX}{ctx.node_id}"
 
     programs = ", ".join(sorted({task.program for task in tasks}))
-    lines = [{"kind": "dispatch", "text_fr": f"{where} : {len(tasks)} tache(s), {programs}"}]
+    lines = [{"kind": "dispatch", "text_fr": f"{where} : {len(tasks)} tâche(s), {programs}"}]
     return {"lines": lines, "outputs": {"job_id": job_id, "backend": backend, "tasks": len(tasks)}}
 
 
@@ -106,14 +106,14 @@ def simulate_submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "tasks",
             "list[any]",
-            "Une entree par tache : une liste d'arguments, ou {program, args, title}",
+            "Une entree par tâche : une liste d'arguments, ou {program, args, title}",
             "One entry per task: a list of arguments, or {program, args, title}",
             [["--frame", "1"], ["--frame", "2"]],
         ),
         port(
             "args",
             "list[str]",
-            "Arguments de la tache unique (sans tasks)",
+            "Arguments de la tâche unique (sans tasks)",
             "Arguments of the single task (without tasks)",
             ["-c", "print('ok')"],
         ),
@@ -124,8 +124,8 @@ def simulate_submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "job_id",
             "str",
-            "Le job envoye, a relier a JobStatus, WaitJob ou CancelJob (vide dans une "
-            "boucle dispatch : le job part a ForEachEnd)",
+            "Le job envoyé, à relier à JobStatus, WaitJob ou CancelJob (vide dans une "
+            "boucle dispatch : le job part à ForEachEnd)",
             "The job sent, link it to JobStatus, WaitJob or "
             "CancelJob (empty in a dispatch loop: the job leaves at ForEachEnd)",
             "local:1a2b3c4d5e",
@@ -137,13 +137,13 @@ def simulate_submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "Backend chosen by the dispatcher config (local, tractor)",
             "local",
         ),
-        port("tasks", "int", "Nombre de taches envoyees", "Number of tasks sent", 2),
+        port("tasks", "int", "Nombre de tâches envoyées", "Number of tasks sent", 2),
     ],
     params=[
         port(
             "program",
             "str",
-            "Programme lance par chaque tache : un des programmes declares dans la "
+            "Programme lancé par chaque tâche : un des programmes déclarés dans la "
             "config du dispatcher (husk, hython, mayapy...)",
             "Program each task starts: one of the programs declared in the dispatcher config (husk, hython, mayapy...)",
             "hython",
@@ -151,7 +151,7 @@ def simulate_submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "priority",
             "int",
-            "Priorite du job (100 par defaut ; au-dessus passe avant les autres equipes sur la farm)",
+            "Priorité du job (100 par défaut ; au-dessus passe avant les autres équipes sur la farm)",
             "Job priority (100 by default; above goes before the other teams on the farm)",
             DEFAULT_PRIORITY,
             default=DEFAULT_PRIORITY,
@@ -159,7 +159,7 @@ def simulate_submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "start_after",
             "str",
-            "Depart differe AAAA-MM-JJTHH:MM, vide = tout de suite",
+            "Départ différé AAAA-MM-JJTHH:MM, vide = tout de suite",
             "Delayed start YYYY-MM-DDTHH:MM, empty = now",
             "2026-10-24T20:00",
         ),
@@ -168,8 +168,8 @@ def simulate_submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=simulate_submit,
     shelf=95,
     aliases=["farm", "dispatcher", "envoyer", "job", "tractor", "deadline", "queue", "soumettre"],
-    doc_fr="Envoie un job au dispatcher du pipe : une tache par entree de tasks, chacune lance un programme "
-    "declare (jamais de commande libre). Le backend (local, Tractor...) vient de la config du "
+    doc_fr="Envoie un job au dispatcher du pipe : une tâche par entrée de tasks, chacune lance un programme "
+    "déclaré (jamais de commande libre). Le backend (local, Tractor...) vient de la config du "
     "dispatcher, pas du flow.",
     doc_en="Sends a job to the dispatcher of the pipe: one task per entry of tasks, each starts a declared "
     "program (never a free command). The backend (local, Tractor...) comes from the dispatcher config, "
@@ -183,7 +183,7 @@ def submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     if batch is not None:
         backend = _check_programs(ctx, tasks)
         _add_to_batch(batch, ctx, inputs, params, tasks)
-        ctx.log(f"{len(tasks)} tache(s) ajoutee(s) au job de la boucle (envoye a ForEachEnd)")
+        ctx.log(f"{len(tasks)} tâche(s) ajoutée(s) au job de la boucle (envoyé à ForEachEnd)")
         return {"job_id": "", "backend": backend, "tasks": len(tasks)}
 
     try:
@@ -192,7 +192,7 @@ def submit(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         raise _node_error(exc) from exc
 
     note = " (simulation : rien n'est parti)" if report.get("dry_run") else ""
-    ctx.log(f"job {report['job_id']} envoye ({report['backend']}, {report['tasks']} tache(s)){note}")
+    ctx.log(f"job {report['job_id']} envoyé ({report['backend']}, {report['tasks']} tâche(s)){note}")
     return {"job_id": report["job_id"], "backend": report["backend"], "tasks": report["tasks"]}
 
 
@@ -207,25 +207,25 @@ def tasks_of(inputs: Values, params: Values) -> list[DispatchTask]:
 
     if not program:
         raise NodeError(
-            "Submit attend `program` (un programme declare dans la config du dispatcher) ou `tasks`",
+            "Submit attend `program` (un programme déclaré dans la config du dispatcher) ou `tasks`",
             code="E_PARAM_INVALID",
         )
     args: object = inputs.get("args")
     if args is None:
         args = params.get("args") or []
-    title = str(inputs.get("title") or params.get("title") or "tache 1")
+    title = str(inputs.get("title") or params.get("title") or "tâche 1")
     return [make_task(title, program, _as_list(args))]
 
 
 def _listed_tasks(listed: object, program: str) -> list[DispatchTask]:
     """One task per entry: an argument list, or {program, args, title, cwd}."""
     if not isinstance(listed, (list, tuple)):
-        raise NodeError("tasks : liste attendue (une entree par tache)", code="E_PARAM_INVALID")
+        raise NodeError("tasks : liste attendue (une entree par tâche)", code="E_PARAM_INVALID")
 
     items = list(cast("list[object] | tuple[object, ...]", listed))
     tasks: list[DispatchTask] = []
     for number, item in enumerate(items, start=1):
-        default_title = f"tache {number}"
+        default_title = f"tâche {number}"
         if isinstance(item, dict):
             entry = cast(Values, item)
             task_program = str(entry.get("program") or program)
@@ -239,7 +239,7 @@ def _listed_tasks(listed: object, program: str) -> list[DispatchTask]:
             cwd = ""
         if not task_program:
             raise NodeError(
-                f"tache {number} : pas de programme (reglage program ou cle program)", code="E_PARAM_INVALID"
+                f"tâche {number} : pas de programme (réglage program ou clé program)", code="E_PARAM_INVALID"
             )
         tasks.append(make_task(title, task_program, args, cwd))
     return tasks
@@ -296,14 +296,14 @@ def _check_programs(ctx: NodeContext, tasks: list[DispatchTask]) -> str:
         port(
             "finished",
             "bool",
-            "Le job est termine (done, error, cancelled ou simulated)",
+            "Le job est terminé (done, error, cancelled ou simulated)",
             "The job is over (done, error, cancelled or simulated)",
             False,
         ),
     ],
     shelf=96,
-    aliases=["etat job", "job status", "farm", "suivi"],
-    doc_fr="Lit l'etat d'un job du dispatcher et ses compteurs, sans attendre.",
+    aliases=["état job", "job status", "farm", "suivi"],
+    doc_fr="Lit l'état d'un job du dispatcher et ses compteurs, sans attendre.",
     doc_en="Reads the state of a dispatcher job and its counters, without waiting.",
 )
 def status(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -322,8 +322,8 @@ def status(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "every_s",
             "float",
-            "Frequence maximale de lecture de l'etat en secondes (min 5 ; les "
-            "premieres lectures sont plus rapprochees : 1, 2, 4 s...)",
+            "Fréquence maximale de lecture de l'état en secondes (min 5 ; les "
+            "premières lectures sont plus rapprochées : 1, 2, 4 s...)",
             "Maximum state polling interval in seconds (min 5; the first reads come sooner: 1, 2, 4 s...)",
             10,
             default=10,
@@ -331,7 +331,7 @@ def status(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "timeout_s",
             "float",
-            "Attente maximale en secondes (le node echoue apres)",
+            "Attente maximale en secondes (le node échoue après)",
             "Maximum wait in seconds (the node fails after)",
             3600,
             default=3600,
@@ -339,8 +339,8 @@ def status(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ],
     shelf=97,
     aliases=["attendre job", "wait job", "farm", "fin du job"],
-    doc_fr="Attend la fin d'un job du dispatcher. then si tout est fini sans erreur, on_error si une tache "
-    "echoue ou si le job est annule.",
+    doc_fr="Attend la fin d'un job du dispatcher. then si tout est fini sans erreur, on_error si une tâche "
+    "échoue ou si le job est annulé.",
     doc_en="Waits for a dispatcher job to end. then when everything finished without error, on_error when a "
     "task fails or the job is cancelled.",
 )
@@ -359,12 +359,12 @@ def wait(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             return _counts(report)
         if state in ("error", "cancelled"):
             raise NodeError(
-                f"Job {report['job_id']} : {state} ({report.get('errors', 0)} tache(s) en erreur)", code=ERROR_CODE
+                f"Job {report['job_id']} : {state} ({report.get('errors', 0)} tâche(s) en erreur)", code=ERROR_CODE
             )
         if time.monotonic() - started >= limit:
-            raise NodeError(f"Job {report['job_id']} toujours {state} apres {limit:g} s (timeout_s)", code=ERROR_CODE)
+            raise NodeError(f"Job {report['job_id']} toujours {state} après {limit:g} s (timeout_s)", code=ERROR_CODE)
         if ctx.cancelled.wait(delay):
-            raise NodeError("Run annule pendant l'attente du job", code=ERROR_CODE)
+            raise NodeError("Run annulé pendant l'attente du job", code=ERROR_CODE)
         delay = min(every, delay * 2)
 
 
@@ -379,13 +379,13 @@ def simulate_cancel(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "CancelJob",
     icon="Ban",
     inputs=[_EXEC, _JOB_IN],
-    outputs=[*_EXITS, port("cancelled", "bool", "Le job est annule", "The job is cancelled", True)],
+    outputs=[*_EXITS, port("cancelled", "bool", "Le job est annulé", "The job is cancelled", True)],
     effect=True,
     simulate=simulate_cancel,
     shelf=98,
     aliases=["annuler job", "kill", "farm", "stop"],
-    doc_fr="Annule un job du dispatcher (les taches en cours sont arretees). Sur la farm, seulement un job que "
-    "tu as envoye depuis FLUX.",
+    doc_fr="Annule un job du dispatcher (les tâches en cours sont arrêtées). Sur la farm, seulement un job que "
+    "tu as envoyé depuis FLUX.",
     doc_en="Cancels a dispatcher job (running tasks are stopped). On the farm, only a job you sent from FLUX.",
 )
 def cancel(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -398,7 +398,7 @@ def cancel(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         _dispatcher_source().cancel(job_id, _context_text(ctx, "project"), _context_text(ctx, "user"))
     except DispatchError as exc:
         raise _node_error(exc) from exc
-    ctx.log(f"job {job_id} annule")
+    ctx.log(f"job {job_id} annulé")
     return {"cancelled": True}
 
 

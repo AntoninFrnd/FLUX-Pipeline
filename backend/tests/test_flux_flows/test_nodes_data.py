@@ -44,7 +44,7 @@ class _Base(unittest.TestCase):
 
 class PythonValue(_Base):
     def _module(self, text):
-        path = self.root / "CONFIG" / "values.py"
+        path = self.root / "config" / "values.py"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         return path
@@ -53,16 +53,16 @@ class PythonValue(_Base):
         marker = self.root / "side_effect.txt"
         self._module(f"import os\nopen({str(marker)!r}, 'w').write('ran')\nos.makedirs({str(self.root / 'made')!r})\n"
                      "SOFTS = ['maya', 'houdini']\nPORT: int = 8765\nSOFTS = ['maya']\n")
-        out = call(self.ctx, "data.python_value", params={"file": "$FLUX/CONFIG/values.py", "name": "SOFTS"})
+        out = call(self.ctx, "data.python_value", params={"file": "$FLUX/config/values.py", "name": "SOFTS"})
         self.assertEqual(out, {"value": ["maya"]})      # last assignment wins
         self.assertEqual(call(self.ctx, "data.python_value",
-                              params={"file": "$FLUX/CONFIG/values.py", "name": "PORT"})["value"], 8765)
+                              params={"file": "$FLUX/config/values.py", "name": "PORT"})["value"], 8765)
         self.assertFalse(marker.exists())
         self.assertFalse((self.root / "made").exists())
 
     def test_errors(self):
         path = self._module("X = compute()\ndef f():\n    Y = 1\n")
-        with self.assertRaisesRegex(NodeError, "jamais execute"):
+        with self.assertRaisesRegex(NodeError, "jamais exécuté"):
             call(self.ctx, "data.python_value", params={"file": str(path), "name": "X"})
         with self.assertRaisesRegex(NodeError, "n'est pas defini"):
             call(self.ctx, "data.python_value", params={"file": str(path), "name": "Y"})   # not top level

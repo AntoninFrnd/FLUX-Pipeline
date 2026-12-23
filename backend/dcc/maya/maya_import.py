@@ -35,6 +35,9 @@ _FILE_TYPES: dict[str, str] = {
 # USD container extensions, imported via the mayaUsd "USD Import" translator.
 _USD_EXTS: frozenset[str] = frozenset({".usd", ".usda", ".usdc", ".usdz"})
 
+_REFERENCE_TYPES: dict[str, str] = {**_FILE_TYPES, ".abc": "Alembic", **dict.fromkeys(_USD_EXTS, "USD Import")}
+_REFERENCE_PLUGINS: dict[str, str] = {"FBX": "fbxmaya", "Alembic": "AbcImport", "USD Import": "mayaUsdPlugin"}
+
 
 def import_file(file_path: str | Path) -> list[str] | None:
     """Import *file_path* into the current Maya scene.
@@ -172,11 +175,12 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
 
     nodes: list[str] | None = None
     try:
-        nodes = open_proxy(file_path) if mode == "proxy" else import_file(file_path)
+        nodes = _LOADERS[mode](file_path)
         if nodes:
             _show_imported_range(nodes)
-        if nodes is not None and tag_json:
-            # Where the import comes from: the shelf button "MAJ" follows LAST (X4).
+        if nodes is not None and tag_json and mode != "reference":
+            # Where the import comes from: the shelf button "MAJ" follows LAST (X4). It re-imports in place, which
+            # Maya forbids on referenced nodes: a reference reads its file again by itself.
             from dcc.maya.maya_update import tag_nodes  # noqa: PLC0415 - only inside Maya
 
             tag_nodes(nodes, json.loads(tag_json))
@@ -219,35 +223,41 @@ def _show_imported_range(nodes: list[str]) -> None:
     )
 
 
-def reference_file(file_path: str | Path) -> str | None:
-    """Create a Maya reference from *file_path*.
+def reference_file(file_path: str | Path) -> list[str] | None:
+    """Reference *file_path* in the current scene, in a namespace named after the file.
 
-    Supported extensions: .mb .ma .abc .fbx .obj
-    Returns the reference node name on success, None on failure.
+    Returns the new nodes, None on failure. Maya numbers the namespace when the file is referenced again.
     """
-    if not _IN_MAYA:
-        log.error("reference_file: not running inside Maya")
+    src = Path(file_path)
+    file_type = _REFERENCE_TYPES.get(src.suffix.lower())
+    if file_type is None:
+        log.error("Maya cannot reference this format: %s", src.suffix)
         return None
 
-    src = Path(file_path)
-    ext = src.suffix.lower()
+    plugin = _REFERENCE_PLUGINS.get(file_type)
+    if plugin and not _ensure_plugin(plugin):
+        return None
 
+    namespace = re.sub(r"[^A-Za-z0-9_]", "_", src.stem)
+    if namespace[0].isdigit():
+        namespace = f"_{namespace}"
     try:
-        if ext == ".fbx":
-            _ensure_plugin("fbxmaya")
-
-        nodes = cmds.file(
-            str(src),
+        nodes: list[str] = cmds.file(
+            src.as_posix(),
             reference=True,
+            type=file_type,
+            namespace=namespace,
             ignoreVersion=True,
             returnNewNodes=True,
         )
-        ref_node = nodes[0] if nodes else None
-        log.info("Referenced %s → %s", src.name, ref_node)
-        return ref_node
+        log.info("Referenced %s -> %d nodes", src.name, len(nodes))
+        return nodes
     except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
         log.error("reference_file failed for %s: %s", src.name, exc)
         return None
+
+
+_LOADERS = {"import": import_file, "proxy": open_proxy, "reference": reference_file}
 
 
 def open_importer() -> None:

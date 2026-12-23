@@ -21,7 +21,7 @@ class _Studio(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
-        self.users = self.root / "USER"
+        self.users = self.root / "user_spec"
         for name in ("SUP", "BOB", "EVA"):
             (self.users / name).mkdir(parents=True)
         for project in ("PROJ", "OTHER"):
@@ -154,6 +154,7 @@ class ProjectScopeTests(_Studio):
 
     def test_everything_is_back_after_leaving(self):
         self.switch("SUP")
+        pr.set_role("OTHER", "SUP", pr.ARTIST, actor="EVA")
         self.assertEqual(self.client.put("/project/current", json={"project": "OTHER"}).status_code, 200)
 
     def test_settings_expose_the_entry_for_the_banner(self):

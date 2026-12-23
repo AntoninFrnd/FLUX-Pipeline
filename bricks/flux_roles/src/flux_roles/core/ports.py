@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
-# {"created_by": NAME | None, "members": {NAME: role}, "legacy": bool}, names upper case.
+# {"created_by": NAME | None, "members": {NAME: role}, "members_only": bool, "legacy": bool}, names upper case.
 Roles = dict[str, Any]
 # {"project", "user", "by"}: a supervisor working inside another account.
 Entry = dict[str, str]

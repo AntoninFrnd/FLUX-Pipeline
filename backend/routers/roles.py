@@ -1,4 +1,4 @@
-"""Artists' roles on a project (ADR 0064): read, change, claim when none.
+"""Artists of a project and their roles (ADR 0064): read, add or change, remove, claim when none.
 
 The acting user is always the one of the local config, never the request body.
 """
@@ -43,6 +43,20 @@ async def put_role(project: str, body: RoleChange) -> dict[str, Any]:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return await loop.run_in_executor(None, lambda: roles_api.summary(project, user_utils.list_users()))
+
+
+@router.delete("/{project}/{user}")
+async def remove_artist(project: str, user: str) -> dict[str, Any]:
+    """Take *user* off the project; the account and its files stay."""
+    _ensure_project(project)
+    loop = asyncio.get_running_loop()
+    try:
+        await loop.run_in_executor(None, lambda: roles_api.remove_from_project(project, user, user_utils.list_users()))
+    except roles_api.RoleError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return await loop.run_in_executor(None, lambda: roles_api.summary(project, user_utils.list_users()))

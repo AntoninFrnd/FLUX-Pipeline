@@ -25,7 +25,7 @@ POLL_EVERY_S = 0.5
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI; returns the process exit code."""
     parser = argparse.ArgumentParser(prog="flux-dispatcher", description="FLUX dispatcher (local backend).")
-    parser.add_argument("--pipe", type=Path, help="pipe settings file (CONFIG/dispatcher.json)")
+    parser.add_argument("--pipe", type=Path, help="pipe settings file (config/dispatcher.json)")
     parser.add_argument("--project", type=Path, help="project settings file, read over the pipe file")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("settings", help="print the effective settings")

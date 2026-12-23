@@ -59,7 +59,7 @@ class BaselineProject:
         from core import repository_factory as rf
         from features.production import api as production_api
 
-        (self.root / "CONFIG").mkdir(parents=True)
+        (self.root / "config").mkdir(parents=True)
         self.project.mkdir(parents=True)
         self._patches = [
             mock.patch("core.paths.get_flux_root", return_value=self.root),
@@ -69,7 +69,7 @@ class BaselineProject:
         ]
         # One feed per fixture: run_tests.py shares a single feed for the whole run, so
         # the publish events of earlier setUps would leak into the production golden.
-        feed = self.root / "CONFIG" / "activite.json"
+        feed = self.root / "config" / "activite.json"
         self._patches.append(mock.patch("core.paths.get_activity_path", return_value=feed))
         for p in self._patches:
             p.start()

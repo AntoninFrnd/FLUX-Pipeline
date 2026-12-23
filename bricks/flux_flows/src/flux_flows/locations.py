@@ -1,9 +1,9 @@
 """Where each scope keeps its flows (01_ARCHITECTURE §6, ADR 0057, 5).
 
   shipped  bricks/flux_flows/src/flux_flows/shipped/            read only, inside the exe
-  team     <FLUX_ROOT>/CONFIG/extensions/flows/   + nodes/ pages/ icons/ bridges/ runs/ history.jsonl
+  team     <FLUX_ROOT>/config/extensions/flows/   + nodes/ pages/ icons/ bridges/ runs/ history.jsonl
   project  <project>/_flux_setup/flows/            + history.jsonl, ../pages/
-  perso    <FLUX_ROOT>/USER/<NAME>/flows/          drafts in _drafts/ (P4)
+  perso    <FLUX_ROOT>/user_spec/<NAME>/flows/          drafts in _drafts/ (P4)
 
 The folders come from the host (ports.py); without a FLUX_ROOT they raise RuntimeError.
 """
@@ -25,7 +25,7 @@ def shipped_dir() -> Path:
 
 
 def extensions_dir() -> Path:
-    """CONFIG/extensions of the pipe: what the team adds on the share."""
+    """config/extensions of the pipe: what the team adds on the share."""
     return plugged_ports().folders.config_dir() / "extensions"
 
 
@@ -85,7 +85,7 @@ def page_roots(project: str | None) -> dict[str, Path | None]:
     """{scope: folder or None} of the TOOL pages (04 §2): shipped templates, team, project."""
     flows = roots_for(user=None, project=project)
     roots: dict[str, Path | None] = {"shipped": shipped_dir() / "pages"}
-    for scope in ("team", "project"):  # next to flows/: CONFIG/extensions/pages, _flux_setup/pages
+    for scope in ("team", "project"):  # next to flows/: config/extensions/pages, _flux_setup/pages
         folder = flows[scope]
         roots[scope] = folder.parent / "pages" if folder is not None else None
     return roots

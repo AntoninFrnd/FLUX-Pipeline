@@ -158,10 +158,10 @@ function SplitNumInputs({ main, sub, setMain, setSub, onEnter, onEscape, busy }:
   }
   return (
     <>
-      <input value={main} disabled={busy} maxLength={3} placeholder="N°" title={tr('Numero (3 chiffres) : 1 -> 0010', 'Number (3 digits): 1 -> 0010')}
+      <input value={main} disabled={busy} maxLength={3} placeholder="N°" title={tr('Numéro (3 chiffres) : 1 -> 0010', 'Number (3 digits): 1 -> 0010')}
              onChange={e => setMain(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} onKeyDown={keys}
              style={{ ..._input, width: 52 }} />
-      <input value={sub} disabled={busy} maxLength={1} placeholder="+" title={tr('Numero secondaire (1 chiffre) : 1 et 5 -> 0015', 'Secondary number (1 digit): 1 and 5 -> 0015')}
+      <input value={sub} disabled={busy} maxLength={1} placeholder="+" title={tr('Numéro secondaire (1 chiffre) : 1 et 5 -> 0015', 'Secondary number (1 digit): 1 and 5 -> 0015')}
              onChange={e => setSub(e.target.value.replace(/[^0-9]/g, '').slice(0, 1))} onKeyDown={keys}
              style={{ ..._input, width: 30, textAlign: 'center' }} />
     </>
@@ -337,6 +337,7 @@ export function MenuEdit({
   project, state, setState, selection, setSelection, mode,
   activeCategory, publishesByTask,
 }: Props) {
+  const { tr } = useTr()
   // Asset steps of the project (defaults + custom in tokens.json).
   const [projectTaskTokens, setProjectTaskTokens] = useState<string[]>([])
   useEffect(() => {
@@ -378,7 +379,7 @@ export function MenuEdit({
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '10px 12px 6px', borderBottom: '1px solid var(--rule)' }}>
-        <div className="cap" style={{ fontSize: 10.5, letterSpacing: '0.09em', color: 'var(--ink-3)' }}>Edit</div>
+        <div className="cap" style={{ fontSize: 10.5, letterSpacing: '0.09em', color: 'var(--ink-3)' }}>{tr('Modifier', 'Edit')}</div>
       </div>
 
       {mode === 'asset' && selection.kind === 'none' && (
@@ -1169,7 +1170,7 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
           <input
             value={shot.frame_start ?? ''}
             onChange={e => patchShot({ frame_start: parseFrame(e.target.value) })}
-            placeholder={tr('Debut', 'Start')} style={{ ..._input, flex: 1 }}
+            placeholder={tr('Début', 'Start')} style={{ ..._input, flex: 1 }}
           />
           <input
             value={shot.frame_end ?? ''}
@@ -1210,7 +1211,7 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
       </div>
 
       <AssetsPicker state={state} setState={setState} entityKind="shot" entity={shot} project={project}
-                    title={shot.inherit_assets ? tr('Casting du shot (en plus de la sequence)', 'Shot casting (on top of the sequence one)') : undefined} />
+                    title={shot.inherit_assets ? tr('Casting du shot (en plus de la séquence)', 'Shot casting (on top of the sequence one)') : undefined} />
 
       {!shot.inherit_steps && (
         <div style={_pad}>
@@ -1297,7 +1298,7 @@ function AssetsPicker({ state, setState, entityKind, entity, title, project }: {
             const color = a ? profile.color('type', a.type) : 'var(--ink-4)'
             return (
               <span key={l.id}
-                    title={l.origin === 'auto' ? tr(`${l.ref} (ajoute par une anim publiee)`, `${l.ref} (added by a published anim)`) : l.ref}
+                    title={l.origin === 'auto' ? tr(`${l.ref} (ajoute par une anim publiée)`, `${l.ref} (added by a published anim)`) : l.ref}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 4,
                       padding: '3px 9px', borderRadius: 999,

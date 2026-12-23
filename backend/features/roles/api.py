@@ -33,6 +33,7 @@ from flux_roles import (
     append_journal_line,
     supervisors,
 )
+from flux_runtime.logs import get_logger
 from utils import project_utils
 from utils.user_utils import is_valid_user_name
 
@@ -48,17 +49,24 @@ __all__ = [
     "can",
     "claim_supervisor",
     "enter_without_password",
+    "forget_artist",
     "identity_is_supervisor",
     "init_project_roles",
     "is_free_entry",
+    "is_on_project",
+    "people_of",
     "read_roles",
+    "remove_from_project",
     "require",
     "role_of",
     "roles_path",
     "set_role",
     "summary",
     "supervisors",
+    "visible_projects",
 ]
+
+log = get_logger(__name__)
 
 
 def roles_path(project: str) -> Path:
@@ -67,8 +75,26 @@ def roles_path(project: str) -> Path:
 
 
 def read_roles(project: str) -> Roles:
-    """{created_by, members {NAME: role}, legacy} under the current names. Never raises."""
+    """{created_by, members {NAME: role}, members_only, legacy} under the current names. Never raises."""
     return _roles().read(project)
+
+
+def is_on_project(project: str) -> bool:
+    """True when the active user works on *project*, so sees it; a supervisor's entry shows its own project."""
+    entry = accounts.current_sup_entry()
+    if entry and entry["project"] == project:
+        return True
+    return _roles().is_on_project(project)
+
+
+def visible_projects(names: list[str]) -> list[str]:
+    """The projects of *names* the active user is on."""
+    return [name for name in names if is_on_project(name)]
+
+
+def people_of(project: str, users: list[str]) -> list[str]:
+    """The artists on *project*, *users* being the artists of the pipe."""
+    return _roles().people(project, users)
 
 
 def role_of(project: str, user: str | None, roles: Roles | None = None) -> str | None:
@@ -88,7 +114,23 @@ def require(project: str, action: str, user: str | None = None) -> None:
 
 def set_role(project: str, target: str, new_role: str, actor: str | None = None) -> Roles:
     """Give *new_role* to *target* (as *actor*, default the active user). Returns read_roles()."""
-    return _roles().set_role(project, target, new_role, actor)
+    roles = _roles().set_role(project, target, new_role, actor)
+    _give_free_space(project, target)
+    return roles
+
+
+def remove_from_project(project: str, target: str, users: list[str]) -> Roles:
+    """Take *target* off the project; *users* are the artists of the pipe. Their files stay."""
+    return _roles().remove(project, target, users)
+
+
+def forget_artist(user: str) -> None:
+    """Take a deleted account off every project; a project that cannot be written is logged and keeps the name."""
+    for project in project_utils.list_projects():
+        try:
+            _roles().forget(project, user)
+        except OSError as exc:
+            log.warning("%s not taken off %s: %s", user, project, exc)
 
 
 def claim_supervisor(project: str, user: str | None = None) -> Roles:
@@ -99,10 +141,12 @@ def claim_supervisor(project: str, user: str | None = None) -> Roles:
 def init_project_roles(project: str, creator: str | None) -> None:
     """At project creation: the creator is its supervisor. No user = claimable later."""
     _roles().init_project(project, creator)
+    if creator:
+        _give_free_space(project, creator)
 
 
 def summary(project: str, users: list[str], user: str | None = None) -> dict[str, object]:
-    """Body of GET /roles/{project}: every artist with their role, and what the active user can do."""
+    """Body of GET /roles/{project}: its artists with their role, the others, what the active user can do."""
     return _roles().summary(project, users, user)
 
 
@@ -119,6 +163,13 @@ def is_free_entry(target: str, is_supervisor: bool | None = None) -> bool:
 def enter_without_password(target: str) -> bool:
     """Apply a free entry to *target*. False when its password must be checked instead."""
     return _entries().enter_without_password(target)
+
+
+def _give_free_space(project: str, user: str) -> None:
+    # The folder manager loads on use: the bot reads roles without it.
+    from features.folder_manager.api import ensure_artist_folders  # noqa: PLC0415
+
+    ensure_artist_folders(paths.get_project_path(project), [_current_name()(user.strip().upper())])
 
 
 def _roles() -> ProjectRoles:

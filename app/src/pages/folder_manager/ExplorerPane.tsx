@@ -12,7 +12,8 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Copy, Lock, Plus, Search, X } from 'lucide-react'
 import { NewProjectDialog } from '../Production/CreateMenu'
 import { api } from '../../api/client'
-import type { LoadTargets } from '../../api/client'
+import type { FluxEntityTokens, LoadTargets } from '../../api/client'
+import { TaskFolderDialog } from '../../components/shared/TaskFolderDialog'
 import { useProject } from '../../ProjectContext'
 import { useSessionState } from '../../hooks/useSessionState'
 import { FileSvg, FolderSvg, getExt, parseVersionMeta } from './icons'
@@ -41,6 +42,12 @@ interface Props {
   onReport:   (paneId: number, r: PaneReport) => void
 }
 
+const _newBtn: React.CSSProperties = {
+  flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, height: 24, padding: '0 8px', fontSize: 11,
+  fontFamily: 'var(--sans)', color: 'var(--ink-2)', background: 'var(--paper-2)', border: '1px solid var(--rule-2)',
+  borderRadius: 5, cursor: 'pointer', whiteSpace: 'nowrap',
+}
+
 const sameSub = (a: string[], b: string[]) => a.join('/') === b.join('/')
 
 // B3: last listing of each folder visited this session (all views). A folder opens
@@ -56,6 +63,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
   const navigateRoute = useNavigate()
   const { project: activeProject, refreshProjects } = useProject()
   const [newProject, setNewProject] = useState(false)
+  const [newFolder, setNewFolder] = useState(false)
 
   // Session-kept (U3): coming back to the Folder Manager reopens the same folder.
   // View 0 keeps the historical keys, so the single view behaves as before.
@@ -63,6 +71,20 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
   const [navStack, setNavStack] = useSessionState<NavLevel[]>(`${key}.navStack`, () => [initialNav])
   const [navIdx, setNavIdx]     = useSessionState(`${key}.navIdx`, 0)
   const nav = navStack[Math.min(navIdx, navStack.length - 1)]
+
+  // The asset or shot this view is in: only there a step / task folder can be made.
+  const [entity, setEntity] = useState<FluxEntityTokens | null>(null)
+  const entityPath = nav.kind === 'inside' && nav.subpath.length >= 3 ? nav.subpath.join('/') : ''
+  const entityProject = nav.kind === 'inside' ? nav.project : ''
+  useEffect(() => {
+    setEntity(null)
+    if (!entityPath) return
+    let current = true
+    api.getFluxTokensFromPath(entityProject, entityPath)
+      .then(found => { if (current && (found.name || found.shot)) setEntity(found) })
+      .catch(() => { /* not an asset nor a shot: no button */ })
+    return () => { current = false }
+  }, [entityProject, entityPath])
 
   const [items, setItems]                 = useState<ExplorerItem[]>([])
   const [selectedNames, setSelectedNames] = useState<Set<string>>(new Set())
@@ -649,9 +671,20 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
           {nav.kind === 'root' && (
             <button type="button" onClick={e => { e.stopPropagation(); setNewProject(true) }}
               title={tr('Créer un projet', 'Create a project')}
-              style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, height: 24, padding: '0 8px', fontSize: 11, fontFamily: 'var(--sans)', color: 'var(--ink-2)', background: 'var(--paper-2)', border: '1px solid var(--rule-2)', borderRadius: 5, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              style={_newBtn}>
               <Plus size={11} strokeWidth={2} /> {tr('Nouveau projet', 'New project')}
             </button>
+          )}
+          {entity && (
+            <button type="button" onClick={e => { e.stopPropagation(); setNewFolder(true) }}
+              title={tr('Créer un dossier de step ou de tâche ici', 'Create a step or task folder here')} style={_newBtn}>
+              <Plus size={11} strokeWidth={2} /> {tr('Nouveau dossier', 'New folder')}
+            </button>
+          )}
+          {newFolder && entity && (
+            <TaskFolderDialog project={entityProject} initialStep={entity.step}
+              entity={entity.shot ? { seq: entity.seq, shot: entity.shot } : { type: entity.type, name: entity.name }}
+              onClose={() => setNewFolder(false)} onCreated={() => void loadItems()} />
           )}
           {newProject && <NewProjectDialog onClose={() => setNewProject(false)} onDone={() => void loadItems()} />}
 
@@ -736,7 +769,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
           </div>
         ) : items.length === 0 && nav.kind === 'root' ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: 'var(--ink-3)', fontSize: 12 }}>
-            {tr('Aucun projet. Les projets se créent dans Production.', 'No project yet. Projects are created in Production.')}
+            {tr('Aucun projet. Les projets se créent dans Production ; pour voir celui d\'une équipe, demande à son Lead de t\'ajouter.', 'No project yet. Projects are created in Production; to see a team project, ask its Lead to add you.')}
             <button className="btn primary" onClick={() => navigateRoute('/production')}>{tr('Créer un projet dans Production', 'Create a project in Production')}</button>
           </div>
         ) : items.length === 0 ? (
@@ -805,6 +838,9 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                     {/* Checkbox multi-sélection */}
                     {(isHovered || isSel) && (
                       <div
+                        role="checkbox"
+                        aria-checked={isSel}
+                        aria-label={tr(`Sélectionner ${item.name}`, `Select ${item.name}`)}
                         onClick={e => {
                           e.stopPropagation()
                           setSelectedNames(prev => {
@@ -838,7 +874,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                       {item.name}
                     </div>
                     {item.legacy && (
-                      <span title={tr("Ancien fichier du Constructeur : plus propose a l'import (clic droit pour le supprimer)", 'Old Builder file: no longer offered for import (right-click to delete it)')}
+                      <span title={tr("Ancien fichier du Constructeur : plus proposé à l'import (clic droit pour le supprimer)", 'Old Builder file: no longer offered for import (right-click to delete it)')}
                         style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 999, border: '1px solid var(--rule-2)', color: 'var(--ink-3)', background: 'var(--paper-2)' }}>
                         {tr('ancien', 'old')}
                       </span>

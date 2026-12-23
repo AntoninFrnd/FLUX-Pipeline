@@ -34,7 +34,7 @@ class MayaPublishSwitch(unittest.TestCase):
         self.run_publish = mock.AsyncMock()
         self.v1 = mock.Mock(return_value=self.dest)
         self._p = [mock.patch("core.paths.get_project_path", side_effect=lambda name: self.tmp / name),
-                   mock.patch.object(dcc_router, "_maya_target", new=mock.AsyncMock(return_value=7005)),
+                   mock.patch.object(dcc_router, "maya_target", new=mock.AsyncMock(return_value=7005)),
                    mock.patch("core.publish_store.resolve.resolve_publish_path", return_value=None),
                    mock.patch("flux_flows.publish_runner.run_publish", new=self.run_publish),
                    mock.patch("flux_actions.runner.run_maya_publish_action", new=self.v1),

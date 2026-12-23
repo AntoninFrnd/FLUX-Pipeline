@@ -1,8 +1,9 @@
 # flux_production
 
 The planning of a project (production.json: sequences, shots, assets, their step rows and progress), linked at
-read time to the publishes and to what exists on disk; the folder of each entity, mirrored create-only from the
-planning and moved into `<project>/ARCHIVE` when deleted (never a hard delete); the sequence / shot locks and
+read time to the publishes and to what exists on disk, free steps and tasks included; the folder of each entity, mirrored
+create-only from the planning (a declared step stays in production.json, without an empty folder, ADR 0103)
+and moved into `<project>/ARCHIVE` when deleted (never a hard delete); the sequence / shot locks and
 renames; the /ref media of each step and the Timeline auto edit export (OTIO, EDL, H.264 through an external
 ffmpeg). Imports only `flux_runtime` and `flux_naming` from FLUX (import-linter contract
 `flux-production-imports-only-runtime-and-naming`).

@@ -50,7 +50,7 @@ export const PAINTER_OPTIONS: ExportOption[] = [
     hint: 'Pour Transparente, Couleur et Diffusion', hintEn: 'For Transparent, Color and Diffusion' },
   { key: 'conform_tx', label: 'Conform .tx (Karma)', type: 'bool', default: true, tier: 'common' },
   { key: 'tx_only', label: 'Export .tx seulement', labelEn: 'Export .tx only', type: 'bool', default: false, tier: 'common', dependsOn: 'conform_tx',
-    hint: 'Publie le .tx sans la texture source : plus leger', hintEn: 'Publishes the .tx without the source texture: lighter' },
+    hint: 'Publie le .tx sans la texture source : plus léger', hintEn: 'Publishes the .tx without the source texture: lighter' },
 ]
 
 // Build the default value map.

@@ -1,5 +1,5 @@
 // StudioEnvPanel.tsx: "Environnement du studio" of the Avance tab (ADR 0063).
-// A studio = one workspace. CONFIG/studio.json links to an environment file holding what is specific to this
+// A studio = one workspace. config/studio.json links to an environment file holding what is specific to this
 // studio's farm (engine, blade paths, limit tags, room pattern...). FLUX ships it empty. Changing the link
 // switches the whole environment at once. Writing needs the project role lead or supervisor (backend 403 otherwise).
 // Precedence of a render setting: render.json of the project > this environment > empty.
@@ -42,11 +42,11 @@ export function StudioEnvPanel({ project, onChanged }: { project: string; onChan
     finally { setBusy(false) }
   }
   const saveLink = () => run(() => studioEnvApi.setLink(project, link.trim(), create),
-    tr("Lien de l'environnement enregistre", 'Environment link saved'))
+    tr("Lien de l'environnement enregistré", 'Environment link saved'))
   const saveValues = () => {
     if (!draft) return
     const patch = Object.fromEntries(changedKeys.map(k => [k, draft[k]])) as Partial<StudioFarmValues>
-    return run(() => studioEnvApi.save(project, patch), tr("Environnement du studio enregistre", 'Studio environment saved'))
+    return run(() => studioEnvApi.save(project, patch), tr("Environnement du studio enregistré", 'Studio environment saved'))
   }
 
   if (!open) {
@@ -74,57 +74,57 @@ export function StudioEnvPanel({ project, onChanged }: { project: string; onChan
         <ChevronDown size={12} />{tr('Environnement du studio', 'Studio environment')}
       </button>
       <div style={hint}>
-        {tr("Ce qui est propre a la farm de ce studio (moteur, chemins des blades, tags, salles). Vide par defaut. Priorite : reglage du projet, puis cet environnement, puis vide. Role lead ou supervisor requis pour modifier.",
+        {tr("Ce qui est propre à la farm de ce studio (moteur, chemins des blades, tags, salles). Vide par défaut. Priorité : réglage du projet, puis cet environnement, puis vide. Rôle lead ou supervisor requis pour modifier.",
           "What is specific to this studio's farm (engine, blade paths, tags, rooms). Empty by default. Precedence: project setting, then this environment, then empty. Project role lead or supervisor required to edit.")}
       </div>
 
       <Row label={tr("Lien vers le fichier d'environnement", 'Link to the environment file')}
-        help={tr("Chemin relatif au dossier FLUX ou chemin complet (reseau). Changer le lien change tout l'environnement d'un coup.",
+        help={tr("Chemin relatif au dossier FLUX ou chemin complet (réseau). Changer le lien change tout l'environnement d'un coup.",
           'Path relative to the FLUX folder, or full (network) path. Changing the link switches the whole environment.')}>
         <div style={{ display: 'flex', gap: 6 }}>
-          <input style={input} value={link} placeholder="CONFIG/environment.json" onChange={e => setLink(e.target.value)} />
+          <input style={input} value={link} placeholder="config/environment.json" onChange={e => setLink(e.target.value)} />
           <button type="button" style={{ ...btn(), ...disabledIf(busy || !linkChanged) }} onClick={() => void saveLink()}>
             {tr('Enregistrer le lien', 'Save link')}
           </button>
         </div>
         <div style={{ marginTop: 6 }}>
-          <Check label={tr("Creer le fichier (vide) s'il n'existe pas", "Create the (empty) file if it does not exist")} checked={create} onChange={setCreate} />
+          <Check label={tr("Créer le fichier (vide) s'il n'existe pas", "Create the (empty) file if it does not exist")} checked={create} onChange={setCreate} />
         </div>
         {state && (state.link
           ? (hasFile
             ? <div style={{ ...hint, marginTop: 4 }}>{tr('Fichier :', 'File:')} {state.path}</div>
             : <div style={{ ...warnText, marginTop: 4 }}>{tr('Fichier introuvable :', 'File not found:')} {state.path}</div>)
-          : <div style={{ ...hint, marginTop: 4 }}>{tr("Aucun environnement lie : tous les reglages de farm sont vides.", 'No environment linked: every farm setting is empty.')}</div>)}
+          : <div style={{ ...hint, marginTop: 4 }}>{tr("Aucun environnement lié : tous les réglages de farm sont vides.", 'No environment linked: every farm setting is empty.')}</div>)}
       </Row>
 
       {hasFile && draft && state && (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            {field('engine', tr('Moteur Tractor (hote:port)', 'Tractor engine (host:port)'), 'host:5600')}
+            {field('engine', tr('Moteur Tractor (hôte:port)', 'Tractor engine (host:port)'), 'host:5600')}
             {field('engine_user', tr('Compte du moteur', 'Engine login'), '',
               tr('Vide = le nom de l\'utilisateur FLUX', 'Empty = the FLUX user name'))}
-            {field('engine_config_dir', tr('Dossier de config du moteur (reseau)', 'Engine config folder (network)'), '\\\\server\\tractor\\config')}
+            {field('engine_config_dir', tr('Dossier de config du moteur (réseau)', 'Engine config folder (network)'), '\\\\server\\tractor\\config')}
             {field('bridge_python', tr('Python de Tractor (postes)', 'Tractor Python (workstations)'), '', tr('Python 2.7 de Tractor, lance le pont', "Tractor's Python 2.7, runs the bridge"))}
-            {field('blade_tractor_python', tr('Python de Tractor (blades)', 'Tractor Python (blades)'), '', tr('Pour le gel au demarrage', 'For freeze at start'))}
-            {field('houdini_path', tr('Dossier Houdini des blades', 'Blades Houdini folder'), '', tr('Pour le gel au demarrage', 'For freeze at start'))}
+            {field('blade_tractor_python', tr('Python de Tractor (blades)', 'Tractor Python (blades)'), '', tr('Pour le gel au démarrage', 'For freeze at start'))}
+            {field('houdini_path', tr('Dossier Houdini des blades', 'Blades Houdini folder'), '', tr('Pour le gel au démarrage', 'For freeze at start'))}
             {field('denoise_path', tr('denoise_batch des blades', 'Blades denoise_batch'), '', tr('Pour le denoise RenderMan', 'For RenderMan denoise'))}
             {field('husk_path', 'Husk', '', tr('Vide = husk du PATH des blades', 'Empty = husk from the blades PATH'))}
-            <Row label={tr('Moteur de rendu par defaut', 'Default renderer')}>
+            <Row label={tr('Moteur de rendu par défaut', 'Default renderer')}>
               <Toggle value={draft.renderer} onChange={id => set('renderer', id as StudioFarmValues['renderer'])}
                 options={[{ id: '', label: tr('Au lancement', 'At launch') }, { id: 'karma', label: 'Karma' }, { id: 'renderman', label: 'RenderMan' }]} />
             </Row>
-            <Row label={tr('Priorite par defaut', 'Default priority')}>
+            <Row label={tr('Priorité par défaut', 'Default priority')}>
               <input type="number" min={1} max={10000} style={input} value={draft.priority}
                 onChange={e => set('priority', Math.max(1, Math.min(10000, Math.round(Number(e.target.value) || 1))))} />
             </Row>
             {field('render_tag', tr('Tag de limite des rendus', 'Render limit tag'), 'husk', tr('Tag implicite de Tractor pour les commandes husk', 'Tractor implicit tag of husk commands'))}
-            {field('default_share', tr('Part par defaut', 'Default share'), 'default', tr('Part des projets que la farm ne liste pas', 'Share of projects the farm does not list'))}
-            {field('denoise_tag', tr('Tag de limite du denoise', 'Denoise limit tag'), '', tr('Vide = aucun tag ajoute', 'Empty = no tag added'))}
+            {field('default_share', tr('Part par défaut', 'Default share'), 'default', tr('Part des projets que la farm ne liste pas', 'Share of projects the farm does not list'))}
+            {field('denoise_tag', tr('Tag de limite du denoise', 'Denoise limit tag'), '', tr('Vide = aucun tag ajouté', 'Empty = no tag added'))}
             {field('room_pattern', tr('Motif des salles (regex)', 'Room pattern (regex)'), '^([A-Za-z]+)(\\d{2})',
-              tr('Groupes entre parentheses = nom de la salle. Vide = pas de salles.', 'Parenthesis groups = room name. Empty = no rooms.'))}
+              tr('Groupes entre parenthèses = nom de la salle. Vide = pas de salles.', 'Parenthesis groups = room name. Empty = no rooms.'))}
             {field('service_karma', 'Service Karma')}
             {field('service_renderman', 'Service RenderMan')}
-            <Row label={tr('Envkeys (separes par des virgules)', 'Envkeys (comma separated)')}>
+            <Row label={tr('Envkeys (séparés par des virgules)', 'Envkeys (comma separated)')}>
               <input style={input} value={draft.envkeys.join(', ')}
                 onChange={e => set('envkeys', e.target.value.split(',').map(x => x.trim()).filter(Boolean))} />
             </Row>

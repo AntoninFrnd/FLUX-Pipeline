@@ -68,7 +68,7 @@ def clip(text: object) -> str:
 
 
 def format_text(event: JsonEntry, include_project: bool = False, include_text: bool = False) -> str:
-    """One line: type + entity + author, plus the message / calendar title when *include_text*.
+    """One line: type + entity + author, plus the message, retake or calendar text when *include_text*.
 
     Example: 'Retake SQ010/SH010 ANIM par TOM'.
     """
@@ -82,6 +82,8 @@ def format_text(event: JsonEntry, include_project: bool = False, include_text: b
         text = f"{who} dans le chat : {body}" if body else f"Mention par {who} dans le chat"
     elif kind == "retake":
         text = f"Retake {entity} {detail} par {who}".replace("  ", " ")
+        if body:
+            text += f" : {body}"
     elif kind == "task":
         text = f"Tache {entity} {detail} assignee par {who}".replace("  ", " ")
     elif kind == "calendar":
@@ -142,10 +144,12 @@ def production_changes(previous: JsonEntry, new: JsonEntry, *, project: str, aut
             if added:
                 events.append(make_event("task", project, author, label, str(task), added, ref=ref))
 
-            if _has_new_retake(old, detail):
+            retake = _new_retake(old, detail)
+            if retake is not None:
                 who = _assignees(detail) or _subtask_assignees(details, str(task))
                 if who:
-                    events.append(make_event("retake", project, author, label, str(task), who, ref=ref))
+                    text = str(retake.get("text") or "")
+                    events.append(make_event("retake", project, author, label, str(task), who, text=text, ref=ref))
     return events
 
 
@@ -190,13 +194,13 @@ def _subtask_assignees(details: JsonEntry, task: str) -> list[str]:
     return sorted(names)
 
 
-def _has_new_retake(old: JsonEntry, detail: JsonEntry) -> bool:
-    """A new retake: a "retakes" record (old store) or a comment marked retake (task panel), by id."""
+def _new_retake(old: JsonEntry, detail: JsonEntry) -> JsonEntry | None:
+    """The new retake of a task, by id: a "retakes" record (old store) or a comment marked retake (task panel)."""
     for field in ("retakes", "comments"):
         old_ids = {row.get("id") for row in entries(old.get(field))}
         for row in entries(detail.get(field)):
             if not row.get("id") or row["id"] in old_ids:
                 continue
             if field == "retakes" or row.get("kind") == "retake":
-                return True
-    return False
+                return row
+    return None

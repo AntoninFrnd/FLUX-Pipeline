@@ -1,4 +1,4 @@
-"""Find the DCCs installed on this machine: the exe the user chose first, else the newest install found.
+"""Find the DCCs installed on this machine: a version asked for, else the exe the user chose, else the newest one.
 
 Sources of an install, in order: FLUX_<NAME>_EXE (then the only candidate), the registry (joins the first
 pattern group), the glob patterns of install_patterns. Only existing files are kept.
@@ -12,8 +12,15 @@ from pathlib import Path
 
 from flux_runtime.logs import get_logger
 
-from flux_launcher.core.install_patterns import EXE_OVERRIDE_VARIABLES, INSTALL_NAMES, pattern_groups, version_key
+from flux_launcher.core.install_patterns import (
+    EXE_OVERRIDE_VARIABLES,
+    INSTALL_NAMES,
+    pattern_groups,
+    version_key,
+    version_name,
+)
 from flux_launcher.core.ports import CustomPaths
+from flux_launcher.infrastructure.file_version import file_version
 from flux_launcher.infrastructure.install_scan import glob_files, is_file, registry_candidates
 
 log = get_logger(__name__)
@@ -23,6 +30,16 @@ _reported_missing: set[str] = set()
 
 # Exe paths the registry declares for a launcher key.
 RegistryReader = Callable[[str], list[str]]
+
+
+class VersionNotInstalledError(LookupError):
+    """The version asked for is not on this machine; *installed* names the ones that are, best first."""
+
+    def __init__(self, launcher_key: str, version: str, installed: list[str]) -> None:
+        found = ", ".join(installed) or "none"
+        super().__init__(f"{launcher_key} {version} is not installed on this machine (installed: {found})")
+        self.version = version
+        self.installed = installed
 
 
 class Detector:
@@ -53,6 +70,29 @@ class Detector:
         """The exe of *launcher_key*: the one chosen by hand, else the best one detected, else None."""
         return self._chosen_exe(launcher_key) or next(iter(self.candidates(launcher_key)), None)
 
+    def versions(self, launcher_key: str) -> dict[str, str]:
+        """{version: exe} of the installs of *launcher_key*, the one chosen by hand first, then best first.
+
+        The folders name the version, else the exe itself (Substance Painter). An install with neither is left
+        out: it cannot be asked for.
+        """
+        exes = [self._chosen_exe(launcher_key) or "", *self.candidates(launcher_key)]
+        found: dict[str, str] = {}
+
+        for exe in exes:
+            version = version_name(exe) or file_version(exe)
+            if version:
+                found.setdefault(version, exe)
+
+        return found
+
+    def resolve_version(self, launcher_key: str, version: str) -> str:
+        """The exe of *launcher_key* in *version*; VersionNotInstalledError when this machine lacks it."""
+        installed = self.versions(launcher_key)
+        if version not in installed:
+            raise VersionNotInstalledError(launcher_key, version, list(installed))
+        return installed[version]
+
     def candidates(self, launcher_key: str) -> list[str]:
         """Every install of *launcher_key* on this machine, best first (priority group, then newest)."""
         install_name = INSTALL_NAMES.get(launcher_key)
@@ -78,14 +118,19 @@ class Detector:
         return ordered
 
     def find_and_remember(self, launcher_key: str) -> str | None:
-        """The best install of *launcher_key*, remembered as its chosen exe; None when nothing is found.
+        """The exe of *launcher_key*, remembered as its chosen one; None when nothing is found.
 
+        An exe already chosen stays: detecting again must not replace Maya 2025 by the newest install.
         An exe forced by FLUX_<NAME>_EXE is not remembered: it stops applying with the variable.
         """
         install_name = INSTALL_NAMES.get(launcher_key)
         if install_name is None:
             log.warning("Unknown DCC key: %s", launcher_key)
             return None
+
+        chosen = self._chosen_exe(launcher_key)
+        if chosen:
+            return chosen
 
         candidates = self.candidates(launcher_key)
         if not candidates:
@@ -103,12 +148,16 @@ class Detector:
         self._custom_paths.set(launcher_key, exe)
         log.info("Chosen exe for %s: %s", launcher_key, exe)
 
-    def find_next_to(self, launcher_key: str, program: str) -> Path | None:
+    def find_next_to(self, launcher_key: str, program: str, version: str | None = None) -> Path | None:
         """*program* (hython.exe, mayapy.exe) installed next to the exe of *launcher_key*.
 
-        The exe chosen by hand is tried first, then every install found, best first.
+        With a *version*, next to that one or nowhere: VersionNotInstalledError when this machine lacks it.
+        Without, the exe chosen by hand is tried first, then every install found, best first.
         """
-        exes = [self._chosen_exe(launcher_key) or "", *self.candidates(launcher_key)]
+        if version:
+            exes = [self.resolve_version(launcher_key, version)]
+        else:
+            exes = [self._chosen_exe(launcher_key) or "", *self.candidates(launcher_key)]
 
         for exe in exes:
             beside = Path(exe).parent / program

@@ -50,6 +50,9 @@ export interface LogRecord {
   msg:     string
 }
 
+// missing_version: the version the project asks for is not on this PC, nothing was started.
+export type LaunchResult = { dcc: string; launched: boolean; missing_version?: string; installed?: string[] }
+
 export async function apiCall<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH',
   endpoint: string,
@@ -194,7 +197,7 @@ export interface PainterChannel { id: string; label: string; gray: boolean }
 export interface DesignerGraph { id: string; current?: boolean; outputs: { id: string; label: string }[] }
 export interface DesignerPackage { path: string; name: string; graphs: DesignerGraph[] }
 
-// Houdini backups / autosave copies to delete (brick flux_houdini_work, services/backup_cleaner.py, ADR 0092).
+// Houdini backups / autosave copies to delete (brick flux_work, services/backup_cleaner.py, ADR 0092).
 export interface HoudiniBackupItem {
   id: string; where: 'projet' | 'autosave'; scene: string; name: string; path: string
   size: number; mtime: number; age_days: number
@@ -284,6 +287,24 @@ export interface RenderFarm {
   tractor_project: string; dry_run?: boolean
 }
 
+export type WorkSoftware = 'maya' | 'houdini'
+
+/** The asset (type, name) or the shot (seq, shot) a folder is made in. */
+export interface TaskFolderEntity { type?: string; name?: string; seq?: string; shot?: string }
+
+/** A task whose scenes are versioned: asset (type, name), shot (seq, shot) or sequence (seq). */
+export interface WorkTask { project: string; task: string; type?: string; name?: string; seq?: string; shot?: string }
+
+export interface WorkVersion {
+  software: WorkSoftware; version: string; scene: string; author?: string; date?: string; comment?: string
+}
+
+/** What could surprise the artist before their open scene becomes a version. */
+export type WorkQuestion =
+  | { kind: 'locked'; author: string; since: string }
+  | { kind: 'other_scene'; scene: string; latest: string | null }
+  | { kind: 'newer_version'; loaded: string; latest: string }
+
 export const api = {
   // Settings
   getSettings: () =>
@@ -315,8 +336,9 @@ export const api = {
   removeWorkspace: (path: string) =>
     apiCall<WorkspacesInfo>('POST', '/settings/workspaces/remove', { path }),
 
-  listUsers: () =>
-    apiCall<{ users: string[] }>('GET', '/settings/users'),
+  // `project`: only the artists on it.
+  listUsers: (project?: string) =>
+    apiCall<{ users: string[] }>('GET', '/settings/users' + (project ? `?project=${encodeURIComponent(project)}` : '')),
 
   // `project` is required to rename ANOTHER artist (lead) and to delete one (supervisor).
   renameUser: (old: string, next: string, project?: string) =>
@@ -385,8 +407,9 @@ export const api = {
   findDccExe: (dcc: string) =>
     apiCall<{ dcc: string; path: string | null; found: boolean }>('GET', `/dcc/find/${dcc}`),
 
-  launchDcc: (dcc: string, exe_path?: string) =>
-    apiCall<{ dcc: string; launched: boolean }>('POST', '/dcc/launch', { dcc, exe_path }),
+  // version: for this launch only, instead of the one the project asks for.
+  launchDcc: (dcc: string, version?: string) =>
+    apiCall<LaunchResult>('POST', '/dcc/launch', { dcc, version }),
 
   pingDcc: (dcc: string) =>
     apiCall<{ connected: boolean; version: string | null; busy?: boolean; publishing?: boolean }>('GET', `/dcc/${dcc}/ping`),
@@ -471,9 +494,9 @@ export const api = {
     apiCall<{ ok: boolean }>('DELETE', '/logs'),
 
   // Publisher
-  getPublishDestination: (project: string, base: string, ext: string, sequence = false) =>
+  getPublishDestination: (project: string, base: string, ext: string, sequence = false, layered = false, rendered = false) =>
     apiCall<PublishDestination>('GET', `/publish/destination?${new URLSearchParams({
-      project, base, ext, sequence: String(sequence) })}`),
+      project, base, ext, sequence: String(sequence), layered: String(layered), rendered: String(rendered) })}`),
   publish: (payload: PublishPayload) =>
     apiCall<PublishResult>('POST', '/publish', payload),
 
@@ -500,7 +523,7 @@ export const api = {
     apiCall<{ cmd: string; backend: string }>('GET', '/dcc/maya/connect_cmd'),
 
   // port targets a specific Maya instance (multi-instance); omit → base commandPort.
-  importFileInMaya: (project_name: string, rel_path: string, port?: number, mode: 'import' | 'proxy' = 'import') =>
+  importFileInMaya: (project_name: string, rel_path: string, port?: number, mode: 'import' | 'proxy' | 'reference' = 'import') =>
     apiCall<{ ok: boolean; file: string }>('POST', '/dcc/maya/import', { project_name, rel_path, port, mode }),
   // V4: what "Ouvrir dans..." loads for a file (asset / decor / shot first, layer second).
   getLoadTargets: (project: string, rel_path: string) =>
@@ -538,6 +561,8 @@ export const api = {
     include_uv?:      boolean
     // Publisher preset options (ADR 0034): { preset: 'model' | 'rig' | 'anim', ... }.
     options?:         Record<string, unknown>
+    description?:     string
+    user?:            string
     port?:            number
   }) =>
     apiCall<{ ok: boolean; asset: string; version: string; root: string; warnings?: string[] }>(
@@ -567,6 +592,8 @@ export const api = {
     include_anim?:    boolean
     include_weights?: boolean
     include_uv?:      boolean
+    description?:     string
+    user?:            string
   }) =>
     apiCall<{ ok: boolean; asset: string; version: string; root: string; warnings?: string[] }>(
       'POST', '/dcc/houdini/export-usd', payload),
@@ -578,6 +605,7 @@ export const api = {
     filename:     string
     fmt?:         string
     scope?:       string
+    description?: string
     user?:        string
     port?:        number
   }) =>
@@ -588,6 +616,7 @@ export const api = {
     filename:     string
     lop_node?:    string
     fmt?:         string
+    description?: string
     user?:        string
   }) =>
     apiCall<LookExportResult>('POST', '/dcc/houdini/export-usd-look', payload),
@@ -869,7 +898,7 @@ export const api = {
 
   // project.json and its schema (the advanced settings window is generated from it).
   getProjectConfig: (project: string) =>
-    apiCall<{ config: Record<string, unknown>; warnings: string[]; schema: Record<string, unknown> }>(
+    apiCall<{ config: Record<string, unknown>; warnings: string[]; schema: Record<string, unknown>; installed_versions: Record<string, string[]> }>(
       'GET', `/folder/projects/${encodeURIComponent(project)}/config`),
   putProjectConfig: (project: string, settings: Record<string, unknown>) =>
     apiCall<{ config: Record<string, unknown> }>('PUT', `/folder/projects/${encodeURIComponent(project)}/config`, { settings }),
@@ -922,11 +951,10 @@ export const api = {
   createShot: (project: string, seq_number: number, shot_number: number, ep?: string | number | null) =>
     apiCall<{ seq: string; shot: string; path: string }>('POST', '/folder/shots', { project, seq_number, shot_number, ep: ep ?? null }),
 
-  createDirectory: (project: string, subpath: string[], name: string, token?: string, token_type?: string) =>
-    apiCall<{ name: string; path: string; rel_path: string }>('POST', '/folder/directory', {
-      project, subpath: subpath.join('/'), name,
-      token: token ?? '', token_type: token_type ?? '',
-    }),
+  // Step / task folder made by hand (ADR 0103). preview = only the path it would have.
+  taskFolder: (req: TaskFolderEntity & {
+    project: string; step: string; task: string; variant: string; software: WorkSoftware | ''; preview: boolean
+  }) => apiCall<{ rel_path: string; step: string; exists: boolean }>('POST', '/folder/task-folder', req),
 
   deleteItem: (project: string, subpath: string[], name: string) =>
     apiCall<{ deleted: string }>('DELETE', '/folder/items', { project, subpath: subpath.join('/'), name }),
@@ -988,15 +1016,18 @@ export const api = {
       'PUT', `/folder/projects/${encodeURIComponent(project)}/presets/${encodeURIComponent(presetId)}/meta`,
       { task, soft }),
 
-  launchPreset: (project: string, presetId: string, dcc: string) =>
-    apiCall<{ ok: boolean; launched: boolean; dcc: string; scene: string }>(
+  launchPreset: (project: string, presetId: string, dcc: string, version?: string) =>
+    apiCall<LaunchResult & { ok: boolean; scene: string }>(
       'POST', `/folder/projects/${encodeURIComponent(project)}/presets/${encodeURIComponent(presetId)}/launch`,
-      { dcc }),
+      { dcc, version }),
 
-  // FLUX Work (ADR 0090): saved scenes wNNN of a task, oldest first.
-  getHoudiniWorkStatus: (project: string, seq: string, shot: string, task: string) =>
-    apiCall<{ versions: { version: string; state: string; hip: string; author?: string; date?: string; comment?: string }[] }>(
-      'GET', `/dcc/houdini/work/status?${new URLSearchParams({ project, seq, shot, task })}`),
+  // FLUX Work (ADR 0103): saved Maya and Houdini scenes wNNN of a task, newest first.
+  getWorkVersions: (work: WorkTask) => apiCall<{ versions: WorkVersion[] }>('POST', '/work/versions', work),
+
+  // The software saves its open scene as the next version. saved false = ask the artist, then call with confirmed.
+  saveWork: (req: WorkTask & { software: WorkSoftware; port: number | null; comment: string; confirmed: boolean }) =>
+    apiCall<{ saved: true; version: string; scene: string } | { saved: false; questions: WorkQuestion[] }>(
+      'POST', '/work/save', req, 600000),
 
   // Merge a .hip into the open Houdini scene (never opened: no save can be overwritten).
   importSceneInHoudini: (project: string, rel_path: string, accept_license: boolean) =>
@@ -1171,6 +1202,7 @@ export const api = {
     step:  string
     task?: string | null
     text?: string
+    retake?: boolean
   }) =>
     apiCall<{ success: boolean }>(
       'POST', `/production/${encodeURIComponent(project)}/comment`, payload),

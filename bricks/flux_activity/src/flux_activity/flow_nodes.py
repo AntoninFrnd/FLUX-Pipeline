@@ -35,7 +35,7 @@ Values = dict[str, Any]
 
 _EXEC = port("exec", "exec", required=True)
 _EXITS = [
-    port("then", "exec", "Suite si reussi", "Next step on success"),
+    port("then", "exec", "Suite si réussi", "Next step on success"),
     port("on_error", "exec", "Suite en cas d'erreur", "Next step on error"),
 ]
 
@@ -104,7 +104,7 @@ def _simulate_notify(ctx: NodeContext, inputs: Values, params: Values) -> Values
     if where in ("toast", "both"):
         lines.append({"kind": "notify", "text_fr": f"afficherait : {text}"})
     if where in ("activity", "both"):
-        lines.append({"kind": "activity", "text_fr": f"ecrirait dans le fil Activite : {text}", "path": path})
+        lines.append({"kind": "activity", "text_fr": f"écrirait dans le fil Activité : {text}", "path": path})
     return {"lines": lines, "outputs": {}}
 
 
@@ -136,8 +136,8 @@ def _simulate_notify(ctx: NodeContext, inputs: Values, params: Values) -> Values
     simulate=_simulate_notify,
     shelf=40,
     aliases=["toast", "message", "alerte", "notification", "prevenir", "envoyer", "notifier"],
-    doc_fr="Affiche un message dans FLUX (toast, seulement dans les fenetres FLUX du poste qui execute) et / "
-    "ou le poste dans le fil Activite du projet (vu par toute l'equipe : where activity ou both).",
+    doc_fr="Affiche un message dans FLUX (toast, seulement dans les fenêtres FLUX du poste qui exécute) et / "
+    "ou le poste dans le fil Activité du projet (vu par toute l'équipe : where activity ou both).",
     doc_en="Shows a message in FLUX (toast, only in the FLUX windows of the executing workstation) and / or "
     "posts it in the project Activity feed (seen by the whole team: where activity or both).",
 )
@@ -147,9 +147,9 @@ def notify(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     if where in ("toast", "both"):
         ctx.notify(text, level, path)
     if where in ("activity", "both"):
-        project = _run_project(ctx, "le fil Activite est celui d'un projet")
+        project = _run_project(ctx, "le fil Activité est celui d'un projet")
         if not _plugged_host().log_event(_run_user(ctx), "update", project, filename=text, dest_folder=path):
-            raise NodeError("Le fil Activite n'a pas pu etre ecrit")
+            raise NodeError("Le fil Activité n'a pas pu être écrit")
     return {}
 
 
@@ -180,22 +180,22 @@ def _simulate_ping(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     icon="AtSign",
     inputs=[
         _EXEC,
-        port("user", "str", "Artiste a pinguer", "Artist to ping", "ADAM", required=True),
-        port("text", "str", "Message", "Message", "Le daily est pret", required=True),
+        port("user", "str", "Artiste à pinguer", "Artist to ping", "ADAM", required=True),
+        port("text", "str", "Message", "Message", "Le daily est prêt", required=True),
     ],
     outputs=list(_EXITS),
     effect=True,
     simulate=_simulate_ping,
     shelf=49,
     aliases=["mention", "@", "chat", "prevenir"],
-    doc_fr="Ecrit un message dans le chat du projet avec @artiste : il recoit une mention non lue.",
+    doc_fr="Écrit un message dans le chat du projet avec @artiste : il reçoit une mention non lue.",
     doc_en="Writes a message in the project chat with @artist: they get an unread mention.",
 )
 def ping(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """An @mention of an artist in the project chat."""
     user, text, project = _ping_args(ctx, inputs)
     if _plugged_host().post_message(_run_user(ctx), f"@{user} {text}", project) is None:
-        raise NodeError("Le message n'a pas pu etre ecrit dans le chat")
+        raise NodeError("Le message n'a pas pu être écrit dans le chat")
     return {}
 
 
@@ -206,18 +206,18 @@ def _log_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[str, st
     text = required_text(inputs.get("text"), "text")
     action = (text_of(params.get("action")) or "update").lower()
     if action == "publish":
-        raise NodeError("action `publish` reservee au Publisher (le calendrier la lit)", code=ERROR_INVALID)
+        raise NodeError("action `publish` réservée au Publisher (le calendrier la lit)", code=ERROR_INVALID)
     if action not in LOG_ACTIONS:
         raise NodeError(f"Action inconnue '{action}' ({', '.join(LOG_ACTIONS)})", code=ERROR_INVALID)
 
-    project = _run_project(ctx, "le fil Activite est celui d'un projet")
+    project = _run_project(ctx, "le fil Activité est celui d'un projet")
     folder = as_path(ctx, inputs.get("folder"), "dossier") if text_of(inputs.get("folder")) else None
     return text, action, folder, project
 
 
 def _simulate_log_activity(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     text, action, folder, _project = _log_args(ctx, inputs, params)
-    return {"lines": [_line("activity", f"ecrirait dans le fil Activite ({action}) : {text}", folder)], "outputs": {}}
+    return {"lines": [_line("activity", f"écrirait dans le fil Activité ({action}) : {text}", folder)], "outputs": {}}
 
 
 @flow_node(
@@ -252,14 +252,14 @@ def _simulate_log_activity(ctx: NodeContext, inputs: Values, params: Values) -> 
     simulate=_simulate_log_activity,
     shelf=80,
     aliases=["activite", "journal", "log"],
-    doc_fr="Poste un evenement dans le fil Activite du projet (vu par l'equipe).",
+    doc_fr="Poste un événement dans le fil Activité du projet (vu par l'équipe).",
     doc_en="Posts an event in the project Activity feed (seen by the team).",
 )
 def log_activity(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """One event in the project feed."""
     text, action, folder, project = _log_args(ctx, inputs, params)
     if not _plugged_host().log_event(_run_user(ctx), action, project, filename=text, dest_folder=folder):
-        raise NodeError("Le fil Activite n'a pas pu etre ecrit")
+        raise NodeError("Le fil Activité n'a pas pu être écrit")
     return {}
 
 
@@ -276,21 +276,21 @@ def _reply_args(ctx: NodeContext, inputs: Values) -> tuple[str, Values]:
 def _simulate_team_reply(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     text, command = _reply_args(ctx, inputs)
     where = f"#{command.get('channel') or 'general'}" if command else "nulle part (run hors d'une commande)"
-    return {"lines": [_line("chat", f"repondrait dans {where} : {text}")], "outputs": {}}
+    return {"lines": [_line("chat", f"répondrait dans {where} : {text}")], "outputs": {}}
 
 
 @flow_node(
     "flux.team_reply",
     "TeamReply",
     icon="MessageSquareReply",
-    inputs=[_EXEC, port("text", "str", "Reponse", "Answer", "Zip pret : //server/proj/SEQ010.zip", required=True)],
+    inputs=[_EXEC, port("text", "str", "Reponse", "Answer", "Zip prêt : //server/proj/SEQ010.zip", required=True)],
     outputs=list(_EXITS),
     effect=True,
     simulate=_simulate_team_reply,
     shelf=50,
     aliases=["repondre", "reponse", "chat", "team", "commande", "reply"],
-    doc_fr="Repond a la commande du chat Team (TeamCommand) : message signe FLUX dans le fil du message, meme "
-    "canal. Lance autrement (Run de l'editeur), il ne poste rien et le note dans le journal.",
+    doc_fr="Répond à la commande du chat Team (TeamCommand) : message signé FLUX dans le fil du message, même "
+    "canal. Lance autrement (Run de l'éditeur), il ne poste rien et le note dans le journal.",
     doc_en="Answers the Team chat command (TeamCommand): a message signed FLUX in the thread of the message, "
     "same channel. Started another way (editor Run), it posts nothing and says so in the log.",
 )
@@ -298,7 +298,7 @@ def team_reply(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """A FLUX answer in the thread of the Team command that started the run."""
     text, command = _reply_args(ctx, inputs)
     if not command:
-        ctx.log(f"Pas de commande Team a qui repondre (run hors du chat) : {text}", "warn")
+        ctx.log(f"Pas de commande Team à qui répondre (run hors du chat) : {text}", "warn")
         return {}
 
     project = _run_project(ctx, "le chat est celui d'un projet")
@@ -314,7 +314,7 @@ def team_reply(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         audience=host.channel_audience(project, channel),
     )
     if message_id is None:
-        raise NodeError("La reponse n'a pas pu etre ecrite dans le chat")
+        raise NodeError("La réponse n'a pas pu être écrite dans le chat")
     return {}
 
 
@@ -323,7 +323,7 @@ def team_reply(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 def _plugged_host() -> ActivityHost:
     if _host is None:
-        raise NodeError("Aucun fil Activite branche : l'hote de Flows n'a pas appele use_activity")
+        raise NodeError("Aucun fil Activité branché : l'hôte de Flows n'a pas appelé use_activity")
     return _host
 
 

@@ -13,6 +13,8 @@ from typing import Protocol
 
 # The folder holding one sub-folder per project.
 ProjectsDir = Callable[[], Path]
+# True when a project may be shown to the active user.
+IsShown = Callable[[str], bool]
 # A folder of the workspace, None while the pipe has no root yet (first launch).
 OptionalDir = Callable[[], Path | None]
 # The exe path the user set for a DCC key, None when there is none.

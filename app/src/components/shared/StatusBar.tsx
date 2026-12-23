@@ -3,16 +3,20 @@ import type { DccStatusMap } from '../../types'
 import { useVisibleDccs } from '../../hooks/useVisibleDccs'
 import { DCC_FRONTEND_KEYS, SOFTWARE } from '../../lib/dccs'
 import { DccLogo } from './DccLogo'
+import { FolderIcon } from './ui'
+import { useProject } from '../../ProjectContext'
 import { useTr } from '../../i18n'
 
 interface Props {
   dccStatus: DccStatusMap
 }
 
+// The open project first: the Project and Advanced settings change it, whatever page is shown.
 // Connected software, their mark only (ADR 0044): the name is the tooltip. The FLUX
 // version (x.x.xxx, package.json fluxVersion via electron main) sits bottom-right.
 export function StatusBar({ dccStatus }: Props) {
   const { tr } = useTr()
+  const { project } = useProject()
   const { isVisible: isEnabled } = useVisibleDccs()
   const [version, setVersion] = useState('')
   useEffect(() => {
@@ -34,6 +38,10 @@ export function StatusBar({ dccStatus }: Props) {
       display: 'flex', alignItems: 'center', gap: 12,
       flexShrink: 0,
     }}>
+      <span title={tr('Projet ouvert', 'Open project')} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: project ? 'var(--ink-2)' : 'var(--ink-4)', userSelect: 'text' }}>
+        <FolderIcon color={project ? 'var(--accent)' : 'var(--ink-4)'} />
+        {project || tr('Aucun projet ouvert', 'No open project')}
+      </span>
       {items.map(it => (
         <span key={it.key} title={tr(`${it.label} connecté`, `${it.label} connected`)} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           <DccLogo dcc={it.front} size={12} />

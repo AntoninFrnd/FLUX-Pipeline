@@ -24,7 +24,7 @@ def _workspace(root: Path, pid: str | None = _PID) -> tuple[Path, Path]:
     projects = root / "DOSSIER_PROJETS"
     project = projects / "PROJ"
     project.mkdir(parents=True)
-    (root / "CONFIG").mkdir()
+    (root / "config").mkdir()
     if pid:
         (project / "project.json").write_text(json.dumps({"project_id": pid}), encoding="utf-8")
     return projects, project
@@ -58,10 +58,10 @@ class ToLogicalTests(unittest.TestCase):
         self.assertEqual(dk.to_logical("modif_log", str(folder), **self.kw), f"{_PID}/assets/chara/HERO")
 
     def test_workspace_files_are_ws_relative(self):
-        path = self.root / "CONFIG" / JSON_ACTIVITY
-        self.assertEqual(dk.to_logical("activity_log", str(path), **self.kw), f"ws:CONFIG/{JSON_ACTIVITY}")
-        archive = self.root / "CONFIG" / "archive" / "activite_202609.json"
-        self.assertEqual(dk.to_logical("feed_archive", str(archive), **self.kw), "ws:CONFIG/archive/activite_202609.json")
+        path = self.root / "config" / JSON_ACTIVITY
+        self.assertEqual(dk.to_logical("activity_log", str(path), **self.kw), f"ws:config/{JSON_ACTIVITY}")
+        archive = self.root / "config" / "archive" / "activite_202609.json"
+        self.assertEqual(dk.to_logical("feed_archive", str(archive), **self.kw), "ws:config/archive/activite_202609.json")
 
     def test_untranslatable_keys_are_kept(self):
         outside = Path(self._tmp.name) / "elsewhere" / "x.json"
@@ -75,14 +75,14 @@ class ToLogicalTests(unittest.TestCase):
     def test_idempotent(self):
         for coll, doc in (("tokens", str(self.project)), ("production", "PROJ"),
                           ("modif_log", str(self.project / "shot")),
-                          ("chat_log", str(self.root / "CONFIG" / "teamChat.json"))):
+                          ("chat_log", str(self.root / "config" / "teamChat.json"))):
             once = dk.to_logical(coll, doc, **self.kw)
             self.assertEqual(dk.to_logical(coll, once, **self.kw), once, coll)
 
     def test_to_store_roundtrip(self):
         for coll, doc in (("tokens", str(self.project)), ("production", "PROJ"),
                           ("modif_log", str(self.project / "shot" / "SQ01")),
-                          ("mentions_log", str(self.root / "CONFIG" / "chatMentions.json"))):
+                          ("mentions_log", str(self.root / "config" / "chatMentions.json"))):
             key = dk.to_logical(coll, doc, **self.kw)
             self.assertNotEqual(key, doc)
             self.assertEqual(Path(dk.to_store(coll, key, **self.kw)), Path(doc), coll)
@@ -94,8 +94,8 @@ class ToLogicalTests(unittest.TestCase):
         kw2 = {"flux_root": other_root, "projects_dir": other_projects}
         self.assertEqual(dk.to_logical("tokens", str(self.project), **self.kw),
                          dk.to_logical("tokens", str(other_project), **kw2))
-        self.assertEqual(dk.to_logical("activity_log", str(self.root / "CONFIG" / JSON_ACTIVITY), **self.kw),
-                         dk.to_logical("activity_log", str(other_root / "CONFIG" / JSON_ACTIVITY), **kw2))
+        self.assertEqual(dk.to_logical("activity_log", str(self.root / "config" / JSON_ACTIVITY), **self.kw),
+                         dk.to_logical("activity_log", str(other_root / "config" / JSON_ACTIVITY), **kw2))
 
 
 class RekeyTests(unittest.TestCase):
@@ -111,11 +111,11 @@ class RekeyTests(unittest.TestCase):
         base = SqliteRepository(self.db)
         base.set("tokens", str(self.project), {"NAME": {}})
         base.set("user_settings", "ADAM", {"x": 1})
-        base.append_log("activity_log", str(self.root / "CONFIG" / JSON_ACTIVITY), [{"id": "a1"}])
+        base.append_log("activity_log", str(self.root / "config" / JSON_ACTIVITY), [{"id": "a1"}])
         report = base.rekey(self.key)
         self.assertEqual(len(report["moved"]), 2)
         self.assertEqual(_rows(self.db), {("tokens", _PID), ("user_settings", "ADAM"),
-                                          ("activity_log", f"ws:CONFIG/{JSON_ACTIVITY}")})
+                                          ("activity_log", f"ws:config/{JSON_ACTIVITY}")})
         again = base.rekey(self.key)
         self.assertEqual(again, {"moved": [], "conflicts": []})
 
@@ -186,18 +186,18 @@ class ExportLogicalKeysTests(unittest.TestCase):
             jm.invalidate_cache()
             root = Path(d) / "FLUX"
             projects, project = _workspace(root)
-            (root / "USER").mkdir()
+            (root / "user_spec").mkdir()
             db = Path(d) / "metadata.db"
             base = SqliteRepository(db)
             base.set("tokens", _PID, {"NAME": {"HERO": "assets/HERO"}})
             base.set("production", _PID, {"shots": ["sh010"]})
-            base.append_log("activity_log", f"ws:CONFIG/{JSON_ACTIVITY}", [{"id": "a1"}])
-            export_to_json(db, projects_dir=projects, users_dir=root / "USER",
+            base.append_log("activity_log", f"ws:config/{JSON_ACTIVITY}", [{"id": "a1"}])
+            export_to_json(db, projects_dir=projects, users_dir=root / "user_spec",
                            prefs_path=root / "config.json", apply=True)
             self.assertEqual(json.loads(setup_path(project, JSON_TOKENS).read_text(encoding="utf-8")),
                              {"NAME": {"HERO": "assets/HERO"}})
             self.assertTrue(setup_path(project, JSON_PRODUCTION).is_file())
-            self.assertEqual([e["id"] for e in jm.read_jsonl(root / "CONFIG" / JSON_ACTIVITY)], ["a1"])
+            self.assertEqual([e["id"] for e in jm.read_jsonl(root / "config" / JSON_ACTIVITY)], ["a1"])
 
 
 if __name__ == "__main__":

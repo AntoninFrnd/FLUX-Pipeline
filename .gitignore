@@ -32,19 +32,13 @@ node_modules/
 
 # Flux runtime — never commit these (generated at launch)
 config.json
-USER/
-# Windows git is case-insensitive: USER/ would also hide docs/user/
-!docs/user/
-CONFIG/
+/user_spec/
+/config/
 DOSSIER_PROJETS/
 FLUX_UPDATE/*.exe
 test/
 .flux
 
-# ...but flux_actions/config holds SOURCE action YAML, not runtime.
-# The CONFIG/ rule above catches it on case-insensitive filesystems; keep it.
-!backend/flux_actions/config/
-!backend/flux_actions/config/*.yml
 
 # OS
 .DS_Store

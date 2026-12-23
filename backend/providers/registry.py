@@ -44,7 +44,7 @@ class _Bundle:
 _NATIVE_BUNDLE = _Bundle(_ENTITIES, _LOCATIONS, _PROFILE, _PERSONS)
 
 # project -> (manifest mtime_ns, token_env, token, bundle or the ManifestError to raise again)
-_cache: dict[str, tuple[int, str | None, str | None, _Bundle | ManifestError]] = {}
+_cache: dict[str, tuple[tuple[int, int], str | None, str | None, _Bundle | ManifestError]] = {}
 
 
 def _build(manifest: Manifest) -> _Bundle:
@@ -71,14 +71,16 @@ def bundle_for(project: str | None) -> _Bundle:
     if project is None or path is None:
         return _NATIVE_BUNDLE
     try:
-        mtime = path.stat().st_mtime_ns
+        status = path.stat()
+        # The time alone is too coarse: two quick saves can share it, the size tells most of them apart.
+        stamp = (status.st_mtime_ns, status.st_size)
     except OSError:
         _cache.pop(project, None)
         return _NATIVE_BUNDLE
     cached = _cache.get(project)
     if cached is not None:
-        c_mtime, c_env, c_token, result = cached
-        if c_mtime == mtime and (c_env is None or os.environ.get(c_env, "").strip() == c_token):
+        c_stamp, c_env, c_token, result = cached
+        if c_stamp == stamp and (c_env is None or os.environ.get(c_env, "").strip() == c_token):
             if isinstance(result, ManifestError):
                 raise result
             return result
@@ -90,9 +92,9 @@ def bundle_for(project: str | None) -> _Bundle:
             token = os.environ.get(token_env, "").strip()
         result = _build(manifest)
     except ManifestError as exc:
-        _cache[project] = (mtime, token_env, token, exc)
+        _cache[project] = (stamp, token_env, token, exc)
         raise
-    _cache[project] = (mtime, token_env, token, result)
+    _cache[project] = (stamp, token_env, token, result)
     return result
 
 

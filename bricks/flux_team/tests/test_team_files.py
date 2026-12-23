@@ -41,7 +41,7 @@ class MutesTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.users = Path(self._tmp.name) / "USER"
+        self.users = Path(self._tmp.name) / "user_spec"
         (self.users / "BOB").mkdir(parents=True)
 
     def test_mutes_file_per_artist(self):

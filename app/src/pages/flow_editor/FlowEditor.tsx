@@ -11,7 +11,7 @@
 // the Shelf, the Catalogue drawer (NodePalette) or a link dropped in the void, linked by
 // dragging (portTypes.checkLink), edited in Params.
 // Open flow: deep link /action-graph?flow=<name>, else the last flow this user opened
-// (user data `flows_last_open`, USER/<user>/UserSettings), else "legacy_publish".
+// (user data `flows_last_open`, user_spec/<user>/UserSettings), else "legacy_publish".
 // A v1 name kept from P0 ("publish") opens its legacy_ flow.
 // View prefs (background dots, wire style) are per-viewer conveniences in localStorage.
 // The old YAML action editor (/action-graph-legacy) was removed in P8 (ADR 0070).
@@ -207,7 +207,7 @@ function Editor({ rights }: { rights: FlowRights }) {
     try { draft = JSON.parse(localStorage.getItem(draftKey(r.scope, r.name)) ?? 'null') } catch { draft = null }
     if (!draft?.doc || JSON.stringify(draft.doc) === JSON.stringify(r.flow)) return
     const key = draftKey(r.scope, r.name)
-    toast.info(tr(`Brouillon non enregistre de ${r.name} (${draft.at.slice(0, 16).replace('T', ' ')})`, `Unsaved draft of ${r.name} (${draft.at.slice(0, 16).replace('T', ' ')})`), {
+    toast.info(tr(`Brouillon non enregistré de ${r.name} (${draft.at.slice(0, 16).replace('T', ' ')})`, `Unsaved draft of ${r.name} (${draft.at.slice(0, 16).replace('T', ' ')})`), {
       duration: 20000,
       action: { label: tr('Reprendre', 'Restore'), onClick: () => store.apply(() => draft!.doc) },
       cancel: { label: tr('Ignorer', 'Drop'), onClick: () => { try { localStorage.removeItem(key) } catch { /* nothing kept */ } } },
@@ -243,8 +243,8 @@ function Editor({ rights }: { rights: FlowRights }) {
 
   // Why Save / Increment are greyed for the open flow (null = allowed).
   const saveBlocked = !loaded ? tr('Aucun flow ouvert', 'No open flow')
-    : loaded.scope === 'shipped' ? tr('Flow livre en lecture seule : Enregistrer sous en equipe', 'Shipped flow is read-only: Save as to team')
-    : loaded.version !== null ? tr('Version figee ouverte : lecture seule', 'Frozen version open: read-only')
+    : loaded.scope === 'shipped' ? tr('Flow livré en lecture seule : Enregistrer sous en équipe', 'Shipped flow is read-only: Save as to team')
+    : loaded.version !== null ? tr('Version figée ouverte : lecture seule', 'Frozen version open: read-only')
     : !rights.can[loaded.scope]?.write ? (loaded.scope === 'perso' ? tr('Case TD requise', 'TD box required') : tr('Case Team TD requise', 'Team TD box required'))
     : undefined
   // The graph is editable where it can be saved (a shipped flow: Save as first).
@@ -273,7 +273,7 @@ function Editor({ rights }: { rights: FlowRights }) {
     const sent = docOf(s)
     if (!loaded || !sent || saveBlocked) return true
     if (kind === 'save' && !isDirty(s) && !opts.force) {
-      if (!opts.quiet) toast.info(tr('Deja enregistre', 'Already saved'))
+      if (!opts.quiet) toast.info(tr('Déjà enregistré', 'Already saved'))
       return true
     }
     let confirmed = opts.confirmed ?? []
@@ -290,9 +290,9 @@ function Editor({ rights }: { rights: FlowRights }) {
       const created = 'created' in r ? (r as { created: number | null }).created : null
       const errors = r.issues.filter(i => i.level === 'error').length
       const what = kind === 'increment'
-        ? created ? tr(`${loaded.name} enregistre (v${String(created).padStart(3, '0')})`, `${loaded.name} saved (v${String(created).padStart(3, '0')})`)
-          : tr('Contenu identique a la derniere version : rien de fige', 'Same content as the last version: nothing frozen')
-        : tr(`Flow ${loaded.name} enregistre`, `Flow ${loaded.name} saved`)
+        ? created ? tr(`${loaded.name} enregistré (v${String(created).padStart(3, '0')})`, `${loaded.name} saved (v${String(created).padStart(3, '0')})`)
+          : tr('Contenu identique à la dernière version : rien de figé', 'Same content as the last version: nothing frozen')
+        : tr(`Flow ${loaded.name} enregistré`, `Flow ${loaded.name} saved`)
       if (errors) toast.warning(tr(`${what}, invalide (${errors} erreur(s)), non activable`, `${what}, invalid (${errors} error(s)), cannot be activated`))
       else if (!opts.quiet || kind === 'increment') toast.success(what)
       saved(sent, r.state)
@@ -343,8 +343,8 @@ function Editor({ rights }: { rights: FlowRights }) {
     flowsApi.revert(loaded.name, loaded.scope, version, project || undefined)
       .then(r => {
         toast.success(r.created
-          ? tr(`v${String(r.created).padStart(3, '0')} creee, identique a v${String(version).padStart(3, '0')}`, `v${String(r.created).padStart(3, '0')} created, identical to v${String(version).padStart(3, '0')}`)
-          : tr('Deja la derniere version', 'Already the latest version'))
+          ? tr(`v${String(r.created).padStart(3, '0')} créée, identique à v${String(version).padStart(3, '0')}`, `v${String(r.created).padStart(3, '0')} created, identical to v${String(version).padStart(3, '0')}`)
+          : tr('Déjà la dernière version', 'Already the latest version'))
         setVersionsOpen(false)
         switchTo(loaded.name, loaded.scope)
       })
@@ -361,8 +361,8 @@ function Editor({ rights }: { rights: FlowRights }) {
     if (bang.length && !(await askDestructive(bang))) return
     flowsApi.save(next, scope, { project: project || undefined, confirmed_destructive: bang })
       // switchTo, not open: Save as must not save the original document first.
-      .then(() => { setDialog(null); refreshList(); switchTo(name, scope); toast.success(tr(`${name} cree`, `${name} created`)) })
-      .catch((e: HttpError) => toast.error(e.status === 409 && !e.detail?.code ? tr('Un flow de ce nom existe deja dans cette categorie', 'A flow with this name already exists there') : e.message))
+      .then(() => { setDialog(null); refreshList(); switchTo(name, scope); toast.success(tr(`${name} créé`, `${name} created`)) })
+      .catch((e: HttpError) => toast.error(e.status === 409 && !e.detail?.code ? tr('Un flow de ce nom existe déjà dans cette catégorie', 'A flow with this name already exists there') : e.message))
   }, [dialog, doc, project, specs, refreshList, switchTo, askDestructive, tr])
 
   const migrate = useCallback((dryRun: boolean) => {
@@ -413,9 +413,9 @@ function Editor({ rights }: { rights: FlowRights }) {
       // The record has the values received of a failed node: reread it once.
       flowsApi.getRun(msg.run_id, project || undefined).then(r => { setRunStates(r.nodes); setRunLinks(r.links ?? {}) }).catch(() => { /* WS states stay */ })
       const secs = msg.duration_ms !== null ? ` (${(msg.duration_ms / 1000).toFixed(1)} s)` : ''
-      const what = msg.mode === 'dry' ? tr('Essai a blanc', 'Dry run') : 'Run'
+      const what = msg.mode === 'dry' ? tr('Essai à blanc', 'Dry run') : 'Run'
       if (msg.status === 'ok') toast.success(tr(`${what} fini${secs}`, `${what} done${secs}`))
-      else if (msg.status === 'cancelled') toast.info(tr(`${what} annule`, `${what} cancelled`))
+      else if (msg.status === 'cancelled') toast.info(tr(`${what} annulé`, `${what} cancelled`))
       else toast.error(`${what} : ${msg.error ?? msg.status}`)
     }
   }, [project, tr])
@@ -473,10 +473,10 @@ function Editor({ rights }: { rights: FlowRights }) {
   const runBlocked = !loaded ? tr('Aucun flow ouvert', 'No open flow')
     : !rights.can[loaded.scope]?.draft ? tr('Case TD requise', 'TD box required')
     : !wsUp ? tr('Backend injoignable', 'Backend unreachable')
-    : check === 'down' ? tr('Verification indisponible', 'Check unavailable')
+    : check === 'down' ? tr('Vérification indisponible', 'Check unavailable')
     : undefined
   const dryBlocked = runBlocked
-    ?? (loaded?.version !== null ? tr('Version figee ouverte : ouvre le fichier de travail', 'Frozen version open: open the working file')
+    ?? (loaded?.version !== null ? tr('Version figée ouverte : ouvre le fichier de travail', 'Frozen version open: open the working file')
       : dirty ? tr('Enregistre d\'abord (Ctrl+S)', 'Save first (Ctrl+S)') : undefined)
 
   // Shortcuts of the File menu (Shift+S alone toggles the wires, NetworkPane).
@@ -718,7 +718,7 @@ function Editor({ rights }: { rights: FlowRights }) {
       />
       {loaded && loaded.version !== null && (
         <div className="flow-banner">
-          {tr(`Lecture v${String(loaded.version).padStart(3, '0')} (version figee, lecture seule)`, `Reading v${String(loaded.version).padStart(3, '0')} (frozen version, read-only)`)}
+          {tr(`Lecture v${String(loaded.version).padStart(3, '0')} (version figée, lecture seule)`, `Reading v${String(loaded.version).padStart(3, '0')} (frozen version, read-only)`)}
           <button type="button" className="flow-tool" onClick={() => switchTo(loaded.name, loaded.scope)}>
             {tr('Retour au fichier de travail', 'Back to the working file')}
           </button>
@@ -729,19 +729,19 @@ function Editor({ rights }: { rights: FlowRights }) {
           name={loaded.name} locked={loaded.dcc.locked} teamCopy={loaded.dcc.team_copy} canUnlock={rights.team_td}
           onUnlock={() => {
             flowsApi.unlock(loaded.name, project || undefined)
-              .then(() => { toast.success(tr(`${loaded.name} deverrouille : copie d'equipe creee`, `${loaded.name} unlocked: team copy created`)); refreshList(); loadCatalog(); switchTo(loaded.name, 'team') })
+              .then(() => { toast.success(tr(`${loaded.name} déverrouillé : copie d'équipe créée`, `${loaded.name} unlocked: team copy created`)); refreshList(); loadCatalog(); switchTo(loaded.name, 'team') })
               .catch((e: Error) => toast.error(e.message))
           }}
           onRevert={() => {
             flowsApi.remove(loaded.name, 'team', project || undefined)
-              .then(() => { toast.success(tr(`${loaded.name} : node livre retabli`, `${loaded.name}: shipped node restored`)); refreshList(); loadCatalog(); switchTo(loaded.name, 'shipped') })
+              .then(() => { toast.success(tr(`${loaded.name} : node livré rétabli`, `${loaded.name}: shipped node restored`)); refreshList(); loadCatalog(); switchTo(loaded.name, 'shipped') })
               .catch((e: Error) => toast.error(e.message))
           }}
         />
       )}
       {loaded?.legacy && (
         <div className="flow-banner">
-          {tr('Flow migre des actions v1. Le publish tourne encore sur les actions v1 (jusqu\'a P8) : ce flow ne s\'active pas.',
+          {tr('Flow migré des actions v1. Le publish tourne encore sur les actions v1 (jusqu\'à P8) : ce flow ne s\'active pas.',
               'Flow migrated from the v1 actions. Publishing still runs on the v1 actions (until P8): this flow does not activate.')}
         </div>
       )}
@@ -794,7 +794,7 @@ function Editor({ rights }: { rights: FlowRights }) {
       {loaded && (
         <VersionsDialog
           open={versionsOpen} name={loaded.name} scope={loaded.scope} project={project || undefined}
-          canRevert={loaded.scope === 'shipped' || !rights.can[loaded.scope]?.write ? tr('Droits d\'ecriture requis', 'Write rights required')
+          canRevert={loaded.scope === 'shipped' || !rights.can[loaded.scope]?.write ? tr('Droits d\'écriture requis', 'Write rights required')
             : dirty ? tr('Enregistre d\'abord (Ctrl+S)', 'Save first (Ctrl+S)') : undefined}
           onView={v => { setVersionsOpen(false); void open(loaded.name, loaded.scope, v) }}
           onRevert={revert} onClose={() => setVersionsOpen(false)}
@@ -806,8 +806,8 @@ function Editor({ rights }: { rights: FlowRights }) {
         <ActivationDialog
           open={activationOpen} name={loaded.name} scope={loaded.scope} project={project || undefined} dirty={dirty}
           starts={starts}
-          blocked={loaded.scope === 'shipped' ? tr('Flow livre : Deverrouiller (copie equipe) pour l\'activer', 'Shipped flow: Unlock (team copy) to activate it')
-            : loaded.legacy ? tr('Flow legacy : publish v1 jusqu\'a P8', 'Legacy flow: v1 publish until P8')
+          blocked={loaded.scope === 'shipped' ? tr('Flow livré : Déverrouiller (copie équipe) pour l\'activer', 'Shipped flow: Unlock (team copy) to activate it')
+            : loaded.legacy ? tr('Flow legacy : publish v1 jusqu\'à P8', 'Legacy flow: v1 publish until P8')
             : !rights.can[loaded.scope]?.write ? (loaded.scope === 'perso' ? tr('Case TD requise', 'TD box required') : tr('Case Team TD requise', 'Team TD box required'))
             : undefined}
           onClose={() => setActivationOpen(false)}
@@ -863,11 +863,11 @@ export function FlowEditor() {
   if (!rights?.td) {
     return (
       <div style={{ flex: 1, padding: 24, display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--paper)' }}>
-        <div style={{ fontSize: 13, color: 'var(--ink)' }}>{tr('Acces refuse', 'Access denied')}</div>
+        <div style={{ fontSize: 13, color: 'var(--ink)' }}>{tr('Accès refusé', 'Access denied')}</div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
           {rights === null
-            ? tr('Droits illisibles : le backend ne repond pas.', 'Rights unreadable: the backend does not answer.')
-            : tr('Coche TD dans ton profil (Parametres > User > Flows).', 'Tick TD in your profile (Settings > User > Flows).')}
+            ? tr('Droits illisibles : le backend ne répond pas.', 'Rights unreadable: the backend does not answer.')
+            : tr('Coche TD dans ton profil (Paramètres > User > Flows).', 'Tick TD in your profile (Settings > User > Flows).')}
         </div>
       </div>
     )

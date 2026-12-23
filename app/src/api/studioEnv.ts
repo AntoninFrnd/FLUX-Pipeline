@@ -1,5 +1,5 @@
 // studioEnv.ts: the studio environment (brick flux_render, core/studio_env.py, routers/render.py).
-// A studio = one workspace; CONFIG/studio.json links to an environment file holding the farm values of
+// A studio = one workspace; config/studio.json links to an environment file holding the farm values of
 // that studio (engine, blade paths, tags, room pattern...). Empty by default: nothing of a school is in FLUX.
 // Also the farm-screen calls (limits.config), which no longer send a password: the project role
 // (lead / supervisor) decides, the "Understand" phrase stays as a guard against mistakes.
@@ -18,7 +18,7 @@ export interface StudioFarmValues {
 }
 
 export interface StudioEnvState {
-  link: string       // as stored in CONFIG/studio.json (FLUX_ROOT-relative or absolute / UNC)
+  link: string       // as stored in config/studio.json (FLUX_ROOT-relative or absolute / UNC)
   path: string       // resolved file ('' = no link)
   exists: boolean
   name: string

@@ -84,11 +84,11 @@ class Booleans(unittest.TestCase):
         self.assertFalse(call("logic.not", {"value": True})["result"])
 
     def test_not_a_bool_is_refused(self):
-        with self.assertRaisesRegex(NodeError, "booleen attendu"):
+        with self.assertRaisesRegex(NodeError, "booléen attendu"):
             call("logic.and", {"a": True, "b": 1})
-        with self.assertRaisesRegex(NodeError, "booleen attendu"):
+        with self.assertRaisesRegex(NodeError, "booléen attendu"):
             call("logic.or", {"a": True})              # b is required
-        with self.assertRaisesRegex(NodeError, "booleen attendu"):
+        with self.assertRaisesRegex(NodeError, "booléen attendu"):
             call("logic.not", {"value": "true"})
 
     def test_is_empty(self):

@@ -71,7 +71,7 @@ def _now() -> str:
 
 
 def _history_path(roots: Mapping[str, Path | None], scope: str) -> Path | None:
-    # Same file as the flows of the scope: CONFIG/extensions/history.jsonl, _flux_setup/flows/history.jsonl.
+    # Same file as the flows of the scope: config/extensions/history.jsonl, _flux_setup/flows/history.jsonl.
     root = roots.get(scope)
     if root is None or scope not in SCOPES:
         return None

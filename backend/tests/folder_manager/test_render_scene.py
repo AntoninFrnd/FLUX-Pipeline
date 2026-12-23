@@ -124,11 +124,26 @@ class RenderScene(unittest.TestCase):
         self.assertEqual([p["exists"] for p in presets], [False, True])
         self.assertEqual(presets[1]["file"], "seq002_render.hip")
 
-    def test_opening_a_builtin_preset_builds_then_returns_the_real_scene(self) -> None:
-        done = {"ok": True, "path": "C:/p/seq001_render.hip", "shots": ["shot010"]}
-        with mock.patch.object(hr, "run_hython", return_value=done):
-            res = hr.open_builtin_preset(self.project, hr.BUILTIN_PREFIX + "seq001")
-        self.assertEqual(res["path"], "C:/p/seq001_render.hip")
+    def test_opening_a_builtin_preset_builds_then_opens_a_copy(self) -> None:
+        original = hr.render_scene_base(self.project, "seq001").with_suffix(".hipnc")
+
+        def build(script: str) -> dict[str, object]:
+            original.parent.mkdir(parents=True, exist_ok=True)
+            original.write_text("scene", encoding="utf-8")
+            return {"ok": True, "path": str(original), "shots": ["shot010"]}
+
+        with mock.patch.object(hr, "run_hython", side_effect=build) as run:
+            built = hr.open_builtin_preset(self.project, hr.BUILTIN_PREFIX + "seq001")
+            again = hr.open_builtin_preset(self.project, hr.BUILTIN_PREFIX + "seq001")
+        run.assert_called_once()
+        self.assertEqual((built["created"], again["created"]), (True, False))
+        for opened in (built, again):
+            copy = Path(opened["path"])
+            self.assertNotEqual(copy, original)
+            self.assertEqual((copy.parent, copy.suffix), (original.parent, ".hipnc"))    # $HIP/render unchanged
+            copy.write_text("artist work", encoding="utf-8")
+        self.assertEqual(original.read_text(encoding="utf-8"), "scene")
+        self.assertEqual(hr.find_render_scene(self.project, "seq001"), original)         # a copy is never taken for it
         self.assertFalse(hr.open_builtin_preset(self.project, "preset_1")["ok"])
         copy = hr.open_builtin_preset(self.project, TEMPLATE_PRESET_ID)   # a copy, never the template
         self.assertTrue(copy["ok"])

@@ -95,7 +95,7 @@ export function TopBar({ flows, current, scope, version, legacy, dirty, showPers
   }
   const keepOnEscape = (e: KeyboardEvent) => { if (document.querySelector('.flow-opmenu')) e.preventDefault() }
   const scopeTag: Record<FlowScope, string> = {
-    shipped: tr('livre', 'shipped'), team: tr('equipe', 'team'), project: tr('projet', 'project'), perso: tr('perso', 'personal'),
+    shipped: tr('livré', 'shipped'), team: tr('équipe', 'team'), project: tr('projet', 'project'), perso: tr('perso', 'personal'),
   }
   return (
     <div style={{ height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', borderBottom: '1px solid var(--rule)', background: 'var(--paper)' }}>
@@ -122,7 +122,7 @@ export function TopBar({ flows, current, scope, version, legacy, dirty, showPers
                           <Menu.Item key={`${f.scope}:${f.name}`} className="flow-menu-item" onSelect={() => actions.onOpen(f)}
                                      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); actions.onFlowMenu(f, e.clientX, e.clientY) }}>
                             {f.name}
-                            {g.key === 'pipe' && f.scope === 'team' && <span className="tag">{tr('equipe', 'team')}</span>}
+                            {g.key === 'pipe' && f.scope === 'team' && <span className="tag">{tr('équipe', 'team')}</span>}
                             {f.name === current && <span className="shortcut">{tr('ouvert', 'open')}</span>}
                           </Menu.Item>
                         ))}
@@ -135,11 +135,11 @@ export function TopBar({ flows, current, scope, version, legacy, dirty, showPers
             <Menu.Separator className="flow-menu-sep" />
             <Menu.Item className="flow-menu-item" disabled={!!saveBlocked} title={saveBlocked} onSelect={actions.onSave}><Save size={13} /> {tr('Enregistrer', 'Save')}<span className="shortcut">Ctrl+S</span></Menu.Item>
             <Menu.Item className="flow-menu-item" disabled={!current} onSelect={actions.onSaveAs}>{tr('Enregistrer sous…', 'Save as…')}<span className="shortcut">Ctrl+Maj+S</span></Menu.Item>
-            <Menu.Item className="flow-menu-item" disabled={!!saveBlocked} title={saveBlocked} onSelect={actions.onIncrement}>{tr('Enregistrer et incrementer', 'Save and increment')}<span className="shortcut">Alt+Maj+S</span></Menu.Item>
+            <Menu.Item className="flow-menu-item" disabled={!!saveBlocked} title={saveBlocked} onSelect={actions.onIncrement}>{tr('Enregistrer et incrémenter', 'Save and increment')}<span className="shortcut">Alt+Maj+S</span></Menu.Item>
             <Menu.Item className="flow-menu-item" disabled={!current} onSelect={onVersions}><History size={13} /> {tr('Versions…', 'Versions…')}</Menu.Item>
             <Menu.Separator className="flow-menu-sep" />
             {([['duplicate', <Copy size={13} />, tr('Dupliquer…', 'Duplicate…')], ['rename', <Pencil size={13} />, tr('Renommer…', 'Rename…')],
-               ['move', <ArrowRightLeft size={13} />, tr('Changer de portee…', 'Change scope…')], ['delete', <Trash2 size={13} />, tr('Supprimer…', 'Delete…')]] as const).map(([op, icon, label]) => {
+               ['move', <ArrowRightLeft size={13} />, tr('Changer de portée…', 'Change scope…')], ['delete', <Trash2 size={13} />, tr('Supprimer…', 'Delete…')]] as const).map(([op, icon, label]) => {
               const why = current ? actions.manageBlocked(op) : tr('Aucun flow ouvert', 'No open flow')
               return <Menu.Item key={op} className="flow-menu-item" disabled={!!why} title={why ?? undefined} onSelect={() => actions.onManage(op)}>{icon} {label}</Menu.Item>
             })}
@@ -163,11 +163,11 @@ export function TopBar({ flows, current, scope, version, legacy, dirty, showPers
       {legacy && <span className="tag">v1</span>}
       {saveBlocked && current && <span className="tag" title={saveBlocked}>{tr('lecture seule', 'read-only')}</span>}
       {problems.errors > 0 && <span className="tag err" title={tr('Enregistrable, mais non activable tant qu\'il reste des erreurs', 'Can be saved, but not activated while errors remain')}>{tr('invalide', 'invalid')}</span>}
-      {dirty && !saveBlocked && <span className="tag" title={tr('Ctrl+S pour enregistrer', 'Ctrl+S to save')}>{tr('modifie', 'modified')}</span>}
-      {activation?.active && <span className="tag" title={tr('Version lancee par les evenements', 'Version started by the events')}>{tr('actif', 'active')} v{String(activation.activeVersion ?? 0).padStart(3, '0')}</span>}
+      {dirty && !saveBlocked && <span className="tag" title={tr('Ctrl+S pour enregistrer', 'Ctrl+S to save')}>{tr('modifié', 'modified')}</span>}
+      {activation?.active && <span className="tag" title={tr('Version lancée par les événements', 'Version started by the events')}>{tr('actif', 'active')} v{String(activation.activeVersion ?? 0).padStart(3, '0')}</span>}
       {activation?.active && activation.current > (activation.activeVersion ?? 0) && (
-        <span className="tag" title={tr('L\'ancienne version tourne jusqu\'a la prochaine activation', 'The old version runs until the next activation')}>
-          v{String(activation.current).padStart(3, '0')} {tr('non activee', 'not activated')}
+        <span className="tag" title={tr('L\'ancienne version tourne jusqu\'à la prochaine activation', 'The old version runs until the next activation')}>
+          v{String(activation.current).padStart(3, '0')} {tr('non activée', 'not activated')}
         </span>
       )}
 
@@ -175,15 +175,15 @@ export function TopBar({ flows, current, scope, version, legacy, dirty, showPers
       {run.running
         ? <button type="button" className="flow-tool" onClick={run.onStop} title={tr('Annuler le run en cours', 'Cancel the running run')}><Square size={13} /> Stop</button>
         : <button type="button" className="flow-tool" disabled={!!run.runBlocked} onClick={run.onRun}
-                  title={run.runBlocked ?? tr('Lance le document ouvert (aucune version creee)', 'Runs the open document (no version created)')}>
+                  title={run.runBlocked ?? tr('Lance le document ouvert (aucune version créée)', 'Runs the open document (no version created)')}>
             <Play size={13} /> Run
           </button>}
       <button type="button" className="flow-tool" disabled={run.running || !!run.dryBlocked} onClick={run.onDry}
-              title={run.dryBlocked ?? tr('Essai a blanc du fichier enregistre : rien n\'est ecrit, aucun logiciel lance', 'Dry run of the saved file: nothing written, no software started')}>
+              title={run.dryBlocked ?? tr('Essai à blanc du fichier enregistré : rien n\'est écrit, aucun logiciel lancé', 'Dry run of the saved file: nothing written, no software started')}>
         <FlaskConical size={13} /> {tr('Essai', 'Dry run')}
       </button>
       <button type="button" className={`flow-tool${problems.open ? ' on' : ''}`} onClick={problems.onToggle}
-              title={problems.state === 'down' ? tr('Verification indisponible', 'Check unavailable') : tr('Problemes du flow', 'Flow problems')}>
+              title={problems.state === 'down' ? tr('Vérification indisponible', 'Check unavailable') : tr('Problèmes du flow', 'Flow problems')}>
         {problems.errors > 0 ? <CircleX size={13} color="var(--err)" /> : <TriangleAlert size={13} color={problems.warnings ? 'var(--warn)' : undefined} />}
         {problems.state === 'down' ? '?' : `${problems.errors} / ${problems.warnings}`}
       </button>
@@ -192,22 +192,22 @@ export function TopBar({ flows, current, scope, version, legacy, dirty, showPers
       </button>
       {activation && (
         <button type="button" className={`flow-tool${activation.active ? ' on' : ''}`} onClick={activation.onOpen}
-                title={tr('Activer : une version figee (Enregistrer et incrementer), 0 erreur, avertissements lus, essai a blanc reussi', 'Activate: a frozen version (Save and increment), 0 error, warnings read, dry run passed')}>
+                title={tr('Activer : une version figée (Enregistrer et incrémenter), 0 erreur, avertissements lus, essai à blanc réussi', 'Activate: a frozen version (Save and increment), 0 error, warnings read, dry run passed')}>
           <Power size={13} /> {activation.active ? tr('Actif', 'Active') : tr('Activer', 'Activate')}
         </button>
       )}
 
       <div style={{ width: 1, height: 20, background: 'var(--rule)', margin: '0 6px' }} />
-      <button type="button" className="flow-tool" disabled={!!saveBlocked} onClick={onLayout} title={saveBlocked ?? tr('Range le graph de gauche a droite (annulable)', 'Arranges the graph left to right (undoable)')}>
+      <button type="button" className="flow-tool" disabled={!!saveBlocked} onClick={onLayout} title={saveBlocked ?? tr('Range le graph de gauche à droite (annulable)', 'Arranges the graph left to right (undoable)')}>
         <LayoutGrid size={13} /> Layout
       </button>
-      <button type="button" className="flow-tool" disabled={!!saveBlocked} onClick={onBackdrop} title={saveBlocked ?? tr('Boite autour des nodes selectionnes (Ctrl+G)', 'Box around the selected nodes (Ctrl+G)')}><BoxSelect size={13} /> Backdrop</button>
+      <button type="button" className="flow-tool" disabled={!!saveBlocked} onClick={onBackdrop} title={saveBlocked ?? tr('Boîte autour des nodes sélectionnés (Ctrl+G)', 'Box around the selected nodes (Ctrl+G)')}><BoxSelect size={13} /> Backdrop</button>
       <button type="button" className="flow-tool" disabled title={tr('Sous-flows : phase P6', 'Sub-flows: phase P6')}><Boxes size={13} /> Subnet</button>
-      <button type="button" className="flow-tool" disabled={!!saveBlocked} onClick={onNote} title={saveBlocked ?? tr('Note au centre de la vue (N : a la souris)', 'Note at the view centre (N: at the mouse)')}><StickyNote size={13} /> {tr('Note', 'Sticky note')}</button>
+      <button type="button" className="flow-tool" disabled={!!saveBlocked} onClick={onNote} title={saveBlocked ?? tr('Note au centre de la vue (N : à la souris)', 'Note at the view centre (N: at the mouse)')}><StickyNote size={13} /> {tr('Note', 'Sticky note')}</button>
 
       <div style={{ flex: 1 }} />
       {onBridges && (
-        <button type="button" className="flow-tool" onClick={onBridges} title={tr('Bridges d\'extension : logiciels ajoutes sans recompiler FLUX', 'Extension bridges: software added without rebuilding FLUX')}>
+        <button type="button" className="flow-tool" onClick={onBridges} title={tr('Bridges d\'extension : logiciels ajoutés sans recompiler FLUX', 'Extension bridges: software added without rebuilding FLUX')}>
           <Plug size={13} /> Bridges
         </button>
       )}

@@ -8,12 +8,22 @@ from typing import Any
 
 from core.paths import get_project_path, get_projects_dir, is_subpath
 from core.project_setup import SETUP_FILES, is_setup_rel
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from features.importer.api import LogsCache, get_file_info, list_files_immediate, list_folders
 from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
-router = APIRouter()
+
+
+def _check_on_project(project_name: str) -> None:
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
+    if not roles_api.is_on_project(project_name):
+        raise HTTPException(status_code=403, detail=f"Tu n'es pas sur le projet {project_name}")
+
+
+# Every route here reads the files of one project.
+router = APIRouter(dependencies=[Depends(_check_on_project)])
 
 
 # B3 (2026-09-28): folder listings cached by the folder's own mtime. Adding, removing

@@ -10,7 +10,7 @@ import {
   Box, Clapperboard,
 } from 'lucide-react'
 import type { DccStatusMap, Preset } from '../../types'
-import { api } from '../../api/client'
+import { api, type LaunchResult } from '../../api/client'
 import { useActiveInstances } from '../../hooks/useActiveInstances'
 import { useVisibleDccs } from '../../hooks/useVisibleDccs'
 import { DCC_STATUS_KEYS, SOFTWARE } from '../../lib/dccs'
@@ -51,7 +51,7 @@ function NavItem({ icon: Icon, label, active, indent = false, notif = 0, notifRe
       onDragStart={detachable ? (e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', route!) }) : undefined}
       onDragEnd={detachable ? (e => detachIfOutside(e, route!)) : undefined}
       onContextMenu={detachable ? (e => { e.preventDefault(); window.electronAPI?.detachPage?.(route!) }) : undefined}
-      title={detachable ? tr('Glisser hors de la fenetre ou clic droit : ouvrir dans une fenetre', 'Drag out of the window or right-click: open in its own window') : undefined}
+      title={detachable ? tr('Glisser hors de la fenêtre ou clic droit : ouvrir dans une fenêtre', 'Drag out of the window or right-click: open in its own window') : undefined}
     >
       <span className="glyph"><Icon size={13} strokeWidth={1.75} /></span>
       <span style={{ flex: 1 }}>{label}</span>
@@ -178,10 +178,10 @@ export function Sidebar({ dccStatus }: Props) {
     const label = `${name} :${port}`
     try {
       const r = await api.closeDccInstance(statusKey, port, force)
-      if (r.closed) { toast.success(`${label} ${trNow('ferme', 'closed')}`); return }
+      if (r.closed) { toast.success(`${label} ${trNow('fermé', 'closed')}`); return }
       if (r.needs_force) {
-        toast.warning(trNow(`${label} ne s'est pas ferme`, `${label} did not close`), {
-          description: trNow("Une fenetre d'enregistrement est peut-etre ouverte dans le logiciel, ou la session n'a pas de fenetre. "
+        toast.warning(trNow(`${label} ne s'est pas fermé`, `${label} did not close`), {
+          description: trNow("Une fenêtre d'enregistrement est peut-être ouverte dans le logiciel, ou la session n'a pas de fenêtre. "
             + 'Forcer ferme sans enregistrer.', 'A save dialog may be open in the software, or the session has no window. Force quit without saving.'),
           duration: 12000,
           action: { label: trNow('Forcer', 'Force'), onClick: () => { void closeInstance(statusKey, name, port, true) } },
@@ -420,7 +420,7 @@ export function Sidebar({ dccStatus }: Props) {
     prevHoudiniOkToast.current = houdiniServerOk
     if (prev === undefined) return
     if (houdiniServerOk === false && prev !== false)
-      toast.warning(trNow("Houdini · serveur non connecté. Rouvrir Houdini pour l'activer.", 'Houdini · server not connected. Reopen Houdini to enable it.'), { duration: 7000 })
+      toast(trNow('Houdini · non connecté', 'Houdini · not connected'), { duration: 3000 })
     else if (houdiniServerOk === true && prev !== true)
       toast.success(trNow('Houdini · serveur connecté', 'Houdini · server connected'), { duration: 3000 })
   }, [houdiniServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -430,7 +430,7 @@ export function Sidebar({ dccStatus }: Props) {
     prevZbrushOkToast.current = zbrushServerOk
     if (prev === undefined) return
     if (zbrushServerOk === false && prev !== false)
-      toast.warning(trNow("ZBrush · bridge non connecté. Ouvrir ZBrush pour l'activer.", 'ZBrush · bridge not connected. Open ZBrush to enable it.'), { duration: 7000 })
+      toast(trNow('ZBrush · non connecté', 'ZBrush · not connected'), { duration: 3000 })
     else if (zbrushServerOk === true && prev !== true)
       toast.success(trNow('ZBrush · bridge actif', 'ZBrush · bridge active'), { duration: 3000 })
   }, [zbrushServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -440,7 +440,7 @@ export function Sidebar({ dccStatus }: Props) {
     prevMayaOkToast.current = mayaServerOk
     if (prev === undefined) return
     if (mayaServerOk === false && prev !== false)
-      toast.warning(trNow("Maya · commandPort non connecté. Rouvrir Maya pour l'activer.", 'Maya · commandPort not connected. Reopen Maya to enable it.'), { duration: 7000 })
+      toast(trNow('Maya · non connecté', 'Maya · not connected'), { duration: 3000 })
     else if (mayaServerOk === true && prev !== true)
       toast.success(trNow('Maya · commandPort connecté', 'Maya · commandPort connected'), { duration: 3000 })
   }, [mayaServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -511,7 +511,7 @@ export function Sidebar({ dccStatus }: Props) {
         setAutostartInstalled(prev => ({ ...prev, [key]: true }))
         if (key === 'houdini') {
           toast.success(trNow('Plug Houdini installé', 'Houdini plug installed'), {
-            description: trNow('Relance Houdini quand tu le souhaites pour charger le plug et les modifications. Ta session reste ouverte.', 'Restart Houdini when you like to load the plug and the changes. Your session stays open.'),
+            description: trNow('Relance Houdini quand tu le souhaités pour charger le plug et les modifications. Ta session reste ouverte.', 'Restart Houdini when you like to load the plug and the changes. Your session stays open.'),
             duration: 10000,
           })
         }
@@ -596,17 +596,25 @@ export function Sidebar({ dccStatus }: Props) {
     }
   }
 
-  const handleLaunch = async (key: string) => {
+  // Says how a launch went. The project's version missing here: nothing started, launching another one is the artist's choice.
+  const reportLaunch = (name: string, res: LaunchResult, launchVersion: (version: string) => Promise<void>, detail = '') => {
+    if (res.launched) { toast.success(`${name} ${trNow('lancé', 'launched')}${detail}`, { duration: 4000 }); return }
+    if (!res.missing_version) { toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 }); return }
+    const installed = res.installed ?? []
+    const other = installed[0]
+    toast.error(trNow(`${name} ${res.missing_version} n’est pas installé sur ce PC`, `${name} ${res.missing_version} is not installed on this PC`), {
+      description: `${trNow('C’est la version du projet. Installées ici :', 'It is the project’s version. Installed here:')} ${installed.join(', ') || trNow('aucune', 'none')}`,
+      duration: 15000,
+      action: other ? { label: trNow(`Lancer ${other} cette fois`, `Launch ${other} this time`), onClick: () => void launchVersion(other) } : undefined,
+    })
+  }
+
+  const handleLaunch = async (key: string, version?: string) => {
     setLaunching(prev => new Set(prev).add(key))
     const name = SOFTWARE.find(s => s.key === key)?.name ?? key
     try {
       await guardMayaPort(key, async () => {
-        const res = await api.launchDcc(key)
-        if (res.launched) {
-          toast.success(`${name} ${trNow('lancé', 'launched')}`, { duration: 4000 })
-        } else {
-          toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 })
-        }
+        reportLaunch(name, await api.launchDcc(key, version), other => handleLaunch(key, other))
       })
     } catch {
       toast.error(`${name} · ${trNow('erreur de lancement', 'launch error')}`, { duration: 6000 })
@@ -647,7 +655,7 @@ export function Sidebar({ dccStatus }: Props) {
   }
 
   // Launch the chosen preset (or the empty default scene) in *soft*.
-  const runNewScene = async (soft: string, preset: Preset | null) => {
+  const runNewScene = async (soft: string, preset: Preset | null, version?: string) => {
     const name = SOFTWARE.find(s => s.key === soft)?.name ?? soft
     // A FLUX render preset whose scene is not on disk yet is built first (about a minute).
     const building = preset?.builtin && !preset.exists
@@ -655,10 +663,9 @@ export function Sidebar({ dccStatus }: Props) {
     try {
       await guardMayaPort(soft, async () => {
         const res = preset
-          ? await api.launchPreset(activeProject, preset.id, soft)
-          : await api.launchDcc(soft)
-        if (res.launched) toast.success(`${name} ${trNow('lancé', 'launched')}${preset ? ` · ${preset.name}` : ''}`, { duration: 4000 })
-        else toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 })
+          ? await api.launchPreset(activeProject, preset.id, soft, version)
+          : await api.launchDcc(soft, version)
+        reportLaunch(name, res, other => runNewScene(soft, preset, other), preset ? ` · ${preset.name}` : '')
       })
     } catch (e) {
       toast.error(`${name} · ${e instanceof Error ? e.message : trNow('erreur de lancement', 'launch error')}`, { duration: 6000 })

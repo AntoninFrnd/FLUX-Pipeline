@@ -49,10 +49,7 @@ class TreeTest(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.tokens = _Tokens()
         self.started = []
-        self.stages = []
-        self.sequences = Sequences(
-            self.tokens, lambda p, seq: self.started.append(seq), lambda p, seq, shot: self.stages.append(shot)
-        )
+        self.sequences = Sequences(self.tokens, lambda p, seq: self.started.append(seq))
 
     def test_a_new_project_has_its_tree_tokens_config_and_beauty_preset(self):
         configs = ProjectConfigs(SetupFolder(), lambda: None)
@@ -76,15 +73,15 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(assets.heal_from_disk(self.root), 2)
         self.assertEqual(assets.names(self.root, type_), ["oldTree"])
 
-    def test_shots_get_step_folders_a_stage_and_a_render_scene_once(self):
+    def test_a_new_asset_or_shot_is_an_empty_folder_and_a_sequence_gets_one_render_scene(self):
+        type_ = self.tokens.load(self.root)["type"][0]
+        asset = Assets(self.tokens).create(self.root, type_, "crate")
         shot = self.sequences.create_shot(self.root, 10, 20)
         self.assertEqual(shot.relative_to(self.root).as_posix(), "shots/010/0020")
-        self.assertEqual(self.stages, ["0020"])
+        self.assertEqual((list(asset.iterdir()), list(shot.iterdir())), ([], []))
         counts = {}
-        self.sequences.update_sequence(
-            self.root, 30, [{"number": 1, "steps": [{"step": "anim", "tasks": ["blocking"]}]}], counts=counts
-        )
-        self.assertEqual((counts["sequences"], counts["shots"], counts["tasks"]), (1, 1, 1))
+        self.sequences.update_sequence(self.root, 30, [{"number": 1}], counts=counts)
+        self.assertEqual(counts, {"sequences": 1, "shots": 1})
         self.assertEqual(self.started, ["030"])
         self.assertEqual(self.sequences.shots(self.root, 10), ["010/0020"])
         with self.assertRaises(FileExistsError):

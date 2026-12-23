@@ -162,11 +162,11 @@ function DateRange({ start, end, onChange, min }: {
             userSelect: 'none',
           }}>
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
-            <button type="button" style={{ ...btn(), padding: 3 }} onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={12} /></button>
+            <button aria-label={tr('Mois précédent', 'Previous month')} type="button" style={{ ...btn(), padding: 3 }} onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={12} /></button>
             <div style={{ flex: 1, textAlign: 'center', fontSize: 11, color: 'var(--ink)', textTransform: 'capitalize' }}>
               {MONTHS[l][month.getMonth()]} {month.getFullYear()}
             </div>
-            <button type="button" style={{ ...btn(), padding: 3 }} onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={12} /></button>
+            <button aria-label={tr('Mois suivant', 'Next month')} type="button" style={{ ...btn(), padding: 3 }} onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={12} /></button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', rowGap: 2 }}>
             {WEEKDAYS[l].map(d => <div key={d} style={{ fontSize: 10, color: 'var(--ink-4)', textAlign: 'center', paddingBottom: 2 }}>{d.slice(0, 2)}</div>)}
@@ -625,7 +625,7 @@ function CreateForm({ project, me, users, range, initialLink = '', onDone, onCan
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)', flex: 1 }}>{tr('Nouvelle tâche', 'New task')}</div>
-        <button style={{ ...btn(), padding: 3 }} onClick={onCancel}><X size={12} /></button>
+        <button aria-label={tr('Annuler', 'Cancel')} style={{ ...btn(), padding: 3 }} onClick={onCancel}><X size={12} /></button>
       </div>
       <div><div style={lbl}>{tr('Quoi', 'What')}</div>
         <input autoFocus style={input} value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('Ex. blocking SHOT020', 'E.g. blocking SHOT020')} /></div>
@@ -687,7 +687,7 @@ function Detail({ project, me, it, onChanged, onDeleted, onClose }: {
             {it.owner} · {span(it, l)}
           </div>
         </div>
-        <button style={{ ...btn(), padding: 3 }} onClick={onClose}><X size={12} /></button>
+        <button aria-label={tr('Fermer', 'Close')} style={{ ...btn(), padding: 3 }} onClick={onClose}><X size={12} /></button>
       </div>
       <div style={{ fontSize: 11.5, color: isLate(it) ? 'var(--err)' : 'var(--ink-2)', display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ width: 8, height: 8, borderRadius: 2, background: STATE_COLOR[it.status], display: 'inline-block' }} />
@@ -852,7 +852,7 @@ export function Calendar() {
     window.addEventListener('flux:refresh', onRefresh)
     return () => { stop(); window.removeEventListener('flux:refresh', onRefresh) }
   }, [load])
-  useEffect(() => { api.listUsers().then(r => setUsers(r.users)).catch(() => setUsers([])) }, [])
+  useEffect(() => { api.listUsers(project).then(r => setUsers(r.users)).catch(() => setUsers([])) }, [project])
 
   const shown = useMemo(() => items.filter(it => (!who || same(it.owner, who)) && (!shotScope || calendarLinksShot(it.link, sequence, shot))), [items, who, shotScope, sequence, shot])
   useEffect(() => {
@@ -1008,9 +1008,9 @@ export function Calendar() {
         {/* header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: '1px solid var(--rule)', flexWrap: 'wrap' }}>
           {shotScope && <button style={btn(true)} onClick={() => { setParams({}); setPicked(null); setCreating(null) }} title={tr('Afficher tout le calendrier', 'Show the whole calendar')}>{sequence} · {shot}<X size={11} /></button>}
-          <button style={{ ...btn(), padding: 4 }} onClick={() => move(-1)}><ChevronLeft size={13} /></button>
+          <button aria-label={tr('Période précédente', 'Previous period')} style={{ ...btn(), padding: 4 }} onClick={() => move(-1)}><ChevronLeft size={13} /></button>
           <button style={btn()} onClick={goToday}>{tr("Aujourd'hui", 'Today')}</button>
-          <button style={{ ...btn(), padding: 4 }} onClick={() => move(1)}><ChevronRight size={13} /></button>
+          <button aria-label={tr('Période suivante', 'Next period')} style={{ ...btn(), padding: 4 }} onClick={() => move(1)}><ChevronRight size={13} /></button>
           <div style={{ fontSize: 12, color: 'var(--ink-2)', minWidth: 150, textTransform: view === 'month' ? 'capitalize' : undefined }}>{title}</div>
           <ExpandPicker value={view} onChange={v => setView(v as typeof view)}
             options={[{ value: 'month', label: tr('Mois', 'Month') }, { value: 'week', label: tr('Semaine', 'Week') }]} />

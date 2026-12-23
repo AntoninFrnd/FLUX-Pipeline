@@ -98,7 +98,7 @@ class PublishActionEndToEndTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_publish_creates_last_file_at_resolved_path(self):
-        # Keep the activity log (a global CONFIG file) out of the test.
+        # Keep the activity log (a global config file) out of the test.
         with mock.patch(
             "features.publisher.api.log_publish", return_value=True
         ):

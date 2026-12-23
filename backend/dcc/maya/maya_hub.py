@@ -26,6 +26,8 @@ log = get_logger(__name__)
 
 IMPORT_EXTS = {".obj", ".fbx", ".ma", ".mb", ".abc", ".usd", ".usda", ".usdc", ".usdz"}
 
+IMPORT_MODES = ("import", "proxy", "reference")
+
 # USD container extensions whose binary-crate form must be transcoded to ASCII for Maya.
 USD_EXTS = {".usd", ".usda", ".usdc", ".usdz"}
 
@@ -52,8 +54,9 @@ def import_into_maya(
     send: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     """Import *file_path* into the Maya on commandPort *port* (.obj .fbx .ma .mb .abc, USD
-    flattened to ASCII, or a mayaUsdProxyShape in ``proxy`` mode). The import is tagged
-    {project, source, stamp, mode} for the MAJ update. Returns {"ok": True, "file"}."""
+    flattened to ASCII, a mayaUsdProxyShape in ``proxy`` mode, or a Maya reference in
+    ``reference`` mode). An import or a proxy is tagged {project, source, stamp, mode} for
+    the MAJ update. Returns {"ok": True, "file", "nodes"}, nodes = what Maya created."""
     from features.importer.api import source_stamp  # noqa: PLC0415 - loaded when used
 
     if send is None:
@@ -63,8 +66,9 @@ def import_into_maya(
     ext = file_path.suffix.lower()
     if ext not in IMPORT_EXTS:
         raise MayaHubError(400, f"Format non supporté pour l'import Maya : {ext}")
-    proxy_mode = mode == "proxy"
-    if proxy_mode and ext not in USD_EXTS:
+    if mode not in IMPORT_MODES:
+        raise MayaHubError(400, f"Mode d'import Maya inconnu : {mode}")
+    if mode == "proxy" and ext not in USD_EXTS:
         raise MayaHubError(400, "Le mode proxy USD ne s'applique qu'a un fichier USD")
 
     # Maya writes a JSON result envelope here so the hub knows if the import actually
@@ -74,8 +78,8 @@ def import_into_maya(
     try:
         # Maya 2024's mayaUsd cannot read recent crates nor accented paths: flatten USD to a
         # temp ASCII .usda (in result_dir, cleaned up with it). Other formats pass through.
-        if proxy_mode:
-            # The stage itself (no flattening): mayaUsd reads the sublayers and variants. An
+        if ext in USD_EXTS and mode != "import":
+            # The file itself: a flattened copy would lose its variants, and is deleted after the import. An
             # accented folder goes through its Windows short name (mayaUsd fails on accents).
             fp_fwd = ascii_path(file_path)
             if fp_fwd is None:
@@ -93,7 +97,7 @@ def import_into_maya(
                 "project": project_name,
                 "source": rel_path.replace("\\", "/"),
                 "stamp": source_stamp(file_path),
-                "mode": "proxy" if proxy_mode else "import",
+                "mode": mode,
             }
         )
         cmd = (
@@ -104,7 +108,7 @@ def import_into_maya(
             f"from dcc.maya.maya_import import run_import; "
             f"run_import(_b64.b64decode('{_enc(fp_fwd)}').decode('utf-8'), "
             f"_b64.b64decode('{_enc(result_path)}').decode('utf-8'), "
-            f"mode={'proxy' if proxy_mode else 'import'!r}, "
+            f"mode={mode!r}, "
             f"tag_json=_b64.b64decode('{_enc(tag)}').decode('utf-8'))"
         )
         result = send(cmd, timeout=IMPORT_TIMEOUT_S, port=port)
@@ -114,6 +118,7 @@ def import_into_maya(
         # Read the envelope; mirror Maya's logs into the hub logger (Flux console) and
         # keep error lines for the failure detail.
         ok = False
+        nodes: list[str] = []
         maya_errors: list[str] = []
         if os.path.exists(result_path):
             try:
@@ -123,6 +128,7 @@ def import_into_maya(
                 envelope = None
             if envelope:
                 ok = bool(envelope.get("ok"))
+                nodes = envelope.get("nodes", [])
                 for rec in envelope.get("logs", []):
                     lvl = str(rec.get("level", "INFO")).upper()
                     text = f"[Maya] {rec.get('msg', '')}"
@@ -137,7 +143,7 @@ def import_into_maya(
             reason = f" ({' | '.join(maya_errors)})" if maya_errors else ""
             log.error("Import Maya échoué : %s%s", fp_fwd, reason)
             raise MayaHubError(500, f"Import Maya échoué : {Path(fp_fwd).name}{reason}")
-        return {"ok": True, "file": fp_fwd}
+        return {"ok": True, "file": fp_fwd, "nodes": nodes}
     finally:
         shutil.rmtree(result_dir, ignore_errors=True)
 

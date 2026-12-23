@@ -19,12 +19,12 @@ interface Props {
 }
 
 /* ── bouton traffic light ── */
-function WinBtn({ hoverBg, icon: Icon, action }: {
-  hoverBg: string; icon: LucideIcon; action: () => void
+function WinBtn({ hoverBg, icon: Icon, action, label }: {
+  hoverBg: string; icon: LucideIcon; action: () => void; label: string
 }) {
   const [hov, setHov] = useState(false)
   return (
-    <div
+    <div role="button" aria-label={label}
       onClick={action}
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
@@ -68,6 +68,19 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
     return () => window.removeEventListener('flux:open-activity', open)
   }, [])
 
+  // The bell panel never follows to another page.
+  useEffect(() => { setBellOpen(false) }, [pathname])
+
+  // Escape closes it wherever the focus is; a menu open inside the panel takes Escape first.
+  useEffect(() => {
+    if (!bellOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.launcher-menu, .xpick-strip')) setBellOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [bellOpen])
+
   // Refresh without restart: broadcast a global event that the shell hooks
   // (settings, activity, DCC paths) listen for and re-fetch on.
   const handleRefresh = () => {
@@ -84,7 +97,8 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
   }
 
   return (
-    <div className="drag-region" style={{
+    // A window drag area swallows clicks: none while the bell panel waits for an outside click.
+    <div className={bellOpen ? undefined : 'drag-region'} style={{
       height: 42, padding: '0 14px',
       borderBottom: '1px solid var(--rule)',
       background: 'var(--bg-deep)',
@@ -263,12 +277,12 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
 
       {/* ── traffic lights ── */}
       <div className="no-drag" style={{ display: 'flex', gap: 7, alignItems: 'center', marginLeft: 4, flexShrink: 0 }}>
-        <WinBtn hoverBg="#ffbd2e" icon={Minus}     action={() => window.electronAPI?.windowMinimize()} />
-        <WinBtn hoverBg="#28c940" icon={Maximize2} action={() => window.electronAPI?.windowMaximize()} />
+        <WinBtn hoverBg="#ffbd2e" icon={Minus}     label={tr('Réduire', 'Minimize')} action={() => window.electronAPI?.windowMinimize()} />
+        <WinBtn hoverBg="#28c940" icon={Maximize2} label={tr('Agrandir', 'Maximize')} action={() => window.electronAPI?.windowMaximize()} />
         {/* A detached page window (U4) closes at once, once the page guards agree
             (closeGuard.ts: the Flows editor saves first); the slide-to-confirm is only
             for the main window, which quits FLUX. */}
-        <WinBtn hoverBg="#ff5f57" icon={X}         action={() => {
+        <WinBtn hoverBg="#ff5f57" icon={X}         label={tr('Fermer', 'Close')} action={() => {
           if (!IS_DETACHED_WINDOW) { setConfirmClose(true); return }
           runCloseGuards().then(ok => { if (ok) window.electronAPI?.windowClose() })
         }} />

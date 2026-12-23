@@ -32,7 +32,7 @@ _JID_VERBS = ("tasks", "log", "maxactive", "trace", "priority", *JOB_ACTIONS)
 _DROPPED_ENV = ("PYTHONHOME", "PYTHONPATH", "PYTHONUSERBASE")
 _STDERR_TAIL = 300
 _SIMULATION_MSG = "Mode simulation : aucune action sur la farm"
-_ANONYMOUS_MSG = "Action refusee : connecte-toi a FLUX (utilisateur)"
+_ANONYMOUS_MSG = "Action refusée : connecte-toi à FLUX (utilisateur)"
 _SPOOL_TIMEOUT_S = 60
 
 
@@ -40,12 +40,16 @@ class BridgeError(RuntimeError):
     """Raised when the Tractor bridge cannot answer (readable French message)."""
 
 
+class BridgeTimeoutError(BridgeError):
+    """No answer in time: the engine may still have done what was asked."""
+
+
 def call(verb: str, settings: JsonEntry, user: str, timeout: int = 30, **args: object) -> JsonEntry:
     """Run one bridge verb and return its result dict. Raises BridgeError."""
     if verb not in VERBS:
         raise BridgeError(f"Verbe Tractor inconnu : {verb}")
     if verb in _JID_VERBS and not _is_int(args.get("jid")):
-        raise BridgeError(f"Tractor : {verb} demande un numero de job (jid entier)")
+        raise BridgeError(f"Tractor : {verb} demande un numéro de job (jid entier)")
     if verb == "spool" and not args.get("alf_path"):
         raise BridgeError("Tractor : spool demande un fichier .alf")
     python, script = _check_configured(settings)
@@ -62,7 +66,7 @@ def call(verb: str, settings: JsonEntry, user: str, timeout: int = 30, **args: o
             timeout=timeout, env=env, creationflags=flags, check=False,
         )  # fmt: skip
     except subprocess.TimeoutExpired:
-        raise BridgeError(f"Pont Tractor : delai depasse ({timeout} s)") from None
+        raise BridgeTimeoutError(f"Pont Tractor : délai dépassé ({timeout} s)") from None
     except OSError as exc:
         raise BridgeError(f"Pont Tractor : lancement impossible ({exc})") from exc
     return _result(proc.stdout, proc.stderr)
@@ -75,7 +79,7 @@ def _result(stdout: str, stderr: str) -> JsonEntry:
         response = None
     if not isinstance(response, dict) or "ok" not in response:
         tail = (stderr or "").strip()[-_STDERR_TAIL:]
-        message = "Pont Tractor : reponse illisible"
+        message = "Pont Tractor : réponse illisible"
         raise BridgeError(f"{message} ({tail})" if tail else message)
     answer = cast("JsonEntry", response)
     if not answer["ok"]:
@@ -88,7 +92,7 @@ def _check_configured(settings: JsonEntry) -> tuple[str, str]:
     python = str(settings.get("bridge_python") or "").strip()
     script = str(settings.get("bridge_script") or "").strip()
     if not python or not script or not Path(python).is_file() or not Path(script).is_file():
-        raise BridgeError("Pont Tractor non configure (python du pont : reglages avances ou environnement du studio)")
+        raise BridgeError("Pont Tractor non configuré (python du pont : réglages avancés ou environnement du studio)")
     return python, script
 
 
@@ -133,11 +137,10 @@ def spool(spec: RenderJobSpec, settings: JsonEntry, user: str, out_dir: Path) ->
         return {"dry_run": True, "jid": None, "files": files}
     try:
         result = call("spool", settings, user, timeout=_SPOOL_TIMEOUT_S, alf_path=files["alf"])
-    except BridgeError as exc:
-        if "delai depasse" in str(exc):
-            # The engine may have accepted it anyway: a blind retry would spool the job twice.
-            raise BridgeError(f"{exc}. Le job est peut-etre parti : verifier l'onglet Jobs avant de relancer") from None
-        raise
+    except BridgeTimeoutError as exc:
+        # The engine may have accepted it anyway: a blind retry would spool the job twice.
+        message = f"{exc}. Le job est peut-être parti : vérifier l'onglet Jobs avant de relancer"
+        raise BridgeTimeoutError(message) from None
     return {"dry_run": False, "jid": result.get("jid"), "files": files, "output": result.get("output", "")}
 
 
@@ -229,7 +232,7 @@ def tasks(settings: JsonEntry, user: str, jid: int) -> JsonEntry:
 def task_log(settings: JsonEntry, user: str, jid: int, tid: int) -> JsonEntry:
     """The log of one task."""
     if not _is_int(tid):
-        raise BridgeError("Tractor : log demande un numero de tache (tid entier)")
+        raise BridgeError("Tractor : log demande un numéro de tâche (tid entier)")
     if _reads_off(settings):
         return {"log": "", "dry_run": True}
     return call("log", settings, user, jid=jid, tid=tid)
@@ -277,7 +280,7 @@ def job_action(verb: str, settings: JsonEntry, user: str, jid: int, value: int |
     rows = [cast("JsonEntry", job) for job in listing if isinstance(job, dict)]
     found = [job for job in rows if job.get("jid") == jid]
     if not found or not user or _normalize(found[0])["flux_user"] != user:
-        raise BridgeError("Action refusee : ce job n'a pas ete lance par vous depuis FLUX")
+        raise BridgeError("Action refusée : ce job n'a pas été lancé par vous depuis FLUX")
     extra = {} if value is None else {"value": value}
     return call(verb, settings, user, jid=jid, **extra)
 
@@ -290,7 +293,7 @@ def kill(settings: JsonEntry, user: str, jid: int) -> JsonEntry:
 def set_priority(settings: JsonEntry, user: str, jid: int, value: int) -> JsonEntry:
     """Priority of one FLUX job of this user (tq chpri). Higher = dispatched first, within the team's Share."""
     if not _is_int(value) or not 1 <= value <= 10000:
-        raise BridgeError("Tractor : priorite entre 1 et 10000")
+        raise BridgeError("Tractor : priorité entre 1 et 10000")
     return job_action("priority", settings, user, jid, value)
 
 

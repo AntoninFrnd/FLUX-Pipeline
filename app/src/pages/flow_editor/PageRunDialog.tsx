@@ -102,7 +102,7 @@ export function PageRunDialog({ request, starts, project, onLaunch, onClose }: {
         <Dialog.Content className="flow-dialog" aria-describedby={undefined} style={{ width: 420 }}
                         onKeyDown={e => { if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); launch() } }}>
           <div className="flow-dialog-heading">
-            <Dialog.Title>{request?.dry ? tr('Essai a blanc : quel bouton ?', 'Dry run: which button?') : tr('Run : quel bouton ?', 'Run: which button?')}</Dialog.Title>
+            <Dialog.Title>{request?.dry ? tr('Essai à blanc : quel bouton ?', 'Dry run: which button?') : tr('Run : quel bouton ?', 'Run: which button?')}</Dialog.Title>
             <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
           </div>
           <div className="flow-dialog-hint">
@@ -131,7 +131,7 @@ export function PageRunDialog({ request, starts, project, onLaunch, onClose }: {
                          onChange={e => setValues(v => ({ ...v, [f.id]: e.target.value }))} />}
             </label>
           ))}
-          {note && <div style={{ color: 'var(--warn)', fontSize: 11, marginTop: 6 }}>{tr('Defauts de la page illisibles : ', 'Page defaults unreadable: ')}{note}</div>}
+          {note && <div style={{ color: 'var(--warn)', fontSize: 11, marginTop: 6 }}>{tr('Défauts de la page illisibles : ', 'Page defaults unreadable: ')}{note}</div>}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 12 }}>
             <Btn sm ghost onClick={onClose}>{tr('Annuler', 'Cancel')}</Btn>

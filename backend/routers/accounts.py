@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from core import config
+from core.constants import USERS_DIR
 from core.paths import set_config_username, set_flux_root
 from core.repository_factory import reset_repository, reset_storage
 from fastapi import APIRouter, HTTPException
@@ -37,16 +38,30 @@ def _require_role(project: str | None, action: str) -> None:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
+def _is_deletable(name: str) -> bool:
+    """True for an existing artist other than the active one."""
+    target = name.strip().upper()
+    return user_utils.user_exists(target) and user_utils.get_current_user() != target
+
+
 class ProfilesAtRequest(BaseModel):
     path: str
 
 
 @router.get("/users")
-async def list_users() -> dict[str, Any]:
-    """Return existing usernames (for first-launch suggestions)."""
+async def list_users(project: str = "") -> dict[str, Any]:
+    """The artists of the pipe, or only those on *project*."""
+
+    def _users() -> list[str]:
+        users = user_utils.list_users()
+        if not project:
+            return users
+        from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
+        return roles_api.people_of(project, users)
+
     loop = asyncio.get_running_loop()
-    users = await loop.run_in_executor(None, user_utils.list_users)
-    return {"users": users}
+    return {"users": await loop.run_in_executor(None, _users)}
 
 
 @router.get("/users/profiles")
@@ -78,7 +93,7 @@ async def list_user_profiles_at(req: ProfilesAtRequest) -> dict[str, Any]:
         if not config.is_first_launch():
             raise PermissionError
         root = Path(req.path.strip())
-        if not req.path.strip() or not (root / "USER").is_dir():
+        if not req.path.strip() or not (root / USERS_DIR).is_dir():
             return []
         set_flux_root(root)
         reset_repository()
@@ -298,7 +313,13 @@ async def delete_user_endpoint(name: str, project: str | None = None) -> dict[st
     """Delete an artist and their data (refuses the active user; supervisor only)."""
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, lambda: _require_role(project, "manage_accounts"))
+    valid = await loop.run_in_executor(None, lambda: _is_deletable(name))
     ok, msg = await loop.run_in_executor(None, lambda: user_utils.delete_user(name))
     if not ok:
-        raise HTTPException(status_code=400, detail=msg)
+        # A valid request that still failed means the disk refused the deletion.
+        raise HTTPException(status_code=500 if valid else 400, detail=msg)
+
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
+    await loop.run_in_executor(None, lambda: roles_api.forget_artist(name))
     return {"success": True, "message": msg}

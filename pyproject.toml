@@ -102,7 +102,7 @@ paths = [
     "backend/utils/user_utils.py",
     "backend/providers",
     "backend/features/folder_manager/api.py",
-    "backend/features/houdini_work/api.py",
+    "backend/features/work/api.py",
     "backend/features/importer/api.py",
     "backend/features/launcher/api.py",
     "backend/features/notify/api.py",
@@ -196,7 +196,7 @@ paths = [
     "backend/routers/files.py",
     "backend/routers/flows_migrate.py",
     "backend/routers/folder_manager.py",
-    "backend/routers/houdini_work.py",
+    "backend/routers/work.py",
     "backend/routers/locations.py",
     "backend/routers/logs.py",
     "backend/routers/notify.py",
@@ -231,7 +231,7 @@ paths = [
     "bricks/flux_runtime",
     "bricks/flux_team",
     "bricks/flux_shelves",
-    "bricks/flux_houdini_work",
+    "bricks/flux_work",
     "bricks/flux_folders",
     "bricks/flux_notify",
     "templates/brick",
@@ -276,4 +276,4 @@ exclude = ["**/tests", "**/node_modules", "**/__pycache__", "**/farm_scripts"]
 # Contracts check provider data at runtime (a provider may be untyped code): such isinstance checks are wanted.
 reportUnnecessaryIsInstance = false
 pythonVersion = "3.11"
-extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "bricks/flux_calendar/src", "bricks/flux_roles/src", "bricks/flux_team/src", "bricks/flux_accounts/src", "bricks/flux_settings/src", "bricks/flux_system/src", "bricks/flux_publisher/src", "bricks/flux_importer/src", "bricks/flux_shelves/src", "bricks/flux_houdini_work/src", "bricks/flux_folders/src", "bricks/flux_render/src", "bricks/flux_notify/src", "bricks/flux_flows/src", "templates/brick/src"]
+extraPaths = ["backend", "bricks/flux_contracts", "bricks/flux_naming/src", "bricks/flux_runtime/src", "bricks/flux_dispatcher/src", "bricks/flux_activity/src", "bricks/flux_launcher/src", "bricks/flux_production/src", "bricks/flux_review/src", "bricks/flux_calendar/src", "bricks/flux_roles/src", "bricks/flux_team/src", "bricks/flux_accounts/src", "bricks/flux_settings/src", "bricks/flux_system/src", "bricks/flux_publisher/src", "bricks/flux_importer/src", "bricks/flux_shelves/src", "bricks/flux_work/src", "bricks/flux_folders/src", "bricks/flux_render/src", "bricks/flux_notify/src", "bricks/flux_flows/src", "templates/brick/src"]

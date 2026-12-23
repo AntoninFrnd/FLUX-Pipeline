@@ -1,7 +1,7 @@
-# test_user_names.py - artist names can never address anything outside USER/.
+# test_user_names.py - artist names can never address anything outside user_spec/.
 #
-# delete_user / rename_user act on USER/<name>. Before the guard, "%2E%2E" (..)
-# resolved to FLUX_ROOT and a blank name to USER/ itself, so one DELETE call could
+# delete_user / rename_user act on user_spec/<name>. Before the guard, "%2E%2E" (..)
+# resolved to FLUX_ROOT and a blank name to user_spec/ itself, so one DELETE call could
 # force_rmtree the whole workspace. Runs on a temporary FLUX_ROOT.
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ class UserNameGuardTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        self.users = self.root / "USER"
+        self.users = self.root / "user_spec"
         (self.users / "ALICE").mkdir(parents=True)
         (self.users / "ÉLODIE").mkdir()
         (self.root / "keep.txt").write_text("workspace", encoding="utf-8")
@@ -47,7 +47,7 @@ class UserNameGuardTests(unittest.TestCase):
             self.assertFalse(uu.is_valid_user_name(name), repr(name))
 
     def test_delete_parent_is_refused(self):
-        for name in ("..", "../..", "..\\USER", " ", "", "."):
+        for name in ("..", "../..", "..\\user_spec", " ", "", "."):
             ok, _ = uu.delete_user(name)
             self.assertFalse(ok, repr(name))
             self._workspace_intact()

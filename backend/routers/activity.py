@@ -244,7 +244,7 @@ async def get_chat(
     Returns empty messages (not 500) when FLUX_ROOT is not yet set, no project is
     given or the project does not exist; the user list is still returned.
 
-    Conditional GET: the ETag reflects teamChat.json *and* the USER directory's
+    Conditional GET: the ETag reflects teamChat.json *and* the user_spec directory's
     stat — the latter because the response also carries the @-autocomplete user
     list, so adding/removing a user must invalidate the cached view too.
     """
@@ -260,7 +260,7 @@ async def get_chat(
 
     # Chat log validator via the repository (SQLite-safe: teamChat.json's mtime is
     # frozen under the DB backend, so a raw file stat would 304 forever and new
-    # messages would never appear). The USER dir stat stays a real filesystem
+    # messages would never appear). The user_spec dir stat stays a real filesystem
     # validator — the @-autocomplete list is folders on disk, not a repo doc.
     validator = get_repository().version_token("chat_log", str(chat_path))
     # Channels the artist does not see (Team, access per channel): their state is part of the view.

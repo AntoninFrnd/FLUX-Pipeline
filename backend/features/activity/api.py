@@ -83,11 +83,11 @@ class FluxFiles:
         return paths.get_flux_root()
 
     def activity_log(self) -> Path:
-        """CONFIG/activite.json."""
+        """config/activite.json."""
         return paths.get_activity_path()
 
     def mentions_log(self) -> Path:
-        """CONFIG/chatMentions.json."""
+        """config/chatMentions.json."""
         return paths.get_mentions_path()
 
     def project_chat(self, project: str) -> Path:
@@ -95,11 +95,11 @@ class FluxFiles:
         return paths.get_project_chat_path(project)
 
     def archive_dir(self) -> Path:
-        """CONFIG/archive."""
+        """config/archive."""
         return paths.get_archive_dir()
 
     def archive_file(self, stem: str, month: str) -> Path:
-        """CONFIG/archive/<stem>_<YYYYMM>.json."""
+        """config/archive/<stem>_<YYYYMM>.json."""
         return paths.get_archive_path(stem, month)
 
 
@@ -132,9 +132,10 @@ def log_event(
     filename: str | None = None,
     path: Path | None = None,
     dest_folder: Path | str | None = None,
+    text: str = "",
 ) -> bool:
-    """Append one event to the journal ("publish", "import", "connect", "update", "error")."""
-    return _journal().log_event(user, action, project, filename, path, dest_folder)
+    """Append one event to the journal ("publish", "import", "connect", "update", "error"); *text*: a comment."""
+    return _journal().log_event(user, action, project, filename, path, dest_folder, text)
 
 
 def log_publish(user: str, filename: str, project: str, dest_folder: Path | str | None = None, soft: str = "") -> bool:
@@ -184,7 +185,7 @@ def read_archive_events(archive_stem: str, limit: int = 200, offset: int = 0) ->
 
 
 def get_user_list() -> list[str]:
-    """The artists of the pipe: the folders of FLUX_ROOT/USER/ (for @ping autocomplete), sorted."""
+    """The artists of the pipe: the folders of FLUX_ROOT/user_spec/ (for @ping autocomplete), sorted."""
     try:
         return sorted(folder.name for folder in paths.get_users_dir().iterdir() if folder.is_dir())
     except (OSError, RuntimeError):
@@ -295,7 +296,7 @@ def get_messages(limit: int = 100, project: str | None = None, path: Path | None
 
 def mentioned_artists(text: str, author: str) -> list[str]:
     """The artists written as @name in *text*: real ones, old names followed, never *author*."""
-    # Most texts name nobody: the USER/ folder of the share is not listed for them.
+    # Most texts name nobody: the user_spec/ folder of the share is not listed for them.
     if not parse_pings(text):
         return []
     return mention_targets(text, author, get_user_list(), AccountNames())

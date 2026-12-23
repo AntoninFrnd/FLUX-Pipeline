@@ -69,7 +69,14 @@ from dcc.zbrush import zbrush_export
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from features.folder_manager import api as folders_api
 from features.importer import api as importer_api
-from features.launcher.api import find_dcc_exe, get_installed_dccs, install_all_bridges, launch_dcc, set_custom_exe_path
+from features.launcher.api import (
+    VersionNotInstalledError,
+    find_dcc_exe,
+    get_installed_dccs,
+    install_all_bridges,
+    launch_dcc,
+    set_custom_exe_path,
+)
 from features.publisher import api as publisher_api
 from features.shelf_manager import api as shelf_api
 from flux_flows import publish_runner
@@ -129,6 +136,7 @@ def _invalidate_maya_stuck_cache() -> None:
 class LaunchRequest(BaseModel):
     dcc: str
     exe_path: str | None = None
+    version: str | None = None  # for this launch only, instead of the project's one
 
 
 # Seconds between two status pushes. Each one reaches the DCC bridges: on a busy Houdini
@@ -255,7 +263,7 @@ def _resolve_target_port(dcc: str, port: int | None) -> int:
     return port
 
 
-async def _maya_target(port: int | None) -> int:
+async def maya_target(port: int | None) -> int:
     """Maya port for an export / publish: never a Maya with no window (a session that
     never finished quitting keeps its port and an empty scene, live 2026-09-18)."""
 
@@ -369,11 +377,17 @@ async def auto_find_dcc(dcc_key: str) -> JsonDict:
 
 @router.post("/launch")
 async def launch(req: LaunchRequest) -> JsonDict:
-    """Launch a DCC application (optionally saving a custom exe path first)."""
+    """Launch a DCC application (optionally saving a custom exe path first).
+
+    The project's version missing on this PC starts nothing: the answer names it and the installed ones.
+    """
     loop = asyncio.get_running_loop()
     if req.exe_path:
         await loop.run_in_executor(None, lambda: set_custom_exe_path(req.dcc, req.exe_path or ""))
-    ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc))
+    try:
+        ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc, version=req.version))
+    except VersionNotInstalledError as exc:
+        return {"dcc": req.dcc, "launched": False, "missing_version": exc.version, "installed": exc.installed}
     return {"dcc": req.dcc, "launched": ok}
 
 
@@ -478,7 +492,7 @@ async def install_all_bridges_endpoint() -> JsonDict:
     "Installer tous les bridges"). Per-DCC result: ok / skip (not detected) / error."""
 
     def _do() -> list[JsonDict]:
-        # Flows P6c: the extension bridges (CONFIG/extensions/bridges/) install with the others.
+        # Flows P6c: the extension bridges (config/extensions/bridges/) install with the others.
 
         ext_installed, ext_modules = installer.install_all_entries()
         return install_all_bridges(
@@ -588,6 +602,17 @@ async def dcc_load_targets(project: str, rel_path: str) -> JsonDict:
     return await loop.run_in_executor(None, lambda: importer_api.load_targets(project_path, target))
 
 
+async def _point_houdini_at_workspace() -> None:
+    """Make $FLUX of the open Houdini the workspace open in FLUX, so an import reads the right files."""
+    root = paths.get_flux_root()
+    if root is None:
+        return
+    loop = asyncio.get_running_loop()
+    answer = await loop.run_in_executor(None, lambda: houdini_import.use_workspace(root))
+    if not answer.get("ok"):
+        raise HTTPException(status_code=503, detail=answer.get("error", "Houdini ne repond pas"))
+
+
 class HoudiniLopImportRequest(BaseModel):
     project: str
     rel_path: str
@@ -610,6 +635,7 @@ async def houdini_import_lop(req: HoudiniLopImportRequest) -> JsonDict:
     if actions_switch.portable_paths_enabled():
         file_value = paths.to_flux_token(file_value)
 
+    await _point_houdini_at_workspace()
     loop = asyncio.get_running_loop()
     resp = await loop.run_in_executor(None, lambda: houdini_import.import_into_lop(file_value, req.mode, str(target)))
     if not resp.get("ok"):
@@ -630,6 +656,7 @@ async def houdini_import_scene(req: HoudiniSceneImportRequest) -> JsonDict:
     if scene.suffix.lower() not in scene_import.SCENE_EXTS:
         raise HTTPException(status_code=400, detail=f"Pas une scene Houdini : {scene.name}")
 
+    await _point_houdini_at_workspace()
     loop = asyncio.get_running_loop()
     response = await loop.run_in_executor(
         None, lambda: scene_import.import_scene(scene, accept_license=req.accept_license)
@@ -677,6 +704,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
         if selected_file:
             selected_file = paths.to_flux_token(selected_file)
 
+    await _point_houdini_at_workspace()
     loop = asyncio.get_running_loop()
 
     # LOP context: a selected Reference / Sublayer LOP receives the file as a new
@@ -913,6 +941,8 @@ class HoudiniLightExportRequest(BaseModel):
     include_anim: bool = True
     include_weights: bool = True
     include_uv: bool = True
+    description: str = ""
+    user: str | None = None
 
 
 @router.post("/houdini/export-usd")
@@ -946,6 +976,8 @@ async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
             include_anim=req.include_anim,
             include_weights=req.include_weights,
             include_uv=req.include_uv,
+            user=req.user or config.get_current_user() or "unknown",
+            description=req.description,
         ),
     )
     if not result.get("ok"):
@@ -968,6 +1000,7 @@ class HoudiniLookExportRequest(BaseModel):
     filename: str  # full base (CLASS_SHADING_NAME_INSTANCE)
     lop_node: str | None = None  # LOP to export; None = display node of /stage
     fmt: str = "usda"
+    description: str = ""
     user: str | None = None
 
 
@@ -988,7 +1021,8 @@ async def houdini_export_usd_look(req: HoudiniLookExportRequest) -> JsonDict:
             fmt=req.fmt,
             dest_dir=dest_dir,
             base_name=base_name,
-            user=req.user or "",
+            user=req.user or config.get_current_user() or "unknown",
+            description=req.description,
         ),
     )
     if not result.get("ok"):
@@ -1057,8 +1091,8 @@ class MayaImportRequest(BaseModel):
     project_name: str
     rel_path: str  # project-relative path, e.g. "CHAR/RIG/HorseBody/adam/HorseBody_adam.fbx"
     port: int | None = None  # target Maya instance (None → base commandPort)
-    # USD only (V4): "import" = flattened copy (default), "proxy" = mayaUsdProxyShape
-    # on the file itself (variants kept, editable).
+    # "import" (default, USD flattened), "reference" = Maya reference on the file, or for USD only
+    # "proxy" = mayaUsdProxyShape on the file itself (variants kept, editable).
     mode: str = "import"
 
 
@@ -1085,7 +1119,7 @@ async def maya_import_file(req: MayaImportRequest) -> JsonDict:
     if req.mode == "proxy" and ext not in _USD_IMPORT_EXTS:
         raise HTTPException(status_code=400, detail="Le mode proxy USD ne s'applique qu'a un fichier USD")
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         return await loop.run_in_executor(
@@ -1109,7 +1143,7 @@ async def maya_update_imports(req: MayaUpdateImportsRequest) -> JsonDict:
     imports stay frozen. Called by the shelf button "MAJ" of the Maya that asks.
     The logic lives in dcc/maya/maya_hub.py (shared with the Flows node mayUpdateRef)."""
 
-    port = await _maya_target(req.port)
+    port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         out = await loop.run_in_executor(None, lambda: maya_hub.update_imports(port, call=import_prep.call_maya_update))
@@ -1122,7 +1156,7 @@ async def maya_update_imports(req: MayaUpdateImportsRequest) -> JsonDict:
 async def maya_anim_range(scope: str = "scene", port: int | None = None) -> JsonDict:
     """First / last key of the animation to export (U1): selection and its hierarchy
     (scope=selection) or the whole scene; the playback range when there is no key."""
-    target = await _maya_target(port)
+    target = await maya_target(port)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
         None,
@@ -1145,7 +1179,7 @@ async def maya_usd_preview(
     skeleton tree + skinned meshes (rig), moving joints (anim) or materials (look)."""
     if preset not in ("model", "rig", "anim", "look", "camera", "light"):
         raise HTTPException(status_code=400, detail=f"preset inconnu : {preset}")
-    target = await _maya_target(port)
+    target = await maya_target(port)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
         None,
@@ -1171,7 +1205,7 @@ async def maya_usd_preview(
 async def maya_character_instances(name: str, port: int | None = None) -> JsonDict:
     """Instances of one character in the Maya scene (U2): top nodes / namespaces named
     after it or FLUX imports of it, with their instance number (DINGO_02 -> 2)."""
-    target = await _maya_target(port)
+    target = await maya_target(port)
     loop = asyncio.get_running_loop()
     res = await loop.run_in_executor(
         None,
@@ -1221,6 +1255,8 @@ class MayaLightExportRequest(BaseModel):
     # Publisher preset options: {"preset": "model"|"rig"|"anim"|"camera"|"light", ...}.
     # With a preset, Maya runs the preset sweep instead of the include flags.
     options: JsonDict | None = None
+    description: str = ""
+    user: str | None = None
     port: int | None = None  # target Maya instance (None → base commandPort)
 
 
@@ -1268,7 +1304,7 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
         f"options_b64='{opts_b64}')"
     )
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         result = await loop.run_in_executor(
@@ -1316,10 +1352,19 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
         base_name = naming.get_base_name(full)
 
         light = light_asset_from_dict(envelope["asset"])
+        user = req.user or config.get_current_user() or "unknown"
         try:
             pub = await loop.run_in_executor(
                 None,
-                lambda: publish_light_asset(light, project_path, fmt=req.fmt, dest_dir=dest_dir, base_name=base_name),
+                lambda: publish_light_asset(
+                    light,
+                    project_path,
+                    fmt=req.fmt,
+                    dest_dir=dest_dir,
+                    base_name=base_name,
+                    user=user,
+                    description=req.description,
+                ),
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1341,6 +1386,7 @@ class MayaLookExportRequest(BaseModel):
     filename: str  # full base (CLASS_SHADING_NAME_INSTANCE)
     fmt: str = "usda"
     scope: str = "scene"  # "scene" | "selection"
+    description: str = ""
     user: str | None = None
     port: int | None = None
 
@@ -1370,7 +1416,7 @@ async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
         f"run_look_export(r'{out_path}', r'{result_path}', scope='{req.scope}')"
     )
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     loop = asyncio.get_running_loop()
     try:
         sent = await loop.run_in_executor(
@@ -1404,6 +1450,8 @@ async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
 
         from features.usd.api import publish_look_asset  # noqa: PLC0415  USD, loaded on use
 
+        user = req.user or config.get_current_user() or "unknown"
+
         try:
             pub = await loop.run_in_executor(
                 None,
@@ -1413,7 +1461,8 @@ async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
                     fmt=req.fmt,
                     dest_dir=dest_dir,
                     base_name=base_name,
-                    user=req.user or "",
+                    user=user,
+                    description=req.description,
                 ),
             )
         except ValueError as exc:
@@ -1439,7 +1488,7 @@ async def _maya_flow_publish(
     (None, warning) when it failed before its core (the route publishes by v1). A refusal is
     a 409 with the team's message, a failure after the core a 503: never a second publish."""
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     is_anim = bool(ext in MAYA_ANIM_EXTS and req.frame_range and len(req.frame_range) >= 2)
     values = {
         "name": req.filename,
@@ -1520,7 +1569,7 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
         from flux_actions import runner  # noqa: PLC0415  loads pxr
 
         scope = "scene" if req.scope == "scene" else "selection"
-        target_port = await _maya_target(req.port)
+        target_port = await maya_target(req.port)
         # One animated file over the range (abc / USD): independent of is_sequence.
         is_anim = bool(ext in MAYA_ANIM_EXTS and req.frame_range and len(req.frame_range) >= 2)
         dest = await loop.run_in_executor(
@@ -1592,7 +1641,7 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
     # Timeout: 30s for static exports, 600s for animated ABC (100 frames can be slow)
     export_timeout = 600.0 if is_anim else 120.0
 
-    target_port = await _maya_target(req.port)
+    target_port = await maya_target(req.port)
     try:
         result = await loop.run_in_executor(
             None, lambda: maya_connection.send_command_direct(cmd, timeout=export_timeout, port=target_port)

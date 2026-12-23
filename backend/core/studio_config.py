@@ -1,4 +1,4 @@
-# studio_config.py - the studio's own settings: FLUX_ROOT/CONFIG/studio.json.
+# studio_config.py - the studio's own settings: FLUX_ROOT/config/studio.json.
 #
 # A workspace (FLUX_ROOT) is one studio. studio.json holds what belongs to that studio and
 # not to FLUX, so nothing of a given school or studio is written in the code:
@@ -31,7 +31,7 @@ DEFAULTS: dict[str, Any] = {
 
 
 def studio_path() -> Path:
-    """FLUX_ROOT/CONFIG/studio.json. Raises RuntimeError without a FLUX_ROOT."""
+    """FLUX_ROOT/config/studio.json. Raises RuntimeError without a FLUX_ROOT."""
     return paths.get_config_dir() / JSON_STUDIO
 
 

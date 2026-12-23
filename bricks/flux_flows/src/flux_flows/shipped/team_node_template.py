@@ -1,4 +1,4 @@
-# Team node template (02_NODES §1). Copy this file into CONFIG/extensions/nodes/,
+# Team node template (02_NODES §1). Copy this file into config/extensions/nodes/,
 # rename it and the node type, then open Tab in the flow editor: the file is
 # reloaded as soon as it changes, no restart. A file that fails to import shows
 # its error in the catalog; the other nodes keep working.

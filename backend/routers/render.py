@@ -3,7 +3,7 @@
 The Tractor API is never imported here: the flux_render brick (features.render.api) runs the external Python 2.7
 bridge. Rendered images never go through this API (the UI opens the folder). render.json dry_run = true (opt-in
 simulation): .alf + .json are written, nothing is spooled; the default is the real farm. Studio values (engine,
-blade paths, tags, rooms) come from the studio environment file linked from CONFIG/studio.json, never from here.
+blade paths, tags, rooms) come from the studio environment file linked from config/studio.json, never from here.
 """
 
 from __future__ import annotations
@@ -132,7 +132,7 @@ def env_shares(project: str, body: EnvShares) -> dict[str, Any]:
     _require(project, "farm_env")
     settings = _settings(project)
     if settings["dry_run"] is True:
-        raise HTTPException(status_code=400, detail="Mode simulation : la config de la farm n'est jamais modifiee")
+        raise HTTPException(status_code=400, detail="Mode simulation : la config de la farm n'est jamais modifiée")
     try:
         out = render_api.engine_config.write_shares(
             settings["engine_config_dir"], settings["engine"], body.teams, body.phrase, settings["default_share"]
@@ -140,7 +140,7 @@ def env_shares(project: str, body: EnvShares) -> dict[str, Any]:
     except render_api.limits_config.LimitsError as exc:
         raise HTTPException(status_code=403 if "verrouilles" in str(exc) else 400, detail=str(exc)) from exc
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=f"Ecriture impossible : {exc}") from exc
+        raise HTTPException(status_code=500, detail=f"Écriture impossible : {exc}") from exc
     log.warning("Farm limits.config Shares changed by %s (%s), backup %s", _user(), project, out["backup"])
     return out
 
@@ -187,11 +187,11 @@ def get_last(project: str) -> dict[str, Any]:
 def put_last(project: str, last: dict[str, Any]) -> dict[str, Any]:
     _ensure_project(project)
     if len(json.dumps(last)) > _LAST_MAX_BYTES:
-        raise HTTPException(status_code=400, detail="Derniere saisie trop grande")
+        raise HTTPException(status_code=400, detail="Dernière saisie trop grande")
     target = _last_path(project, _user())
     target.parent.mkdir(parents=True, exist_ok=True)
     if not write_json(target, last):
-        raise HTTPException(status_code=500, detail="Derniere saisie non enregistree")
+        raise HTTPException(status_code=500, detail="Dernière saisie non enregistrée")
     return {"ok": True}
 
 
@@ -325,7 +325,7 @@ def _targeting(body: SubmitBody, settings: dict[str, Any], renderer: str, user: 
         try:
             snap = _farm_snapshot(settings, user)
         except render_api.tractor_bridge.BridgeError as exc:
-            notes.append(f"Etat de la farm indisponible ({exc}) : pourcentages ignores")
+            notes.append(f"État de la farm indisponible ({exc}) : pourcentages ignorés")
     rooms: dict[str, Any] = snap["rooms"] if snap else {}
     counts: dict[str, Any] = snap["counts"] if snap else {}
     try:
@@ -339,7 +339,7 @@ def _targeting(body: SubmitBody, settings: dict[str, Any], renderer: str, user: 
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if (body.hosts or body.groups) and not include:
-        raise HTTPException(status_code=400, detail="Aucune machine dans la selection")
+        raise HTTPException(status_code=400, detail="Aucune machine dans la sélection")
     own = _min_cap(settings["maxactive"], own)
     return service, own, own, notes
 
@@ -360,7 +360,7 @@ def _farm(path: Path | str, what: str, simulate: bool) -> str:
             status_code=400,
             detail=(
                 f"{what} est sur un disque local ({path}) : la farm ne le voit pas. "
-                "Ouvrir le root FLUX par son chemin reseau (UNC ou lecteur reseau)."
+                "Ouvrir le root FLUX par son chemin réseau (UNC ou lecteur réseau)."
             ),
         )
     return unc
@@ -375,7 +375,7 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
     if not simulate and user in render_api.tractor_bridge.ANONYMOUS_USERS:
         # Actions are allowed on a job only to the FLUX user written in it: an anonymous job would be everyone's.
         raise HTTPException(
-            status_code=400, detail="Connecte-toi a FLUX (utilisateur) avant de lancer un rendu sur la farm"
+            status_code=400, detail="Connecte-toi à FLUX (utilisateur) avant de lancer un rendu sur la farm"
         )
     do_freeze = settings["freeze_by_default"] if body.freeze is None else body.freeze
     renderer = body.renderer or settings["renderer"]
@@ -383,7 +383,7 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
         raise HTTPException(
             status_code=400,
             detail="Choisir un moteur de rendu (karma ou renderman) : "
-            "aucun par defaut dans les reglages ni l'environnement du studio",
+            "aucun par défaut dans les réglages ni l'environnement du studio",
         )
     freeze_when = body.freeze_when or settings["freeze_when"]
     if freeze_when not in render_api.team_rules.FREEZE_WHEN:
@@ -392,7 +392,7 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
     at_start = do_freeze and bool(body.start_at) and freeze_when == "start"
 
     if not body.usd_path and not (body.seq and body.shot):
-        raise HTTPException(status_code=400, detail="Choisir un shot ou un USD publie")
+        raise HTTPException(status_code=400, detail="Choisir un shot ou un USD publié")
     frozen: dict[str, Any] = {}
     name = ""
     folder = Path()
@@ -434,10 +434,10 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
         render_settings = stage_settings(Path(frozen["usd"]), renderer)
     priority = settings["priority"] if body.priority is None else body.priority
     if not isinstance(priority, int) or not 1 <= priority <= 10000:
-        raise HTTPException(status_code=400, detail="Priorite entre 1 et 10000")
+        raise HTTPException(status_code=400, detail="Priorité entre 1 et 10000")
     if body.denoise and renderer != "renderman":
         raise HTTPException(
-            status_code=400, detail="Denoise apres rendu : RenderMan seulement (Karma : denoiser dans ses reglages)"
+            status_code=400, detail="Denoise après rendu : RenderMan seulement (Karma : denoiser dans ses réglages)"
         )
     try:
         if body.denoise:
@@ -450,8 +450,8 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
     if body.denoise and render_settings:
         # The generated render layer has the beauty only, not RenderMan's denoise AOVs.
         notes.append(
-            "Denoise : le stage publie n'a que la beaute (pas les AOV de denoise RenderMan), "
-            "le denoise risque d'echouer. Lancer depuis Houdini (Entree LOP) avec les AOV de denoise."
+            "Denoise : le stage publié n'a que la beauté (pas les AOV de denoise RenderMan), "
+            "le denoise risque d'échouer. Lancer depuis Houdini (Entrée LOP) avec les AOV de denoise."
         )
     out_dir = render_api.reserve_render_dir(folder)
     render_usd = _farm(frozen["usd"], "Le USD", simulate)
@@ -553,7 +553,7 @@ def _guarded_submit(
     """One submit at a time per backend, and a rate cap (a double click or a loop never floods the farm).
     run: the submit to guard (render by default, or the denoise of a rendered sequence)."""
     if not _SUBMIT_LOCK.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Un lancement est deja en cours, attendre la fin")
+        raise HTTPException(status_code=429, detail="Un lancement est déjà en cours, attendre la fin")
     try:
         now = time.time()
         _submits[:] = [t for t in _submits if now - t < _SUBMIT_WINDOW_S]
@@ -595,7 +595,7 @@ def _denoise_sequence(body: DenoiseBody, user: str) -> dict[str, Any]:
     simulate = settings["dry_run"] is True
     if not simulate and user in render_api.tractor_bridge.ANONYMOUS_USERS:
         raise HTTPException(
-            status_code=400, detail="Connecte-toi a FLUX (utilisateur) avant de lancer un denoise sur la farm"
+            status_code=400, detail="Connecte-toi à FLUX (utilisateur) avant de lancer un denoise sur la farm"
         )
     try:
         render_api.team_rules.require_denoise(settings)
@@ -609,15 +609,15 @@ def _denoise_sequence(body: DenoiseBody, user: str) -> dict[str, Any]:
     end = seq["last"] if body.frame_end is None else body.frame_end
     if start > end or start < seq["first"] or end > seq["last"]:
         raise HTTPException(
-            status_code=400, detail=f"Plage {start}-{end} hors de la sequence ({seq['first']}-{seq['last']})"
+            status_code=400, detail=f"Plage {start}-{end} hors de la séquence ({seq['first']}-{seq['last']})"
         )
     holes = [f for f in seq["missing"] if start <= f <= end]
     if holes:
         shown = ", ".join(str(f) for f in holes[:10]) + (" ..." if len(holes) > 10 else "")
-        raise HTTPException(status_code=400, detail=f"Images manquantes dans la sequence : {shown}")
+        raise HTTPException(status_code=400, detail=f"Images manquantes dans la séquence : {shown}")
     priority = settings["priority"] if body.priority is None else body.priority
     if not isinstance(priority, int) or not 1 <= priority <= 10000:
-        raise HTTPException(status_code=400, detail="Priorite entre 1 et 10000")
+        raise HTTPException(status_code=400, detail="Priorité entre 1 et 10000")
     folder = seq["folder"]
     try:
         service = render_api.farm_targets.service_expression(
@@ -632,7 +632,7 @@ def _denoise_sequence(body: DenoiseBody, user: str) -> dict[str, Any]:
         project=settings["tractor_project"],
         user=user,
         usd_path="",
-        output_pattern=_farm(folder, "La sequence", simulate) + "/" + seq["pattern"],
+        output_pattern=_farm(folder, "La séquence", simulate) + "/" + seq["pattern"],
         frame_start=start,
         frame_end=end,
         renderer="renderman",
@@ -782,7 +782,7 @@ def _exit_codes(project: str, user: str) -> dict[str, Any]:
         listing = render_api.tractor_bridge.jobs(settings, user, days=90, project=settings["tractor_project"])
         _record_exit_codes(project, settings, user, listing.get("jobs", []), force=True)
     except render_api.tractor_bridge.BridgeError as exc:
-        warning = f"Farm indisponible ({exc}) : codes deja enregistres seulement"
+        warning = f"Farm indisponible ({exc}) : codes déjà enregistrés seulement"
     return {
         "codes": render_api.exit_code_log.suggestions(
             render_api.exit_codes_path(project), settings["retry_exit_codes"]
@@ -926,7 +926,7 @@ async def job_trace(jid: int, project: str) -> dict[str, Any]:
     return await asyncio.to_thread(_trace, project, jid, _user())
 
 
-# ── studio environment: the link in CONFIG/studio.json and the file it points to ──
+# ── studio environment: the link in config/studio.json and the file it points to ──
 # Role lead or supervisor ("project_settings") to change anything. Reading is open to the project.
 
 

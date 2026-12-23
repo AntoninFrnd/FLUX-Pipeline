@@ -1,6 +1,6 @@
 """Tcp_json_server.py - FLUX extension bridge, TCP JSON (template, Flows P6c).
 
-Copy into CONFIG/extensions/bridges/<soft>/dcc_side/, adapt the bottom of the file to
+Copy into config/extensions/bridges/<soft>/dcc_side/, adapt the bottom of the file to
 the soft (how it starts the script, which thread runs the code), list it in bridge.yml
 (install.files). FLUX writes <script name>.json next to it at install time:
   {"soft": "max", "label": "3ds Max", "port_base": 7100, "port_count": 8}

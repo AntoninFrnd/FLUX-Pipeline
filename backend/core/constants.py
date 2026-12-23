@@ -139,7 +139,7 @@ USD_FILE_PATTERNS: dict[str, str] = {
     "assembly": "{name}_usd_assembly.usda",
 }
 
-# ── System JSON filenames (all live in FLUX_ROOT/CONFIG/) ────────────────────
+# ── System JSON filenames (all live in FLUX_ROOT/config/) ────────────────────
 JSON_ACTIVITY: str = "activite.json"
 JSON_CHAT: str = "teamChat.json"
 JSON_MENTIONS: str = "chatMentions.json"
@@ -154,7 +154,7 @@ JSON_MENTIONS_READ: str = "chatMentions_read.json"
 # The polled files (activite.json, chatMentions.json) are bounded so their
 # weight never drifts over time. Rotation keeps the newest HOT_HISTORY_MAX_EVENTS
 # entries (and, at rotation time, drops anything older than HOT_HISTORY_MAX_DAYS),
-# moving the surplus into monthly archives under CONFIG/archive/ that the polling
+# moving the surplus into monthly archives under config/archive/ that the polling
 # feed never reads. Rotation only fires once the file exceeds
 # MAX_EVENTS + ROTATE_SLACK, so appends stay cheap and archiving is batched.
 # The limits and the archive stems belong to the flux_activity brick (HistoryLimits,
@@ -172,17 +172,20 @@ JSON_RENDER: str = "render.json"  # setup dir - team render (Tractor) settings
 JSON_CALENDAR: str = "calendar.json"  # setup dir - team calendar (commitments)
 JSON_LOCKS: str = "locks.json"  # setup dir - folder lock registry
 JSON_MODIF_LOG: str = "modif_logs.json"  # inside each published folder
-JSON_STUDIO: str = "studio.json"  # FLUX_ROOT/CONFIG - the studio's own settings
+JSON_STUDIO: str = "studio.json"  # FLUX_ROOT/config - the studio's own settings
 
 # Per-user settings
-JSON_USER_SETTINGS: str = "User.json"  # USER/<name>/UserSettings/User.json
+JSON_USER_SETTINGS: str = "User.json"  # user_spec/<name>/UserSettings/User.json
 
 # ── FLUX_ROOT marker ──────────────────────────────────────────────────────────
 FLUX_MARKER_FILENAME: str = ".flux"  # presence = directory already initialised
 
 # ── FLUX_ROOT required top-level directories ──────────────────────────────────
+# Profiles and settings of the artists; their own files live in <project>/user/<ARTIST>.
+USERS_DIR: str = "user_spec"
+CONFIG_DIR: str = "config"
 # FLUX_DOC holds the manual, next to FLUX_UPDATE (installers only).
-FLUX_ROOT_DIRS: tuple[str, ...] = ("USER", "DOSSIER_PROJETS", "CONFIG", "FLUX_UPDATE", "FLUX_DOC")
+FLUX_ROOT_DIRS: tuple[str, ...] = (USERS_DIR, "DOSSIER_PROJETS", CONFIG_DIR, "FLUX_UPDATE", "FLUX_DOC")
 
 # ── Theme defaults ────────────────────────────────────────────────────────────
 # ── 4-color theme system ──────────────────────────────────────────────────────

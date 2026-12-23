@@ -62,9 +62,9 @@ const STATE_INFO: Record<string, { fr: string; en: string; color: string }> = {
   running:       { fr: 'en cours', en: 'running', color: 'var(--accent)' },
   ok:            { fr: 'OK', en: 'OK', color: 'var(--ok, var(--accent))' },
   error:         { fr: 'erreur', en: 'error', color: 'var(--err)' },
-  error_handled: { fr: 'erreur geree', en: 'handled error', color: 'var(--warn)' },
-  skipped:       { fr: 'saute', en: 'skipped', color: 'var(--ink-4)' },
-  cancelled:     { fr: 'annule', en: 'cancelled', color: 'var(--ink-4)' },
+  error_handled: { fr: 'erreur gérée', en: 'handled error', color: 'var(--warn)' },
+  skipped:       { fr: 'sauté', en: 'skipped', color: 'var(--ink-4)' },
+  cancelled:     { fr: 'annulé', en: 'cancelled', color: 'var(--ink-4)' },
 }
 
 function Chip({ text, color }: { text: string; color: string }) {
@@ -100,7 +100,7 @@ function ValueLine({ port, set, run }: { port: PortSpec; set?: string; run?: str
           ? <span style={{ color: 'var(--ink)', fontFamily: 'var(--mono)', fontSize: 10.5 }} title={long ? main : undefined}>{long ? formatValue(main, VALUE_MAX) : main}</span>
           : <span style={{ color: 'var(--ink-4)' }}>{port.required ? tr('pas encore de valeur (obligatoire)', 'no value yet (required)') : tr('pas encore de valeur', 'no value yet')}</span>}
         {hasRun && set && set !== run && (
-          <span style={{ display: 'block', color: 'var(--ink-4)', fontSize: 10 }}>{tr('regle', 'set')} : {formatValue(set, VALUE_MAX)}</span>
+          <span style={{ display: 'block', color: 'var(--ink-4)', fontSize: 10 }}>{tr('réglé', 'set')} : {formatValue(set, VALUE_MAX)}</span>
         )}
         {long && (
           <button type="button" className="flow-info-copy" onClick={copy}>{copied ? tr('copie', 'copied') : tr('copier', 'copy')}</button>
@@ -133,15 +133,15 @@ const InfoCard = forwardRef<HTMLDivElement, { node: FlowViewNode; io?: PortRunVa
           <span style={{ fontWeight: 600, color: 'var(--ink)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.label}</span>
           <Chip text={lang === 'en' ? fam.en : fam.fr} color={fam.color} />
           {state && <Chip text={lang === 'en' ? state.en : state.fr} color={state.color} />}
-          <button type="button" className="flow-info-close" title={tr('Fermer (Echap)', 'Close (Esc)')} onClick={onClose}><X size={12} /></button>
+          <button type="button" className="flow-info-close" title={tr('Fermer (Échap)', 'Close (Esc)')} onClick={onClose}><X size={12} /></button>
         </div>
         <div style={{ fontSize: 10.5, color: 'var(--ink-4)', marginBottom: 2 }}>{node.type}</div>
         {noRun && (ins.length > 0 || outs.length > 0) && (
           <div style={{ fontSize: 10.5, color: 'var(--ink-4)' }}>
-            {tr('Valeurs du dernier run ou essai a blanc : lance Run ou Essai pour les voir.', 'Values of the last run or dry run: use Run or Dry run to see them.')}
+            {tr('Valeurs du dernier run ou essai à blanc : lance Run ou Essai pour les voir.', 'Values of the last run or dry run: use Run or Dry run to see them.')}
           </div>
         )}
-        {ins.length > 0 && <div style={head}>{tr('Entrees', 'Inputs')}</div>}
+        {ins.length > 0 && <div style={head}>{tr('Entrées', 'Inputs')}</div>}
         {ins.map(p => (
           <ValueLine key={p.name} port={p}
                      set={p.wiredFrom ? `<- ${p.wiredFrom}` : formatValue(p.value, 4000)}
@@ -276,14 +276,14 @@ function FlowNodeView({ data, selected }: NodeProps<FlowRfNode>) {
           )}
           {node.spec?.subflow && (
             <span title={node.spec.subflow.scope === 'shipped'
-                    ? tr('Node livre verrouille : double clic pour voir dedans', 'Locked shipped node: double click to look inside')
-                    : tr('Copie d\'equipe du node livre : double clic pour l\'editer', 'Team copy of the shipped node: double click to edit it')}
+                    ? tr('Node livré verrouillé : double clic pour voir dedans', 'Locked shipped node: double click to look inside')
+                    : tr('Copie d\'équipe du node livré : double clic pour l\'éditer', 'Team copy of the shipped node: double click to edit it')}
                   style={{ display: 'inline-flex', flexShrink: 0 }}>
               {node.spec.subflow.scope === 'shipped' ? <Lock size={12} /> : <Users size={12} />}
             </span>
           )}
           {node.destructive && (
-            <span title={tr('Node destructif : efface, ecrase ou deplace des fichiers (validation au curseur a l\'enregistrement)', 'Destructive node: erases, overwrites or moves files (slider confirmation on save)')}
+            <span title={tr('Node destructif : efface, écrase ou déplace des fichiers (validation au curseur à l\'enregistrement)', 'Destructive node: erases, overwrites or moves files (slider confirmation on save)')}
                   className="flow-issue-badge" style={{ background: 'var(--err)' }}>!</span>
           )}
           <RunBadge run={run} />
@@ -295,7 +295,7 @@ function FlowNodeView({ data, selected }: NodeProps<FlowRfNode>) {
           )}
         </div>
         {node.type === 'event.page_inputs' && (
-          <div title={tr('Page TOOL lue : chaque bouton est une sortie exec (triangle) a relier a l\'exec du node a lancer',
+          <div title={tr('Page TOOL lue : chaque bouton est une sortie exec (triangle) à relier à l\'exec du node à lancer',
                          'TOOL page read: each button is an exec output (triangle) to link to the exec of the node to start')}
                style={{ padding: '4px 10px', fontSize: 13, fontWeight: 600, fontFamily: 'var(--mono)', color: 'var(--ink)',
                         borderBottom: '1px solid var(--rule)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -304,7 +304,7 @@ function FlowNodeView({ data, selected }: NodeProps<FlowRfNode>) {
         )}
         {(node.type === 'data.flow_input' || node.type === 'subflow.flow_output') && (
           <div title={node.type === 'data.flow_input'
-                 ? tr('Entree du flow lue ici (interface du flow)', 'Flow input read here (flow interface)')
+                 ? tr('Entrée du flow lue ici (interface du flow)', 'Flow input read here (flow interface)')
                  : tr('Sortie du flow remplie ici (interface du flow)', 'Flow output filled here (flow interface)')}
                style={{ padding: '4px 10px', fontSize: 13, fontWeight: 600, fontFamily: 'var(--mono)', color: 'var(--ink)',
                         borderBottom: '1px solid var(--rule)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -313,7 +313,7 @@ function FlowNodeView({ data, selected }: NodeProps<FlowRfNode>) {
         )}
         {failed && (
           <div
-            title={received ? tr(`Valeurs recues :\n${received}`, `Values received:\n${received}`) : undefined}
+            title={received ? tr(`Valeurs reçues :\n${received}`, `Values received:\n${received}`) : undefined}
             style={{ padding: '4px 10px', fontSize: 11, lineHeight: 1.35, color: run?.state === 'error' ? 'var(--err)' : 'var(--warn)', borderBottom: '1px solid var(--rule)', wordBreak: 'break-word' }}
           >
             {run?.error}

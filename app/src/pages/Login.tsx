@@ -96,7 +96,7 @@ export function Login({ onDone }: Props) {
           <div style={{ fontFamily: 'var(--mono)', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
             {tr('Changer d\'utilisateur', 'Switch user')}
           </div>
-          <div
+          <div role="button" aria-label={tr('Fermer', 'Close')}
             onClick={onDone}
             style={{ width: 20, height: 20, borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-3)', cursor: 'pointer' }}
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--paper)' }}

@@ -1,6 +1,6 @@
 """TD / Team TD boxes of the Flows (01_ARCHITECTURE §7, 00_LOGIQUE §14 n°7, 23).
 
-Two keys at the root of USER/<NAME>/UserSettings/User.json (not in work_profile:
+Two keys at the root of user_spec/<NAME>/UserSettings/User.json (not in work_profile:
 applying the built-in "TD / Avance" interface profile must not tick rights):
   flows_td        edit perso flows, dry runs, editor draft runs, cancel a run
   flows_team_td   edit team / project flows, unlock, team nodes, pages, bridges, migrate
@@ -8,7 +8,7 @@ team_td implies td. The user is the one of the local config, never the request.
 
 This is a guard against mistakes, NOT security: any artist can tick the boxes, FLUX
 has no roles and the X-Flux-Token only stops web pages. The only real barrier is the
-NTFS rights of CONFIG/extensions/ on the share (outside FLUX).
+NTFS rights of config/extensions/ on the share (outside FLUX).
 """
 
 from __future__ import annotations

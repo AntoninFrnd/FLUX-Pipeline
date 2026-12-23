@@ -31,7 +31,9 @@ DEFAULT_VARIANT: str = "main"
 ASSETS_DIR: str = "assets"
 SHOTS_DIR: str = "shots"
 USD_DIR: str = "usd"
-# Work scenes of a shot / sequence: shots/[ep/]seq/[shot/]work/<soft>/<step> (2026-11-30).
+# Free space of each artist at the root of a project: user/<ARTIST>. FLUX creates it and never writes in it.
+ARTISTS_DIR: str = "user"
+# Work scenes of an asset, shot or sequence: {entity}/work/<maya|houdini>/<step>.
 # Reserved name: never a step, task or variant.
 WORK_DIR: str = "work"
 # Reference media of a Production step / task (images, playblasts: production/ref_media.py),

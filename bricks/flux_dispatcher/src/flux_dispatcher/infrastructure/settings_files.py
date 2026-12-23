@@ -1,6 +1,6 @@
 """Read the dispatcher settings files: the pipe file, then the project file over it.
 
-Where the two files are is the caller's business (the FLUX backend: CONFIG/dispatcher.json and
+Where the two files are is the caller's business (the FLUX backend: config/dispatcher.json and
 <project>/_flux_setup/dispatcher.json). A missing file means "nothing to change": no file at all gives
 backend "local".
 """

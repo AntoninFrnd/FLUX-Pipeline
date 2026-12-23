@@ -67,7 +67,7 @@ export function Render() {
     let live = true
     setSettings(null)
     api.renderSettings(project).then(r => { if (live) applySettings(r) })
-      .catch(e => toast.error(`${tr('Reglages de rendu indisponibles', 'Render settings unavailable')} : ${errMsg(e)}`))
+      .catch(e => toast.error(`${tr('Réglages de rendu indisponibles', 'Render settings unavailable')} : ${errMsg(e)}`))
     api.renderShots(project).then(r => { if (live) setShots(r.shots) }).catch(() => { if (live) setShots([]) })
     return () => { live = false }
   }, [project]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,7 +79,7 @@ export function Render() {
       setJobs(r.jobs ?? [])
       setJobsDry(!!r.dry_run)
       for (const f of r.finished ?? []) {
-        toast.success(`${tr('Rendu termine', 'Render finished')} : ${f.title}`, {
+        toast.success(`${tr('Rendu terminé', 'Render finished')} : ${f.title}`, {
           action: f.output ? { label: tr('Ouvrir', 'Open'), onClick: () => openDir(f.output!) } : undefined,
         })
       }
@@ -104,7 +104,7 @@ export function Render() {
     { id: 'launch', label: tr('Lancer', 'Launch') },
     { id: 'jobs', label: `Jobs${scope === 'mine' && mineRunning ? ` (${mineRunning})` : ''}` },
     { id: 'farm', label: farm?.counts ? tr(`Farm (${farm.counts.free} libres)`, `Farm (${farm.counts.free} free)`) : 'Farm' },
-    { id: 'advanced', label: tr('Avance', 'Advanced') },
+    { id: 'advanced', label: tr('Avancé', 'Advanced') },
   ]
 
   return (
@@ -116,7 +116,7 @@ export function Render() {
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {settings?.dry_run && (
-          <Banner color="var(--warn)">{tr('Simulation : rien n\'est envoye a la farm', 'Simulation: nothing is sent to the farm')}</Banner>
+          <Banner color="var(--warn)">{tr('Simulation : rien n\'est envoyé à la farm', 'Simulation: nothing is sent to the farm')}</Banner>
         )}
         {teamWarning && <Banner color="var(--warn)">{teamWarning}</Banner>}
         {!settings ? <div style={hint}>{tr('Chargement...', 'Loading...')}</div> : (

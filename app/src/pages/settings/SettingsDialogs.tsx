@@ -21,9 +21,9 @@ export function AdvancedConfirm({ onConfirm, onCancel }: { onConfirm: () => void
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ background: 'var(--paper)', border: '1px solid var(--rule-2)', borderRadius: 10, padding: '22px 24px', minWidth: 340, maxWidth: 420, boxShadow: 'var(--shadow)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', marginBottom: 10 }}>{tr('Parametres avances', 'Advanced settings')}</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', marginBottom: 10 }}>{tr('Paramètres avancés', 'Advanced settings')}</div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 14, lineHeight: 1.5 }}>
-          {tr('Modifier ces reglages peut casser le projet (unites USD, stockage des versions, publish). A ne toucher que si tu sais ce que tu fais.', 'Changing these settings can break the project (USD units, version storage, publish). Only touch them if you know what you are doing.')}
+          {tr('Modifier ces réglages peut casser le projet (unités USD, stockage des versions, publish). À ne toucher que si tu sais ce que tu fais.', 'Changing these settings can break the project (USD units, version storage, publish). Only touch them if you know what you are doing.')}
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-2)', marginBottom: 8 }}>
           {tr('Tape', 'Type')} <code style={{ fontFamily: 'var(--mono)', fontSize: 11, background: 'var(--paper-2)', border: '1px solid var(--rule)', borderRadius: 4, padding: '1px 5px', color: 'var(--ink)' }}>{ADVANCED_PHRASE}</code> {tr('pour continuer.', 'to continue.')}
@@ -69,11 +69,11 @@ export function UninstallConfirm({ onCancel }: { onCancel: () => void }) {
     if (!match || busy) return
     setBusy(true); setError('')
     const res = await window.electronAPI?.uninstallFlux?.()
-    if (!res) { setError(tr('Desinstallation indisponible dans cette fenetre.', 'Uninstall is not available in this window.')); setBusy(false); return }
+    if (!res) { setError(tr('Désinstallation indisponible dans cette fenêtre.', 'Uninstall is not available in this window.')); setBusy(false); return }
     if (!res.ok) {
       setError(res.reason === 'dev'
-        ? tr("Mode dev : FLUX n'est pas installe, la desinstallation ne marche que dans FLUX installe.", 'Dev mode: FLUX is not installed, uninstalling only works in an installed FLUX.')
-        : tr(`Le desinstalleur n'a pas pu demarrer : ${res.reason}`, `The uninstaller could not start: ${res.reason}`))
+        ? tr("Mode dev : FLUX n'est pas installé, la désinstallation ne marche que dans FLUX installé.", 'Dev mode: FLUX is not installed, uninstalling only works in an installed FLUX.')
+        : tr(`Le désinstalleur n'a pas pu démarrer : ${res.reason}`, `The uninstaller could not start: ${res.reason}`))
       setBusy(false)
     }
     // ok: the uninstaller is running and FLUX quits.
@@ -84,9 +84,9 @@ export function UninstallConfirm({ onCancel }: { onCancel: () => void }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ background: 'var(--paper)', border: '1px solid var(--rule-2)', borderRadius: 10, padding: '22px 24px', width: 480, maxWidth: '92vw', maxHeight: '86vh', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', marginBottom: 10 }}>{tr('Desinstaller FLUX', 'Uninstall FLUX')}</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', marginBottom: 10 }}>{tr('Désinstaller FLUX', 'Uninstall FLUX')}</div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 12, lineHeight: 1.5 }}>
-          {tr('FLUX se ferme et son desinstalleur se lance. Il retire l\'application et tout ce que FLUX a ajoute sur ce poste. C\'est le meme que', 'FLUX closes and its uninstaller starts. It removes the application and everything FLUX added on this machine. It is the same as')} <code style={code}>Uninstall FLUX.exe</code> {tr('a cote de FLUX.exe.', 'next to FLUX.exe.')}
+          {tr('FLUX se ferme et son désinstalleur se lance. Il retire l\'application et tout ce que FLUX a ajouté sur ce poste. C\'est le même que', 'FLUX closes and its uninstaller starts. It removes the application and everything FLUX added on this machine. It is the same as')} <code style={code}>Uninstall FLUX.exe</code> {tr('à côté de FLUX.exe.', 'next to FLUX.exe.')}
         </div>
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div>
@@ -106,7 +106,7 @@ export function UninstallConfirm({ onCancel }: { onCancel: () => void }) {
                 )}
               </div>
             ))}
-            <div style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{tr('+ l\'application FLUX, ses raccourcis et son entree dans Windows', '+ the FLUX application, its shortcuts and its Windows entry')}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{tr('+ l\'application FLUX, ses raccourcis et son entrée dans Windows', '+ the FLUX application, its shortcuts and its Windows entry')}</div>
           </div>
           {plan && (
             <div>
@@ -130,7 +130,7 @@ export function UninstallConfirm({ onCancel }: { onCancel: () => void }) {
           <div className="btn ghost" onClick={onCancel} style={{ cursor: 'pointer' }}>{tr('Annuler', 'Cancel')}</div>
           <div className="btn" onClick={() => void run()}
                style={{ cursor: ready ? 'pointer' : 'not-allowed', opacity: ready ? 1 : 0.5, background: 'var(--err)', color: '#fff', borderColor: 'var(--err)' }}>
-            {busy ? tr('Lancement...', 'Starting...') : tr('Desinstaller', 'Uninstall')}
+            {busy ? tr('Lancement...', 'Starting...') : tr('Désinstaller', 'Uninstall')}
           </div>
         </div>
       </div>

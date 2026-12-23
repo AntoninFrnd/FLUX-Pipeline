@@ -137,7 +137,7 @@ class FluxActivity(FluxTeamChat):
         return activity_door.log_event(user, action, project, filename=filename, dest_folder=dest_folder)
 
     def users(self) -> list[str]:
-        """The artists of the pipe (FLUX_ROOT/USER folders)."""
+        """The artists of the pipe (FLUX_ROOT/user_spec folders)."""
         from features.activity import api as activity_door  # noqa: PLC0415
 
         return activity_door.get_user_list()

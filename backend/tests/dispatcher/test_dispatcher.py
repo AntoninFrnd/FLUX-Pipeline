@@ -2,7 +2,7 @@
 # its Tractor backend and the RenderShot planner. The settings and the local backend are tested in the
 # brick (bricks/flux_dispatcher/tests). The tractor backend is tested in simulation (render.json
 # dry_run) and through to_alf only: nothing reaches a Tractor engine. The pipe config is a temp file,
-# never the real CONFIG.
+# never the real config.
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _write(path: Path, data: dict) -> None:
 class _Case(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
-        self.pipe = self.tmp / "CONFIG" / "dispatcher.json"
+        self.pipe = self.tmp / "config" / "dispatcher.json"
         _write(self.pipe, {"backend": "local", "local": {"max_parallel": 2},
                            "programs": {"py": {"local": sys.executable, "tractor": "python"}}})
         self.patch = mock.patch.object(api, "pipe_settings_file", return_value=self.pipe)

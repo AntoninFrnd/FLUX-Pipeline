@@ -52,6 +52,20 @@ class ImportIntoMaya(unittest.TestCase):
         tag = json.loads(_decoded_args(cmd)[3])
         self.assertEqual((tag["project"], tag["source"], tag["mode"]), ("P", "ASSET/chair_model_LAST.fbx", "import"))
 
+    def test_a_reference_is_asked_to_maya_on_the_file_itself(self) -> None:
+        usd = self.tmp / "chair.usda"
+        usd.write_text("#usda 1.0\n", encoding="utf-8")
+        for file in (self.file, usd):
+            send, calls = self._send(True)
+            maya_hub.import_into_maya(file, port=7001, project_name="P", rel_path=file.name, mode="reference", send=send)
+            self.assertIn("mode='reference'", calls[0][0])
+            self.assertEqual(Path(_decoded_args(calls[0][0])[1]), file)
+
+    def test_an_unknown_mode_is_refused(self) -> None:
+        with self.assertRaises(maya_hub.MayaHubError) as err:
+            maya_hub.import_into_maya(self.file, port=7001, project_name="P", rel_path="a.fbx", mode="link")
+        self.assertEqual(err.exception.status, 400)
+
     def test_failed_envelope_is_an_error(self) -> None:
         send, _ = self._send(False)
         with self.assertRaises(maya_hub.MayaHubError) as err:
@@ -111,7 +125,7 @@ class Routes(unittest.TestCase):
         app.include_router(dcc_router.router, prefix="/dcc")
         client = TestClient(app)
         with mock.patch.object(maya_hub, "update_imports", side_effect=maya_hub.MayaHubError(503, "Maya ne repond pas")), \
-             mock.patch.object(dcc_router, "_maya_target", new=mock.AsyncMock(return_value=7001)):
+             mock.patch.object(dcc_router, "maya_target", new=mock.AsyncMock(return_value=7001)):
             r = client.post("/dcc/maya/update-imports", json={})
         self.assertEqual((r.status_code, r.json()["detail"]), (503, "Maya ne repond pas"))
 

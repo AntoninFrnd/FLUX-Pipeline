@@ -9,19 +9,22 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
-from core.paths import force_remove, force_rmtree, get_project_path, get_projects_dir, is_subpath
+from core.paths import force_remove, force_rmtree, get_flux_root, get_project_path, get_projects_dir, is_subpath
 from core.publish_store.publish_layout import holds_publish
-from core.tokens_store import add_token, load_tokens
+from core.tokens_store import load_tokens
 from fastapi import APIRouter, HTTPException
 from features.folder_manager.api import (
     BUILTIN_PREFIX,
     PROJECT_SCHEMA,
+    TaskFolderRequest,
     builtin_presets,
     create_asset,
     create_project,
     create_sequence,
     create_shot,
+    create_task_folder,
     ensure_project_config,
+    find_task_folder,
     heal_tokens_from_disk,
     is_direct_project_dir,
     is_locked,
@@ -40,7 +43,8 @@ from features.folder_manager.api import (
 from features.folder_manager.api import preset_library as preset_manager
 from features.production.api import archive_folder
 from flux_naming import layout
-from flux_naming.constants import ASSETS_DIR, EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
+from flux_naming.constants import EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
+from flux_naming.naming import is_token_folder
 from flux_naming.tokens import ep_of_seq, names_of_type, type_of_name
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel
@@ -105,13 +109,16 @@ async def get_project_tokens(project_name: str) -> dict[str, Any]:
 
 @router.get("/projects/{project_name}/config")
 async def get_project_config(project_name: str) -> dict[str, Any]:
-    """Return <project>/project.json, creating or healing it first."""
+    """Return <project>/project.json (created or healed first) and what its settings window needs."""
+    from features.launcher.api import installed_versions  # noqa: PLC0415 - loaded on use
+
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
     loop = asyncio.get_running_loop()
     config, warnings = await loop.run_in_executor(None, lambda: ensure_project_config(project_path))
-    return {"config": config, "warnings": warnings, "schema": PROJECT_SCHEMA}
+    installed = await loop.run_in_executor(None, installed_versions)
+    return {"config": config, "warnings": warnings, "schema": PROJECT_SCHEMA, "installed_versions": installed}
 
 
 class ProjectSettingsPayload(BaseModel):
@@ -165,8 +172,15 @@ async def put_work_profiles(project_name: str, payload: WorkProfilesPayload) -> 
 
 @router.get("/projects")
 async def get_projects() -> dict[str, Any]:
+    """The projects the active user is on; 503 while the shared folder cannot be reached."""
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
     loop = asyncio.get_running_loop()
-    projects = await loop.run_in_executor(None, list_projects)
+    root = get_flux_root()
+    if root and not await loop.run_in_executor(None, root.is_dir):
+        raise HTTPException(status_code=503, detail=f"Dossier FLUX injoignable : {root}")
+
+    projects = await loop.run_in_executor(None, lambda: roles_api.visible_projects(list_projects()))
     return {"projects": projects}
 
 
@@ -299,7 +313,7 @@ async def suggest_tokens(
         if folder is None:
             return []
         reserved = RESERVED_DIRS if field == "step" else RESERVED_TASK_DIRS
-        return sorted(d.name for d in _subdirs(folder) if d.name not in reserved)
+        return sorted(d.name for d in _subdirs(folder) if is_token_folder(d.name, reserved))
 
     loop = asyncio.get_running_loop()
     return {"suggestions": await loop.run_in_executor(None, _work)}
@@ -383,47 +397,39 @@ async def post_shot(req: ShotCreate) -> dict[str, Any]:
     return {"seq": path.parent.name, "shot": path.name, "path": str(path)}
 
 
-# ── Directory ─────────────────────────────────────────────────────────────────
+# ── Folders made by hand ──────────────────────────────────────────────────────
 
 
-class DirectoryCreate(BaseModel):
+class TaskFolderCreate(BaseModel):
+    """An asset (type, name) or a shot (seq, shot), a step, then a task or the software of a work folder."""
+
     project: str
-    subpath: str  # current folder, relative to the project root (may be "")
-    name: str  # folder to create
-    token: str = ""  # optional token value to register (e.g. an asset name)
-    token_type: str = ""  # its tokens.json section (type / name / step / ep / seq / ...)
+    step: str
+    task: str = ""
+    variant: str = ""
+    software: str = ""
+    type: str = ""
+    name: str = ""
+    seq: str = ""
+    shot: str = ""
+    preview: bool = False  # only answer the path, create nothing
 
 
-@router.post("/directory")
-async def post_directory(req: DirectoryCreate) -> dict[str, Any]:
+@router.post("/task-folder")
+async def post_task_folder(req: TaskFolderCreate) -> dict[str, Any]:
+    """Create a step / task folder by hand, or tell where it would go."""
     project_path = _require_project(req.project)
-
-    if not req.name.strip():
-        raise HTTPException(status_code=400, detail="Le nom du dossier est requis")
-
-    loop = asyncio.get_running_loop()
-    rel_created = f"{req.subpath}/{req.name}".lstrip("/") if req.subpath else req.name
-    dir_path = project_path / rel_created
-
-    if req.token and req.token_type:
-        # Tokens hold no paths: the folder is made where the user is, the
-        # value is registered; a name is attached to the type folder it sits in.
-        parts = [p for p in req.subpath.replace("\\", "/").split("/") if p]
-        attach = parts[1] if (req.token_type == "name" and len(parts) >= 2 and parts[0] == ASSETS_DIR) else None
-        await loop.run_in_executor(None, lambda: add_token(project_path, req.token_type, req.token, attach))
-
-    if not is_subpath(dir_path.resolve(), project_path.resolve()):
-        raise HTTPException(status_code=403, detail="Chemin non autorisé")
-
+    request = TaskFolderRequest(**req.model_dump(exclude={"project", "preview"}))
+    make = find_task_folder if req.preview else create_task_folder
     try:
-        await loop.run_in_executor(None, lambda: dir_path.mkdir(parents=True, exist_ok=False))
+        folder = await asyncio.get_running_loop().run_in_executor(None, lambda: make(project_path, request))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileExistsError as exc:
-        raise HTTPException(status_code=409, detail=f"'{req.name}' existe déjà") from exc
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
-
-    log.info("Created directory %s", dir_path)
-    return {"name": req.name, "path": str(dir_path), "rel_path": rel_created}
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return {"rel_path": layout.rel_posix(project_path, folder.path), "step": folder.step, "exists": folder.exists}
 
 
 # ── Rename / Move ─────────────────────────────────────────────────────────────
@@ -614,6 +620,7 @@ class PresetMeta(BaseModel):
 
 class PresetLaunch(BaseModel):
     dcc: str  # frontend software key to launch the linked scene with
+    version: str | None = None  # for this launch only, instead of the project's one
 
 
 def _require_project(project_name: str) -> Path:
@@ -709,21 +716,30 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
 
     The preset template is copied to a temp dir first so opening it is non-destructive
     — saving over the New Scene can never corrupt the shared template. A FLUX built-in
-    preset (sequence render) opens the sequence's own scene instead.
+    preset (sequence render) opens a copy beside the sequence's own scene, built when missing.
     """
-    from features.launcher.api import launch_dcc  # noqa: PLC0415 - loaded on use
+    from features.launcher.api import VersionNotInstalledError, launch_dcc  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     if preset_id.startswith(BUILTIN_PREFIX):
-        # FLUX preset: the real sequence render scene (built when missing), not a copy.
         prep = await loop.run_in_executor(None, lambda: open_builtin_preset(project_path, preset_id))
     else:
         prep = await loop.run_in_executor(None, lambda: preset_manager.prepare_new_scene(project_path, preset_id))
     if not prep.get("ok"):
         raise HTTPException(status_code=400, detail=prep.get("error", "preset introuvable"))
     scene = cast("str", prep["path"])
-    ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc, scene))
+    try:
+        ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc, scene, req.version))
+    except VersionNotInstalledError as exc:
+        return {
+            "ok": False,
+            "launched": False,
+            "dcc": req.dcc,
+            "scene": scene,
+            "missing_version": exc.version,
+            "installed": exc.installed,
+        }
     return {"ok": ok, "launched": ok, "dcc": req.dcc, "scene": scene}
 
 
@@ -800,16 +816,16 @@ class HoudiniBackupsApply(BaseModel):
 @router.get("/projects/{project_name}/cleanup/houdini-backups")
 async def get_houdini_backups(project_name: str) -> dict[str, Any]:
     """Houdini backups / autosave copies older than the setting."""
-    from features.houdini_work import api as houdini_work_api  # noqa: PLC0415 - loaded on use
+    from features.work import api as work_api  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
-    return await _cleanup_call(lambda: houdini_work_api.scan_backups(project_path, project_name))
+    return await _cleanup_call(lambda: work_api.scan_backups(project_path, project_name))
 
 
 @router.post("/projects/{project_name}/cleanup/houdini-backups")
 async def post_houdini_backups(project_name: str, req: HoudiniBackupsApply) -> dict[str, Any]:
     """Delete the validated backups that a fresh scan still lists, journal written."""
-    from features.houdini_work import api as houdini_work_api  # noqa: PLC0415 - loaded on use
+    from features.work import api as work_api  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
-    return await _cleanup_call(lambda: houdini_work_api.delete_backups(project_path, project_name, req.ids))
+    return await _cleanup_call(lambda: work_api.delete_backups(project_path, project_name, req.ids))

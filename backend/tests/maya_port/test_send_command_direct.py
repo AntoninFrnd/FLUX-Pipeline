@@ -61,6 +61,14 @@ class SendCommandDirectPort(unittest.TestCase):
         srv.close()
         self.assertIsNone(maya_connection.send_command_direct("x", timeout=1.0, port=port))
 
+    def test_a_poll_without_answer_is_not_an_error_a_command_is(self):
+        srv = _EchoPort()
+        srv.close()
+        with self.assertNoLogs("flux", level="INFO"):
+            maya_connection.send_command_direct("x", timeout=1.0, port=srv.port, poll=True)
+        with self.assertLogs("flux", level="ERROR"):
+            maya_connection.send_command_direct("x", timeout=1.0, port=srv.port)
+
     def test_default_port_is_base_commandport(self):
         # Sanity: the default keeps the historical single-instance behaviour.
         from core.constants import DCC_PORTS

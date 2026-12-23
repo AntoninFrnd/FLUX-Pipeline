@@ -254,7 +254,7 @@ function PageInputsPorts({ params, editable, flowName, onPage, onPorts }: {
   const make = () => {
     if (!flowName) return
     createFlowPage(flowName, project)
-      .then(id => { onPage(id); toast.success(tr(`Page ${id} creee : relie son bouton Lancer`, `Page ${id} created: link its Lancer button`)) })
+      .then(id => { onPage(id); toast.success(tr(`Page ${id} créée : relie son bouton Lancer`, `Page ${id} created: link its Lancer button`)) })
       .catch(e => toast.error(String((e as Error)?.message ?? e)))
   }
   if (!page) return (
@@ -262,9 +262,9 @@ function PageInputsPorts({ params, editable, flowName, onPage, onPorts }: {
       {tr('Choisis la page : ses boutons et ses champs deviendront les sorties du node.', 'Pick the page: its buttons and fields become the outputs of the node.')}
       {editable && flowName && (
         <button type="button" className="flow-tool" onClick={make} style={{ width: 'auto', padding: '0 6px', marginTop: 6, fontSize: 11, display: 'block' }}
-                title={tr('Une page du nom du flow : un champ par entree du flow enregistre, un bouton Lancer (case Team TD)',
+                title={tr('Une page du nom du flow : un champ par entrée du flow enregistré, un bouton Lancer (case Team TD)',
                           'A page named like the flow: one field per input of the saved flow, a Lancer button (Team TD box)')}>
-          {tr('Creer une page pour ce flow', 'Create a page for this flow')}
+          {tr('Créer une page pour ce flow', 'Create a page for this flow')}
         </button>
       )}
     </div>
@@ -278,7 +278,7 @@ function PageInputsPorts({ params, editable, flowName, onPage, onPorts }: {
       <div>{tr('Boutons', 'Buttons')} : {names(true)}</div>
       <div>{tr('Champs', 'Fields')} : {names(false)}</div>
       <div style={{ color: 'var(--ink-4)', marginTop: 4 }}>
-        {tr('Chaque bouton est une sortie exec (triangle) : relie-la a l\'exec du node a lancer. Les champs sont des valeurs a brancher seulement si un node en a besoin. Le flow doit etre actif pour qu\'un clic le lance ; lance autrement, les champs donnent les valeurs par defaut de la page.',
+        {tr('Chaque bouton est une sortie exec (triangle) : relie-la à l\'exec du node à lancer. Les champs sont des valeurs à brancher seulement si un node en a besoin. Le flow doit être actif pour qu\'un clic le lance ; lance autrement, les champs donnent les valeurs par défaut de la page.',
             'Each button is an exec output (triangle): link it to the exec of the node to start. Fields are values, to link only when a node needs them. The flow must be active for a click to start it; started another way, the fields give the page defaults.')}
       </div>
     </div>
@@ -318,17 +318,17 @@ function FlowCallPorts({ params, editable, onPorts }: {
   useEffect(() => {
     if (found && empty && editable && (Object.keys(found.inputs).length || Object.keys(found.outputs).length)) onPorts(found)
   }, [found, empty, editable, onPorts])
-  if (!name) return <div style={{ fontSize: 11, color: 'var(--ink-4)', margin: '6px 0' }}>{tr('Choisis le flow appele : ses entrees et sorties deviendront les ports du node.', 'Pick the called flow: its inputs and outputs become the ports of the node.')}</div>
+  if (!name) return <div style={{ fontSize: 11, color: 'var(--ink-4)', margin: '6px 0' }}>{tr('Choisis le flow appelé : ses entrées et sorties deviendront les ports du node.', 'Pick the called flow: its inputs and outputs become the ports of the node.')}</div>
   const list = (rec: Record<string, string>) => Object.entries(rec).map(([k, t]) => `${k} (${t})`).join(', ') || tr('aucune', 'none')
   return (
     <div style={{ fontSize: 11, margin: '6px 0 8px', color: 'var(--ink-3)', lineHeight: 1.45 }}>
       {error && <div style={{ color: 'var(--warn)' }}>{tr(`Flow ${name} illisible : ${error}`, `Cannot read flow ${name}: ${error}`)}</div>}
-      <div>{tr('Entrees du flow appele', 'Inputs of the called flow')} : {list(stored.inputs ?? {})}</div>
-      <div>{tr('Sorties du flow appele', 'Outputs of the called flow')} : {list(stored.outputs ?? {})}</div>
+      <div>{tr('Entrées du flow appelé', 'Inputs of the called flow')} : {list(stored.inputs ?? {})}</div>
+      <div>{tr('Sorties du flow appelé', 'Outputs of the called flow')} : {list(stored.outputs ?? {})}</div>
       {found && !same && (
         <button type="button" className="flow-tool" disabled={!editable} onClick={() => onPorts(found)}
                 style={{ width: 'auto', padding: '0 6px', marginTop: 4, fontSize: 11 }}>
-          {tr(`Mettre a jour les ports (${Object.keys(found.inputs).length} entrees, ${Object.keys(found.outputs).length} sorties)`,
+          {tr(`Mettre à jour les ports (${Object.keys(found.inputs).length} entrées, ${Object.keys(found.outputs).length} sorties)`,
               `Update the ports (${Object.keys(found.inputs).length} inputs, ${Object.keys(found.outputs).length} outputs)`)}
         </button>
       )}
@@ -340,9 +340,9 @@ function FlowCallPorts({ params, editable, onPorts }: {
 function InterfaceNote({ node }: { node: FlowViewNode }) {
   const { tr } = useTr()
   const text = node.type === 'data.flow_input'
-    ? tr('Cette entree est remplie avant le lancement : formulaire du Run, champ d\'une page TOOL qui lance ce flow, ou valeur passee par un FlowCall. Liste des entrees : panneau du flow (clic dans le vide).',
+    ? tr('Cette entrée est remplie avant le lancement : formulaire du Run, champ d\'une page TOOL qui lance ce flow, ou valeur passée par un FlowCall. Liste des entrées : panneau du flow (clic dans le vide).',
          'This input is filled in before the start: Run form, field of a TOOL page that starts this flow, or value passed by a FlowCall. List of inputs: flow panel (click on empty space).')
-    : tr('Cette valeur sort sur le port du meme nom du FlowCall qui appelle ce flow. Liste des sorties : panneau du flow (clic dans le vide).',
+    : tr('Cette valeur sort sur le port du même nom du FlowCall qui appelle ce flow. Liste des sorties : panneau du flow (clic dans le vide).',
          'This value comes out on the port of the same name of the FlowCall that calls this flow. List of outputs: flow panel (click on empty space).')
   return <div style={{ fontSize: 11, margin: '6px 0 8px', color: 'var(--ink-3)', lineHeight: 1.45 }}>{text}</div>
 }
@@ -393,23 +393,23 @@ function NodeParams({ node, params, editable, edits, flowName, iface }: { node: 
       </div>
       {canEdit && (
         <>
-          <Row label={<span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{tr('Libelle', 'Label')}</span>}>
+          <Row label={<span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{tr('Libellé', 'Label')}</span>}>
             <ParamWidget kind="str" value={node.meta?.step ?? ''} placeholder={node.spec?.label}
                          onChange={v => edits.onFields(node.id, { label: String(v) })} />
           </Row>
           <Row label={<span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>Bypass</span>}>
-            <ParamWidget kind="bool" value={node.meta?.bypass === 'true'} tip={tr('Le node est saute au run', 'The node is skipped at run time')}
+            <ParamWidget kind="bool" value={node.meta?.bypass === 'true'} tip={tr('Le node est sauté au run', 'The node is skipped at run time')}
                          onChange={v => edits.onFields(node.id, { bypass: Boolean(v) })} />
           </Row>
         </>
       )}
       {!node.spec && (
         <div style={{ fontSize: 11, color: 'var(--ink-4)', margin: '4px 0 8px' }}>
-          {tr('Node sans entree au catalogue (v1 migre ou type inconnu) : lecture seule.', 'Node without a catalogue entry (migrated v1 or unknown type): read-only.')}
+          {tr('Node sans entrée au catalogue (v1 migré ou type inconnu) : lecture seule.', 'Node without a catalogue entry (migrated v1 or unknown type): read-only.')}
         </div>
       )}
       {ports.length === 0
-        ? <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 6 }}>{tr('Ce node n\'a pas de parametre.', 'This node has no parameter.')}</div>
+        ? <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 6 }}>{tr('Ce node n\'a pas de paramètre.', 'This node has no parameter.')}</div>
         : ports.map(p => (
             <ParamRow key={p.name} p={p} editable={canEdit} raw={params[p.name]}
                       choices={p.choices ?? pageChoices(p.name) ?? ifaceChoices(p.name) ?? FALLBACK_CHOICES[node.type]?.[p.name]}
@@ -475,7 +475,7 @@ export function ParamsPane({ selected, params, editable, edits, flowPart, flowNa
 
   return (
     <aside style={{ width, flexShrink: 0, position: 'relative', borderLeft: '1px solid var(--rule)', background: 'var(--paper)', display: 'flex', minHeight: 0 }}>
-      <div role="separator" aria-orientation="vertical" title={tr('Glisser pour redimensionner (double clic : largeur par defaut)', 'Drag to resize (double click: default width)')}
+      <div role="separator" aria-orientation="vertical" title={tr('Glisser pour redimensionner (double clic : largeur par défaut)', 'Drag to resize (double click: default width)')}
            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
            onDoubleClick={onDoubleClick}
            style={{ position: 'absolute', left: -3, top: 0, bottom: 0, width: 6, cursor: 'col-resize', zIndex: 5,

@@ -21,6 +21,8 @@ and into its ``work`` folder:
 The FLUX Work context stays empty: FLUX copies a template into ``w000`` and the Work
 fills it from the task's manifest when the scene opens. The extension of the outputs
 is .hip (a Commercial licence); rerun when the render scene or the defaults change.
+Houdini writes its save folder and its HDA folder into the scenes: put *out_dir* and
+HOUDINI_USER_PREF_DIR in a neutral folder, then copy the results here.
 Never load a .hipnc here: it turns the whole session non-commercial, and every file saved after it.
 """
 
@@ -33,7 +35,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +58,8 @@ BRANCHES = (
 LIGHT_REFS = ("grey_ball", "chrome_ball", "macbeth", "macbeth_flat")
 BRANCH_SPACING = 4
 BRANCH_OFFSET = 6
+# Login and computer name Houdini stamps on every node.
+NODE_AUTHOR = re.compile(rb"(?<=\n  author )\S+")
 
 if TYPE_CHECKING:
     import hou
@@ -192,12 +198,25 @@ def _save(path: str) -> dict[str, Any]:
     import hou  # noqa: PLC0415 - only inside Houdini
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    for variable in ("JOB", "POSE"):
+        hou.hscript(f"set -g {variable} = ''")
     hou.hipFile.save(path)
+    _hide_authors(Path(path))
     works: list[str] = []
     for node in hou.node("/").allSubChildren():
         if node.type().name() == "flux_work":
             works.append(node.path())
     return {"out": path.replace("\\", "/"), "size": os.path.getsize(path), "flux_work": works}
+
+
+def _hide_authors(scene: Path) -> None:
+    """Houdini always writes the author. Same length, because a .hip is an archive that records entry sizes."""
+    scene.write_bytes(NODE_AUTHOR.sub(_neutral_author, scene.read_bytes()))
+
+
+def _neutral_author(author: re.Match[bytes]) -> bytes:
+    size = len(author.group())
+    return b"flux@".ljust(size, b"x")[:size]
 
 
 def build(out_dir: str) -> dict[str, Any]:

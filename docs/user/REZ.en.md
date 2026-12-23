@@ -74,8 +74,11 @@ All of them are optional. **Not set or empty = usual behaviour.** They are read 
 | `FLUX_DESIGNER_PORT` | Designer port. | `7040` |
 | `FLUX_MARI_PORT` | Mari port. | `7070` |
 
-Priority for an executable: the path chosen in the FLUX settings, then the variable, then the automatic
-detection (Windows registry, Epic launcher, default folders). A variable that points to a missing file is
+Priority for an executable: the version chosen in the project settings, then the path chosen in the FLUX
+settings, then the variable, then the automatic detection (Windows registry, Epic launcher, default folders).
+The project version is looked for in the chosen path and the variable, or without a variable in the detection;
+if none has that version, FLUX launches nothing and says so. It also applies to the background tools (hython,
+mayapy). A variable that points to a missing file is
 reported once in the log and ignored. A path that comes from the variable is not saved in the settings.
 
 The port variables must be seen by **both** FLUX and the software: launch the two from the same environment,

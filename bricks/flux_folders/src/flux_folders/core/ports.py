@@ -1,7 +1,7 @@
 """What the folder manager asks of the pipe it runs in (ADR 0096, engine + ports).
 
 The brick lays out a project on disk (project.json, asset / sequence / shot folders, presets, Houdini scenes). Where
-the tokens live, where the setup folder is, which hython runs and how a shot stage is written
+the tokens live, where the setup folder is, which hython runs and which shots have a stage
 belong to the pipe: the FLUX backend plugs in core.tokens_store, core.project_setup, the
 repository, the launcher, dcc.api and features.usd.
 """
@@ -28,9 +28,6 @@ HythonRunner = Callable[[str], JsonObject]
 
 # Shots that have a stage: [{"seq", "shot", "range", "fps"}, ...] of a project.
 StageShots = Callable[[Path], list[JsonObject]]
-
-# Writes the shot stage of (project, seq, shot).
-ShotStageWriter = Callable[[Path, str, str], object]
 
 # Starts the render scene of (project, seq) in the background.
 RenderSceneStarter = Callable[[Path, str], object]

@@ -11,8 +11,8 @@ const softs = (rel, dccStatus = BOTH, loadTargets = null) =>
   importTargets({ project: 'P', rel, dccStatus, loadTargets }).map(t => t.soft)
 
 test('a scene is only offered to its own software', () => {
-  assert.deepEqual(softs('shots/a.ma'), ['Maya'])
-  assert.deepEqual(softs('shots/a.MB'), ['Maya'])
+  assert.deepEqual(softs('shots/a.ma'), ['Maya', 'Maya'])
+  assert.deepEqual(softs('shots/a.MB'), ['Maya', 'Maya'])
   for (const ext of ['hip', 'hiplc', 'hipnc']) assert.deepEqual(softs(`shots/a.${ext}`), ['Houdini'])
 })
 
@@ -34,6 +34,12 @@ test('double click imports when one software fits, else lets the artist choose',
   assert.equal(doubleClickTarget(targets('a.abc', { Houdini: { connected: true } })).label, 'Houdini')
   assert.equal(doubleClickTarget(targets('a.abc', BOTH)), 'choose')
   assert.equal(doubleClickTarget([]), null)
+})
+
+test('Maya imports first and offers a reference', () => {
+  const targets = importTargets({ project: 'P', rel: 'a.ma', dccStatus: BOTH, loadTargets: null })
+  assert.match(targets[1].label, /Référence|Reference/)
+  assert.equal(doubleClickTarget(targets).label, 'Maya')
 })
 
 test('a USD file loads what the pipeline loads first', () => {

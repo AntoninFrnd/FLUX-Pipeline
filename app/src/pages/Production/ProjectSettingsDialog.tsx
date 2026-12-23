@@ -4,12 +4,14 @@
 // property shows up with its "title", except those flagged "x-flux-hidden". A key present
 // in project.json but missing from the schema still shows up, its field inferred from the
 // value. The values start on the project defaults; "Passer" keeps them untouched.
+// Two exceptions: the software versions are lists of what this PC has, the Rez packages sit in Advanced.
 
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { api } from '../../api/client'
 import { useTr } from '../../i18n'
+import { SOFTWARE } from '../../lib/dccs'
 
 type Schema = {
   type?: string
@@ -101,7 +103,7 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
   }
   if (s.type === 'object' && isObject(s.additionalProperties) && s.additionalProperties.type === 'string') {
     const obj = isObject(value) ? value : {}
-    return <label>{title}<BlurText multiline placeholder={tr('CLE=valeur (une par ligne)', 'KEY=value (one per line)')} value={Object.entries(obj).map(([k, v]) => `${k}=${String(v)}`).join('\n')}
+    return <label>{title}<BlurText multiline placeholder={tr('CLÉ=valeur (une par ligne)', 'KEY=value (one per line)')} value={Object.entries(obj).map(([k, v]) => `${k}=${String(v)}`).join('\n')}
       onCommit={text => onChange(Object.fromEntries(text.split('\n').map(l => l.trim()).filter(l => l.includes('=')).map(l => {
         const at = l.indexOf('='); return [l.slice(0, at).trim(), l.slice(at + 1).trim()]
       }).filter(([k]) => k)))} /></label>
@@ -112,19 +114,44 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
   }} /></label>
 }
 
+// One list per software. A version chosen on another PC stays in the list, marked as missing here.
+// A software with no version to read and none chosen is left out: there is nothing to pick.
+function SoftwareVersions({ value, installed, onChange }: { value: Record<string, string>; installed: Record<string, string[]>; onChange: (v: Record<string, string>) => void }) {
+  const { tr } = useTr()
+  const choose = (key: string, version: string) => {
+    const { [key]: _previous, ...others } = value
+    onChange(version ? { ...others, [key]: version } : others)
+  }
+  return <fieldset className="project-settings-group"><legend>{tr('Version des logiciels', 'Software versions')}</legend>
+    {SOFTWARE.map(({ key, name }) => {
+      const here = installed[key] ?? []
+      const chosen = value[key] ?? ''
+      if (!here.length && !chosen) return null
+      return <label key={key}>{name}<select value={chosen} onChange={e => choose(key, e.target.value)}>
+        <option value="">{tr('Au choix de chaque PC', 'Up to each PC')}</option>
+        {chosen && !here.includes(chosen) && <option value={chosen}>{chosen} {tr('(absente de ce PC)', '(not on this PC)')}</option>}
+        {here.map(version => <option key={version} value={version}>{version}</option>)}
+      </select></label>
+    })}
+  </fieldset>
+}
+
 // creating: the project was just made, the wording says its default values can be kept.
 export function ProjectSettingsDialog({ project, onClose, creating = false }: { project: string; onClose: () => void; creating?: boolean }) {
   const { tr } = useTr()
   const [schema, setSchema] = useState<Schema | null>(null)
   const [draft, setDraft] = useState<Json>({})
+  const [installed, setInstalled] = useState<Record<string, string[]>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     api.getProjectConfig(project)
-      .then(r => { setSchema(r.schema as Schema); setDraft(r.config) })
+      .then(r => { setSchema(r.schema as Schema); setDraft(r.config); setInstalled(r.installed_versions) })
       .catch(e => setError(e instanceof Error ? e.message : String(e)))
   }, [project])
   const keys = schema ? visibleKeys(schema, draft) : []
+  const set = (key: string, value: unknown) => setDraft(prev => ({ ...prev, [key]: value }))
+  const field = (k: string) => <Field key={k} name={k} schema={schema?.properties?.[k] ?? {}} value={draft[k]} onChange={v => set(k, v)} />
   const save = async () => {
     setBusy(true); setError('')
     try {
@@ -139,7 +166,10 @@ export function ProjectSettingsDialog({ project, onClose, creating = false }: { 
       <Dialog.Description>{creating ? tr('Valeurs par défaut du projet. Modifiez ce qui doit changer ou passez pour les garder.', 'Project default values. Change what needs to or skip to keep them.') : tr('Réglages partagés par toute l’équipe du projet.', 'Settings shared by the whole project team.')}</Dialog.Description>
       <div className="project-settings-form">
         {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>{tr('Chargement...', 'Loading...')}</span>}
-        {keys.map(k => <Field key={k} name={k} schema={schema?.properties?.[k] ?? {}} value={draft[k]} onChange={v => setDraft(prev => ({ ...prev, [k]: v }))} />)}
+        {keys.filter(k => k !== 'rez_packages').map(k => k === 'software_versions'
+          ? <SoftwareVersions key={k} value={(draft[k] ?? {}) as Record<string, string>} installed={installed} onChange={v => set(k, v)} />
+          : field(k))}
+        {schema && <details><summary>{tr('Avancé', 'Advanced')}</summary>{field('rez_packages')}</details>}
       </div>
       {error && <div role="alert" style={{ marginTop: 10 }}>{error}</div>}
       <div className="project-settings-actions">

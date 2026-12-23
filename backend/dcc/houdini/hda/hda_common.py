@@ -44,7 +44,9 @@ try:
 except Exception:
     pass
 _def.save(_HDA_PATH)
-hou.hda.installFile(_HDA_PATH, oplibraries_file=None, change_oplibraries_file=False)
+# As a file of the otls folder: by default the library belongs to the open scene, and
+# File > New takes the node away until Houdini restarts.
+hou.hda.installFile(_HDA_PATH, "Scanned Asset Library Directories", change_oplibraries_file=False)
 _asset.destroy()
 """
 
@@ -60,7 +62,7 @@ try:
     _txt = _re.sub(r'(\n[ \t]*label[ \t]+[^\n]*)', lambda _m: _m.group(1) + _ins, _txt, count=1)
     _ds.setContents(_txt)
     _d.save(_HDA_PATH)
-    hou.hda.installFile(_HDA_PATH, oplibraries_file=None, change_oplibraries_file=False)
+    hou.hda.installFile(_HDA_PATH, "Scanned Asset Library Directories", change_oplibraries_file=False)
 except Exception:
     pass
 """

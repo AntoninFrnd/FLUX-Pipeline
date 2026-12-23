@@ -1,4 +1,4 @@
-# Helpers of the P6c tests: a temporary CONFIG/extensions/bridges/ folder.
+# Helpers of the P6c tests: a temporary config/extensions/bridges/ folder.
 
 from __future__ import annotations
 

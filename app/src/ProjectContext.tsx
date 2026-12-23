@@ -14,6 +14,7 @@ import { api } from './api/client'
 import { useTr } from './i18n'
 
 const LS_KEY = 'flux.project'
+const RETRY_MS = 3000
 
 interface ProjectContextValue {
   project: string
@@ -33,6 +34,12 @@ function readCachedProject(): string {
   }
 }
 
+/** The project to open: the backend's, else the last one used here, else the first; an unread list (null) rejects none. */
+export function pickProject(active: string, cached: string, list: string[] | null): string {
+  const known = (name: string) => !!name && (!list || list.includes(name))
+  return [active, cached].find(known) ?? list?.[0] ?? ''
+}
+
 export function ProjectProvider({ children }: { children: ReactNode }) {
   const { tr } = useTr()
   const [projects, setProjects] = useState<string[]>([])
@@ -49,36 +56,23 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // On mount: load the project list + the backend's persisted active project.
-  // Precedence: backend value (if still valid) > cached localStorage > projects[0].
+  // At start: the project list and the backend's active project. A failed list read is retried
+  // until it answers, else the picker would stay on "no project" for the whole session.
   useEffect(() => {
     let alive = true
-    ;(async () => {
-      let list: string[] = []
-      try {
-        list = (await api.getProjects()).projects
-      } catch {
-        /* backend down */
-      }
-      let active = ''
-      try {
-        active = (await api.getCurrentProject()).project ?? ''
-      } catch {
-        /* backend down */
-      }
-      try {
-        lockedProject.current = (await api.getSettings()).sup_entry?.project ?? ''
-      } catch {
-        /* backend down: the backend still refuses the change */
-      }
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const load = async () => {
+      const [list, active, locked] = await Promise.all([
+        api.getProjects().then(r => r.projects).catch(() => null),
+        api.getCurrentProject().then(r => r.project ?? '').catch(() => ''),
+        // Unread: the backend still refuses the change.
+        api.getSettings().then(s => s.sup_entry?.project ?? '').catch(() => ''),
+      ])
       if (!alive) return
-      setProjects(list)
-      const cached = readCachedProject()
-      const pick =
-        (active && (list.length === 0 || list.includes(active)) && active) ||
-        (cached && (list.length === 0 || list.includes(cached)) && cached) ||
-        list[0] ||
-        ''
+      lockedProject.current = locked
+      if (list) setProjects(list)
+      else retry = setTimeout(() => void load(), RETRY_MS)
+      const pick = pickProject(active, readCachedProject(), list)
       setProjectState(pick)
       try {
         if (pick) localStorage.setItem(LS_KEY, pick)
@@ -86,11 +80,28 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         /* blocked storage */
       }
       setLoading(false)
-    })()
+    }
+    void load()
     return () => {
       alive = false
+      clearTimeout(retry)
     }
   }, [])
+
+  // The list follows the global refresh; the project follows a change made in another FLUX
+  // window ('storage' only fires in the windows that did not write).
+  useEffect(() => {
+    const onRefresh = () => void refreshProjects()
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LS_KEY && e.newValue) setProjectState(e.newValue)
+    }
+    window.addEventListener('flux:refresh', onRefresh)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('flux:refresh', onRefresh)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [refreshProjects])
 
   const setProject = useCallback((name: string) => {
     // A supervisor inside another account stays on that project (ADR 0087).

@@ -26,7 +26,7 @@ _BRICKS_WITH_SRC = (
     "flux_publisher",
     "flux_importer",
     "flux_shelves",
-    "flux_houdini_work",
+    "flux_work",
     "flux_folders",
     "flux_render",
     "flux_notify",

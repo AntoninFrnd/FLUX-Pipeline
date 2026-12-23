@@ -69,14 +69,14 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
   const write = async () => {
     if (!unlock) return
     if (!window.confirm(tr(
-      "Ecrire ces equipes dans le limits.config de la farm ? Cela change la repartition de la farm pour tout le studio (une sauvegarde est faite avant).",
+      "Écrire ces équipes dans le limits.config de la farm ? Cela change la répartition de la farm pour tout le studio (une sauvegarde est faite avant).",
       "Write these teams into the farm limits.config? It changes the farm split for the whole studio (a backup is made first)."))) return
     const teams: Record<string, RenderShareRule> = {}
     for (const r of rows) teams[r.name.trim()] = { nominal: r.nominal / 100, cap: r.cap / 100 }
     setBusy(true)
     try {
       const r = await studioEnvApi.envShares(project, unlock, teams)
-      toast.success(tr('limits.config ecrit', 'limits.config written'), { description: tr(`Sauvegarde : ${r.backup}`, `Backup: ${r.backup}`) })
+      toast.success(tr('limits.config écrit', 'limits.config written'), { description: tr(`Sauvegarde : ${r.backup}`, `Backup: ${r.backup}`) })
       setWritten(true)
     } catch (e) { toast.error(errMsg(e)) }
     finally { setBusy(false) }
@@ -96,7 +96,7 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
     return (
       <div>
         <button type="button" style={btn()} onClick={() => setOpen(true)}>
-          <ShieldAlert size={12} />{tr('Settings avances environnement', 'Advanced environment settings')}
+          <ShieldAlert size={12} />{tr('Réglages avancés de l\'environnement', 'Advanced environment settings')}
         </button>
       </div>
     )
@@ -106,16 +106,16 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
     return (
       <Section title={tr('Environnement de la farm', 'Farm environment')}>
         <Banner color="var(--warn)">
-          {tr("Ces reglages modifient la vraie config de la farm du studio (equipes, parts). Role lead ou supervisor du projet requis. A ne toucher que tres rarement.",
+          {tr("Ces réglages modifient la vraie config de la farm du studio (équipes, parts). Rôle lead ou supervisor du projet requis. À ne toucher que très rarement.",
             "These settings change the studio's real farm config (teams, shares). Project role lead or supervisor required. Touch very rarely.")}
         </Banner>
-        <Row label={tr('Ecrire Understand', 'Type Understand')}>
+        <Row label={tr('Écrire Understand', 'Type Understand')}>
           <input style={input} value={phrase} onChange={e => setPhrase(e.target.value)} placeholder="Understand" autoComplete="off"
             onKeyDown={e => { if (e.key === 'Enter' && phrase === 'Understand') void doUnlock() }} />
         </Row>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" style={{ ...btn(true), ...disabledIf(busy || phrase !== 'Understand') }} onClick={() => void doUnlock()}>
-            {tr('Deverrouiller', 'Unlock')}
+            {tr('Déverrouiller', 'Unlock')}
           </button>
           <button type="button" style={btn()} onClick={lock}>{tr('Fermer', 'Close')}</button>
         </div>
@@ -126,10 +126,10 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
   return (
     <Section title={tr('Environnement de la farm', 'Farm environment')}>
       <Banner color="var(--err)">
-        {tr("Deverrouille : les ecritures changent la farm pour tout le studio.", 'Unlocked: writes change the farm for the whole studio.')}
+        {tr("Déverrouillé : les écritures changent la farm pour tout le studio.", 'Unlocked: writes change the farm for the whole studio.')}
       </Banner>
-      <Row label={tr('Dossier de config du moteur (reseau)', 'Engine config folder (network)')}
-        help={tr('Le dossier qui contient limits.config. FLUX refuse d\'ecrire si ce n\'est pas le fichier que sert le moteur.',
+      <Row label={tr('Dossier de config du moteur (réseau)', 'Engine config folder (network)')}
+        help={tr('Le dossier qui contient limits.config. FLUX refuse d\'écrire si ce n\'est pas le fichier que sert le moteur.',
           'The folder holding limits.config. FLUX refuses to write unless it is the file the engine serves.')}>
         <div style={{ display: 'flex', gap: 6 }}>
           <input style={input} value={dir} onChange={e => setDir(e.target.value)} placeholder="\\\\serveur\\tractor\\config" />
@@ -138,16 +138,16 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
           </button>
         </div>
         {state?.folder_ok
-          ? <div style={{ ...hint, color: 'var(--ok)', marginTop: 4 }}>{tr('Meme fichier que le moteur', 'Same file as the engine')}</div>
-          : <div style={{ ...warnText, marginTop: 4 }}>{state?.folder_error ?? tr('Dossier non verifie', 'Folder not checked')}</div>}
+          ? <div style={{ ...hint, color: 'var(--ok)', marginTop: 4 }}>{tr('Même fichier que le moteur', 'Same file as the engine')}</div>
+          : <div style={{ ...warnText, marginTop: 4 }}>{state?.folder_error ?? tr('Dossier non vérifié', 'Folder not checked')}</div>}
       </Row>
 
-      <Row label={tr('Equipes et parts de la farm', 'Teams and farm shares')}
-        help={tr(`Nominal = part quand tout le monde rend, plafond = maximum si les autres ne rendent pas. Applique a : ${tags.join(', ') || '?'}. "${defaultShare}" = toutes les equipes inconnues.`,
+      <Row label={tr('Équipes et parts de la farm', 'Teams and farm shares')}
+        help={tr(`Nominal = part quand tout le monde rend, plafond = maximum si les autres ne rendent pas. Appliqué à : ${tags.join(', ') || '?'}. "${defaultShare}" = toutes les équipes inconnues.`,
           `Nominal = share when everyone renders, cap = maximum when others do not. Applied to: ${tags.join(', ') || '?'}. "${defaultShare}" = every unknown team.`)}>
         {!state?.engine_shares && <div style={warnText}>{tr('Moteur injoignable : parts inconnues', 'Engine unreachable: shares unknown')}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 90px 28px', gap: 6, alignItems: 'center', fontSize: 11.5 }}>
-          <span style={hint}>{tr('Equipe (projet Tractor)', 'Team (Tractor project)')}</span>
+          <span style={hint}>{tr('Équipe (projet Tractor)', 'Team (Tractor project)')}</span>
           <span style={hint}>Nominal %</span><span style={hint}>{tr('Plafond %', 'Cap %')}</span><span />
           {rows.map((r, i) => (
             <div key={i} style={{ display: 'contents' }}>
@@ -164,7 +164,7 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
           <button type="button" style={btn()} onClick={() => setRows(rs => [...rs.filter(r => r.name !== defaultShare), { name: '', nominal: 0, cap: NEW_TEAM_CAP }, ...rs.filter(r => r.name === defaultShare)])}>
-            <Plus size={11} />{tr('Equipe', 'Team')}
+            <Plus size={11} />{tr('Équipe', 'Team')}
           </button>
           <span style={nominalSum > 100 ? warnText : hint}>{tr(`Somme nominale : ${nominalSum} %`, `Nominal total: ${nominalSum} %`)}</span>
         </div>
@@ -172,7 +172,7 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" style={{ ...btn(true, true), ...disabledIf(busy || !state?.folder_ok || !rows.length) }} onClick={() => void write()}>
-          {tr('Ecrire limits.config', 'Write limits.config')}
+          {tr('Écrire limits.config', 'Write limits.config')}
         </button>
         <button type="button" style={{ ...btn(), ...disabledIf(busy) }} onClick={() => void reload()}
           title={tr('Le moteur relit limits.config (sinon les changements ne s\'appliquent pas)', 'The engine rereads limits.config (else changes do not apply)')}>
@@ -180,7 +180,7 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
         </button>
         <button type="button" style={btn()} onClick={lock}><Lock size={11} />{tr('Verrouiller', 'Lock')}</button>
       </div>
-      {written && <div style={warnText}>{tr('Ecrit : recharger le moteur pour appliquer.', 'Written: reload the engine to apply.')}</div>}
+      {written && <div style={warnText}>{tr('Écrit : recharger le moteur pour appliquer.', 'Written: reload the engine to apply.')}</div>}
     </Section>
   )
 }
