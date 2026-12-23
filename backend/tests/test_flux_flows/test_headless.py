@@ -146,7 +146,7 @@ class Worker(unittest.TestCase):
                            "b": ("action.batch", {"script": str(script), "scenes": [bad, c]})},
                           ["ev.then->b.exec"])
             rec = h.run_flow(stop, checked=False)
-        self.assertIn("arret a la premiere erreur", rec["nodes"]["b"]["error"])
+        self.assertIn("arrêt à la première erreur", rec["nodes"]["b"]["error"])
         dry = h.run_flow(batch, mode="dry", checked=False)
         self.assertTrue(any("3 scene(s), 3 lancement(s) de hython" in r["text_fr"] for r in dry["report"]))
 

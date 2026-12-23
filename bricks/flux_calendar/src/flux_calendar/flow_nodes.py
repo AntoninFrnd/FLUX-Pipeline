@@ -54,10 +54,10 @@ def use_calendar(host: CalendarHost) -> None:
 _OPT_EXEC = port(
     "exec",
     "exec",
-    "Optionnel : relie, la lecture se fait a cet endroit du flow",
+    "Optionnel : relié, la lecture se fait à cet endroit du flow",
     "Optional: linked, the read runs at this point of the flow",
 )
-_OPT_THEN = port("then", "exec", "Suite (si exec est relie)", "Next step (when exec is linked)")
+_OPT_THEN = port("then", "exec", "Suite (si exec est relié)", "Next step (when exec is linked)")
 _PROJECT = port("project", "str", "Projet (vide : celui du flow)", "Project (empty: the flow's one)", "DEMO")
 
 
@@ -72,7 +72,7 @@ _PROJECT = port("project", "str", "Projet (vide : celui du flow)", "Project (emp
     outputs=[
         _OPT_THEN,
         port(
-            "items", "list[publish]", "Publishs trouves, du plus ancien au plus recent", "Publishes found, oldest first"
+            "items", "list[publish]", "Publishs trouvés, du plus ancien au plus récent", "Publishes found, oldest first"
         ),
         port("count", "int", "Nombre de publishs", "Number of publishes", 3),
         port("first", "publish", "Premier publish (vide si aucun)", "First publish (empty when none)"),
@@ -89,21 +89,21 @@ _PROJECT = port("project", "str", "Projet (vide : celui du flow)", "Project (emp
         port(
             "date_to",
             "str",
-            "Dernier jour de la plage (vide : le meme jour)",
+            "Dernier jour de la plage (vide : le même jour)",
             "Last day of the range (empty: the same day)",
             "2026-10-23",
         ),
         port(
             "soft",
             "pattern",
-            "Logiciels (maya, houdini...) ; une image ou video est gardee",
+            "Logiciels (maya, houdini...) ; une image ou vidéo est gardée",
             "Softs (maya, houdini...); an image or video is kept",
             "maya houdini",
         ),
         port(
             "type",
             "pattern",
-            "Types : scene, usd, cache, texture, image, video, capture",
+            "Types : scène, usd, cache, texture, image, video, capture",
             "Types: scene, usd, cache, texture, image, video, capture",
             "capture",
         ),
@@ -114,7 +114,7 @@ _PROJECT = port("project", "str", "Projet (vide : celui du flow)", "Project (emp
     aliases=["publishs", "playblast", "daily", "recherche publish"],
     doc_fr=(
         "Liste les publishs du projet sur une date ou une plage, filtres par logiciel, type, nom ou "
-        "artiste. Soft, type et version sont deduits du nom et de l'extension. Lecture."
+        "artiste. Soft, type et version sont déduits du nom et de l'extension. Lecture."
     ),
     doc_en=(
         "Lists the project publishes on a day or a range, filtered by soft, type, name or artist. "
@@ -124,7 +124,7 @@ _PROJECT = port("project", "str", "Projet (vide : celui du flow)", "Project (emp
 def find_publishes(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """The publishes of the project between two days, filtered, oldest first."""
     if _host is None:
-        raise NodeError("Pas de journal de publishs : l'hote FLUX n'a pas branche le calendrier")
+        raise NodeError("Pas de journal de publishs : l'hôte FLUX n'a pas branché le calendrier")
 
     project = _project_name(ctx, inputs.get("project"))
     start = _day(params.get("date"), "date", date.today())
@@ -160,7 +160,7 @@ def _day(value: object, what: str, default: date) -> date:
         return date.fromisoformat(text[:10])
     except ValueError:
         raise NodeError(
-            f"{what} : date attendue (today, yesterday ou AAAA-MM-JJ), recu `{value}`", code=ERROR_INVALID
+            f"{what} : date attendue (today, yesterday ou AAAA-MM-JJ), reçu `{value}`", code=ERROR_INVALID
         ) from None
 
 

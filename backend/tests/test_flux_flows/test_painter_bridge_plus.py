@@ -144,7 +144,7 @@ class Nodes(_SecretEnv):
         self.srv = FakeTcpJson(lambda req: {"status": "ok"} if req.get("action") == "ping"
                                else {"status": "error", "msg": f"unknown action: {req.get('action')}"}).start()
         rec, _ = run_node("painter", "dcc.sp_save_scene", self.srv.port)
-        self.assertIn("reinstalle le bridge", rec["nodes"]["n"]["error"])
+        self.assertIn("réinstalle le bridge", rec["nodes"]["n"]["error"])
 
 
 class BridgeScript(unittest.TestCase):

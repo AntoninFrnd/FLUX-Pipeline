@@ -125,7 +125,7 @@ def asset_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     # A bare name shared by two types cannot be guessed: the artist writes type/name.
     if len(hits) > 1:
         types = ", ".join(sorted(_field(asset, "type") for asset in hits))
-        raise NodeError(f"Asset `{asset_name}` ambigu ({types}) : ecris type/nom", code=ERROR_INVALID)
+        raise NodeError(f"Asset `{asset_name}` ambigu ({types}) : écris type/nom", code=ERROR_INVALID)
     if not hits:
         return {"found": False, "type": asset_type or None, "folder": None, "record": {}}
 
@@ -141,7 +141,7 @@ def asset_info(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     icon="Clapperboard",
     inputs=[
         _PROJECT,
-        port("seq", "str", "Sequence (token seq)", "Sequence (seq token)", "010", required=True, tokens="seq"),
+        port("seq", "str", "Séquence (token seq)", "Sequence (seq token)", "010", required=True, tokens="seq"),
         port("shot", "str", "Plan (token shot)", "Shot (shot token)", "0010", required=True, tokens="shot"),
     ],
     outputs=[
@@ -215,14 +215,14 @@ def list_assets(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "seq",
             "pattern",
-            "Motif sur la sequence (vide : toutes)",
+            "Motif sur la séquence (vide : toutes)",
             "Pattern on the sequence (empty: all)",
             "01*",
         ),
     ],
     shelf=48,
     aliases=["plans", "shots", "liste plans"],
-    doc_fr="Liste les plans de la Production (seq/shot), filtres par sequence.",
+    doc_fr="Liste les plans de la Production (seq/shot), filtrés par séquence.",
     doc_en="Lists the Production shots (seq/shot), filtered by sequence.",
 )
 def list_shots(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -245,7 +245,7 @@ def list_shots(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 def simulate_archive(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """Where the path would be archived; moves nothing."""
-    path = as_path(ctx, inputs.get("path"), "chemin a archiver")
+    path = as_path(ctx, inputs.get("path"), "chemin à archiver")
     root, rel = _archive_rel(ctx, path)
 
     destination = archive_destination(root, rel, _artist(ctx))
@@ -273,17 +273,17 @@ def simulate_archive(ctx: NodeContext, inputs: Values, params: Values) -> Values
             required=True,
         ),
     ],
-    outputs=[*_EXITS, port("archived_to", "path", "Ou il a ete archive", "Where it was archived")],
+    outputs=[*_EXITS, port("archived_to", "path", "Où il a été archivé", "Where it was archived")],
     effect=True,
     simulate=simulate_archive,
     shelf=81,
     aliases=["archiver", "ranger", "corbeille"],
-    doc_fr="Deplace un fichier ou un dossier du projet dans ARCHIVE/<date>_<ARTISTE>/. N'efface jamais.",
+    doc_fr="Déplace un fichier ou un dossier du projet dans ARCHIVE/<date>_<ARTISTE>/. N'efface jamais.",
     doc_en="Moves a project file or folder into ARCHIVE/<date>_<ARTIST>/. Never erases.",
 )
 def archive(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     """Move a file or folder of the run's project into its ARCHIVE."""
-    path = as_path(ctx, inputs.get("path"), "chemin a archiver")
+    path = as_path(ctx, inputs.get("path"), "chemin à archiver")
     root, rel = _archive_rel(ctx, path)
     if not path.exists():
         raise NodeError(f"Chemin introuvable : {path}")
@@ -307,7 +307,7 @@ def archive(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 def _plugged_host() -> ProductionHost:
     if _host is None:
-        raise NodeError("Pas de Production branchee : l'hote n'a pas donne ses projets (use_production)")
+        raise NodeError("Pas de Production branchée : l'hôte n'a pas donné ses projets (use_production)")
     return _host
 
 

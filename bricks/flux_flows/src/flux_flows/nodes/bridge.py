@@ -27,7 +27,7 @@ _SOFT = port(
 _PORT = port(
     "port", "int", "Port du bridge (vide = port de base du logiciel)", "Bridge port (empty = base port)", 48884
 )
-_TIMEOUT = port("timeout_s", "float", "Delai maximal en secondes", "Maximum delay in seconds", 60, default=60)
+_TIMEOUT = port("timeout_s", "float", "Délai maximal en secondes", "Maximum delay in seconds", 60, default=60)
 
 
 def _port(value: Value) -> int | None:
@@ -85,14 +85,14 @@ def _sim_launch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[
         dc.EXEC,
         _SOFT,
-        port("scene", "path", "Scene a ouvrir (optionnel)", "Scene to open (optional)", "$FLUX/PROJ/shot010_v003.hip"),
+        port("scene", "path", "Scène à ouvrir (optionnel)", "Scene to open (optional)", "$FLUX/PROJ/shot010_v003.hip"),
     ],
-    outputs=[dc.THEN, dc.ERR, port("launched", "bool", "Vrai si le logiciel a demarre", "True when started", True)],
+    outputs=[dc.THEN, dc.ERR, port("launched", "bool", "Vrai si le logiciel a démarré", "True when started", True)],
     effect=True,
     simulate=_sim_launch,
     shelf=151,
     aliases=["lancer", "ouvrir logiciel", "start"],
-    doc_fr="Lance un logiciel detache de FLUX (fermer FLUX ne le ferme pas), avec une scene si donnee.",
+    doc_fr="Lance un logiciel détaché de FLUX (fermer FLUX ne le ferme pas), avec une scène si donnée.",
     doc_en="Starts a software detached from FLUX (closing FLUX does not close it), with a scene if given.",
 )
 def launch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -101,13 +101,13 @@ def launch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         scene = str(as_path(ctx, scene, "scene"))
     started = dc.bridge(primitives.launch, str(inputs.get("soft") or ""), scene)
     if not started:
-        raise NodeError(f"{inputs.get('soft')} : executable introuvable (Parametres > Logiciels)")
+        raise NodeError(f"{inputs.get('soft')} : executable introuvable (Paramètres > Logiciels)")
     ctx.log(f"{inputs.get('soft')} lance" + (f" sur {scene}" if scene else ""))
     return {"launched": True}
 
 
 def _sim_wait(ctx: NodeContext, inputs: Values, params: Values) -> Values:
-    text = f"attendrait le bridge {inputs.get('soft')} (saute en essai a blanc)"
+    text = f"attendrait le bridge {inputs.get('soft')} (sauté en essai à blanc)"
     return {
         "lines": [{"kind": "skip", "text_fr": text}],
         "outputs": {"version": "", "port": _port(inputs.get("port")) or 0},
@@ -123,7 +123,7 @@ def _sim_wait(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         dc.THEN,
         dc.ERR,
         port("version", "str", "Version du logiciel", "Software version", "20.5.410"),
-        port("port", "int", "Port qui a repondu", "Port that answered", 48884),
+        port("port", "int", "Port qui a répondu", "Port that answered", 48884),
     ],
     params=[
         _TIMEOUT,
@@ -133,8 +133,8 @@ def _sim_wait(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=_sim_wait,
     shelf=152,
     aliases=["attendre", "pret", "ready"],
-    doc_fr="Attend que le bridge du logiciel reponde (ping de plus en plus espace) ; sans port, le premier "
-    "port de sa plage qui repond.",
+    doc_fr="Attend que le bridge du logiciel réponde (ping de plus en plus espace) ; sans port, le premier "
+    "port de sa plage qui répond.",
     doc_en="Waits until the software bridge answers (pings further and further apart); without a port, the "
     "first port of its range that answers.",
 )
@@ -158,12 +158,12 @@ def wait_ready(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[dc.EXEC_OPT, _SOFT, _PORT],
     outputs=[
         dc.THEN_OPT,
-        port("ok", "bool", "Vrai si le bridge repond", "True when the bridge answers", True),
+        port("ok", "bool", "Vrai si le bridge répond", "True when the bridge answers", True),
         port("version", "str", "Version du logiciel", "Software version", "2024.2"),
     ],
     shelf=153,
     aliases=["ping", "connecte", "alive"],
-    doc_fr="Le bridge du logiciel repond-il ? Lecture, ne leve pas d'erreur (ok faux).",
+    doc_fr="Le bridge du logiciel répond-il ? Lecture, ne leve pas d'erreur (ok faux).",
     doc_en="Does the software bridge answer? Read only, never fails (ok false).",
 )
 def bridge_ping(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -177,19 +177,19 @@ def bridge_ping(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     icon="Cable",
     inputs=[
         dc.EXEC,
-        port("payload", "dict", "Requete JSON (une ligne)", "JSON request (one line)", {"cmd": "ping"}, required=True),
+        port("payload", "dict", "Requête JSON (une ligne)", "JSON request (one line)", {"cmd": "ping"}, required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("response", "dict", "Reponse JSON", "JSON answer", {"ok": True})],
+    outputs=[dc.THEN, dc.ERR, port("response", "dict", "Réponse JSON", "JSON answer", {"ok": True})],
     params=[
         port("host", "str", "Hote", "Host", "127.0.0.1", default="127.0.0.1"),
         port("port", "int", "Port du bridge", "Bridge port", 7020, required=True),
         _TIMEOUT,
     ],
     effect=True,
-    simulate=_sim_send("la requete TCP"),
+    simulate=_sim_send("la requête TCP"),
     shelf=154,
     aliases=["tcp", "json", "socket"],
-    doc_fr="Envoie une requete JSON (une ligne) a un bridge TCP et rend sa reponse.",
+    doc_fr="Envoie une requête JSON (une ligne) à un bridge TCP et rend sa réponse.",
     doc_en="Sends a one line JSON request to a TCP bridge and returns its answer.",
 )
 def tcp_json_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -212,7 +212,7 @@ def tcp_json_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "HttpCall",
     icon="Globe",
     inputs=[dc.EXEC, port("body", "dict", "Corps JSON (POST)", "JSON body (POST)", {"code": "result = hou.frame()"})],
-    outputs=[dc.THEN, dc.ERR, port("response", "dict", "Reponse JSON", "JSON answer", {"ok": True})],
+    outputs=[dc.THEN, dc.ERR, port("response", "dict", "Réponse JSON", "JSON answer", {"ok": True})],
     params=[
         port("port", "int", "Port HTTP", "HTTP port", 48884, required=True),
         port("path", "str", "Chemin (/run, /state, /ping)", "Path (/run, /state, /ping)", "/run", required=True),
@@ -220,10 +220,10 @@ def tcp_json_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         _TIMEOUT,
     ],
     effect=True,
-    simulate=_sim_send("la requete HTTP"),
+    simulate=_sim_send("la requête HTTP"),
     shelf=155,
     aliases=["http", "houdini", "rest"],
-    doc_fr="Requete HTTP JSON vers un bridge facon Houdini (127.0.0.1).",
+    doc_fr="Requête HTTP JSON vers un bridge façon Houdini (127.0.0.1).",
     doc_en="JSON HTTP request to a Houdini style bridge (127.0.0.1).",
 )
 def http_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -245,15 +245,15 @@ def http_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     icon="SquareTerminal",
     inputs=[
         dc.EXEC,
-        port("code", "str", "Code Python envoye a Maya", "Python code sent to Maya", "cmds.ls(sl=True)", required=True),
+        port("code", "str", "Code Python envoyé à Maya", "Python code sent to Maya", "cmds.ls(sl=True)", required=True),
     ],
-    outputs=[dc.THEN, dc.ERR, port("response", "str", "Reponse brute du commandPort", "Raw commandPort answer")],
+    outputs=[dc.THEN, dc.ERR, port("response", "str", "Réponse brute du commandPort", "Raw commandPort answer")],
     params=[port("port", "int", "Port du commandPort", "commandPort port", 7001, required=True), _TIMEOUT],
     effect=True,
     simulate=_sim_send("le code"),
     shelf=156,
     aliases=["maya", "commandport", "mel"],
-    doc_fr="Envoie du code Python au commandPort de Maya et rend la reponse brute.",
+    doc_fr="Envoie du code Python au commandPort de Maya et rend la réponse brute.",
     doc_en="Sends Python code to the Maya commandPort and returns the raw answer.",
 )
 def command_port_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -271,17 +271,17 @@ def command_port_call(ctx: NodeContext, inputs: Values, params: Values) -> Value
     "bridge.file_mailbox_call",
     "FileMailboxCall",
     icon="Mailbox",
-    inputs=[dc.EXEC, port("payload", "dict", "Requete JSON", "JSON request", {"action": "info"}, required=True)],
-    outputs=[dc.THEN, dc.ERR, port("response", "dict", "Reponse JSON", "JSON answer", {"ok": True})],
+    inputs=[dc.EXEC, port("payload", "dict", "Requête JSON", "JSON request", {"action": "info"}, required=True)],
+    outputs=[dc.THEN, dc.ERR, port("response", "dict", "Réponse JSON", "JSON answer", {"ok": True})],
     params=[
         port("mailbox_dir", "dir", "Dossier de la boite (vide = Marvelous)", "Mailbox folder (empty = Marvelous)", ""),
         _TIMEOUT,
     ],
     effect=True,
-    simulate=_sim_send("la requete par fichiers"),
+    simulate=_sim_send("la requête par fichiers"),
     shelf=157,
     aliases=["marvelous", "fichiers", "mailbox", "boite"],
-    doc_fr="Envoie une requete par une boite a fichiers (protocole Marvelous) et attend la reponse.",
+    doc_fr="Envoie une requête par une boîte à fichiers (protocole Marvelous) et attend la réponse.",
     doc_en="Sends a request through a file mailbox (Marvelous protocol) and waits for the answer.",
 )
 def file_mailbox_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -302,19 +302,19 @@ def file_mailbox_call(ctx: NodeContext, inputs: Values, params: Values) -> Value
     "bridge.com_call",
     "ComCall",
     icon="Component",
-    inputs=[dc.EXEC, port("args", "dict", "Arguments nommes de la methode", "Named arguments of the method", {})],
+    inputs=[dc.EXEC, port("args", "dict", "Arguments nommés de la méthode", "Named arguments of the method", {})],
     outputs=[dc.THEN, dc.ERR, port("result", "any", "Valeur rendue", "Returned value")],
     params=[
         port(
             "prog_id", "str", "Objet COM (Photoshop.Application)", "COM object", "Photoshop.Application", required=True
         ),
-        port("method", "str", "Methode ou propriete", "Method or property", "Version", required=True),
+        port("method", "str", "Méthode ou propriété", "Method or property", "Version", required=True),
     ],
     effect=True,
     simulate=_sim_send("l'appel COM"),
     shelf=158,
     aliases=["com", "photoshop", "windows"],
-    doc_fr="Appelle une methode d'une application Windows deja ouverte par COM (ne la lance jamais).",
+    doc_fr="Appelle une méthode d'une application Windows déjà ouverte par COM (ne la lance jamais).",
     doc_en="Calls a method of an already open Windows application through COM (never starts it).",
 )
 def com_call(ctx: NodeContext, inputs: Values, params: Values) -> Values:

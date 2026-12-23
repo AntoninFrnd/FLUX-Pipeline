@@ -58,9 +58,9 @@ def _locate(ctx: NodeContext, inputs: Values) -> tuple[Path, page_data.DataSpec,
     ],
     shelf=1,
     aliases=["inputs page reader", "page reader", "bouton", "button", "page", "tool", "start", "depart", "formulaire"],
-    doc_fr="Part quand on clique un bouton d'une page TOOL : chaque bouton est une sortie d'execution a relier a "
+    doc_fr="Part quand on clique un bouton d'une page TOOL : chaque bouton est une sortie d'execution à relier à "
     "l'exec du node suivant ; chaque champ est une sortie de valeur. "
-    "Lance par un autre depart (Horaire, Run), les champs donnent les valeurs par defaut de la page.",
+    "Lance par un autre depart (Horaire, Run), les champs donnent les valeurs par défaut de la page.",
     doc_en="Starts when a TOOL page button is clicked: each button is an exec output to link to the exec of "
     "the next node; each field is a value output. "
     "Started another way (Schedule, Run), the fields give the page defaults.",
@@ -85,9 +85,9 @@ async def page_event(ctx: NodeContext, inputs: Values, params: Values) -> Values
     icon="Database",
     outputs=[
         port("then", "exec", "Suite du flow", "Next step"),
-        port("record", "dict", "L'enregistrement ajoute ou modifie", "The record added or changed", _RECORD),
-        port("user", "str", "Qui l'a ecrit", "Who wrote it", "ADAM"),
-        port("project", "str", "Projet des donnees (vide = equipe)", "Project of the data (empty = team)", "MYPROJ"),
+        port("record", "dict", "L'enregistrement ajouté ou modifié", "The record added or changed", _RECORD),
+        port("user", "str", "Qui l'a écrit", "Who wrote it", "ADAM"),
+        port("project", "str", "Projet des données (vide = équipe)", "Project of the data (empty = team)", "MYPROJ"),
     ],
     params=[
         port("page", "str", "Id de la page TOOL", "TOOL page id", "team", required=True, wirable=False),
@@ -95,7 +95,7 @@ async def page_event(ctx: NodeContext, inputs: Values, params: Values) -> Values
         port(
             "on",
             "str",
-            "added (nouveau), changed (modifie) ou any",
+            "added (nouveau), changed (modifié) ou any",
             "added, changed or any",
             "added",
             default="added",
@@ -105,7 +105,7 @@ async def page_event(ctx: NodeContext, inputs: Values, params: Values) -> Values
         port(
             "every_s",
             "int",
-            "Frequence de lecture en secondes (min 5)",
+            "Fréquence de lecture en secondes (min 5)",
             "Read frequency in seconds (min 5)",
             10,
             default=10,
@@ -114,8 +114,8 @@ async def page_event(ctx: NodeContext, inputs: Values, params: Values) -> Values
     ],
     shelf=8,
     aliases=["donnees", "message", "page", "data", "nouveau"],
-    doc_fr="Part pour chaque enregistrement ajoute (ou modifie) dans une collection d'une page TOOL, quel que "
-    "soit le poste qui l'a ecrit. La premiere lecture sert de base.",
+    doc_fr="Part pour chaque enregistrement ajouté (ou modifié) dans une collection d'une page TOOL, quel que "
+    "soit le poste qui l'a écrit. La première lecture sert de base.",
     doc_en="Starts for each record added (or changed) in a collection of a TOOL page, whatever the computer "
     "that wrote it. The first read is a baseline.",
 )
@@ -145,7 +145,7 @@ async def page_data_event(ctx: NodeContext, inputs: Values, params: Values) -> V
         port(
             "records",
             "list[dict]",
-            "Les enregistrements, du plus ancien au plus recent",
+            "Les enregistrements, du plus ancien au plus récent",
             "The records, oldest first",
             [_RECORD],
         ),
@@ -180,14 +180,14 @@ def _simulate_write(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         dc.EXEC,
         _PAGE,
         _COLL,
-        port("fields", "dict", "Champs a ecrire", "Fields to write", {"text": "Rendu fini"}),
-        port("rid", "str", "Enregistrement a modifier (vide = un nouveau)", "Record to change (empty = a new one)"),
+        port("fields", "dict", "Champs à écrire", "Fields to write", {"text": "Rendu fini"}),
+        port("rid", "str", "Enregistrement à modifier (vide = un nouveau)", "Record to change (empty = a new one)"),
         port("project", "str", "Projet (vide = celui du run)", "Project (empty = the run's)", "MYPROJ"),
     ],
     outputs=[
         dc.THEN,
         dc.ERR,
-        port("rid", "str", "Id de l'enregistrement ecrit", "Id of the record written", "ADAM_18c2_ab12"),
+        port("rid", "str", "Id de l'enregistrement écrit", "Id of the record written", "ADAM_18c2_ab12"),
     ],
     params=[
         port(
@@ -214,10 +214,10 @@ async def page_data_write(ctx: NodeContext, inputs: Values, params: Values) -> V
     rid = str(inputs.get("rid") or "") or None
     op = str(params.get("op") or "put")
     if op == "del" and not rid:
-        raise NodeError("del sans rid : relie l'id de l'enregistrement a supprimer")
+        raise NodeError("del sans rid : relie l'id de l'enregistrement à supprimer")
     fields: object = inputs.get("fields") or {}
     if not isinstance(fields, dict):
-        raise NodeError("fields doit etre un dict (ex. JsonValue)")
+        raise NodeError("fields doit être un dict (ex. JsonValue)")
     change: Values = {"op": op if op == "del" else "put"}
     if rid:
         change["rid"] = rid

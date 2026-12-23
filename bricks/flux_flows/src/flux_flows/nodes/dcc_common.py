@@ -25,13 +25,13 @@ EXEC = port("exec", "exec", required=True)
 EXEC_OPT = port(
     "exec",
     "exec",
-    "Optionnel : relie, la lecture se fait a cet endroit du flow",
+    "Optionnel : relié, la lecture se fait à cet endroit du flow",
     "Optional: linked, the read runs at this point of the flow",
 )
 THEN = port("then", "exec")
-THEN_OPT = port("then", "exec", "Suite (si exec est relie)", "Next step (when exec is linked)")
+THEN_OPT = port("then", "exec", "Suite (si exec est relié)", "Next step (when exec is linked)")
 ERR = port("on_error", "exec")
-SKIPPED_FR = "saute (essai a blanc) : aucune instance ouverte"
+SKIPPED_FR = "sauté (essai à blanc) : aucune instance ouverte"
 
 
 def flag(name: str, doc_fr: str, doc_en: str) -> Port:
@@ -39,8 +39,8 @@ def flag(name: str, doc_fr: str, doc_en: str) -> Port:
     return port(name, "bool", doc_fr, doc_en, False, default=False, wirable=False)
 
 
-OVERWRITE = flag("overwrite", "Ecraser un fichier existant", "Overwrite an existing file")
-DISCARD = flag("discard_changes", "Perdre les modifications non enregistrees", "Drop unsaved changes")
+OVERWRITE = flag("overwrite", "Écraser un fichier existant", "Overwrite an existing file")
+DISCARD = flag("discard_changes", "Perdre les modifications non enregistrées", "Drop unsaved changes")
 INCREMENT = flag("increment", "Ajoute _vNNN (version suivante libre)", "Adds _vNNN (next free version)")
 # The ``destructive`` condition of the nodes that carry one of those two boxes.
 IF_OVERWRITE = {"param": "overwrite", "equals": True}
@@ -48,7 +48,7 @@ IF_DISCARD = {"param": "discard_changes", "equals": True}
 
 PICK_LABELS = {
     "active": ("Instance active (choisie dans FLUX)", "Active instance (chosen in FLUX)"),
-    "scene": ("Celle qui a la scene ouverte", "The one with the scene open"),
+    "scene": ("Celle qui a la scène ouverte", "The one with the scene open"),
     "pid": ("Par process (pid)", "By process (pid)"),
 }
 
@@ -70,7 +70,7 @@ def session_port(soft: str, label: str) -> Port:
 def need_session(ctx: NodeContext, inputs: Values) -> session.Session:
     found = inputs.get("session")
     if found is None:
-        dry_note = " (essai a blanc)" if ctx.dry else ""
+        dry_note = " (essai à blanc)" if ctx.dry else ""
         raise NodeError("Pas de session : l'Instance n'a rien ouvert" + dry_note)
     if not isinstance(found, session.Session):
         raise NodeError("`session` n'est pas une session de logiciel (relie un node Instance)")
@@ -142,7 +142,7 @@ def path_input(ctx: NodeContext, value: Value, what: str = "chemin", required: b
 
 def exists_guard(path: str, overwrite: bool) -> None:
     if Path(path).exists() and not overwrite:
-        raise NodeError(f"{path} existe deja : coche overwrite pour l'ecraser")
+        raise NodeError(f"{path} existe déjà : coche overwrite pour l'écraser")
 
 
 def next_version(path: str) -> str:
@@ -209,7 +209,7 @@ def run_script_node(
 
     def simulate(_ctx: NodeContext, inputs: Values, _params: Values) -> Values:
         shown = str(inputs.get("script") or inputs.get("code") or "")[:200]
-        line = SKIPPED_FR if inputs.get("session") is None else f"n'execute pas : {shown}"
+        line = SKIPPED_FR if inputs.get("session") is None else f"n'exécute pas : {shown}"
         return {"lines": [{"kind": "dcc", "text_fr": line}], "outputs": {"result": None, "log": ""}}
 
     def body(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -218,7 +218,7 @@ def run_script_node(
             before(ctx, target)
         response = target.run(script_code(ctx, inputs), float(params.get("timeout_s") or 600))
         if not response.get("ok"):
-            raise NodeError(str(response.get("error") or "le script a echoue"))
+            raise NodeError(str(response.get("error") or "le script a échoué"))
         return {"result": response.get("result"), "log": str(response.get("trace") or "")}
 
     flow_node(
@@ -228,7 +228,7 @@ def run_script_node(
         inputs=[
             EXEC,
             soft_session,
-            port("script", "path", "Fichier .py a executer", "Python file to run", "$FLUX/config/scripts/cleanup.py"),
+            port("script", "path", "Fichier .py à exécuter", "Python file to run", "$FLUX/config/scripts/cleanup.py"),
             port(
                 "code",
                 "str",
@@ -250,14 +250,14 @@ def run_script_node(
             port("result", "any", "Valeur de `result`", "Value of `result`"),
             port("log", "str", "Journal", "Log"),
         ],
-        params=[port("timeout_s", "float", "Delai maximal (s)", "Maximum delay (s)", 600, default=600)],
+        params=[port("timeout_s", "float", "Délai maximal (s)", "Maximum delay (s)", 600, default=600)],
         session=soft,
         effect=True,
         destructive=True,
         simulate=simulate,
         shelf=shelf,
         aliases=["script", "python", "code", "executer"],
-        doc_fr=f"Execute du Python dans {label} (fichier ou code) ; `args` donne des valeurs au code, `result` "
+        doc_fr=f"Exécute du Python dans {label} (fichier ou code) ; `args` donne des valeurs au code, `result` "
         "rend une valeur. Code libre : destructif par prudence.",
         doc_en=f"Runs Python in {label} (file or code); `args` gives values to the code, `result` returns "
         "a value. Free code: destructive by caution.",
@@ -282,7 +282,7 @@ def instance_node(soft: str, *, icon: str, shelf: int, headless: bool = True) ->
         port(
             "scene",
             "path",
-            "Scene : ouverte au lancement, ou cherchee avec pick scene",
+            "Scène : ouverte au lancement, ou cherchée avec pick scène",
             "Scene: opened at start, or looked for with pick scene",
             "$FLUX/PROJ/shot010_v003",
         ),
@@ -291,7 +291,7 @@ def instance_node(soft: str, *, icon: str, shelf: int, headless: bool = True) ->
         template = port(
             "template",
             "path",
-            "Headless : scene de depart si pas de scene",
+            "Headless : scène de départ si pas de scène",
             "Headless: starting scene when no scene",
             "$FLUX/config/templates/lookdev.hip",
         )
@@ -309,12 +309,12 @@ def instance_node(soft: str, *, icon: str, shelf: int, headless: bool = True) ->
             THEN,
             ERR,
             port("session", f"session[{spec.soft}]", f"Session {spec.label}", f"{spec.label} session"),
-            port("scene", "path", "Scene ouverte", "Open scene"),
+            port("scene", "path", "Scène ouverte", "Open scene"),
             port("version", "str", "Version du logiciel", "Software version"),
             port(
                 "state",
                 "str",
-                "live, headless, ou skipped en essai a blanc",
+                "live, headless, ou skipped en essai à blanc",
                 "live, headless, or skipped in a dry run",
                 "live",
             ),
@@ -335,7 +335,7 @@ def instance_node(soft: str, *, icon: str, shelf: int, headless: bool = True) ->
             port(
                 "pick",
                 "str",
-                "Quelle instance : active (choisie dans FLUX), scene, pid",
+                "Quelle instance : active (choisie dans FLUX), scène, pid",
                 "Which instance: active (chosen in FLUX), scene, pid",
                 "active",
                 default="active",
@@ -347,7 +347,7 @@ def instance_node(soft: str, *, icon: str, shelf: int, headless: bool = True) ->
             port(
                 "wait_s",
                 "float",
-                "Attente du bridge apres ouverture (s)",
+                "Attente du bridge après ouverture (s)",
                 "Wait for the bridge after opening (s)",
                 60,
                 default=60,
@@ -358,9 +358,9 @@ def instance_node(soft: str, *, icon: str, shelf: int, headless: bool = True) ->
         effect=True,
         simulate=simulate,
         licence={"param": "mode", "equals": "headless"} if headless else None,
-        doc_fr=f"Session {spec.label} : se connecte a l'instance ouverte (choisie dans FLUX, par scene ou "
+        doc_fr=f"Session {spec.label} : se connecte à l'instance ouverte (choisie dans FLUX, par scène ou "
         f"par process), sinon ouvre {spec.label} et attend son bridge ; en headless, lance "
-        f"{spec.headless or 'un worker'} sans interface (une licence pour tout le run, ferme a la fin).",
+        f"{spec.headless or 'un worker'} sans interface (une licence pour tout le run, fermé à la fin).",
         doc_en=f"{spec.label} session: connects to the open instance (chosen in FLUX, by scene or by "
         f"process), else opens {spec.label} and waits for its bridge; headless starts "
         f"{spec.headless or 'a worker'} without UI (one licence for the whole run, closed at the end).",
@@ -384,7 +384,7 @@ def instance_body(ctx: NodeContext, inputs: Values, params: Values, spec: softs.
         template = path_input(ctx, inputs.get("template"), "template", required=False)
         opened = bridge(headless.start_worker, spec.soft, scene or template, cancelled=ctx.cancelled)
         ctx.add_cleanup(opened.close)
-        ctx.log(f"{spec.headless} lance (pid {opened.pid}) : une licence {spec.label} pour la duree du run")
+        ctx.log(f"{spec.headless} lancé (pid {opened.pid}) : une licence {spec.label} pour la durée du run")
         state = "headless"
     else:
         opened = bridge(
@@ -408,7 +408,7 @@ def instance_simulate(ctx: NodeContext, inputs: Values, params: Values, spec: so
     scene = path_input(ctx, inputs.get("scene"), "scene", required=False)
     skipped = {"session": None, "scene": scene, "version": "", "state": "skipped"}
     if mode == "headless":
-        text = f"lancerait {spec.headless} (1 licence {spec.label}), saute en essai a blanc"
+        text = f"lancerait {spec.headless} (1 licence {spec.label}), sauté en essai à blanc"
         return {"lines": [{"kind": "licence", "text_fr": text}], "outputs": skipped}
 
     why = ""
@@ -424,17 +424,17 @@ def instance_simulate(ctx: NodeContext, inputs: Values, params: Values, spec: so
         try:
             live = session.live_session(spec.soft, found.get("port"), found.get("pid"))
             live.scene = session.scene_of(spec.soft, live.port) if live.port else ""
-            text = f"se connecterait a {live.label} (lectures seulement en essai a blanc)"
+            text = f"se connecterait a {live.label} (lectures seulement en essai à blanc)"
             outputs = {"session": live, "scene": live.scene, "version": "", "state": "live"}
             return {"lines": [{"kind": "dcc", "text_fr": text}], "outputs": outputs}
         except Exception as exc:  # noqa: BLE001  <same>
             why = str(exc)
 
     if mode == "live_connect_only":
-        text = f"aucune instance {spec.label} : le run echouerait (live_connect_only)"
+        text = f"aucune instance {spec.label} : le run échouerait (live_connect_only)"
     else:
         opened_with = f" avec {scene}" if scene else ""
-        text = f"ouvrirait {spec.label}{opened_with}, saute en essai a blanc"
+        text = f"ouvrirait {spec.label}{opened_with}, sauté en essai à blanc"
     if why:
         text += f" ({why})"
     return {"lines": [{"kind": "dcc", "text_fr": text, "path": scene or None}], "outputs": skipped}
@@ -444,7 +444,7 @@ def mode_labels(spec: softs.Soft, modes: tuple[str, ...]) -> dict[str, tuple[str
     """Readable menu entries of the Instance modes."""
     worker = spec.headless or "worker"
     labels = {
-        "live_connect_or_open": ("Se connecter ou ouvrir (defaut)", "Connect or open (default)"),
+        "live_connect_or_open": ("Se connecter ou ouvrir (défaut)", "Connect or open (default)"),
         "live_connect_only": ("Se connecter seulement", "Connect only"),
         "headless": (f"Sans interface ({worker}, 1 licence)", f"No UI ({worker}, 1 licence)"),
     }

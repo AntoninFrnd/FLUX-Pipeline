@@ -132,7 +132,7 @@ class WhileLoop(unittest.TestCase):
     def test_not_a_bool(self):
         f = flow({"n1": "event.manual", "w": ("operator.while_begin", {"condition": "yes"}),
                   "e": ("operator.while_end", {"begin": "w"})}, ["n1.then->w.exec"])
-        self.assertIn("booleen", run_flow(f)["nodes"]["w"]["error"])
+        self.assertIn("booléen", run_flow(f)["nodes"]["w"]["error"])
 
 
 class BreakLoop(unittest.TestCase):

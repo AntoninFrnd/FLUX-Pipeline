@@ -26,7 +26,7 @@ _SOFT = port(
 _ARGS = port(
     "args", "dict", "Valeurs lisibles par le script dans `args`", "Values the script reads in `args`", {"frame": 1001}
 )
-_TIMEOUT = port("timeout_s", "float", "Delai maximal par scene (s)", "Maximum delay per scene (s)", 600, default=600)
+_TIMEOUT = port("timeout_s", "float", "Délai maximal par scène (s)", "Maximum delay per scene (s)", 600, default=600)
 
 
 def _script(ctx: NodeContext, value: Value) -> str:
@@ -63,7 +63,7 @@ def run_once(ctx: NodeContext, soft: str, scene: str, code: str, args: Values, t
 def _sim_one(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     soft = str(params.get("soft") or "houdini")
     exe = "hython" if soft == "houdini" else "mayapy"
-    scene = inputs.get("scene") or "scene vide"
+    scene = inputs.get("scene") or "scène vide"
     text = f"lancerait {exe} {inputs.get('script')} sur {scene} (1 licence)"
     return {"lines": [{"kind": "licence", "text_fr": text}], "outputs": {"result": {}, "log": ""}}
 
@@ -77,7 +77,7 @@ def _sim_one(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "scene",
             "path",
-            "Scene ouverte avant le script (vide = scene vide)",
+            "Scène ouverte avant le script (vide = scène vide)",
             "Scene opened before the script (empty = empty scene)",
             "$FLUX/PROJ/fx_v004.hip",
         ),
@@ -102,7 +102,7 @@ def _sim_one(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     licence=True,
     shelf=160,
     aliases=["headless", "hython", "mayapy", "batch", "sans interface"],
-    doc_fr="Lance un script Python dans hython ou mayapy (sans interface) sur une scene, puis ferme le "
+    doc_fr="Lance un script Python dans hython ou mayapy (sans interface) sur une scène, puis ferme le "
     "process. Une licence du logiciel pendant le script.",
     doc_en="Runs a Python script in hython or mayapy (no UI) on a scene, then closes the process. One "
     "licence of the software during the script.",
@@ -136,11 +136,11 @@ def _sim_batch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     icon="Layers",
     inputs=[
         dc.EXEC,
-        port("scenes", "list[path]", "Scenes a traiter", "Scenes to process", required=True),
+        port("scenes", "list[path]", "Scènes à traiter", "Scenes to process", required=True),
         port(
             "script",
             "path",
-            "Script Python lance sur chaque scene",
+            "Script Python lance sur chaque scène",
             "Python script run on each scene",
             "$FLUX/config/scripts/cache.py",
             required=True,
@@ -152,10 +152,10 @@ def _sim_batch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "results",
             "list[dict]",
-            "Un resultat par scene : scene, ok, result / error",
+            "Un résultat par scène : scène, ok, result / error",
             "One result per scene: scene, ok, result / error",
         ),
-        port("failed", "int", "Scenes en echec", "Failed scenes", 0),
+        port("failed", "int", "Scènes en échec", "Failed scenes", 0),
     ],
     params=[
         _SOFT,
@@ -164,7 +164,7 @@ def _sim_batch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "on_item_error",
             "str",
-            "stop : s'arrete a la premiere erreur ; continue : passe a la suite",
+            "stop : s'arrête à la première erreur ; continue : passe à la suite",
             "stop: stops at the first error; continue: goes on",
             "stop",
             default="stop",
@@ -174,7 +174,7 @@ def _sim_batch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "mode",
             "str",
-            "sequentiel (parallele : V2)",
+            "séquentiel (parallèle : V2)",
             "sequential (parallel: V2)",
             "sequential",
             default="sequential",
@@ -187,8 +187,8 @@ def _sim_batch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     licence=True,
     shelf=161,
     aliases=["batch", "lot", "scenes", "headless", "hython", "mayapy"],
-    doc_fr="Lance le meme script sur une liste de scenes, une apres l'autre, chacune dans son process hython / "
-    "mayapy ; s'arrete a la premiere erreur ou continue.",
+    doc_fr="Lance le même script sur une liste de scènes, une après l'autre, chacune dans son process hython / "
+    "mayapy ; s'arrête à la première erreur ou continue.",
     doc_en="Runs the same script on a list of scenes, one after the other, each in its own hython / mayapy "
     "process; stops at the first error or goes on.",
 )
@@ -198,7 +198,7 @@ def batch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         raise NodeError(f"soft `{soft}` : houdini ou maya")
     raw: Value = inputs.get("scenes") or list[Value]()
     if not isinstance(raw, list):
-        raise NodeError("scenes : liste de chemins attendue")
+        raise NodeError("scènes : liste de chemins attendue")
 
     code = _script(ctx, inputs.get("script"))
     results: list[Values] = []
@@ -218,5 +218,5 @@ def batch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         failed += 1
         ctx.log(f"{scene} : {outcome.get('error')}", "error")
         if params.get("on_item_error", "stop") != "continue":
-            raise NodeError(f"{scene} : {outcome.get('error')} (arret a la premiere erreur)")
+            raise NodeError(f"{scene} : {outcome.get('error')} (arrêt à la première erreur)")
     return {"results": results, "failed": failed}

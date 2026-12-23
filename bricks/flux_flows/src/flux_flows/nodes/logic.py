@@ -26,7 +26,7 @@ MAX_CASES = 8
     icon="GitBranch",
     inputs=[
         port("exec", "exec", required=True),
-        port("condition", "bool", "Condition a tester", "Condition to test", True, required=True),
+        port("condition", "bool", "Condition à tester", "Condition to test", True, required=True),
     ],
     outputs=[
         port("then", "exec", "Si vrai", "If true"),
@@ -35,13 +35,13 @@ MAX_CASES = 8
     ],
     shelf=20,
     aliases=["si", "condition", "branch"],
-    doc_fr="Une seule branche s'execute : then si la condition est vraie, else sinon.",
+    doc_fr="Une seule branche s'exécute : then si la condition est vraie, else sinon.",
     doc_en="Only one branch runs: then when the condition is true, else otherwise.",
 )
 async def if_(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     cond = inputs.get("condition")
     if not isinstance(cond, bool):
-        raise NodeError(f"If attend un booleen, recu {cond!r} : utilise Compare")
+        raise NodeError(f"If attend un booléen, reçu {cond!r} : utilise Compare")
     ctx.log("branche then" if cond else "branche else")
     return {EXEC_KEY: "then" if cond else "else"}
 
@@ -66,7 +66,7 @@ def _switch_cast(kind: str, value: Value) -> Value:
     icon="Split",
     inputs=[
         port("exec", "exec", required=True),
-        port("value", "any", "Valeur a comparer aux cas", "Value compared with the cases", "maya", required=True),
+        port("value", "any", "Valeur à comparer aux cas", "Value compared with the cases", "maya", required=True),
     ],
     outputs=[
         *(
@@ -89,7 +89,7 @@ def _switch_cast(kind: str, value: Value) -> Value:
     ],
     shelf=21,
     aliases=["cas", "selon", "switch"],
-    doc_fr="Prend la sortie du cas egal a la valeur (valeur exacte, pas de motif), sinon default.",
+    doc_fr="Prend la sortie du cas égal à la valeur (valeur exacte, pas de motif), sinon default.",
     doc_en="Takes the output of the case equal to the value (exact value, no pattern), else default.",
 )
 async def switch(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -153,7 +153,7 @@ def _ordered(op: str, a: Value, b: Value) -> bool:
     "Compare",
     icon="Scale",
     inputs=[
-        port("a", "any", "Premiere valeur", "First value", "shot_010.abc", required=True),
+        port("a", "any", "Première valeur", "First value", "shot_010.abc", required=True),
         port(
             "b",
             "any",
@@ -175,21 +175,21 @@ def _ordered(op: str, a: Value, b: Value) -> bool:
 async def compare(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     op = params.get("op") or "eq"
     if op not in _COMPARE_OPS:
-        raise NodeError(f"Operation inconnue '{op}' ({', '.join(_COMPARE_OPS)})", code="E_PARAM_INVALID")
+        raise NodeError(f"Opération inconnue '{op}' ({', '.join(_COMPARE_OPS)})", code="E_PARAM_INVALID")
     return {"result": _compare(op, inputs.get("a"), inputs.get("b"))}
 
 
 def _bool(value: Value, name: str) -> bool:
     if not isinstance(value, bool):
-        raise NodeError(f"`{name}` : booleen attendu, recu {value!r}")
+        raise NodeError(f"`{name}` : booléen attendu, reçu {value!r}")
     return value
 
 
 _BOOL_INPUTS = [
-    port("a", "bool", "Premier booleen", "First boolean", True, required=True),
-    port("b", "bool", "Deuxieme booleen", "Second boolean", True, required=True),
+    port("a", "bool", "Premier booléen", "First boolean", True, required=True),
+    port("b", "bool", "Deuxième booléen", "Second boolean", True, required=True),
     port("c", "bool", "Troisieme (optionnel)", "Third (optional)"),
-    port("d", "bool", "Quatrieme (optionnel)", "Fourth (optional)"),
+    port("d", "bool", "Quatrième (optionnel)", "Fourth (optional)"),
 ]
 
 
@@ -240,7 +240,7 @@ async def or_(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     outputs=[port("result", "bool", "Le contraire", "The opposite", False)],
     shelf=25,
     aliases=["non", "not", "inverse"],
-    doc_fr="Le contraire du booleen.",
+    doc_fr="Le contraire du booléen.",
     doc_en="The opposite of the boolean.",
 )
 async def not_(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -268,7 +268,7 @@ async def is_empty(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "logic.exists",
     "Exists",
     icon="FileSearch",
-    inputs=[port("path", "path", "Chemin a tester", "Path to test", "$FLUX/DAILY", required=True)],
+    inputs=[port("path", "path", "Chemin à tester", "Path to test", "$FLUX/DAILY", required=True)],
     outputs=[
         port("result", "bool", "Vrai si le chemin existe", "True when the path exists", True),
         port("is_dir", "bool", "Vrai si c'est un dossier", "True when it is a folder", True),

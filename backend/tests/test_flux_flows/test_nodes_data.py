@@ -62,7 +62,7 @@ class PythonValue(_Base):
 
     def test_errors(self):
         path = self._module("X = compute()\ndef f():\n    Y = 1\n")
-        with self.assertRaisesRegex(NodeError, "jamais execute"):
+        with self.assertRaisesRegex(NodeError, "jamais exécuté"):
             call(self.ctx, "data.python_value", params={"file": str(path), "name": "X"})
         with self.assertRaisesRegex(NodeError, "n'est pas defini"):
             call(self.ctx, "data.python_value", params={"file": str(path), "name": "Y"})   # not top level

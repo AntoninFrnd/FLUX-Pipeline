@@ -104,7 +104,7 @@ class ChoiceLabelsTest(unittest.TestCase):
             mode = {p["name"]: p for p in _spec(node_type).to_dict()["params"]}["mode"]
             self.assertEqual(mode["choices"], ["live_connect_or_open", "live_connect_only", "headless"])
             self.assertIsNone(mode["reserved"], node_type)
-            self.assertIn("defaut", mode["choice_labels"]["live_connect_or_open"]["fr"])
+            self.assertIn("défaut", mode["choice_labels"]["live_connect_or_open"]["fr"])
             self.assertIn("mayapy", mode["choice_labels"]["headless"]["fr"])
             self.assertNotEqual(mode["doc_fr"], "Mode", node_type)   # the subflow node takes the core doc
 
@@ -169,7 +169,7 @@ class CopyIntoFolderTest(_FsCase):
     def test_auto_trailing_slash_creates_the_folder(self):
         src = self.write("a.txt", "A")
         sim = self.sim("action.copy", {"source": str(src), "dest": "deliv/day/"})
-        self.assertIn("creerait le dossier", sim["lines"][0]["text_fr"])
+        self.assertIn("créerait le dossier", sim["lines"][0]["text_fr"])
         out = self.call("action.copy", {"source": str(src), "dest": "deliv/day/"})
         self.assertEqual(Path(out["path"]), self.project / "deliv" / "day" / "a.txt")
         self.assertEqual((self.project / "deliv/day/a.txt").read_text(), "A")
@@ -295,7 +295,7 @@ class WriteTextFolderTest(_FsCase):
         with self.assertRaises(NodeError):
             self.call("action.write_text", {"path": "no/such/n.txt", "text": "a"}, {"make_dirs": False})
         sim = self.sim("action.write_text", {"path": "no/such/n.txt", "text": "a"})
-        self.assertIn("creerait le dossier", sim["lines"][0]["text_fr"])
+        self.assertIn("créerait le dossier", sim["lines"][0]["text_fr"])
 
     def test_write_json_dir_and_name(self):
         out = self.call("action.write_json", {"dir": "j", "data": {"a": 1}}, {"name": "d.json"})

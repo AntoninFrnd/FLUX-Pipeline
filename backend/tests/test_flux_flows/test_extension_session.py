@@ -156,7 +156,7 @@ class ExtensionFlows(unittest.TestCase):
         flow = h.flow({"ev": "event.manual", "inst": ("session.ext_instance_core", {"soft": "maya"})},
                       ["ev.then->inst.exec"])
         rec = h.run_flow(flow, checked=False)
-        self.assertIn("logiciel livre", json.dumps(rec))
+        self.assertIn("logiciel livré", json.dumps(rec, ensure_ascii=False))
 
 
 class Route(unittest.TestCase):

@@ -126,7 +126,7 @@ class InstanceNode(unittest.TestCase):
         self.assertEqual((dry["status"], dry_headless["status"]), ("ok", "ok"))
         texts = [r["text_fr"] for r in dry["report"]]
         self.assertTrue(any("ouvrirait Houdini" in t for t in texts))
-        self.assertTrue(any("saute (essai a blanc)" in t for t in texts))
+        self.assertTrue(any("sauté (essai à blanc)" in t for t in texts))
         self.assertTrue(any("lancerait hython" in r["text_fr"] for r in dry_headless["report"]))
 
     def test_connect_only_fails_without_instance(self) -> None:

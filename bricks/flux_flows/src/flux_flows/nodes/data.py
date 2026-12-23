@@ -72,7 +72,7 @@ def cast_literal(kind: str, value: Value) -> Value:
     ],
     shelf=10,
     aliases=["constante", "const", "nombre", "texte"],
-    doc_fr="Une valeur fixe : texte, nombre, booleen, liste, dictionnaire ou motif.",
+    doc_fr="Une valeur fixe : texte, nombre, booléen, liste, dictionnaire ou motif.",
     doc_en="A fixed value: text, number, boolean, list, dict or pattern.",
 )
 async def value(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -87,7 +87,7 @@ async def value(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "GetVariable",
     icon="Variable",
     outputs=[port("value", "any", "Valeur courante de la variable", "Current value of the variable")],
-    params=[port("name", "str", "Variable declaree du flow", "Declared flow variable", "copied", required=True)],
+    params=[port("name", "str", "Variable déclarée du flow", "Declared flow variable", "copied", required=True)],
     shelf=11,
     aliases=["variable", "lire"],
     doc_fr="Lit une variable du flow (locale au run).",
@@ -108,12 +108,12 @@ async def get_variable(ctx: NodeContext, inputs: Values, params: Values) -> Valu
     outputs=[
         port("then", "exec"),
         port("on_error", "exec"),
-        port("value", "any", "Valeur ecrite (apres conversion)", "Written value (converted)"),
+        port("value", "any", "Valeur écrite (après conversion)", "Written value (converted)"),
     ],
-    params=[port("name", "str", "Variable declaree du flow", "Declared flow variable", "copied", required=True)],
+    params=[port("name", "str", "Variable déclarée du flow", "Declared flow variable", "copied", required=True)],
     shelf=12,
     aliases=["variable", "ecrire", "assigner"],
-    doc_fr="Ecrit une variable du flow, convertie selon son type.",
+    doc_fr="Écrit une variable du flow, convertie selon son type.",
     doc_en="Writes a flow variable, converted to its type.",
 )
 async def set_variable(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -130,7 +130,7 @@ async def set_variable(ctx: NodeContext, inputs: Values, params: Values) -> Valu
         port(
             "value",
             "any",
-            "La valeur remplie pour cette entree (sinon son defaut dans l'interface)",
+            "La valeur remplie pour cette entree (sinon son défaut dans l'interface)",
             "The value filled in for this input (else its interface default)",
         )
     ],
@@ -138,8 +138,8 @@ async def set_variable(ctx: NodeContext, inputs: Values, params: Values) -> Valu
         port(
             "id",
             "str",
-            "Quelle entree de l'interface du flow lire (menu : les entrees declarees dans le "
-            "panneau du flow, rien de selectionne)",
+            "Quelle entree de l'interface du flow lire (menu : les entrees déclarées dans le "
+            "panneau du flow, rien de sélectionné)",
             "Which flow interface input to read (menu: the inputs declared in the flow panel, nothing selected)",
             "dest_folder",
             required=True,
@@ -147,15 +147,15 @@ async def set_variable(ctx: NodeContext, inputs: Values, params: Values) -> Valu
     ],
     shelf=13,
     aliases=["parametre", "interface", "entree", "input", "formulaire"],
-    doc_fr="Un parametre que l'utilisateur remplit avant de lancer le flow (formulaire du Run, champ d'une page "
-    "TOOL, ou valeur passee par le FlowCall qui appelle ce flow). Le node donne cette valeur au graphe.",
+    doc_fr="Un paramètre que l'utilisateur remplit avant de lancer le flow (formulaire du Run, champ d'une page "
+    "TOOL, ou valeur passée par le FlowCall qui appelle ce flow). Le node donne cette valeur au graphe.",
     doc_en="A parameter the user fills in before starting the flow (Run form, field of a TOOL page, or value "
     "passed by the FlowCall that calls this flow). The node hands that value to the graph.",
 )
 async def flow_input(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ident = params.get("id") or ""
     if ident not in ctx.interface:
-        raise NodeError(f"Le parametre `{ident}` n'est pas dans l'interface du flow")
+        raise NodeError(f"Le paramètre `{ident}` n'est pas dans l'interface du flow")
     value = ctx.interface[ident]
     if ctx.interface_types.get(ident) in ("path", "dir") and isinstance(value, str):
         value = ctx.resolve(value, path_field=True)  # a "$FLUX/DAILY" default is a typed literal
@@ -187,11 +187,11 @@ def _outside_pipe(path: Path) -> bool:
     "Path",
     icon="Route",
     outputs=[
-        port("path", "path", "Chemin resolu", "Resolved path", "D:/FLUX/DAILY/IN"),
+        port("path", "path", "Chemin résolu", "Resolved path", "D:/FLUX/DAILY/IN"),
         port(
             "dir",
             "dir",
-            "Le meme chemin si c'est un dossier existant, sinon vide",
+            "Le même chemin si c'est un dossier existant, sinon vide",
             "The same path when it is an existing folder, else empty",
             "D:/FLUX/DAILY/IN",
         ),
@@ -225,7 +225,7 @@ def _outside_pipe(path: Path) -> bool:
 def path_(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     text = params.get("value")
     if params.get("relative_to", "project") == "absolute" and not Path(str(text or "")).is_absolute():
-        raise NodeError(f"Chemin absolu attendu, recu {text!r}")
+        raise NodeError(f"Chemin absolu attendu, reçu {text!r}")
     path = as_path(ctx, text)
     if _outside_pipe(path):
         ctx.log(f"W_ABSOLUTE_PATH : {path} est hors du pipe FLUX", "warn")
@@ -252,7 +252,7 @@ def _module_value(source: str, name: str) -> tuple[bool, Any]:
             except ValueError:
                 raise NodeError(
                     f"`{name}` n'est pas une valeur simple (texte, nombre, liste, dict) : "
-                    "le fichier n'est jamais execute"
+                    "le fichier n'est jamais exécuté"
                 ) from None
     return found, value
 
@@ -274,7 +274,7 @@ def _assigns(targets: list[ast.expr], name: str) -> bool:
     ],
     shelf=15,
     aliases=["python", "variable", "config"],
-    doc_fr="Lit une variable d'un fichier Python sans l'executer (valeurs simples seulement).",
+    doc_fr="Lit une variable d'un fichier Python sans l'exécuter (valeurs simples seulement).",
     doc_en="Reads a variable of a Python file without running it (plain values only).",
 )
 def python_value(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -298,7 +298,7 @@ def _walk(data: Value, key: str) -> tuple[bool, Any]:
     pos = 0
     for m in _KEY_PART.finditer(key):
         if m.start() != pos and key[pos : m.start()] != ".":
-            raise NodeError(f"Cle invalide `{key}` (ex. a.b[0].c)", code="E_PARAM_INVALID")
+            raise NodeError(f"Clé invalide `{key}` (ex. a.b[0].c)", code="E_PARAM_INVALID")
         pos = m.end()
         if m.group(1) is not None:
             if not isinstance(data, dict) or m.group(1) not in data:
@@ -311,7 +311,7 @@ def _walk(data: Value, key: str) -> tuple[bool, Any]:
                 return False, None
             data = rows[idx]
     if pos != len(key):
-        raise NodeError(f"Cle invalide `{key}` (ex. a.b[0].c)", code="E_PARAM_INVALID")
+        raise NodeError(f"Clé invalide `{key}` (ex. a.b[0].c)", code="E_PARAM_INVALID")
     return True, data
 
 
@@ -319,21 +319,21 @@ def _walk(data: Value, key: str) -> tuple[bool, Any]:
     "data.json_value",
     "JsonValue",
     icon="Braces",
-    inputs=[port("json", "dict", "Donnees (sinon le fichier)", "Data (else the file)")],
+    inputs=[port("json", "dict", "Données (sinon le fichier)", "Data (else the file)")],
     outputs=[
-        port("value", "any", "Valeur trouvee", "Value found", "v002"),
-        port("found", "bool", "Vrai si la cle existe", "True when the key exists", True),
+        port("value", "any", "Valeur trouvée", "Value found", "v002"),
+        port("found", "bool", "Vrai si la clé existe", "True when the key exists", True),
     ],
     params=[
         port(
             "file",
             "path",
-            "Fichier .json (si json n'est pas relie)",
+            "Fichier .json (si json n'est pas relié)",
             ".json file (when json is not linked)",
             "$FLUX/config/settings.json",
         ),
         port("key", "str", "Chemin pointe a.b[0].c", "Dotted path a.b[0].c", "shots[0].name", required=True),
-        port("default", "any", "Valeur si la cle manque", "Value when the key is missing"),
+        port("default", "any", "Valeur si la clé manque", "Value when the key is missing"),
     ],
     shelf=16,
     aliases=["json", "cle", "lire"],
@@ -344,7 +344,7 @@ def json_value(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     data = inputs.get("json")
     if data is None:
         if not params.get("file"):
-            raise NodeError("JsonValue attend `json` relie ou `file`")
+            raise NodeError("JsonValue attend `json` relié ou `file`")
         path = as_path(ctx, params.get("file"), "file")
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -359,7 +359,7 @@ def json_value(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "Template",
     icon="Type",
     inputs=[port("values", "dict", "Cles en plus pour {cle}", "Extra keys for {key}", {"soft": "maya"})],
-    outputs=[port("text", "str", "Texte resolu", "Resolved text", "DAILY_20261023_maya")],
+    outputs=[port("text", "str", "Texte résolu", "Resolved text", "DAILY_20261023_maya")],
     params=[
         port(
             "text",
@@ -396,9 +396,9 @@ _CONTEXT_OUTPUTS = ("project", "project_path", "asset", "seq", "shot", "user", "
     outputs=[
         port("project", "str", "Projet du run", "Run project", "DEMO"),
         port("project_path", "dir", "Dossier du projet", "Project folder", "D:/FLUX/DOSSIER_PROJETS/DEMO"),
-        port("asset", "str", "Asset (si l'evenement le donne)", "Asset (when the event gives it)"),
-        port("seq", "str", "Sequence (si l'evenement la donne)", "Sequence (when the event gives it)"),
-        port("shot", "str", "Shot (si l'evenement le donne)", "Shot (when the event gives it)"),
+        port("asset", "str", "Asset (si l'événement le donne)", "Asset (when the event gives it)"),
+        port("seq", "str", "Séquence (si l'événement la donne)", "Sequence (when the event gives it)"),
+        port("shot", "str", "Shot (si l'événement le donne)", "Shot (when the event gives it)"),
         port("user", "str", "Artiste (MAJUSCULES)", "Artist (UPPER CASE)", "ADAM"),
         port("date", "str", "Date du run AAAA-MM-JJ", "Run date YYYY-MM-DD", "2026-10-23"),
         port("time", "str", "Heure du run HH-MM-SS", "Run time HH-MM-SS", "22-00-00"),
@@ -429,8 +429,8 @@ _INFO_OUTS = (
     ),
     ("type", "str", "Type de l'asset (char...), vide en shot", "Asset type (char...), empty for a shot", "char"),
     ("name", "str", "Nom de l'asset (hero...), vide en shot", "Asset name (hero...), empty for a shot", "hero"),
-    ("ep", "str", "Episode (vide sans episode)", "Episode (empty without episodes)", ""),
-    ("seq", "str", "Sequence, vide en asset", "Sequence, empty for an asset", "010"),
+    ("ep", "str", "Épisode (vide sans épisode)", "Episode (empty without episodes)", ""),
+    ("seq", "str", "Séquence, vide en asset", "Sequence, empty for an asset", "010"),
     ("shot", "str", "Plan, vide en asset", "Shot, empty for an asset", "0010"),
     ("step", "str", "Step (rig, geo, anim...)", "Step (rig, geo, anim...)", "rig"),
     ("task", "str", "Task (rigging, blocking...)", "Task (rigging, blocking...)", "rigging"),
@@ -438,15 +438,15 @@ _INFO_OUTS = (
     ("soft", "str", "Logiciel du publish", "Software of the publish", "maya"),
     ("project", "str", "Projet", "Project", "demo"),
     ("user", "str", "Artiste", "Artist", "ADAM"),
-    ("version", "int", "Version ecrite (vide avant le publish)", "Version written (empty before the publish)", 3),
+    ("version", "int", "Version écrite (vide avant le publish)", "Version written (empty before the publish)", 3),
     (
         "file_type",
         "str",
-        "Type de fichier (scene, usd, cache, image...)",
+        "Type de fichier (scène, usd, cache, image...)",
         "File type (scene, usd, cache, image...)",
         "scene",
     ),
-    ("path", "path", "Fichier publie (vide avant le publish)", "Published file (empty before the publish)", ""),
+    ("path", "path", "Fichier publié (vide avant le publish)", "Published file (empty before the publish)", ""),
 )
 
 
@@ -466,8 +466,8 @@ _INFO_OUTS = (
     outputs=[port(n, t, fr, en, ex) for n, t, fr, en, ex in _INFO_OUTS],
     shelf=8,
     aliases=["infos publish", "publish infos", "step", "task", "shot", "asset", "champs"],
-    doc_fr="Eclate les infos d'un publish (PublishRequest, OnPublish) en champs : mode, type et nom de "
-    "l'asset ou sequence et plan, step, task, variante, logiciel, projet, artiste, version. Lecture.",
+    doc_fr="Éclate les infos d'un publish (PublishRequest, OnPublish) en champs : mode, type et nom de "
+    "l'asset ou séquence et plan, step, task, variante, logiciel, projet, artiste, version. Lecture.",
     doc_en="Splits the infos of a publish (PublishRequest, OnPublish) into fields: mode, asset type and name "
     "or sequence and shot, step, task, variant, soft, project, artist, version. Read only.",
 )

@@ -287,19 +287,19 @@ _PACK_ERRORS: dict[str, str] = {}
 # Tooltip of an exec port declared without a doc, by its usual name.
 EXEC_DOCS: dict[str, tuple[str, str]] = {
     "exec": (
-        "Quand ce node s'execute : relie la sortie then du node d'avant",
+        "Quand ce node s'exécute : relie la sortie then du node d'avant",
         "When this node runs: link the then output of the node before",
     ),
-    "then": ("Suite du flow : le node relie ici s'execute ensuite", "Next step: the node linked here runs next"),
+    "then": ("Suite du flow : le node relié ici s'exécute ensuite", "Next step: the node linked here runs next"),
     "on_error": (
-        "Si ce node echoue : le node relie ici s'execute au lieu d'arreter le run",
+        "Si ce node échoue : le node relié ici s'exécute au lieu d'arrêter le run",
         "When this node fails: the node linked here runs instead of stopping the run",
     ),
-    "loop": ("Corps de la boucle : execute une fois par tour", "Loop body: runs once per turn"),
-    "done": ("Apres la boucle : execute une fois tous les tours finis", "After the loop: runs once every turn is done"),
+    "loop": ("Corps de la boucle : exécuté une fois par tour", "Loop body: runs once per turn"),
+    "done": ("Après la boucle : exécuté une fois tous les tours finis", "After the loop: runs once every turn is done"),
     "else": ("Si la condition est fausse", "When the condition is false"),
     "default": ("Si aucun cas ne correspond", "When no case matches"),
-    "": ("Ordre d'execution : relie a un autre port d'execution", "Execution order: link to another execution port"),
+    "": ("Ordre d'exécution : relie à un autre port d'exécution", "Execution order: link to another execution port"),
 }
 
 
@@ -332,7 +332,7 @@ def flow_node(
         raise NodeDefinitionError(f"{type} : famille '{family}' inconnue ({', '.join(FAMILIES)})")
     effect = bool(effect or destructive)
     if effect and simulate is None:
-        raise NodeDefinitionError(f"{type} : un node a effet doit definir simulate (essai a blanc)")
+        raise NodeDefinitionError(f"{type} : un node a effet doit définir simulate (essai à blanc)")
     spec = NodeSpec(
         type=type,
         label=label,
@@ -362,7 +362,7 @@ def flow_node(
             spec.source, spec.file = "team", loading
         with _LOCK:
             if type in _REGISTRY:
-                raise NodeDefinitionError(f"{type} : deja declare ({_REGISTRY[type].file or 'FLUX'})")
+                raise NodeDefinitionError(f"{type} : déjà déclaré ({_REGISTRY[type].file or 'FLUX'})")
             _REGISTRY[type] = spec
         return func
 
@@ -375,7 +375,7 @@ def _check_ports(node_type: str, kind: str, ports: Iterable[object]) -> list[Por
     names: set[str] = set()
     for p in ports:
         if not isinstance(p, Port):
-            raise NodeDefinitionError(f"{node_type} : {kind} doit etre declare avec port()")
+            raise NodeDefinitionError(f"{node_type} : {kind} doit être déclaré avec port()")
         if p.name in names:
             raise NodeDefinitionError(f"{node_type} : {kind} '{p.name}' en double")
         if not is_valid_type(p.type):
@@ -385,7 +385,7 @@ def _check_ports(node_type: str, kind: str, ports: Iterable[object]) -> list[Por
         for value, _fr, _en in p.choice_labels:
             extra.append(value)
         if extra and (p.choices is None or not _all_in(extra, p.choices)):
-            raise NodeDefinitionError(f"{node_type} : {kind} '{p.name}' : libelle ou option reservee hors choices")
+            raise NodeDefinitionError(f"{node_type} : {kind} '{p.name}' : libellé ou option réservée hors choices")
         names.add(p.name)
         checked.append(p)
     return checked

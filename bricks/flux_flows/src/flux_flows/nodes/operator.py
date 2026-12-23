@@ -50,36 +50,36 @@ SORT_KEYS = ("natural", "name", "date", "size")  # operator.list_sort
     icon="Repeat1",
     inputs=[
         port("exec", "exec", required=True),
-        port("list", "list[any]", "Liste a parcourir", "List to walk", ["a.abc", "b.abc"], required=True),
+        port("list", "list[any]", "Liste à parcourir", "List to walk", ["a.abc", "b.abc"], required=True),
     ],
     outputs=[
-        port("loop", "exec", "Corps de la boucle, une fois par element", "Loop body, once per item"),
-        port("item", "any", "Element courant", "Current item", "a.abc"),
-        port("index", "int", "Rang de l'element (0 d'abord)", "Item rank (0 first)", 0),
-        port("count", "int", "Nombre d'elements", "Number of items", 2),
+        port("loop", "exec", "Corps de la boucle, une fois par élément", "Loop body, once per item"),
+        port("item", "any", "Élément courant", "Current item", "a.abc"),
+        port("index", "int", "Rang de l'élément (0 d'abord)", "Item rank (0 first)", 0),
+        port("count", "int", "Nombre d'éléments", "Number of items", 2),
         port("on_error", "exec"),
     ],
     params=[
         port(
             "mode",
             "str",
-            "sequential : le corps tourne une fois par element ; dispatch : pareil, mais "
-            "les Submit du corps remplissent un seul job, envoye a ForEachEnd (une tache par tour)",
+            "sequential : le corps tourne une fois par élément ; dispatch : pareil, mais "
+            "les Submit du corps remplissent un seul job, envoyé à ForEachEnd (une tâche par tour)",
             "sequential: the body runs once per item; dispatch: the same, but the Submit nodes of the body "
             "fill one job, sent at ForEachEnd (one task per turn)",
             "sequential",
             default="sequential",
             choices=FOREACH_MODES,
             labels={
-                "sequential": ("Un tour apres l'autre", "One turn after the other"),
+                "sequential": ("Un tour après l'autre", "One turn after the other"),
                 "dispatch": ("Dispatch : un job pour toute la boucle", "Dispatch: one job for the loop"),
             },
         ),
-        port("max_items", "int", "Nombre maximal d'elements", "Maximum number of items", MAX_ITEMS, default=MAX_ITEMS),
+        port("max_items", "int", "Nombre maximal d'éléments", "Maximum number of items", MAX_ITEMS, default=MAX_ITEMS),
     ],
     shelf=30,
     aliases=["boucle", "loop", "pour chaque"],
-    doc_fr="Execute le corps une fois par element de la liste. Liste vide = corps saute.",
+    doc_fr="Exécute le corps une fois par élément de la liste. Liste vide = corps sauté.",
     doc_en="Runs the body once per list item. Empty list = body skipped.",
 )
 async def foreach_begin(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -89,11 +89,11 @@ async def foreach_begin(ctx: NodeContext, inputs: Values, params: Values) -> Val
     if isinstance(items, (tuple, set)):
         items = list(cast("set[Value]", items))
     if not isinstance(items, list):
-        raise NodeError(f"ForEach attend une liste, recu {type(items).__name__}")
+        raise NodeError(f"ForEach attend une liste, reçu {type(items).__name__}")
     limit = params.get("max_items") or MAX_ITEMS
     items = cast("list[Value]", items)
     if len(items) > int(limit):
-        raise NodeError(f"{len(items)} elements : maximum {limit} (parametre max_items)")
+        raise NodeError(f"{len(items)} éléments : maximum {limit} (paramètre max_items)")
     return {ITEMS_KEY: items, "count": len(items)}
 
 
@@ -103,7 +103,7 @@ async def foreach_begin(ctx: NodeContext, inputs: Values, params: Values) -> Val
     icon="Repeat1",
     inputs=[
         port("exec", "exec", required=True),
-        port("collect", "any", "Valeur gardee a chaque tour", "Value kept at each turn"),
+        port("collect", "any", "Valeur gardée à chaque tour", "Value kept at each turn"),
     ],
     outputs=[
         port("done", "exec", "Suite, une fois la boucle finie", "Next, once the loop is done"),
@@ -111,7 +111,7 @@ async def foreach_begin(ctx: NodeContext, inputs: Values, params: Values) -> Val
         port(
             "job_id",
             "str",
-            "Mode dispatch : le job envoye (a relier a WaitJob), sinon vide",
+            "Mode dispatch : le job envoyé (à relier à WaitJob), sinon vide",
             "Dispatch mode: the job sent (link it to WaitJob), else empty",
             "local:1a2b3c4d5e",
         ),
@@ -121,7 +121,7 @@ async def foreach_begin(ctx: NodeContext, inputs: Values, params: Values) -> Val
         port(
             "begin",
             "str",
-            "Id du ForEachBegin apparie (pose par l'editeur)",
+            "Id du ForEachBegin apparie (pose par l'éditeur)",
             "Id of the paired ForEachBegin (set by the editor)",
             "n3",
             required=True,
@@ -146,7 +146,7 @@ def _int(value: Value, what: str) -> int:
             raise ValueError
         return int(value)
     except (TypeError, ValueError):
-        raise NodeError(f"{what} : nombre entier attendu, recu {value!r}", code="E_PARAM_INVALID") from None
+        raise NodeError(f"{what} : nombre entier attendu, reçu {value!r}", code="E_PARAM_INVALID") from None
 
 
 def _float(value: Value, what: str) -> float:
@@ -155,7 +155,7 @@ def _float(value: Value, what: str) -> float:
             raise ValueError
         return float(value)
     except (TypeError, ValueError):
-        raise NodeError(f"{what} : nombre attendu, recu {value!r}") from None
+        raise NodeError(f"{what} : nombre attendu, reçu {value!r}") from None
 
 
 @flow_node(
@@ -167,10 +167,10 @@ def _float(value: Value, what: str) -> float:
         *(port(f"then_{i}", "exec", f"Suite n {i}", f"Next n {i}") for i in range(MAX_SEQUENCE)),
         port("on_error", "exec"),
     ],
-    params=[port("count", "int", "Nombre de suites (1 a 8)", "Number of outputs (1 to 8)", 2, default=2)],
+    params=[port("count", "int", "Nombre de suites (1 à 8)", "Number of outputs (1 to 8)", 2, default=2)],
     shelf=32,
     aliases=["suite", "ordre", "then"],
-    doc_fr="Execute ses sorties dans l'ordre, une apres l'autre (une sortie exec = un seul lien).",
+    doc_fr="Exécute ses sorties dans l'ordre, une après l'autre (une sortie exec = un seul lien).",
     doc_en="Runs its outputs in order, one after the other (one exec output = one link).",
 )
 async def sequence(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -192,7 +192,7 @@ async def sequence(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "step",
             "int",
-            "Pas (defaut 1, negatif pour descendre)",
+            "Pas (défaut 1, négatif pour descendre)",
             "Step (default 1, negative goes down)",
             1,
             default=1,
@@ -212,11 +212,11 @@ async def sequence(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             MAX_ITERATIONS,
             default=MAX_ITERATIONS,
         ),
-        port("mode", "str", "Reserve V2", "Reserved for V2", "sequential", default="sequential", choices=LOOP_MODES),
+        port("mode", "str", "Réservé V2", "Reserved for V2", "sequential", default="sequential", choices=LOOP_MODES),
     ],
     shelf=33,
     aliases=["boucle", "for", "compteur"],
-    doc_fr="Execute le corps pour chaque index de start a end inclus.",
+    doc_fr="Exécute le corps pour chaque index de start à end inclus.",
     doc_en="Runs the body for each index from start to end included.",
 )
 async def for_begin(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -227,7 +227,7 @@ async def for_begin(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     limit = _int(params.get("max_iterations") or MAX_ITERATIONS, "max_iterations")
     turns = max(0, (end - start) // step + 1)
     if turns > limit:
-        raise NodeError(f"{turns} tours : maximum {limit} (parametre max_iterations)")
+        raise NodeError(f"{turns} tours : maximum {limit} (paramètre max_iterations)")
     return {ITEMS_KEY: list(range(start, end + (1 if step > 0 else -1), step))}
 
 
@@ -240,7 +240,7 @@ async def for_begin(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "condition",
             "bool",
-            "Tourne tant que c'est vrai (relue apres chaque tour)",
+            "Tourne tant que c'est vrai (relue après chaque tour)",
             "Loops while true (read again after each turn)",
             True,
             required=True,
@@ -263,13 +263,13 @@ async def for_begin(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     ],
     shelf=34,
     aliases=["boucle", "while", "tant que"],
-    doc_fr="Execute le corps tant que la condition est vraie, au plus max_iterations tours.",
+    doc_fr="Exécute le corps tant que la condition est vraie, au plus max_iterations tours.",
     doc_en="Runs the body while the condition is true, at most max_iterations turns.",
 )
 async def while_begin(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     cond = inputs.get("condition")
     if not isinstance(cond, bool):
-        raise NodeError(f"While attend un booleen, recu {cond!r} : utilise Compare")
+        raise NodeError(f"While attend un booléen, reçu {cond!r} : utilise Compare")
     limit = _int(params.get("max_iterations") or MAX_ITERATIONS, "max_iterations")
     if limit < 1:
         raise NodeError("max_iterations : au moins 1", code="E_PARAM_INVALID")
@@ -290,7 +290,7 @@ def _end_node(type_: str, label: str, begin_label: str, icon: str, shelf: int) -
             port(
                 "begin",
                 "str",
-                f"Id du {begin_label} apparie (pose par l'editeur)",
+                f"Id du {begin_label} apparie (pose par l'éditeur)",
                 f"Id of the paired {begin_label} (set by the editor)",
                 "n3",
                 required=True,
@@ -335,11 +335,11 @@ _UNARY = ("round", "floor", "ceil", "abs")
     icon="Calculator",
     inputs=[
         port("a", "float", "Premier nombre", "First number", 3, required=True),
-        port("b", "float", "Second nombre (operations a deux termes)", "Second number (binary ops)", 2),
+        port("b", "float", "Second nombre (opérations à deux termes)", "Second number (binary ops)", 2),
     ],
     outputs=[
         port("result", "float", "Resultat", "Result", 5.0),
-        port("as_int", "int", "Resultat tronque en entier", "Result truncated to an integer", 5),
+        port("as_int", "int", "Résultat tronqué en entier", "Result truncated to an integer", 5),
     ],
     params=[port("op", "str", ", ".join(_MATH_OPS), ", ".join(_MATH_OPS), "add", default="add", choices=_MATH_OPS)],
     shelf=60,
@@ -350,7 +350,7 @@ _UNARY = ("round", "floor", "ceil", "abs")
 async def math_(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     op = params.get("op") or "add"
     if op not in _MATH_OPS:
-        raise NodeError(f"Operation inconnue '{op}' ({', '.join(_MATH_OPS)})", code="E_PARAM_INVALID")
+        raise NodeError(f"Opération inconnue '{op}' ({', '.join(_MATH_OPS)})", code="E_PARAM_INVALID")
     a = _float(inputs.get("a"), "a")
     b = 0.0 if op in _UNARY else _float(inputs.get("b") if inputs.get("b") is not None else 0, "b")
     if op in ("div", "mod") and b == 0:
@@ -375,11 +375,11 @@ async def math_(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "operator.null",
     "Null",
     icon="Circle",
-    inputs=[port("value", "any", "Valeur a faire passer", "Value to pass through")],
-    outputs=[port("value", "any", "La meme valeur", "The same value")],
+    inputs=[port("value", "any", "Valeur à faire passer", "Value to pass through")],
+    outputs=[port("value", "any", "La même valeur", "The same value")],
     shelf=61,
     aliases=["relais", "passe", "organiser"],
-    doc_fr="Laisse passer la valeur : sert a ranger le graph.",
+    doc_fr="Laisse passer la valeur : sert à ranger le graph.",
     doc_en="Passes the value through: used to tidy the graph.",
 )
 async def null(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -393,12 +393,12 @@ async def null(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "operator.str_join",
     "StrJoin",
     icon="Type",
-    inputs=[port("items", "list[str]", "Textes a joindre", "Texts to join", ["a", "b"], required=True)],
+    inputs=[port("items", "list[str]", "Textes à joindre", "Texts to join", ["a", "b"], required=True)],
     outputs=[port("text", "str", "Texte joint", "Joined text", "a_b")],
     params=[port("sep", "str", "Separateur", "Separator", "_", default="")],
     shelf=62,
     aliases=["joindre", "concat"],
-    doc_fr="Joint les textes avec le separateur.",
+    doc_fr="Joint les textes avec le séparateur.",
     doc_en="Joins the texts with the separator.",
 )
 async def str_join(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -413,12 +413,12 @@ async def str_join(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "operator.str_split",
     "StrSplit",
     icon="Scissors",
-    inputs=[port("text", "str", "Texte a couper", "Text to split", "a_b", required=True)],
+    inputs=[port("text", "str", "Texte à couper", "Text to split", "a_b", required=True)],
     outputs=[port("items", "list[str]", "Morceaux", "Pieces", ["a", "b"])],
-    params=[port("sep", "str", "Separateur (vide = espaces)", "Separator (empty = spaces)", "_", default="")],
+    params=[port("sep", "str", "Séparateur (vide = espaces)", "Separator (empty = spaces)", "_", default="")],
     shelf=63,
     aliases=["couper", "split"],
-    doc_fr="Coupe le texte a chaque separateur.",
+    doc_fr="Coupe le texte à chaque séparateur.",
     doc_en="Splits the text at each separator.",
 )
 async def str_split(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -430,12 +430,12 @@ async def str_split(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "StrReplace",
     icon="Replace",
     inputs=[port("text", "str", "Texte", "Text", "shot_010_tmp", required=True)],
-    outputs=[port("text", "str", "Texte remplace", "Replaced text", "shot_010")],
+    outputs=[port("text", "str", "Texte remplacé", "Replaced text", "shot_010")],
     params=[
-        port("find", "str", "A chercher", "To find", "_tmp", required=True),
+        port("find", "str", "À chercher", "To find", "_tmp", required=True),
         port("with", "str", "Remplacer par", "Replace with", "", default=""),
         port(
-            "regex", "bool", "find est une expression reguliere", "find is a regular expression", False, default=False
+            "regex", "bool", "find est une expression régulière", "find is a regular expression", False, default=False
         ),
     ],
     shelf=64,
@@ -451,7 +451,7 @@ async def str_replace(ctx: NodeContext, inputs: Values, params: Values) -> Value
         try:
             return {"text": re.sub(find, repl, text)}
         except re.error as exc:
-            raise NodeError(f"Expression reguliere invalide : {exc}", code="E_PARAM_INVALID") from None
+            raise NodeError(f"Expression régulière invalide : {exc}", code="E_PARAM_INVALID") from None
     return {"text": text.replace(find, repl)}
 
 
@@ -483,7 +483,7 @@ _CASE_OPS = ("upper", "lower", "title", "strip")
 async def str_case(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     op = params.get("op") or "upper"
     if op not in _CASE_OPS:
-        raise NodeError(f"Operation inconnue '{op}' ({', '.join(_CASE_OPS)})", code="E_PARAM_INVALID")
+        raise NodeError(f"Opération inconnue '{op}' ({', '.join(_CASE_OPS)})", code="E_PARAM_INVALID")
     return {"text": getattr(str(inputs.get("text")), op)()}
 
 
@@ -491,7 +491,7 @@ async def str_case(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "operator.str_format",
     "StrFormat",
     icon="ListOrdered",
-    inputs=[port("value", "any", "Valeur a formater", "Value to format", 7, required=True)],
+    inputs=[port("value", "any", "Valeur à formater", "Value to format", 7, required=True)],
     outputs=[port("text", "str", "Texte", "Text", "007")],
     params=[
         port(
@@ -529,10 +529,10 @@ async def str_format(ctx: NodeContext, inputs: Values, params: Values) -> Values
     "ListLength",
     icon="List",
     inputs=[port("list", "list[any]", "Liste", "List", ["a", "b"], required=True)],
-    outputs=[port("length", "int", "Nombre d'elements", "Number of items", 2)],
+    outputs=[port("length", "int", "Nombre d'éléments", "Number of items", 2)],
     shelf=67,
     aliases=["taille", "nombre", "count"],
-    doc_fr="Nombre d'elements de la liste.",
+    doc_fr="Nombre d'éléments de la liste.",
     doc_en="Number of items of the list.",
 )
 async def list_length(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -554,7 +554,7 @@ async def list_length(ctx: NodeContext, inputs: Values, params: Values) -> Value
     params=[port("default", "any", "Valeur si le rang n'existe pas", "Value when the rank does not exist")],
     shelf=68,
     aliases=["element", "index"],
-    doc_fr="Element au rang donne (negatif = depuis la fin).",
+    doc_fr="Élément au rang donné (négatif = depuis la fin).",
     doc_en="Item at the given rank (negative = from the end).",
 )
 async def list_get(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -583,14 +583,14 @@ def _match_key(item: Value, on: str) -> str:
     icon="ListFilter",
     inputs=[port("list", "list[any]", "Liste", "List", ["a.abc", "b_tmp.abc"], required=True)],
     outputs=[
-        port("items", "list[any]", "Elements retenus", "Kept items", ["a.abc"]),
-        port("rejected", "list[any]", "Elements ecartes", "Rejected items", ["b_tmp.abc"]),
+        port("items", "list[any]", "Éléments retenus", "Kept items", ["a.abc"]),
+        port("rejected", "list[any]", "Éléments écartés", "Rejected items", ["b_tmp.abc"]),
     ],
     params=[
         port(
             "pattern",
             "pattern",
-            "Motif facon Houdini (* = tout, ^ exclut)",
+            "Motif façon Houdini (* = tout, ^ exclut)",
             "Houdini style pattern (* = all, ^ excludes)",
             "*.abc ^*_tmp*",
             required=True,
@@ -608,7 +608,7 @@ def _match_key(item: Value, on: str) -> str:
     ],
     shelf=69,
     aliases=["filtrer", "filter", "motif"],
-    doc_fr="Garde les elements qui correspondent au motif (`*.abc ^*_tmp*`).",
+    doc_fr="Garde les éléments qui correspondent au motif (`*.abc ^*_tmp*`).",
     doc_en="Keeps the items matching the pattern (`*.abc ^*_tmp*`).",
 )
 async def list_filter(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -648,7 +648,7 @@ def _stat(item: Value, field: str) -> float:
     "ListSort",
     icon="ArrowDownUp",
     inputs=[port("list", "list[any]", "Liste", "List", ["b", "a"], required=True)],
-    outputs=[port("items", "list[any]", "Liste triee", "Sorted list", ["a", "b"])],
+    outputs=[port("items", "list[any]", "Liste triée", "Sorted list", ["a", "b"])],
     params=[
         port(
             "key",
@@ -706,12 +706,12 @@ async def list_unique(ctx: NodeContext, inputs: Values, params: Values) -> Value
     icon="ListPlus",
     inputs=[
         port("list", "list[any]", "Liste", "List", ["a"], required=True),
-        port("item", "any", "Element a ajouter", "Item to add", "b", required=True),
+        port("item", "any", "Élément à ajouter", "Item to add", "b", required=True),
     ],
     outputs=[port("items", "list[any]", "Nouvelle liste", "New list", ["a", "b"])],
     shelf=72,
     aliases=["ajouter", "append"],
-    doc_fr="Renvoie une nouvelle liste avec l'element a la fin.",
+    doc_fr="Renvoie une nouvelle liste avec l'élément à la fin.",
     doc_en="Returns a new list with the item at the end.",
 )
 async def list_append(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -736,7 +736,7 @@ async def list_append(ctx: NodeContext, inputs: Values, params: Values) -> Value
         port(
             "dir",
             "dir",
-            "Le meme chemin, comme dossier (ZipFolder, ListFiles, NewFile...)",
+            "Le même chemin, comme dossier (ZipFolder, ListFiles, NewFile...)",
             "The same path, as a folder (ZipFolder, ListFiles, NewFile...)",
             "D:/FLUX/DAILY/2026-10-23",
         ),
@@ -754,7 +754,7 @@ async def path_join(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             continue
         pure = PurePath(str(part))
         if pure.is_absolute() or pure.drive or ".." in pure.parts:
-            raise NodeError(f"`{name}` doit etre un morceau relatif, sans `..` : {part!r}")
+            raise NodeError(f"`{name}` doit être un morceau relatif, sans `..` : {part!r}")
         path = path / str(part)
     return {"path": _posix(path), "dir": _posix(path)}
 
@@ -786,12 +786,12 @@ async def path_split(ctx: NodeContext, inputs: Values, params: Values) -> Values
     icon="FolderTree",
     inputs=[
         port("path", "path", "Chemin", "Path", "D:/proj/a/b.abc", required=True),
-        port("base", "dir", "Dossier de reference", "Reference folder", "D:/proj", required=True),
+        port("base", "dir", "Dossier de référence", "Reference folder", "D:/proj", required=True),
     ],
     outputs=[port("relative", "str", "Chemin relatif (en /)", "Relative path (with /)", "a/b.abc")],
     shelf=75,
     aliases=["relatif", "relative"],
-    doc_fr="Chemin relatif a un dossier.",
+    doc_fr="Chemin relatif à un dossier.",
     doc_en="Path relative to a folder.",
 )
 async def path_relative(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -799,7 +799,7 @@ async def path_relative(ctx: NodeContext, inputs: Values, params: Values) -> Val
     try:
         return {"relative": _posix(os.path.relpath(path, base))}
     except ValueError:  # another drive on Windows
-        raise NodeError(f"`{path}` et `{base}` ne sont pas sur le meme disque") from None
+        raise NodeError(f"`{path}` et `{base}` ne sont pas sur le même disque") from None
 
 
 @flow_node(
@@ -815,7 +815,7 @@ async def path_relative(ctx: NodeContext, inputs: Values, params: Values) -> Val
     ],
     shelf=76,
     aliases=["flux", "portable", "token"],
-    doc_fr="Passe d'un chemin absolu a la forme portable $FLUX/... et inversement.",
+    doc_fr="Passe d'un chemin absolu à la forme portable $FLUX/... et inversement.",
     doc_en="Converts between an absolute path and the portable $FLUX/... form.",
 )
 async def path_flux_token(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -824,7 +824,7 @@ async def path_flux_token(ctx: NodeContext, inputs: Values, params: Values) -> V
         absolute = folders.expand_root(str(inputs.get("value")))
         return {"token": _posix(folders.portable_path(absolute)), "path": _posix(absolute)}
     except Exception as exc:  # noqa: BLE001  <whatever the host raises is the node's message>
-        raise NodeError(f"`$FLUX` ne peut pas etre resolu sur ce poste : {exc}") from None
+        raise NodeError(f"`$FLUX` ne peut pas être résolu sur ce poste : {exc}") from None
 
 
 # -- dates ------------------------------------------------------------------------
@@ -834,7 +834,7 @@ def _parse_iso(value: Value) -> datetime:
     try:
         return datetime.fromisoformat(str(value))
     except ValueError:
-        raise NodeError(f"Date ISO attendue (2026-10-23 ou 2026-10-23T22:00:00), recu {value!r}") from None
+        raise NodeError(f"Date ISO attendue (2026-10-23 ou 2026-10-23T22:00:00), reçu {value!r}") from None
 
 
 @flow_node(
@@ -861,7 +861,7 @@ async def date_now(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "DateFormat",
     icon="CalendarDays",
     inputs=[port("iso", "str", "Date ISO", "ISO date", "2026-10-23T22:00:00", required=True)],
-    outputs=[port("text", "str", "Date formatee", "Formatted date", "20261023")],
+    outputs=[port("text", "str", "Date formatée", "Formatted date", "20261023")],
     params=[port("fmt", "str", "Format strftime (%Y%m%d)", "strftime format (%Y%m%d)", "%Y%m%d", default="%Y-%m-%d")],
     shelf=78,
     aliases=["format", "date"],
@@ -882,12 +882,12 @@ async def date_format(ctx: NodeContext, inputs: Values, params: Values) -> Value
     inputs=[port("iso", "str", "Date ISO", "ISO date", "2026-10-23", required=True)],
     outputs=[port("iso", "str", "Nouvelle date ISO", "New ISO date", "2026-10-22T00:00:00")],
     params=[
-        port("days", "float", "Jours (negatif = avant)", "Days (negative = before)", -1, default=0),
+        port("days", "float", "Jours (négatif = avant)", "Days (negative = before)", -1, default=0),
         port("hours", "float", "Heures", "Hours", 0, default=0),
     ],
     shelf=79,
     aliases=["hier", "demain", "ajouter"],
-    doc_fr="Ajoute des jours et des heures a une date.",
+    doc_fr="Ajoute des jours et des heures à une date.",
     doc_en="Adds days and hours to a date.",
 )
 async def date_add(ctx: NodeContext, inputs: Values, params: Values) -> Values:

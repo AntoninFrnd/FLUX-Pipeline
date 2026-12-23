@@ -63,7 +63,7 @@ class MayaNodes(unittest.TestCase):
         export_call = [c for c in self.cmds.calls if c[2].get("exportAll")][0]
         self.assertEqual(export_call[2]["type"], "mayaBinary")
         rec, _ = self.run_node("dcc.may_save_as", inputs={"path": str(self.tmp / "c.obj")})
-        self.assertIn("extension de scene", rec["nodes"]["n"]["error"])
+        self.assertIn("extension de scène", rec["nodes"]["n"]["error"])
 
     def test_find_set_get(self) -> None:
         rec, value = self.run_node("dcc.may_find_nodes", {"pattern": "*_geo ^tmp*", "type": "transform"}, out="nodes")
@@ -107,7 +107,7 @@ class MayaNodes(unittest.TestCase):
 
         fake = mock.Mock()
         fake.run.return_value = {"ok": True, "result": True}
-        self.assertEqual(maya_module_call(fake, "maya_update", "run_list")["error"], "Maya n'a rien renvoye")
+        self.assertEqual(maya_module_call(fake, "maya_update", "run_list")["error"], "Maya n'a rien renvoyé")
         code = fake.run.call_args.args[0]
         self.assertIn("from dcc.maya import maya_update as _mu", code)
         self.assertIsInstance(MayaLiveSession(1), MayaLiveSession)
