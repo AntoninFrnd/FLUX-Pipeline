@@ -1,6 +1,5 @@
 // ProjectSettingsDialog - advanced settings of a project, shown right after its creation
-// (onCancel set: the cross cancels the creation) or later from Production > Settings
-// (no onCancel: the cross only closes).
+// (creating) or later from Production > Settings. Closing it never touches the project.
 // The form is generated from project.json and its schema (backend PROJECT_SCHEMA): every
 // property shows up with its "title", except those flagged "x-flux-hidden". A key present
 // in project.json but missing from the schema still shows up, its field inferred from the
@@ -113,11 +112,9 @@ function Field({ name, schema, value, onChange }: { name: string; schema: Schema
   }} /></label>
 }
 
-// onClose: settings kept (Enregistrer / Passer). onCancel: the cross or Escape, the caller
-// cancels the creation; without it (existing project) they only close.
-export function ProjectSettingsDialog({ project, onClose, onCancel }: { project: string; onClose: () => void; onCancel?: () => Promise<void> }) {
+// creating: the project was just made, the wording says its default values can be kept.
+export function ProjectSettingsDialog({ project, onClose, creating = false }: { project: string; onClose: () => void; creating?: boolean }) {
   const { tr } = useTr()
-  const creating = Boolean(onCancel)
   const [schema, setSchema] = useState<Schema | null>(null)
   const [draft, setDraft] = useState<Json>({})
   const [error, setError] = useState('')
@@ -135,15 +132,10 @@ export function ProjectSettingsDialog({ project, onClose, onCancel }: { project:
       onClose()
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  const cancel = async () => {
-    setBusy(true); setError('')
-    if (!onCancel) { onClose(); return }
-    try { await onCancel() } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false) }
-  }
   return (
-    <Dialog.Root open onOpenChange={open => { if (!open && !busy) void cancel() }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog project-settings-dialog"
+    <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose() }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog project-settings-dialog"
       onPointerDownOutside={e => e.preventDefault()}>
-      <div className="production-dialog-heading"><Dialog.Title>{tr('Paramètres avancés ·', 'Advanced settings ·')} {project}</Dialog.Title><Dialog.Close disabled={busy} aria-label={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')} title={creating ? tr('Annuler la création du projet', 'Cancel the project creation') : tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
+      <div className="production-dialog-heading"><Dialog.Title>{tr('Paramètres avancés ·', 'Advanced settings ·')} {project}</Dialog.Title><Dialog.Close disabled={busy} aria-label={tr('Fermer', 'Close')} title={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
       <Dialog.Description>{creating ? tr('Valeurs par défaut du projet. Modifiez ce qui doit changer ou passez pour les garder.', 'Project default values. Change what needs to or skip to keep them.') : tr('Réglages partagés par toute l’équipe du projet.', 'Settings shared by the whole project team.')}</Dialog.Description>
       <div className="project-settings-form">
         {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>{tr('Chargement...', 'Loading...')}</span>}

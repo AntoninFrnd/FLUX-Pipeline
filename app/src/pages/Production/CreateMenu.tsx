@@ -55,7 +55,7 @@ export function CreateMenu({ mode, hasSequences, onCreate }: {
 
 // A new project (it creates the project folders on disk), then its advanced settings,
 // then switches to it (switching unmounts the Production menu). Also used by the root
-// of the Folder Manager; onDone runs when the project is kept or cancelled.
+// of the Folder Manager; onDone runs once the project is created.
 export function NewProjectDialog({ onClose, onDone }: { onClose: () => void; onDone?: () => void }) {
   const { tr } = useTr()
   const { setProject, refreshProjects } = useProject()
@@ -73,8 +73,7 @@ export function NewProjectDialog({ onClose, onDone }: { onClose: () => void; onD
       setCreated(r.name)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
-  if (created) return <ProjectSettingsDialog project={created} onClose={() => { onClose(); setProject(created); onDone?.() }}
-    onCancel={async () => { await api.deleteProject(created); await refreshProjects(); onClose(); onDone?.() }} />
+  if (created) return <ProjectSettingsDialog project={created} creating onClose={() => { onClose(); setProject(created); onDone?.() }} />
   return (
     <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose() }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog">
       <div className="production-dialog-heading"><Dialog.Title>{tr('Nouveau projet', 'New project')}</Dialog.Title><Dialog.Close disabled={busy} aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
