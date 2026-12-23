@@ -157,6 +157,8 @@ def publish_from_nuke(
     from core.publish_store.publish_layout import (  # noqa: PLC0415  loaded on use
         discard_rendered_version,
         finalize_rendered_version,
+        last_problem,
+        rendered_problem,
     )
     from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415  loaded on use
     from features.activity.api import log_publish  # noqa: PLC0415  loaded on use
@@ -196,6 +198,9 @@ def publish_from_nuke(
         discard_rendered_version(dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence)
         return {"ok": False, "error": res.get("error", "Nuke run failed")}
 
+    problem = rendered_problem(dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence)
+    if problem:
+        return {"ok": False, "error": problem}
     active = (
         finalize_rendered_version(
             dest_folder,
@@ -215,6 +220,10 @@ def publish_from_nuke(
         append_log(dest_folder, base_name, ver_str, description, user)
     except Exception as exc:  # noqa: BLE001  logging must never fail a publish
         log.warning("Nuke publish logging failed (non-fatal): %s", exc)
+
+    problem = last_problem(dest_folder, base_name, ext, effective_ver)
+    if problem:
+        return {"ok": False, "error": problem}
 
     return {
         "ok": True,

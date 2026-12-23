@@ -11,6 +11,7 @@ from pathlib import Path
 from flux_naming.naming import format_version, get_base_name, parse_filename
 from flux_runtime.logs import get_logger
 
+from flux_publisher.core.errors import PublishError
 from flux_publisher.core.ports import AfterPublish, PublishJournal, PublishStore
 from flux_publisher.core.publish_names import file_extension, publish_filename
 
@@ -35,7 +36,9 @@ class Publisher:
         target_name: str | None = None,
         soft: str = "",
     ) -> Path | None:
-        """Publish *source_path* into its folder of *project_path*; the LAST path, None on failure.
+        """Publish *source_path* into its folder of *project_path*; the LAST path, None when its name does not resolve.
+
+        Raises PublishError like `copy_publish`.
 
         *target_name* names a source that is not token-named (see `publish_filename`); *soft* is the publishing
         software, empty = guessed from the extension downstream.
@@ -62,12 +65,17 @@ class Publisher:
         user: str,
         project_name: str,
         soft: str = "",
-    ) -> Path | None:
-        """Write *source_path* as the next version in the resolved *dest_folder*; the LAST path, None on failure.
+    ) -> Path:
+        """Write *source_path* as the next version in the resolved *dest_folder*; the LAST path.
 
         *filename* is the logical FLUX name: it only gives the base name. Returns the version file when LAST is a
-        .link or stayed locked.
+        .link. Raises PublishError when the source is refused or cannot be copied (nothing published), and when
+        LAST stayed on the older version (the new version is written, with its note, and the hooks have run).
         """
+        problem = self._store.source_problem(source_path, dest_folder)
+        if problem:
+            raise PublishError(problem)
+
         dest_folder.mkdir(parents=True, exist_ok=True)
         base = get_base_name(filename)
         extension = file_extension(source_path.name)
@@ -76,7 +84,7 @@ class Publisher:
             active, version = self._store.write_version(source_path, dest_folder, base, user)
         except OSError as exc:
             log.error("File copy failed: %s", exc)
-            return None
+            raise PublishError(f"Copie de {source_path.name} impossible : {exc}") from exc
 
         label = format_version(version)
         # The note sits in the publish folder: it spans every version and format.
@@ -88,6 +96,10 @@ class Publisher:
         # The hooks work on the immutable version, never on LAST.
         version_file = self._store.version_file(dest_folder, base, version, extension)
         self._after_publish(dest_folder, base, extension, version_file, user)
+
+        problem = self._store.last_problem(dest_folder, base, extension, version)
+        if problem:
+            raise PublishError(problem)
         return active
 
     def finalize_publish(

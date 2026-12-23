@@ -517,7 +517,11 @@ def publish_houdini_rop(
 
     Returns {"ok": True, "path": "...", "version": N} or {"ok": False, "error": "..."}.
     """
-    from core.publish_store.publish_layout import discard_rendered_version  # noqa: PLC0415 - loaded when used
+    from core.publish_store.publish_layout import (  # noqa: PLC0415 - loaded when used
+        discard_rendered_version,
+        last_problem,
+        rendered_problem,
+    )
     from features.activity.api import log_publish  # noqa: PLC0415 - loaded when used
     from features.publisher.api import finalize_publish  # noqa: PLC0415 - loaded when used
     from flux_naming.naming import format_version, get_base_name  # noqa: PLC0415 - loaded when used
@@ -543,6 +547,9 @@ def publish_houdini_rop(
         if not exp_resp.get("ok"):
             discard_rendered_version(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
             return {"ok": False, "error": "export: " + exp_resp.get("error", "unknown")}
+        problem = rendered_problem(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
+        if problem:
+            return {"ok": False, "error": problem}
         active = finalize_publish(dest_folder, base_name, ext, effective_ver, user=user) or output_path  # pyright: ignore[reportArgumentType]
 
         ver_str = format_version(effective_ver, DEFAULT_PADDING)  # pyright: ignore[reportArgumentType]
@@ -561,6 +568,9 @@ def publish_houdini_rop(
         except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
             log.warning("Logging failed (non-fatal): %s", exc)
 
+        problem = last_problem(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
+        if problem:
+            return {"ok": False, "error": problem}
         log.info("Houdini scene publish complete → %s (%s)", output_path.name, ver_str)
         return {
             "ok": True,
@@ -596,6 +606,10 @@ def publish_houdini_rop(
     if not exp_resp.get("ok"):
         discard_rendered_version(dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence)  # pyright: ignore[reportArgumentType]
         return {"ok": False, "error": "export: " + exp_resp.get("error", "unknown")}
+
+    problem = rendered_problem(dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence)  # pyright: ignore[reportArgumentType]
+    if problem:
+        return {"ok": False, "error": problem}
 
     # 4. Derive LAST from the cooked version (.link for sequences).
     active = (
@@ -640,6 +654,9 @@ def publish_houdini_rop(
     except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
         log.warning("Logging failed (non-fatal): %s", exc)
 
+    problem = last_problem(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
+    if problem:
+        return {"ok": False, "error": problem}
     log.info("Houdini publish complete → %s (%s)", output_path.name, ver_str)
     return {
         "ok": True,

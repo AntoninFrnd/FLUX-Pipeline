@@ -151,7 +151,7 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
 * `folder_manager/ExplorerPane.tsx` : une vue (historique, barre de chemin, recherche, grille, selection, menu clic
   droit, modales). Memoire de session par vue (`fm.navStack` pour la vue 0, `fm.paneN.*` pour les autres). Glisser
   d'une vue a l'autre : Ctrl = copie, sinon deplacement, meme projet seulement.
-* `folder_manager/shared.ts` (types, helpers, contexte), `open_in.ts` (actions "Open in" DCC), `ItemModals.tsx`,
+* `folder_manager/shared.ts` (types, helpers, contexte), `open_in.ts` (import dans un DCC : liste des cibles, double-clic, menu), `ItemModals.tsx`,
   `icons.tsx`.
 
 ## Activity (popover de la cloche, `components/shared/ActivityPanel.tsx`)

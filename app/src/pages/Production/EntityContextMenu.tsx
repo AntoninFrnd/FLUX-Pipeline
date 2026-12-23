@@ -79,7 +79,7 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
     } catch (e) { toast.error(e instanceof Error ? e.message : tr('Action impossible', 'Action not possible')) }
     finally { setBusy(false) }
   }
-  // Tasks that have at least one versioned publish, for "Ouvrir une version".
+  // Tasks that have at least one versioned publish, for "Voir une version".
   const versioned = entity.steps.flatMap(task => {
     const versions = sortPublishes(publishesByTask[`${entity.id}|${task.id}`] ?? []).map(p => publishVersion(p.file)).filter(Boolean)
     return versions.length ? [{ task, versions: [...new Set(versions)] }] : []
@@ -95,7 +95,7 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
         <Dropdown.Label className="production-menu-artist">{entity.name}</Dropdown.Label>
         <Dropdown.Item className="production-menu-item" onSelect={() => { setSelection(selection); onEdit() }}>Edit</Dropdown.Item>
         <Dropdown.Sub>
-          <Dropdown.SubTrigger disabled={!versioned.length} className="production-menu-item">{tr('Ouvrir une version', 'Open a version')}</Dropdown.SubTrigger>
+          <Dropdown.SubTrigger disabled={!versioned.length} className="production-menu-item">{tr('Voir une version', 'Show a version')}</Dropdown.SubTrigger>
           <Dropdown.Portal><Dropdown.SubContent className="production-context-menu" sideOffset={4} collisionPadding={10}>
             {versioned.map(({ task, versions }) => (
               <Dropdown.Sub key={task.id}>

@@ -12,6 +12,7 @@ from core.paths import get_project_path
 from core.publish_store import copy_limits, resolve
 from fastapi import APIRouter, HTTPException
 from features.publisher.api import (
+    PublishError,
     destination_preview,
     is_texture_source,
     publish_file,
@@ -94,15 +95,16 @@ async def publish(req: PublishRequest) -> PublishResult:
     if engine_publish_enabled("local"):
         from flux_actions.runner import run_publish_action  # noqa: PLC0415 - loads pxr
 
-        dest = await loop.run_in_executor(
-            HEAVY,
-            lambda: run_publish_action(source, project_path, req.description, user, req.project_name, req.target_name),
-        )
+        run = run_publish_action
     else:
+        run = publish_file
+
+    try:
         dest = await loop.run_in_executor(
-            HEAVY,
-            lambda: publish_file(source, project_path, req.description, user, req.project_name, req.target_name),
+            HEAVY, lambda: run(source, project_path, req.description, user, req.project_name, req.target_name)
         )
+    except PublishError as exc:
+        return PublishResult(success=False, dest_path=None, message=str(exc))
 
     if dest is None:
         return PublishResult(

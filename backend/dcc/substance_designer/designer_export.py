@@ -108,7 +108,7 @@ def publish_designer(
         log.warning("Designer export failed: %s", result.get("error"))
         return {"ok": False, "error": result.get("error", "Designer export failed")}
 
-    from features.publisher.api import publish_file  # noqa: PLC0415  loaded on use
+    from features.publisher.api import PublishError, publish_file  # noqa: PLC0415  loaded on use
 
     from dcc.texture_publish import convert_to_tx, publish_maps, texture_target  # noqa: PLC0415  loaded on use
 
@@ -155,7 +155,11 @@ def publish_designer(
         of_kind = [p for p in pkg_files if p.suffix.lower() == kind]
         for f in of_kind:
             target = texture_target(project, asset, kind[1:], variant_for(variant, f.stem, len(of_kind) > 1))
-            dest = publish_file(f, project_path, description, user, project, target, soft="designer")
+            try:
+                dest = publish_file(f, project_path, description, user, project, target, soft="designer")
+            except PublishError as exc:
+                warnings.append(str(exc))
+                continue
             if dest is None:
                 warnings.append(f"{f.name} non publie (nom FLUX invalide ?)")
                 continue

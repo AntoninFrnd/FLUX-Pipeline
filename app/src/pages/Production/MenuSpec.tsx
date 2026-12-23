@@ -25,9 +25,10 @@ import { toast } from 'sonner'
 import { api } from '../../api/client'
 import type { UsdAssetInfo } from '../../api/client'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
+import { importSceneInHoudini } from '../folder_manager/open_in'
 import { useProject } from '../../ProjectContext'
 import { useProfile } from '../../hooks/useProfile'
-import { useI18n, useTr, trNow } from '../../i18n'
+import { useI18n, useTr } from '../../i18n'
 import { assetUsdVersions } from './MenuEdit'
 import type {
   ProductionAsset as Asset, ProductionPublish, ProductionSequence,
@@ -1032,18 +1033,15 @@ function SeqRenderSceneNode({ seq }: { seq: string }) {
 // ── FLUX Work: the task's Houdini scene (ADR 0090) ─────────────────────────────
 const HOUDINI_WORK_TASKS = new Set(['cfx', 'fx', 'light', 'render'])   // backend houdini_work.WORK_TASKS
 
-async function openHoudiniWork(project: string, ref: { seq: string; shot: string }, task: string) {
-  const label = [ref.seq, ref.shot, task].filter(Boolean).join(' ')
-  const id = toast.loading(trNow(`Ouverture du travail ${label}…`, `Opening the work file ${label} …`))
-  try {
-    const r = await api.openHoudiniWork(project, ref.seq, ref.shot, task)
-    const file = r.hip.split(/[\\/]/).pop()
-    if (r.mode === 'sent') toast.success(trNow(`Envoyé à Houdini · ${file}`, `Sent to Houdini · ${file}`), { id, duration: 4000 })
-    else if (r.mode === 'launched') toast.success(trNow(`Houdini lancé · ${file}`, `Houdini launched · ${file}`), { id, duration: 4000 })
-    else toast.error(trNow('Houdini introuvable', 'Houdini not found'), { id, duration: 6000 })
-  } catch (e) {
-    toast.error(e instanceof Error ? e.message : String(e), { id, duration: 6000 })
-  }
+interface WorkVersion { version: string; rel: string; author: string; date: string }
+
+/** Saved Houdini scenes of a task, the newest first. */
+async function listHoudiniWork(project: string, ref: { seq: string; shot: string }, task: string): Promise<WorkVersion[]> {
+  const status = await api.getHoudiniWorkStatus(project, ref.seq, ref.shot, task)
+  return status.versions
+    .filter(v => v.state === 'ok' && v.hip)
+    .map(v => ({ version: v.version, rel: projectRelPath(project, v.hip), author: v.author ?? '', date: (v.date ?? '').slice(0, 10) }))
+    .reverse()
 }
 
 const _miniBtn: React.CSSProperties = {
@@ -1073,6 +1071,9 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
   const [slot, setSlot] = useState<{ w: number; h: number; alignRight: boolean } | null>(null)
   // Right click: whole-task favorite (notifications), 2026-09-26.
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  // Houdini scenes of the task, read when the artist asks for them.
+  const [workVersions, setWorkVersions] = useState<WorkVersion[] | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const fav = useFavoriteBinding(asset, task, null)
   const color = taskColorFromName(task.name)
   const hasSubs = task.known_tasks.length > 0
@@ -1083,13 +1084,14 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
     if (!menu) return
     const off = () => setMenu(null)
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null) }
+    const scrolled = (e: Event) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(null) }
     window.addEventListener('click', off)
     window.addEventListener('keydown', key)
-    window.addEventListener('scroll', off, true)
+    window.addEventListener('scroll', scrolled, true)
     return () => {
       window.removeEventListener('click', off)
       window.removeEventListener('keydown', key)
-      window.removeEventListener('scroll', off, true)
+      window.removeEventListener('scroll', scrolled, true)
     }
   }, [menu])
 
@@ -1111,13 +1113,14 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
     <div
       onMouseEnter={open}
       onMouseLeave={close}
-      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }) }}
+      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setWorkVersions(null); setMenu({ x: e.clientX, y: e.clientY }) }}
       style={{ position: 'relative', flexShrink: 0,
                ...(floating && slot ? { width: slot.w, height: slot.h, zIndex: 20 } : {}),
                ...(menu ? { zIndex: 30 } : {}) }}
     >
     {menu && (
       <div
+        ref={menuRef}
         onClick={e => e.stopPropagation()}
         style={{
           position: 'fixed', left: menu.x, top: menu.y, zIndex: 1000, minWidth: 220,
@@ -1135,11 +1138,28 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
             {tr('Ouvrir la tâche', 'Open the task')}
           </button>
         )}
-        {houdiniWork && project && (
-          <button style={_menuItem} onClick={() => { setMenu(null); void openHoudiniWork(project, houdiniWork, task.name) }}>
+        {houdiniWork && project && !workVersions && (
+          <button style={_menuItem} onClick={() => {
+            listHoudiniWork(project, houdiniWork, task.name).then(setWorkVersions)
+              .catch(e => toast.error(e instanceof Error ? e.message : String(e)))
+          }}>
             <FolderOpen size={12} strokeWidth={1.75} color="var(--ink-3)" />
-            {tr('Ouvrir le travail Houdini', 'Open the Houdini work file')}
+            {tr('Importer le travail Houdini…', 'Import the Houdini work file…')}
           </button>
+        )}
+        {project && workVersions && (
+          <div style={{ maxHeight: 220, overflowY: 'auto', borderTop: '1px solid var(--rule)' }}>
+            {workVersions.length === 0 && (
+              <div style={{ padding: '6px 8px', fontSize: 11, color: 'var(--ink-4)' }}>
+                {tr('Aucune version : la première se crée avec FLUX Work dans Houdini', 'No version yet: the first one is made with FLUX Work in Houdini')}
+              </div>
+            )}
+            {workVersions.map(v => (
+              <button key={v.version} style={_menuItem} onClick={() => { setMenu(null); void importSceneInHoudini(project, v.rel, `${task.name} ${v.version}`) }}>
+                {[v.version, v.author, v.date].filter(Boolean).join(' · ')}
+              </button>
+            ))}
+          </div>
         )}
       </div>
     )}

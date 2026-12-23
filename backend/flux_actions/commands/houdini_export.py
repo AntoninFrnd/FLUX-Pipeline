@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from dcc.houdini.houdini_export import publish_houdini_rop  # pyright: ignore[reportUnknownVariableType]
+from features.publisher.api import PublishError
 from flux_core import ActionQuery, CommandBase, register
 
 
@@ -144,7 +145,7 @@ class HoudiniExport(CommandBase):
             **extra,
         )
         if not resp.get("ok"):
-            raise ValueError(f"publish Houdini echoue: {resp.get('error', 'inconnu')}")
+            raise PublishError(str(resp.get("error", "Publish Houdini échoué")))
 
         return {
             "dest_path": Path(resp["path"]),

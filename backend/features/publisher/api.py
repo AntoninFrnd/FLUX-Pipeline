@@ -12,12 +12,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from core.publish_store import modif_log, publish_layout, resolve
+from flux_naming.naming import format_version
 from flux_publisher import (
     DEFAULT_COLOR_IN,
     DEFAULT_COLOR_OUT,
     ConformSummary,
     DestinationPreview,
     Publisher,
+    PublishError,
     PublishNote,
     PublishNotes,
     conform_set,
@@ -33,6 +35,7 @@ __all__ = [
     "DEFAULT_COLOR_IN",
     "DEFAULT_COLOR_OUT",
     "ConformSummary",
+    "PublishError",
     "conform_set",
     "copy_publish",
     "destination_preview",
@@ -56,7 +59,10 @@ def publish_file(
     target_name: str | None = None,
     soft: str = "",
 ) -> Path | None:
-    """Publish *source_path* into its folder of *project_path*; the LAST path, None on failure."""
+    """Publish *source_path* into its folder of *project_path*; the LAST path, None when its name does not resolve.
+
+    Raises PublishError, whose message is for the artist, when the publish is refused or LAST stayed behind.
+    """
     return _publisher().publish_file(source_path, project_path, description, user, project_name, target_name, soft)
 
 
@@ -68,8 +74,8 @@ def copy_publish(
     user: str,
     project_name: str,
     soft: str = "",
-) -> Path | None:
-    """Write *source_path* as the next version in an already resolved *dest_folder*; the LAST path, None on failure."""
+) -> Path:
+    """Write *source_path* as the next version in an already resolved *dest_folder*; the LAST path, or PublishError."""
     return _publisher().copy_publish(source_path, dest_folder, filename, description, user, project_name, soft)
 
 
@@ -124,6 +130,15 @@ class _FluxPublishStore:
 
     def resolve_folder(self, project_path: Path, filename: str) -> Path | None:
         return resolve.resolve_publish_path(project_path, filename)
+
+    def source_problem(self, source: Path, folder: Path) -> str:
+        if source.is_file() and source.stat().st_size == 0:
+            return f"{source.name} est vide (0 octet) : rien n'est publié."
+        # The number does not matter: every version folder sits at the same depth.
+        return usd_api.usd_source_problem(source, folder / format_version(0))
+
+    def last_problem(self, folder: Path, base: str, extension: str, version: int) -> str:
+        return publish_layout.last_problem(folder, base, extension, version)
 
     def write_version(self, source: Path, folder: Path, base: str, user: str) -> tuple[Path, int]:
         # publish_layout is legacy code whose untyped `settings: dict` parameter pyright strict flags.

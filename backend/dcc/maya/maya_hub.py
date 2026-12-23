@@ -29,6 +29,9 @@ IMPORT_EXTS = {".obj", ".fbx", ".ma", ".mb", ".abc", ".usd", ".usda", ".usdc", "
 # USD container extensions whose binary-crate form must be transcoded to ASCII for Maya.
 USD_EXTS = {".usd", ".usda", ".usdc", ".usdz"}
 
+# A production scene takes minutes to load: giving up earlier reported a failure while Maya was still importing.
+IMPORT_TIMEOUT_S = 600.0
+
 _BACKEND_ROOT = str(Path(__file__).resolve().parents[2])
 
 
@@ -104,7 +107,7 @@ def import_into_maya(
             f"mode={'proxy' if proxy_mode else 'import'!r}, "
             f"tag_json=_b64.b64decode('{_enc(tag)}').decode('utf-8'))"
         )
-        result = send(cmd, timeout=30.0, port=port)
+        result = send(cmd, timeout=IMPORT_TIMEOUT_S, port=port)
         if result is None:
             raise MayaHubError(503, "Maya ne répond pas. Assure-toi que Maya est ouvert et le commandPort actif.")
 

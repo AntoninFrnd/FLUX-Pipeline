@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, TypeVar, cast
 
 from core.paths import force_remove, force_rmtree, get_project_path, get_projects_dir, is_subpath
+from core.publish_store.publish_layout import holds_publish
 from core.tokens_store import add_token, load_tokens
 from fastapi import APIRouter, HTTPException
 from features.folder_manager.api import (
@@ -37,6 +38,7 @@ from features.folder_manager.api import (
     write_work_profiles,
 )
 from features.folder_manager.api import preset_library as preset_manager
+from features.production.api import archive_folder
 from flux_naming import layout
 from flux_naming.constants import ASSETS_DIR, EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
 from flux_naming.tokens import ep_of_seq, names_of_type, type_of_name
@@ -427,6 +429,12 @@ async def post_directory(req: DirectoryCreate) -> dict[str, Any]:
 # ── Rename / Move ─────────────────────────────────────────────────────────────
 
 
+_PUBLISHED_STAYS = (
+    "contient des publishs : le renommer ou le déplacer casserait les scènes et les USD qui les utilisent. "
+    "Crée le nouveau dossier et republie dedans."
+)
+
+
 class ItemPatch(BaseModel):
     project: str
     subpath: str  # current parent, relative from project root
@@ -474,8 +482,14 @@ async def patch_item(req: ItemPatch) -> dict[str, Any]:
     if dst_path.exists():
         raise HTTPException(status_code=409, detail=f"'{new_name}' existe déjà à destination")
 
-    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    # What leaves the ARCHIVE is a restore: always allowed.
     loop = asyncio.get_running_loop()
+    if not _is_archived(project_path, src_path):
+        published = await loop.run_in_executor(None, lambda: holds_publish(project_path, rel_src))
+        if published:
+            raise HTTPException(status_code=409, detail=f"{req.name} {_PUBLISHED_STAYS}")
+
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         await loop.run_in_executor(None, lambda: shutil.move(str(src_path), str(dst_path)))
     except Exception as e:
@@ -722,8 +736,15 @@ class ItemDelete(BaseModel):
     name: str
 
 
+def _is_archived(project_path: Path, item_path: Path) -> bool:
+    """True for the ARCHIVE folder of the project and what is in it, whatever the case or the '..' typed."""
+    parts = item_path.resolve().relative_to(project_path.resolve()).parts
+    return bool(parts) and parts[0].upper() == "ARCHIVE"
+
+
 @router.delete("/items")
 async def delete_item(req: ItemDelete) -> dict[str, Any]:
+    """Move an item to the project ARCHIVE; an item already in the ARCHIVE is deleted for good."""
     project_path = get_project_path(req.project)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {req.project}")
@@ -733,8 +754,8 @@ async def delete_item(req: ItemDelete) -> dict[str, Any]:
     if not is_subpath(item_path.resolve(), project_path.resolve()):
         raise HTTPException(status_code=403, detail="Chemin non autorisé")
     # Emptying the archives is permanent: lead or supervisor.
-    top = (req.subpath or req.name).replace("\\", "/").split("/")[0]
-    if top.upper() == "ARCHIVE":
+    archived = _is_archived(project_path, item_path)
+    if archived:
         _require_role(req.project, "hard_delete")
 
     if not item_path.exists():
@@ -746,13 +767,18 @@ async def delete_item(req: ItemDelete) -> dict[str, Any]:
 
     loop = asyncio.get_running_loop()
     try:
-        # force_remove clears read-only bits first: archived publishes are often
-        # read-only, so a plain rmtree/unlink fails with WinError 5 on Windows.
-        await loop.run_in_executor(None, lambda: force_remove(item_path))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        if archived:
+            # force_remove clears read-only bits first: archived publishes are often
+            # read-only, so a plain rmtree/unlink fails with WinError 5 on Windows.
+            await loop.run_in_executor(None, lambda: force_remove(item_path))
+        else:
+            await loop.run_in_executor(None, lambda: archive_folder(project_path, rel))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    log.info("Deleted %s", item_path)
+    log.info("%s %s", "Deleted" if archived else "Archived", item_path)
     return {"deleted": req.name}
 
 

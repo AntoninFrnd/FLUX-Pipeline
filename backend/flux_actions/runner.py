@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from features.publisher.api import PublishError
 from flux_core import ActionQuery, OutputRef, Status
 from flux_core.action_query import DiffCallback
 
@@ -67,6 +68,14 @@ def _run_to_end(query: ActionQuery, stop_after: str | None = None) -> Status:
         return nested.submit(run).result()
 
 
+def _run_publish(query: ActionQuery) -> Status:
+    """Run a publish to its end; a PublishError goes on to the caller, its message is the one the artist reads."""
+    status = _run_to_end(query)
+    if isinstance(query.failure, PublishError):
+        raise query.failure
+    return status
+
+
 def _build_publish_query(
     project_path: Path,
     user: str,
@@ -108,7 +117,7 @@ def run_publish_action(
         query.set_parameter("select", "select", "target_name", target_name)
     query.set_parameter("publish", "publish", "description", description)
 
-    status = _run_to_end(query)
+    status = _run_publish(query)
     if status is not Status.COMPLETED:
         return None
 
@@ -158,7 +167,7 @@ def run_maya_publish_action(
     query.set_parameter("publish", "publish", "description", description)
 
     try:
-        status = _run_to_end(query)
+        status = _run_publish(query)
         if status is not Status.COMPLETED:
             return None
         dest = query.buffer.steps["publish"].commands["publish"].outputs.get("dest_path")
@@ -223,7 +232,7 @@ def run_houdini_publish_action(
         query.set_parameter("cook", "cook", "attr_filter", attr_filter)
     query.set_parameter("cook", "cook", "description", description)
 
-    status = _run_to_end(query)
+    status = _run_publish(query)
     if status is not Status.COMPLETED:
         return None
 

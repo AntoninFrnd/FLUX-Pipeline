@@ -16,7 +16,7 @@ from typing import Any
 from core.constants import DEFAULT_PADDING
 from core.paths import ensure_dir
 from core.publish_store.modif_log import append_log
-from core.publish_store.publish_layout import publish_into_layout
+from core.publish_store.publish_layout import last_problem, publish_into_layout
 from core.publish_store.resolve import resolve_publish_path
 from features.activity.api import log_publish
 from flux_naming.naming import format_version, get_base_name
@@ -97,6 +97,10 @@ def publish_zbrush(
     with contextlib.suppress(Exception):
         zbrush_client.stop()
 
+    if not temp_path.is_file() or temp_path.stat().st_size == 0:
+        temp_path.unlink(missing_ok=True)
+        return {"ok": False, "error": "ZBrush n'a rien écrit, ou un fichier vide : rien n'est publié."}
+
     # ── 4. Versioning (after export — temp path is safe to consume) ────────────
     # Immutable <base>_vNNN.ext, then LAST derived from it.
     try:
@@ -143,6 +147,10 @@ def publish_zbrush(
         )
     except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         log.warning("activity log failed: %s", exc)
+
+    problem = last_problem(dest_folder, base_name, dest_path.suffix, new_ver)
+    if problem:
+        return {"ok": False, "error": problem}
 
     log.info("ZBrush publish OK: %s (v%s)", dest_path, ver_str)
     return {

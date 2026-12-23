@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, Trash2 } from 'lucide-react'
 import { api } from '../../api/client'
 import { FolderSvg } from './icons'
+import type { ImportTarget } from './open_in'
 import type { ExplorerItem } from './shared'
 import { useTr } from '../../i18n'
 
@@ -188,13 +189,13 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
   onCopyPath?:      () => void
   onCopyRelativePath?: () => void
   // Every currently-connected, import-capable DCC for this item (built from live status).
-  openInTargets?:   { dcc: string; onClick: () => void }[]
+  openInTargets?:   ImportTarget[]
   onClose:          () => void
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const { tr } = useTr()
   const [openInHovered, setOpenInHovered] = useState(false)
-  // "Open in" submenu: opens on the left / moves up when the window has no room
+  // "Import into" submenu: opens on the left / moves up when the window has no room
   // (2026-09-26: half of it was off screen, right of the Folder Manager).
   const subRef = useRef<HTMLDivElement>(null)
   const [subFlip, setSubFlip] = useState<{ left: boolean; dy: number }>({ left: false, dy: 0 })
@@ -289,7 +290,7 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
               background: openInHovered ? 'var(--accent-soft)' : 'transparent',
               transition: 'background 0.06s',
             }}>
-              <span>Open in</span>
+              <span>{tr('Importer dans', 'Import into')}</span>
               <ChevronRight size={11} strokeWidth={2} />
             </div>
             {openInHovered && (
@@ -302,9 +303,9 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
               }}>
                 {openInTargets.map(target => (
                   <div
-                    key={target.dcc}
-                    onClick={() => { target.onClick(); onClose() }}
-                    title={target.dcc}
+                    key={target.label}
+                    onClick={() => { target.run(); onClose() }}
+                    title={target.label}
                     style={{
                       padding: '6px 12px', fontSize: 11, cursor: 'pointer',
                       color: 'var(--ink-2)', display: 'block',
@@ -314,7 +315,7 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
                     onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-soft)' }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                   >
-                    {target.dcc}
+                    {target.label}
                   </div>
                 ))}
               </div>
@@ -334,8 +335,10 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
 
 // ── Delete Confirm Modal ───────────────────────────────────────────────────────
 
-export function DeleteModal({ items, onConfirm, onCancel }: {
+// Outside the ARCHIVE nothing is lost: the items move to ARCHIVE/. Inside it, the delete is permanent.
+export function DeleteModal({ items, inArchive, onConfirm, onCancel }: {
   items: ExplorerItem[]
+  inArchive: boolean
   onConfirm: () => void
   onCancel:  () => void
 }) {
@@ -347,7 +350,6 @@ export function DeleteModal({ items, onConfirm, onCancel }: {
 
   const { tr } = useTr()
   const single = items.length === 1
-  const allDirs = items.every(i => i.isDir)
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -361,14 +363,10 @@ export function DeleteModal({ items, onConfirm, onCancel }: {
           </div>
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 20, lineHeight: 1.5 }}>
-          {single
-            ? items[0].isDir
-              ? tr('Ce dossier et tout son contenu seront supprimés définitivement.', 'This folder and all its contents will be permanently deleted.')
-              : tr('Ce fichier sera supprimé définitivement.', 'This file will be permanently deleted.')
-            : allDirs
-              ? tr('Ces dossiers et tout leur contenu seront supprimés définitivement.', 'These folders and all their contents will be permanently deleted.')
-              : tr('Ces éléments seront supprimés définitivement.', 'These items will be permanently deleted.')}
-          {' '}{tr('Cette action est irréversible.', 'This cannot be undone.')}
+          {inArchive
+            ? tr('Suppression définitive : rien ne pourra être récupéré.', 'Permanent delete: nothing can be recovered.')
+            : tr('Déplacé dans ARCHIVE/ du projet, avec tout son contenu : tu peux le récupérer dans Projets > Archivés.',
+                 'Moved to the project ARCHIVE/ with all its content: you can get it back from Projects > Archived.')}
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <div className="btn ghost" onClick={onCancel} style={{ cursor: 'pointer' }}>{tr('Annuler', 'Cancel')}</div>

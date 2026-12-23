@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from features.publisher.api import PublishError
 from flux_core import ActionQuery
 from flux_actions import commands as _commands  # noqa: F401  (populate registry)
 from flux_actions.runner import PUBLISH_HOUDINI_ACTION, run_houdini_publish_action
@@ -216,21 +217,21 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
             import shutil
             shutil.rmtree(project, ignore_errors=True)
 
-    def test_failed_cook_returns_none(self):
+    def test_failed_cook_gives_its_reason(self):
         project = Path(tempfile.mkdtemp())
         try:
             with mock.patch(
                 "flux_actions.commands.houdini_export.publish_houdini_rop",
                 return_value={"ok": False, "error": "No ROP node selected in Houdini"},
             ):
-                result = run_houdini_publish_action(
-                    base_name="testproj_char_hero_rig_rigging_main",
-                    extension=".abc",
-                    project_path=project,
-                    description="",
-                    user="tester",
-                )
-            self.assertIsNone(result)
+                with self.assertRaisesRegex(PublishError, "No ROP node selected"):
+                    run_houdini_publish_action(
+                        base_name="testproj_char_hero_rig_rigging_main",
+                        extension=".abc",
+                        project_path=project,
+                        description="",
+                        user="tester",
+                    )
         finally:
             import shutil
             shutil.rmtree(project, ignore_errors=True)

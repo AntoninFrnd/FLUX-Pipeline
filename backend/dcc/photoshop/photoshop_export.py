@@ -115,6 +115,8 @@ def publish_photoshop(
         discard_rendered_version,
         finalize_rendered_version,
         flat_version_path,
+        last_problem,
+        rendered_problem,
         reserve_version,
     )
     from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415  loaded on use
@@ -146,6 +148,9 @@ def publish_photoshop(
     if not saved.get("ok"):
         discard_rendered_version(dest_folder, base_name, ext, effective_ver)
         return saved
+    problem = rendered_problem(dest_folder, base_name, ext, effective_ver)
+    if problem:
+        return {"ok": False, "error": problem}
     dest_path = finalize_rendered_version(dest_folder, base_name, ext, effective_ver, user=user) or version_path
 
     ver_str = format_version(effective_ver, DEFAULT_PADDING)
@@ -154,5 +159,9 @@ def publish_photoshop(
         append_log(dest_folder, base_name, ver_str, description, user)
     except Exception as exc:  # noqa: BLE001  logging must never fail a publish
         log.warning("Photoshop publish logging failed (non-fatal): %s", exc)
+
+    problem = last_problem(dest_folder, base_name, ext, effective_ver)
+    if problem:
+        return {"ok": False, "error": problem}
 
     return {"ok": True, "path": str(dest_path), "version": effective_ver, "version_str": ver_str}

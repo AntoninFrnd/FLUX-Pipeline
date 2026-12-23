@@ -173,6 +173,8 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
     nodes: list[str] | None = None
     try:
         nodes = open_proxy(file_path) if mode == "proxy" else import_file(file_path)
+        if nodes:
+            _show_imported_range(nodes)
         if nodes is not None and tag_json:
             # Where the import comes from: the shelf button "MAJ" follows LAST (X4).
             from dcc.maya.maya_update import tag_nodes  # noqa: PLC0415 - only inside Maya
@@ -188,6 +190,33 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
             json.dump({"ok": nodes is not None, "nodes": nodes or [], "logs": records}, fh)
     except OSError as exc:
         log.error("run_import: cannot write result envelope: %s", exc)
+
+
+def _show_imported_range(nodes: list[str]) -> None:
+    """Open the time slider on the animation *nodes* brought, unless the slider already shows all of it."""
+    times: list[float] = []
+    for curve in cmds.ls(nodes, type="animCurve") or []:
+        times.extend(cmds.keyframe(curve, query=True, timeChange=True) or [])
+    for node in cmds.ls(nodes, type="AlembicNode") or []:
+        times.extend([cmds.getAttr(f"{node}.startFrame"), cmds.getAttr(f"{node}.endFrame")])
+    for node in cmds.ls(nodes, type="cacheFile") or []:
+        times.extend([cmds.getAttr(f"{node}.sourceStart"), cmds.getAttr(f"{node}.sourceEnd")])
+
+    if not times or min(times) == max(times):
+        return
+    start, end = min(times), max(times)
+    shown_from: float = cmds.playbackOptions(query=True, minTime=True)
+    shown_to: float = cmds.playbackOptions(query=True, maxTime=True)
+    if shown_from <= start and end <= shown_to:
+        return
+    # The outer range only grows: nothing the artist had becomes unreachable.
+    cmds.playbackOptions(
+        edit=True,
+        animationStartTime=min(start, cmds.playbackOptions(query=True, animationStartTime=True)),
+        animationEndTime=max(end, cmds.playbackOptions(query=True, animationEndTime=True)),
+        minTime=start,
+        maxTime=end,
+    )
 
 
 def reference_file(file_path: str | Path) -> str | None:

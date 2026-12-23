@@ -36,8 +36,7 @@ les ids d'un nouveau scan, journal `.flux_cleanup/houdini_backups/`. Routes dans
 (`/folder/projects/{p}/cleanup/houdini-backups`) ; UI : onglet Disque et panneau des Supervisors a 13h / 18h.
 
 Routes : `routers/houdini_work.py`, montees sous `/dcc/houdini/work` (`tasks`, `status`, `reserve`, `commit`, `abort`,
-`start`, `identify`, `open`, `launch`, `lock`, `unlock`, `module`, `shots`, `template`, `render-sync/plan`,
-`render-sync/apply`). `open` = menu clic droit d'une tache CFX / FX / LIGHT / RENDER dans Production
-(`dcc/houdini/work_open.py` : envoi par `/run` au Houdini deja sur la scene, sinon vierge, sinon le premier ; sinon
-lancement). `launch` n'accepte qu'une scene FLUX Work. Auteur par defaut = utilisateur courant du backend.
+`start`, `identify`, `lock`, `unlock`, `module`, `shots`, `template`, `render-sync/plan`,
+`render-sync/apply`). Production importe une version `wNNN` dans la scene
+ouverte (`POST /dcc/houdini/import/scene`, `dcc/houdini/scene_import.py`), elle ne l'ouvre jamais. Auteur par defaut = utilisateur courant du backend.
 Tests : regles dans `bricks/flux_houdini_work/tests/`, porte et routes dans `tests/houdini_work/`. CLI : `flux houdini-work`.

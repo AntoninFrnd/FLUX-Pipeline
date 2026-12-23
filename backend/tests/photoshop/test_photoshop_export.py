@@ -49,6 +49,8 @@ class PublishPhotoshop(unittest.TestCase):
             mock.patch("core.publish_store.publish_layout.finalize_rendered_version",
                        return_value=Path("/proj/dest/last/proj_char_hero_shading_texture_main_last.png")),
             mock.patch("core.publish_store.publish_layout.discard_rendered_version"),
+            mock.patch("core.publish_store.publish_layout.rendered_problem", return_value=""),
+            mock.patch("core.publish_store.publish_layout.last_problem", return_value=""),
             mock.patch("flux_naming.naming.get_base_name",
                        return_value="proj_char_hero_shading_texture_main"),
             mock.patch("features.activity.api.log_publish"),

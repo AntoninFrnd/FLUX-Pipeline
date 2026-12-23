@@ -28,6 +28,14 @@ class PublishStore(Protocol):
         """The publish folder of *filename* inside *project_path*, None when its tokens do not resolve."""
         ...
 
+    def source_problem(self, source: Path, folder: Path) -> str:
+        """Why *source* must not be published into *folder*, for the artist; empty when it can."""
+        ...
+
+    def last_problem(self, folder: Path, base: str, extension: str, version: int) -> str:
+        """Why LAST does not give *version* after its publish, for the artist; empty when it does."""
+        ...
+
     def write_version(self, source: Path, folder: Path, base: str, user: str) -> tuple[Path, int]:
         """Write *source* as the next immutable version, derive LAST; (LAST or version file, N). OSError on failure."""
         ...

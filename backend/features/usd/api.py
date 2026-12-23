@@ -26,6 +26,9 @@ _PUBLIC: dict[str, tuple] = {
         "generate_proxy_layer",
         "proxy_sibling",
     ),
+    "features.usd.source_check": (
+        "usd_source_problem",
+    ),
     "features.usd_assembler.component_auto": (
         ("refresh_component_from_publish", "refresh_from_publish_folder"),
     ),

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from flux_publisher.core.errors import PublishError
 from flux_publisher.core.publish_names import file_extension, publish_filename, published_base_and_version
 from flux_publisher.services.publisher import Publisher
 
@@ -21,6 +22,14 @@ class FakeStore:
         self.fail = fail
         self.notes = []
         self.finalized = []
+        self.refusal = ""
+        self.last_behind = ""
+
+    def source_problem(self, source, folder):
+        return self.refusal
+
+    def last_problem(self, folder, base, extension, version):
+        return self.last_behind
 
     def resolve_folder(self, project_path, filename):
         return self.folder
@@ -86,10 +95,25 @@ class PublisherTests(unittest.TestCase):
         self.assertIsNone(self._publisher(FakeStore(None)).publish_file(self.source, self.root, "", "ADAM"))
         self.assertEqual(self.journal, [])
 
-    def test_failed_copy_returns_none_without_note(self):
+    def test_failed_copy_says_why_without_note(self):
         store = FakeStore(self.folder, fail=True)
-        self.assertIsNone(self._publisher(store).publish_file(self.source, self.root, "", "ADAM"))
+        with self.assertRaisesRegex(PublishError, "disk full"):
+            self._publisher(store).publish_file(self.source, self.root, "", "ADAM")
         self.assertEqual((store.notes, self.journal, self.hooks), ([], [], []))
+
+    def test_refused_source_writes_nothing(self):
+        store = FakeStore(self.folder)
+        store.refusal = "empty file"
+        with self.assertRaisesRegex(PublishError, "empty file"):
+            self._publisher(store).publish_file(self.source, self.root, "", "ADAM")
+        self.assertFalse(self.folder.exists())
+
+    def test_last_behind_is_said_once_the_publish_is_complete(self):
+        store = FakeStore(self.folder)
+        store.last_behind = "last is open"
+        with self.assertRaisesRegex(PublishError, "last is open"):
+            self._publisher(store).publish_file(self.source, self.root, "", "ADAM")
+        self.assertEqual((len(store.notes), len(self.journal), len(self.hooks)), (1, 1, 1))
 
     def test_target_name_names_a_local_file(self):
         odd = self.root / "Capture.png"
