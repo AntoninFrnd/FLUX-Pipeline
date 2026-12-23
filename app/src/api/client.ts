@@ -556,6 +556,8 @@ export const api = {
     include_uv?:      boolean
     // Publisher preset options (ADR 0034): { preset: 'model' | 'rig' | 'anim', ... }.
     options?:         Record<string, unknown>
+    description?:     string
+    user?:            string
     port?:            number
   }) =>
     apiCall<{ ok: boolean; asset: string; version: string; root: string; warnings?: string[] }>(
@@ -596,6 +598,7 @@ export const api = {
     filename:     string
     fmt?:         string
     scope?:       string
+    description?: string
     user?:        string
     port?:        number
   }) =>

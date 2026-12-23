@@ -1383,6 +1383,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             filename,
             fmt:          exportExt.replace('.', ''),
             scope:        mayaScope,
+            description:  description || undefined,
             user:         settings?.username ?? undefined,
             port:         readActiveInstancePort('Maya') ?? undefined,
           })
@@ -1410,6 +1411,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   include_geo: usdInclude.geo, include_skel: usdInclude.skel, include_anim: usdInclude.anim,
                   include_weights: usdInclude.weights, include_uv: usdInclude.uv,
                   options: presetOptions,
+                  description: description || undefined, user: settings?.username ?? undefined,
                   port: readActiveInstancePort('Maya') ?? undefined,
                 })
                 toast.success(`${fn} ${r.version}`)
@@ -1434,6 +1436,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             include_weights: usdInclude.weights,
             include_uv:      usdInclude.uv,
             options:         presetOptions,
+            description:     description || undefined,
+            user:            settings?.username ?? undefined,
             port:            readActiveInstancePort('Maya') ?? undefined,
           })
           toast.success(`USD ${usdPreset ?? tr('léger', 'light')} ${res.version} → ${res.asset}`)

@@ -769,7 +769,7 @@ def _assert_no_geometry(layer: Sdf.Layer) -> None:
 
 def publish_look_asset(source: str | Path, project_path: str | Path, *,
                        fmt: str = "usda", dest_dir: str | Path, base_name: str,
-                       user: str = "", prefer_tx: bool = True,
+                       user: str = "", description: str = "", prefer_tx: bool = True,
                        variant_sources: dict[str, str | Path] | None = None,
                        variant_default: str | None = None,
                        variant_bindings: dict[str, dict[str, str]] | None = None,
@@ -818,15 +818,17 @@ def publish_look_asset(source: str | Path, project_path: str | Path, *,
     last = lp.write_last(parent, base_name, ext, folder, ver, lp.MODE_LAYER, user=user,
                          layer_target=f"{folder.name}/{root.name}")
 
+    version_str = format_version(ver)
+    log.info("Published look %s (%s) -> %s", base_name, version_str, folder)
+    # Before the hooks: they may add their own note, and the first note of a version is the one shown.
+    from .publish import log_usd_publish
+    log_usd_publish(user, project_path, parent, base_name, version_str, ext, description)
+
     from features.usd.publish_hooks import after_usd_publish
 
     hooked = after_usd_publish(parent, base_name, ext, root, user=user)
     component = hooked["component"]
 
-    version_str = format_version(ver)
-    log.info("Published look %s (%s) -> %s", base_name, version_str, folder)
-    from .publish import log_usd_publish
-    log_usd_publish(user, project_path, f"{base_name}_{version_str}{ext}", parent)
     for w in authored["warnings"]:
         log.warning("Look %s: %s", base_name, w)
     return {"root": last or root, "version": version_str, "folder": folder,
