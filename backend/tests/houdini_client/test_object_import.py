@@ -48,6 +48,15 @@ class ObjectImport(unittest.TestCase):
         houdini_import.create_import_node("/obj/geo1", path, client=client)  # pyright: ignore
         self.assertIn("fbxcharacterimport", client.codes[0])
 
+    def test_a_skinned_fbx_keeps_the_numbers_of_the_file(self) -> None:
+        client = FakeClient({"node_path": "/obj/geo1/character"})
+        path = self._file("char.fbx", b"Kaydara FBX Binary Deformer Skin Cluster")
+        houdini_import.create_import_node("/obj/geo1", path, client=client)  # pyright: ignore
+        houdini_import.create_native_import_in_context(path, client=client)  # pyright: ignore
+        self.assertEqual(len(client.codes), 2)
+        for code in client.codes:
+            self.assertIn('_node.parm("convertunits").set(0)', code)
+
     def test_an_alembic_without_camera_stays_a_geometry_node(self) -> None:
         client = FakeClient({"node_path": ""})
         self.assertIsNone(object_import.import_as_objects("/tmp/a.abc", "a", client=client))  # pyright: ignore

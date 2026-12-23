@@ -162,6 +162,9 @@ def create_character_import_node(
         if _net.childTypeCategory() == hou.objNodeTypeCategory():
             _net = _net.createNode("geo", node_name="flux_character")
         _node = _net.createNode({node_type!r}, node_name="flux_character_import")
+        # KineFX divides an FBX by 100 by default: keep the numbers of the file, as abc and obj do.
+        if _node.parm("convertunits") is not None:
+            _node.parm("convertunits").set(0)
 
         # Find the file parm (version-agnostic): a file-reference string parm first,
         # else the first parm whose name mentions "file".
@@ -593,6 +596,9 @@ def create_native_import_in_context(file_path: str | Path, *, client: HoudiniCli
         else:
             _net = _pwd
         _node = _net.createNode({node_type!r}, node_name={node_name!r})
+        # KineFX divides an FBX by 100 by default: keep the numbers of the file, as abc and obj do.
+        if _node.parm("convertunits") is not None:
+            _node.parm("convertunits").set(0)
         _set = False
         for _pn in {candidates}:
             if _pn and _node.parm(_pn) is not None:
