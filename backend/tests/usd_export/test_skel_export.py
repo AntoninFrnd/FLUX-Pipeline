@@ -6,8 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pxr import Usd, UsdSkel
+from pxr import Gf, Usd, UsdGeom, UsdSkel
 
+from features.usd.proxy import generate_proxy
 from features.usd_export import (
     AnimData,
     LightAsset,
@@ -56,6 +57,32 @@ class FilterAnimatedJoints(unittest.TestCase):
 
     def test_single_frame_is_static(self):
         self.assertEqual(filter_animated_joints(["A"], [[_ID]]), [])
+
+
+class MeshPlacement(unittest.TestCase):
+    """A mesh moved in the scene stands at the same place in the USD, its proxy too."""
+
+    def test_mesh_and_proxy_keep_their_position(self):
+        moved = MeshData(
+            name="leg", points=[(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)],
+            face_vertex_counts=[4], face_vertex_indices=[0, 1, 2, 3], transform=_MOVED,
+        )
+        still = MeshData(
+            name="body", points=moved.points, face_vertex_counts=[4], face_vertex_indices=[0, 1, 2, 3], transform=_ID,
+        )
+        asset = LightAsset(asset="hero", skeleton=SkeletonData([], [], []), meshes=[moved, still])
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            model = author_light_asset(asset, folder, fmt="usda")["model"]
+            result = generate_proxy(model)
+            self.assertEqual(result.status, "converted", result.error)
+
+            stage = Usd.Stage.Open(str(result.dst))
+            places = UsdGeom.XformCache()
+            for path in ("/hero/geo/render/leg", "/hero/geo/proxy/leg"):
+                matrix = places.GetLocalToWorldTransform(stage.GetPrimAtPath(path))
+                self.assertEqual(matrix.ExtractTranslation(), Gf.Vec3d(5, 0, 0), path)
+            body = UsdGeom.Xformable(stage.GetPrimAtPath("/hero/geo/render/body"))
+            self.assertEqual(body.GetOrderedXformOps(), [])
 
 
 class AuthorLightAsset(unittest.TestCase):

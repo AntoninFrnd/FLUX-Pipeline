@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 import numpy as np
-from pxr import Sdf, Usd, UsdGeom, UsdSkel, Vt
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdSkel, Vt
 
 log = logging.getLogger(__name__)
 
@@ -269,6 +269,7 @@ def _author_curves_proxy(dst_stage: Usd.Stage, src: UsdGeom.BasisCurves,
     UsdGeom.BasisCurves(dst_stage.OverridePrim(src_path)).CreatePurposeAttr(UsdGeom.Tokens.render)
     proxy = UsdGeom.BasisCurves.Define(dst_stage, src_path.GetParentPath().AppendChild(src_path.name + "_proxy"))
     proxy.CreatePurposeAttr(UsdGeom.Tokens.proxy)
+    _copy_placement(src, proxy)
     for getter, creator in ((src.GetTypeAttr, proxy.CreateTypeAttr),
                             (src.GetBasisAttr, proxy.CreateBasisAttr),
                             (src.GetWrapAttr, proxy.CreateWrapAttr)):
@@ -294,6 +295,13 @@ def _author_curves_proxy(dst_stage: Usd.Stage, src: UsdGeom.BasisCurves,
     proxy.CreateExtentAttr(_extent_of(proxy_points))
     _copy_skin_binding(src, proxy, mapping, proxy_points.shape[0])
     return int(counts.shape[0]), int(kept.shape[0])
+
+
+def _copy_placement(src: UsdGeom.Gprim, proxy: UsdGeom.Gprim) -> None:
+    """Put *proxy* where *src* stands: its points are the ones of *src*, before its transform."""
+    matrix = src.GetLocalTransformation(Usd.TimeCode.EarliestTime())
+    if matrix != Gf.Matrix4d(1.0):
+        proxy.AddTransformOp().Set(matrix)
 
 
 def _extent_of(points: np.ndarray) -> Vt.Vec3fArray:
@@ -410,6 +418,7 @@ def generate_proxy(
                 proxy_path = parent.AppendChild(src_path.name + "_proxy")
             proxy = UsdGeom.Mesh.Define(dst_stage, proxy_path)
             proxy.CreatePurposeAttr(UsdGeom.Tokens.proxy)
+            _copy_placement(mesh, proxy)
             # Triangles as decimated, never subdivided (USD's default is catmullClark).
             proxy.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
             proxy.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(proxy_points))

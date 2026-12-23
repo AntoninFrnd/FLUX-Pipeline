@@ -17,7 +17,9 @@ import re
 from datetime import datetime
 from typing import Any
 
-from flux_production.core.planning import token
+from flux_naming.naming import validate_token
+
+from flux_production.core.planning import find_asset, token
 from flux_production.core.ports import Document, listed
 
 ARCHIVED_KEY = "archived"
@@ -123,6 +125,28 @@ def rename_in_production(production: Document, kind: str, seq: str, shot: str, n
         "renamed": {"id": entity.get("id", ""), "to": new},
     }
     _record(production, tombstone)
+
+
+def rename_asset_in_production(production: Document, type_: str, name: str, new: str) -> None:
+    """Rename an asset in *production*. The shots that cast it follow: they link it by id.
+
+    Raises ValueError for an unknown asset, an invalid name or a name already taken.
+    """
+    asset = find_asset(production, type_, name)
+    if asset is None:
+        raise ValueError(f"Asset inconnu : {type_} {name}")
+
+    new_name = token(new)
+    problem = validate_token(new_name)
+    if problem:
+        raise ValueError(f"Nom invalide : {new} (lettres et chiffres seulement)")
+    # A name belongs to one asset of the project, whatever its type.
+    for other in production.get("assets", []):
+        if other is not asset and other.get("name") == new_name:
+            raise ValueError(f"{new_name} existe déjà")
+
+    asset["name"] = new_name
+    asset["origin"] = "user"
 
 
 def _record(production: Document, tombstone: Document) -> None:

@@ -49,6 +49,7 @@ from flux_production.core.tombstones import (
     is_archived,
     keep_archived_out,
     remove_entity,
+    rename_asset_in_production,
     rename_in_production,
 )
 from flux_production.infrastructure import scan_cache
@@ -127,6 +128,7 @@ __all__ = [
     "parse_publish_event",
     "reconcile",
     "remove_entity",
+    "rename_asset_in_production",
     "rename_in_production",
     "resolve_entity_rel",
     "resolve_step_root",

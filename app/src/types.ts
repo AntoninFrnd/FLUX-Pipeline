@@ -355,6 +355,7 @@ export interface ProductionPublish {
   user: string
   file: string
   dest_folder: string
+  path?: string          // the published file, project-relative; absent when it left the disk
   date: string
   time: string
   step?: string

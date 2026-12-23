@@ -274,6 +274,7 @@ def _mesh_data(mesh: str, opts: dict):
             face_vertex_counts=[int(c) for c in counts],
             face_vertex_indices=[int(i) for i in indices],
             subdivision_scheme=str(opts.get("subdivision_scheme") or "none"),
+            transform=_m16(_dag(mesh).inclusiveMatrix()),
         )
         if opts.get("normals", True):
             normals = fn.getNormals(om.MSpace.kObject)

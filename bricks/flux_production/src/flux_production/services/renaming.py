@@ -64,6 +64,27 @@ class Renaming:
             relative_paths.append(str(path.relative_to(project_path)).replace("\\", "/"))
         return relative_paths
 
+    def asset_blockers(self, project_path: Path, type_: str, name: str) -> list[str]:
+        """Files of an asset that forbid its rename (project-relative), empty when it is safe."""
+        project_path = Path(project_path)
+        main = self._archive.resolve_entity_rel(project_path, "asset", type_=type_, name=name)
+        if main is None:
+            return []
+        relative_paths: list[str] = []
+        for path in _artist_files(project_path / main, set()):
+            relative_paths.append(path.relative_to(project_path).as_posix())
+        return relative_paths
+
+    def archive_renamed_asset(self, project_path: Path, type_: str, name: str) -> str:
+        """Archive the empty folder of the old name and drop its token; the archived path, "" without folder."""
+        project_path = Path(project_path)
+        main = self._archive.resolve_entity_rel(project_path, "asset", type_=type_, name=name)
+        if main is None or not path_exists_safe(project_path / main):
+            return ""
+        archived = self._archive.archive_folder(project_path, main)
+        self._archive.drop_tokens_under(project_path, main)
+        return archived
+
     def rename_on_disk(self, project_path: Path, kind: str, seq: str, shot: str, new: str) -> dict[str, Any]:
         """Archive the old folder and rebuild it under the new name. Returns {"archived", "path", "warnings"}."""
         project_path = Path(project_path)
