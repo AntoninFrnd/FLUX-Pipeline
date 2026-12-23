@@ -420,7 +420,7 @@ export function Sidebar({ dccStatus }: Props) {
     prevHoudiniOkToast.current = houdiniServerOk
     if (prev === undefined) return
     if (houdiniServerOk === false && prev !== false)
-      toast.warning(trNow("Houdini · serveur non connecté. Rouvrir Houdini pour l'activer.", 'Houdini · server not connected. Reopen Houdini to enable it.'), { duration: 7000 })
+      toast(trNow('Houdini · non connecté', 'Houdini · not connected'), { duration: 3000 })
     else if (houdiniServerOk === true && prev !== true)
       toast.success(trNow('Houdini · serveur connecté', 'Houdini · server connected'), { duration: 3000 })
   }, [houdiniServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -430,7 +430,7 @@ export function Sidebar({ dccStatus }: Props) {
     prevZbrushOkToast.current = zbrushServerOk
     if (prev === undefined) return
     if (zbrushServerOk === false && prev !== false)
-      toast.warning(trNow("ZBrush · bridge non connecté. Ouvrir ZBrush pour l'activer.", 'ZBrush · bridge not connected. Open ZBrush to enable it.'), { duration: 7000 })
+      toast(trNow('ZBrush · non connecté', 'ZBrush · not connected'), { duration: 3000 })
     else if (zbrushServerOk === true && prev !== true)
       toast.success(trNow('ZBrush · bridge actif', 'ZBrush · bridge active'), { duration: 3000 })
   }, [zbrushServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -440,7 +440,7 @@ export function Sidebar({ dccStatus }: Props) {
     prevMayaOkToast.current = mayaServerOk
     if (prev === undefined) return
     if (mayaServerOk === false && prev !== false)
-      toast.warning(trNow("Maya · commandPort non connecté. Rouvrir Maya pour l'activer.", 'Maya · commandPort not connected. Reopen Maya to enable it.'), { duration: 7000 })
+      toast(trNow('Maya · non connecté', 'Maya · not connected'), { duration: 3000 })
     else if (mayaServerOk === true && prev !== true)
       toast.success(trNow('Maya · commandPort connecté', 'Maya · commandPort connected'), { duration: 3000 })
   }, [mayaServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
