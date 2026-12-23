@@ -1,4 +1,4 @@
-// shelf_AntRigToolbox.mel — Ant Rig Toolbox shelf for Autodesk Maya.
+// shelf_AntRigToolbox.mel — Flux Rigging Tool shelf for Autodesk Maya.
 // Installed by the Flux Shelf Manager into ~/maya/<version>/prefs/shelves/.
 // Maya auto-sources this file on startup because the proc matches the filename.
 
@@ -8,6 +8,6 @@ global proc shelf_AntRigToolbox() {
         -annotation   "Flux Rigging Tool — rigging tools suite"
         -image1       "flux_rig.png"
         -sourceType   "python"
-        -command      "import adam_rig_toolbox; adam_rig_toolbox.show()"
+        -command      "import flux_rig_toolbox; flux_rig_toolbox.show()"
     ;
 }

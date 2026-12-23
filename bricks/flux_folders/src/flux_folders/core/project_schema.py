@@ -16,6 +16,7 @@ from flux_folders.core.ports import JsonObject
 
 SCHEMA_VERSION = 1
 DEFAULT_RESOLUTION = (1920, 1080)
+DEFAULT_FPS = 24
 
 PROJECT_SCHEMA: JsonObject = {
     "type": "object",
@@ -94,7 +95,7 @@ def default_project_config() -> JsonObject:
         "project_id": uuid.uuid4().hex,
         "schema_version": SCHEMA_VERSION,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "fps": 24,
+        "fps": DEFAULT_FPS,
         "resolution": list(DEFAULT_RESOLUTION),
         "usd": {"meters_per_unit": 1.0, "up_axis": "Y"},
         "ocio_config": "",
@@ -164,6 +165,14 @@ def resolution_of(config: JsonObject | None) -> list[int]:
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             return list(DEFAULT_RESOLUTION)
     return [cast("int", value) for value in values]
+
+
+def fps_of(config: JsonObject | None) -> float:
+    """The frame rate of the config, the default when absent or malformed."""
+    fps = (config or {}).get("fps")
+    if not isinstance(fps, int | float) or isinstance(fps, bool) or fps <= 0:
+        return DEFAULT_FPS
+    return fps
 
 
 def sanitize_work_profiles(profiles: object) -> list[JsonObject]:

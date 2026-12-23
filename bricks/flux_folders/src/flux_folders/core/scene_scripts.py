@@ -71,6 +71,8 @@ try:
         raise RuntimeError("HDA FLUX absents (%s) : reconstruis les HDA depuis le Shelf Manager"
                            % ", ".join(missing))
     hou.hipFile.load(plan["template"], suppress_save_prompt=True, ignore_load_warnings=True)
+    # The range and the keys stay on their frames, only the rate changes.
+    hou.setFps(plan["fps"], modify_frame_count=False, preserve_keyframes=True, preserve_frame_start=True)
     stage = hou.node("/stage")
     seq = plan["seq"]
     ns = {{}}

@@ -10,7 +10,13 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from flux_folders import Locks, ProjectConfigs, preset_library, relative_path
-from flux_folders.core.project_schema import heal, resolution_of, sanitize_work_profiles, validate_project_config
+from flux_folders.core.project_schema import (
+    fps_of,
+    heal,
+    resolution_of,
+    sanitize_work_profiles,
+    validate_project_config,
+)
 from flux_folders.infrastructure.standalone import SetupFolder
 from flux_folders.services.project_config import create_exclusive
 from flux_folders.ui.cli import main
@@ -39,6 +45,11 @@ class ProjectSchemaTest(unittest.TestCase):
         self.assertEqual(resolution_of({"resolution": [2048, 858]}), [2048, 858])
         self.assertEqual(resolution_of({"resolution": [0, 858]}), [1920, 1080])
         self.assertEqual(resolution_of(None), [1920, 1080])
+
+    def test_frame_rate_falls_back_on_malformed_values(self):
+        self.assertEqual(fps_of({"fps": 23.976}), 23.976)
+        for config in (None, {}, {"fps": 0}, {"fps": "25"}, {"fps": True}):
+            self.assertEqual(fps_of(config), 24)
 
     def test_work_profiles_keep_only_well_formed_rows(self):
         rows = [{"id": "a", "name": "Anim", "prefs": {"x": 1, "bad": [1]}}, {"id": "a", "name": "dup"}, "junk"]

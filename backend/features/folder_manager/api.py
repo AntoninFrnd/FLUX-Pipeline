@@ -28,6 +28,7 @@ from flux_folders import (
     TaskFolderRequest,
     TaskFolders,
     ensure_artist_folders,
+    fps_of,
     hython_name,
     is_direct_project_dir,
     preset_library,
@@ -335,7 +336,13 @@ def _sequences() -> Sequences:
 
 
 def _render_scenes() -> RenderScenes:
-    return RenderScenes(_TokenStore(), render_resolution, _stage_shots, _HdaSource(), run_hython, RENDER_TEMPLATE)
+    return RenderScenes(
+        _TokenStore(), render_resolution, _project_fps, _stage_shots, _HdaSource(), run_hython, RENDER_TEMPLATE
+    )
+
+
+def _project_fps(project_path: Path) -> float:
+    return fps_of(read_project_config(project_path))
 
 
 def _locks() -> Locks:

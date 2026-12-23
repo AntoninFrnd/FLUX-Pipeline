@@ -49,7 +49,9 @@ export function reconcileChoices(
       continue
     }
     const only = insts.length === 1 ? insts[0] : null
-    if (gone) lost.push({ dcc, lost: cur!, taken: only, remaining: insts.length })
+    // The DCC restarted alone on its port: FLUX follows it, nothing to tell.
+    const restarted = !!only && only.port === cur?.port
+    if (gone && !restarted) lost.push({ dcc, lost: cur!, taken: only, remaining: insts.length })
     if (only) {
       choices[dcc] = { port: only.port, pid: only.pid ?? null }
       changed = true

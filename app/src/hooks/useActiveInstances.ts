@@ -114,7 +114,7 @@ export function useActiveInstances(status: DccStatusMap): ActiveInstances {
       if (warned.current[l.dcc] === key) continue
       warned.current[l.dcc] = key
       toast.warning(l.taken
-        ? tr(`${l.dcc} choisi (port ${l.lost.port}) fermé : FLUX travaille maintenant avec ${l.taken.label ?? `le port ${l.taken.port}`}`, `${l.dcc} chosen (port ${l.lost.port}) closed: FLUX now works with ${l.taken.label ?? `le port ${l.taken.port}`}`)
+        ? tr(`${l.dcc} choisi (port ${l.lost.port}) fermé : FLUX travaille maintenant avec ${l.taken.label ?? `le port ${l.taken.port}`}`, `${l.dcc} chosen (port ${l.lost.port}) closed: FLUX now works with ${l.taken.label ?? `port ${l.taken.port}`}`)
         : tr(`${l.dcc} choisi (port ${l.lost.port}) fermé : ${l.remaining} autres ouverts, choisis celui qui travaille dans le launcher`, `${l.dcc} chosen (port ${l.lost.port}) closed: ${l.remaining} others open, choose the one that works in the launcher`))
     }
     if (r.changed) {

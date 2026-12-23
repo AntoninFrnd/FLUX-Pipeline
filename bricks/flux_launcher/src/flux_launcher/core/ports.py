@@ -48,16 +48,17 @@ def no_default_scene(launcher_key: str, exe: str) -> str | None:
 
 @dataclass(frozen=True)
 class EmptySceneStart:
-    """How an empty Maya or Houdini session starts on the pipe's frame range.
+    """How an empty Maya or Houdini session starts on the pipe's frame range and frame rate.
 
     *scripts*: {launcher key: command-line arguments running its startup script; the last one is the script
     file}. A missing script is skipped (the DCC starts normally). The range goes to the DCC through
-    FLUX_FRAME_START and FLUX_FRAME_END.
+    FLUX_FRAME_START and FLUX_FRAME_END, the frame rate through FLUX_FPS. Without *fps* the DCC keeps its own.
     """
 
     scripts: Mapping[str, tuple[str, ...]]
     frame_start: int
     frame_end: int
+    fps: float | None = None
 
 
 NO_EMPTY_SCENE_START = EmptySceneStart(scripts={}, frame_start=0, frame_end=0)

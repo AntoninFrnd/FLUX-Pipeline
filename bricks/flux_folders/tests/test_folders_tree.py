@@ -102,11 +102,13 @@ class RenderScenesTest(unittest.TestCase):
             return result
 
         stage = [{"seq": "010", "shot": "0010", "range": [1001, 1100], "fps": 24}]
-        return RenderScenes(self.tokens, lambda p: [2048, 858], lambda p: stage, _Hdas(), run, self.root / "tpl.hip")
+        return RenderScenes(
+            self.tokens, lambda p: [2048, 858], lambda p: 25, lambda p: stage, _Hdas(), run, self.root / "tpl.hip"
+        )
 
     def test_plan_carries_shots_blocks_and_builders(self):
         plan = self._scenes({"ok": True}).build_plan(self.root, "010")
-        self.assertEqual((plan["blocks"], plan["resolution"]), (3, [2048, 858]))
+        self.assertEqual((plan["blocks"], plan["resolution"], plan["fps"]), (3, [2048, 858], 25))
         self.assertTrue(plan["shots"][0]["has_stage"])
         self.assertIn("flux_shot_switch_hda", plan["builders"]["flux_shot"])
 
