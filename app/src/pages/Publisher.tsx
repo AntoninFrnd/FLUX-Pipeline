@@ -31,6 +31,7 @@ import { flowsApi } from '../api/flows'
 import { GeneratedPublishPanel } from './tool_pages/GeneratedPublishPanel'
 import { TextureMapTable, mapParams as buildMapParams } from './publisher/TextureMapTable'
 import { PublishDestination } from './publisher/PublishDestination'
+import { publishedMessage } from './publisher/publishedMessage'
 import type { MapOpts } from './publisher/TextureMapTable'
 import { useSettings } from '../hooks/useSettings'
 import { isInstanceDisconnected, readActiveInstance, readActiveInstancePort, writeActiveInstancePort } from '../hooks/useActiveInstances'
@@ -49,13 +50,6 @@ function useStableTr(): Tr {
   return useCallback((fr: string, en: string) => ref.current(fr, en), [])
 }
 
-
-// Publish endpoints return version_str already prefixed with "v" (format_version
-// -> "v001"), but the fallback path can return a bare "001". Normalise to exactly
-// one leading "v" so toasts never show "vv001" (nor a bare "001").
-function versionLabel(versionStr: string): string {
-  return `v${String(versionStr ?? '').replace(/^v/i, '')}`
-}
 
 // ── Resizable right panel (per-viewer UI pref) ────────────────────────────────
 const RIGHT_WIDTH_KEY = 'flux.ui.publisherRightWidth'
@@ -785,6 +779,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const [txOnly, setTxOnly]           = useSessionState(PUB + 'txOnly', false)
   const [description, setDescription] = useSessionState(PUB + 'description', '')
   const [publishing, setPublishing]   = useState(false)
+  // Publishes done in this page: the Destination card reads the folder again after each one.
+  const [publishCount, setPublishCount] = useState(0)
   // Publishs queued ahead of ours on this machine, polled every second while one is pending.
   const [queueWaiting, setQueueWaiting] = useState(0)
   useEffect(() => {
@@ -1241,12 +1237,12 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       }
       return
     }
-    // asset mode: create the asset folder if the name is new for this type
+    // asset mode: create the asset only when its name is new
     const name = formatToken(sel.name)
-    if (name && sel.type) {
-      try { await api.createAsset(project, sel.type, name) } catch { /* may already exist */ }
+    if (name && sel.type && tokens.name?.[name] !== sel.type) {
+      try { await api.createAsset(project, sel.type, name); reloadTokens() } catch { /* may already exist */ }
     }
-  }, [mode, project, sel, seqs, shots, seqLabelOf, shotLabelOf])
+  }, [mode, project, sel, seqs, shots, tokens, reloadTokens, seqLabelOf, shotLabelOf])
 
   // ── Publish ─────────────────────────────────────────────────────────────────
 
@@ -1387,7 +1383,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             user:         settings?.username ?? undefined,
             port:         readActiveInstancePort('Maya') ?? undefined,
           })
-          toast.success(tr(`Look ${res.version} → ${res.materials} matériau(x), ${res.bindings} liaison(s)`, `Look ${res.version} → ${res.materials} material(s), ${res.bindings} binding(s)`))
+          toast.success(publishedMessage(tr, filename, exportExt, res.version) + tr(` · ${res.materials} matériau(x), ${res.bindings} liaison(s)`, ` · ${res.materials} material(s), ${res.bindings} binding(s)`))
           res.warnings?.forEach(w => toast.warning(w))
           return
         }
@@ -1414,7 +1410,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   description: description || undefined, user: settings?.username ?? undefined,
                   port: readActiveInstancePort('Maya') ?? undefined,
                 })
-                toast.success(`${fn} ${r.version}`)
+                toast.success(publishedMessage(tr, fn, exportExt, r.version))
                 r.warnings?.forEach(w => toast.warning(w))
               } catch (e) {
                 toast.error(`${fn} : ${e instanceof Error ? e.message : String(e)}`)
@@ -1440,7 +1436,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             user:            settings?.username ?? undefined,
             port:            readActiveInstancePort('Maya') ?? undefined,
           })
-          toast.success(`USD ${usdPreset ?? tr('léger', 'light')} ${res.version} → ${res.asset}`)
+          toast.success(publishedMessage(tr, filename, exportExt, res.version))
           res.warnings?.forEach(w => toast.warning(w))
           return
         }
@@ -1456,7 +1452,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           user:         settings?.username ?? undefined,
           port:         readActiveInstancePort('Maya') ?? undefined,
         })
-        toast.success(`${versionLabel(res.version_str)} → Maya`)
+        toast.success(publishedMessage(tr, filename, exportExt, res.version_str))
         res.warnings?.forEach(w => toast.warning(w))
       } else if (dcc === 'Houdini') {
         if (!houdiniConnected) {
@@ -1472,7 +1468,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             description:  description || undefined,
             user:         settings?.username ?? undefined,
           })
-          toast.success(tr(`Look ${res.version} → ${res.materials} matériau(x), ${res.bindings} liaison(s)`, `Look ${res.version} → ${res.materials} material(s), ${res.bindings} binding(s)`))
+          toast.success(publishedMessage(tr, filename, exportExt, res.version) + tr(` · ${res.materials} matériau(x), ${res.bindings} liaison(s)`, ` · ${res.materials} material(s), ${res.bindings} binding(s)`))
           res.warnings?.forEach(w => toast.warning(w))
           return
         }
@@ -1494,7 +1490,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             description:     description || undefined,
             user:            settings?.username ?? undefined,
           })
-          toast.success(`USD Layers ${res.version} → ${res.asset}`)
+          toast.success(publishedMessage(tr, filename, exportExt, res.version))
           res.warnings?.forEach(w => toast.warning(w))
           return
         }
@@ -1512,7 +1508,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           description:   description || undefined,
           user:          settings?.username ?? undefined,
         })
-        toast.success(`${versionLabel(res.version_str)} → ${res.rop_node}`)
+        toast.success(publishedMessage(tr, filename, exportExt, res.version_str))
         res.warnings?.forEach(w => toast.warning(w))
       } else if (dcc === 'ZBrush') {
         if (!zbrushConnected) {
@@ -1527,7 +1523,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           description:    description || undefined,
           user:           settings?.username ?? undefined,
         })
-        toast.success(`${versionLabel(res.version_str)} → ZBrush`)
+        toast.success(publishedMessage(tr, filename, exportExt, res.version_str))
         res.warnings?.forEach(w => toast.warning(w))
         setZbrushConnected(false)
         setZbrushVersion(null)
@@ -1552,7 +1548,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           description:    description || undefined,
           user:           settings?.username ?? undefined,
         })
-        toast.success(`${versionLabel(res.version_str)} → Nuke`)
+        toast.success(publishedMessage(tr, filename, exportExt, res.version_str))
         res.warnings?.forEach(w => toast.warning(w))
       } else if (dcc === 'Photoshop') {
         if (!bridgeStatus.connected) {
@@ -1567,7 +1563,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           description:    description || undefined,
           user:           settings?.username ?? undefined,
         })
-        toast.success(`${versionLabel(res.version_str)} → Photoshop`)
+        toast.success(publishedMessage(tr, filename, exportExt, res.version_str))
       } else if (dcc === 'Painter' || dcc === 'Mari') {
         // The ping can fail while the bridge answers (a busy app): once its texture sets /
         // channels were read, the publish is tried and reports its own error.
@@ -1622,7 +1618,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                                     channel_params: Object.keys(chanParams).length ? chanParams : undefined })
         const n = res.published?.length ?? 0
         const timings = 'timings' in res && res.timings ? ` (${res.timings})` : ''
-        toast.success(tr(`${n} map${n > 1 ? 's' : ''} publiée${n > 1 ? 's' : ''}`, `${n} map${n > 1 ? 's' : ''} published`) + ` → ${dcc}${res.tx?.length ? ' · .tx' : ''}${timings}`)
+        toast.success(tr(`${n} map${n > 1 ? 's' : ''} publiée${n > 1 ? 's' : ''}`, `${n} map${n > 1 ? 's' : ''} published`) + tr(` depuis ${dcc}`, ` from ${dcc}`) + `${res.tx?.length ? ' · .tx' : ''}${timings}`)
         res.warnings?.forEach(w => toast.warning(w))
       } else if (dcc === 'Designer') {
         // Like Painter: the bridge exports the ticked graphs (their ticked outputs, the
@@ -1667,7 +1663,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           user:         settings?.username ?? undefined,
         })
         const n = res.published?.length ?? 0
-        toast.success(tr(`${n} fichier${n > 1 ? 's' : ''} publié${n > 1 ? 's' : ''}`, `${n} file${n > 1 ? 's' : ''} published`) + ` → Designer${res.tx?.length ? ' · .tx' : ''}`)
+        toast.success(tr(`${n} fichier${n > 1 ? 's' : ''} publié${n > 1 ? 's' : ''}`, `${n} file${n > 1 ? 's' : ''} published`) + tr(' depuis Designer', ' from Designer') + `${res.tx?.length ? ' · .tx' : ''}`)
         res.warnings?.forEach(w => toast.warning(w))
       } else if (dcc === 'Marvelous') {
         // The bridge exports the open project in the picked format (+ .zprj), FLUX
@@ -1687,7 +1683,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           user:         settings?.username ?? undefined,
         })
         const n = res.published?.length ?? 0
-        toast.success(tr(`${n} fichier${n > 1 ? 's' : ''} publié${n > 1 ? 's' : ''}`, `${n} file${n > 1 ? 's' : ''} published`) + ' → Marvelous')
+        toast.success(tr(`${n} fichier${n > 1 ? 's' : ''} publié${n > 1 ? 's' : ''}`, `${n} file${n > 1 ? 's' : ''} published`) + tr(' depuis Marvelous', ' from Marvelous'))
         res.warnings?.forEach(w => toast.warning(w))
       } else if (dcc === 'Fichier local') {
         // File ingest (Level 1): local files of any type, under the token-composed name.
@@ -1731,7 +1727,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             multi
               ? tr(`${okCount} fichier${okCount > 1 ? 's' : ''} publié${okCount > 1 ? 's' : ''}${extras}${failed.length ? ` · ${failed.length} échec(s)` : ''}`,
                    `${okCount} file${okCount > 1 ? 's' : ''} published${extras}${failed.length ? ` · ${failed.length} failure(s)` : ''}`)
-              : tr(`Publié → ${dcc}${extras}`, `Published → ${dcc}${extras}`),
+              : publishedMessage(tr, targetFor(files[0]), fileExt(files[0])) + extras,
           )
         }
         if (failed.length) toast.error(tr(`Échec : ${failed.join(' · ')}`, `Failed: ${failed.join(' · ')}`))
@@ -1743,6 +1739,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       toast.error(e instanceof Error ? e.message : tr('Erreur inconnue', 'Unknown error'))
     } finally {
       setPublishing(false)
+      setPublishCount(n => n + 1)
     }
   }, [
     project, mode, buildFilename, createNewTokens, dcc,
@@ -2293,6 +2290,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 base={dcc === 'Fichier local' ? ((nameOverride && nameOverride.trim()) || filename) : filename}
                 ext={dcc === 'Fichier local' ? fileExt(sourcePath) : exportExt}
                 sequence={Boolean(seqCapable && isSequence)}
+                publishCount={publishCount}
                 ready={filename.split('_').filter(Boolean).length >= 4 && !(dcc === 'Fichier local' && localFiles.length > 1)}
               />
             </div>
@@ -2940,9 +2938,10 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       {/* Bottom bar: where it lands + actions */}
       <div style={{ borderTop: '1px solid var(--rule)', padding: '9px 20px', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
         <div title={tr('Fichier publié', 'Published file')} style={{ flex: 1, minWidth: 0, fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {dcc === 'Fichier local' && localFiles.length > 1
+          {!project ? tr('Choisis un projet pour publier', 'Choose a project to publish')
+            : dcc === 'Fichier local' && localFiles.length > 1
             ? tr(`${localFiles.length} fichiers`, `${localFiles.length} files`)
-            : (seqCapable && isSequence) ? `v001/${filename}_v001.$F4${exportExt}` : `${filename}_${LAST_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
+            : (seqCapable && isSequence) ? `${filename}.$F4${exportExt}` : `${filename}_${LAST_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
         </div>
         {publishing && queueWaiting > 0 && (
           <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>
@@ -2954,7 +2953,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         {dcc === 'ZBrush' && (
           <Btn ghost onClick={handleCancelZBrush}>{tr('Annuler', 'Cancel')}</Btn>
         )}
-        <Btn primary onClick={() => void requestPublish()}>
+        <Btn primary disabled={!project} onClick={() => void requestPublish()}>
           {publishing ? tr('Publication…', 'Publishing…') : 'Publish'}
         </Btn>
       </div>

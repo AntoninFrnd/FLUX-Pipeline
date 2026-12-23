@@ -77,8 +77,8 @@ function Row({ name, kind, link, note, loadLog }: {
   </>)
 }
 
-export function PublishDestination({ project, base, ext, sequence, ready }: {
-  project: string; base: string; ext: string; sequence: boolean; ready: boolean
+export function PublishDestination({ project, base, ext, sequence, ready, publishCount }: {
+  project: string; base: string; ext: string; sequence: boolean; ready: boolean; publishCount: number
 }) {
   const { tr } = useTr()
   const [dest, setDest] = useState<Dest | null>(null)
@@ -100,13 +100,12 @@ export function PublishDestination({ project, base, ext, sequence, ready }: {
     }
     window.addEventListener('flux:refresh', refresh)
     return () => { cancelled = true; clearTimeout(t); window.removeEventListener('flux:refresh', refresh) }
-  }, [project, base, ext, sequence, ready])
+  }, [project, base, ext, sequence, ready, publishCount])
 
-  const ver = dest?.version ?? 'v001'
   const crumbs = (dest?.rel_path ?? '').split('/').filter(Boolean)
-  // Folder listing (with each file's latest modif_log entry), fetched once on the first click.
+  // Folder listing (with each file's latest modif_log entry), fetched on the first click.
   const [logs, setLogs] = useState<Promise<Record<string, VersionLog>> | null>(null)
-  useEffect(() => { setLogs(null) }, [dest?.rel_path])
+  useEffect(() => { setLogs(null) }, [dest])
   const loadLog = async (name: string) => {
     let p = logs
     if (!p) {
@@ -132,7 +131,7 @@ export function PublishDestination({ project, base, ext, sequence, ready }: {
           fontSize: 10.5, color: 'var(--ink-3)',
         }}>
           {crumbs.length === 0
-            ? <span style={{ color: 'var(--ink-4)' }}>{tr('Complète le nom', 'Complete the name')}</span>
+            ? <span style={{ color: 'var(--ink-4)' }}>{project ? tr('Complète le nom', 'Complete the name') : tr('Choisis un projet', 'Choose a project')}</span>
             : crumbs.map((c, i) => (
               <span key={i} style={{ display: 'inline-flex', gap: 4 }}>
                 {i > 0 && <span style={{ color: 'var(--ink-4)' }}>›</span>}
@@ -157,12 +156,12 @@ export function PublishDestination({ project, base, ext, sequence, ready }: {
       </div>
 
       <div style={{ padding: '0 4px 6px' }}>
-        {sequence ? (
-          <Row name={`${base}_${ver}/`} kind="new" note={`.$F4${ext}`} />
+        {dest && (sequence ? (
+          <Row name={`${base}_${dest.version}/`} kind="new" note={`.$F4${ext}`} />
         ) : (<>
-          <Row name={`${base}_${ver}${ext}`} kind="new" />
-          <Row name={`${base}_last${ext}`} kind={dest?.last_exists === false ? 'new' : 'upd'} link note={ver} />
-        </>)}
+          <Row name={`${base}_${dest.version}${ext}`} kind="new" />
+          <Row name={`${base}_last${ext}`} kind={dest.last_exists ? 'upd' : 'new'} link note={dest.version} />
+        </>))}
 
         {dest && (dest.first ? (
           <div style={{ padding: '4px 6px', fontSize: 9.5, color: 'var(--ink-4)' }}>{tr('Première version', 'First version')}</div>
