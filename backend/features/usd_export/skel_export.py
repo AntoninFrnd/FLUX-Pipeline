@@ -116,6 +116,10 @@ def _author_model_layer(
     for mesh, prim_name in zip(meshes, prim_names):
         mpath = f"{render_path}/{prim_name}"
         gmesh = UsdGeom.Mesh.Define(stage, mpath)
+        # The root holds a flat list of meshes: the groups of the scene are in this matrix.
+        # UsdSkel ignores it on a skinned mesh (geomBindTransform places it).
+        if mesh.transform is not None and _mat(mesh.transform) != _mat(None):
+            gmesh.AddTransformOp().Set(_mat(mesh.transform))
         points = Vt.Vec3fArray([Gf.Vec3f(*p) for p in mesh.points])
         gmesh.CreatePointsAttr(points)
         # Rest bound: bbox caches, viewport culling and the component extentsHint read it.

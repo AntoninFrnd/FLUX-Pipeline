@@ -166,6 +166,7 @@ def _extract_mesh(mesh: str, skin: str | None, joints_dag: list[str],
         points=points,
         face_vertex_counts=vtx_counts,
         face_vertex_indices=vtx_indices,
+        transform=_matrix16(cmds.getAttr(f"{mesh}.worldMatrix[0]")),
     )
 
     # UVs — authored as an indexed faceVarying "st" primvar. getAssignedUVs()

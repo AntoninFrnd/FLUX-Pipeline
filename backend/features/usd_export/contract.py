@@ -48,6 +48,9 @@ class MeshData:
     # RIG department (ADR 0034): only the skin binding is authored, as an "over" on the
     # mesh the model department defines. points / topology stay for matching only.
     skin_only: bool = False
+    # Where the mesh stands in the scene (world matrix). points stay in the space of the
+    # mesh: the skin weights and geom_bind_transform are relative to them. None = at the origin.
+    transform: Mat4 | None = None
 
 
 @dataclass
@@ -170,6 +173,7 @@ def light_asset_from_dict(d: dict) -> LightAsset:
             subdivision_scheme=str(m.get("subdivision_scheme") or ""),
             primvars=[dict(pv) for pv in m.get("primvars", [])],
             skin_only=bool(m.get("skin_only", False)),
+            transform=tuple(m["transform"]) if m.get("transform") else None,
         )
         for m in d.get("meshes", [])
     ]
