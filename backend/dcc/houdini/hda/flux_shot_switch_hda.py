@@ -89,7 +89,7 @@ except Exception:
 
 # Served by GET /dcc/houdini/shot_switch/module, exec()'d by the bootstrap (runs inside Houdini).
 MODULE_FUNCTIONS: str = '''
-import json, os, tempfile, threading, time, urllib.parse, urllib.request
+import json, os, tempfile, time, urllib.parse, urllib.request
 
 def _flux_port():
     try:
@@ -122,7 +122,7 @@ def _post(path, payload):
         except Exception:
             return {"ok": False, "error": str(exc)}
     except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "FLUX injoignable (%s)" % exc}
 
 _TTL = 30.0
 _cache = {}
@@ -556,7 +556,7 @@ def menu_variant(node, parm=None):
     return out
 
 def on_created(node):
-    threading.Thread(target=lambda: _shots(node), daemon=True).start()
+    pass
 
 def on_loaded(node):
     resolve_path(node, opening=True)

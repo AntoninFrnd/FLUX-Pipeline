@@ -108,7 +108,7 @@ def _flux_port():
     except Exception:
         return 8765
 
-def _get(path, **params):
+def _get(path, /, **params):
     url = f"http://127.0.0.1:{_flux_port()}" + path
     if params:
         url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v})
@@ -121,7 +121,7 @@ def _get(path, **params):
         except Exception:
             return {"ok": False, "error": str(exc)}
     except Exception as exc:
-        return {"ok": False, "error": str(exc), "_offline": True}
+        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
 
 def _post(path, payload):
     req = urllib.request.Request(f"http://127.0.0.1:{_flux_port()}" + path,
@@ -136,7 +136,7 @@ def _post(path, payload):
         except Exception:
             return {"ok": False, "error": str(exc)}
     except Exception as exc:
-        return {"ok": False, "error": str(exc), "_offline": True}
+        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
 
 _TTL = 30.0
 _cache = {}
@@ -496,7 +496,7 @@ def bind(node):
         return
     w = _get(_API + "/identify", path=hou.hipFile.path())
     if "work" not in w:
-        _status(node, "FLUX injoignable : %s" % w.get("error", "")); return
+        _status(node, w.get("error", "FLUX injoignable")); return
     work = w["work"]
     # The menus of this node name a sequence or a shot: the scene of an asset stays free here.
     if not work or not work.get("seq"):
@@ -667,7 +667,7 @@ def load(node):
     else:
         st = _task_status(ref)
         if "versions" not in st:
-            _status(node, "FLUX injoignable : %s" % st.get("error", "")); return False
+            _status(node, st.get("error", "FLUX injoignable")); return False
         target = next((v for v in _mine(node, st["versions"]) if v["version"] == want), None)
         if target is None or not target.get("scene"):
             _status(node, "Version introuvable : %s" % want); return False
@@ -710,7 +710,7 @@ def save(node, comment=None, template=False):
     loaded = "" if adopt else _pval(node, "loaded_version")
     st = _task_status(ref, based_on=loaded)
     if "versions" not in st:
-        _status(node, "FLUX injoignable : %s" % st.get("error", "")); return False
+        _status(node, st.get("error", "FLUX injoignable")); return False
     if adopt:
         lock = _post(_API + "/lock", dict(ref, author="", host=_host()))
         if not lock.get("ok"):
@@ -789,7 +789,9 @@ def release(node):
     ref = _ref(node, loaded=True)
     if not ref["task"] or _ro(node):
         _status(node, "Pas de verrou a liberer"); return False
-    _post(_API + "/unlock", dict(ref, author="", host=_host()))
+    r = _post(_API + "/unlock", dict(ref, author="", host=_host()))
+    if r.get("error"):
+        _status(node, "Verrou garde : %s" % r["error"]); return False
     _set(node, "read_only", 1)
     _status(node, "Verrou libere : %s en lecture seule" % _label(ref))
     return True
