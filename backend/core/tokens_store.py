@@ -19,12 +19,17 @@ log = get_logger(__name__)
 # a dict, addressed by its project folder (the resolver appends the file name).
 _COLLECTION = "tokens"
 
+# A project without tokens is read at every request: it is reported once per run.
+_reported_missing: set[Path] = set()
+
 
 def load_tokens(project_path: Path) -> dict[str, Any]:
     """Load tokens.json for *project_path*; defaults when absent or not of this convention."""
     tokens = normalize_tokens(get_repository().get(_COLLECTION, str(project_path)))
     if tokens is None:
-        log.warning("tokens.json missing or invalid for %s, using defaults", project_path)
+        if project_path not in _reported_missing:
+            _reported_missing.add(project_path)
+            log.warning("tokens.json missing or invalid for %s, using defaults", project_path)
         return build_default_tokens()
     return tokens
 
