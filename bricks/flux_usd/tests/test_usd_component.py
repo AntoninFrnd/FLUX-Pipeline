@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from unittest import mock
 
 from flux_usd import DEPARTMENTS, ComponentPlan, Level, UsdFileError, build_component, clean_file
 from flux_usd.core.component_plan import read_component_plan
@@ -304,6 +305,13 @@ class WaitingTests(ComponentTestCase):
         look = self.publish("look", look_export(part="cape"))
         report, findings = self.build(ComponentPlan("hero", "hero_component", geometry, look=look, use_now=True))
         self.assertEqual((len(report.files), findings), (2, [("warning", "missingPart")]))
+
+    def test_warns_about_a_file_on_another_drive(self):
+        plan = ComponentPlan("hero", "hero_component", self.publish("model", model_export()))
+        with mock.patch("os.path.relpath", side_effect=ValueError):
+            report, findings = self.build(plan)
+        self.assertEqual((len(report.files), findings), (2, [("warning", "absolutePath")]))
+        self.assertEqual(report.findings[0].where, str(plan.geometry))
 
     def test_new_part_without_weights_is_a_warning(self):
         plan = self.publish_hero()

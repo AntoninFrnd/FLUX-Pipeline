@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from flux_usd.core.assembly_plan import AssemblyPlan, AssetCopy, read_assembly_plan
 from flux_usd.services.assembly.assembly import build_assembly
@@ -239,6 +240,13 @@ class AssemblyTests(AssemblyTestCase):
         report = self.build(self.lamp(variants={"model": "snowy"}), self.lamp("lamp02", variants={"lod": "low"}))
         self.assertEqual(self.codes_of(report), [("warning", "lostVariant")])
         self.assertEqual(report.findings[0].where, "/street/prop/lamp01")
+        self.assertEqual(len(report.files), 2)
+
+    def test_warns_about_a_file_on_another_drive(self):
+        self.publish("lamp")
+        with mock.patch("os.path.relpath", side_effect=ValueError):
+            report = self.build(self.lamp())
+        self.assertEqual(self.codes_of(report), [("warning", "absolutePath")])
         self.assertEqual(len(report.files), 2)
 
     def test_waits_for_a_missing_asset(self):

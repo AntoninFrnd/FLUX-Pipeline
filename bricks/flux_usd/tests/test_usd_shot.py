@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from flux_usd.core.assembly_plan import AssemblyPlan, AssetCopy
 from flux_usd.core.shot_plan import SHOT_ORDER, Content, Element, ShotPlan, read_shot_plan
@@ -350,6 +351,13 @@ class ShotRuleTests(ShotTestCase):
     def test_waits_for_a_missing_version(self):
         report = self.build(layers={"layout": (self.folder / "layout/v004/layout.usda",)})
         self.assert_waits(report, "missingFile", self.built)
+
+    def test_warns_about_a_file_on_another_drive(self):
+        layout = self.layer("layout.usda", LAYOUT)
+        with mock.patch("os.path.relpath", side_effect=ValueError):
+            report = self.build(layers={"layout": (layout,)})
+        self.assertEqual(self.codes_of(report), [("warning", "absolutePath")])
+        self.assertEqual(report.findings[0].where, str(layout))
 
     def test_animation_of_a_character_that_is_not_cast(self):
         report = self.build(elements={"animation": (self.animation("hero01", "v001", 0, 9),)})

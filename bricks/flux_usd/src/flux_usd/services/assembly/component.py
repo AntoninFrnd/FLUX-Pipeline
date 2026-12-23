@@ -19,6 +19,7 @@ from flux_usd.core.component_plan import ComponentPlan
 from flux_usd.core.reports import BuildReport, Finding, Level, UsdFileError
 from flux_usd.infrastructure.usd_files import compose, write_layer
 from flux_usd.services.assembly.fitting import check_fit
+from flux_usd.services.assembly.layers import absolute, new_layer, other_drive_files, unreadable_file
 from flux_usd.services.assembly.variants import variant_menus, variant_selections
 
 # USD reads these on the opened file only, never through the files it loads.
@@ -45,6 +46,7 @@ def build_component(plan: ComponentPlan, folder: Path) -> BuildReport:
     if any(finding.level is Level.BLOCKING for finding in findings):
         return BuildReport([], findings)
 
+    findings += other_drive_files(plan.departments.values(), folder)
     component = folder / f"{plan.file_stem}.usda"
     payload = folder / f"{plan.file_stem}_payload.usda"
     # The payload first: the component must never load a file that is not there yet.
@@ -60,7 +62,7 @@ def _open_departments(plan: ComponentPlan) -> tuple[dict[str, Usd.Stage], list[F
         try:
             stage = compose(file)
         except UsdFileError as exc:
-            findings.append(Finding(Level.BLOCKING, "unreadable", str(file), str(exc)))
+            findings.append(unreadable_file(file, exc))
             continue
         # A pointer to a missing version opens without an error, and holds nothing.
         if stage.GetPrimAtPath(f"/{plan.name}"):
@@ -80,14 +82,14 @@ def _stack(plan: ComponentPlan, departments: dict[str, Usd.Stage]) -> Usd.Stage:
 
 
 def _payload_layer(plan: ComponentPlan, geometry: Usd.Stage) -> Sdf.Layer:
-    layer = _new_layer(plan, geometry)
+    layer = new_layer(_metadata(geometry), plan.name)
     for file in plan.departments.values():
-        layer.subLayerPaths.append(file.absolute().as_posix())
+        layer.subLayerPaths.append(absolute(file))
     return layer
 
 
 def _component_layer(plan: ComponentPlan, geometry: Usd.Stage, menus: dict[str, list[str]]) -> Sdf.Layer:
-    layer = _new_layer(plan, geometry)
+    layer = new_layer(_metadata(geometry), plan.name)
     # No type on the root: it would hide the SkelRoot of the rig.
     root = Sdf.PrimSpec(layer, plan.name, Sdf.SpecifierDef)
     root.kind = Kind.Tokens.component
@@ -100,15 +102,11 @@ def _component_layer(plan: ComponentPlan, geometry: Usd.Stage, menus: dict[str, 
     return layer
 
 
-def _new_layer(plan: ComponentPlan, geometry: Usd.Stage) -> Sdf.Layer:
-    """An empty layer on the root prim, axis, units and frame rate of the geometry."""
-    layer = Sdf.Layer.CreateAnonymous()
-    layer.defaultPrim = plan.name
-    metadata = geometry.GetRootLayer().pseudoRoot
-    for key in _ROOT_METADATA:
-        if metadata.HasInfo(key):
-            layer.pseudoRoot.SetInfo(key, metadata.GetInfo(key))
-    return layer
+def _metadata(geometry: Usd.Stage) -> dict[str, object]:
+    """The axis, units and frame rate that the geometry gives."""
+    root = geometry.GetRootLayer().pseudoRoot
+    written = filter(root.HasInfo, _ROOT_METADATA)
+    return {key: root.GetInfo(key) for key in written}
 
 
 def _add_class(root: Sdf.PrimSpec) -> None:

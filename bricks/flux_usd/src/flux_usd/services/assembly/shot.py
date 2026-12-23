@@ -11,22 +11,24 @@ element has a small file with its name, which stacks the file of each element: t
 from __future__ import annotations
 
 from collections.abc import Iterator
+from itertools import chain
 from pathlib import Path
 
-from pxr import Kind, Sdf, Usd
+from pxr import Sdf, Usd
 
 from flux_usd.core.reports import BuildReport, Finding, Level
 from flux_usd.core.shot_plan import SHOT_ORDER, Content, Element, ShotPlan
-from flux_usd.infrastructure.usd_files import compose, write_layer
-from flux_usd.services.assembly.assembly import (
+from flux_usd.infrastructure.usd_files import compose, define_group, write_layer
+from flux_usd.services.assembly.layers import (
     absolute,
     copy_problems,
     define_copy,
-    define_group,
     layer_problems,
     lost_variants,
     new_layer,
     open_unloaded,
+    other_drive_files,
+    project_metadata,
 )
 
 _Stages = dict[Element, Usd.Stage]
@@ -45,17 +47,22 @@ def build_shot(plan: ShotPlan, folder: Path) -> BuildReport:
         return BuildReport([], problems)
 
     generated = _generated_layers(plan, stages)
-    warnings = [*_shot_warnings(plan, generated), *_unplaced_animations(plan, stages)]
+    files = [*(copy.file for copy in plan.copies), *_department_files(plan)]
+    warnings = [
+        *_shot_warnings(plan, generated),
+        *_unplaced_animations(plan, stages),
+        *other_drive_files(files, folder),
+    ]
     return BuildReport(_write_shot(plan, generated, folder), warnings)
 
 
 def _department_files(plan: ShotPlan) -> list[Path]:
-    files = [file for layers in plan.layers.values() for file in layers]
+    files = list(chain.from_iterable(plan.layers.values()))
     return files + [element.file for element in _elements(plan)]
 
 
 def _elements(plan: ShotPlan) -> list[Element]:
-    return [element for elements in plan.elements.values() for element in elements]
+    return list(chain.from_iterable(plan.elements.values()))
 
 
 def _misplaced_elements(stages: _Stages) -> Iterator[Finding]:
@@ -74,11 +81,11 @@ def _generated_layers(plan: ShotPlan, stages: _Stages) -> dict[str, Sdf.Layer]:
 
 
 def _casting_layer(plan: ShotPlan) -> Sdf.Layer:
-    layer = new_layer(plan.fps, plan.up_axis, plan.meters_per_unit)
+    layer = new_layer(project_metadata(plan))
     for copy in plan.copies:
         path = plan.prim_of(copy)
         for group in Sdf.Path(path).GetParentPath().GetPrefixes():
-            define_group(layer, str(group), Kind.Tokens.group)
+            define_group(layer, group)
         # Not shared like in a decor: the departments of the shot write inside the assets.
         define_copy(layer, path, copy)
 
@@ -88,7 +95,7 @@ def _casting_layer(plan: ShotPlan) -> Sdf.Layer:
 
 
 def _elements_layer(plan: ShotPlan, elements: tuple[Element, ...], stages: _Stages) -> Sdf.Layer:
-    layer = new_layer(plan.fps, plan.up_axis, plan.meters_per_unit)
+    layer = new_layer(project_metadata(plan))
     layer.subLayerPaths = [absolute(element.file) for element in elements]
 
     for element in elements:
@@ -106,7 +113,7 @@ def _entry_layer(plan: ShotPlan, generated: dict[str, str]) -> Sdf.Layer:
             paths.append(generated[department])
         paths.extend(map(absolute, plan.layers.get(department, ())))
 
-    layer = new_layer(plan.fps, plan.up_axis, plan.meters_per_unit)
+    layer = new_layer(project_metadata(plan))
     layer.startTimeCode, layer.endTimeCode = plan.frame_range
     layer.subLayerPaths = paths
     return layer

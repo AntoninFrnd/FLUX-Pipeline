@@ -3,6 +3,7 @@
 Importing it needs `pxr`: usd-core in the backend, the one of Maya or Houdini inside them.
 """
 
+from flux_usd.core.assembly_plan import AssemblyPlan, AssetCopy
 from flux_usd.core.component_plan import ComponentPlan
 from flux_usd.core.departments import DEPARTMENTS, Department
 from flux_usd.core.reports import (
@@ -15,25 +16,35 @@ from flux_usd.core.reports import (
     Removal,
     UsdFileError,
 )
+from flux_usd.core.shot_plan import SHOT_ORDER, Element, ShotPlan
+from flux_usd.services.assembly.assembly import build_assembly
 from flux_usd.services.assembly.component import build_component
+from flux_usd.services.assembly.shot import build_shot
 from flux_usd.services.format.checking import Expected, check_file
 from flux_usd.services.format.cleaning import clean_file
 from flux_usd.services.format.inspection import inspect_file
 
 __all__ = [
     "DEPARTMENTS",
+    "SHOT_ORDER",
+    "AssemblyPlan",
+    "AssetCopy",
     "BuildReport",
     "CleanReport",
     "ComponentPlan",
     "Department",
+    "Element",
     "Expected",
     "ExternalFile",
     "FileSummary",
     "Finding",
     "Level",
     "Removal",
+    "ShotPlan",
     "UsdFileError",
+    "build_assembly",
     "build_component",
+    "build_shot",
     "check_file",
     "clean_file",
     "inspect_file",

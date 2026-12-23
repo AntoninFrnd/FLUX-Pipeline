@@ -73,7 +73,10 @@ def read_copies(documents: Iterable[Mapping[str, Any]], folder: Path) -> tuple[A
 
 def copy_names(copies: Iterable[AssetCopy]) -> list[str]:
     """Every name that *copies* turn into a prim."""
-    return [name for copy in copies for name in (copy.asset_type, copy.name)]
+    names: list[str] = []
+    for copy in copies:
+        names += (copy.asset_type, copy.name)
+    return names
 
 
 def check_prim_names(names: Iterable[str]) -> None:
