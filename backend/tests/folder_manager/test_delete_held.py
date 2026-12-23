@@ -56,7 +56,7 @@ class DeleteHeldFile(unittest.TestCase):
         with self.held.open():
             answer = self.client.request("DELETE", "/folder/items", json=item)
         self.assertEqual(answer.status_code, 500)
-        self.assertIn("ouvert dans un logiciel", answer.json()["detail"])
+        self.assertIn("held.ma est ouvert dans un logiciel", answer.json()["detail"])
         self.assertTrue(self.held.exists())
         self.assertEqual(list(self.project.rglob("held.ma")), [self.held])
 

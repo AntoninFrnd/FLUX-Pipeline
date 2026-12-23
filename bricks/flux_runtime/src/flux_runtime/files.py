@@ -96,7 +96,7 @@ def force_rmtree(path: Path | str) -> None:
     try:
         retry_refused(lambda: os.rename(target, doomed))
     except PermissionError as refused:
-        held = _held_file(target)
+        held = held_file(target)
         if held is None:
             raise
         raise PermissionError(refused.errno, refused.strerror, str(held)) from refused
@@ -110,7 +110,7 @@ def force_rmtree(path: Path | str) -> None:
         raise
 
 
-def _held_file(folder: Path) -> Path | None:
+def held_file(folder: Path) -> Path | None:
     """The first file of *folder* another program holds, or None."""
     for path in folder.rglob("*"):
         if not path.is_file():

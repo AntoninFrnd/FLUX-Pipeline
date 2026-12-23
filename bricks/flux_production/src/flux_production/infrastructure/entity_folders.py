@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from flux_runtime.files import path_exists_safe
+from flux_runtime.files import held_file, path_exists_safe
 from flux_runtime.logs import get_logger
 
 from flux_production.core.entity_paths import normalize_rel
@@ -122,8 +122,10 @@ def archive_folder(project_path: Path, rel: str, user: str) -> str:
         # half of the folder on each side.
         target.rename(destination)
     except PermissionError as exc:
+        held = held_file(target)
+        opened = f"{held.relative_to(target).as_posix()} est ouvert" if held else "un de ses fichiers est ouvert"
         raise PermissionError(
-            f"{target.name} n'a pas bougé : un de ses fichiers est ouvert dans un logiciel. Ferme-le puis recommence."
+            f"{target.name} n'a pas bougé : {opened} dans un logiciel. Ferme-le puis recommence."
         ) from exc
 
     archived_rel = normalize_rel(str(destination.relative_to(project_path)))
