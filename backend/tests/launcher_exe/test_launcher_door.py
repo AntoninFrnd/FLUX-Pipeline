@@ -13,6 +13,7 @@ from unittest import mock
 
 import main
 from fastapi.testclient import TestClient
+from features.folder_manager import api as folders_door
 from features.launcher import api
 
 
@@ -145,6 +146,22 @@ class ProjectVersion(unittest.TestCase):
         self.settings = {"software_versions": {"maya": "2024"}}
         answer, exe = self.launch(version="2025")
         self.assertEqual((answer["launched"], exe), (True, self.maya_2025))
+
+    def test_background_tools_use_the_project_version(self):
+        for exe in (self.maya_2025, self.maya_2026):
+            Path(exe).with_name("mayapy.exe").write_bytes(b"")
+        self.assertEqual(api.find_next_to("maya", "mayapy.exe"), Path(self.maya_2026).with_name("mayapy.exe"))
+        self.settings = {"software_versions": {"maya": "2025"}}
+        self.assertEqual(api.find_next_to("maya", "mayapy.exe"), Path(self.maya_2025).with_name("mayapy.exe"))
+        self.assertEqual(api.resolve_exe("maya"), self.maya_2025)
+
+    def test_hython_of_a_missing_version_runs_nothing(self):
+        self.settings = {"software_versions": {"houdini": "21.0"}}
+        run = self.patch("features.folder_manager.api.run_offline")
+        answer = folders_door.run_hython("result = {}")
+        self.assertFalse(answer["ok"])
+        self.assertIn("houdini 21.0 is not installed", answer["error"])
+        run.assert_not_called()
 
     def test_installed_versions(self):
         versions = api.installed_versions()

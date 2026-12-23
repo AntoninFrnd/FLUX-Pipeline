@@ -286,10 +286,15 @@ def create_sequence_render_scene_async(project_path: Path, seq: str) -> bool:
 
 
 def run_hython(script: str) -> JsonObject:
-    """Run *script* in an isolated hython of the Houdini the launcher resolves."""
-    from features.launcher.api import find_next_to  # noqa: PLC0415  the launcher stays out of the bot path
+    """Run *script* in an isolated hython, of the Houdini version the active project asks for."""
+    # The launcher stays out of the bot path.
+    from features.launcher.api import VersionNotInstalledError, find_next_to  # noqa: PLC0415
 
-    return run_offline(find_next_to("houdini", hython_name()), script)
+    try:
+        hython = find_next_to("houdini", hython_name())
+    except VersionNotInstalledError as exc:
+        return {"ok": False, "error": str(exc)}
+    return run_offline(hython, script)
 
 
 # ── locks ─────────────────────────────────────────────────────────────────────

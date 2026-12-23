@@ -20,6 +20,7 @@ from flux_launcher.core.install_patterns import (
     version_name,
 )
 from flux_launcher.core.ports import CustomPaths
+from flux_launcher.infrastructure.file_version import file_version
 from flux_launcher.infrastructure.install_scan import glob_files, is_file, registry_candidates
 
 log = get_logger(__name__)
@@ -72,13 +73,14 @@ class Detector:
     def versions(self, launcher_key: str) -> dict[str, str]:
         """{version: exe} of the installs of *launcher_key*, the one chosen by hand first, then best first.
 
-        An install whose folders name no version (Substance Painter) is left out: it cannot be asked for.
+        The folders name the version, else the exe itself (Substance Painter). An install with neither is left
+        out: it cannot be asked for.
         """
         exes = [self._chosen_exe(launcher_key) or "", *self.candidates(launcher_key)]
         found: dict[str, str] = {}
 
         for exe in exes:
-            version = version_name(exe)
+            version = version_name(exe) or file_version(exe)
             if version:
                 found.setdefault(version, exe)
 
@@ -146,12 +148,16 @@ class Detector:
         self._custom_paths.set(launcher_key, exe)
         log.info("Chosen exe for %s: %s", launcher_key, exe)
 
-    def find_next_to(self, launcher_key: str, program: str) -> Path | None:
+    def find_next_to(self, launcher_key: str, program: str, version: str | None = None) -> Path | None:
         """*program* (hython.exe, mayapy.exe) installed next to the exe of *launcher_key*.
 
-        The exe chosen by hand is tried first, then every install found, best first.
+        With a *version*, next to that one or nowhere: VersionNotInstalledError when this machine lacks it.
+        Without, the exe chosen by hand is tried first, then every install found, best first.
         """
-        exes = [self._chosen_exe(launcher_key) or "", *self.candidates(launcher_key)]
+        if version:
+            exes = [self.resolve_version(launcher_key, version)]
+        else:
+            exes = [self._chosen_exe(launcher_key) or "", *self.candidates(launcher_key)]
 
         for exe in exes:
             beside = Path(exe).parent / program

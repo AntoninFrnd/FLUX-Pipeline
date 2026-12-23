@@ -88,7 +88,13 @@ def installed_versions() -> dict[str, list[str]]:
 
 
 def resolve_exe(dcc_name: str) -> str | None:
-    """The exe of *dcc_name*: the one chosen in the settings, else the best one detected, else None."""
+    """The exe of *dcc_name* in the version of the active project, else the settings' one, else the best detected.
+
+    VersionNotInstalledError when the version of the project is not on this machine; None when nothing is found.
+    """
+    version = _project_version(dcc_name)
+    if version:
+        return _detector().resolve_version(dcc_name, version)
     return _detector().resolve(dcc_name)
 
 
@@ -103,8 +109,12 @@ def set_custom_exe_path(dcc_name: str, path: str) -> None:
 
 
 def find_next_to(dcc_key: str, program: str) -> Path | None:
-    """*program* (hython.exe, mayapy.exe) installed next to the exe of *dcc_key*, chosen exe first."""
-    return _detector().find_next_to(dcc_key, program)
+    """*program* (hython.exe, mayapy.exe) next to *dcc_key* in the version of the active project.
+
+    Without one, next to the exe of the settings, else the newest install that has it. VersionNotInstalledError
+    when the version of the project is not on this machine: a scene is never built in another one.
+    """
+    return _detector().find_next_to(dcc_key, program, _project_version(dcc_key))
 
 
 def clean_environment() -> dict[str, str]:

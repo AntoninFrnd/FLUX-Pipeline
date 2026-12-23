@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ from unittest import mock
 
 from flux_launcher.core.install_patterns import pattern_groups, program_files_roots, version_key, version_name
 from flux_launcher.infrastructure import install_scan
+from flux_launcher.infrastructure.file_version import file_version
 from flux_launcher.services import detection
 from flux_launcher.services.detection import Detector, VersionNotInstalledError
 
@@ -162,6 +164,42 @@ class Candidates(unittest.TestCase):
         touch(hython)
         self.assertEqual(self.detector().find_next_to("houdini", "hython.exe"), hython)
         self.assertIsNone(self.detector().find_next_to("maya", "mayapy.exe"))
+
+    def test_program_next_to_the_version_asked_for(self):
+        for version in ("2025", "2026"):
+            touch(self.root / "PF" / "Autodesk" / f"Maya{version}" / "bin" / "maya.exe")
+        touch(self.root / "PF" / "Autodesk" / "Maya2026" / "bin" / "mayapy.exe")
+        detector = self.detector()
+        # Never the mayapy of another version.
+        self.assertIsNone(detector.find_next_to("maya", "mayapy.exe", "2025"))
+        mayapy = touch(self.root / "PF" / "Autodesk" / "Maya2025" / "bin" / "mayapy.exe")
+        self.assertEqual(detector.find_next_to("maya", "mayapy.exe", "2025"), Path(mayapy))
+        with self.assertRaises(VersionNotInstalledError):
+            detector.find_next_to("maya", "mayapy.exe", "2024")
+
+    def test_version_read_from_the_exe_when_no_folder_names_it(self):
+        # Fixed paths: the digits of a temporary folder would be read as a version.
+        painter = os.path.normpath("C:/Adobe/Adobe Substance 3D Painter/Adobe Substance 3D Painter.exe")
+        steam = os.path.normpath("C:/Steam/Substance 3D Painter 2022/Adobe Substance 3D Painter.exe")
+        detector = self.detector(registry={"substance_painter": [painter, steam]})
+        with (
+            mock.patch.object(detection, "is_file", return_value=True),
+            mock.patch.object(detection, "file_version", side_effect={painter: "12.2.1"}.get),
+        ):
+            self.assertEqual(detector.versions("substance_painter"), {"2022": steam, "12.2.1": painter})
+            self.assertEqual(detector.resolve_version("substance_painter", "12.2.1"), painter)
+
+
+class FileVersion(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows version resource")
+    def test_version_of_a_windows_file(self):
+        kernel = os.path.join(os.environ["SYSTEMROOT"], "System32", "kernel32.dll")
+        windows = sys.getwindowsversion()
+        self.assertRegex(file_version(kernel), rf"^{windows.major}\.{windows.minor}\.\d+$")
+
+    def test_file_without_a_version(self):
+        self.assertEqual(file_version(__file__), "")
+        self.assertEqual(file_version("missing.exe"), "")
 
 
 class ExeOverride(unittest.TestCase):
