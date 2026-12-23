@@ -71,6 +71,14 @@ class HoudiniExportViaNode(unittest.TestCase):
     def test_abc_keeps_alembic_rop(self):
         self.assertIn("'rop_alembic'", self._code(".abc", (1, 24, 1)))
 
+    def test_chosen_node_is_wired_to_its_rop(self):
+        """A ROP left without input writes the whole scene (abc) or the displayed node (fbx)."""
+        for ext, rop_type in ((".abc", "rop_alembic"), (".fbx", "rop_fbx"), (".obj", "rop_geometry")):
+            with self.subTest(ext=ext):
+                after_creation = self._code(ext, None).split(f"createNode('{rop_type}'")[1]
+                own_branch = after_creation.split("elif")[0].split("try:")[0]
+                self.assertIn("_rop.setFirstInput(_tail)", own_branch)
+
 
 if __name__ == "__main__":
     unittest.main()

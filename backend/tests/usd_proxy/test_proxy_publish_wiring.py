@@ -15,6 +15,7 @@ from pxr import Usd, UsdGeom, Vt
 
 from routers import publish
 from features.usd.proxy import is_usd_asset
+from features.usd.publish_hooks import generate_proxy_layer
 
 
 def _make_grid_usd(path: Path, n: int) -> None:
@@ -64,6 +65,20 @@ class MaybeGenerateProxyTests(unittest.TestCase):
             _make_grid_usd(src, 50)
             with mock.patch.dict("os.environ", {"FLUX_PROXY_USD": "1"}, clear=False):
                 proxy_path = _run(src)
+            self.assertIsNotNone(proxy_path)
+            self.assertTrue(Path(proxy_path).exists())
+
+    def test_on_generates_proxy_from_inside_a_running_action(self):
+        """The publish engine calls the hook while its own event loop runs."""
+
+        async def publish_step(src: Path):
+            return generate_proxy_layer(src)
+
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "asset.usda"
+            _make_grid_usd(src, 50)
+            with mock.patch.dict("os.environ", {"FLUX_PROXY_USD": "1"}, clear=False):
+                proxy_path = asyncio.run(publish_step(src))
             self.assertIsNotNone(proxy_path)
             self.assertTrue(Path(proxy_path).exists())
 

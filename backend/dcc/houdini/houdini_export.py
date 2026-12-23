@@ -316,7 +316,7 @@ def export_via_node(
     *attr_filter* optionally inserts an attribdelete before the ROP to filter point
     attributes: ``{"mode": "keep"|"remove", "names": ["curveu", ...]}``. "keep" keeps
     only the listed point attributes (P is always protected); "remove" deletes them.
-    Applies to the SOP-based ROPs (geo/obj/usd/abc); not to the FBX object ROP.
+    Applies to every SOP export; not to the FBX export of a whole geo object.
 
     Returns {"ok": True, "rop": "..."} or {"ok": False, "error": "..."}.
     """
@@ -378,7 +378,7 @@ def export_via_node(
             # (point attributes) before the ROP. Not applied to the FBX object ROP.
             _tail = _sop
             _af_names = [_x for _x in _af.get('names', []) if _x]
-            if _af_names and _ext != '.fbx':
+            if _af_names and (_ext != '.fbx' or _cat == 'Sop'):
                 _adl = _parent.createNode('attribdelete', node_name='flux_attr_filter')
                 _tmp.append(_adl)
                 _adl.setFirstInput(_tail)
@@ -398,11 +398,15 @@ def export_via_node(
             if _ext == '.abc':
                 _rop = _parent.createNode('rop_alembic', node_name='flux_export'); _op = 'filename'
                 _tmp.append(_rop)
-                for _sp in ('soppath', 'sopname'):
-                    if _rop.parm(_sp) is not None:
-                        _rop.parm(_sp).set(_tail.path()); break
+                # Wired, not named by a parameter: with no input this ROP writes the whole /obj.
+                _rop.setFirstInput(_tail)
+            elif _ext == '.fbx' and _cat == 'Sop':
+                # The object ROP below would write the displayed SOP, not the chosen one.
+                _rop = _parent.createNode('rop_fbx', node_name='flux_export'); _op = 'sopoutput'
+                _tmp.append(_rop)
+                _rop.setFirstInput(_tail)
             elif _ext == '.fbx':
-                # FBX is written by the Filmbox ROP in /out, scoped to the geo object
+                # A geo object with its transform. FBX is written by the Filmbox ROP in /out, scoped to the geo object
                 # root (rop_geometry cannot write FBX). Reuse the node if it exists.
                 _rop = hou.node('/out/flux_fbx_export')
                 if _rop is None:
@@ -422,9 +426,7 @@ def export_via_node(
             else:
                 _rop = _parent.createNode('rop_geometry', node_name='flux_export'); _op = 'sopoutput'
                 _tmp.append(_rop)
-                for _sp in ('soppath', 'sopname'):
-                    if _rop.parm(_sp) is not None:
-                        _rop.parm(_sp).set(_tail.path()); break
+                _rop.setFirstInput(_tail)
 
         try:
             _set = False
