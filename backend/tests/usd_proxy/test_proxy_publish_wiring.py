@@ -15,6 +15,7 @@ from pxr import Usd, UsdGeom, Vt
 
 from routers import publish
 from features.usd.proxy import is_usd_asset
+from features.usd.publish_hooks import generate_proxy_layer
 
 
 def _make_grid_usd(path: Path, n: int) -> None:
@@ -71,7 +72,7 @@ class MaybeGenerateProxyTests(unittest.TestCase):
         """The publish engine calls the hook while its own event loop runs."""
 
         async def publish_step(src: Path):
-            return _run(src)
+            return generate_proxy_layer(src)
 
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "asset.usda"
