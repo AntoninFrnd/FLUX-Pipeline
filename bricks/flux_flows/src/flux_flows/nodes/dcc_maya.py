@@ -367,14 +367,6 @@ def may_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     if not path.exists():
         raise NodeError(f"fichier introuvable : {path}")
     mode = str(params.get("mode") or "import")
-    if mode == "reference":
-        ns = re.sub(r"[^A-Za-z0-9_]", "_", path.stem)
-        got = dc.call(
-            s,
-            f"result = cmds.file({str(path).replace(chr(92), '/')!r}, reference=True, "
-            f"namespace={ns!r}, returnNewNodes=True) or []\n",
-        )
-        return {"nodes": [str(n) for n in got][:200]}
     project, rel = _project_of(path)
     try:
         got = dcc_api.maya_import(
@@ -382,6 +374,8 @@ def may_import(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         )
     except dcc_api.maya_hub_error() as exc:
         raise NodeError(str(exc)) from None
+    if mode == "reference":
+        return {"nodes": got["nodes"][:200]}
     return {"nodes": [got.get("file") or str(path)]}
 
 

@@ -57,6 +57,19 @@ class ObjectImport(unittest.TestCase):
         for code in client.codes:
             self.assertIn('_node.parm("convertunits").set(0)', code)
 
+    def test_a_portable_path_is_read_behind_its_token_and_stored_as_is(self) -> None:
+        client = FakeClient({"node_path": "/obj/prop_fbx"})
+        self._file("char.fbx", b"Kaydara FBX Binary Deformer Skin Cluster")
+        self._file("prop.fbx", b"Kaydara FBX Binary Geometry Mesh")
+
+        with mock.patch("core.paths.get_flux_root", return_value=self.folder):
+            character = object_import.import_as_objects("$FLUX/char.fbx", "char", client=client)  # pyright: ignore
+            prop = object_import.import_as_objects("$FLUX/prop.fbx", "prop", client=client)  # pyright: ignore
+
+        self.assertIsNone(character)
+        self.assertIsNotNone(prop)
+        self.assertIn("FILE = '$FLUX/prop.fbx'", client.codes[0])
+
     def test_an_alembic_without_camera_stays_a_geometry_node(self) -> None:
         client = FakeClient({"node_path": ""})
         self.assertIsNone(object_import.import_as_objects("/tmp/a.abc", "a", client=client))  # pyright: ignore
