@@ -28,6 +28,7 @@ import type {
   ZBrushPublishResult,
 } from '../types'
 import { trNow } from '../i18n'
+import { heldWarning } from '../lib/liveLock'
 
 export const BASE_URL = 'http://127.0.0.1:8765'
 
@@ -96,7 +97,11 @@ export async function apiCall<T>(
     throw Object.assign(new Error(message), { status: response.status, detail })
   }
 
-  return response.json() as Promise<T>
+  const reply = await response.json() as T
+  // Every publish route says when a lock kept live where it was: warned here, once for all of them.
+  const held = heldWarning(trNow, reply)
+  if (held) toast.warning(held, { duration: 12000 })
+  return reply
 }
 
 // ── Conditional GET (ETag / 304) ────────────────────────────────────────────────

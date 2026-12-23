@@ -1,6 +1,6 @@
 // Production for a project NOT served by the FLUX backend (pipe.yaml -> Kitsu..., PRODUCT_GOAL
 // step 2). Built only on the front contracts brick (hooks/useContracts.ts): no useProduction,
-// no production.json, no route native to FLUX. Read only until the contracts gain writes.
+// no production.json, no route native to FLUX. The one write is the live version lock.
 // Shows what the contracts carry today: entities (assets by class, shots by sequence),
 // description, tasks (steps, status, assignees) and, when a FLUX folder exists, the
 // published versions of a task's step (Locations stays native, PRODUCT_GOAL §4).
@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { LiveVersion } from '../../components/shared/LiveVersion'
 import { useEntities, useTasks, useVersions, type ContractError } from '../../hooks/useContracts'
 import { useProfile } from '../../hooks/useProfile'
 import { useTr } from '../../i18n'
@@ -166,7 +167,7 @@ function TaskRow({ task, project, open, onToggle }: { task: Task; project: strin
 function StepVersions({ entity, step, label }: { entity: EntityRef; step: string; label: string }) {
   const { tr } = useTr()
   const versions = useVersions(entity, { step })
-  return <div style={{ fontSize: 11, display: 'flex', gap: 8, alignItems: 'baseline' }}>
+  return <div style={{ fontSize: 11, display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
     <span style={{ color: 'var(--ink-3)', minWidth: 80 }}>{label}</span>
     {versions.loading && <span style={{ color: 'var(--ink-3)' }}>…</span>}
     {versions.error && <span style={{ color: versions.error.status === 404 ? 'var(--ink-4)' : 'var(--err)' }}>
@@ -174,5 +175,6 @@ function StepVersions({ entity, step, label }: { entity: EntityRef; step: string
     {versions.data && (versions.data.length
       ? <span style={{ color: 'var(--ink-2)' }}>{versions.data.map(v => v.label).join('  ')}</span>
       : <span style={{ color: 'var(--ink-4)' }}>{tr('Aucune version', 'No version')}</span>)}
+    {!!versions.data?.length && <div style={{ flexBasis: '100%', paddingLeft: 88 }}><LiveVersion entity={entity} traits={{ step }} /></div>}
   </div>
 }
