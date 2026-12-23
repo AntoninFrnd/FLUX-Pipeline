@@ -54,6 +54,9 @@ class TextTests(unittest.TestCase):
     def test_minimal_text_without_project_by_default(self):
         e = make_event("retake", "PROJ", "tom", "SQ010/SH010", "ANIM", ["LEA"])
         self.assertEqual(format_text(e), "Retake SQ010/SH010 ANIM par TOM")
+        said = make_event("retake", "PROJ", "tom", "SQ010/SH010", "ANIM", ["LEA"], text="bras trop raide")
+        self.assertEqual(format_text(said, include_text=True), "Retake SQ010/SH010 ANIM par TOM : bras trop raide")
+        self.assertEqual(format_text(said), "Retake SQ010/SH010 ANIM par TOM")
         self.assertEqual(format_text(e, include_project=True), "[PROJ] Retake SQ010/SH010 ANIM par TOM")
 
     def test_mention_text_only_when_allowed(self):
