@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import main
+from fastapi.testclient import TestClient
 from features.launcher import api
 
 
@@ -20,6 +22,9 @@ class LauncherDoor(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.exe = os.path.join(self._tmp.name, "app.exe")
         Path(self.exe).write_bytes(b"")
+        no_project = mock.patch.object(api.project_utils, "get_current_project", return_value=None)
+        no_project.start()
+        self.addCleanup(no_project.stop)
 
     def launch(self, dcc, scene=None):
         """Launch *dcc* through the door with the settings choosing self.exe; returns (arguments, env)."""
@@ -68,6 +73,83 @@ class LauncherDoor(unittest.TestCase):
     def test_start_failure_is_false(self):
         with mock.patch.object(api, "start_detached", side_effect=OSError("no")):
             self.assertFalse(api.launch_exe(self.exe))
+
+
+class ProjectVersion(unittest.TestCase):
+    """The version chosen in the project settings, through POST /dcc/launch. No software is started."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(main.app)
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.maya_2025 = self.install("Maya2025")
+        self.maya_2026 = self.install("Maya2026")
+        self.settings: dict[str, object] = {}
+        environ = mock.patch.dict(
+            os.environ, {"PROGRAMW6432": str(self.root), "PROGRAMFILES": str(self.root), "FLUX_MAYA_EXE": ""}
+        )
+        environ.start()
+        self.addCleanup(environ.stop)
+
+        # The registry of this PC would add its real installs.
+        detector = api.Detector
+        self.patch("features.launcher.api.Detector", lambda chosen, env: detector(chosen, env, lambda key: []))
+        self.patch("features.launcher.api.project_utils.get_current_project", return_value="PROJ")
+        self.patch("features.launcher.api.paths.get_project_path", return_value=self.root)
+        self.patch("features.folder_manager.api.read_project_config", side_effect=lambda path: self.settings)
+        self.config_exe = self.patch("core.config.get_dcc_exe", return_value=None)
+        self.start = self.patch("features.launcher.api.start_detached")
+
+    def patch(self, target, *args, **kwargs):
+        patcher = mock.patch(target, *args, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def install(self, folder):
+        exe = self.root / "Autodesk" / folder / "bin" / "maya.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"")
+        return os.path.normpath(exe)
+
+    def launch(self, **body):
+        """POST /dcc/launch for Maya; returns (answer, exe started or None)."""
+        answer = self.client.post("/dcc/launch", json={"dcc": "maya", **body}).json()
+        started = self.start.call_args.args[0][0] if self.start.called else None
+        return answer, started
+
+    def test_no_choice_starts_the_newest(self):
+        self.assertEqual(self.launch(), ({"dcc": "maya", "launched": True}, self.maya_2026))
+
+    def test_no_choice_starts_the_exe_of_the_config(self):
+        self.config_exe.return_value = self.maya_2025
+        self.assertEqual(self.launch()[1], self.maya_2025)
+
+    def test_project_version_wins_over_the_config(self):
+        self.settings = {"software_versions": {"maya": "2025"}}
+        self.config_exe.return_value = self.maya_2026
+        self.assertEqual(self.launch()[1], self.maya_2025)
+
+    def test_missing_version_starts_nothing(self):
+        self.settings = {"software_versions": {"maya": "2024"}}
+        answer, exe = self.launch()
+        self.assertIsNone(exe)
+        self.assertEqual(
+            answer, {"dcc": "maya", "launched": False, "missing_version": "2024", "installed": ["2026", "2025"]}
+        )
+
+    def test_another_version_this_time(self):
+        self.settings = {"software_versions": {"maya": "2024"}}
+        answer, exe = self.launch(version="2025")
+        self.assertEqual((answer["launched"], exe), (True, self.maya_2025))
+
+    def test_installed_versions(self):
+        versions = api.installed_versions()
+        self.assertEqual(versions["maya"], ["2026", "2025"])
+        self.assertEqual(set(versions), set(api.DCC_FRONTEND_KEYS))
 
 
 if __name__ == "__main__":

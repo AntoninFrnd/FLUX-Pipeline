@@ -16,6 +16,10 @@ priorite, puis version du dossier. Un chemin choisi qui n'existe plus est ignore
 `find_next_to(key, programme)` : hython / mayapy a cote de l'exe (choisi d'abord), utilise par les Flows headless et la
 scene Houdini generee.
 
+Version par projet : `launch_dcc` lit `software_versions` du project.json du projet actif (`{cle: version}`, reglages du
+projet). Absente du poste : `VersionNotInstalledError`, rien n'est lance, les routes repondent `missing_version` et
+`installed`. Sans choix : exe de la config, puis la plus recente. `find_dcc_exe` ne remplace jamais un exe choisi valide.
+
 Lancement : `start "" "<exe>" ...` (cmd, chaque argument cite et verifie, S4) pour que fermer FLUX ne tue pas le DCC.
 Un Maya / Houdini lance sans scene demarre sur 1001-1050 (script en ligne de commande + `FLUX_FRAME_START/END`, rien a
 installer dans les prefs) ; script absent -> lancement normal + warning. `launch_exe(exe, scene, label=)` lance l'exe

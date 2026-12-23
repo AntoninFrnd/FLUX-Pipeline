@@ -69,7 +69,14 @@ from dcc.zbrush import zbrush_export
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from features.folder_manager import api as folders_api
 from features.importer import api as importer_api
-from features.launcher.api import find_dcc_exe, get_installed_dccs, install_all_bridges, launch_dcc, set_custom_exe_path
+from features.launcher.api import (
+    VersionNotInstalledError,
+    find_dcc_exe,
+    get_installed_dccs,
+    install_all_bridges,
+    launch_dcc,
+    set_custom_exe_path,
+)
 from features.publisher import api as publisher_api
 from features.shelf_manager import api as shelf_api
 from flux_flows import publish_runner
@@ -129,6 +136,7 @@ def _invalidate_maya_stuck_cache() -> None:
 class LaunchRequest(BaseModel):
     dcc: str
     exe_path: str | None = None
+    version: str | None = None  # for this launch only, instead of the project's one
 
 
 # Seconds between two status pushes. Each one reaches the DCC bridges: on a busy Houdini
@@ -369,11 +377,17 @@ async def auto_find_dcc(dcc_key: str) -> JsonDict:
 
 @router.post("/launch")
 async def launch(req: LaunchRequest) -> JsonDict:
-    """Launch a DCC application (optionally saving a custom exe path first)."""
+    """Launch a DCC application (optionally saving a custom exe path first).
+
+    The project's version missing on this PC starts nothing: the answer names it and the installed ones.
+    """
     loop = asyncio.get_running_loop()
     if req.exe_path:
         await loop.run_in_executor(None, lambda: set_custom_exe_path(req.dcc, req.exe_path or ""))
-    ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc))
+    try:
+        ok = await loop.run_in_executor(None, lambda: launch_dcc(req.dcc, version=req.version))
+    except VersionNotInstalledError as exc:
+        return {"dcc": req.dcc, "launched": False, "missing_version": exc.version, "installed": exc.installed}
     return {"dcc": req.dcc, "launched": ok}
 
 
