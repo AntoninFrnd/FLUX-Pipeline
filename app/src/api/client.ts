@@ -620,9 +620,6 @@ export const api = {
     user?:        string
   }) =>
     apiCall<LookExportResult>('POST', '/dcc/houdini/export-usd-look', payload),
-  createSequenceRenderScene: (project: string, seq: string) =>
-    apiCall<{ ok: boolean; created: boolean; path: string; shots?: string[]; without_stage?: string[] }>(
-      'POST', '/dcc/houdini/sequence-render-scene', { project, seq }),
 
   // ZBrush
   publishZBrush: (payload: ZBrushPublishPayload) =>
@@ -980,9 +977,8 @@ export const api = {
     }),
 
   // Presets (template library — RETAKES-3)
-  // builtin: also the read-only presets shipped by FLUX (Template Editor, New Scene).
-  listPresets: (project: string, builtin = false) =>
-    apiCall<{ presets: Preset[] }>('GET', `/folder/projects/${encodeURIComponent(project)}/presets${builtin ? '?builtin=1' : ''}`),
+  listPresets: (project: string) =>
+    apiCall<{ presets: Preset[] }>('GET', `/folder/projects/${encodeURIComponent(project)}/presets`),
 
   addPreset: (project: string, name?: string) =>
     apiCall<{ ok: boolean; preset: Preset; presets: Preset[] }>(
@@ -1079,14 +1075,6 @@ export const api = {
     apiCall<{ success: boolean; message: string }>('POST', '/shelf/tools/apply', { version, tool_ids }),
 
   // USD Assembler
-  assembleRecipe: (recipe: unknown, project?: string, strict = true) =>
-    apiCall<{
-      success: boolean
-      root?: string
-      layers?: string[]
-      issues: { level: string; msg: string; prim: string | null }[]
-    }>('POST', '/usd/assemble', { recipe, project, strict }),
-
   // Published layered-USD versions for a component slot (feeds the slot editor's
   // version dropdown). Empty `versions` when nothing is published for asset+step.
   getUsdLayers: (project: string, asset: string, step: string, task = '', variant = '') => {
@@ -1122,13 +1110,6 @@ export const api = {
     const qs = new URLSearchParams({ project })
     return apiCall<UsdLibrary>('GET', `/usd/library?${qs}`)
   },
-
-  // Crowd (A6, ADR 0022): which assets share a rig and which clips fit them.
-  getUsdCrowdCompat: (project: string) => {
-    const qs = new URLSearchParams({ project })
-    return apiCall<UsdCrowdCompat>('GET', `/usd/crowd/compat?${qs}`)
-  },
-
 
   // ADR 0023: components are created by hand, then edited through their recipe.
   refreshUsdComponent: (project: string, name: string) =>
@@ -1636,16 +1617,6 @@ export interface AdvancedSwitch {
 
 export interface PublishNoteEntry {
   name: string; date: string; time: string; version: string; modification: string; user: string
-}
-
-// Crowd (A6, ADR 0022): shared skeletons and animation clips (GET /usd/crowd/compat).
-export interface UsdCrowdClip {
-  base: string; asset: string; clip: string; last: string
-  joints: string[]; range: [number, number] | null; fps: number
-}
-export interface UsdCrowdCompat {
-  assets: Record<string, { signature: string; joint_count: number; compatible: string[]; clips: string[] }>
-  clips: UsdCrowdClip[]
 }
 
 export interface UsdComposition {

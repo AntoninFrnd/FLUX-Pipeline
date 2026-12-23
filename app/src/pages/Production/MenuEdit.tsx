@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Check, Clapperboard, Copy, FolderOpen, FolderPlus, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
+import { Check, Copy, FolderOpen, FolderPlus, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
 import { api } from '../../api/client'
 import { useSettings } from '../../hooks/useSettings'
 import { productionSync } from '../../hooks/useProduction'
@@ -861,23 +861,6 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
       setRenaming(false)
     }
   }
-  // Default Houdini render scene of the sequence (ADR 0036), built offline by hython.
-  const [renderBusy, setRenderBusy] = useState(false)
-  const makeRenderScene = async () => {
-    setRenderBusy(true)
-    try {
-      const r = await api.createSequenceRenderScene(project, seq.name)
-      if (!r.created) toast.info(tr(`La scène de rendu existe déjà : ${r.path}`, `The render scene already exists: ${r.path}`))
-      else {
-        const missing = r.without_stage?.length ? tr(` · sans stage : ${r.without_stage.join(', ')}`, ` · without stage: ${r.without_stage.join(', ')}`) : ''
-        toast.success(tr(`Scène de rendu créée (${r.shots?.length ?? 0} shots)${missing}`, `Render scene created (${r.shots?.length ?? 0} shots)${missing}`))
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setRenderBusy(false)
-    }
-  }
   const openFolder = useOpenEntityFolder(project)
   const archiveDel = useArchiveDelete(project)
   const remove = () => {
@@ -991,16 +974,6 @@ function SeqSection({ project, seq, state, setState, setSelection, shotStepToken
             <Trash2 size={11} strokeWidth={1.75} /> {t('prod.delete')}
           </ProdBtn>
         )}
-      </div>
-
-      <div style={_pad}>
-        <div style={_lbl}>{tr('RENDU', 'RENDER')}</div>
-        <ProdBtn full onClick={() => { void makeRenderScene() }} disabled={renderBusy}>
-          <Clapperboard size={12} strokeWidth={1.75} /> {renderBusy ? tr('Création en cours…', 'Creating…') : tr('Scène de rendu Houdini', 'Houdini render scene')}
-        </ProdBtn>
-        <div style={{ ..._lbl, marginTop: 6, textTransform: 'none', letterSpacing: 0 }}>
-          {tr('Un FLUX Shot et un ROP Karma par shot, dans', 'One FLUX Shot and one Karma ROP per shot, in')} {seq.name}{tr('_render.hip. Une scène existante n\'est jamais écrasée.', '_render.hip. An existing scene is never overwritten.')}
-        </div>
       </div>
 
       <fieldset disabled={locked} style={_lockedFieldset}>

@@ -199,7 +199,7 @@ export function Sidebar({ dccStatus }: Props) {
     if (!activeProject) { setPresets([]); return }
     let alive = true
     const loadPresets = () => {
-      api.listPresets(activeProject, true)
+      api.listPresets(activeProject)
         .then(d => { if (alive) setPresets(d.presets) })
         .catch(() => { if (alive) setPresets([]) })
     }
@@ -657,9 +657,6 @@ export function Sidebar({ dccStatus }: Props) {
   // Launch the chosen preset (or the empty default scene) in *soft*.
   const runNewScene = async (soft: string, preset: Preset | null, version?: string) => {
     const name = SOFTWARE.find(s => s.key === soft)?.name ?? soft
-    // A FLUX render preset whose scene is not on disk yet is built first (about a minute).
-    const building = preset?.builtin && !preset.exists
-      ? toast.loading(`${trNow('Création de la scène', 'Building the scene')} ${preset.name}…`) : undefined
     try {
       await guardMayaPort(soft, async () => {
         const res = preset
@@ -669,9 +666,6 @@ export function Sidebar({ dccStatus }: Props) {
       })
     } catch (e) {
       toast.error(`${name} · ${e instanceof Error ? e.message : trNow('erreur de lancement', 'launch error')}`, { duration: 6000 })
-    } finally {
-      if (building !== undefined) toast.dismiss(building)
-      if (preset?.builtin) window.dispatchEvent(new Event('flux:refresh'))
     }
   }
 

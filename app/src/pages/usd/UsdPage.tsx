@@ -1,8 +1,7 @@
 // UsdPage.tsx — the USD page: everything the project has published in USD (assets,
 // decors), edited in place. Modelled on documented USD pipelines (AYON contribution
 // workflow for the logic, Solaris Stage Manager for the composition view, ADR 0019).
-// The old recipe builder ("Constructeur") is gone: assets are automatic and decors
-// are edited here; the /usd/assemble API stays for old recipes.
+// Assets are automatic and decors are edited here.
 
 import { UsdLibrary } from './UsdLibrary'
 import { useProject } from '../../ProjectContext'
