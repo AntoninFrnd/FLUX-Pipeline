@@ -1,4 +1,4 @@
-# test_delete_held.py - a project or item delete that leaves a held file on disk answers an error, never "deleted".
+# test_delete_held.py - a delete that meets a held file answers an error, never "deleted"; an item goes to ARCHIVE.
 
 from __future__ import annotations
 
@@ -51,16 +51,24 @@ class DeleteHeldFile(unittest.TestCase):
         self.assertFalse(self.project.exists())
         self.set_current.assert_called_once_with("")
 
-    def test_item_delete_fails(self) -> None:
+    def test_item_delete_fails_and_moves_nothing(self) -> None:
         item = {"project": "PROJ", "subpath": "", "name": "shot"}
         with self.held.open():
             answer = self.client.request("DELETE", "/folder/items", json=item)
         self.assertEqual(answer.status_code, 500)
-        self.assertIn("held.ma", answer.json()["detail"])
+        self.assertIn("ouvert dans un logiciel", answer.json()["detail"])
         self.assertTrue(self.held.exists())
+        self.assertEqual(list(self.project.rglob("held.ma")), [self.held])
 
         self.assertEqual(self.client.request("DELETE", "/folder/items", json=item).status_code, 200)
         self.assertFalse(self.held.parent.exists())
+        archived = list((self.project / "ARCHIVE").glob("*/shot/held.ma"))
+        self.assertEqual(len(archived), 1)
+
+        inside = archived[0].relative_to(self.project)
+        item = {"project": "PROJ", "subpath": inside.parent.as_posix(), "name": "held.ma"}
+        self.assertEqual(self.client.request("DELETE", "/folder/items", json=item).status_code, 200)
+        self.assertFalse(archived[0].exists())
 
 
 if __name__ == "__main__":

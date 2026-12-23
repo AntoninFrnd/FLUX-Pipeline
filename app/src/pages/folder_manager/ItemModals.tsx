@@ -335,8 +335,10 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
 
 // ── Delete Confirm Modal ───────────────────────────────────────────────────────
 
-export function DeleteModal({ items, onConfirm, onCancel }: {
+// Outside the ARCHIVE nothing is lost: the items move to ARCHIVE/. Inside it, the delete is permanent.
+export function DeleteModal({ items, inArchive, onConfirm, onCancel }: {
   items: ExplorerItem[]
+  inArchive: boolean
   onConfirm: () => void
   onCancel:  () => void
 }) {
@@ -348,7 +350,6 @@ export function DeleteModal({ items, onConfirm, onCancel }: {
 
   const { tr } = useTr()
   const single = items.length === 1
-  const allDirs = items.every(i => i.isDir)
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -362,14 +363,10 @@ export function DeleteModal({ items, onConfirm, onCancel }: {
           </div>
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 20, lineHeight: 1.5 }}>
-          {single
-            ? items[0].isDir
-              ? tr('Ce dossier et tout son contenu seront supprimés définitivement.', 'This folder and all its contents will be permanently deleted.')
-              : tr('Ce fichier sera supprimé définitivement.', 'This file will be permanently deleted.')
-            : allDirs
-              ? tr('Ces dossiers et tout leur contenu seront supprimés définitivement.', 'These folders and all their contents will be permanently deleted.')
-              : tr('Ces éléments seront supprimés définitivement.', 'These items will be permanently deleted.')}
-          {' '}{tr('Cette action est irréversible.', 'This cannot be undone.')}
+          {inArchive
+            ? tr('Suppression définitive : rien ne pourra être récupéré.', 'Permanent delete: nothing can be recovered.')
+            : tr('Déplacé dans ARCHIVE/ du projet, avec tout son contenu : tu peux le récupérer dans Projets > Archivés.',
+                 'Moved to the project ARCHIVE/ with all its content: you can get it back from Projects > Archived.')}
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <div className="btn ghost" onClick={onCancel} style={{ cursor: 'pointer' }}>{tr('Annuler', 'Cancel')}</div>

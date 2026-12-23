@@ -5,7 +5,7 @@ per-project archive, so it stays recoverable (and versions / syncs with the rest
 
     <project>/ARCHIVE/<YYYY-MM-DD>_<ARTIST>/<original rel path>/...   (2026-09-28)
 
-SAFEGUARD CONTRACT: the only destructive call here is one shutil.move of a resolved entity folder into
+SAFEGUARD CONTRACT: the only destructive call here is one rename of a resolved entity folder into
 <project>/ARCHIVE. Guards refuse to move the project root, the ARCHIVE folder itself, anything outside the
 project, or a missing path. A move is never a delete: the bytes survive under ARCHIVE.
 """
@@ -13,7 +13,6 @@ project, or a missing path. A move is never a delete: the bytes survive under AR
 from __future__ import annotations
 
 import re
-import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -107,7 +106,8 @@ def archive_destination(project_path: Path, rel: str, user: str) -> Path | None:
 def archive_folder(project_path: Path, rel: str, user: str) -> str:
     """Move <project>/<rel> into <project>/ARCHIVE/<YYYY-MM-DD>_<USER>/<rel>; return the archived rel path.
 
-    Raises ValueError when *rel* is not an in-project entity folder, FileNotFoundError when it does not exist.
+    Raises ValueError when *rel* is not an in-project entity folder, FileNotFoundError when it does not exist,
+    PermissionError when a software holds a file of it: nothing has moved then.
     """
     target = safe_entity_dir(project_path, rel)
     if target is None:
@@ -117,7 +117,14 @@ def archive_folder(project_path: Path, rel: str, user: str) -> str:
 
     destination = _free_destination(project_path, normalize_rel(rel), archive_label(user))
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(target), str(destination))
+    try:
+        # A rename moves everything or nothing. shutil.move would copy then delete when a file is held, and leave
+        # half of the folder on each side.
+        target.rename(destination)
+    except PermissionError as exc:
+        raise PermissionError(
+            f"{target.name} n'a pas bougé : un de ses fichiers est ouvert dans un logiciel. Ferme-le puis recommence."
+        ) from exc
 
     archived_rel = normalize_rel(str(destination.relative_to(project_path)))
     log.info("Archived %s -> %s", rel, archived_rel)

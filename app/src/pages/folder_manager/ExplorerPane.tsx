@@ -883,6 +883,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
       {deleteConfirm && (
         <DeleteModal
           items={deleteConfirm}
+          inArchive={nav.kind === 'inside' && nav.subpath[0]?.toUpperCase() === 'ARCHIVE'}
           onConfirm={() => void handleDelete(deleteConfirm)}
           onCancel={() => setDeleteConfirm(null)}
         />

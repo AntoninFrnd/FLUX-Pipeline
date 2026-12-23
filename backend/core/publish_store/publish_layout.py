@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 from collections.abc import Generator
@@ -23,7 +24,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from flux_naming.naming import format_version, get_base_name
+from flux_naming.naming import format_version, get_base_name, is_version_label
 from flux_runtime.logs import get_logger
 
 from core.constants import DEFAULT_PADDING, LAST_LABEL
@@ -48,6 +49,21 @@ def version_dirs(dest_folder: Path) -> list[tuple[int, Path]]:
         if match and folder.is_dir():
             versions.append((int(match.group(1)), folder))
     return sorted(versions)
+
+
+def holds_publish(project_path: Path, rel: str) -> bool:
+    """True when <project>/<rel> is a published file or folder, or holds one (a file below a vNNN/ or last/).
+
+    Its name and place are written in the scenes and the USD files that use it: it is not renamed nor moved.
+    """
+    if any(is_version_label(part) for part in Path(rel).parts[:-1]):
+        return True
+
+    for folder, _subfolders, files in os.walk(project_path / rel):
+        inside = Path(folder).relative_to(project_path)
+        if files and any(is_version_label(part) for part in inside.parts):
+            return True
+    return False
 
 
 def last_dir(dest_folder: Path) -> Path:
