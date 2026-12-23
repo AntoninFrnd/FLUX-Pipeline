@@ -1,8 +1,8 @@
 """Build the component: one small file that every decor and shot reads instead of the files of the departments.
 
-`component.usda` is what the others reference. It loads `payload.usda`, which stacks the department files. Two files so
-that a heavy shot opens without its geometry: what must be known before loading (kind, size, variant names) is in the
-first one. Both only hold paths, so new work behind a `live/` pointer shows up without building again.
+`<file_stem>.usda` is what the others reference. It loads `<file_stem>_payload.usda`, which stacks the department files.
+Two files so that a heavy shot opens without its geometry: what must be known before loading (kind, size, variant names)
+is in the first one. Both only hold paths, so new work behind a `live/` pointer shows up without building again.
 """
 
 # pxr ships no type stubs.
@@ -20,9 +20,6 @@ from flux_usd.core.reports import BuildReport, Finding, Level, UsdFileError
 from flux_usd.infrastructure.usd_files import compose, write_layer
 from flux_usd.services.assembly.fitting import check_fit
 from flux_usd.services.assembly.variants import variant_menus, variant_selections
-
-COMPONENT_FILE = "component.usda"
-PAYLOAD_FILE = "payload.usda"
 
 # USD reads these on the opened file only, never through the files it loads.
 _ROOT_METADATA = ("upAxis", "metersPerUnit", "timeCodesPerSecond", "framesPerSecond")
@@ -48,8 +45,8 @@ def build_component(plan: ComponentPlan, folder: Path) -> BuildReport:
     if any(finding.level is Level.BLOCKING for finding in findings):
         return BuildReport([], findings)
 
-    component = folder / COMPONENT_FILE
-    payload = folder / PAYLOAD_FILE
+    component = folder / f"{plan.file_stem}.usda"
+    payload = folder / f"{plan.file_stem}_payload.usda"
     # The payload first: the component must never load a file that is not there yet.
     write_layer(_payload_layer(plan, departments["geometry"]), folder, payload)
     write_layer(_component_layer(plan, departments["geometry"], variant_menus(selections)), folder, component)
@@ -94,8 +91,8 @@ def _component_layer(plan: ComponentPlan, geometry: Usd.Stage, menus: dict[str, 
     # No type on the root: it would hide the SkelRoot of the rig.
     root = Sdf.PrimSpec(layer, plan.name, Sdf.SpecifierDef)
     root.kind = Kind.Tokens.component
-    root.assetInfo = {"name": plan.name, "identifier": Sdf.AssetPath(f"./{COMPONENT_FILE}")}
-    root.payloadList.Prepend(Sdf.Payload(f"./{PAYLOAD_FILE}"))
+    root.assetInfo = {"name": plan.name, "identifier": Sdf.AssetPath(f"./{plan.file_stem}.usda")}
+    root.payloadList.Prepend(Sdf.Payload(f"./{plan.file_stem}_payload.usda"))
 
     _add_class(root)
     _add_menus(root, menus)

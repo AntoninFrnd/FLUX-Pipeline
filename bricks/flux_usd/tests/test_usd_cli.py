@@ -32,7 +32,9 @@ class CliTests(UsdSceneTestCase):
     def test_build_component(self):
         geometry = self.folder / "publish" / "model.usda"
         self.clean(CHARACTER, "model")
-        plan = self.write(json.dumps({"name": "hero", "geometry": "publish/model.usda"}), "plan.json")
+        plan = self.write(
+            json.dumps({"name": "hero", "file_stem": "hero", "geometry": "publish/model.usda"}), "plan.json"
+        )
 
         code, report = self.run_cli("build-component", plan, self.folder / "component")
         self.assertEqual((code, len(report["files"]), report["findings"]), (0, 2, []))

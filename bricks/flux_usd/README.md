@@ -29,7 +29,8 @@ python -m flux_usd check hero_model.usd --department model --name hero --fps 25
 python -m flux_usd build-component hero.json asset/usd/component/main
 ```
 
-`hero.json`, its paths relative to itself: `{"name": "hero", "geometry": "model/live/hero.usd", "look": "look/live/hero.usd"}`.
+`hero.json`, its paths relative to itself:
+`{"name": "hero", "file_stem": "hero_component", "geometry": "model/live/hero.usd", "look": "look/live/hero.usd"}`.
 `rig` and `groom` are the other departments; `geometry` is the retopo when there is one, the model otherwise. A path to
 `live/` follows the department, a path to a version freezes it. Another named assembly is another plan in another folder.
 

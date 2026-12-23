@@ -17,6 +17,8 @@ class ComponentPlan:
 
     name: str
     """Name of the asset, which is the root prim of every department file."""
+    file_stem: str
+    """Name of the file to open, without extension: the brick knows no naming rule."""
     geometry: Path
     """The retopo when there is one, the model otherwise. Never both: a part of the model would show through."""
     rig: Path | None = None
@@ -41,8 +43,9 @@ def read_component_plan(document: Mapping[str, object], folder: Path) -> Compone
     unknown = document.keys() - ComponentPlan.__dataclass_fields__.keys()
     if unknown:
         raise ValueError(f"unknown keys in the component plan: {sorted(unknown)}")
-    if not document.get("name") or not document.get("geometry"):
-        raise ValueError("a component plan needs a name and a geometry file")
+    for key in ("name", "file_stem", "geometry"):
+        if not document.get(key):
+            raise ValueError(f"the component plan has no {key}")
 
     def file(department: str) -> Path | None:
         path = document.get(department)
@@ -50,6 +53,7 @@ def read_component_plan(document: Mapping[str, object], folder: Path) -> Compone
 
     return ComponentPlan(
         name=str(document["name"]),
+        file_stem=str(document["file_stem"]),
         geometry=folder / str(document["geometry"]),
         rig=file("rig"),
         groom=file("groom"),

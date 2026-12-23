@@ -82,7 +82,9 @@ def _parser() -> argparse.ArgumentParser:
     check.add_argument("--meters-per-unit", type=float, default=1.0)
 
     component = commands.add_parser("build-component", help="assemble an asset from its department files")
-    component.add_argument("plan", type=Path, help="JSON: name, geometry, and rig, groom, look, use_now if any")
+    component.add_argument(
+        "plan", type=Path, help="JSON: name, file_stem, geometry, and rig, groom, look, use_now if any"
+    )
     component.add_argument("folder", type=Path, help="where the component is written")
 
     return parser

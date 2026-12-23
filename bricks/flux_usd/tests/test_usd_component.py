@@ -115,6 +115,7 @@ class ComponentTestCase(UsdSceneTestCase):
     def publish_hero(self):
         return ComponentPlan(
             "hero",
+            "hero_component",
             geometry=self.publish("model", model_export()),
             rig=self.publish("rig", rig_export()),
             look=self.publish("look", look_export()),
@@ -127,7 +128,7 @@ class ComponentTestCase(UsdSceneTestCase):
     def open(self, folder=None, load=Usd.Stage.LoadAll):
         """The component as a shot reads it: one copy of the asset, referenced."""
         folder = folder or self.component
-        component = (folder / "component.usda").as_posix()
+        component = (folder / "hero_component.usda").as_posix()
         text = f'#usda 1.0\ndef "hero01" (\nprepend references = @{component}@\n) {{\n}}\n'
         shot = Usd.Stage.Open(str(self.write(text, f"shot_{folder.name}.usda")), load)
         # An older pointer may still be in the layer cache of USD.
@@ -157,7 +158,10 @@ class CompositionTests(ComponentTestCase):
     def test_every_department_brings_its_part(self):
         report, findings = self.build(self.publish_hero())
         self.assertEqual(findings, [])
-        self.assertEqual(report.files, [str(self.component / name) for name in ("component.usda", "payload.usda")])
+        self.assertEqual(
+            report.files,
+            [str(self.component / name) for name in ("hero_component.usda", "hero_component_payload.usda")],
+        )
         self.assertEqual(sorted(map(str, self.component.iterdir())), report.files)
 
         asset = self.open()
@@ -198,26 +202,28 @@ class CompositionTests(ComponentTestCase):
 
     def test_files_are_relative_and_keep_the_units(self):
         self.build(self.publish_hero())
-        payload = Sdf.Layer.OpenAsAnonymous(str(self.component / "payload.usda"))
+        payload = Sdf.Layer.OpenAsAnonymous(str(self.component / "hero_component_payload.usda"))
         self.assertEqual(
             list(payload.subLayerPaths),
             [f"../../../{department}/main/live/hero_live.usda" for department in ("look", "rig", "model")],
         )
-        entry = Sdf.Layer.OpenAsAnonymous(str(self.component / "component.usda"))
+        entry = Sdf.Layer.OpenAsAnonymous(str(self.component / "hero_component.usda"))
         for layer in (entry, payload):
             info = layer.pseudoRoot
             self.assertEqual(
                 (info.GetInfo("metersPerUnit"), layer.timeCodesPerSecond, layer.defaultPrim), (1, 25, "hero")
             )
-        self.assertEqual(entry.GetPrimAtPath("/hero").payloadList.prependedItems[0].assetPath, "./payload.usda")
+        self.assertEqual(
+            entry.GetPrimAtPath("/hero").payloadList.prependedItems[0].assetPath, "./hero_component_payload.usda"
+        )
 
     def test_model_alone_is_enough(self):
-        _, findings = self.build(ComponentPlan("hero", self.publish("model", model_export())))
+        _, findings = self.build(ComponentPlan("hero", "hero_component", self.publish("model", model_export())))
         self.assertEqual(findings, [])
         self.assertEqual(self.open().GetTypeName(), "Xform")
 
     def test_model_published_again_shows_up_without_a_build(self):
-        self.build(ComponentPlan("hero", self.publish("model", model_export())))
+        self.build(ComponentPlan("hero", "hero_component", self.publish("model", model_export())))
         self.assertEqual(body_points(self.open()), 6)
         self.publish("model", model_export({"clean": {"high": 9}}), version=2)
         self.assertEqual(body_points(self.open()), 9)
@@ -228,7 +234,9 @@ class CompositionTests(ComponentTestCase):
         test_look = self.publish("look", look_export(color="blue"), line="test")
         frozen_model = self.folder / "asset" / "model" / "main" / "v001" / "hero.usda"
         test_folder = self.component.with_name("test")
-        report = build_component(ComponentPlan("hero", frozen_model, rig=main.rig, look=test_look), test_folder)
+        report = build_component(
+            ComponentPlan("hero", "hero_component", frozen_model, rig=main.rig, look=test_look), test_folder
+        )
         self.assertEqual(report.findings, [])
 
         self.publish("model", model_export({"clean": {"high": 9}}), version=2)
@@ -252,10 +260,10 @@ class WaitingTests(ComponentTestCase):
         plan = self.publish_hero()
         self.build(plan)
         absent = self.folder / "absent.usda"
-        self.assert_waits(ComponentPlan("hero", plan.geometry, look=absent), "unreadable", absent)
+        self.assert_waits(ComponentPlan("hero", "hero_component", plan.geometry, look=absent), "unreadable", absent)
         broken = self.folder / "broken.usda"
         broken.write_text("not usd", encoding="utf-8")
-        self.assert_waits(ComponentPlan("hero", plan.geometry, look=broken), "unreadable", broken)
+        self.assert_waits(ComponentPlan("hero", "hero_component", plan.geometry, look=broken), "unreadable", broken)
 
     def test_pointer_to_a_missing_version(self):
         plan = self.publish_hero()
@@ -271,7 +279,7 @@ class WaitingTests(ComponentTestCase):
 
         # Meanwhile the asset is held on the versions that go together.
         versions = {name: self.folder / "asset" / name / "main/v001/hero.usda" for name in ("model", "rig", "look")}
-        held = ComponentPlan("hero", versions["model"], rig=versions["rig"], look=versions["look"])
+        held = ComponentPlan("hero", "hero_component", versions["model"], rig=versions["rig"], look=versions["look"])
         self.assertEqual(self.build(held)[1], [])
         asset = self.open()
         select(asset, model="damaged", lod="low")
@@ -283,7 +291,7 @@ class WaitingTests(ComponentTestCase):
     def test_removed_part_waits_for_the_look(self):
         geometry = self.publish("model", model_export())
         look = self.publish("look", look_export(part="cape"))
-        self.assert_waits(ComponentPlan("hero", geometry, look=look), "missingPart", look)
+        self.assert_waits(ComponentPlan("hero", "hero_component", geometry, look=look), "missingPart", look)
 
     def test_rig_in_other_units(self):
         plan = self.publish_hero()
@@ -294,7 +302,7 @@ class WaitingTests(ComponentTestCase):
     def test_use_now_builds_with_a_warning(self):
         geometry = self.publish("model", model_export())
         look = self.publish("look", look_export(part="cape"))
-        report, findings = self.build(ComponentPlan("hero", geometry, look=look, use_now=True))
+        report, findings = self.build(ComponentPlan("hero", "hero_component", geometry, look=look, use_now=True))
         self.assertEqual((len(report.files), findings), (2, [("warning", "missingPart")]))
 
     def test_new_part_without_weights_is_a_warning(self):
@@ -315,22 +323,24 @@ class WaitingTests(ComponentTestCase):
     def test_name_and_folder_that_cannot_be_used(self):
         plan = self.publish_hero()
         with self.assertRaises(ValueError):
-            build_component(ComponentPlan("1 hero", plan.geometry), self.component)
+            build_component(ComponentPlan("1 hero", "hero_component", plan.geometry), self.component)
         with self.assertRaises(UsdFileError):
             build_component(plan, plan.geometry)
 
 
 class PlanTests(UsdSceneTestCase):
     def test_paths_start_from_the_folder_of_the_plan(self):
-        plan = read_component_plan({"name": "hero", "geometry": "model/hero.usda", "look": None}, self.folder)
-        self.assertEqual(plan, ComponentPlan("hero", self.folder / "model/hero.usda"))
+        plan = read_component_plan(
+            {"name": "hero", "file_stem": "hero_component", "geometry": "model/hero.usda", "look": None}, self.folder
+        )
+        self.assertEqual(plan, ComponentPlan("hero", "hero_component", self.folder / "model/hero.usda"))
 
     def test_plan_with_a_missing_or_unknown_key(self):
-        for document in (
-            {"name": "hero"},
-            {"geometry": "a.usda"},
-            {"name": "hero", "geometry": "a.usda", "model": "b"},
-        ):
+        complete = {"name": "hero", "file_stem": "hero_component", "geometry": "hero.usda"}
+        documents = [{**complete, "model": "hero.usda"}]
+        for key in complete:
+            documents.append({**complete, key: ""})
+        for document in documents:
             with self.subTest(document=document), self.assertRaises(ValueError):
                 read_component_plan(document, self.folder)
 
