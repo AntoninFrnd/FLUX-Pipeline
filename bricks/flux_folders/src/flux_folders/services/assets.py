@@ -68,8 +68,9 @@ class Assets:
     def heal_from_disk(self, project_path: Path) -> int:
         """Register on-disk assets / sequences / shots / steps that have no token yet; the number of tokens added.
 
-        Scans assets/{type}/{name}/{step} and shots/[{ep}/]{seq}/{shot}/{step} (the episode level is read when the project has ep
-        tokens). Only folders whose names are valid token values are taken. Idempotent and non-destructive.
+        Scans assets/{type}/{name}/{step} and shots/[{ep}/]{seq}/{shot}/{step} (the episode level is read when the
+        project has ep tokens). Only folders whose names are valid token values are taken. Idempotent and
+        non-destructive.
         """
         tokens = self._tokens.load(project_path)
         names = cast("dict[str, object]", tokens.setdefault("name", {}))
