@@ -78,7 +78,7 @@ class CallTests(BridgeTestCase):
         for over in ({"bridge_python": ""}, {"bridge_script": ""}, {"bridge_script": str(self.tmp / "nope.py")}):
             with self.assertRaises(tb.BridgeError) as ctx:
                 tb.call("ping", self.settings(**over), "adam")
-            self.assertIn("non configure", str(ctx.exception))
+            self.assertIn("non configuré", str(ctx.exception))
 
     def test_ping_ok_and_engine_passed(self):
         res = tb.call("ping", self.settings(), "adam")
@@ -94,7 +94,7 @@ class CallTests(BridgeTestCase):
     def test_timeout(self):
         with self.assertRaises(tb.BridgeError) as ctx:
             tb.call("ping", self.settings(_SLEEP_BRIDGE), "adam", timeout=1)
-        self.assertIn("delai depasse (1 s)", str(ctx.exception))
+        self.assertIn("délai dépassé (1 s)", str(ctx.exception))
 
     def test_ok_false(self):
         with self.assertRaises(tb.BridgeError) as ctx:
@@ -221,7 +221,7 @@ class QueryAndActionTests(BridgeTestCase):
         for user in ("tom", ""):
             with self.assertRaises(tb.BridgeError) as ctx:
                 tb.kill(self.settings(), user or "nobody", 7)
-            self.assertIn("pas ete lance par vous", str(ctx.exception))
+            self.assertIn("pas été lancé par vous", str(ctx.exception))
 
 
 # kill, retry, pause, resume of one job (the Dashboard menu goes through job_action).
