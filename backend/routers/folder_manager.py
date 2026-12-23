@@ -709,14 +709,13 @@ async def post_preset_launch(project_name: str, preset_id: str, req: PresetLaunc
 
     The preset template is copied to a temp dir first so opening it is non-destructive
     — saving over the New Scene can never corrupt the shared template. A FLUX built-in
-    preset (sequence render) opens the sequence's own scene instead.
+    preset (sequence render) opens a copy beside the sequence's own scene, built when missing.
     """
     from features.launcher.api import VersionNotInstalledError, launch_dcc  # noqa: PLC0415 - loaded on use
 
     project_path = _require_project(project_name)
     loop = asyncio.get_running_loop()
     if preset_id.startswith(BUILTIN_PREFIX):
-        # FLUX preset: the real sequence render scene (built when missing), not a copy.
         prep = await loop.run_in_executor(None, lambda: open_builtin_preset(project_path, preset_id))
     else:
         prep = await loop.run_in_executor(None, lambda: preset_manager.prepare_new_scene(project_path, preset_id))
