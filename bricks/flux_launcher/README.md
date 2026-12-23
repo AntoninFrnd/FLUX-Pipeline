@@ -12,7 +12,7 @@ Python runtime. Imports only `flux_runtime` from FLUX (import-linter contract
 | `core/ports.py` | `CustomPaths`, `StartProcess`, `DefaultScene`, `EmptySceneStart` |
 | `infrastructure/install_scan.py` | glob, Windows registry (Maya, Photoshop), Epic Games Launcher list |
 | `infrastructure/detached_process.py` | `start_detached`: a process that outlives the launcher |
-| `services/detection.py` | `Detector`: installed DCCs, candidates, exe chosen by hand, programs next to an exe |
+| `services/detection.py` | `Detector`: installed DCCs, candidates, versions, exe chosen by hand, programs next to an exe |
 | `services/launching.py` | `Launcher`: start a DCC on a scene or empty on the pipe's frame range |
 | `services/bridges.py` | `install_all_bridges` with the installers given |
 | `ui/cli.py` | `flux-launcher installed`, `candidates KEY`, `launch KEY [--scene FILE]` |
