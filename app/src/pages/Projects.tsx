@@ -724,8 +724,10 @@ export function Projects() {
 
   const addToRecents = useCallback((item: ExplorerItem, at: NavLevel) => {
     const s = makeSavedItem(item, at)
-    const k = savedKey(s)
-    setRecents(prev => [s, ...prev.filter(x => savedKey(x) !== k)].slice(0, 20))
+    // A folder only crossed to reach this one leaves the list.
+    const parent = itemKey(s.project, s.subpath.slice(0, -1), s.subpath.at(-1) ?? s.project)
+    const replaced = [savedKey(s), parent]
+    setRecents(prev => [s, ...prev.filter(x => !replaced.includes(savedKey(x)))].slice(0, 20))
   }, [])
 
   // An item moved or deleted leaves the favorites / recents (and the archives on delete).
