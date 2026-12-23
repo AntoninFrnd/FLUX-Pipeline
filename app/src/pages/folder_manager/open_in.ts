@@ -44,7 +44,9 @@ async function importInHoudini(project: string, rel_path: string, name: string) 
     })
     // Node is created but resolve can still find nothing (asset missing for these
     // tokens, or FLUX unreachable from Houdini) — warn instead of a false success.
-    if (res.result?.mode === 'replaced') {
+    if (res.result?.mode === 'lop_present') {
+      toast.info(trNow(`${name} est déjà dans ${res.result.node_path}`, `${name} is already in ${res.result.node_path}`), { id })
+    } else if (res.result?.mode === 'replaced') {
       toast.success(trNow(`${name} : path mis à jour sur le node sélectionné`, `${name}: path updated on the selected node`), { id })
     } else if (res.result?.resolved_path) {
       toast.success(trNow(`${name} importé dans Houdini`, `${name} imported into Houdini`), { id })
@@ -93,6 +95,10 @@ async function importHoudiniLop(project: string, rel_path: string, name: string,
   try {
     const res = await api.houdiniImportLop(project, rel_path, mode)
     const r = res.result
+    if (r?.mode === 'lop_present') {
+      toast.info(trNow(`${name} est déjà dans ${r.node_path} (entrée ${r.entry})`, `${name} is already in ${r.node_path} (entry ${r.entry})`), { id })
+      return
+    }
     const added = r?.mode?.endsWith('_added')
     toast.success(added
       ? trNow(`${name} ajouté à ${r?.node_path} (entrée ${r?.entry})`, `${name} added to ${r?.node_path} (entry ${r?.entry})`)
@@ -105,7 +111,7 @@ async function importHoudiniLop(project: string, rel_path: string, name: string,
   }
 }
 
-async function importInMaya(project: string, rel_path: string, name: string, mode: 'import' | 'proxy' = 'import') {
+async function importInMaya(project: string, rel_path: string, name: string, mode: 'import' | 'proxy' | 'reference' = 'import') {
   const id = toast.loading(trNow(`Import de ${name} dans Maya…`, `Importing ${name} into Maya…`))
   try {
     await api.importFileInMaya(project, rel_path, readActiveInstancePort('Maya') ?? undefined, mode)
@@ -183,6 +189,7 @@ export function importTargets({ project, rel, dccStatus, loadTargets }: {
       if (connected('Houdini')) add('Houdini', `Houdini : ${what}`, () => importInHoudini(project, t.rel_path, name))
       if (connected('Maya')) {
         add('Maya', trNow(`Maya : ${what} (aplati)`, `Maya: ${what} (flattened)`), () => importInMaya(project, t.rel_path, name))
+        if (t.primary) add('Maya', trNow(`Maya : ${what} (référence)`, `Maya: ${what} (reference)`), () => importInMaya(project, t.rel_path, name, 'reference'))
         if (t.primary) add('Maya', trNow(`Maya : ${what} (proxy USD, variantes)`, `Maya: ${what} (USD proxy, variants)`), () => importInMaya(project, t.rel_path, name, 'proxy'))
       }
     }
@@ -193,7 +200,10 @@ export function importTargets({ project, rel, dccStatus, loadTargets }: {
   if (connected('Houdini') && HOUDINI_SCENE_EXTS.has(ext)) add('Houdini', 'Houdini', () => importSceneInHoudini(project, rel, name))
   if (connected('Houdini') && HOUDINI_IMPORT_EXTS.has(ext)) add('Houdini', 'Houdini', () => importInHoudini(project, rel, name))
   addLops()
-  if (connected('Maya') && MAYA_IMPORT_EXTS.has(ext)) add('Maya', 'Maya', () => importInMaya(project, rel, name))
+  if (connected('Maya') && MAYA_IMPORT_EXTS.has(ext)) {
+    add('Maya', 'Maya', () => importInMaya(project, rel, name))
+    add('Maya', trNow('Maya : Référence', 'Maya: Reference'), () => importInMaya(project, rel, name, 'reference'))
+  }
   if (connected('Nuke') && NUKE_IMPORT_EXTS.has(ext)) add('Nuke', 'Nuke', () => importInNuke(project, rel, name))
   if (connected('Marvelous') && MARVELOUS_IMPORT_EXTS.has(ext)) add('Marvelous', 'Marvelous', () => importInMarvelous(project, rel, name))
   // Photoshop is external COM (no scan entry); offer it for raster/PSD files.

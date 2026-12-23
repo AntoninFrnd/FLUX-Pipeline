@@ -1071,8 +1071,8 @@ class MayaImportRequest(BaseModel):
     project_name: str
     rel_path: str  # project-relative path, e.g. "CHAR/RIG/HorseBody/adam/HorseBody_adam.fbx"
     port: int | None = None  # target Maya instance (None → base commandPort)
-    # USD only (V4): "import" = flattened copy (default), "proxy" = mayaUsdProxyShape
-    # on the file itself (variants kept, editable).
+    # "import" (default, USD flattened), "reference" = Maya reference on the file, or for USD only
+    # "proxy" = mayaUsdProxyShape on the file itself (variants kept, editable).
     mode: str = "import"
 
 
