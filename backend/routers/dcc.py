@@ -588,6 +588,17 @@ async def dcc_load_targets(project: str, rel_path: str) -> JsonDict:
     return await loop.run_in_executor(None, lambda: importer_api.load_targets(project_path, target))
 
 
+async def _point_houdini_at_workspace() -> None:
+    """Make $FLUX of the open Houdini the workspace open in FLUX, so an import reads the right files."""
+    root = paths.get_flux_root()
+    if root is None:
+        return
+    loop = asyncio.get_running_loop()
+    answer = await loop.run_in_executor(None, lambda: houdini_import.use_workspace(root))
+    if not answer.get("ok"):
+        raise HTTPException(status_code=503, detail=answer.get("error", "Houdini ne repond pas"))
+
+
 class HoudiniLopImportRequest(BaseModel):
     project: str
     rel_path: str
@@ -610,6 +621,7 @@ async def houdini_import_lop(req: HoudiniLopImportRequest) -> JsonDict:
     if actions_switch.portable_paths_enabled():
         file_value = paths.to_flux_token(file_value)
 
+    await _point_houdini_at_workspace()
     loop = asyncio.get_running_loop()
     resp = await loop.run_in_executor(None, lambda: houdini_import.import_into_lop(file_value, req.mode, str(target)))
     if not resp.get("ok"):
@@ -630,6 +642,7 @@ async def houdini_import_scene(req: HoudiniSceneImportRequest) -> JsonDict:
     if scene.suffix.lower() not in scene_import.SCENE_EXTS:
         raise HTTPException(status_code=400, detail=f"Pas une scene Houdini : {scene.name}")
 
+    await _point_houdini_at_workspace()
     loop = asyncio.get_running_loop()
     response = await loop.run_in_executor(
         None, lambda: scene_import.import_scene(scene, accept_license=req.accept_license)
@@ -677,6 +690,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
         if selected_file:
             selected_file = paths.to_flux_token(selected_file)
 
+    await _point_houdini_at_workspace()
     loop = asyncio.get_running_loop()
 
     # LOP context: a selected Reference / Sublayer LOP receives the file as a new

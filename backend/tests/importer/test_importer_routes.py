@@ -16,7 +16,9 @@ class _RouteCase(_ProjectCase):
     def setUp(self):
         super().setUp()
         for target, kw in (("core.paths.get_project_path", {"side_effect": lambda n: self.tmp / n}),
-                           ("flux_actions.switch.portable_paths_enabled", {"return_value": False})):
+                           ("flux_actions.switch.portable_paths_enabled", {"return_value": False}),
+                           # Never the Houdini open on this machine.
+                           ("dcc.houdini.houdini_import.use_workspace", {"return_value": {"ok": True}})):
             p = mock.patch(target, **kw)
             p.start()
             self.addCleanup(p.stop)

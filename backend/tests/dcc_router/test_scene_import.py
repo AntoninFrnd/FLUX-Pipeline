@@ -9,7 +9,7 @@ from typing import Any
 from unittest import mock
 
 from core import paths
-from dcc.houdini import scene_import
+from dcc.houdini import houdini_import, scene_import
 from dcc.maya import maya_hub
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -42,6 +42,14 @@ class SceneImport(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+        # Never the Houdini open on this machine.
+        patcher = mock.patch.object(houdini_import, "use_workspace", return_value={"ok": True})
+        self.use_workspace = patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(paths, "get_flux_root", return_value=self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
         app = FastAPI()
         app.include_router(dcc.router, prefix="/dcc")
         self.client = TestClient(app)
@@ -61,6 +69,12 @@ class SceneImport(unittest.TestCase):
         compile(houdini.code, "<merge>", "exec")
         self.assertIn("hou.hipFile.merge(SCENE)", houdini.code)
         self.assertNotIn("hipFile.load", houdini.code)
+        self.use_workspace.assert_called_once_with(self.root)
+
+    def test_a_closed_houdini_is_reported_before_the_import(self) -> None:
+        self.use_workspace.return_value = {"ok": False, "error": "refused"}
+        status, houdini = self._post("shot.hip")
+        self.assertEqual((status, houdini.code), (503, ""))
 
     def test_a_non_commercial_scene_is_known_by_its_content(self) -> None:
         self.assertIn("SCENE_LICENSE = 'Apprentice'\nACCEPT_LICENSE = False", self._post("renamed.hip")[1].code)
