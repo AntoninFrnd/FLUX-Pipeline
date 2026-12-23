@@ -8,9 +8,17 @@ Moteur : la brique `bricks/flux_folders` (2026-12-21, etape 7) ; ici ne reste qu
 
 Les cles de `Locks` sont des chemins absolus (ADR 0004 proposee).
 
-`update_sequence` (appele par la sync Production) : sequence, shots, dossiers de step et de task sur le gabarit
-ADR 0097 (`flux_naming/layout.py` : `shots/[{ep}/]{seq}/{shot}/{step}/{task}`, episode optionnel). Avec `counts=`, il ajoute ce qu'il a vraiment cree
-(`sequences`, `shots`, `steps`, `tasks`). Create-only.
+Dossiers (ADR 0103). Racine du pipe : `config/` (reglages du pipe), `user_spec/<ARTISTE>/` (profil et reglages), `DOSSIER_PROJETS/`.
+* Dossiers au besoin : creer un asset ou un shot cree son dossier, vide. Un step, une tache ou `usd/` nait au publish, a la
+  sauvegarde d'un travail ou a la main. `update_sequence` (sync Production) ne cree que sequence et shots, create-only ;
+  `counts=` recoit ce qu'il a vraiment cree (`sequences`, `shots`).
+* A la main : `POST /folder/task-folder` (`services/task_folders.py`), un step et sa tache, listes ou libres, variante ou dossier
+  de travail `work/<maya|houdini>/<step>` ; `preview` = le chemin exact, sans creer. Nom nettoye par `format_token`, refuse s'il est
+  reserve (`usd`, `work`, `last`, `ref` pour une tache, `vNNN`, `wNNN`). Le step libre rejoint les tokens du projet.
+* Fait dans l'explorateur Windows : `heal_tokens_from_disk` (`GET /folder/projects/{p}/tokens`) ajoute aux tokens les assets,
+  sequences, shots et steps au nom valide ; un autre nom reste un dossier ordinaire. On y publie comme ailleurs.
+* `<projet>/user/<ARTISTE>` : espace libre, cree avec le projet, a un role ou a la premiere sauvegarde de travail
+  (`ensure_artist_folders`). Publish, sync, rename et archive n'y entrent jamais (`tests/publisher/test_free_folder_publish.py`).
 
 Tokens (ADR 0097) : `core.tokens_store.load_tokens` lit `tokens.json` (sections `flux_naming/tokens.py` TOKEN_SECTIONS : type, name, step, step_shot, task, task_shot, ep, seq, shot, custom ; valeurs en minuscules, camelCase, `_` interdit) ; absent ou d'une autre convention = defauts (`flux_naming/constants.py`, steps de plan layout, anim, fx, cfx, crowd, light, comp, render). Aucun chemin dans tokens.json : le gabarit est `flux_naming/layout.py`. `GET /folder/projects/{p}/sequences` renvoie aussi `padding` (`{ep, seq, shot}` = `EP_PADDING`, `SEQ_PADDING`, `SHOT_PADDING`) pour que le Publisher numerote comme le backend.
 

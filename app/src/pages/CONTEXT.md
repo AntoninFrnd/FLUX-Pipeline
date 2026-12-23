@@ -26,6 +26,11 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   d'un onglet de table filtre sur une seule entite dans le bon mode.
 * `EntityContextMenu.tsx` : edit au clic droit, Lock/Unlock de shot, Delete avec confirmation
   d'archivage existante (`MenuEdit.useArchiveDelete`). Pas d'edit au clic simple du nom.
+* `../components/shared/TaskFolderDialog.tsx` (ADR 0103) : le seul formulaire pour creer un dossier a la main, clic droit dans
+  Production et dans le Folder Manager. Step et tache listes ou libres, Advanced = variante ou dossier de travail ; le chemin affiche
+  vient de `POST /folder/task-folder` (`preview`), jamais recompose ici.
+* `WorkFiles.tsx` (dans `TaskDetail`) : versions Maya et Houdini du step (`POST /work/versions`), import dans la scene ouverte,
+  bouton de sauvegarde (`POST /work/save`) qui montre les questions du backend avant de confirmer.
 * Production est a 90% par defaut ; boutons de zoom retires, Ctrl+molette reste disponible.
 * `NewProductionDialog.tsx` : creation asset/groupe ou sequence/shots, choix de sequence,
   creation multiple validee avant sauvegarde. Assets/Shots sont sous Production dans la sidebar.
