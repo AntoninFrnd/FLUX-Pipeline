@@ -70,6 +70,39 @@ _EXT_MAP: dict[str, tuple[str, str]] = {
 _FALLBACK_FILE_PARMS = ("filepath1", "filepath", "file", "fileName", "filename", "sopoutput")
 
 
+# Appended to every import: a node is created even when its file cannot be read, only its cook tells.
+_CHECK_CODE = """
+_made = hou.node(result.get("node_path") or "")
+if _made is not None:
+    try:
+        _made.cook(force=True)
+    except hou.OperationFailed:
+        pass
+    if _made.errors():
+        raise RuntimeError("%s : %s" % (_made.path(), " ".join(_made.errors())))
+"""
+
+
+def _run_import(code: str, client: HoudiniClient | None) -> dict[str, Any]:
+    """Run an import in Houdini; an answer is ok only when the node it made or changed cooks without error."""
+    return (client or houdini_client).run(code + _CHECK_CODE)
+
+
+def use_workspace(root: Path, *, client: HoudiniClient | None = None) -> dict[str, Any]:
+    """Point ``$FLUX`` of the open Houdini session at *root*.
+
+    Houdini reads it from its FLUX package at startup, so it still names the old workspace after a change in FLUX.
+    """
+    code = textwrap.dedent(f"""\
+        import hou
+        if hou.getenv("FLUX") != {root.as_posix()!r}:
+            hou.putenv("FLUX", {root.as_posix()!r})
+            hou.hscript("varchange FLUX")
+        result = {{"flux": hou.getenv("FLUX")}}
+    """)
+    return (client or houdini_client).run(code)
+
+
 def _get_ext(file_path: str | Path) -> str:
     s = str(file_path)
     if s.endswith(".bgeo.sc"):
@@ -119,7 +152,7 @@ def create_import_node(
         result = {{"ok": True, "node_path": _node.path(), "node_type": {node_type!r}, "file_set": _set}}
     """)
 
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if resp.get("ok"):
         if (resp.get("result") or {}).get("file_set") is False:
             log.warning("create_import_node: no file parm found on %s for %s", node_type, Path(file_path).name)
@@ -202,7 +235,7 @@ def create_character_import_node(
                    "file_set": _set, "has_bonecapture": _has_bc, "point_count": _npt}}
     """)
 
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         if not r.get("file_set"):
@@ -349,7 +382,7 @@ def create_flux_importer_node(
             _mode = "native"
         result = {{"ok": True, "node_path": _node.path(), "resolved_path": _resolved, "mode": _mode}}
     """)
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         if not r.get("resolved_path"):
@@ -393,7 +426,7 @@ def set_import_path(node_path: str, file_path: str | Path, *, client: HoudiniCli
         result = {{"ok": True, "node_path": {node_path!r}}}
     """)
 
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if resp.get("ok"):
         log.info("Updated import path on %s → %s", node_path, Path(file_path).name)
     else:
@@ -483,7 +516,7 @@ def set_path_on_selected_if_match(resolved_path: str | Path, *, client: HoudiniC
                                "node_type": _core, "mode": "replaced"}}
     """)
 
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if not resp.get("ok"):
         log.error("set_path_on_selected_if_match failed: %s", resp.get("error"))
         return resp
@@ -624,7 +657,7 @@ def create_native_import_in_context(file_path: str | Path, *, client: HoudiniCli
         result = {{"node_path": _node.path(), "mode": "native_" + {node_type!r},
                    "resolved_path": {file_str!r}, "file_set": _set}}
     """)
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         log.info("Native import %s -> %s (%s)", Path(file_str).name, r.get("node_path"), r.get("mode"))
@@ -767,7 +800,7 @@ def create_usd_context_import(
         _node.setSelected(True, clear_all_selected=True)
         result = {{"node_path": _node.path(), "mode": _mode, "resolved_path": {file_str!r}}}
     """)
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         log.info("USD context import %s -> %s (%s)", Path(file_str).name, r.get("node_path"), r.get("mode"))
@@ -811,7 +844,8 @@ def import_into_lop(
     *mode*:
       * ``reference`` / ``payload`` / ``sublayer``: explicit. When the selected LOP is
         already of that kind (Reference LOP for reference and payload, Sublayer LOP),
-        the file is added to it as a new entry (or fills its empty last entry);
+        the file is added to it as a new entry (or fills its empty last entry), unless
+        the node already has this file (``mode`` = ``lop_present``, nothing changes);
         otherwise a new LOP is created, wired after the selection (else the display
         node). Outside a LOP network the node goes to the selected LOP's network,
         else /stage.
@@ -845,6 +879,7 @@ def import_into_lop(
     name = _node_name_from(file_path)
 
     code = textwrap.dedent(f"""\
+        import os
         import hou
         _mode = {mode!r}
         _lop = hou.lopNodeTypeCategory()
@@ -873,8 +908,17 @@ def import_into_lop(
                 _want = _core if _core in ("reference", "sublayer") else ("" if {is_usd!r} else "reference")
             else:
                 _want = "sublayer" if _mode == "sublayer" else "reference"
-            if _want:
-                _add = _sel is not None and _core == _want
+            _add = bool(_want) and _core == _want
+            _present = 0
+            if _add:
+                _file = os.path.normcase(os.path.normpath(hou.text.expandString({file_str!r})))
+                for _k in range(1, _sel.parm("num_files").eval() + 1):
+                    if os.path.normcase(os.path.normpath(_sel.parm("filepath%d" % _k).eval())) == _file:
+                        _present = _k
+            if _present:
+                result = {{"handled": True, "node_path": _sel.path(), "entry": _present,
+                           "mode": "lop_present", "resolved_path": {file_str!r}}}
+            elif _want:
                 if _add:
                     _node = _sel
                 else:
@@ -918,7 +962,7 @@ def import_into_lop(
             else:
                 result = {{"handled": False, "reason": "USD without Reference/Sublayer selected"}}
     """)
-    resp = (client or houdini_client).run(code)
+    resp = _run_import(code, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         if r.get("handled"):

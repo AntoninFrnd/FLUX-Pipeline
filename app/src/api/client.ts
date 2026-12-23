@@ -518,7 +518,7 @@ export const api = {
     apiCall<{ cmd: string; backend: string }>('GET', '/dcc/maya/connect_cmd'),
 
   // port targets a specific Maya instance (multi-instance); omit → base commandPort.
-  importFileInMaya: (project_name: string, rel_path: string, port?: number, mode: 'import' | 'proxy' = 'import') =>
+  importFileInMaya: (project_name: string, rel_path: string, port?: number, mode: 'import' | 'proxy' | 'reference' = 'import') =>
     apiCall<{ ok: boolean; file: string }>('POST', '/dcc/maya/import', { project_name, rel_path, port, mode }),
   // V4: what "Ouvrir dans..." loads for a file (asset / decor / shot first, layer second).
   getLoadTargets: (project: string, rel_path: string) =>
