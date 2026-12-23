@@ -110,7 +110,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
   const [accessEdit, setAccessEdit] = useState<{ value: PageAccess | undefined; kind: 'channel' | 'group'; rid?: string; name: string; inherit?: boolean } | null>(null)
   // One line edits of a channel (leads): name shown, topic, voice status, voice limit.
   const [fieldEdit, setFieldEdit] = useState<{ rid?: string; name: string; field: 'title' | 'topic' | 'voice_status' | 'user_limit'; value: string } | null>(null)
-  const [mutes, setMutes] = useState<TeamMutes>({ channels: [], groups: [] })   // this artist's (USER/<artist>/team_mutes.json)
+  const [mutes, setMutes] = useState<TeamMutes>({ channels: [], groups: [] })   // this artist's (user_spec/<artist>/team_mutes.json)
   const [panel, setPanel] = useState(false)          // pinned messages and active threads of the channel
   const [flash, setFlash] = useState<string | null>(null)   // message highlighted after a link
   const [seenTick, setSeenTick] = useState(0)        // "mark as read" re-counts the unread

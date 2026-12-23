@@ -3,13 +3,13 @@
 list_commands()        every registered command (built-in and the team's own nodes)
 list_functions()       every public function of backend/features, core, dcc, read with ast (nothing
                        imported): a "call_function" node each
-load_user_nodes()      imports <FLUX_ROOT>/CONFIG/nodes/*.py (the team's nodes)
+load_user_nodes()      imports <FLUX_ROOT>/config/nodes/*.py (the team's nodes)
 save_user_node()       writes one of those files, then loads it
-resolve_action_file()  CONFIG/actions/<name>.yml when the team edited the action
-save_action()          validates then writes CONFIG/actions/<name>.yml (with backup and history)
+resolve_action_file()  config/actions/<name>.yml when the team edited the action
+save_action()          validates then writes config/actions/<name>.yml (with backup and history)
 reset_action()         removes the team copy: back to the shipped YAML
 
-Everything the team edits lives under FLUX_ROOT/CONFIG, shared by every workstation; the YAML shipped with
+Everything the team edits lives under FLUX_ROOT/config, shared by every workstation; the YAML shipped with
 FLUX (flux_actions/config) is never written.
 """
 
@@ -75,7 +75,7 @@ ANNOTATION_KINDS = (
     (r"\bstr\b", "str"),
 )
 
-NODE_TEMPLATE = '''# {name}.py - FLUX node written by the team (CONFIG/nodes).
+NODE_TEMPLATE = '''# {name}.py - FLUX node written by the team (config/nodes).
 #
 # A node = a class with typed parameters (its inputs) and a run() that returns a dict
 # (its outputs, usable by later nodes as {{from: "step.node.key"}}).
@@ -130,7 +130,7 @@ def _config_dir() -> Path | None:
 
 
 def load_user_nodes() -> dict[str, str]:
-    """Import every CONFIG/nodes/*.py not loaded yet (or changed). Returns {file: error}."""
+    """Import every config/nodes/*.py not loaded yet (or changed). Returns {file: error}."""
     folder = nodes_dir()
     if not folder or not folder.is_dir():
         return {}
@@ -163,14 +163,14 @@ def _import_node_file(path: Path) -> None:
 
 
 def save_user_node(name: str, code: str) -> dict[str, Any]:
-    """Write CONFIG/nodes/<name>.py (compiled first) and load it."""
+    """Write config/nodes/<name>.py (compiled first) and load it."""
     if not NAME_RE.match(name):
         raise ValueError("nom de node : minuscules, chiffres et _ (2 a 41 caracteres)")
     compile(code, f"{name}.py", "exec")  # a SyntaxError goes to the caller
 
     folder = nodes_dir()
     if folder is None:
-        raise ValueError("dossier FLUX (CONFIG) introuvable")
+        raise ValueError("dossier FLUX (config) introuvable")
     folder.mkdir(parents=True, exist_ok=True)
 
     path = folder / f"{name}.py"
@@ -377,7 +377,7 @@ def _package_folder(package: str) -> Path:
 
 
 def resolve_action_file(default: Path) -> Path:
-    """CONFIG/actions/<stem>.yml when the team edited this action, else the shipped file."""
+    """config/actions/<stem>.yml when the team edited this action, else the shipped file."""
     load_user_nodes()
     folder = actions_dir()
     if folder is not None:
@@ -491,7 +491,7 @@ def _comment(text: str, indent: int) -> list[str]:
 
 
 def save_action(doc: dict[str, Any]) -> dict[str, Any]:
-    """Validate, back up the previous team copy, write CONFIG/actions/<name>.yml."""
+    """Validate, back up the previous team copy, write config/actions/<name>.yml."""
     # Imported here: validating needs every command registered.
     from flux_actions import commands as _commands  # noqa: F401, PLC0415  # pyright: ignore[reportUnusedImport]
 
@@ -500,7 +500,7 @@ def save_action(doc: dict[str, Any]) -> dict[str, Any]:
 
     folder = actions_dir()
     if folder is None:
-        raise ValueError("dossier FLUX (CONFIG) introuvable")
+        raise ValueError("dossier FLUX (config) introuvable")
     folder.mkdir(parents=True, exist_ok=True)
 
     path = folder / f"{doc['name']}.yml"

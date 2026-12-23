@@ -28,7 +28,7 @@ class TeamDoor(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_team_"))
         for p in (mock.patch.object(team_api, "team_folder", lambda project: self.tmp / project / "team"),
-                  mock.patch("core.paths.get_users_dir", lambda: self.tmp / "USER")):
+                  mock.patch("core.paths.get_users_dir", lambda: self.tmp / "user_spec")):
             p.start()
             self.addCleanup(p.stop)
 
@@ -67,11 +67,11 @@ class TeamDoor(unittest.TestCase):
         self.assertEqual((hidden["LEA"], hidden["SUP"]), (set(), set()))
 
     def test_mutes_in_the_users_folder(self) -> None:
-        (self.tmp / "USER" / "BOB").mkdir(parents=True)
+        (self.tmp / "user_spec" / "BOB").mkdir(parents=True)
         recs = [{"rid": "c1", "kind": "channel", "name": "lighting", "group": "g1"}]
         team_api.write_mutes_of("BOB", "ALPHA", [], ["g1"])
         self.assertTrue(team_api.is_muted("BOB", "ALPHA", "lighting", recs))
-        self.assertTrue((self.tmp / "USER" / "BOB" / "team_mutes.json").is_file())
+        self.assertTrue((self.tmp / "user_spec" / "BOB" / "team_mutes.json").is_file())
         with mock.patch("core.paths.get_users_dir", side_effect=RuntimeError("no root")):
             self.assertEqual(team_api.read_mutes_of("BOB", "ALPHA"), {"channels": [], "groups": []})
 
@@ -165,13 +165,13 @@ class Routes(unittest.TestCase):
         app.include_router(activity_router.router, prefix="/activity")
         client = TestClient(app)
         (self.tmp / "ALPHA").mkdir()
-        (self.tmp / "USER").mkdir()
+        (self.tmp / "user_spec").mkdir()
         jm.invalidate_cache()
         roles = {"created_by": None, "members": {}, "legacy": False}
         for p in (mock.patch("core.paths.get_project_chat_path", lambda name: self.tmp / name / "teamChat.json"),
                   mock.patch("core.paths.get_mentions_path", lambda: self.tmp / "chatMentions.json"),
                   mock.patch.object(cm, "get_user_list", lambda: ["ADAM", "BOB"]),
-                  mock.patch.object(activity_router, "get_users_dir", lambda: self.tmp / "USER"),
+                  mock.patch.object(activity_router, "get_users_dir", lambda: self.tmp / "user_spec"),
                   mock.patch("features.roles.api.read_roles", return_value=roles),
                   mock.patch("features.notify.api.on_mentions")):
             p.start()

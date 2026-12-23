@@ -4,8 +4,8 @@ A node type is "<family>.<name>" with documented ports (doc_fr / doc_en /
 example), a Shelf rank and Tab-search aliases. FLUX's own node types live in
 one module per family (BUILTIN_MODULES, imported by ensure_builtin); a brick ships
 its node pack in its own package and the host names the active packs (use_packs,
-ADR 0100 point 2); team nodes come from CONFIG/extensions/nodes/*.py. The loader
-only imports a file that contains "@flow_node": the v1 CONFIG/nodes files copied
+ADR 0100 point 2); team nodes come from config/extensions/nodes/*.py. The loader
+only imports a file that contains "@flow_node": the v1 config/nodes files copied
 there stay inert (they belong to flux_core).
 
 Team nodes run with FLUX's own rights (gap to ADR 0014, assumed by ADR 0057).

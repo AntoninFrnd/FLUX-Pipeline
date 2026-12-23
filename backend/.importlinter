@@ -465,7 +465,7 @@ forbidden_modules =
 
 # flux_accounts left for bricks/ (bricks step 7): artist identifiers, optional passwords, aliases after a rename and the
 # workstation's identity with the supervisor entry. It runs alone (its CLI on one folder of artists), so it imports only
-# flux_runtime. The FLUX backend plugs in the USER/ records, the alias table, the name rule, the per-machine config and
+# flux_runtime. The FLUX backend plugs in the user_spec/ records, the alias table, the name rule, the per-machine config and
 # the active user (features.accounts.api).
 [importlinter:contract:flux-accounts-imports-only-runtime]
 name = flux_accounts imports nothing from FLUX but flux_runtime

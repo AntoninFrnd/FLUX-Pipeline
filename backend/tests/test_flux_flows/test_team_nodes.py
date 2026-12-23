@@ -1,4 +1,4 @@
-# P3 (2026-10-23): team Python nodes, CONFIG/extensions/nodes/*.py reloaded per file.
+# P3 (2026-10-23): team Python nodes, config/extensions/nodes/*.py reloaded per file.
 
 from __future__ import annotations
 

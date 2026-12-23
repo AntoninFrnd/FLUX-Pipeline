@@ -127,7 +127,7 @@ def build_action_graph(name: str) -> dict[str, Any]:
         "edges": _order_edges(ordered) + _data_edges(ordered),
         "steps": steps,
         "inputs": _runner_inputs(shipped) if shipped else [],
-        # "equipe": edited copy in CONFIG/actions (shared). "flux": shipped YAML only.
+        # "equipe": edited copy in config/actions (shared). "flux": shipped YAML only.
         "origin": "equipe" if team else "flux",
         "has_default": shipped is not None,
         **_split_description(_header_comment(source)),

@@ -5,7 +5,7 @@ inputs = settings with choices), its interface outputs the node's outputs. The e
 FlowCall (working file, started at its event.manual); double click in the editor enters it, read only.
 
 * shipped: ``flux_flows/shipped/dcc/<soft>/<name>.flow.yml`` (in the exe, never written);
-* team: ``CONFIG/extensions/flows/<name>.flow.yml`` with the same node_type ("Deverrouiller", Team TD) replaces
+* team: ``config/extensions/flows/<name>.flow.yml`` with the same node_type ("Deverrouiller", Team TD) replaces
   the shipped node for the whole team; deleting it ("Revenir au defaut") brings the shipped one back.
 
 A team flow whose node_type no shipped flow has is a team node built from nodes (the flows of an extension

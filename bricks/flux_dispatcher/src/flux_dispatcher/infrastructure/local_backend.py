@@ -121,7 +121,7 @@ def _find_executable(executable: str) -> str:
     if not found:
         raise DispatchError(
             f"`{executable}` introuvable sur ce poste : mets son chemin complet dans `programs` de "
-            "CONFIG/dispatcher.json"
+            "config/dispatcher.json"
         )
     return found
 

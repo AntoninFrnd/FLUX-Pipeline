@@ -3,7 +3,7 @@
 // Three scopes, never mixed:
 //   * global preference (machine, config.json): workspace, DCC paths, accent, language.
 //     Not part of a profile, edited in Settings.
-//   * user preference (USER/<user>/UserSettings/User.json "work_profile"): the working
+//   * user preference (user_spec/<user>/UserSettings/User.json "work_profile"): the working
 //     prefs in use + the user's own saved profiles. Follows the artist on any machine.
 //   * project preset (<project>/project.json "ui.work_profiles"): role profiles shared
 //     with every artist of the project, read-only until someone saves over them.

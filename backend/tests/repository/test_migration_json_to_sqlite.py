@@ -36,8 +36,8 @@ class MigrationTests(unittest.TestCase):
         root = Path(self._tmp.name)
 
         self.projects = root / "DOSSIER_PROJETS"
-        self.users = root / "USER"
-        self.config = root / "CONFIG"
+        self.users = root / "user_spec"
+        self.config = root / "config"
         self.prefs = root / "config.json"
         self.db = root / "metadata.db"
 

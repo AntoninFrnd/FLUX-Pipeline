@@ -1,7 +1,8 @@
 """What the accounts ask of the pipe they run in (ADR 0096, engine + ports).
 
-The FLUX backend plugs in the artist records (USER/<name>/ and its User.json), where the alias table lives, the rule
-of a valid artist name, the per-machine prefs and the active user. The brick's own command line plugs in one folder:
+The FLUX backend plugs in the artist records (user_spec/<name>/ and its User.json), where the alias table lives, the
+rule of a valid artist name, the per-machine prefs and the active user. The brick's own command line plugs in one
+folder:
 one sub-folder and user.json per artist, aliases.json and prefs.json beside them.
 """
 

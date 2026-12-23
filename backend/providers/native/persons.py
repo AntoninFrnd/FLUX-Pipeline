@@ -1,6 +1,6 @@
-# Native Persons provider: the FLUX artists (FLUX_ROOT/USER/<id>) as flux_contracts Persons.
+# Native Persons provider: the FLUX artists (FLUX_ROOT/user_spec/<id>) as flux_contracts Persons.
 #
-# key       = the artist id (USER folder name, FULL UPPERCASE), the name production.json
+# key       = the artist id (user_spec folder name, FULL UPPERCASE), the name production.json
 #             writes in task_details[*].assignee, so a key matches the native Task.assignees
 # full_name = first + last name of the artist profile (User.json), "" when unset
 # email, departments: FLUX does not store them (empty)

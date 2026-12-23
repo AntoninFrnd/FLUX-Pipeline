@@ -1,7 +1,7 @@
 """Public door of the dispatcher (ADR 0067): the only module other code imports from features.dispatcher.
 
 The engine is the flux_dispatcher brick (bricks/flux_dispatcher). This door plugs into it what only the
-FLUX backend knows: where the settings files of a FLUX project are (CONFIG/dispatcher.json, overridden by
+FLUX backend knows: where the settings files of a FLUX project are (config/dispatcher.json, overridden by
 <project>/_flux_setup/dispatcher.json) and the Tractor backend (render.json settings, Tractor bridge).
 The Dispatcher nodes, the ForEach dispatch mode of the Flows engine and the RenderShot planner go through
 the functions below; their names are the ones callers used before the brick existed.
@@ -57,7 +57,7 @@ def dispatcher() -> Dispatcher:
 
 
 def pipe_settings_file() -> Path | None:
-    """CONFIG/dispatcher.json of the pipe; None before the first-launch setup (no FLUX root yet)."""
+    """config/dispatcher.json of the pipe; None before the first-launch setup (no FLUX root yet)."""
     try:
         return paths.get_config_dir() / FILE_NAME
     except RuntimeError:

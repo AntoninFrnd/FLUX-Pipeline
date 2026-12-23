@@ -671,7 +671,7 @@ export function Projects() {
   // Preset quick-drop (RETAKES-3): the linked presets of the active view's project.
   const [presets, setPresets]     = useState<Preset[]>([])
 
-  // Saved lists — persisted per-user on the Flux drive (USER/<user>/UserSettings/User.json)
+  // Saved lists — persisted per-user on the Flux drive (user_spec/<user>/UserSettings/User.json)
   const [favorites, setFavorites] = useState<SavedItem[]>([])
   const [archived,  setArchived]  = useState<SavedItem[]>([])
   const [recents,   setRecents]   = useState<SavedItem[]>([])

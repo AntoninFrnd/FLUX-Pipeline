@@ -13,7 +13,7 @@ Flows (P6a, 2026-10-23) : les nodes DCC des Flows enveloppent ces clients sans l
 `headless.py`). Refactors : `houdini_export` / `houdini_import` `client=`, `HoudiniClient.get` / `post`, Marvelous
 `mailbox_dir(name)` + `call(..., box=)`, `maya/maya_hub.py`. Aucun `autostart.py` ni serveur Houdini modifie.
 
-Flows P6c (2026-10-23) : un logiciel non livre s'ajoute en bridge d'extension (`CONFIG/extensions/bridges/<soft>/bridge.yml`,
+Flows P6c (2026-10-23) : un logiciel non livre s'ajoute en bridge d'extension (`config/extensions/bridges/<soft>/bridge.yml`,
 `bricks/flux_flows/src/flux_flows/bridges/extension.py`, modeles `bridges/templates/`), jamais dans `dcc/`. Plages de ports a ne pas
 chevaucher : `core/constants.DCC_PORT_RANGES`. Aucun `autostart.py` modifie.
 

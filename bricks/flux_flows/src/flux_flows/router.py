@@ -128,7 +128,7 @@ async def get_catalog(project: str | None = None) -> dict[str, Any]:
 
 @router.get("/nodes/template")
 async def get_node_template() -> dict[str, Any]:
-    """The team node template to copy into CONFIG/extensions/nodes/ (reloaded per file, no restart)."""
+    """The team node template to copy into config/extensions/nodes/ (reloaded per file, no restart)."""
     path = locations.shipped_dir() / "team_node_template.py"
     folder = locations.team_nodes_dir()
     return {
@@ -145,7 +145,7 @@ class TeamNodeBody(BaseModel):
 
 @router.post("/nodes")
 async def post_team_node(body: TeamNodeBody) -> dict[str, Any]:
-    """Write a team Python node (NodeWriterDialog, P4): CONFIG/extensions/nodes/<name>.py,
+    """Write a team Python node (NodeWriterDialog, P4): config/extensions/nodes/<name>.py,
     Team TD. The file is written even when it fails to load (the next save fixes it);
     ``error`` = the load error of this file, None when its nodes are in the catalogue."""
     await _require(rights.ADMIN, "team")
@@ -1060,7 +1060,7 @@ def _bridge(soft: str) -> extension.Extension:
 
 @router.get("/bridges")
 async def list_bridges() -> dict[str, Any]:
-    """Extension bridges (P6c, CONFIG/extensions/bridges/): manifest, errors, exe found,
+    """Extension bridges (P6c, config/extensions/bridges/): manifest, errors, exe found,
     install state on this machine."""
 
     def _do() -> dict[str, Any]:

@@ -8,7 +8,7 @@ longer runs. From backend/:
     python -m flux_actions.migrate_functions <FLUX_ROOT> --write    writes them, FLUX closed on every workstation
 
 Only the reference changes in a file: its comments and layout stay. Each changed file is first copied to
-CONFIG/_backup_functions_<date>/. A reference found neither in its module nor on the door is left alone and listed.
+config/_backup_functions_<date>/. A reference found neither in its module nor on the door is left alone and listed.
 """
 
 from __future__ import annotations
@@ -30,9 +30,9 @@ from flux_actions.commands.call_function import ALLOWED_PACKAGES, resolve_functi
 
 # Everything a pipe saves as a flow, a page or a v1 action, frozen versions and trash included.
 SAVED_FILES = (
-    "CONFIG/actions/**/*.yml",
-    "CONFIG/extensions/**/*.yml",
-    "USER/*/flows/**/*.yml",
+    "config/actions/**/*.yml",
+    "config/extensions/**/*.yml",
+    "user_spec/*/flows/**/*.yml",
     "DOSSIER_PROJETS/*/_flux_setup/flows/**/*.yml",
     "DOSSIER_PROJETS/*/_flux_setup/pages/**/*.yml",
 )
@@ -57,8 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
 
     root: Path = arguments.root
-    if not (root / "CONFIG").is_dir():
-        sys.stderr.write(f"{root} : pas un FLUX_ROOT (dossier CONFIG absent)\n")
+    if not (root / "config").is_dir():
+        sys.stderr.write(f"{root} : pas un FLUX_ROOT (dossier config absent)\n")
         return 2
 
     reports = migrate_pipe(root, write=arguments.write)
@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def migrate_pipe(root: Path, *, write: bool) -> list[FileReport]:
     """A report for each file of the pipe at *root* that has something to say; the files change only with *write*."""
-    backup = root / "CONFIG" / f"_backup_functions_{datetime.now():%Y%m%d_%H%M%S}"
+    backup = root / "config" / f"_backup_functions_{datetime.now():%Y%m%d_%H%M%S}"
     reports: list[FileReport] = []
     for path in _saved_files(root):
         report = FileReport(path)
@@ -152,7 +152,7 @@ def _summary(root: Path, reports: list[FileReport], *, written: bool) -> str:
         elif report.changes:
             changed += 1
 
-    verb = "reecrit(s), copie(s) dans CONFIG/_backup_functions_*" if written else "a reecrire (rien ecrit : --write)"
+    verb = "reecrit(s), copie(s) dans config/_backup_functions_*" if written else "a reecrire (rien ecrit : --write)"
     lines.append(f"{changed} fichier(s) {verb}")
     return "\n".join(lines) + "\n"
 

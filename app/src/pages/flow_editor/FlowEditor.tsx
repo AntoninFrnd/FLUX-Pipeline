@@ -11,7 +11,7 @@
 // the Shelf, the Catalogue drawer (NodePalette) or a link dropped in the void, linked by
 // dragging (portTypes.checkLink), edited in Params.
 // Open flow: deep link /action-graph?flow=<name>, else the last flow this user opened
-// (user data `flows_last_open`, USER/<user>/UserSettings), else "legacy_publish".
+// (user data `flows_last_open`, user_spec/<user>/UserSettings), else "legacy_publish".
 // A v1 name kept from P0 ("publish") opens its legacy_ flow.
 // View prefs (background dots, wire style) are per-viewer conveniences in localStorage.
 // The old YAML action editor (/action-graph-legacy) was removed in P8 (ADR 0070).

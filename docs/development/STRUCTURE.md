@@ -107,5 +107,5 @@ Doivent rester a la racine : `index.html`, `vite.config.ts`, `postcss.config.js`
 | `out/` (`web/`, `electron/`, `backend/`, `installers/`, `cache/`) ; `dist/`, `build/`, `release/`, `dist-electron/`, `INSTALLEURS/` = anciens dossiers de sortie | builds |
 | `node_modules/`, `__pycache__/`, `.venv/` | dependances |
 | `config.json` | config machine (dev : racine du repo) |
-| `USER/`, `CONFIG/`, `DOSSIER_PROJETS/`, `test/` | donnees locales FLUX_ROOT de dev |
+| `user_spec/`, `config/`, `DOSSIER_PROJETS/`, `test/` | donnees locales FLUX_ROOT de dev |
 | `PRIVATE/`, `state/`, `scratchpad/` | fichiers locaux du mainteneur |

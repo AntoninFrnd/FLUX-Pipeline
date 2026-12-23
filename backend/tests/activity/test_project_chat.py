@@ -21,7 +21,7 @@ class ProjectChatTests(unittest.TestCase):
         self.projects = self._tmp / "DOSSIER_PROJETS"
         for name in ("ALPHA", "BETA"):
             (self.projects / name).mkdir(parents=True)
-        self.mentions = self._tmp / "CONFIG" / "chatMentions.json"
+        self.mentions = self._tmp / "config" / "chatMentions.json"
         self.mentions.parent.mkdir()
         jm.invalidate_cache()
         patches = [
@@ -44,7 +44,7 @@ class ProjectChatTests(unittest.TestCase):
         self.assertTrue((self.projects / "ALPHA" / "teamChat.json").exists())
 
     def test_invalid_or_unknown_project_is_refused(self):
-        for bad in ("", None, "..", "../CONFIG", "ALPHA/sub", "C:x"):
+        for bad in ("", None, "..", "../config", "ALPHA/sub", "C:x"):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 cm.resolve_chat_path(bad)
         with self.assertRaises(FileNotFoundError):

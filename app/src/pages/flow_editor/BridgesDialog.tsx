@@ -1,5 +1,5 @@
 // BridgesDialog.tsx — Flows > Bridges (P6c, 01 §12): the extension bridges of
-// CONFIG/extensions/bridges/ (a soft added without rebuilding FLUX). One row per bridge:
+// config/extensions/bridges/ (a soft added without rebuilding FLUX). One row per bridge:
 // manifest, errors (a broken bridge is shown alone, the others load), exe found, install
 // state on this machine. Installer / Desinstaller act on this machine; a conflict (a file
 // FLUX did not write) changes nothing until "Remplacer" (backup made). "Creer les nodes"
@@ -90,7 +90,7 @@ export function BridgesDialog({ open, canCreate, onClose, onNodes }: {
           </div>
           <div style={small}>
             {tr('Un logiciel ajoute sans recompiler FLUX : bridge.yml + script cote logiciel dans ', 'A software added without rebuilding FLUX: bridge.yml + software-side script in ')}
-            <span className="tag">{data?.dir ?? 'CONFIG/extensions/bridges'}</span>
+            <span className="tag">{data?.dir ?? 'config/extensions/bridges'}</span>
             {tr(' (exemple : docs/user/FLOWS_BRIDGE_3DSMAX.md).', ' (example: docs/user/FLOWS_BRIDGE_3DSMAX.md).')}
           </div>
           {error && <div style={{ fontSize: 12, color: 'var(--err)', marginTop: 6 }}>{error}</div>}

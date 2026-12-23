@@ -105,7 +105,7 @@ def exit_codes_path(project_name: str) -> Path:
 
 
 def environment_file() -> Path | None:
-    """The studio environment file CONFIG/studio.json links to, None when there is no link (or no FLUX_ROOT)."""
+    """The studio environment file config/studio.json links to, None when there is no link (or no FLUX_ROOT)."""
     try:
         return studio_config.environment_path()  # pyright: ignore[reportUnknownMemberType]
     except RuntimeError:

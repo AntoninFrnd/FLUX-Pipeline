@@ -264,7 +264,7 @@ th { background:var(--soft); color:#fff; }
 <ol>
 <li>Lance <code>FLUX-Setup-x.x.xxx.exe</code> (fourni par l'équipe, dossier <code>FLUX_UPDATE</code> du serveur ou de OneDrive).</li>
 <li>Au premier lancement, l'écran <b>Premier lancement</b> demande le <b>workspace</b> (dossier racine FLUX : local, OneDrive ou serveur du studio) et ton <b>nom d'utilisateur</b>.</li>
-<li>FLUX crée dans le workspace : <code>DOSSIER_PROJETS/</code> (les projets), <code>USER/</code> (réglages par personne), <code>CONFIG/</code> (réglages d'équipe), <code>FLUX_UPDATE/</code> (installeurs).</li>
+<li>FLUX crée dans le workspace : <code>DOSSIER_PROJETS/</code> (les projets), <code>user_spec/</code> (réglages par personne), <code>config/</code> (réglages d'équipe), <code>FLUX_UPDATE/</code> (installeurs).</li>
 </ol>
 <h3>Lancer</h3>
 <p>Double-clic sur FLUX. L'app démarre un petit serveur local (invisible) qui fait le travail. Si un antivirus le bloque au démarrage, FLUX réessaie tout seul et affiche un bandeau « reconnexion » tant que le serveur ne répond pas.</p>
@@ -580,7 +580,7 @@ th { background:var(--soft); color:#fff; }
 <li>Accès au <b>Graph YAML</b>.</li>
 </ul>
 <h3>Graph YAML</h3>
-<p>Affiche chaque action de FLUX (publish, conversion de texture, proxy...) sous forme de nodes : entrées, commandes, sorties. Mode <b>Éditer</b> : palette de nodes (commandes FLUX, nodes de l'équipe dans <code>CONFIG/nodes/</code>, fonctions internes), <b>Tab</b> sous la souris pour chercher un node. Réservé aux TD : une action modifiée change le comportement pour toute l'équipe.</p>
+<p>Affiche chaque action de FLUX (publish, conversion de texture, proxy...) sous forme de nodes : entrées, commandes, sorties. Mode <b>Éditer</b> : palette de nodes (commandes FLUX, nodes de l'équipe dans <code>config/nodes/</code>, fonctions internes), <b>Tab</b> sous la souris pour chercher un node. Réservé aux TD : une action modifiée change le comportement pour toute l'équipe.</p>
 </section>
 
 <section class="chap" id="a17">
@@ -610,7 +610,7 @@ th { background:var(--soft); color:#fff; }
 <li>Light rig de séquence (plus faible) + light rig de shot (au-dessus). Publish LIGHT → couche lighting du stage.</li>
 <li>Rendu Karma (usdrender / husk) en <code>.exr</code> multi-parties avec AOV et cryptomattes.</li>
 <li>Farm Tractor du studio : <span class="tag todo">prévu</span>. À la soumission, chaque last sera remplacé par sa vNNN (la farm ne lira jamais un last).</li>
-<li>Environnement du studio : tout ce qui est propre à la farm d'un studio (moteur Tractor, chemins Houdini et denoise des blades, tags de limite, motif des salles) est dans un fichier d'environnement lié depuis <code>CONFIG/studio.json</code> (clé <code>environment</code>, chemin relatif au dossier FLUX ou réseau). Il est vide par défaut. Il se règle dans Rendu &gt; Avancé &gt; Environnement du studio (rôle lead ou supervisor). Priorité : réglage du projet (<code>render.json</code>), puis environnement, puis vide.</li>
+<li>Environnement du studio : tout ce qui est propre à la farm d'un studio (moteur Tractor, chemins Houdini et denoise des blades, tags de limite, motif des salles) est dans un fichier d'environnement lié depuis <code>config/studio.json</code> (clé <code>environment</code>, chemin relatif au dossier FLUX ou réseau). Il est vide par défaut. Il se règle dans Rendu &gt; Avancé &gt; Environnement du studio (rôle lead ou supervisor). Priorité : réglage du projet (<code>render.json</code>), puis environnement, puis vide.</li>
 </ol>
 </section>
 
@@ -811,10 +811,10 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <table>
 <tr><th>Fichier</th><th>Portée</th><th>Contenu</th></tr>
 <tr><td><code>config.json</code></td><td>Machine (dev : racine du repo ; prod : <code>%APPDATA%/FluxPipeline/</code>)</td><td><code>workspace</code>, <code>username</code>, chemins DCC, <code>metadata_backend</code>, <code>storage_backend</code>, <code>storage_root</code>, <code>remote_url</code>. Jamais committé.</td></tr>
-<tr><td><code>USER/&lt;user&gt;/UserSettings/User.json</code></td><td>Utilisateur</td><td><code>enabled_dccs</code>, préférences.</td></tr>
+<tr><td><code>user_spec/&lt;user&gt;/UserSettings/User.json</code></td><td>Utilisateur</td><td><code>enabled_dccs</code>, préférences.</td></tr>
 <tr><td><code>tokens.json</code></td><td>Projet</td><td>Tokens et règles de nom.</td></tr>
 <tr><td><code>project.json</code></td><td>Projet</td><td><code>project_id</code>, <code>schema_version</code>, fps, résolution, <code>usd</code> (1.0 / Y), OCIO, env, storage, texturing.</td></tr>
-<tr><td><code>CONFIG/nodes/*.py</code></td><td>Équipe</td><td>Nodes custom du Graph YAML.</td></tr>
+<tr><td><code>config/nodes/*.py</code></td><td>Équipe</td><td>Nodes custom du Graph YAML.</td></tr>
 </table>
 <h3>project.json</h3>
 <p>Créé à la création du projet et automatiquement à la première ouverture. Création exclusive (<code>O_EXCL</code>) puis relecture ; auto-heal des clés manquantes sans toucher aux valeurs ; fichier illisible déplacé en <code>project.corrupt-&lt;stamp&gt;.json</code> ; copies de conflit OneDrive : le <code>project_id</code> le plus ancien gagne (warning, jamais supprimées).</p>
@@ -833,7 +833,7 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <p>Flags lus dans <code>flux_actions/switch.py</code>.</p>
 <h3>Stockage des octets</h3>
 <ul>
-<li><code>FLUX_ROOT</code> = <code>workspace</code> : <code>DOSSIER_PROJETS/</code>, <code>USER/</code>, <code>CONFIG/</code>, <code>FLUX_UPDATE/</code> (<code>core/paths.py</code>).</li>
+<li><code>FLUX_ROOT</code> = <code>workspace</code> : <code>DOSSIER_PROJETS/</code>, <code>user_spec/</code>, <code>config/</code>, <code>FLUX_UPDATE/</code> (<code>core/paths.py</code>).</li>
 <li>Frontière <code>StorageLocator(project, filename, kind)</code> (<code>flux_core/storage.py</code>, <code>core/local_storage.py</code>). <code>ObjectStorage</code> = squelette.</li>
 <li><code>$FLUX</code> : helpers <code>to_flux_token</code> / resolve (<code>core/paths.py</code>). Houdini : l'autostart interroge <code>GET /system/flux-root</code> et fait <code>hou.putenv("FLUX", root)</code> ; package <code>flux.json</code> en repli ; favoris <code>jump.pref</code>.</li>
 </ul>
@@ -904,7 +904,7 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <li>Actions livrées : <code>publish</code>, <code>publish_maya</code>, <code>publish_houdini</code>, <code>conform_texture</code>, <code>generate_proxy</code>.</li>
 <li>Une action = des étapes ; une étape = des commandes ; une commande = une classe Python avec <code>execute</code> qui retourne des clés (sorties).</li>
 <li><code>graph.py</code> transforme le YAML en graphe pour l'UI : node Entrées (contexte + paramètres posés par le runner, lus par AST), commandes, sorties, notes = commentaires YAML.</li>
-<li>Éditeur (ADR 0039 / 0040) : palette = commandes + <code>CONFIG/nodes/*.py</code> + fonctions publiques de features / core / dcc (node <code>call_function</code>), liens de port à port.</li>
+<li>Éditeur (ADR 0039 / 0040) : palette = commandes + <code>config/nodes/*.py</code> + fonctions publiques de features / core / dcc (node <code>call_function</code>), liens de port à port.</li>
 </ul>
 <div class="note">Piège : un nouveau YAML dans <code>flux_actions/config/</code> doit être tracké (exception <code>!backend/flux_actions/config/*.yml</code> du <code>.gitignore</code>, vérifier avec <code>git check-ignore</code>).</div>
 </section>

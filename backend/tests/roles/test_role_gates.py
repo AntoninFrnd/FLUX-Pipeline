@@ -20,9 +20,9 @@ class _Gates(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
         (self.root / "DOSSIER_PROJETS" / "PROJ" / "_flux_setup").mkdir(parents=True)
-        (self.root / "CONFIG").mkdir()
-        (self.root / "USER" / "ADAM").mkdir(parents=True)
-        (self.root / "USER" / "EVA").mkdir()
+        (self.root / "config").mkdir()
+        (self.root / "user_spec" / "ADAM").mkdir(parents=True)
+        (self.root / "user_spec" / "EVA").mkdir()
         self.user = "ADAM"
         for p in (mock.patch("core.paths.get_flux_root", return_value=self.root),
                   mock.patch("core.config.get_current_user", side_effect=lambda: self.user)):

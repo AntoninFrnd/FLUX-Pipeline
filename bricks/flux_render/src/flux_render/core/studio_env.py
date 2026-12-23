@@ -1,6 +1,6 @@
 """The studio's farm environment (ADR 0063): its keys, neutral defaults and checks (pure).
 
-CONFIG/studio.json "environment" links to a JSON file holding everything the render code must know about THIS
+config/studio.json "environment" links to a JSON file holding everything the render code must know about THIS
 studio's farm (engine, blade paths, tags, room naming...). FLUX ships with nothing: every value is empty or neutral,
 so no school or studio is written in the code.
 

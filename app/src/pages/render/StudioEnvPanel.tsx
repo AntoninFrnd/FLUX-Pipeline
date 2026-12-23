@@ -1,5 +1,5 @@
 // StudioEnvPanel.tsx: "Environnement du studio" of the Avance tab (ADR 0063).
-// A studio = one workspace. CONFIG/studio.json links to an environment file holding what is specific to this
+// A studio = one workspace. config/studio.json links to an environment file holding what is specific to this
 // studio's farm (engine, blade paths, limit tags, room pattern...). FLUX ships it empty. Changing the link
 // switches the whole environment at once. Writing needs the project role lead or supervisor (backend 403 otherwise).
 // Precedence of a render setting: render.json of the project > this environment > empty.
@@ -82,7 +82,7 @@ export function StudioEnvPanel({ project, onChanged }: { project: string; onChan
         help={tr("Chemin relatif au dossier FLUX ou chemin complet (reseau). Changer le lien change tout l'environnement d'un coup.",
           'Path relative to the FLUX folder, or full (network) path. Changing the link switches the whole environment.')}>
         <div style={{ display: 'flex', gap: 6 }}>
-          <input style={input} value={link} placeholder="CONFIG/environment.json" onChange={e => setLink(e.target.value)} />
+          <input style={input} value={link} placeholder="config/environment.json" onChange={e => setLink(e.target.value)} />
           <button type="button" style={{ ...btn(), ...disabledIf(busy || !linkChanged) }} onClick={() => void saveLink()}>
             {tr('Enregistrer le lien', 'Save link')}
           </button>

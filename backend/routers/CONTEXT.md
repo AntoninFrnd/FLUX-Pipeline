@@ -49,7 +49,7 @@ P5 : `GET /host` (detenteur du verrou, surveillants de ce poste), `POST /events/
 {scope, acked}` exige 0 erreur, avertissements lus et essai a blanc reussi sur `current` (409 `{gate}` sinon), note le dernier
 creneau `Schedule` ; `run {dry_run, version?}` ecrit `dry_run_ok` dans `state.json` a la fin d'un essai `ok` de `current` ;
 WS `host`, `activation`, `flow_changed` (save, increment, revert). `dcc.py` : `instance_context` vit dans `core/dcc_context.py`.
-P4 (editeur) : `POST /nodes {name, code}` (Team TD) ecrit `CONFIG/extensions/nodes/<name>.py` (marqueur `@flow_node` requis,
+P4 (editeur) : `POST /nodes {name, code}` (Team TD) ecrit `config/extensions/nodes/<name>.py` (marqueur `@flow_node` requis,
 fichier garde meme s'il ne charge pas, `error` = erreur de chargement de ce fichier) ; `GET /{name}/versions` rend aussi
 `user` par version et `history` (lignes `history.jsonl` du flow, recentes d'abord).
 Contrats briques (ADR 0096, jalon 1) : `profile` (`GET /profile[?project=]`), `entities` (`GET /entities/{p}[?kind=&parent=]`,

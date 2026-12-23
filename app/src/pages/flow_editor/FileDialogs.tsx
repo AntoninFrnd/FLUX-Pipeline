@@ -153,8 +153,8 @@ export function MigrateDialog({ report, busy, onClose, onConfirm }: {
             <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
           </div>
           <div className="flow-dialog-hint">
-            {tr('Actions de CONFIG/actions vers des flows d\'equipe inactifs (v001). Les originaux ne sont jamais modifies ; le publish tourne encore sur v1.',
-                'CONFIG/actions to inactive team flows (v001). Originals are never changed; publish still runs on v1.')}
+            {tr('Actions de config/actions vers des flows d\'equipe inactifs (v001). Les originaux ne sont jamais modifies ; le publish tourne encore sur v1.',
+                'config/actions to inactive team flows (v001). Originals are never changed; publish still runs on v1.')}
           </div>
           <div style={{ maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3, margin: '10px 0' }}>
             {(report?.actions ?? []).length === 0 && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Aucune action d\'equipe.', 'No team action.')}</div>}

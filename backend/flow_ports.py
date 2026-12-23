@@ -70,13 +70,13 @@ class FluxFolders:
         return self.project_dir(project) / constants.SETUP_DIR
 
     def config_dir(self) -> Path:
-        """<FLUX_ROOT>/CONFIG."""
+        """<FLUX_ROOT>/config."""
         from core import paths  # noqa: PLC0415
 
         return paths.get_config_dir()
 
     def user_dir(self, user: str) -> Path:
-        """<FLUX_ROOT>/USER/<user>."""
+        """<FLUX_ROOT>/user_spec/<user>."""
         from core import paths  # noqa: PLC0415
 
         return paths.get_user_dir(user)

@@ -12,11 +12,11 @@ log = get_logger(__name__)
 
 # Metadata frontier (V5): the per-user settings blob (User.json) goes through the
 # repository. It is a plain dict document, addressed by the user name (the resolver
-# builds USER/<name>/UserSettings/User.json), routed get/set like tokens.json.
+# builds user_spec/<name>/UserSettings/User.json), routed get/set like tokens.json.
 _COLLECTION = "user_settings"
 
-# An artist name is a folder name (USER/<name>) that rename and delete act on, so
-# anything that could address something else than a direct child of USER/ is refused.
+# An artist name is a folder name (user_spec/<name>) that rename and delete act on, so
+# anything that could address something else than a direct child of user_spec/ is refused.
 _FORBIDDEN_NAME_CHARS = frozenset('<>:"/\\|?*')
 _WINDOWS_RESERVED = frozenset(
     {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
@@ -24,7 +24,7 @@ _WINDOWS_RESERVED = frozenset(
 
 
 def is_valid_user_name(name: str) -> bool:
-    """Return True if *name* is safe as the USER/<name> folder of an artist.
+    """Return True if *name* is safe as the user_spec/<name> folder of an artist.
 
     Refuses empty names, ``.`` / ``..``, separators, characters Windows forbids,
     trailing dots or spaces (Windows strips them) and reserved device names.
@@ -59,7 +59,7 @@ def set_current_user(name: str) -> None:
 
 
 def list_users() -> list[str]:
-    """Return sorted list of user names found in FLUX_ROOT/USER/."""
+    """Return sorted list of user names found in FLUX_ROOT/user_spec/."""
     try:
         users_dir = paths.get_users_dir()
         return sorted(d.name for d in users_dir.iterdir() if d.is_dir())
@@ -68,7 +68,7 @@ def list_users() -> list[str]:
 
 
 def user_exists(name: str) -> bool:
-    """Return True if FLUX_ROOT/USER/<name>/ exists (False for an unsafe name)."""
+    """Return True if FLUX_ROOT/user_spec/<name>/ exists (False for an unsafe name)."""
     if not is_valid_user_name(name):
         return False
     try:
@@ -78,7 +78,7 @@ def user_exists(name: str) -> bool:
 
 
 def create_user_dir(name: str) -> None:
-    """Create FLUX_ROOT/USER/<name>/ if it does not exist."""
+    """Create FLUX_ROOT/user_spec/<name>/ if it does not exist."""
     if not is_valid_user_name(name):
         raise ValueError(f"Nom d'artiste invalide : {name!r}")
     paths.ensure_dir(paths.get_user_dir(name))
@@ -86,7 +86,7 @@ def create_user_dir(name: str) -> None:
 
 
 def delete_user(name: str) -> tuple[bool, str]:
-    """Delete artist *name* (removes FLUX_ROOT/USER/<name> and its data).
+    """Delete artist *name* (removes FLUX_ROOT/user_spec/<name> and its data).
 
     Refuses to delete the currently active user (switch first). Returns (ok, message).
     """
@@ -107,7 +107,7 @@ def delete_user(name: str) -> tuple[bool, str]:
 
 
 # ── Per-user settings blob (favorites / recents / archived, …) ────────────────
-# Stored at FLUX_ROOT/USER/<name>/UserSettings/User.json — on the shared drive,
+# Stored at FLUX_ROOT/user_spec/<name>/UserSettings/User.json — on the shared drive,
 # so a user's data follows them across machines and never leaks between users.
 # The path is built by the "user_settings" resolver in repository_factory.
 

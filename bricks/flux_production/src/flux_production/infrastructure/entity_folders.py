@@ -22,7 +22,7 @@ from flux_runtime.logs import get_logger
 
 from flux_production.core.entity_paths import normalize_rel
 
-# Project-level archive root (distinct from CONFIG/archive used for activity logs).
+# Project-level archive root (distinct from config/archive used for activity logs).
 ARCHIVE_ROOT = "ARCHIVE"
 UNKNOWN_ARTIST = "INCONNU"
 _NOT_IN_A_FOLDER_NAME = re.compile(r"[^A-Za-z0-9_-]+")

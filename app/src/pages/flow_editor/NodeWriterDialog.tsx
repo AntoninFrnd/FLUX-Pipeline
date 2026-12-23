@@ -1,6 +1,6 @@
 // NodeWriterDialog.tsx — write a team Python node (03_EDITEUR §9), taken from the old
 // editor's NodeWriter (old P4 editor, removed in P8): starts from GET /flows/nodes/template, saved by
-// POST /flows/nodes into CONFIG/extensions/nodes/<name>.py (Team TD, shared with the team,
+// POST /flows/nodes into config/extensions/nodes/<name>.py (Team TD, shared with the team,
 // reloaded per file without a restart). A load error is shown and the file is kept.
 
 import { useEffect, useState } from 'react'
@@ -55,7 +55,7 @@ export function NodeWriterDialog({ open, onClose, onSaved }: { open: boolean; on
           <label className="flow-dialog-label">{tr('Nom du fichier', 'File name')}</label>
           <input value={name} onChange={e => setName(e.target.value.toLowerCase())} className="flow-dialog-input" />
           <div className="flow-dialog-hint">
-            {folder ? `${folder}\\${name}.py` : `CONFIG/extensions/nodes/${name}.py`}
+            {folder ? `${folder}\\${name}.py` : `config/extensions/nodes/${name}.py`}
             {' · '}{tr('partage avec l\'equipe, recharge sans redemarrer', 'shared with the team, reloaded without a restart')}
           </div>
           <textarea value={code} onChange={e => setCode(e.target.value)} spellCheck={false} rows={22}

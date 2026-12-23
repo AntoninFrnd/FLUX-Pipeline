@@ -5,7 +5,7 @@
 Fil d'activite, chat, @mentions, notifications perso : le moteur est la brique `bricks/flux_activity` (etape 7 des
 briques, 2026-12-14 ; son README liste les couches). Ici ne reste que la porte `api.py` : elle branche le repository
 (JSON ou SQLite), `core.paths`, les alias d'accounts, `flux_naming.parse_filename` et `core.events`, et garde les noms
-de fonctions d'avant. JSONL append-only sous lock inter-process, rotation vers `CONFIG/archive/`, etat lu dans un
+de fonctions d'avant. JSONL append-only sous lock inter-process, rotation vers `config/archive/`, etat lu dans un
 fichier compagnon `<log>_read.json`. Routes : `routers/activity.py` (ETag via `repository.version_token`).
 Un flow sauve qui nomme encore `features.activity.activity_writer:...` (ou un autre ancien module) echoue ;
 `python -m flux_actions.migrate_functions <FLUX_ROOT>` reecrit ces references vers la porte.
@@ -22,6 +22,6 @@ qui leve est loggee sans toucher au publish (`tests/publisher/test_publish_hooks
 
 L'ancienne fiche reste juste pour JSONL/rotation, mais son ETag base sur `stat` est remplace par `version_token`.
 
-Chat par projet (2026-09-27) : `DOSSIER_PROJETS/<projet>/teamChat.json` (`paths.get_project_chat_path`), plus de chat commun. `GET /activity/chat?project=` (sans projet ou projet inconnu : messages vides), `POST /activity/chat {project, message}` (400 nom invalide, 404 projet inconnu). `resolve_chat_path` refuse separateurs et `..`. Les @mentions restent globales par utilisateur et portent un champ `project`. L'ancien `CONFIG/teamChat.json` n'est plus lu (pas de migration : impossible de savoir a quel projet appartient chaque message) ; la migration SQLite prend les chats de chaque projet.
+Chat par projet (2026-09-27) : `DOSSIER_PROJETS/<projet>/teamChat.json` (`paths.get_project_chat_path`), plus de chat commun. `GET /activity/chat?project=` (sans projet ou projet inconnu : messages vides), `POST /activity/chat {project, message}` (400 nom invalide, 404 projet inconnu). `resolve_chat_path` refuse separateurs et `..`. Les @mentions restent globales par utilisateur et portent un champ `project`. L'ancien `config/teamChat.json` n'est plus lu (pas de migration : impossible de savoir a quel projet appartient chaque message) ; la migration SQLite prend les chats de chaque projet.
 
 Notifications personnelles (retake 04, ADR 0045) : `notifications.py` (fonctions pures) + `GET /activity/notifications?project=&scope=self|global`. Raison par event : shot suivi (cle favori `<projet>|<seq>/<shot>|*`), step favori (`<projet>|<type>/<name>|<step>[|<task>]`), step assigne (`step_details.assignee`). Artiste = utilisateur courant du backend. Tests : `tests/activity/test_notifications.py`.

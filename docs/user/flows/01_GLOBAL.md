@@ -143,8 +143,8 @@ Disposition : barre du haut (fichier, version, problemes, Run, Essai, Runs, Layo
 
 1. **Fichier > Nouveau** (Ctrl+N) : un nom en minuscules (`daily_render`, lettres, chiffres, `_`), une portee et le
    depart du flow :
-   * **Perso** : pour soi (`USER/<NOM>/flows/`), case TD ;
-   * **Pipe (equipe)** : pour tout le studio (`CONFIG/extensions/flows/`), case Team TD ;
+   * **Perso** : pour soi (`user_spec/<NOM>/flows/`), case TD ;
+   * **Pipe (equipe)** : pour tout le studio (`config/extensions/flows/`), case Team TD ;
    * **Projet** : pour le projet actif seulement (`<projet>/_flux_setup/flows/`), case Team TD.
    * **Le flow part** : bouton de page (`InputsPageReader`), a la main (`Manual` : Run, ou appele par un autre flow),
      apres un publish (`OnPublish`), horaire (`Schedule`), nouveau fichier (`NewFile`). Le node choisi est pose seul.
@@ -201,7 +201,7 @@ un widget lit la sortie du flow par son nom est a mettre a jour.
 | Maj+S | Liens droits ou courbes |
 | Layout (barre) | Range le graph de gauche a droite (annulable). Rien ne se range tout seul sinon |
 
-**Nouveau node Python** (tiroir Catalogue, case Team TD) : ecrit un node d'equipe dans `CONFIG/extensions/nodes/`,
+**Nouveau node Python** (tiroir Catalogue, case Team TD) : ecrit un node d'equipe dans `config/extensions/nodes/`,
 partage avec tout le studio, a partir d'un modele. Il apparait au catalogue avec le tag `equipe`.
 
 ## 8. Enregistrer, versions, lancer
@@ -243,7 +243,7 @@ Un flow avec un node `!` s'active en glissant pour confirmer. Une nouvelle versi
 
 **Qui execute** : les evenements locaux (Run, bouton, `OnPublish`, `SceneOpened`) tournent sur le poste ou ils arrivent.
 Les evenements globaux (`Schedule`, `NewFile`, `When`) d'un flow d'equipe ou de projet tournent sur **un seul poste** :
-le premier FLUX ouvert prend un verrou (`CONFIG/extensions/runs/host.lock`) ; s'il se ferme, un autre reprend en
+le premier FLUX ouvert prend un verrou (`config/extensions/runs/host.lock`) ; s'il se ferme, un autre reprend en
 une minute environ. Un flow perso tourne seulement sur le poste de son auteur. Sans FLUX ouvert, rien ne tourne.
 Reglages avances : "Flows actifs sur ce poste" (`FLUX_FLOWS_SCHEDULER`) et "Flows apres publish" (`FLUX_FLOWS_HOOKS`).
 
@@ -252,9 +252,9 @@ Reglages avances : "Flows actifs sur ce poste" (`FLUX_FLOWS_SCHEDULER`) et "Flow
 | Portee | Dossier | Qui ecrit |
 |---|---|---|
 | Livre | dans FLUX (`bricks/flux_flows/src/flux_flows/shipped/`, exemples `example_*`) | personne (Dupliquer ou Enregistrer sous) |
-| Pipe (equipe) | `<FLUX_ROOT>/CONFIG/extensions/flows/` | Team TD |
+| Pipe (equipe) | `<FLUX_ROOT>/config/extensions/flows/` | Team TD |
 | Projet | `<projet>/_flux_setup/flows/` | Team TD |
-| Perso | `<FLUX_ROOT>/USER/<NOM>/flows/` | TD proprietaire |
+| Perso | `<FLUX_ROOT>/user_spec/<NOM>/flows/` | TD proprietaire |
 
 A nom egal, perso gagne sur projet, projet sur equipe, equipe sur livre. Supprimer met le flow dans `_trash/`.
 Chaque flow a a cote de lui `versions/`, `state.json` (version courante, version active) et, sauf perso, un
@@ -290,7 +290,7 @@ connait aucun flow.
 | Portee | Dossier des pages |
 |---|---|
 | Modeles | dans FLUX (`bricks/flux_flows/src/flux_flows/shipped/pages/`) |
-| Equipe | `<FLUX_ROOT>/CONFIG/extensions/pages/` |
+| Equipe | `<FLUX_ROOT>/config/extensions/pages/` |
 | Projet | `<projet>/_flux_setup/pages/` |
 
 Une page enregistree garde ses 20 versions precedentes dans `pages/_history/` ; deux TD qui enregistrent la meme page

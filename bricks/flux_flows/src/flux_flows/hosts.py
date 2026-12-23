@@ -1,7 +1,7 @@
 """Which workstation runs the shared active flows (01_ARCHITECTURE §9, 00_LOGIQUE n°2).
 
 The election itself is core/host_lock.py (shared with the Discord bot, ADR 0082); this module
-names the lock of the Flows: CONFIG/extensions/runs/host.lock.
+names the lock of the Flows: config/extensions/runs/host.lock.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ LOCK_NAME = "host.lock"
 
 
 def lock_path() -> Path | None:
-    """CONFIG/extensions/runs/host.lock, None without FLUX_ROOT."""
+    """config/extensions/runs/host.lock, None without FLUX_ROOT."""
     # Read at the call: the tests patch the locations module.
     from flux_flows import locations  # noqa: PLC0415
 

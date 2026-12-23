@@ -1,7 +1,7 @@
 """The accounts of one plain folder, for the brick's own command line.
 
 <folder>/<NAME>/user.json holds each artist's data, <folder>/aliases.json the alias table and <folder>/prefs.json the
-prefs of this workstation. The FLUX backend plugs in its own USER/ records and config instead.
+prefs of this workstation. The FLUX backend plugs in its own user_spec/ records and config instead.
 """
 
 from __future__ import annotations

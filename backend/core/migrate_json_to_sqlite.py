@@ -49,7 +49,7 @@ from core.sqlite_repository import SqliteRepository
 log = get_logger(__name__)
 
 # Feed logs (append-only JSONL) -> their repository collection. doc_id = the file
-# path the store computes at runtime (CONFIG/<file>), so we key by that path.
+# path the store computes at runtime (config/<file>), so we key by that path.
 _FEED_FILES = {
     JSON_ACTIVITY: "activity_log",
     JSON_CHAT: "chat_log",
@@ -173,7 +173,7 @@ def _scan_projects(projects_dir: Path, documents: list[_Item], logs: list[_Item]
 
 
 def _scan_config(config_dir: Path, documents: list[_Item], logs: list[_Item]) -> None:
-    """The workspace files of CONFIG/, each keyed by its own path."""
+    """The workspace files of config/, each keyed by its own path."""
     for name in _READ_STATE_FILES:
         path = config_dir / name
         if path.exists():
@@ -244,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entry: migrate the live workspace into a SQLite base.
 
     Usage: python -m core.migrate_json_to_sqlite [db_path] [--with-modif-log]
-    db_path defaults to CONFIG/metadata.db. Roots come from the resolved FLUX_ROOT.
+    db_path defaults to config/metadata.db. Roots come from the resolved FLUX_ROOT.
     """
     from core import paths  # noqa: PLC0415 - looked up at the call, tests patch it
 

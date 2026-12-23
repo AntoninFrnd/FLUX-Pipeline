@@ -21,6 +21,7 @@ from flux_runtime.json_files import read_json_for_update
 
 from core.constants import (
     ARCHIVE_DIRNAME,
+    CONFIG_DIR,
     JSON_ACTIVITY,
     JSON_ACTIVITY_READ,
     JSON_CALENDAR,
@@ -29,6 +30,7 @@ from core.constants import (
     JSON_MENTIONS_READ,
     JSON_PRODUCTION,
     JSON_RENDER,
+    USERS_DIR,
 )
 from core.project_setup import setup_path
 
@@ -302,8 +304,8 @@ def set_config_username(name: str) -> None:
 
 
 def get_users_dir() -> Path:
-    """<FLUX_ROOT>/USER."""
-    return _root_subdir("USER")
+    """<FLUX_ROOT>/user_spec."""
+    return _root_subdir(USERS_DIR)
 
 
 def get_projects_dir() -> Path:
@@ -312,8 +314,8 @@ def get_projects_dir() -> Path:
 
 
 def get_config_dir() -> Path:
-    """<FLUX_ROOT>/CONFIG."""
-    return _root_subdir("CONFIG")
+    """<FLUX_ROOT>/config."""
+    return _root_subdir(CONFIG_DIR)
 
 
 def get_update_dir() -> Path:
@@ -362,7 +364,7 @@ def get_project_render_path(project_name: str) -> Path:
     return setup_path(get_project_path(project_name), JSON_RENDER)
 
 
-# ── CONFIG / shared JSON paths ────────────────────────────────────────────────
+# ── config / shared JSON paths ────────────────────────────────────────────────
 
 
 def get_activity_path() -> Path:
@@ -391,7 +393,7 @@ def get_mentions_read_path() -> Path:
     return get_config_dir() / JSON_MENTIONS_READ
 
 
-# ── Cold history archives (CONFIG/archive/) ─────────────────────────
+# ── Cold history archives (config/archive/) ─────────────────────────
 
 
 def get_archive_dir() -> Path:
@@ -399,7 +401,7 @@ def get_archive_dir() -> Path:
 
 
 def get_archive_path(stem: str, yyyymm: str) -> Path:
-    """Return CONFIG/archive/<stem>_<YYYYMM>.json for a rotated month."""
+    """Return config/archive/<stem>_<YYYYMM>.json for a rotated month."""
     return get_archive_dir() / f"{stem}_{yyyymm}.json"
 
 

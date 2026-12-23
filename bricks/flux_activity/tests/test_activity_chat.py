@@ -34,7 +34,7 @@ class RenamedNames(PlainNames):
 
 class ChatRulesTests(unittest.TestCase):
     def test_unsafe_project_names_are_refused(self) -> None:
-        for bad in ("", None, "..", "../CONFIG", "ALPHA/sub", "C:x"):
+        for bad in ("", None, "..", "../config", "ALPHA/sub", "C:x"):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 check_project_name(bad)
         self.assertEqual(check_project_name(" ALPHA "), "ALPHA")
@@ -69,7 +69,7 @@ class TeamChatTests(unittest.TestCase):
         for project in ("ALPHA", "BETA"):
             self.files.project_chat(project).parent.mkdir(parents=True)
         for user in ("ALICE", "BOB"):
-            (self.root / "USER" / user).mkdir(parents=True)
+            (self.root / "user_spec" / user).mkdir(parents=True)
         self.emitted: list[tuple[str, dict]] = []
         self.mentions = Mentions(FileStore(), self.files, PlainNames(), self.emit, self.files.users)
         self.chat = TeamChat(FileStore(), self.files, PlainNames(), self.mentions)
@@ -115,7 +115,7 @@ class TeamChatTests(unittest.TestCase):
             self.chat.delete("BOB", message_id, "ALPHA")
 
     def test_call_rings_everyone_but_the_author_and_the_muted(self) -> None:
-        (self.root / "USER" / "CARL").mkdir()
+        (self.root / "user_spec" / "CARL").mkdir()
         self.chat.post("BOB", "call", "ALPHA", notify_all=True, quiet=lambda user: user == "CARL")
         self.assertEqual(self.emitted[-1][1]["targets"], ["ALICE"])
 

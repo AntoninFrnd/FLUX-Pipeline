@@ -21,7 +21,7 @@ class _Studio(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
-        self.users = self.root / "USER"
+        self.users = self.root / "user_spec"
         for name in ("SUP", "BOB", "EVA"):
             (self.users / name).mkdir(parents=True)
         for project in ("PROJ", "OTHER"):

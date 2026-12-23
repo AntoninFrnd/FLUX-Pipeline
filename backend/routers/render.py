@@ -3,7 +3,7 @@
 The Tractor API is never imported here: the flux_render brick (features.render.api) runs the external Python 2.7
 bridge. Rendered images never go through this API (the UI opens the folder). render.json dry_run = true (opt-in
 simulation): .alf + .json are written, nothing is spooled; the default is the real farm. Studio values (engine,
-blade paths, tags, rooms) come from the studio environment file linked from CONFIG/studio.json, never from here.
+blade paths, tags, rooms) come from the studio environment file linked from config/studio.json, never from here.
 """
 
 from __future__ import annotations
@@ -926,7 +926,7 @@ async def job_trace(jid: int, project: str) -> dict[str, Any]:
     return await asyncio.to_thread(_trace, project, jid, _user())
 
 
-# ── studio environment: the link in CONFIG/studio.json and the file it points to ──
+# ── studio environment: the link in config/studio.json and the file it points to ──
 # Role lead or supervisor ("project_settings") to change anything. Reading is open to the project.
 
 

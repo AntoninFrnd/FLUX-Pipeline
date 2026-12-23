@@ -228,7 +228,7 @@ def run_script_node(
         inputs=[
             EXEC,
             soft_session,
-            port("script", "path", "Fichier .py a executer", "Python file to run", "$FLUX/CONFIG/scripts/cleanup.py"),
+            port("script", "path", "Fichier .py a executer", "Python file to run", "$FLUX/config/scripts/cleanup.py"),
             port(
                 "code",
                 "str",
@@ -293,7 +293,7 @@ def instance_node(soft: str, *, icon: str, shelf: int, headless: bool = True) ->
             "path",
             "Headless : scene de depart si pas de scene",
             "Headless: starting scene when no scene",
-            "$FLUX/CONFIG/templates/lookdev.hip",
+            "$FLUX/config/templates/lookdev.hip",
         )
         inputs.append(template)
 

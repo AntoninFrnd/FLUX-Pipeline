@@ -1,4 +1,4 @@
-# test_enabled_dccs.py - V8 U10: per-user enabled DCC list in USER/<user>/User.json.
+# test_enabled_dccs.py - V8 U10: per-user enabled DCC list in user_spec/<user>/User.json.
 
 from __future__ import annotations
 

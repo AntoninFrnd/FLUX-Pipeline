@@ -1,7 +1,7 @@
 """Bridges of softs FLUX does not ship, added without rebuilding the exe
 (01_ARCHITECTURE §12 "Bridge d'extension", 00_LOGIQUE n°18). P6c.
 
-  CONFIG/extensions/bridges/<soft>/
+  config/extensions/bridges/<soft>/
     bridge.yml     the manifest below (strict: an unknown key is an error)
     dcc_side/      the script the soft runs (from bridges/templates/, adapted by the team)
     flows/         optional session.flow.yml / publish.flow.yml (else the templates)
@@ -111,7 +111,7 @@ class BridgeManifest(_Strict):
 
 
 class Extension:
-    """One folder of CONFIG/extensions/bridges, valid or not."""
+    """One folder of config/extensions/bridges, valid or not."""
 
     def __init__(self, soft: str, folder: Path, manifest: BridgeManifest | None, errors: list[str]) -> None:
         self.soft, self.folder, self.manifest, self.errors = soft, folder, manifest, list(errors)
@@ -197,7 +197,7 @@ def find_exe(ext: Extension) -> str | None:
 
 
 def bridges_dir() -> Path | None:
-    """CONFIG/extensions/bridges, None while the pipe has no config folder."""
+    """config/extensions/bridges, None while the pipe has no config folder."""
     from flux_flows import locations  # noqa: PLC0415  <read at the call, the pipe may change>
 
     try:

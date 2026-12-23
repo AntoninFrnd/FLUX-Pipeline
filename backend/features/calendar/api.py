@@ -132,7 +132,7 @@ def _repository() -> CalendarStore:
 
 
 class _FluxJournal:
-    """The FLUX activity journal: CONFIG/activite.json and its monthly archives in the repository."""
+    """The FLUX activity journal: config/activite.json and its monthly archives in the repository."""
 
     def recent(self, project: str) -> list[dict[str, Any]]:
         return get_all_events(limit=1_000_000, action="publish", project=project, path=get_activity_path())

@@ -214,7 +214,7 @@ async def update_settings(req: SettingsUpdate) -> dict[str, Any]:
                     status_code=400, detail=f"{new_user} a appartenu à un autre artiste, choisis un autre nom."
                 )
             await loop.run_in_executor(None, lambda: _check_can_enter(new_user, req.password, req.remember))
-        # set_current_user also creates the folder FLUX_ROOT/USER/<name>/.
+        # set_current_user also creates the folder FLUX_ROOT/user_spec/<name>/.
         await loop.run_in_executor(None, lambda: user_utils.set_current_user(new_user))
         await loop.run_in_executor(None, lambda: set_config_username(new_user))
         log.info("User switched to '%s'", new_user)
@@ -293,7 +293,7 @@ async def remove_workspace(req: WorkspacePath) -> dict[str, Any]:
 
 @router.get("/user-data")
 async def get_user_data() -> dict[str, Any]:
-    """Return the active user's settings blob (USER/<user>/UserSettings/User.json)."""
+    """Return the active user's settings blob (user_spec/<user>/UserSettings/User.json)."""
     user = config.get_current_user()
     if not user:
         return {}
@@ -352,7 +352,7 @@ async def get_enabled_dccs() -> dict[str, Any]:
 
 @router.put("/enabled-dccs")
 async def put_enabled_dccs(req: EnabledDccsUpdate) -> dict[str, Any]:
-    """Persist the active user's enabled DCC keys in USER/<user>/ (User.json)."""
+    """Persist the active user's enabled DCC keys in user_spec/<user>/ (User.json)."""
     user = config.get_current_user()
     if not user:
         raise HTTPException(status_code=400, detail="Aucun utilisateur actif")

@@ -478,7 +478,7 @@ async def install_all_bridges_endpoint() -> JsonDict:
     "Installer tous les bridges"). Per-DCC result: ok / skip (not detected) / error."""
 
     def _do() -> list[JsonDict]:
-        # Flows P6c: the extension bridges (CONFIG/extensions/bridges/) install with the others.
+        # Flows P6c: the extension bridges (config/extensions/bridges/) install with the others.
 
         ext_installed, ext_modules = installer.install_all_entries()
         return install_all_bridges(

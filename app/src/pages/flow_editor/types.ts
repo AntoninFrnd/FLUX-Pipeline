@@ -166,7 +166,7 @@ export interface ActivationGate {
   reason?:        string
 }
 
-// P6c: an extension bridge (CONFIG/extensions/bridges/<soft>/bridge.yml), GET /flows/bridges.
+// P6c: an extension bridge (config/extensions/bridges/<soft>/bridge.yml), GET /flows/bridges.
 export type BridgeInstallState = 'installed' | 'absent' | 'partial' | 'outdated' | 'conflict' | 'error'
 export interface BridgeInfo {
   soft: string

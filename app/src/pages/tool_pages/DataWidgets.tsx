@@ -370,7 +370,7 @@ function Calendar({ page, widget: w, project, preview }: DataWidgetProps) {
 
 // -- members ------------------------------------------------------------------------------------------
 
-// The artists of the pipeline (USER/ folders), alphabetical. Presence is gone (ADR 0091).
+// The artists of the pipeline (user_spec/ folders), alphabetical. Presence is gone (ADR 0091).
 
 function Members({ widget: w }: DataWidgetProps) {
   const { tr } = useTr()

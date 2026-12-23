@@ -23,7 +23,7 @@ class SharedLocationReasonTests(unittest.TestCase):
     def test_local_path_is_safe(self):
         with mock.patch.dict("os.environ", {}, clear=False), \
              mock.patch("core.paths._is_remote_drive", return_value=False):
-            self.assertIsNone(paths.shared_location_reason(r"D:\flux\CONFIG\metadata.db"))
+            self.assertIsNone(paths.shared_location_reason(r"D:\flux\config\metadata.db"))
 
     def test_none_is_safe(self):
         self.assertIsNone(paths.shared_location_reason(None))
@@ -93,8 +93,8 @@ class ExportTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         root = Path(self._tmp.name)
         self.projects = root / "DOSSIER_PROJETS"
-        self.users = root / "USER"
-        self.config = root / "CONFIG"
+        self.users = root / "user_spec"
+        self.config = root / "config"
         self.prefs = root / "config.json"
         self.project = self.projects / "PROJ"
         for p in (self.project, self.users, self.config):

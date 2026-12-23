@@ -5,7 +5,7 @@ so OneDrive or a share never sees two machines on one file:
   <base>/pages_data/<page>/<collection>/<AUTHOR>.jsonl     one line per operation
   <base>/pages_data/<page>/<collection>/media/<hash>.<ext>  images copied by the backend
 <base> = <project>/_flux_setup (a project page, or a collection `per: project` of a team
-page) or CONFIG/extensions (`per: team`).
+page) or config/extensions (`per: team`).
 
 An operation: {op: put | del, rid, fields, at, user, seq}. put merges its fields into
 the record (per field: the latest operation wins, so two people moving and retyping

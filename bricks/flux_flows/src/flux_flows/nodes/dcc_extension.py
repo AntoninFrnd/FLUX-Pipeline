@@ -146,7 +146,7 @@ def _run_simulate(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "Software session (extension Instance)",
             required=True,
         ),
-        port("script", "path", "Fichier .py a executer", "Python file to run", "$FLUX/CONFIG/scripts/x.py"),
+        port("script", "path", "Fichier .py a executer", "Python file to run", "$FLUX/config/scripts/x.py"),
         port(
             "code",
             "str",

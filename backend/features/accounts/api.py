@@ -2,8 +2,8 @@
 
 The engine is the flux_accounts brick (bricks/flux_accounts): the artist identifier built from first + last name, the
 optional password, the aliases kept after a rename, and the local identity of this workstation (including a
-supervisor's entry into another account). This door plugs into it what only the FLUX backend knows: the USER/<name>
-folders and their User.json, the alias table in CONFIG/, the artist name rule, the per-machine config and the active
+supervisor's entry into another account). This door plugs into it what only the FLUX backend knows: the user_spec/<name>
+folders and their User.json, the alias table in config/, the artist name rule, the per-machine config and the active
 user, which follows a rename here.
 
 The services are built at each call, so a test that patches core.paths or core.config is followed. The function names
@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from core import config, paths
+from core.constants import CONFIG_DIR
 from flux_accounts import (
     FIRST_NAME_KEY,
     LAST_NAME_KEY,
@@ -198,7 +199,7 @@ def sup_entry_refusal(project_name: str | None = None, user: str | None = None) 
 
 
 def rename_user(old: str, new: str) -> str:
-    """Rename artist *old* to *new* (USER/ folder, alias, this workstation, the active user); AccountError."""
+    """Rename artist *old* to *new* (user_spec/ folder, alias, this workstation, the active user); AccountError."""
     renames = ArtistRename(
         records=_UserFolders(),
         aliases=_aliases(),
@@ -241,13 +242,13 @@ def _identity() -> LocalIdentity:
 
 
 def _aliases_path() -> Path:
-    # Beside USER/ (= the config dir), derived from the users dir so a test or tool that points USER/ elsewhere never
-    # touches the real workspace's table.
-    return paths.get_users_dir().parent / "CONFIG" / ALIASES_FILE_NAME
+    # In config/, reached from the users folder: a test or tool that points the users elsewhere never touches the
+    # real workspace's table.
+    return paths.get_users_dir().parent / CONFIG_DIR / ALIASES_FILE_NAME
 
 
 class _UserFolders:
-    """FLUX_ROOT/USER/<name>/ and its UserSettings/User.json, read at each call."""
+    """FLUX_ROOT/user_spec/<name>/ and its UserSettings/User.json, read at each call."""
 
     def names(self) -> list[str]:
         return user_utils.list_users()

@@ -1,6 +1,6 @@
 # test_project_roles.py - project roles junior < artist < lead < supervisor (ADR 0064).
 #
-# Runs on a temporary FLUX_ROOT: one project folder, studio.json in CONFIG/.
+# Runs on a temporary FLUX_ROOT: one project folder, studio.json in config/.
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class _Workspace(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
         (self.root / "DOSSIER_PROJETS" / "PROJ" / "_flux_setup").mkdir(parents=True)
-        (self.root / "CONFIG").mkdir()
+        (self.root / "config").mkdir()
         self.user = "ADAM"
         patches = [
             mock.patch("core.paths.get_flux_root", return_value=self.root),
@@ -36,8 +36,8 @@ class _Workspace(unittest.TestCase):
                           .read_text(encoding="utf-8"))
 
     def record_alias(self, old: str, new: str) -> None:
-        # The table the accounts write on rename, beside USER/; a read made earlier may still be cached.
-        path = self.root / "CONFIG" / "user_aliases.json"
+        # The table the accounts write on rename, beside user_spec/; a read made earlier may still be cached.
+        path = self.root / "config" / "user_aliases.json"
         path.write_text(json.dumps({"aliases": {old: new}}), encoding="utf-8")
         invalidate_cache(path)
 
@@ -192,8 +192,8 @@ class StudioConfigTests(_Workspace):
         self.assertIsNone(studio_config.environment_path())
 
     def test_link_resolution(self):
-        studio_config.write_studio({"environment": "CONFIG/environments/A.json"})
-        self.assertEqual(studio_config.environment_path(), self.root / "CONFIG" / "environments" / "A.json")
+        studio_config.write_studio({"environment": "config/environments/A.json"})
+        self.assertEqual(studio_config.environment_path(), self.root / "config" / "environments" / "A.json")
         studio_config.write_studio({"environment": r"\\server\share\B.json"})
         self.assertEqual(str(studio_config.environment_path()), r"\\server\share\B.json")
 

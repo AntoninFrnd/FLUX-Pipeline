@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from core import config
+from core.constants import USERS_DIR
 from core.paths import set_config_username, set_flux_root
 from core.repository_factory import reset_repository, reset_storage
 from fastapi import APIRouter, HTTPException
@@ -78,7 +79,7 @@ async def list_user_profiles_at(req: ProfilesAtRequest) -> dict[str, Any]:
         if not config.is_first_launch():
             raise PermissionError
         root = Path(req.path.strip())
-        if not req.path.strip() or not (root / "USER").is_dir():
+        if not req.path.strip() or not (root / USERS_DIR).is_dir():
             return []
         set_flux_root(root)
         reset_repository()

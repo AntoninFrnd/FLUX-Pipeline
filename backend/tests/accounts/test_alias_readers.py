@@ -24,13 +24,13 @@ from tests.repository._backend import setUpModule, tearDownModule  # noqa: E402,
 class AliasReaderTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = Path(tempfile.mkdtemp())
-        self.users = self._tmp / "USER"
+        self.users = self._tmp / "user_spec"
         self.users.mkdir()
         self.projects = self._tmp / "DOSSIER_PROJETS"
         (self.projects / "ALPHA").mkdir(parents=True)
-        (self._tmp / "CONFIG").mkdir()
-        self.mentions = self._tmp / "CONFIG" / "chatMentions.json"
-        self.activity = self._tmp / "CONFIG" / "activite.json"
+        (self._tmp / "config").mkdir()
+        self.mentions = self._tmp / "config" / "chatMentions.json"
+        self.activity = self._tmp / "config" / "activite.json"
         jm.invalidate_cache()
         patches = [
             mock.patch("core.paths.get_users_dir", return_value=self.users),
@@ -43,7 +43,7 @@ class AliasReaderTests(unittest.TestCase):
             self.addCleanup(p.stop)
         self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
         # OLD was renamed NEW: the table the accounts write on rename.
-        (self._tmp / "CONFIG" / "user_aliases.json").write_text(json.dumps({"aliases": {"OLD": "NEW"}}), "utf-8")
+        (self._tmp / "config" / "user_aliases.json").write_text(json.dumps({"aliases": {"OLD": "NEW"}}), "utf-8")
 
     def test_chat_message_by_old_shows_new(self):
         activity.send_message("OLD", "hello", project="ALPHA")

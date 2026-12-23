@@ -83,7 +83,7 @@ def program_executable(settings: Settings, program: str, backend: str) -> str:
         declared = ", ".join(sorted(programs)) or "aucun"
         raise SettingsError(
             f"Programme `{program}` non autorise pour le backend {backend} : declare-le dans `programs` "
-            f"de CONFIG/dispatcher.json (declares : {declared})"
+            f"de config/dispatcher.json (declares : {declared})"
         )
 
     return str(entry[backend])

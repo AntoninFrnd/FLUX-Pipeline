@@ -269,7 +269,7 @@ def _assigns(targets: list[ast.expr], name: str) -> bool:
     icon="FileCode",
     outputs=[port("value", "any", "Valeur de la variable", "Variable value", ["maya", "houdini"])],
     params=[
-        port("file", "path", "Fichier .py", ".py file", "$FLUX/CONFIG/extensions/values.py", required=True),
+        port("file", "path", "Fichier .py", ".py file", "$FLUX/config/extensions/values.py", required=True),
         port("name", "str", "Variable du module", "Module variable", "SOFTS", required=True),
     ],
     shelf=15,
@@ -330,7 +330,7 @@ def _walk(data: Value, key: str) -> tuple[bool, Any]:
             "path",
             "Fichier .json (si json n'est pas relie)",
             ".json file (when json is not linked)",
-            "$FLUX/CONFIG/settings.json",
+            "$FLUX/config/settings.json",
         ),
         port("key", "str", "Chemin pointe a.b[0].c", "Dotted path a.b[0].c", "shots[0].name", required=True),
         port("default", "any", "Valeur si la cle manque", "Value when the key is missing"),

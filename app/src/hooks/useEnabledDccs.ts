@@ -1,6 +1,6 @@
 // useEnabledDccs.ts - per-user enabled DCC list (V8 U10).
 //
-// Stored in USER/<user>/UserSettings/User.json (enabled_dccs) via /settings/enabled-dccs.
+// Stored in user_spec/<user>/UserSettings/User.json (enabled_dccs) via /settings/enabled-dccs.
 // null = the user never chose = every DCC enabled. Changes are broadcast with the
 // 'flux:enabled-dccs' event so Sidebar, StatusBar and Settings stay in sync.
 

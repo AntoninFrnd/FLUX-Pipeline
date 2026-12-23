@@ -1,8 +1,8 @@
 """Run records of the Flows (01_ARCHITECTURE §6 "Runs").
 
-  team (and shipped)  <FLUX_ROOT>/CONFIG/extensions/runs/<flow>/<run_id>.json
+  team (and shipped)  <FLUX_ROOT>/config/extensions/runs/<flow>/<run_id>.json
   project             <project>/_flux_setup/flows/_runs/<flow>/<run_id>.json
-  perso               <FLUX_ROOT>/USER/<NAME>/flows/_runs/<flow>/<run_id>.json
+  perso               <FLUX_ROOT>/user_spec/<NAME>/flows/_runs/<flow>/<run_id>.json
 
 run_id = %Y%m%dT%H%M%S_<USER>_<6hex> (shape of flux_activity new_id): the
 file names sort by start time. The engine rewrites the record during the run

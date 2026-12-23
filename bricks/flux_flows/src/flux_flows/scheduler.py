@@ -8,7 +8,7 @@ is missing (first launch): checked again at each beat. No service: no FLUX open 
 Main loop, one beat every BEAT_S (20 s):
   * host lock election (hosts.py);
   * active flows read again every REFRESH_S (60 s) and at each (de)activation
-    (request_refresh): team CONFIG/extensions/flows, every DOSSIER_PROJETS/*/_flux_setup/flows,
+    (request_refresh): team config/extensions/flows, every DOSSIER_PROJETS/*/_flux_setup/flows,
     the perso flows of the local user. Each runs its ``active_version``;
   * watchers (re)armed: global events (schedule, new_file, when) only on the lock
     holder for team / project flows, always for perso flows; scene_opened is local
