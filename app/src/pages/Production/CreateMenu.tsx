@@ -33,8 +33,8 @@ export function CreateMenu({ mode, hasSequences, onCreate }: {
     <span ref={setMenuHost} style={{ display: 'contents' }} />
     <Menu.Root modal={false}>
       <Menu.Trigger asChild>
-        <button type="button" className="production-create-trigger" aria-label="Create">
-          <Plus size={13} /> Create <ChevronDown size={12} />
+        <button type="button" className="production-create-trigger">
+          <Plus size={13} /> {tr('Créer', 'Create')} <ChevronDown size={12} />
         </button>
       </Menu.Trigger>
       <Menu.Portal container={menuHost}>

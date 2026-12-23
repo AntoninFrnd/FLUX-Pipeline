@@ -96,7 +96,7 @@ export function EnvPanel({ project, configDir, onDirSaved }: {
     return (
       <div>
         <button type="button" style={btn()} onClick={() => setOpen(true)}>
-          <ShieldAlert size={12} />{tr('Settings avancés environnement', 'Advanced environment settings')}
+          <ShieldAlert size={12} />{tr('Réglages avancés de l\'environnement', 'Advanced environment settings')}
         </button>
       </div>
     )

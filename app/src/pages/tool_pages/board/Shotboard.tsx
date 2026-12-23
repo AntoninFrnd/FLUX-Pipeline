@@ -121,7 +121,7 @@ export function ShotboardBody({ it }: { it: Item }) {
           <div style={{ width: SB.head - SB.gap, flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', color: INK }}>
             <b style={{ fontSize: 15 }}>{r.seq}</b>
             {r.label && <span style={{ fontSize: 11, opacity: 0.7 }}>{r.label}</span>}
-            <span style={{ fontSize: 10, opacity: 0.55 }}>{r.shots.length} shot(s)</span>
+            <span style={{ fontSize: 10, opacity: 0.55 }}>{r.shots.length} {r.shots.length > 1 ? 'shots' : 'shot'}</span>
           </div>
           {r.shots.map(s => <ShotCell key={s.id} board={it} seq={r.seq} shot={s} />)}
         </div>

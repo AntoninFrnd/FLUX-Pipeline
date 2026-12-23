@@ -172,7 +172,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
       <button className="tracking-sort-toggle" aria-pressed={deadlineMine} title={t('prod.sort.deadlineMineHint')} onClick={() => setDeadlineMine(!deadlineMine)}><CalendarClock size={13} /> {t('prod.sort.deadlineMine')}</button>
       <ProductionShowMenu filter={filter} onChange={setFilter} sequences={state.sequences}
         departments={allDepartments} departmentPref={workPrefs.productionDepartments} onDepartmentPref={v => setWorkPref('productionDepartments', v)} />
-      <button onClick={onSettings}><Settings2 size={13} /> Settings</button>
+      <button onClick={onSettings}><Settings2 size={13} /> {tr('Paramètres', 'Settings')}</button>
       <CreateMenu mode={mode} hasSequences={state.sequences.length > 0} onCreate={beginCreate} />
     </div>
     <div ref={scrollRef} className="tracking-scroll" tabIndex={0} aria-label={tr('Tableau de suivi de production', 'Production tracking table')} onKeyDown={e => {
@@ -190,7 +190,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             <tr className="tracking-sequence-heading"><td colSpan={columnCount}><div className="tracking-sequence-bar">
               <button aria-label={`${collapsed.has(group.id) ? t('prod.table.expand') : t('prod.table.collapse')} ${assetGroupLabel(group.assetType ?? '')}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
               <strong className="tracking-asset-class">{assetGroupLabel(group.assetType ?? '')}</strong>
-              <span className="tracking-sequence-count">{group.entities.length} {t('prod.assetGroup.count')}</span>
+              <span className="tracking-sequence-count">{group.entities.length} {group.entities.length > 1 ? 'assets' : 'asset'}</span>
             </div></td></tr>
           </>}
           {mode === 'shot' && <>
@@ -198,7 +198,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             <tr className="tracking-sequence-heading"><td colSpan={columnCount}><div className="tracking-sequence-bar">
               <button aria-label={`${collapsed.has(group.id) ? t('prod.table.expand') : t('prod.table.collapse')} ${group.sequence?.name ?? tr('Séquence manquante', 'Missing sequence')}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
               {group.sequence ? <SequenceEditMenu sequence={group.sequence} onEdit={() => { setSelection({ kind: 'seq', id: group.sequence!.id }); onEdit() }} /> : <span>{tr('Séquence manquante', 'Missing sequence')}</span>}
-              {group.sequence?.label && <span className="tracking-muted">{group.sequence.label}</span>}<span className="tracking-sequence-count">{group.entities.length} shots</span>
+              {group.sequence?.label && <span className="tracking-muted">{group.sequence.label}</span>}<span className="tracking-sequence-count">{group.entities.length} {group.entities.length > 1 ? 'shots' : 'shot'}</span>
             </div></td></tr>
           </>}
           {!collapsed.has(group.id) && group.entities.map(entity => {

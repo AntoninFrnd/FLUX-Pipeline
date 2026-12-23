@@ -163,7 +163,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
           {!adv && <>
           <span className="cap">FPS</span>
           <input style={{ ...inputStyle, width: 90 }} value={fps} onChange={e => setFps(e.target.value)} />
-          <span className="cap">Resolution</span>
+          <span className="cap">{tr('Résolution', 'Resolution')}</span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <input style={{ ...inputStyle, width: 80 }} value={resW} onChange={e => setResW(e.target.value)} />
             <span style={{ color: 'var(--ink-4)' }}>x</span>

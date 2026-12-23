@@ -337,6 +337,7 @@ export function MenuEdit({
   project, state, setState, selection, setSelection, mode,
   activeCategory, publishesByTask,
 }: Props) {
+  const { tr } = useTr()
   // Asset steps of the project (defaults + custom in tokens.json).
   const [projectTaskTokens, setProjectTaskTokens] = useState<string[]>([])
   useEffect(() => {
@@ -378,7 +379,7 @@ export function MenuEdit({
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '10px 12px 6px', borderBottom: '1px solid var(--rule)' }}>
-        <div className="cap" style={{ fontSize: 10.5, letterSpacing: '0.09em', color: 'var(--ink-3)' }}>Edit</div>
+        <div className="cap" style={{ fontSize: 10.5, letterSpacing: '0.09em', color: 'var(--ink-3)' }}>{tr('Modifier', 'Edit')}</div>
       </div>
 
       {mode === 'asset' && selection.kind === 'none' && (

@@ -78,7 +78,7 @@ export function TaskFolderDialog({ project, entity, initialStep = '', onClose, o
           <Dialog.Description>{tr('Choisis dans la liste ou écris un nom libre.', 'Pick from the list or type a free name.')}</Dialog.Description>
 
           <label style={_field}>
-            <span>Step</span>
+            <span>{tr('Étape', 'Step')}</span>
             <input autoFocus list={`${listId}-steps`} value={step} disabled={busy} onChange={e => setStep(e.target.value)} />
             <datalist id={`${listId}-steps`}>{steps.map(name => <option key={name} value={name} />)}</datalist>
           </label>
@@ -89,7 +89,7 @@ export function TaskFolderDialog({ project, entity, initialStep = '', onClose, o
           </label>
 
           <details style={{ marginTop: 10, fontSize: 12 }}>
-            <summary style={{ cursor: 'pointer', color: 'var(--ink-3)' }}>Advanced</summary>
+            <summary style={{ cursor: 'pointer', color: 'var(--ink-3)' }}>{tr('Avancé', 'Advanced')}</summary>
             <label style={_field}>
               <span>{tr('Variante', 'Variant')}</span>
               <input value={software ? '' : variant} disabled={busy || !!software} onChange={e => setVariant(e.target.value)}

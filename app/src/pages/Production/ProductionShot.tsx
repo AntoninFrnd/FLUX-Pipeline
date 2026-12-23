@@ -676,7 +676,7 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
 
               {/* SEQ row */}
               <TrackRow
-                title="Sequence"
+                title={tr('Séquence', 'Sequence')}
                 subtitle={`${sequences.length} clip${sequences.length > 1 ? 's' : ''}`}
                 color="var(--prod-seq)"
                 height={effSeqH}
