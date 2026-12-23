@@ -393,6 +393,14 @@ def _obj_options_str(options: dict[str, Any] | None) -> str:
     )
 
 
+def _holds_mesh_or_camera(assembly: str) -> bool:
+    """True when *assembly* is worth exporting. The cameras Maya makes itself (persp, top...) do not count."""
+    if cmds.ls(assembly, dag=True, type="mesh", noIntermediate=True):
+        return True
+    cameras: list[str] = cmds.ls(assembly, dag=True, type="camera", long=True) or []
+    return any(not cmds.camera(camera, query=True, startupCamera=True) for camera in cameras)
+
+
 def _export_abc(
     file_path: Path,
     selection_only: bool,
@@ -427,9 +435,9 @@ def _export_abc(
                 roots.extend(parents)
         roots = list(dict.fromkeys(roots))  # deduplicate, preserve order
     else:
-        # World-level assemblies that contain mesh geometry (equivalent to "Export All")
+        # World-level assemblies that hold a mesh or a camera of the artist (equivalent to "Export All")
         all_assemblies: list[str] = cmds.ls(assemblies=True, long=True) or []
-        roots = [a for a in all_assemblies if cmds.ls(a, dag=True, type="mesh", noIntermediate=True)]
+        roots = [a for a in all_assemblies if _holds_mesh_or_camera(a)]
         if not roots:
             # Fallback for non-standard scenes: direct parents of all mesh shapes
             all_shapes: list[str] = cmds.ls(type="mesh", long=True, noIntermediate=True) or []

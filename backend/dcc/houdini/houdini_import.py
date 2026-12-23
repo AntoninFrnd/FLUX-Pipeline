@@ -33,6 +33,7 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys
 from flux_runtime.logs import get_logger
 
 from dcc.houdini.client import HoudiniClient, houdini_client
+from dcc.houdini.object_import import import_as_objects
 
 
 def _node_name_from(file_path: str | Path) -> str:
@@ -90,15 +91,18 @@ def create_import_node(
     entry = _EXT_MAP.get(ext)
     if entry is None:
         return {"ok": False, "error": f"Unsupported import extension: {ext}"}
+    node_name = f"flux_import_{_node_name_from(file_path)}"
+    objects = import_as_objects(file_path, node_name, client=client)
+    if objects is not None:
+        return objects
     if ext == ".fbx":
         # FBX is a KineFX character import (SOP) — routes through the dedicated path,
         # which also yields boneCapture. Fixes the old "not supported" gap.
-        return create_character_import_node(network_path, file_path)
+        return create_character_import_node(network_path, file_path, client=client)
 
     node_type, parm_name = entry
     file_str = str(file_path).replace("\\", "/")
     candidates = repr([parm_name, *list(_FALLBACK_FILE_PARMS)])
-    node_name = f"flux_import_{_node_name_from(file_path)}"
 
     # Create the node, then set the file on the first parm that actually exists
     # (parm names drift across Houdini versions, e.g. usdimport -> filepath1).
@@ -560,9 +564,12 @@ def create_native_import_in_context(file_path: str | Path, *, client: HoudiniCli
     node_type, parm_name = entry
     file_str = str(file_path).replace("\\", "/")
     node_name = f"flux_import_{_node_name_from(file_path)}"
+    objects = import_as_objects(file_path, node_name, client=client)
+    if objects is not None:
+        return objects
     candidates = repr([parm_name, *list(_FALLBACK_FILE_PARMS)])
 
-    # FBX = KineFX character import (same treatment as create_character_import_node).
+    # Skinned FBX = KineFX character import (same treatment as create_character_import_node).
     if ext == ".fbx":
         node_type = "kinefx::fbxcharacterimport"
 

@@ -49,7 +49,8 @@ class ClientParam(unittest.TestCase):
             houdini_import.import_into_lop("/tmp/a.usd", "reference", client=fake)
             houdini_import.set_import_path("/obj/geo1/file1", "/tmp/a.abc", client=fake)
         single.run.assert_not_called()
-        self.assertEqual(len(fake.codes), 3)
+        # The Alembic import asks first whether the file holds a camera.
+        self.assertEqual(len(fake.codes), 4)
 
     def test_export_failure_names_the_exported_node_and_frame(self) -> None:
         # The real message of a guide deform failing upstream of a feather node.
