@@ -3,9 +3,9 @@
 # Traits: "step" (required, key "step:geo" or bare "geo"), "task" (default:
 # the step's default task in tokens.json), "variant" (default "main"), "format" (extension
 # without dot, optional: without it the first format found wins, like
-# publish_layout.find_last_file). The folder and base name are the ones a publish of that
+# publish_layout.find_live_file). The folder and base name are the ones a publish of that
 # entity uses: the FLUX filename is composed with flux_naming and resolved by
-# publish_core.resolve_publish_path ({variant} folder holding vNNN/ and last/).
+# publish_core.resolve_publish_path ({variant} folder holding vNNN/ and live/).
 # An asset's type comes from tokens.json (name -> type), a shot's episode from its seq.
 
 from __future__ import annotations
@@ -15,11 +15,11 @@ from pathlib import Path
 from typing import Any, cast
 
 from core.paths import get_project_path
-from core.publish_store import last_pointer as lp
+from core.publish_store import live_pointer as lp
 from core.publish_store import publish_layout as pl
 from core.publish_store.resolve import resolve_publish_path
 from core.tokens_store import load_tokens
-from flux_contracts import LAST, EntityRef, Location, Traits, Version, split_key
+from flux_contracts import LIVE, EntityRef, Location, Traits, Version, split_key
 from flux_naming import tokens as tk
 from flux_naming.constants import DEFAULT_PADDING, DEFAULT_VARIANT
 from flux_naming.naming import build_filename, format_token, get_base_name
@@ -34,19 +34,19 @@ def _trait(traits: Traits, name: str) -> str:
 
 
 class NativeLocations:
-    """Locations over tokens + publish_layout + last_pointer."""
+    """Locations over tokens + publish_layout + live_pointer."""
 
     def __init__(self, padding: int = DEFAULT_PADDING) -> None:
         self.padding = padding
 
-    def resolve(self, ref: EntityRef, traits: Traits, version: Version = LAST) -> Location | None:
+    def resolve(self, ref: EntityRef, traits: Traits, version: Version = LIVE) -> Location | None:
         target = self._target(ref, traits)
         if target is None:
             return None
         folder, base = target
         fmt = _fmt(traits)
-        if version.is_last:
-            return self._resolve_last(ref, traits, folder, base, fmt)
+        if version.is_live:
+            return self._resolve_live(ref, traits, folder, base, fmt)
         path = self._version_file(folder, base, version, fmt)
         if path is None:
             return None
@@ -99,21 +99,21 @@ class NativeLocations:
         return folder, get_base_name(filename)
 
     @staticmethod
-    def _resolve_last(ref: EntityRef, traits: Traits, folder: Path, base: str, fmt: str | None) -> Location | None:
-        # last/<base>_last.<ext> (pointer layer, .link or copy) records its vNNN.
-        exts = [f".{fmt}"] if fmt else pl.last_extensions(folder, base)
-        read_last = cast(
+    def _resolve_live(ref: EntityRef, traits: Traits, folder: Path, base: str, fmt: str | None) -> Location | None:
+        # live/<base>_live.<ext> (pointer layer, .link or copy) records its vNNN.
+        exts = [f".{fmt}"] if fmt else pl.live_extensions(folder, base)
+        read_live = cast(
             "Callable[[Path, str, str], dict[str, Any] | None]",
-            lp.read_last,  # pyright: ignore[reportUnknownMemberType]
+            lp.read_live,  # pyright: ignore[reportUnknownMemberType]
         )
         for ext in exts:
-            info = read_last(folder, base, ext)
+            info = read_live(folder, base, ext)
             if info is not None:
                 label = info.get("version")
                 try:
-                    version = Version.parse(label) if label else LAST
+                    version = Version.parse(label) if label else LIVE
                 except ValueError:
-                    version = LAST
+                    version = LIVE
                 return Location(ref, traits, str(info["target"]), version)
         return None
 

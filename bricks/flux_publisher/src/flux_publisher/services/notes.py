@@ -1,7 +1,7 @@
 """PublishNotes: the note of a published file (N7), who published it, when and what changed.
 
 Each publish adds one note per version to its folder's notes ({"name", "date", "time", "version", "modification",
-"user"}). Clicking a published file (its LAST, a vNNN folder or a file inside it) shows the note of that version
+"user"}). Clicking a published file (its LIVE, a vNNN folder or a file inside it) shows the note of that version
 and the history of its base, newest first.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flux_naming.constants import LAST_LABEL
+from flux_naming.constants import LIVE_LABEL
 
 from flux_publisher.core.ports import PublishNote, PublishStore
 from flux_publisher.core.publish_names import is_version_folder, published_base_and_version
@@ -68,7 +68,7 @@ class PublishNotes:
 
 
 def base_and_version(target: Path) -> tuple[str, str | None]:
-    """(base, 'vNNN' | None) of a published file or version folder; None = the LAST.
+    """(base, 'vNNN' | None) of a published file or version folder; None = the LIVE.
 
     A vNNN/ folder gives the base of its first file; any other folder gives no base.
     """
@@ -86,7 +86,7 @@ def base_and_version(target: Path) -> tuple[str, str | None]:
 def _notes_folder(target: Path) -> Path:
     """The publish folder holding the notes of a file or folder under it."""
     folder = target if target.is_dir() else target.parent
-    if is_version_folder(folder.name) or folder.name == LAST_LABEL:
+    if is_version_folder(folder.name) or folder.name == LIVE_LABEL:
         return folder.parent
     return folder
 

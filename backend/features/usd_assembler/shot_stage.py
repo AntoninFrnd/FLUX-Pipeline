@@ -5,7 +5,7 @@
 #       <base>_animation.usda     one reference per animated character, onto its casting prim
 #       <base>_casting.usda       /assets/{type}/{name}_NN (components), /sets/{name} (sets)
 #       <base>_render.usda        /Render: camera + RenderSettings per renderer (ADR 0060)
-#   shots/[{ep}/]{seq}/{shot}/usd/stage/last/<base>_last.usda   pointer (ADR 0017)
+#   shots/[{ep}/]{seq}/{shot}/usd/stage/live/<base>_live.usda   pointer (ADR 0017)
 #   <base> = {project}_[ep{ep}_]sq{seq}_sh{shot}_stage
 #
 # Entry sublayers: lighting > render > fx > simulation > crowd > animation > layout > casting
@@ -22,7 +22,7 @@ from pathlib import Path
 from core.constants import JSON_PRODUCTION
 from core.logger import get_logger
 from core.project_setup import is_project_root, setup_path
-from flux_naming.constants import LAST_LABEL, PRODUCT_ASSEMBLY, PRODUCT_COMPONENT, PRODUCT_STAGE
+from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_COMPONENT, PRODUCT_STAGE
 from flux_naming.naming import project_token
 
 from .component_auto import SET_TYPE, _rel
@@ -70,7 +70,7 @@ def shot_tokens(project_path: str | Path, seq: str, shot: str) -> dict:
 
 
 def stage_dir(project_path: str | Path, seq: str, shot: str) -> Path:
-    """``shots/[ep/]seq/shot/usd/stage``: the product folder (its vNNN/ and last/)."""
+    """``shots/[ep/]seq/shot/usd/stage``: the product folder (its vNNN/ and live/)."""
     from flux_naming import layout
 
     return layout.product_dir(Path(project_path), shot_tokens(project_path, seq, shot), PRODUCT_STAGE)
@@ -87,10 +87,10 @@ def version_entry(project_path: str | Path, seq: str, shot: str, version: str) -
     return stage_dir(project_path, seq, shot) / version / f"{base}_{version}{STAGE_EXT}"
 
 
-def last_file(project_path: str | Path, seq: str, shot: str) -> Path:
-    from core.publish_store import last_pointer as lp
+def live_file(project_path: str | Path, seq: str, shot: str) -> Path:
+    from core.publish_store import live_pointer as lp
 
-    return lp.last_path(stage_dir(project_path, seq, shot), stage_base(project_path, seq, shot), STAGE_EXT)
+    return lp.live_path(stage_dir(project_path, seq, shot), stage_base(project_path, seq, shot), STAGE_EXT)
 
 
 def stage_versions(project_path: str | Path, seq: str, shot: str) -> list[str]:
@@ -151,7 +151,7 @@ def _link_asset(production: dict, link: dict) -> tuple[str, str] | None:
 
 
 def link_version(link: dict) -> str:
-    """Pinned version of a casting link (ADR 0048): ``"vNNN"``, or ``""`` (follows last/)."""
+    """Pinned version of a casting link (ADR 0048): ``"vNNN"``, or ``""`` (follows live/)."""
     raw = str(link.get("version") or "").strip()
     m = re.fullmatch(r"[vV](\d+)", raw)
     return f"v{m.group(1)}" if m else ""
@@ -161,7 +161,7 @@ def read_casting(production: dict, seq: str, shot: str) -> list[dict]:
     """Casting of a shot (ADR 0020 point 1): the sequence links (when the shot inherits)
     plus the shot's own, merged by asset. ``[{"type", "name", "count", "source", "version"}]``.
 
-    ``version`` (ADR 0048): ``""`` follows last/, ``"vNNN"`` pins it. A shot link that pins
+    ``version`` (ADR 0048): ``""`` follows live/, ``"vNNN"`` pins it. A shot link that pins
     wins over the sequence's pin; a link without pin (auto-cast) changes nothing."""
     seq_entry = _find_seq(production, seq)
     shot_entry = _find_shot(production, seq_entry, shot)
@@ -225,10 +225,10 @@ def add_to_casting(production: dict, seq: str, shot: str, name: str, count: int)
 # ── published layers ─────────────────────────────────────────────────────────
 
 def _frozen(path: Path) -> Path:
-    """The vNNN file a last/ pointer targets (the file itself when it is not in last/)."""
+    """The vNNN file a live/ pointer targets (the file itself when it is not in live/)."""
     from core.publish_store.usd_pointer import read_layer_flux
 
-    if path.parent.name != LAST_LABEL:
+    if path.parent.name != LIVE_LABEL:
         return path
     target = (read_layer_flux(path) or {}).get("target")
     if target:
@@ -239,8 +239,8 @@ def _frozen(path: Path) -> Path:
 
 
 def department_files(project_path: str | Path, seq: str, shot: str, step: str) -> list[Path]:
-    """last/ files of the shot USD publishes of *step*, one per {task}/{variant} folder."""
-    from core.publish_store import last_pointer as lp
+    """live/ files of the shot USD publishes of *step*, one per {task}/{variant} folder."""
+    from core.publish_store import live_pointer as lp
     from flux_naming import layout
     from flux_naming.constants import RESERVED_DIRS
     from flux_naming.naming import build_filename, get_base_name
@@ -254,10 +254,10 @@ def department_files(project_path: str | Path, seq: str, shot: str, step: str) -
             continue
         for var_dir in sorted(p for p in task_dir.iterdir() if p.is_dir() and p.name not in RESERVED_DIRS):
             base = get_base_name(build_filename({**toks, "task": task_dir.name, "variant": var_dir.name}))
-            last = next((lp.last_path(var_dir, base, e) for e in USD_EXTS
-                         if lp.last_path(var_dir, base, e).is_file()), None)
-            if last is not None:
-                found.append(last)
+            live = next((lp.live_path(var_dir, base, e) for e in USD_EXTS
+                         if lp.live_path(var_dir, base, e).is_file()), None)
+            if live is not None:
+                found.append(live)
     return found
 
 
@@ -329,10 +329,10 @@ def _asset_target(project: Path, name: str, version: str = "",
                   warnings: list[str] | None = None) -> tuple[str, Path, str] | None:
     """("component" | "assembly", entry, pinned version) of an asset's USD, or None.
 
-    Without *version* the entry is the product's last/ pointer (pinned ""). With ``"vNNN"``
-    (ADR 0048) it is ``vNNN/<base>_vNNN.usda``; a version not found falls back on last/
+    Without *version* the entry is the product's live/ pointer (pinned ""). With ``"vNNN"``
+    (ADR 0048) it is ``vNNN/<base>_vNNN.usda``; a version not found falls back on live/
     with a warning."""
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
 
     found = _asset_product(project, name)
     if found is None:
@@ -344,9 +344,9 @@ def _asset_target(project: Path, name: str, version: str = "",
         if hit is not None:
             return product, parent / hit / f"{base}_{hit}{STAGE_EXT}", hit
         if warnings is not None:
-            warnings.append(f"{name} : version epinglee {version} introuvable, suit last")
-    last = lp.last_path(parent, base, STAGE_EXT)
-    return (product, last, "") if last.is_file() else None
+            warnings.append(f"{name} : version epinglee {version} introuvable, suit live")
+    live = lp.live_path(parent, base, STAGE_EXT)
+    return (product, live, "") if live.is_file() else None
 
 
 def collect(project_path: str | Path, seq: str, shot: str, production: dict) -> dict:
@@ -368,7 +368,7 @@ def collect(project_path: str | Path, seq: str, shot: str, production: dict) -> 
     tokens = load_tokens(project) or {}
 
     cast = read_casting(production, seq, shot)
-    anims = [a for a in list_shot_anims(project) if a["seq"] == seq and a["shot"] == shot and a["last"]]
+    anims = [a for a in list_shot_anims(project) if a["seq"] == seq and a["shot"] == shot and a["live"]]
 
     # Animated characters that are not (or not enough times) in the casting: added.
     auto_cast: list[tuple[str, int]] = []
@@ -416,7 +416,7 @@ def collect(project_path: str | Path, seq: str, shot: str, production: dict) -> 
         if target is None:
             warnings.append(f"{item['base']} : aucun perso {inst} dans le stage, anim ignoree")
             continue
-        path = Path(item["last"])
+        path = Path(item["live"])
         variant = {"path": path, "source_prim": _default_prim(path) or item["name"]}
         entry = by_inst.get(inst)
         if entry is None:
@@ -473,7 +473,7 @@ def collect(project_path: str | Path, seq: str, shot: str, production: dict) -> 
 def _layer_list(project: Path, seq: str, base: str, plan: dict, folder: Path,
                 frozen: bool) -> list[tuple[str, str]]:
     """[(role, relative path)] of the entry sublayers, strong -> weak."""
-    from .shot_light import seq_light_last
+    from .shot_light import seq_light_live
 
     def rel(p: Path) -> str:
         return _rel(_frozen(p) if frozen else p, folder)
@@ -487,7 +487,7 @@ def _layer_list(project: Path, seq: str, base: str, plan: dict, folder: Path,
     layout_dept = next(d for d in plan["departments"] if d["step"] == _LAYOUT_STEP)
     out += [("layout", rel(f)) for f in layout_dept["files"]]
     out.append(("casting", f"./{base}_casting{STAGE_EXT}"))
-    seq_light = seq_light_last(project, seq)
+    seq_light = seq_light_live(project, seq)
     if seq_light.is_file():
         out.append(("sequence", rel(seq_light)))
     # The strongest sublayer comes first: keep the lighting > fx > simulation order.
@@ -627,12 +627,12 @@ def write_stage(project_path: str | Path, seq: str, shot: str, *, production: di
                 user: str = "", frozen: bool = False, save_casting: bool = True) -> dict:
     """(Re)generate the shot stage. A new version is written only when something changed.
 
-    Returns {"version" (None when unchanged), "entry", "last", "plan", "warnings",
+    Returns {"version" (None when unchanged), "entry", "live", "plan", "warnings",
     "auto_cast"}. *production* defaults to the project's production.json; animated
     characters missing from the casting are saved back into it (*save_casting*).
     """
     from flux_naming.naming import format_version
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
     from core.publish_store.modif_log import append_log
     from core.publish_store.publish_layout import discard_rendered_version, reserve_version
 
@@ -655,7 +655,7 @@ def write_stage(project_path: str | Path, seq: str, shot: str, *, production: di
     sig = signature(project, seq, shot, plan, frozen=frozen)
     parent = stage_dir(project, seq, shot)
     base = stage_base(project, seq, shot)
-    out = {"version": None, "entry": None, "last": last_file(project, seq, shot), "plan": plan,
+    out = {"version": None, "entry": None, "live": live_file(project, seq, shot), "plan": plan,
            "warnings": plan["warnings"], "auto_cast": saved_cast}
     if _latest_signature(project, seq, shot) == sig:
         versions = stage_versions(project, seq, shot)
@@ -671,12 +671,12 @@ def write_stage(project_path: str | Path, seq: str, shot: str, *, production: di
     except Exception:
         discard_rendered_version(parent, base, STAGE_EXT, ver, is_sequence=True)
         raise
-    last = lp.write_last(parent, base, STAGE_EXT, entry, ver, lp.MODE_LAYER, user=user)
+    live = lp.write_live(parent, base, STAGE_EXT, entry, ver, lp.MODE_LAYER, user=user)
     what = ", ".join(sorted({c["name"] for c in plan["casting"]})) or "casting vide"
     append_log(parent, base, version,
                ("stage fige : " if frozen else "stage du shot regenere : ") + what, user or "flux")
     log.info("Shot stage %s %s -> %s", base, version, folder)
-    out.update(version=version, entry=entry, last=last)
+    out.update(version=version, entry=entry, live=live)
     return out
 
 
@@ -719,12 +719,12 @@ def list_shots(project_path: str | Path, production: dict | None = None) -> list
 
 
 def shot_summary(project_path: str | Path, seq: str, shot: str, production: dict) -> dict:
-    from core.publish_store.publish_layout import last_version_label
+    from core.publish_store.publish_layout import live_version_label
 
     project = Path(project_path)
     plan = collect(project, seq, shot, production)
     versions = stage_versions(project, seq, shot)
-    last = last_file(project, seq, shot)
+    live = live_file(project, seq, shot)
     latest = _latest_signature(project, seq, shot)
     current = signature(project, seq, shot, plan)
     frozen = bool(latest and latest.get("frozen"))
@@ -741,12 +741,12 @@ def shot_summary(project_path: str | Path, seq: str, shot: str, production: dict
     return {
         "seq": seq, "shot": shot, "base": base, "state": state,
         "versions": versions,
-        "last_version": last_version_label(stage_dir(project, seq, shot), base, STAGE_EXT)
-        if last.is_file() else None,
-        "last": str(last) if last.is_file() else None,
+        "live_version": live_version_label(stage_dir(project, seq, shot), base, STAGE_EXT)
+        if live.is_file() else None,
+        "live": str(live) if live.is_file() else None,
         # Project-relative (forward slashes): what "Ouvrir dans Houdini" sends to the importer.
-        "rel_last": last.relative_to(project).as_posix() if last.is_file() else None,
-        # version: pinned "vNNN" or "" (last/); latest_version: newest published (ADR 0048).
+        "rel_live": live.relative_to(project).as_posix() if live.is_file() else None,
+        # version: pinned "vNNN" or "" (live/); latest_version: newest published (ADR 0048).
         "casting": [{"prim": c["prim"], "name": c["name"], "kind": c["kind"],
                      "version": c.get("version") or "",
                      "latest_version": _newest(c["name"])}

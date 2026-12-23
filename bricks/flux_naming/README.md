@@ -10,7 +10,7 @@ Maya 2024.
 | `constants` | slot order, paddings, prefixes, reserved folder names, USD products, default types / steps / tasks |
 | `naming` | `format_token`, version labels, `build_*_filename`, `parse_filename`, `parse_product_filename`, validation |
 | `tokens` | shape of a project's `tokens.json` (defaults, `normalize_tokens`, lookups), no I/O |
-| `layout` | folder template: entity roots, variant / version / last folders, USD product paths |
+| `layout` | folder template: entity roots, variant / version / live folders, USD product paths |
 
 Reading and writing `tokens.json` is the host's job (in FLUX: `backend/core/tokens_store.py`).
 

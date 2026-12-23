@@ -3,7 +3,7 @@
 # Mari, Marvelous, ZBrush). The Instance finds a fake live instance on the base port, and the
 # Publisher function each path ends in (publish_from_nuke, publish_painter...) is mocked: both
 # paths must call it ONCE with the same arguments and give the same response. Destination,
-# version and LAST are computed inside that function, so same arguments = same files; a test
+# version and LIVE are computed inside that function, so same arguments = same files; a test
 # never validates a DCC (skill dcc-testing, live check by the maintainer).
 # Also: switch values read from project.json, refusal (team copy), fallback before the core,
 # no fallback after it. Maya / Houdini: test_publish_runner.py and tests/dcc_router.
@@ -71,7 +71,7 @@ CASES = {
                {"project_name": "PROJ", "filename": "proj_char_head_sculpt_main_main", "extension": ".obj",
                 "export_options": {"subdiv": 2}, "description": "sculpt", "user": "ADAM"},
                "dcc.zbrush.zbrush_export.publish_zbrush",
-               {"ok": True, "path": "proj_char_head_sculpt_main_main_last.obj", "version": 5, "version_str": "v005"}),
+               {"ok": True, "path": "proj_char_head_sculpt_main_main_live.obj", "version": 5, "version_str": "v005"}),
 }
 
 # Differences between the two calls that are not differences of behaviour:

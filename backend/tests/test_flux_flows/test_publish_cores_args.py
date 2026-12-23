@@ -157,7 +157,7 @@ class PublishCoreArguments(unittest.TestCase):
             (self.tmp / ver / f"{rock}_{ver}.tif").write_text("x")
         _seen, value = self._call("mari", "dcc.mari_publish", "dcc.mari.mari_export.publish_mari",
                                   {"type": "props", "name": "rock", "step": "shading"},
-                                  result={"ok": True, "published": [str(self.tmp / "last" / f"{rock}_last.tif")]})
+                                  result={"ok": True, "published": [str(self.tmp / "live" / f"{rock}_live.tif")]})
         self.assertEqual(value, 3)
         _seen, value = self._call("mari", "dcc.mari_publish", "dcc.mari.mari_export.publish_mari",
                                   {"type": "props", "name": "chair", "step": "shading"},

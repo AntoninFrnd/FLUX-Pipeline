@@ -1,12 +1,12 @@
 # flux_resolver.py — the one bridge between pipeline identities and the real Flux
-# published layout. Pure python (flux_naming layout + tokens, last_pointer, no pxr
+# published layout. Pure python (flux_naming layout + tokens, live_pointer, no pxr
 # except to read a defaultPrim), so no stage is composed to resolve a path.
 #
 # Department publishes (ADR 0097):
 #     assets/{type}/{name}/{step}/{task}/{variant}/vNNN/<base>_vNNN.usd        plain publish
 #     assets/{type}/{name}/{step}/{task}/{variant}/vNNN/<base>.usd             layered root
 #     assets/{type}/{name}/{step}/{task}/{variant}/vNNN/<base>_<layer>.usd     its layers
-#     assets/{type}/{name}/{step}/{task}/{variant}/last/<base>_last.usd        pointer (ADR 0017)
+#     assets/{type}/{name}/{step}/{task}/{variant}/live/<base>_live.usd        pointer (ADR 0017)
 # where <base> = {project}_{type}_{name}_{step}_{task}_{variant}.
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 from core.logger import get_logger
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.constants import LAST_LABEL, RESERVED_DIRS, RESERVED_TASK_DIRS
+from flux_naming.constants import LIVE_LABEL, RESERVED_DIRS, RESERVED_TASK_DIRS
 from flux_naming.naming import (
     project_token,
     get_base_name, is_version_label, parse_filename, split_extension,
@@ -30,7 +30,7 @@ from .base import ResolveError, ResolvedAsset
 log = get_logger("usd_assembler.resolver")
 
 _VERSION_LABEL = "v{num:03d}"
-_ACTIVE = LAST_LABEL
+_ACTIVE = LIVE_LABEL
 _USD_EXTS = (".usd", ".usda", ".usdc")
 
 # Layer kinds a layered publish may hold (the file suffix after <base>_).
@@ -67,23 +67,23 @@ def _default_prim(path: Path) -> str:
 
 
 def _pointer_target(dest: Path, base: str, versions: dict) -> str | None:
-    """Version the last/<base>_last pointer layer targets, None when no pointer is readable.
+    """Version the live/<base>_live pointer layer targets, None when no pointer is readable.
 
     A publish that changed format leaves one pointer per extension (UTAH skin look:
     .usd -> v010, .usda -> v011, 2026-09-26): the highest version wins, never the
     first extension found."""
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
 
     hits = []
     for ext in lp.LAYER_EXTS:
-        last = lp.read_last(dest, base, ext)
-        if last and last.get("version") in versions:
-            hits.append(last["version"])
+        live = lp.read_live(dest, base, ext)
+        if live and live.get("version") in versions:
+            hits.append(live["version"])
     return max(hits, key=lambda v: int(v[1:])) if hits else None
 
 
-def _with_last(found: dict[str, dict], dest: Path, base: str) -> dict[str, dict]:
-    """Map "last" to the version its pointer targets (highest vNNN when there is none)."""
+def _with_live(found: dict[str, dict], dest: Path, base: str) -> dict[str, dict]:
+    """Map "live" to the version its pointer targets (highest vNNN when there is none)."""
     versions = {v: info for v, info in found.items() if _VER_DIR_RE.match(v)}
     if versions:
         target = _pointer_target(dest, base, versions) or max(versions, key=lambda v: int(v[1:]))
@@ -121,7 +121,7 @@ class FluxResolver:
     """Resolve pipeline identities to published USD files inside *project_path*.
 
     Identity: asset *name* + *step*, optionally narrowed by *task* and *variant*.
-    Deterministic: "latest" is frozen to the concrete version last/ points at.
+    Deterministic: "latest" is frozen to the concrete version live/ points at.
     Raises ResolveError (never silently falls back) when nothing is published.
     """
 
@@ -173,7 +173,7 @@ class FluxResolver:
             base = hit[0]
             layers = [k for k in LAYER_KINDS if next(iter(folder.glob(f"{base}_{k}.*")), None)]
             found[folder.name] = {"base": base, "folder": folder, "layers": layers}
-        return _with_last(found, vdir, base) if found else found
+        return _with_live(found, vdir, base) if found else found
 
     @staticmethod
     def _scan_flat_usd(vdir: Path, base_name: str = "") -> dict[str, dict]:
@@ -191,7 +191,7 @@ class FluxResolver:
                     continue
                 base = b
                 found.setdefault(folder.name, {"base": b, "path": f})
-        return _with_last(found, vdir, base) if found else found
+        return _with_live(found, vdir, base) if found else found
 
     def _scan(self, name: str, step: str, task: str = "", variant: str = "",
               base_name: str = "", flat: bool = False) -> dict[str, dict]:
@@ -205,7 +205,7 @@ class FluxResolver:
 
     def list_layer_versions(self, name: str, step: str, task: str = "",
                             variant: str = "") -> dict[str, dict]:
-        """``{version: {"base", "layers"}}``, version ``"last"`` or ``"vNNN"``; {} when nothing."""
+        """``{version: {"base", "layers"}}``, version ``"live"`` or ``"vNNN"``; {} when nothing."""
         return {ver: {"base": i["base"], "layers": i["layers"]}
                 for ver, i in self._scan(name, step, task, variant).items()}
 
@@ -252,18 +252,18 @@ class FluxResolver:
     def list_file_publishes(self, name: str, step: str) -> list[dict]:
         """Non-USD publishes of *name*/*step* (abc, fbx, bgeo...), one per base and format:
         ``[{"base", "task", "variant", "ext", "path", "version"}]``. *path* is what a DCC
-        loads: the last/ copy (follows new publishes), or the version a ``.link`` points at.
+        loads: the live/ copy (follows new publishes), or the version a ``.link`` points at.
         A component links them as files (ADR 0023 point 3: no format blocked)."""
-        from core.publish_store import last_pointer as lp
+        from core.publish_store import live_pointer as lp
 
         try:
             dirs = self._variant_dirs(name, step)
         except ResolveError:
             return []
         out: dict[tuple, dict] = {}
-        suffix = f"_{LAST_LABEL}"
+        suffix = f"_{LIVE_LABEL}"
         for t, v, vdir in dirs:
-            ldir = vdir / LAST_LABEL
+            ldir = vdir / LIVE_LABEL
             if not ldir.is_dir():
                 continue
             for entry in sorted(ldir.iterdir()):
@@ -278,10 +278,10 @@ class FluxResolver:
                 key = (t, v, ext.lower())
                 if key in out:
                     continue
-                last = lp.read_last(vdir, base, ext)
-                if not last:
+                live = lp.read_live(vdir, base, ext)
+                if not live:
                     continue
-                target = Path(last["target"]) if last.get("target") else Path(last["path"])
+                target = Path(live["target"]) if live.get("target") else Path(live["path"])
                 if not target.exists() or str(target).lower().endswith(lp.LINK_SUFFIX):
                     continue
                 try:
@@ -289,7 +289,7 @@ class FluxResolver:
                 except ValueError:
                     rel = target.as_posix()
                 out[key] = {"base": base, "task": t, "variant": v, "ext": ext.lower().lstrip("."),
-                            "path": rel, "version": last.get("version") or LAST_LABEL}
+                            "path": rel, "version": live.get("version") or LIVE_LABEL}
         return [out[k] for k in sorted(out)]
 
     # ── resolution ──────────────────────────────────────────────────────────────
@@ -319,7 +319,7 @@ class FluxResolver:
 
     @staticmethod
     def _freeze_label(label: str, scanned: dict[str, dict]) -> str:
-        """Turn "last" into the concrete version it points at, for determinism.
+        """Turn "live" into the concrete version it points at, for determinism.
 
         Only labels that EXIST on disk are returned, never the next version (it is not
         published yet, so a shot frozen on it would point at nothing)."""

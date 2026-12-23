@@ -52,7 +52,7 @@ COMMAND_EFFECTS: dict[str, list[dict[str, str]]] = {
             "label": "Fichier vNNN",
             "detail": "version immuable, publish_layout.publish_into_layout (ADR 0017)",
         },
-        {"kind": "output", "label": "LAST", "detail": "copie, .link ou pointeur USD derive de vNNN (ADR 0017)"},
+        {"kind": "output", "label": "LIVE", "detail": "copie, .link ou pointeur USD derive de vNNN (ADR 0017)"},
         {"kind": "output", "label": "modif_logs.json", "detail": "modif_log.append_log (note de publish, historique)"},
         {"kind": "output", "label": "Activite", "detail": "features.activity.api.log_publish (fil Activity)"},
         {
@@ -82,7 +82,7 @@ COMMAND_EFFECTS: dict[str, list[dict[str, str]]] = {
             "label": "Fichier vNNN",
             "detail": "le ROP ecrit directement la version immuable (ADR 0017)",
         },
-        {"kind": "output", "label": "LAST", "detail": "derive apres le cook ; sequence = .link"},
+        {"kind": "output", "label": "LIVE", "detail": "derive apres le cook ; sequence = .link"},
         {"kind": "output", "label": "modif_logs.json", "detail": "modif_log.append_log"},
         {"kind": "output", "label": "Activite", "detail": "features.activity.api.log_publish"},
     ],

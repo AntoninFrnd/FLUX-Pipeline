@@ -34,13 +34,13 @@ class TestFormat(unittest.TestCase):
     def test_is_token_folder(self):
         reserved = frozenset({"usd", "work"})
         self.assertTrue(naming.is_token_folder("fxFire", reserved))
-        for name in ("My step", "usd", "v001", "last", "w001"):
+        for name in ("My step", "usd", "v001", "live", "w001"):
             self.assertFalse(naming.is_token_folder(name, reserved), name)
 
     def test_numbers(self):
         self.assertEqual(naming.format_version(3), "v003")
         self.assertEqual(naming.parse_version("v012"), 12)
-        self.assertIsNone(naming.parse_version("last"))
+        self.assertIsNone(naming.parse_version("live"))
         self.assertEqual((naming.format_ep(10), naming.format_seq(10), naming.format_shot(20)), ("010", "010", "0020"))
 
 
@@ -62,15 +62,15 @@ class TestFilenames(unittest.TestCase):
         self.assertEqual((p["ep"], p["seq"], p["shot"], p["step"], p["is_shot"]), ("010", "010", "0020", "anim", True))
         self.assertEqual(naming.build_filename(p, "ma"), f)
 
-    def test_shot_without_episode_and_last(self):
+    def test_shot_without_episode_and_live(self):
         f = naming.build_shot_filename("p", "010", "0020", "light", "lighting")
-        self.assertEqual(f, "p_sq010_sh0020_light_lighting_main_last")
+        self.assertEqual(f, "p_sq010_sh0020_light_lighting_main_live")
         p = naming.parse_filename(f + ".bgeo.sc")
-        self.assertEqual((p["ep"], p["version"], p["extension"]), ("", "last", "bgeo.sc"))
+        self.assertEqual((p["ep"], p["version"], p["extension"]), ("", "live", "bgeo.sc"))
 
     def test_unparseable(self):
         for bad in (
-            "CHAR_RIG_JEROME_null_LAST.mb",
+            "CHAR_RIG_JEROME_null_LIVE.mb",
             "a_b_c.ma",
             "p_ep010_char_x_y_z_main.ma",
             "p_sq010_sh0020_anim_blocking.ma",
@@ -83,7 +83,7 @@ class TestFilenames(unittest.TestCase):
     def test_base_name(self):
         self.assertEqual(naming.get_base_name("p_char_a_rig_rigging_main_v003.ma"), "p_char_a_rig_rigging_main")
         self.assertEqual(
-            naming.strip_version("p_char_a_rig_rigging_main_last.bgeo.sc"), "p_char_a_rig_rigging_main.bgeo.sc"
+            naming.strip_version("p_char_a_rig_rigging_main_live.bgeo.sc"), "p_char_a_rig_rigging_main.bgeo.sc"
         )
 
 
@@ -97,10 +97,10 @@ class TestLayout(unittest.TestCase):
             "/proj/monprojet/assets/char/jerome/rig/rigging/main/v003/monprojet_char_jerome_rig_rigging_main_v003.ma",
         )
         self.assertEqual(
-            layout.last_dir(self.root, t).as_posix(), "/proj/monprojet/assets/char/jerome/rig/rigging/main/last"
+            layout.live_dir(self.root, t).as_posix(), "/proj/monprojet/assets/char/jerome/rig/rigging/main/live"
         )
         self.assertEqual(
-            layout.file_path(self.root, t, version="last").name, "monprojet_char_jerome_rig_rigging_main_last.ma"
+            layout.file_path(self.root, t, version="live").name, "monprojet_char_jerome_rig_rigging_main_live.ma"
         )
         self.assertEqual(
             layout.asset_usd_dir(self.root, "char", "jerome").as_posix(), "/proj/monprojet/assets/char/jerome/usd"
@@ -128,7 +128,7 @@ class TestUsdProducts(unittest.TestCase):
         )
         self.assertEqual(
             layout.product_file(self.root, self.shot, "stage").as_posix(),
-            "/proj/bricks/shots/010/0010/usd/stage/last/bricks_sq010_sh0010_stage_last.usda",
+            "/proj/bricks/shots/010/0010/usd/stage/live/bricks_sq010_sh0010_stage_live.usda",
         )
         self.assertEqual(
             layout.product_dir(self.root, self.seq_ep, "light").as_posix(), "/proj/bricks/shots/001/010/usd/light"

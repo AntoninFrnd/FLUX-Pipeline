@@ -1,7 +1,7 @@
 """Publisher: put a work file into the publish layout, write its note, tell the journal, run the after-publish hooks.
 
 A publish has two halves. Resolve: the logical name and its publish folder, no side effect. Copy: the store writes
-the immutable vNNN and derives LAST (ADR 0017, 0097), then the note, the journal entry and the hooks follow.
+the immutable vNNN and derives LIVE (ADR 0017, 0097), then the note, the journal entry and the hooks follow.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class Publisher:
         target_name: str | None = None,
         soft: str = "",
     ) -> Path | None:
-        """Publish *source_path* into its folder of *project_path*; the LAST path, None when its name does not resolve.
+        """Publish *source_path* into its folder of *project_path*; the LIVE path, None when its name does not resolve.
 
         Raises PublishError like `copy_publish`.
 
@@ -66,11 +66,11 @@ class Publisher:
         project_name: str,
         soft: str = "",
     ) -> Path:
-        """Write *source_path* as the next version in the resolved *dest_folder*; the LAST path.
+        """Write *source_path* as the next version in the resolved *dest_folder*; the LIVE path.
 
-        *filename* is the logical FLUX name: it only gives the base name. Returns the version file when LAST is a
+        *filename* is the logical FLUX name: it only gives the base name. Returns the version file when LIVE is a
         .link. Raises PublishError when the source is refused or cannot be copied (nothing published), and when
-        LAST stayed on the older version (the new version is written, with its note, and the hooks have run).
+        LIVE stayed on the older version (the new version is written, with its note, and the hooks have run).
         """
         problem = self._store.source_problem(source_path, dest_folder)
         if problem:
@@ -93,7 +93,7 @@ class Publisher:
         self._journal(user, f"{base}_{label}{extension}", project_name, active.parent, soft)
         log.info("Published %s -> %s (%s)", filename, active, label)
 
-        # The hooks work on the immutable version, never on LAST.
+        # The hooks work on the immutable version, never on LIVE.
         version_file = self._store.version_file(dest_folder, base, version, extension)
         self._after_publish(dest_folder, base, extension, version_file, user)
 
@@ -113,7 +113,7 @@ class Publisher:
         pattern: str | None = None,
         user: str = "",
     ) -> Path | None:
-        """Derive LAST once a writer has rendered version *ver* in place, then run the hooks on a single file."""
+        """Derive LIVE once a writer has rendered version *ver* in place, then run the hooks on a single file."""
         active = self._store.finalize_rendered(dest_folder, base, ext, ver, is_sequence, pattern, user)
         if active is not None and not is_sequence:
             self._after_publish(dest_folder, base, ext, self._store.version_file(dest_folder, base, ver, ext), user)

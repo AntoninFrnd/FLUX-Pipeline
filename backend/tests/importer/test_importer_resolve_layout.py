@@ -1,5 +1,5 @@
 # test_importer_resolve_layout.py — end-to-end entity -> {variant} folder -> import over the
-# ADR 0097 publish layout (vNNN/<base>_vNNN.ext + last/<base>_last.ext[.link]), with a real
+# ADR 0097 publish layout (vNNN/<base>_vNNN.ext + live/<base>_live.ext[.link]), with a real
 # tokens.json project.
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ class _ProjectCase(unittest.TestCase):
 
     def _publish(self, n: int, ext: str = ".usd", base: str = _BASE, settings: dict | None = None) -> Path:
         """Publish *n* successive versions; return the resolved {variant} folder."""
-        dest = resolve_publish_path(self.proj, f"{base}_last{ext}")
+        dest = resolve_publish_path(self.proj, f"{base}_live{ext}")
         for i in range(1, n + 1):
             publish_into_layout(self._src(f"v{i}{ext}", f"v{i}"), dest, base, settings=settings)
         ir._CACHE.clear()
@@ -50,7 +50,7 @@ class _ProjectCase(unittest.TestCase):
 
 class ImporterResolveLayout(_ProjectCase):
     def test_entity_resolves_to_variant_folder(self):
-        dest = resolve_publish_path(self.proj, f"{_BASE}_last.usd")
+        dest = resolve_publish_path(self.proj, f"{_BASE}_live.usd")
         self.assertEqual(dest, self.proj.joinpath(*_EXPECT_REL))
         self.assertEqual(ir._resolver().publish_folder(self.proj, _ENTITY), dest)
         # Uppercase input and an explicit default variant give the same folder.
@@ -62,21 +62,21 @@ class ImporterResolveLayout(_ProjectCase):
         res = ir.resolve_import_path(self.proj, {**_ENTITY, "step": "nope"})
         self.assertFalse(res["ok"])
 
-    def test_first_publish_last_is_a_pointer_layer(self):
+    def test_first_publish_live_is_a_pointer_layer(self):
         dest = self._publish(1)
-        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["last", "v001"])
-        res = ir.resolve_import_path(self.proj, _ENTITY, "last")
+        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["live", "v001"])
+        res = ir.resolve_import_path(self.proj, _ENTITY, "live")
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["ext"], ".usd")
-        self.assertEqual(Path(res["path"]), dest / "last" / f"{_BASE}_last.usd")
-        # ADR 0017: a USD last is a pointer layer on the version
+        self.assertEqual(Path(res["path"]), dest / "live" / f"{_BASE}_live.usd")
+        # ADR 0017: a USD live is a pointer layer on the version
         self.assertIn(f"@../v001/{_BASE}_v001.usd@", Path(res["path"]).read_text())
 
-    def test_second_publish_exposes_last_and_versions(self):
+    def test_second_publish_exposes_live_and_versions(self):
         dest = self._publish(2)
-        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["last", "v002", "v001"])
-        last = ir.resolve_import_path(self.proj, _ENTITY, "LAST")
-        self.assertIn(f"@../v002/{_BASE}_v002.usd@", Path(last["path"]).read_text())
+        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["live", "v002", "v001"])
+        live = ir.resolve_import_path(self.proj, _ENTITY, "LIVE")
+        self.assertIn(f"@../v002/{_BASE}_v002.usd@", Path(live["path"]).read_text())
         v1 = ir.resolve_import_path(self.proj, _ENTITY, "v001")
         self.assertTrue(v1["ok"], v1)
         self.assertEqual(Path(v1["path"]), dest / "v001" / f"{_BASE}_v001.usd")
@@ -88,15 +88,15 @@ class ImporterResolveLayout(_ProjectCase):
         self.assertFalse(ir.resolve_import_path(self.proj, _ENTITY, "bogus")["ok"])
 
     def test_nothing_published(self):
-        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["last"])
+        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["live"])
         self.assertFalse(ir.resolve_import_path(self.proj, _ENTITY)["ok"])
 
     def test_importer_follows_link(self):
-        # Moved from tests/publisher/test_last_pointer (2b): a .link last loads its vNNN target.
-        dest = self._publish(1, ".abc", settings={"last_mode": {".abc": "link"}})
-        self.assertTrue((dest / "last" / f"{_BASE}_last.abc.link").is_file())
-        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["last", "v001"])
-        res = ir.resolve_import_path(self.proj, _ENTITY, "last")
+        # Moved from tests/publisher/test_live_pointer (2b): a .link live loads its vNNN target.
+        dest = self._publish(1, ".abc", settings={"live_mode": {".abc": "link"}})
+        self.assertTrue((dest / "live" / f"{_BASE}_live.abc.link").is_file())
+        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["live", "v001"])
+        res = ir.resolve_import_path(self.proj, _ENTITY, "live")
         self.assertTrue(res["ok"], res)
         self.assertEqual(Path(res["path"]), dest / "v001" / f"{_BASE}_v001.abc")
         self.assertEqual(res["ext"], ".abc")
@@ -110,7 +110,7 @@ class ImporterResolveLayout(_ProjectCase):
     def test_variants_from_disk_default_first(self):
         self._publish(1)
         alt = {**_ENTITY, "variant": "damaged"}
-        dest = resolve_publish_path(self.proj, "proj_char_cecile_rig_rigging_damaged_last.usd")
+        dest = resolve_publish_path(self.proj, "proj_char_cecile_rig_rigging_damaged_live.usd")
         publish_into_layout(self._src("d.usd", "d"), dest, "proj_char_cecile_rig_rigging_damaged")
         ir._CACHE.clear()
         self.assertEqual(ir.get_available_variants(self.proj, _ENTITY), ["main", "damaged"])
@@ -128,7 +128,7 @@ class ImporterResolveSequence(_ProjectCase):
     """Frame sequences: vNNN/<base>_vNNN.<frame>.<ext> (Nuke / Houdini)."""
 
     def _sequence(self, ver: int, frames: range, link: bool = True) -> Path:
-        dest = resolve_publish_path(self.proj, f"{_BASE}_last.exr")
+        dest = resolve_publish_path(self.proj, f"{_BASE}_live.exr")
         vdir = dest / f"v{ver:03d}"
         vdir.mkdir(parents=True, exist_ok=True)
         for f in frames:
@@ -139,27 +139,27 @@ class ImporterResolveSequence(_ProjectCase):
         ir._CACHE.clear()
         return dest
 
-    def test_last_follows_sequence_link(self):
+    def test_live_follows_sequence_link(self):
         self._sequence(1, range(1001, 1004))
         self._sequence(2, range(1001, 1006))
-        res = ir.resolve_import_path(self.proj, _ENTITY, "last")
+        res = ir.resolve_import_path(self.proj, _ENTITY, "live")
         self.assertTrue(res["ok"], res)
         self.assertTrue(res["is_sequence"])
         self.assertEqual((res["first"], res["last"]), (1001, 1005))
         self.assertTrue(res["frame_pattern"].endswith(f"{_BASE}_v002.%04d.exr"))
         self.assertTrue(Path(res["path"]).exists())
 
-    def test_last_without_link_maps_to_newest_version(self):
+    def test_live_without_link_maps_to_newest_version(self):
         self._sequence(1, range(1001, 1004), link=False)
         self._sequence(2, range(1001, 1006), link=False)
-        res = ir.resolve_import_path(self.proj, _ENTITY, "last")
+        res = ir.resolve_import_path(self.proj, _ENTITY, "live")
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["last"], 1005)
 
     def test_explicit_version_sequence(self):
         self._sequence(1, range(1001, 1004))
         self._sequence(2, range(1001, 1006))
-        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["last", "v002", "v001"])
+        self.assertEqual(ir.get_available_versions(self.proj, _ENTITY), ["live", "v002", "v001"])
         res = ir.resolve_import_path(self.proj, _ENTITY, "v001")
         self.assertTrue(res["ok"], res)
         self.assertEqual((res["first"], res["last"]), (1001, 1003))
@@ -168,10 +168,10 @@ class ImporterResolveSequence(_ProjectCase):
 
 class PathToTokens(_ProjectCase):
     def test_asset_path(self):
-        rel = ["assets", "char", "cecile", "rig", "rigging", "main", "last", f"{_BASE}_last.usd"]
+        rel = ["assets", "char", "cecile", "rig", "rigging", "main", "live", f"{_BASE}_live.usd"]
         self.assertEqual(ir.path_to_tokens(self.proj, rel),
                          {"type": "char", "name": "cecile", "ep": "", "seq": "", "shot": "",
-                          "step": "rig", "task": "rigging", "variant": "main", "version": "last"})
+                          "step": "rig", "task": "rigging", "variant": "main", "version": "live"})
 
     def test_partial_and_reserved(self):
         tok = ir.path_to_tokens(self.proj, ["assets", "char", "cecile"])

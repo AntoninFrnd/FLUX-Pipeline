@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core.logger import get_logger
-from flux_naming.constants import LAST_LABEL
+from flux_naming.constants import LIVE_LABEL
 from flux_naming.tokens import names_of_type, type_of_name
 
 from . import component_auto as ca
@@ -23,7 +23,7 @@ _MAX_DEPTH = 3   # /<assembly>/<type>/<instance>
 def _tokens_of(tokens: dict, name: str) -> dict[str, str]:
     """{category: value} the UI sorts / filters an asset by: its type token (ADR 0097,
     tokens carry no folder, so no other category classifies an asset). Never a prim
-    name, a vNNN or a last/ pointer. Empty when *name* is unknown to tokens.json."""
+    name, a vNNN or a live/ pointer. Empty when *name* is unknown to tokens.json."""
     type_ = type_of_name(tokens, name)
     return {"type": type_} if type_ else {}
 
@@ -37,16 +37,16 @@ def token_keys(entries: list[dict]) -> list[str]:
 def _component_info(project: Path, tokens: dict, name: str, parent: Path, base: str,
                     versions: list[str]) -> dict:
     """One created component (ADR 0023): recipe, what each file resolves to now, proposals."""
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
 
     from . import component_recipe as cr
 
-    pointer = lp.read_last(parent, base, COMPONENT_EXT)
+    pointer = lp.read_live(parent, base, COMPONENT_EXT)
     current = (pointer or {}).get("version") or versions[-1]
     entry = parent / current / f"{base}_{current}{COMPONENT_EXT}"
     broken = ca.unreadable_versions(parent, base)
     if current in broken:
-        # last/ points at an unreadable version: show the last one that reads.
+        # live/ points at an unreadable version: show the last one that reads.
         fallback = ca.latest_entry(parent, base)
         if fallback is not None:
             entry, current = fallback, fallback.parent.name
@@ -76,7 +76,7 @@ def _component_info(project: Path, tokens: dict, name: str, parent: Path, base: 
                                            and (composed[f["id"]].get("prim") or "") != res["prim"])})
     stale = any(f["found"] and (f["resolved_version"] != f["composed_version"] or f["prim_changed"])
                 for f in files) or set(composed) - set(resolved)
-    last = pointer["path"] if pointer else None
+    live = pointer["path"] if pointer else None
     return {
         "name": name, "type": type_of_name(tokens, name), "tokens": _tokens_of(tokens, name),
         "state": "stale" if stale else ("ok" if files else "empty"),
@@ -85,7 +85,7 @@ def _component_info(project: Path, tokens: dict, name: str, parent: Path, base: 
         "steps": recipe["steps"], "files": files, "proposed": proposed,
         "variant_sets": ca.entry_variant_sets(entry),
         "warnings": notes + warnings + cr.warnings(recipe),
-        "dir": str(parent), "last": str(last) if last else None,
+        "dir": str(parent), "live": str(live) if live else None,
         "used_by": [],
     }
 
@@ -136,10 +136,10 @@ def _instances(layer, file: Path, components: dict[Path, str]) -> list[dict]:
                 target = Path(str(target.resolve()))
                 out.append({
                     "prim": child.path.pathString, "asset_path": raw,
-                    # component product dir = parent of its vNNN/ or last/ folder
+                    # component product dir = parent of its vNNN/ or live/ folder
                     "component": components.get(target.parent.parent),
                     "broken": not target.exists(),
-                    "follows_last": target.parent.name == LAST_LABEL,
+                    "follows_live": target.parent.name == LIVE_LABEL,
                     # variantSet choices this instance picked (empty = component default)
                     "choices": {str(k): str(v) for k, v in dict(child.variantSelections).items()},
                 })
@@ -172,7 +172,7 @@ def list_assemblies(project_path: str | Path, components: list[dict] | None = No
     from pxr import Sdf
 
     from core.tokens_store import load_tokens
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
 
     from . import assembly_v2 as av
 
@@ -188,14 +188,14 @@ def list_assemblies(project_path: str | Path, components: list[dict] | None = No
         contents = entry.parent / f"{base}_contents{av.ASSEMBLY_EXT}"
         layer = Sdf.Layer.OpenAsAnonymous(str(contents)) if contents.is_file() else None
         instances = _instances(layer, contents, comp_dirs) if layer is not None else []
-        last = lp.read_last(parent, base, av.ASSEMBLY_EXT)
-        layout_last = lp.read_last(av.layout_dir(project, name), av.layout_base(project, name), av.ASSEMBLY_EXT)
+        live = lp.read_live(parent, base, av.ASSEMBLY_EXT)
+        layout_live = lp.read_live(av.layout_dir(project, name), av.layout_base(project, name), av.ASSEMBLY_EXT)
         out.append({"name": name, "type": SET_TYPE, "tokens": _tokens_of(tokens, name),
-                    "file": str(last["path"] if last else entry),
+                    "file": str(live["path"] if live else entry),
                     "version": entry.parent.name,
                     "versions": av.assembly_versions(parent, base),
                     "dir": str(parent),
-                    "layout": str(layout_last["path"]) if layout_last else None,
+                    "layout": str(layout_live["path"]) if layout_live else None,
                     "layout_version": _pinned_layout_version(
                         entry.parent / f"{base}_payload{av.ASSEMBLY_EXT}"),
                     "instances": instances,

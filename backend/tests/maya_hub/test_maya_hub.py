@@ -25,7 +25,7 @@ def _decoded_args(cmd: str) -> list:
 class ImportIntoMaya(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_maya_hub_"))
-        self.file = self.tmp / "chair_model_LAST.fbx"
+        self.file = self.tmp / "chair_model_LIVE.fbx"
         self.file.write_text("fbx", encoding="utf-8")
 
     def tearDown(self) -> None:
@@ -44,13 +44,13 @@ class ImportIntoMaya(unittest.TestCase):
 
     def test_import_ok_sends_the_tagged_file(self) -> None:
         send, calls = self._send(True)
-        out = maya_hub.import_into_maya(self.file, port=7002, project_name="P", rel_path="ASSET/chair_model_LAST.fbx",
+        out = maya_hub.import_into_maya(self.file, port=7002, project_name="P", rel_path="ASSET/chair_model_LIVE.fbx",
                                         send=send)
         self.assertEqual(out["ok"], True)
         cmd, port = calls[0]
         self.assertEqual(port, 7002)
         tag = json.loads(_decoded_args(cmd)[3])
-        self.assertEqual((tag["project"], tag["source"], tag["mode"]), ("P", "ASSET/chair_model_LAST.fbx", "import"))
+        self.assertEqual((tag["project"], tag["source"], tag["mode"]), ("P", "ASSET/chair_model_LIVE.fbx", "import"))
 
     def test_a_reference_is_asked_to_maya_on_the_file_itself(self) -> None:
         usd = self.tmp / "chair.usda"
@@ -88,7 +88,7 @@ class UpdateImports(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_maya_upd_"))
         (self.tmp / "P").mkdir()
-        (self.tmp / "P" / "a_LAST.fbx").write_text("new", encoding="utf-8")
+        (self.tmp / "P" / "a_LIVE.fbx").write_text("new", encoding="utf-8")
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -96,7 +96,7 @@ class UpdateImports(unittest.TestCase):
     def _call(self, replaced):
         def call(port, func, *args, timeout=60.0):
             if func == "run_list":
-                return {"items": [{"node": "|a_grp", "project": "P", "source": "a_LAST.fbx", "stamp": "old",
+                return {"items": [{"node": "|a_grp", "project": "P", "source": "a_LIVE.fbx", "stamp": "old",
                                    "mode": "import"}]}
             replaced.append(args)
             return {"ok": True}

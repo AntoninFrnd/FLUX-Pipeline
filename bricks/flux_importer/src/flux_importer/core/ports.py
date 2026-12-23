@@ -14,18 +14,18 @@ from flux_naming.tokens import TokensDocument
 
 
 class PublishStore(Protocol):
-    """The pipe's publish folders: where an entity's files live and how its LAST points to a version."""
+    """The pipe's publish folders: where an entity's files live and how its LIVE points to a version."""
 
     def publish_folder(self, project_path: Path, file_name: str) -> Path | None:
         """The {variant} publish folder of *file_name*, None when its tokens are refused."""
         ...
 
-    def last_extensions(self, folder: Path, base: str) -> list[str]:
-        """Extensions that have a LAST (file or .link) for *base* in *folder*."""
+    def live_extensions(self, folder: Path, base: str) -> list[str]:
+        """Extensions that have a LIVE (file or .link) for *base* in *folder*."""
         ...
 
-    def last_target(self, folder: Path, base: str, extension: str) -> Path | None:
-        """The file or frame folder the LAST of *base* for *extension* loads, None when there is no LAST."""
+    def live_target(self, folder: Path, base: str, extension: str) -> Path | None:
+        """The file or frame folder the LIVE of *base* for *extension* loads, None when there is no LIVE."""
         ...
 
     def version_dirs(self, folder: Path) -> list[tuple[int, Path]]:
@@ -37,7 +37,7 @@ class PublishStore(Protocol):
         ...
 
     def is_listed(self, name: str) -> bool:
-        """False for LAST sidecars and in-flight temp files."""
+        """False for LIVE sidecars and in-flight temp files."""
         ...
 
 

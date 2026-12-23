@@ -9,7 +9,7 @@ SHOT_TOKEN_KEYS: tuple[str, ...] = ("ep", "seq", "shot", "step", "task", "varian
 
 # Name of the folder next to the vNNN/ folders that holds the active version (a USD pointer layer, a copy
 # under the size threshold, a .link file above it).
-LAST_LABEL: str = "last"
+LIVE_LABEL: str = "live"
 
 # Version number padding (v003).
 DEFAULT_PADDING: int = 3
@@ -41,11 +41,11 @@ WORK_DIR: str = "work"
 # only: "ref" stays a valid asset step.
 REF_DIR: str = "ref"
 # Folder names a folder scan never reads as a step, task or variant.
-RESERVED_DIRS: frozenset[str] = frozenset({USD_DIR, WORK_DIR, LAST_LABEL})
+RESERVED_DIRS: frozenset[str] = frozenset({USD_DIR, WORK_DIR, LIVE_LABEL})
 # ... and the ones it never reads as a task or a variant.
 RESERVED_TASK_DIRS: frozenset[str] = RESERVED_DIRS | {REF_DIR}
 
-# Generated USD products, one folder each under {entity}/usd/ with their own vNNN/ + last/
+# Generated USD products, one folder each under {entity}/usd/ with their own vNNN/ + live/
 # usd/{product}/{version}/{project}_{entity}_{product}_{version}.usda
 PRODUCT_COMPONENT: str = "component"
 PRODUCT_ASSEMBLY: str = "assembly"

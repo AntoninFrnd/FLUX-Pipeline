@@ -19,9 +19,9 @@ _VERSION_RE = re.compile(r"^[vV](\d+)$")
 
 @dataclass(frozen=True, slots=True)
 class Version:
-    """A published version. ``number`` None means ``last`` (the moving pointer).
+    """A published version. ``number`` None means ``live`` (the moving pointer).
 
-    Sorting: ``sorted(versions, key=Version.sort_key)`` puts ``last`` after every number.
+    Sorting: ``sorted(versions, key=Version.sort_key)`` puts ``live`` after every number.
     """
 
     number: int | None = None
@@ -31,7 +31,7 @@ class Version:
             raise ValueError(f"version number must be >= 1, got {self.number}")
 
     @property
-    def is_last(self) -> bool:
+    def is_live(self) -> bool:
         return self.number is None
 
     def sort_key(self) -> tuple[int, int]:
@@ -39,22 +39,22 @@ class Version:
 
     @classmethod
     def parse(cls, text: str) -> Version:
-        """``last`` / ``latest`` (any case) or ``vNNN``."""
-        if text.strip().lower() in ("last", "latest"):
+        """``live`` / ``latest`` (any case) or ``vNNN``."""
+        if text.strip().lower() in ("live", "latest"):
             return cls(None)
         match = _VERSION_RE.match(text.strip())
         if match is None:
-            raise ValueError(f"not a version (expected last or vNNN): {text!r}")
+            raise ValueError(f"not a version (expected live or vNNN): {text!r}")
         return cls(int(match.group(1)))
 
     def label(self, padding: int = 3) -> str:
-        """``last`` or ``v`` + zero padded number; the padding is the provider's choice."""
+        """``live`` or ``v`` + zero padded number; the padding is the provider's choice."""
         if self.number is None:
-            return "last"
+            return "live"
         return f"v{self.number:0{padding}d}"
 
 
-LAST = Version(None)
+LIVE = Version(None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,14 +83,14 @@ class Traits:
 class Location:
     """Result of a resolve: an absolute path and the concrete version it points to.
 
-    ``version`` is the resolved number (``last`` read through to ``v003``) when the provider
-    knows it, else ``LAST``.
+    ``version`` is the resolved number (``live`` read through to ``v003``) when the provider
+    knows it, else ``LIVE``.
     """
 
     ref: EntityRef
     traits: Traits
     path: str
-    version: Version = LAST
+    version: Version = LIVE
 
     def __post_init__(self) -> None:
         if not self.path:
@@ -99,10 +99,10 @@ class Location:
 
 @runtime_checkable
 class Locations(Protocol):
-    def resolve(self, ref: EntityRef, traits: Traits, version: Version = LAST) -> Location | None:
-        """Path of ``version`` (default ``last``); None when nothing is published."""
+    def resolve(self, ref: EntityRef, traits: Traits, version: Version = LIVE) -> Location | None:
+        """Path of ``version`` (default ``live``); None when nothing is published."""
         ...
 
     def list_versions(self, ref: EntityRef, traits: Traits) -> list[Version]:
-        """Published versions, oldest first, never containing ``LAST``."""
+        """Published versions, oldest first, never containing ``LIVE``."""
         ...

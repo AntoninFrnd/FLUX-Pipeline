@@ -10,7 +10,7 @@ from pathlib import Path
 
 from core import tokens_store as tok
 from features.usd_assembler import assembly_v2 as av
-from features.usd_assembler.component_auto import add_proposed, component_last
+from features.usd_assembler.component_auto import add_proposed, component_live
 from features.usd_assembler.inspect import composition
 from features.usd_export import LightAsset, MeshData, SkeletonData, publish_light_asset
 from flux_naming import layout
@@ -52,7 +52,7 @@ class Composition(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_component_tree_layers_and_variants(self) -> None:
-        comp = composition(component_last(self.project, "utah"))
+        comp = composition(component_live(self.project, "utah"))
         self.assertEqual(comp["default_prim"], "utah")
         tree = comp["tree"]
         # GEO only, no skin: the root stays an Xform, RIG makes it a SkelRoot (ADR 0034).
@@ -71,7 +71,7 @@ class Composition(unittest.TestCase):
     def test_assembly_stops_at_instances(self) -> None:
         av.create_assembly(self.project, "town")
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])
-        comp = composition(av.assembly_dir(self.project, "town") / "last" / "proj_set_town_assembly_last.usda")
+        comp = composition(av.assembly_dir(self.project, "town") / "live" / "proj_set_town_assembly_live.usda")
         town = comp["tree"]
         self.assertEqual(town["kind"], "assembly")
         inst = town["children"][0]["children"][0]

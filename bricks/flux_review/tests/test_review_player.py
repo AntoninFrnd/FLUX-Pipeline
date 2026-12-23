@@ -89,7 +89,7 @@ class KeyframePlayerTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = Path(self._tmp.name) / "anim" / "ref"
         self.dir.mkdir(parents=True)
-        for name in ("v001.mp4", "v002.mp4", "LAST.mp4", "notes.txt"):
+        for name in ("v001.mp4", "v002.mp4", "LIVE.mp4", "notes.txt"):
             (self.dir / name).write_bytes(b"x")
         self.exe = Path(self._tmp.name) / "KeyframePro.exe"
         self.exe.write_bytes(b"")

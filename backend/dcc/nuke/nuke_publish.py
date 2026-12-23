@@ -49,7 +49,7 @@ def build_nuke_output_path(
 ) -> tuple[Path, int] | tuple[None, None]:
     """Resolve the versioned output path a Nuke Write should render to.
 
-    Single file : dest/<base>_vNNN.ext  (immutable, LAST derived after the render)
+    Single file : dest/<base>_vNNN.ext  (immutable, LIVE derived after the render)
     Sequence    : dest/<base>_vNNN/<base>_vNNN.%0Nd.ext  (Nuke printf frame token)
     Returns (path, version) or (None, None).
     """

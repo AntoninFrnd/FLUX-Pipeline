@@ -4,7 +4,7 @@
 # the USD library (same data as FLUX "Bibliotheque"), and a free file path. This
 # module serves the last two: compact menu items, and item/version -> file + the
 # facts (skeleton) the HDA needs to pick usdimport vs KineFX character import.
-# Library files are generated USD products (ADR 0097): {entity}/usd/{product}/{vNNN|last}/.
+# Library files are generated USD products (ADR 0097): {entity}/usd/{product}/{vNNN|live}/.
 
 from __future__ import annotations
 
@@ -23,14 +23,14 @@ _KIND_OF_PRODUCT = {v: k for k, v in _PRODUCT_OF_KIND.items()}
 
 
 def _versions(versions) -> list[str]:
-    from flux_naming.constants import LAST_LABEL
+    from flux_naming.constants import LIVE_LABEL
 
-    return [LAST_LABEL] + sorted(versions or [], reverse=True)
+    return [LIVE_LABEL] + sorted(versions or [], reverse=True)
 
 
 def library_items(project_path: str | Path) -> list[dict[str, Any]]:
     """[{"key": "component:<name>" | "assembly:<name>" | "shot:<seq>/<shot>", "label", "name",
-    "kind": "asset" | "decor" | "shot", "type", "seq", "versions": ["last", "vNNN"...]}].
+    "kind": "asset" | "decor" | "shot", "type", "seq", "versions": ["live", "vNNN"...]}].
 
     kind / type / seq feed the importer's Type, Classe and Sequence menus (the maintainer
     2026-09-19: one flat menu was unreadable). Shots are listed once their stage
@@ -40,7 +40,7 @@ def library_items(project_path: str | Path) -> list[dict[str, Any]]:
     lib = build_library(project_path)
     items: list[dict] = []
     for comp in lib.get("components", []):
-        if not comp.get("last") and not comp.get("versions"):
+        if not comp.get("live") and not comp.get("versions"):
             continue
         items.append({"key": f"component:{comp['name']}", "name": comp["name"],
                       "label": f"Component  {comp['name']}", "kind": "asset",
@@ -60,7 +60,7 @@ def _shot_items(project_path: str | Path) -> list[dict]:
     items = []
     for seq, shot in shot_keys(Path(project_path)):
         versions = ss.stage_versions(project_path, seq, shot)
-        if not versions and not ss.last_file(project_path, seq, shot).is_file():
+        if not versions and not ss.live_file(project_path, seq, shot).is_file():
             continue
         items.append({"key": f"shot:{seq}/{shot}", "name": shot, "label": f"Shot  {seq} {shot}",
                       "kind": "shot", "type": "", "seq": seq, "versions": _versions(versions)})
@@ -82,9 +82,9 @@ def _item_entity(project: Path, kind: str, name: str) -> dict | None:
     return {"project": project_token(project), "type": type_, "name": name}
 
 
-def resolve_library_item(project_path: str | Path, key: str, version: str = "last") -> dict[str, Any]:
+def resolve_library_item(project_path: str | Path, key: str, version: str = "live") -> dict[str, Any]:
     """Return {"ok", "path", "kind", "has_skel", "prim_path"} or {"ok": False, "error"}.
-    *version*: "last" (the ADR 0017 pointer layer) or a frozen vNNN."""
+    *version*: "live" (the ADR 0017 pointer layer) or a frozen vNNN."""
     from flux_naming import layout
     from flux_naming.naming import is_version_label
 
@@ -108,7 +108,7 @@ def resolve_library_item(project_path: str | Path, key: str, version: str = "las
 
 
 def product_of_file(project_path: str | Path, file: str | Path) -> dict | None:
-    """parse_product_filename() of *file* when it is the vNNN entry or the last/ layer of a
+    """parse_product_filename() of *file* when it is the vNNN entry or the live/ layer of a
     generated USD product of the project (its path is rebuilt from its name), else None."""
     from flux_naming import layout
     from flux_naming.naming import parse_product_filename
@@ -125,12 +125,12 @@ def importer_source_for_file(project_path: str | Path, file: str | Path) -> dict
     """flux_importer HDA parms that point at *file* (2026-09-17: "Ouvrir dans
     Houdini" must give an importer whose asset can be changed).
 
-    * component / assembly / shot stage entry (last or vNNN) -> {"source_mode": "library", ...}
+    * component / assembly / shot stage entry (live or vNNN) -> {"source_mode": "library", ...}
     * step publish the tokens resolve back to                -> {"source_mode": "tokens", "flux_<key>"...}
     * anything else (a sublayer, a free file)                 -> {"source_mode": "file", "free_path"}
     """
     from features.importer.api import ENTITY_KEYS, path_to_tokens, resolve_import_path
-    from flux_naming.constants import LAST_LABEL
+    from flux_naming.constants import LIVE_LABEL
 
     project = Path(str(Path(project_path).resolve()))
     target = Path(str(Path(file).resolve()))
@@ -147,7 +147,7 @@ def importer_source_for_file(project_path: str | Path, file: str | Path) -> dict
         rel_parts = []
     tok = path_to_tokens(project, rel_parts) if rel_parts else {}
     if tok.get("step") and tok.get("task") and (tok.get("name") or tok.get("shot")):
-        version = tok.get("version") or LAST_LABEL
+        version = tok.get("version") or LIVE_LABEL
         entity = {k: tok[k] for k in ENTITY_KEYS}
         r = resolve_import_path(project, entity, version)
         if r.get("ok") and r.get("path") and Path(str(Path(r["path"]).resolve())) == target:

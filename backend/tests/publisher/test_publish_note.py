@@ -28,8 +28,8 @@ class PublishNote(unittest.TestCase):
         self.folder = self.project / "assets/char/dingo/geo/modeling/main"
         (self.folder / "v002").mkdir(parents=True)
         (self.folder / "v002" / "proj_char_dingo_geo_modeling_main_v002.usda").write_text("x")
-        (self.folder / "last").mkdir()
-        (self.folder / "last" / "proj_char_dingo_geo_modeling_main_last.usda").write_text("x")
+        (self.folder / "live").mkdir()
+        (self.folder / "live" / "proj_char_dingo_geo_modeling_main_live.usda").write_text("x")
         patcher = mock.patch("core.publish_store.modif_log.read_logs",
                                     side_effect=lambda f: _LOGS if Path(f) == self.folder else [])
         patcher.start()
@@ -42,7 +42,7 @@ class PublishNote(unittest.TestCase):
         return publisher.file_log(self.project, "assets/char/dingo/geo/modeling/main/" + rel)
 
     def test_file_log_returns_matched_and_folder(self) -> None:
-        r = self._log("last/proj_char_dingo_geo_modeling_main_last.usda")
+        r = self._log("live/proj_char_dingo_geo_modeling_main_live.usda")
         # matched: entries whose name matches the file's base.
         self.assertEqual(len(r["matched"]), 2)
         # folder_log: everything in this folder's modif_logs.json (all 3 entries).
@@ -50,8 +50,8 @@ class PublishNote(unittest.TestCase):
         self.assertEqual(r["folder_path"], str(self.folder))
         self.assertEqual(r["base"], "proj_char_dingo_geo_modeling_main")
 
-    def test_last_shows_the_newest_note(self) -> None:
-        note = self._note("last/proj_char_dingo_geo_modeling_main_last.usda")
+    def test_live_shows_the_newest_note(self) -> None:
+        note = self._note("live/proj_char_dingo_geo_modeling_main_live.usda")
         self.assertEqual((note["base"], note["version"]), ("proj_char_dingo_geo_modeling_main", None))
         self.assertEqual(note["latest"]["modification"], "fix uv")
         self.assertEqual([e["version"] for e in note["history"]], ["v003", "v002"])
@@ -63,7 +63,7 @@ class PublishNote(unittest.TestCase):
             self.assertEqual(note["latest"]["user"], "LOU", rel)
 
     def test_no_log_no_note(self) -> None:
-        note = publisher.publish_notes(self.project, "assets/char/dingo/rig/rigging/main/last/proj_char_dingo_rig_rigging_main_last.usda")
+        note = publisher.publish_notes(self.project, "assets/char/dingo/rig/rigging/main/live/proj_char_dingo_rig_rigging_main_live.usda")
         self.assertIsNone(note["latest"])
         self.assertEqual(note["history"], [])
 

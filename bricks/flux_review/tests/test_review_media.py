@@ -16,17 +16,17 @@ class MediaFilesTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.folder = Path(self._tmp.name) / "anim" / "ref"
         self.folder.mkdir(parents=True)
-        for name in ("v001.mp4", "v002.mp4", "LAST.mp4", "notes.txt"):
+        for name in ("v001.mp4", "v002.mp4", "LIVE.mp4", "notes.txt"):
             (self.folder / name).write_bytes(b"x")
 
-    def test_folder_videos_skip_last_copy(self):
+    def test_folder_videos_skip_live_copy(self):
         self.assertEqual([f.name for f in folder_videos(self.folder)], ["v001.mp4", "v002.mp4"])
 
-    def test_last_kept_without_versions(self):
+    def test_live_kept_without_versions(self):
         other = Path(self._tmp.name) / "other"
         other.mkdir()
-        (other / "last.mov").write_bytes(b"x")
-        self.assertEqual([f.name for f in folder_videos(other)], ["last.mov"])
+        (other / "live.mov").write_bytes(b"x")
+        self.assertEqual([f.name for f in folder_videos(other)], ["live.mov"])
 
     def test_split_reports_missing_and_unsupported(self):
         ok, skipped = split_items(

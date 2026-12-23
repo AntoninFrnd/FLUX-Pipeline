@@ -1,13 +1,13 @@
-"""Freeze LAST -> vNNN before a farm submission (ADR 0009 / 0017), and the render version folders.
+"""Freeze LIVE -> vNNN before a farm submission (ADR 0009 / 0017), and the render version folders.
 
-The farm must only read immutable vNNN files: a LAST pointer can move while a job renders, and the frames would then
+The farm must only read immutable vNNN files: a LIVE pointer can move while a job renders, and the frames would then
 mix two versions.
 
-  * Shot: regenerate the shot stage frozen (vNNN paths instead of LAST for every department layer and asset).
-  * Any USD: a LAST pointer picked by the user is replaced by its vNNN.
+  * Shot: regenerate the shot stage frozen (vNNN paths instead of LIVE for every department layer and asset).
+  * Any USD: a LIVE pointer picked by the user is replaced by its vNNN.
 
-Then the whole dependency closure is audited: LAST pointers still reachable deeper (a department vNNN that references
-an asset LAST) and unresolved paths are reported as warnings, never blocking.
+Then the whole dependency closure is audited: LIVE pointers still reachable deeper (a department vNNN that references
+an asset LIVE) and unresolved paths are reported as warnings, never blocking.
 """
 
 from __future__ import annotations
@@ -19,72 +19,72 @@ from pathlib import Path
 from flux_runtime.json_files import JsonEntry
 from flux_runtime.logs import get_logger
 
-from flux_render.core.ports import LastTarget, ShotStages
+from flux_render.core.ports import LiveTarget, ShotStages
 from flux_render.infrastructure.usd_audit import Audit, audit_dependencies
 
 log = get_logger(__name__)
 
-# The pipe's LAST folder and suffix: last/<base>_last<ext>.
-LAST_LABEL = "last"
+# The pipe's LIVE folder and suffix: live/<base>_live<ext>.
+LIVE_LABEL = "live"
 RENDER_STEP = "render"
 FREEZE_AT_START_SCRIPT = Path(__file__).resolve().parents[1] / "farm_scripts" / "flux_freeze_at_start.py"
 _VERSION_DIR = re.compile(r"^v(\d{3,})$")
 
 
-def is_last_pointer(path: Path) -> bool:
-    """last/<base>_last<ext>: the folder and the suffix, never a substring of the name."""
+def is_live_pointer(path: Path) -> bool:
+    """live/<base>_live<ext>: the folder and the suffix, never a substring of the name."""
     path = Path(path)
-    return path.parent.name == LAST_LABEL and path.stem.endswith(f"_{LAST_LABEL}")
+    return path.parent.name == LIVE_LABEL and path.stem.endswith(f"_{LIVE_LABEL}")
 
 
-def resolve_last(path: Path, last_target: LastTarget) -> Path:
-    """The vNNN a LAST pointer targets (the file itself when it is not a pointer or its target is missing)."""
+def resolve_live(path: Path, live_target: LiveTarget) -> Path:
+    """The vNNN a LIVE pointer targets (the file itself when it is not a pointer or its target is missing)."""
     path = Path(path)
-    if not is_last_pointer(path):
+    if not is_live_pointer(path):
         return path
-    target = last_target(path)
+    target = live_target(path)
     if target and (path.parent / target).is_file():
         return path.parent / target
     return path
 
 
 def _warnings(audit: Audit) -> list[str]:
-    out = [f"LAST encore lu par le rendu (non fige) : {p}" for p in audit["last_pointers"]]
+    out = [f"LIVE encore lu par le rendu (non fige) : {p}" for p in audit["live_pointers"]]
     return out + [f"Fichier introuvable : {p}" for p in audit["unresolved"]]
 
 
 def _audited(usd: Path, info: JsonEntry, earlier: list[str] | None = None) -> JsonEntry:
-    audit = audit_dependencies(usd, is_last_pointer)
+    audit = audit_dependencies(usd, is_live_pointer)
     return {"usd": str(usd), **info, "audit": audit, "warnings": [*(earlier or []), *_warnings(audit)]}
 
 
-def freeze_usd(usd_path: Path, last_target: LastTarget, *, freeze: bool = True) -> JsonEntry:
-    """Pick the vNNN behind a LAST pointer, then audit what the job will read."""
+def freeze_usd(usd_path: Path, live_target: LiveTarget, *, freeze: bool = True) -> JsonEntry:
+    """Pick the vNNN behind a LIVE pointer, then audit what the job will read."""
     usd_path = Path(usd_path)
-    frozen = resolve_last(usd_path, last_target) if freeze else usd_path
-    if freeze and frozen == usd_path and is_last_pointer(usd_path):
-        log.warning("LAST pointer without a readable target: %s", usd_path)
-    return _audited(frozen, {"frozen": not is_last_pointer(frozen)})
+    frozen = resolve_live(usd_path, live_target) if freeze else usd_path
+    if freeze and frozen == usd_path and is_live_pointer(usd_path):
+        log.warning("LIVE pointer without a readable target: %s", usd_path)
+    return _audited(frozen, {"frozen": not is_live_pointer(frozen)})
 
 
 def freeze_shot(
     stages: ShotStages, project_path: Path, seq: str, shot: str, *, user: str = "", freeze: bool = True
 ) -> JsonEntry:
-    """Shot stage to render: a frozen stage version (default) or the current LAST."""
+    """Shot stage to render: a frozen stage version (default) or the current LIVE."""
     if not freeze:
-        last = stages.shot_last_file(project_path, seq, shot)
-        if not last.is_file():
+        live = stages.shot_live_file(project_path, seq, shot)
+        if not live.is_file():
             raise FileNotFoundError(f"Pas de stage pour le shot {seq}/{shot}")
-        return _audited(last, {"version": None, "frozen": False})
+        return _audited(live, {"version": None, "frozen": False})
     entry, result = _new_stage(stages, project_path, seq, shot, user, frozen=True)
     return _audited(entry, {"version": result.get("version"), "frozen": True}, list(result.get("warnings") or []))
 
 
 def live_shot(stages: ShotStages, project_path: Path, seq: str, shot: str, *, user: str = "") -> JsonEntry:
-    """Shot stage still reading LAST, regenerated now (casting and departments as at the click).
+    """Shot stage still reading LIVE, regenerated now (casting and departments as at the click).
 
-    For a scheduled job frozen when it starts: the blade replaces its LAST paths then
-    (farm_scripts/flux_freeze_at_start.py). A version, not the shot LAST: that pointer may target a
+    For a scheduled job frozen when it starts: the blade replaces its LIVE paths then
+    (farm_scripts/flux_freeze_at_start.py). A version, not the shot LIVE: that pointer may target a
     frozen stage written by an earlier submit.
     """
     entry, result = _new_stage(stages, project_path, seq, shot, user, frozen=False)
@@ -112,9 +112,9 @@ def copy_freeze_script(job_dir: Path) -> Path:
 
 
 def publish_folder(usd_path: Path) -> Path:
-    """Publish folder of a published USD: the parent of its last/ or vNNN/ folder, else its own folder."""
+    """Publish folder of a published USD: the parent of its live/ or vNNN/ folder, else its own folder."""
     parent = Path(usd_path).parent
-    if parent.name == LAST_LABEL or _VERSION_DIR.match(parent.name):
+    if parent.name == LIVE_LABEL or _VERSION_DIR.match(parent.name):
         return parent.parent
     return parent
 

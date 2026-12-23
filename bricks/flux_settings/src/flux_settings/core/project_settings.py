@@ -1,6 +1,6 @@
 """The editable part of a project's project.json (ADR 0006): which keys, how a change merges, which values pass.
 
-Only PROJECT_KEYS can be changed here (fps, resolution, USD units, OCIO, env, LAST storage of ADR 0017);
+Only PROJECT_KEYS can be changed here (fps, resolution, USD units, OCIO, env, LIVE storage of ADR 0017);
 project_id, schema_version and created_at never change. The pipe's own schema check runs beside these rules.
 """
 
@@ -12,7 +12,7 @@ from typing import cast
 PROJECT_KEYS = ("fps", "resolution", "usd", "ocio_config", "env", "storage")
 
 # Objects a change replaces whole: a key removed from them must go away, not survive a merge.
-_REPLACED_WHOLE = ("env", "last_mode")
+_REPLACED_WHOLE = ("env", "live_mode")
 
 ProjectData = dict[str, object]
 
@@ -28,8 +28,8 @@ def editable_values(data: ProjectData, default_link_threshold_gb: float) -> Proj
         "ocio_config": data.get("ocio_config", ""),
         "env": data.get("env") or {},
         "storage": {
-            "last_mode": storage.get("last_mode") or {},
-            "last_link_threshold_gb": storage.get("last_link_threshold_gb", default_link_threshold_gb),
+            "live_mode": storage.get("live_mode") or {},
+            "live_link_threshold_gb": storage.get("live_link_threshold_gb", default_link_threshold_gb),
         },
     }
 
@@ -51,22 +51,22 @@ def merge(base: Mapping[str, object], patch: Mapping[str, object]) -> ProjectDat
     return merged
 
 
-def value_errors(data: ProjectData, last_modes: tuple[str, ...]) -> list[str]:
+def value_errors(data: ProjectData, live_modes: tuple[str, ...]) -> list[str]:
     """The errors of the storage and env values, which the project.json schema does not check."""
     errors: list[str] = []
     storage = _as_object(data.get("storage"))
 
-    modes = storage.get("last_mode", {})
+    modes = storage.get("live_mode", {})
     if not isinstance(modes, dict):
-        errors.append("storage/last_mode : objet {extension: mode} attendu")
+        errors.append("storage/live_mode : objet {extension: mode} attendu")
     else:
         for extension, mode in cast("dict[str, object]", modes).items():
-            if mode not in last_modes:
-                errors.append(f"storage/last_mode/{extension} : {mode!r} n'est pas un mode ({', '.join(last_modes)})")
+            if mode not in live_modes:
+                errors.append(f"storage/live_mode/{extension} : {mode!r} n'est pas un mode ({', '.join(live_modes)})")
 
-    threshold = storage.get("last_link_threshold_gb")
+    threshold = storage.get("live_link_threshold_gb")
     if threshold is not None and not _is_positive_number(threshold):
-        errors.append("storage/last_link_threshold_gb : nombre positif attendu")
+        errors.append("storage/live_link_threshold_gb : nombre positif attendu")
 
     env = data.get("env", {})
     if isinstance(env, dict) and not all(isinstance(text, str) for text in cast("dict[str, object]", env).values()):

@@ -13,7 +13,7 @@ from pxr import Sdf, Usd, UsdGeom
 
 from core import tokens_store as tok
 from features.usd_assembler import assembly_v2 as av
-from features.usd_assembler.component_auto import add_proposed, component_last
+from features.usd_assembler.component_auto import add_proposed, component_live
 from features.usd_assembler.extents import compute_extents_hint
 from features.usd_export import LightAsset, MeshData, SkeletonData, publish_light_asset
 from flux_naming import layout
@@ -55,11 +55,11 @@ class ExtentsHint(unittest.TestCase):
         publish_light_asset(_asset(), self.project, fmt="usda", dest_dir=layout.variant_dir(self.project, toks),
                             base_name="proj_char_utah_geo_modeling_main")
         add_proposed(self.project, "utah", ["geo"])
-        self.component = component_last(self.project, "utah")
+        self.component = component_live(self.project, "utah")
 
-    def _entry(self, last: Path) -> Path:
-        layer = Sdf.Layer.FindOrOpen(str(last))
-        return (last.parent / layer.subLayerPaths[0]).resolve()
+    def _entry(self, live: Path) -> Path:
+        layer = Sdf.Layer.FindOrOpen(str(live))
+        return (live.parent / layer.subLayerPaths[0]).resolve()
 
     def test_component_entry_carries_the_geometry_bound(self) -> None:
         hint = _hint(self._entry(self.component))
@@ -77,8 +77,8 @@ class ExtentsHint(unittest.TestCase):
     def test_assembly_bound_comes_from_component_hints(self) -> None:
         av.create_assembly(self.project, "town")
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])
-        last = av.assembly_dir(self.project, "town") / "last" / "proj_set_town_assembly_last.usda"
-        hint = _hint(self._entry(last))
+        live = av.assembly_dir(self.project, "town") / "live" / "proj_set_town_assembly_live.usda"
+        hint = _hint(self._entry(live))
         self.assertIsNotNone(hint)
         self.assertEqual(tuple(hint[1]), (2.0, 3.0, 0.0))
 

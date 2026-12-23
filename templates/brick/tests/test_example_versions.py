@@ -13,7 +13,7 @@ class VersionNameTests(unittest.TestCase):
         self.assertEqual(format_version(3), "v003")
 
     def test_refuses_other_names(self):
-        for name in ("last", "v", "vx01", "012"):
+        for name in ("live", "v", "vx01", "012"):
             with self.subTest(name=name), self.assertRaises(VersionNameError):
                 parse_version(name)
 

@@ -1,6 +1,6 @@
 """What the render brick asks of the pipe it runs in (ADR 0096, engine + ports).
 
-The freeze before a submit needs the pipe's publish store: the target of a LAST pointer, and the shot stage
+The freeze before a submit needs the pipe's publish store: the target of a LIVE pointer, and the shot stage
 writer (a frozen or a live stage version). The FLUX backend plugs in core.publish_store and features.usd; the brick's
 own command line does not freeze (job scripts, sequences, environment and Shares only).
 """
@@ -13,8 +13,8 @@ from typing import Protocol
 
 from flux_runtime.json_files import JsonEntry
 
-# The vNNN file name a LAST pointer targets ("<base>_v003.usda"), None when it cannot be read.
-LastTarget = Callable[[Path], str | None]
+# The vNNN file name a LIVE pointer targets ("<base>_v003.usda"), None when it cannot be read.
+LiveTarget = Callable[[Path], str | None]
 
 
 class ShotStages(Protocol):
@@ -24,6 +24,6 @@ class ShotStages(Protocol):
         """Write a new stage version: {"entry": Path | None, "version": ..., "warnings": [...]}."""
         ...
 
-    def shot_last_file(self, project_path: Path, seq: str, shot: str) -> Path:
-        """The shot stage LAST pointer (it may not exist)."""
+    def shot_live_file(self, project_path: Path, seq: str, shot: str) -> Path:
+        """The shot stage LIVE pointer (it may not exist)."""
         ...

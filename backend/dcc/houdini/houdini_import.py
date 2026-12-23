@@ -270,7 +270,7 @@ def _fallback_node_type(resolved_path: str) -> str:
 def create_flux_importer_node(
     project: str = "",
     entity: dict[str, Any] | None = None,
-    version: str = "last",
+    version: str = "live",
     resolved_path: str = "",
     *,
     client: HoudiniClient | None = None,
@@ -293,7 +293,7 @@ def create_flux_importer_node(
     """
     entity = entity or {}
     parms = {f"flux_{k}": str(v) for k, v in entity.items() if v}
-    parms["flux_version"] = version or "last"
+    parms["flux_version"] = version or "live"
     node_label = entity.get("name") or entity.get("shot") or "import"
     fb_type = _fallback_node_type(resolved_path)
     fb_file = str(resolved_path).replace("\\", "/") if resolved_path else ""

@@ -1,7 +1,7 @@
 flux_flow: 2
 name: zb_publish
 label: zbPublish
-description: "Publish ZBrush (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher ZBrush, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
+description: "Publish ZBrush (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher ZBrush, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
 node_type: dcc.zb_publish
 interface:
   inputs:

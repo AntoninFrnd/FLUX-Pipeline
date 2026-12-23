@@ -571,7 +571,7 @@ class HoudiniFluxImporterCreateRequest(BaseModel):
     step: str = ""
     task: str = ""
     variant: str = ""
-    version: str = "last"
+    version: str = "live"
     # Exact project-relative path of the file the user selected in the folder
     # manager. Used to re-path a selected node with the file they actually picked
     # (the token flow below resolves to a default format/version and can pick a
@@ -675,7 +675,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
     if req.project and req.step and ((req.type and req.name) or (req.seq and req.shot)):
         pp = paths.get_project_path(req.project)
         if pp.exists():
-            r = importer_api.resolve_import_path(pp, entity, req.version or "last")
+            r = importer_api.resolve_import_path(pp, entity, req.version or "live")
             if r.get("ok"):
                 resolved_path = str(r.get("path") or "")
 
@@ -786,7 +786,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
 
     result = await loop.run_in_executor(
         None,
-        lambda: houdini_import.create_flux_importer_node(req.project, entity, req.version or "last", resolved_path),
+        lambda: houdini_import.create_flux_importer_node(req.project, entity, req.version or "live", resolved_path),
     )
     if not result.get("ok"):
         raise HTTPException(status_code=503, detail=result.get("error", "Create node failed"))
@@ -1133,7 +1133,7 @@ class MayaUpdateImportsRequest(BaseModel):
 
 @router.post("/maya/update-imports")
 async def maya_update_imports(req: MayaUpdateImportsRequest) -> JsonDict:
-    """Bring the FLUX imports of the Maya scene to their LAST (X4): each tagged import whose
+    """Bring the FLUX imports of the Maya scene to their LIVE (X4): each tagged import whose
     published file changed is re-imported in place (same parent and transform); vNNN
     imports stay frozen. Called by the shelf button "MAJ" of the Maya that asks.
     The logic lives in dcc/maya/maya_hub.py (shared with the Flows node mayUpdateRef)."""
@@ -1260,7 +1260,7 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
     """Light layered UsdSkel export: Maya extracts raw data, the backend authors USD.
 
     Maya writes a JSON envelope (no pxr in Maya); the hub rebuilds the LightAsset and
-    publishes it with pxr into {asset}/model/usd as the active LAST set.
+    publishes it with pxr into {asset}/model/usd as the active LIVE set.
     """
 
     project_path = _existing_project(req.project_name, status=400)
@@ -1334,7 +1334,7 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
             raise HTTPException(status_code=500, detail=f"Export USD léger échoué{reason}")
 
         # Author + publish with pxr, backend-side (Maya stays pxr-free). The destination is
-        # the publish's {variant} folder: an immutable vNNN/ folder + a last/ pointer layer
+        # the publish's {variant} folder: an immutable vNNN/ folder + a live/ pointer layer
         # (published versions are never rewritten).
         from features.usd.api import light_asset_from_dict, publish_light_asset  # noqa: PLC0415  USD, loaded on use
 
@@ -1815,7 +1815,7 @@ class NukeImportRequest(BaseModel):
     step: str = ""
     task: str = ""
     variant: str = ""
-    version: str = "last"
+    version: str = "live"
     first: int | None = None
     last: int | None = None
     colorspace: str | None = None
@@ -2634,9 +2634,9 @@ class ImporterEntityQuery(BaseModel):
 
 
 @router.get("/houdini/importer/resolve")
-async def houdini_importer_resolve(q: Annotated[ImporterEntityQuery, Depends()], version: str = "last") -> JsonDict:
+async def houdini_importer_resolve(q: Annotated[ImporterEntityQuery, Depends()], version: str = "live") -> JsonDict:
     """Resolve an entity (type/name or [ep/]seq/shot + step/task/variant) and a
-    version ('last' or vNNN) to an absolute file path on disk."""
+    version ('live' or vNNN) to an absolute file path on disk."""
 
     project_path = _existing_project(q.project)
     loop = asyncio.get_running_loop()
@@ -2674,7 +2674,7 @@ async def houdini_importer_library(project: str) -> JsonDict:
 
 
 @router.get("/houdini/importer/library_resolve")
-async def houdini_importer_library_resolve(project: str, key: str, version: str = "last") -> JsonDict:
+async def houdini_importer_library_resolve(project: str, key: str, version: str = "live") -> JsonDict:
     """Library item + version -> file ($FLUX token when portable) + has_skel."""
 
     project_path = _existing_project(project)
@@ -2709,7 +2709,7 @@ async def houdini_importer_variants(q: Annotated[ImporterEntityQuery, Depends()]
 
 @router.get("/houdini/importer/versions")
 async def houdini_importer_versions(q: Annotated[ImporterEntityQuery, Depends()]) -> JsonDict:
-    """Version labels on disk for the entity: 'last' first, then vNNN descending."""
+    """Version labels on disk for the entity: 'live' first, then vNNN descending."""
 
     project_path = _existing_project(q.project)
     loop = asyncio.get_running_loop()
@@ -2889,7 +2889,7 @@ async def houdini_shot_switch_shots(project: str) -> JsonDict:
 
     if actions_switch.portable_paths_enabled():
         for s in shots:
-            s["last"] = paths.to_flux_token(s["last"])
+            s["live"] = paths.to_flux_token(s["live"])
             s["files"] = {v: paths.to_flux_token(p) for v, p in s["files"].items()}
     return {"shots": shots}
 
@@ -2923,7 +2923,7 @@ async def houdini_shot_light_publish(req: ShotLightPublishRequest) -> JsonDict:
         "ok": True,
         "base": res["base"],
         "version": res["version"],
-        "last": str(res["last"] or ""),
+        "live": str(res["live"] or ""),
         "stage": res["stage"],
         "warnings": res.get("warnings", []),
     }

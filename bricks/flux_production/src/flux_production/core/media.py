@@ -1,15 +1,15 @@
 """Media rules of the /ref zones and of the published previews: accepted formats and file names.
 
 A /ref zone (flux_naming.constants.REF_DIR, at the root of a step or task folder) holds every deposit as
-vNNN.<ext> and a copy of the newest as last.<ext>. Published files (ADR 0097) are
-{variant}/last/<base>_last.<ext> and {variant}/vNNN/<base>_vNNN.<ext>.
+vNNN.<ext> and a copy of the newest as live.<ext>. Published files (ADR 0097) are
+{variant}/live/<base>_live.<ext> and {variant}/vNNN/<base>_vNNN.<ext>.
 """
 
 from __future__ import annotations
 
 import re
 
-from flux_naming.constants import LAST_LABEL
+from flux_naming.constants import LIVE_LABEL
 
 # What Chromium plays / shows inline. mov and mkv often carry codecs it cannot decode (ProRes, DNxHD): the
 # viewer then offers Keyframe Pro instead.
@@ -40,8 +40,8 @@ ALLOWED_EXTS = IMAGE_EXTS | VIDEO_EXTS
 MAX_DEPOSIT_BYTES = 500 * 1024 * 1024
 
 VERSION_STEM = re.compile(r"^v(\d+)$", re.IGNORECASE)
-REF_FILE_NAME = re.compile(rf"^(?:v\d+|{LAST_LABEL})\.[A-Za-z0-9]+$")
-PUBLISH_LAST_STEM = re.compile(rf"^(?P<prefix>.+)_{LAST_LABEL}$")
+REF_FILE_NAME = re.compile(rf"^(?:v\d+|{LIVE_LABEL})\.[A-Za-z0-9]+$")
+PUBLISH_LIVE_STEM = re.compile(rf"^(?P<prefix>.+)_{LIVE_LABEL}$")
 PUBLISH_VERSION_STEM = re.compile(r"^(?P<prefix>.+)_v(?P<num>\d+)$")
 VERSION_DIR = re.compile(r"^v\d+$")
 

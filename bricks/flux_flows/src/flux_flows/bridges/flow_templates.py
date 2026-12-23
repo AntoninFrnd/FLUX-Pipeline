@@ -71,7 +71,7 @@ PUBLISH = """\
 flux_flow: 2
 name: __PREFIX___publish
 label: __PREFIX__Publish
-description: "Publish __LABEL__ (bridge d'extension) : enregistre la scene dans un fichier temporaire __EXT__ puis la publie (vNNN + LAST). Le code d'enregistrement est a adapter au logiciel (node save)."
+description: "Publish __LABEL__ (bridge d'extension) : enregistre la scene dans un fichier temporaire __EXT__ puis la publie (vNNN + LIVE). Le code d'enregistrement est a adapter au logiciel (node save)."
 node_type: dcc.__PREFIX___publish
 interface:
   inputs:

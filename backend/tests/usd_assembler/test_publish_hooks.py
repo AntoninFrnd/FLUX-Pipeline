@@ -15,7 +15,7 @@ from core import tokens_store as tok
 from features.publisher.api import publish_file
 from core.publish_store.publish_layout import flat_version_path
 from features.usd.publish_hooks import proxy_sibling
-from features.usd_assembler.component_auto import component_last
+from features.usd_assembler.component_auto import component_live
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
 
@@ -73,9 +73,9 @@ class ProxyReachesTheAsset(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FLUX_PROXY_USD": "1", "FLUX_PROXY_REDUCTION": "0.9"}):
             version = self._publish_geo()
         self.assertTrue(version.is_file())
-        self.assertTrue(proxy_sibling(version).is_file())        # not on LAST, on the version
+        self.assertTrue(proxy_sibling(version).is_file())        # not on LIVE, on the version
 
-        stage = Usd.Stage.Open(str(component_last(self.project, "utah")))
+        stage = Usd.Stage.Open(str(component_live(self.project, "utah")))
         render, proxy = "/utah/geo/render/body", "/utah/geo/proxy/body"
         self.assertEqual(str(UsdGeom.Imageable(stage.GetPrimAtPath(render)).GetPurposeAttr().Get()), "render")
         self.assertEqual(str(UsdGeom.Imageable(stage.GetPrimAtPath(proxy)).GetPurposeAttr().Get()), "proxy")
@@ -86,7 +86,7 @@ class ProxyReachesTheAsset(unittest.TestCase):
             version = self._publish_geo()
         self.assertTrue(version.is_file())
         self.assertFalse(proxy_sibling(version).exists())
-        stage = Usd.Stage.Open(str(component_last(self.project, "utah")))
+        stage = Usd.Stage.Open(str(component_live(self.project, "utah")))
         self.assertTrue(stage.GetPrimAtPath("/utah/geo/render/body").IsValid())
         self.assertFalse(stage.GetPrimAtPath("/utah/geo/proxy/body").IsValid())
 

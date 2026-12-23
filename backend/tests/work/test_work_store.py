@@ -70,7 +70,7 @@ class WorkDir(unittest.TestCase):
 
     def test_a_step_made_by_hand_is_accepted_a_reserved_one_is_not(self) -> None:
         self.assertEqual(ws.work_dir(self.project, _shot("seq010", "sh020", "fxFire")).name, "fxFire")
-        for reserved in ("work", "last", "usd"):
+        for reserved in ("work", "live", "usd"):
             with self.assertRaises(ws.WorkError):
                 ws.work_dir(self.project, _shot("seq010", "sh020", reserved))
 

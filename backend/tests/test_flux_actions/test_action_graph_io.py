@@ -27,7 +27,7 @@ class ActionGraphIO(unittest.TestCase):
 
     def test_copy_publish_lists_files_and_hooks(self) -> None:
         kinds = {(e["kind"], e["label"]) for e in self.nodes["publish.publish"]["effects"]}
-        self.assertIn(("output", "LAST"), kinds)
+        self.assertIn(("output", "LIVE"), kinds)
         self.assertIn(("hook", "Proxy USD"), kinds)
         self.assertEqual(self.nodes["select.select"]["effects"], [])
 

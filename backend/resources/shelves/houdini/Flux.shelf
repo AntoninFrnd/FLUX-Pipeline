@@ -41,7 +41,7 @@ if pane is not None and pane.pwd() != parent:
   </tool>
 
   <tool name="flux_tool_export" label="FLUX Export" icon="opdef:/Sop/flux_exporter?IconSVG">
-    <helpText><![CDATA[Publish to FLUX (vNNN + LAST): SOP geometry, LOP stage, or an /obj geo object.]]></helpText>
+    <helpText><![CDATA[Publish to FLUX (vNNN + LIVE): SOP geometry, LOP stage, or an /obj geo object.]]></helpText>
     <script scriptType="python"><![CDATA[
 import hou
 

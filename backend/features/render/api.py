@@ -1,9 +1,9 @@
 """Public door of render: the only module other code imports from features.render.
 
 The engine is the flux_render brick (bricks/flux_render): Tractor job scripts and the external bridge, farm targeting
-and Shares, team settings over the studio environment, exit codes, freeze of LAST before a submit. This door plugs into
+and Shares, team settings over the studio environment, exit codes, freeze of LIVE before a submit. This door plugs into
 it what only the FLUX backend knows: where a project keeps render.json (core.paths), which environment file the studio
-links to (core.studio_config), the LAST pointer reader (core.publish_store), the shot stage writer (features.usd) and
+links to (core.studio_config), the LIVE pointer reader (core.publish_store), the shot stage writer (features.usd) and
 the shot render folder (core.tokens_store + flux_naming).
 
 Paths and the environment are read at each call, so a test that patches core.paths or environment_file is followed.
@@ -153,28 +153,28 @@ class _UsdStages:
 
         return usd_api.write_stage(project_path, seq, shot, user=user, frozen=frozen)
 
-    def shot_last_file(self, project_path: Path, seq: str, shot: str) -> Path:
+    def shot_live_file(self, project_path: Path, seq: str, shot: str) -> Path:
         from features.usd import api as usd_api  # noqa: PLC0415  heavy (pxr), only loaded by a submit
 
-        return Path(usd_api.shot_last_file(project_path, seq, shot))
+        return Path(usd_api.shot_live_file(project_path, seq, shot))
 
 
-def _last_target(path: Path) -> str | None:
+def _live_target(path: Path) -> str | None:
     return (usd_pointer.read_layer_flux(path) or {}).get("target")
 
 
 def freeze_usd(usd_path: Path, *, freeze: bool = True) -> dict[str, object]:
-    """Pick the vNNN behind a LAST pointer, then audit what the job will read."""
-    return brick_freeze.freeze_usd(usd_path, _last_target, freeze=freeze)
+    """Pick the vNNN behind a LIVE pointer, then audit what the job will read."""
+    return brick_freeze.freeze_usd(usd_path, _live_target, freeze=freeze)
 
 
 def freeze_shot(project_path: Path, seq: str, shot: str, *, user: str = "", freeze: bool = True) -> dict[str, object]:
-    """Shot stage to render: a frozen stage version (default) or the current LAST."""
+    """Shot stage to render: a frozen stage version (default) or the current LIVE."""
     return brick_freeze.freeze_shot(_UsdStages(), project_path, seq, shot, user=user, freeze=freeze)
 
 
 def live_shot(project_path: Path, seq: str, shot: str, *, user: str = "") -> dict[str, object]:
-    """Shot stage still reading LAST, regenerated now (a scheduled job freezes it on the blade)."""
+    """Shot stage still reading LIVE, regenerated now (a scheduled job freezes it on the blade)."""
     return brick_freeze.live_shot(_UsdStages(), project_path, seq, shot, user=user)
 
 

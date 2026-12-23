@@ -44,14 +44,14 @@ class LayoutPublish(unittest.TestCase):
     def _translation(self, stage: Usd.Stage, prim: str) -> Gf.Vec3d:
         return UsdGeom.Xformable(stage.GetPrimAtPath(prim)).GetLocalTransformation().ExtractTranslation()
 
-    def test_publish_writes_layout_version_last_and_new_assembly_version(self) -> None:
+    def test_publish_writes_layout_version_live_and_new_assembly_version(self) -> None:
         res = lpub.publish_layout(self.project, "town", {
             "|town|char|utah_01": _translate(5), "char/utah_02": _translate(0, 0, -3),
         }, user="adam", source="maya")
         self.assertEqual((res["layout_version"], res["version"]), ("v001", "v003"))
         self.assertEqual(self.layout_dir, self.project / "assets/set/town/usd/layout")
         self.assertEqual(res["layout"], self.layout_dir / "v001" / f"{_LAYOUT}_v001.usda")
-        self.assertEqual(res["layout_last"], self.layout_dir / "last" / f"{_LAYOUT}_last.usda")
+        self.assertEqual(res["layout_live"], self.layout_dir / "live" / f"{_LAYOUT}_live.usda")
         self.assertEqual(res["warnings"], [])
 
         layer = Sdf.Layer.FindOrOpen(str(res["layout"]))
@@ -61,13 +61,13 @@ class LayoutPublish(unittest.TestCase):
         self.assertFalse(any(s.specifier == Sdf.SpecifierDef for s in [layer.GetPrimAtPath("/town"),
                                                                        layer.GetPrimAtPath("/town/char")]))
 
-        stage = Usd.Stage.Open(str(self.asm_dir / "last" / f"{_ASM}_last.usda"))
+        stage = Usd.Stage.Open(str(self.asm_dir / "live" / f"{_ASM}_live.usda"))
         self.assertEqual(self._translation(stage, "/town/char/utah_01"), Gf.Vec3d(5, 0, 0))
         self.assertEqual(self._translation(stage, "/town/char/utah_02"), Gf.Vec3d(0, 0, -3))
         self.assertTrue(stage.GetPrimAtPath("/town/char/utah_01").IsInstance())
 
         town = next(a for a in build_library(self.project)["assemblies"] if a["name"] == "town")
-        self.assertEqual((town["layout_version"], Path(town["layout"]).name), ("v001", f"{_LAYOUT}_last.usda"))
+        self.assertEqual((town["layout_version"], Path(town["layout"]).name), ("v001", f"{_LAYOUT}_live.usda"))
 
     def test_assembly_versions_freeze_their_layout(self) -> None:
         lpub.publish_layout(self.project, "town", {"utah_01": _translate(1), "utah_02": _translate(2)})   # v003
@@ -77,11 +77,11 @@ class LayoutPublish(unittest.TestCase):
         payload = Sdf.Layer.FindOrOpen(str(self.asm_dir / "v004" / f"{_ASM}_payload.usda"))
         self.assertEqual(list(payload.subLayerPaths),
                          [f"../../layout/v002/{_LAYOUT}_v002.usda", f"./{_ASM}_contents.usda"])
-        # A later contents edit keeps the layout vNNN last/ points at, not the pointer.
+        # A later contents edit keeps the layout vNNN live/ points at, not the pointer.
         av.edit_assembly(self.project, "town", [{"op": "duplicate", "name": "utah_01"}])
         payload = Sdf.Layer.FindOrOpen(str(self.asm_dir / "v005" / f"{_ASM}_payload.usda"))
         self.assertEqual(list(payload.subLayerPaths)[0], f"../../layout/v002/{_LAYOUT}_v002.usda")
-        stage = Usd.Stage.Open(str(self.asm_dir / "last" / f"{_ASM}_last.usda"))
+        stage = Usd.Stage.Open(str(self.asm_dir / "live" / f"{_ASM}_live.usda"))
         self.assertEqual(self._translation(stage, "/town/char/utah_01"), Gf.Vec3d(7, 0, 0))
 
     def test_unknown_missing_and_errors(self) -> None:
@@ -96,7 +96,7 @@ class LayoutPublish(unittest.TestCase):
         with self.assertRaises(ValueError):
             lpub.publish_layout(self.project, "nope", {"utah_01": _ID})
         # The failed matrix did not leave a reserved layout version behind.
-        self.assertEqual(sorted(p.name for p in self.layout_dir.iterdir()), ["last", "v001"])
+        self.assertEqual(sorted(p.name for p in self.layout_dir.iterdir()), ["live", "v001"])
 
 
 if __name__ == "__main__":

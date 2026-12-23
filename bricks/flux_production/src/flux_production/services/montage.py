@@ -4,7 +4,7 @@ The renderer sends the edit it plays (shots in order, each with its duration in 
 it). Media are re-resolved from their project-relative location (never a client-given absolute path), then
 written to <dest>/<name>_<date>/:
 
-    media/0010_010_0020_anim.mov   the picked last files, in edit order
+    media/0010_010_0020_anim.mov   the picked live files, in edit order
     <name>.otio                    timeline for Resolve / OTIO tools
     <name>.edl                     CMX 3600 timeline (Premiere, Resolve, Avid)
     <name>.mov                     one H.264 movie of the whole edit (ffmpeg)

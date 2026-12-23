@@ -167,9 +167,9 @@ class MoveFile(CommandBase):
 
 @register("list_files")
 class ListFiles(CommandBase):
-    """List the files of a folder matching a pattern (*.usd, *_last.*...)."""
+    """List the files of a folder matching a pattern (*.usd, *_live.*...)."""
 
-    doc_fr = "Liste les fichiers d'un dossier qui correspondent a un motif (*.usd, *_last.*...)."
+    doc_fr = "Liste les fichiers d'un dossier qui correspondent a un motif (*.usd, *_live.*...)."
     parameters = {
         "folder": {"type": "str", "label": "Dossier"},
         "pattern": {"type": "str", "value": "*", "label": "Motif"},

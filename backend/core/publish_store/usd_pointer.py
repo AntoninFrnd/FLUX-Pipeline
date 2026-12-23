@@ -1,8 +1,8 @@
-# usd_pointer.py: the small USD layer that stands for LAST.
+# usd_pointer.py: the small USD layer that stands for LIVE.
 #
-# last/<base>_last.usd holds no scene data: it sublayers one version (../vNNN/<file>) and notes which one in
+# live/<base>_live.usd holds no scene data: it sublayers one version (../vNNN/<file>) and notes which one in
 # customLayerData.flux. USD reads some metadata (defaultPrim, units, frame range, render settings) on the opened
-# layer only, never through a sublayer: the pointer repeats them, or whoever opens last/ gets another scene.
+# layer only, never through a sublayer: the pointer repeats them, or whoever opens live/ gets another scene.
 #
 # Text files are read here without pxr, which is slow to load in the backend. Binary files need it.
 #
@@ -72,7 +72,7 @@ def read_layer_flux(path: Path) -> dict[str, str] | None:
         try:
             entries = _text_metadata(path)
         except UnreadableUsdError as exc:
-            log.warning("%s", exc)  # a damaged LAST is replaced by the next publish
+            log.warning("%s", exc)  # a damaged LIVE is replaced by the next publish
             return None
         flux = {
             keys[-1]: _unquote(value) for keys, value in entries.items() if keys[:-1] == ("customLayerData", "flux")
@@ -98,7 +98,7 @@ def read_usd_root_info(path: Path) -> dict[str, Any]:
 
 
 def write_pointer(path: Path, version_file: Path, target: str, notes: Mapping[str, str]) -> None:
-    """Write at *path* the layer that sublayers *target*, the path of *version_file* seen from last/.
+    """Write at *path* the layer that sublayers *target*, the path of *version_file* seen from live/.
 
     Raises UnreadableUsdError when the metadata of the version cannot be read.
     """
@@ -156,7 +156,7 @@ def _number(path: Path, field: str, value: str) -> float:
 def _warn_lost(path: Path, fields: set[str]) -> None:
     for field in LOST_FIELDS:
         if field in fields:
-            log.warning("%s of %s is not seen through last/: USD reads it on the opened file only", field, path)
+            log.warning("%s of %s is not seen through live/: USD reads it on the opened file only", field, path)
 
 
 def _is_text(path: Path) -> bool:

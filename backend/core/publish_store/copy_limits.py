@@ -7,8 +7,8 @@
 #   * FLUX_PUBLISH_MAX_MBPS     : throughput cap per copy in MB/s (0 = off, default).
 #     Off keeps shutil.copy2 (fastest path, server-side copy when both ends are on
 #     the share); on switches to a chunked copy that sleeps to stay under the cap.
-# Only the network-heavy copy goes through here; LAST is derived from vNNN on the
-# share (last_pointer.write_last) and stays a plain copy2. No cross-machine
+# Only the network-heavy copy goes through here; LIVE is derived from vNNN on the
+# share (live_pointer.write_live) and stays a plain copy2. No cross-machine
 # coordination (no lock file on the share).
 
 from __future__ import annotations

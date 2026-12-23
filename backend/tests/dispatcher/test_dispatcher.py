@@ -112,7 +112,7 @@ class TractorBackendTest(_Case):
 class RenderShotPlanTest(_Case):
     def test_usd_plan_one_task_per_chunk(self) -> None:
         folder = self.tmp / "PROJ" / "shot"
-        usd = folder / "last" / "light_last.usd"
+        usd = folder / "live" / "light_live.usd"
         usd.parent.mkdir(parents=True)
         usd.write_text("#usda 1.0\n", encoding="utf-8")
         frozen = {"usd": str(folder / "v002" / "light_v002.usd"), "frozen": True, "warnings": []}

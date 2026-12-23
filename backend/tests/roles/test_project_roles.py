@@ -126,7 +126,7 @@ class SetRoleTests(_Workspace):
             with self.assertRaises(pr.RoleError):
                 pr.set_role("PROJ", "DORIAN", "junior", actor=actor)
 
-    def test_supervisor_demotes_another_supervisor_but_not_the_last(self):
+    def test_supervisor_demotes_another_supervisor_but_not_the_live(self):
         pr.set_role("PROJ", "MILO", "supervisor", actor="ADAM")
         pr.set_role("PROJ", "ADAM", "artist", actor="MILO")  # the creator demoted
         self.assertEqual(pr.role_of("PROJ", "ADAM"), "artist")

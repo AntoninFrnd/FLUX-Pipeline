@@ -42,7 +42,7 @@ class ImporterLop(unittest.TestCase):
 
     def test_probe_gives_the_asset_prim_path(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "DINGO_LAST.usda"
+            path = Path(tmp) / "DINGO_LIVE.usda"
             stage = Usd.Stage.CreateNew(str(path))
             root = UsdGeom.Xform.Define(stage, "/DINGO").GetPrim()
             Usd.ModelAPI(root).SetKind(Kind.Tokens.component)

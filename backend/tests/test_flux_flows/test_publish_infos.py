@@ -27,7 +27,7 @@ class PublishInfosTest(unittest.TestCase):
         a = publish_infos("demo_char_hero_rig_rigging_body_v003.ma", project="demo")
         self.assertEqual((a["mode"], a["type"], a["name"], a["step"], a["task"], a["variant"], a["version"], a["soft"]),
                          ("asset", "char", "hero", "rig", "rigging", "body", 3, "maya"))
-        s = publish_infos("demo_sq010_sh0020_anim_blocking_main_last.abc")
+        s = publish_infos("demo_sq010_sh0020_anim_blocking_main_live.abc")
         self.assertEqual((s["mode"], s["step"], s["task"], s["seq"], s["shot"], s["ep"], s["name"], s["version"]),
                          ("shot", "anim", "blocking", "010", "0020", "", "", None))
         self.assertEqual(s["project"], "demo")                       # from the name when not given
@@ -82,7 +82,7 @@ class PublishInfosTest(unittest.TestCase):
         rec = {"path": "/p/demo_sq010_sh0020_anim_blocking_main_v002.abc", "file": "demo_sq010_sh0020_anim_blocking_main_v002.abc", "user": "ADAM", "version": 2}
         self.assertEqual(_call("data.publish_infos", _ctx(), {"infos": rec})["seq"], "010")
         self.assertEqual(_call("data.publish_infos", _ctx(),
-                               {"infos": "demo_props_tree_geo_modeling_main_last.usd"})["name"], "tree")
+                               {"infos": "demo_props_tree_geo_modeling_main_live.usd"})["name"], "tree")
         with self.assertRaises(NodeError):
             _call("data.publish_infos", _ctx(), {"infos": None})
 

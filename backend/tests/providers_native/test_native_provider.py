@@ -1,14 +1,14 @@
 # Bricks milestone 1, step 3: the native provider passes the shared flux_contracts
 # contract tests (the Kitsu adapter will run the same ones), plus FLUX-specific mapping
 # checks. Data: the bricks_baseline temp project (asset char/utah with a geo/modeling
-# .usda publish v001 + last, sequence 010 / shot 0010).
+# .usda publish v001 + live, sequence 010 / shot 0010).
 
 from __future__ import annotations
 
 import unittest
 
 import providers  # noqa: F401  (flux_contracts on sys.path)
-from flux_contracts import LAST, EntityRef, Traits, Version
+from flux_contracts import LIVE, EntityRef, Traits, Version
 from flux_contracts.testing import (
     EntitiesContractTests,
     LocationsContractTests,
@@ -143,10 +143,10 @@ class NativeMapping(_Project):
         store.save_production(PROJECT, data)
         self.assertEqual(NativeEntities().list_tasks(SHOT), [])
 
-    def test_last_reads_recorded_version(self) -> None:
+    def test_live_reads_recorded_version(self) -> None:
         loc = NativeLocations().resolve(ASSET, GEO)
         versions = NativeLocations().list_versions(ASSET, GEO)
-        self.assertTrue(loc.path.replace("\\", "/").endswith("/last/bricks_char_utah_geo_modeling_main_last.usda"), loc.path)
+        self.assertTrue(loc.path.replace("\\", "/").endswith("/live/bricks_char_utah_geo_modeling_main_live.usda"), loc.path)
         self.assertTrue(loc.path.startswith(str(self.env.project)))
         self.assertEqual(loc.version, versions[-1])
 
@@ -175,7 +175,7 @@ class NativeMapping(_Project):
 
     def test_unknown_asset(self) -> None:
         ref = EntityRef(PROJECT, "entity:asset", "nobody")
-        self.assertIsNone(NativeLocations().resolve(ref, GEO, LAST))
+        self.assertIsNone(NativeLocations().resolve(ref, GEO, LIVE))
 
     def test_profile_labels(self) -> None:
         profile = NativeProfile().get_profile()

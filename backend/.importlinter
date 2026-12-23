@@ -593,7 +593,7 @@ forbidden_modules =
 
 # flux_publisher left for bricks/ (bricks step 7): publish orchestration, destination preview, publish notes and the .tx
 # conform. It runs alone (its CLI conforms textures), so it imports only flux_runtime and flux_naming. The FLUX backend
-# plugs in core.publish_store (whose LAST pointers are USD layers, kept in FLUX), the activity journal and the USD hooks
+# plugs in core.publish_store (whose LIVE pointers are USD layers, kept in FLUX), the activity journal and the USD hooks
 # (features.publisher.api).
 [importlinter:contract:flux-publisher-imports-only-runtime-and-naming]
 name = flux_publisher imports nothing from FLUX but flux_runtime and flux_naming
@@ -817,9 +817,9 @@ forbidden_modules =
     flux_usd
 
 # flux_render left for bricks/ (bricks step 7): Tractor job scripts and the external bridge, farm targeting and
-# Shares, render.json over the studio environment, exit codes, freeze of LAST before a submit. Its CLI writes job
+# Shares, render.json over the studio environment, exit codes, freeze of LIVE before a submit. Its CLI writes job
 # scripts and reads farm files alone, so it imports only flux_runtime. The FLUX backend plugs in where render.json
-# and the environment file live, the LAST pointer reader and the shot stage writer (features.render.api).
+# and the environment file live, the LIVE pointer reader and the shot stage writer (features.render.api).
 [importlinter:contract:flux-render-imports-only-runtime]
 name = flux_render imports nothing from FLUX but flux_runtime
 type = forbidden

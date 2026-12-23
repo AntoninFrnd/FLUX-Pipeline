@@ -1,7 +1,7 @@
 flux_flow: 2
 name: hou_publish
 label: houPublish
-description: "Publish Houdini (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Houdini, vNNN immuable + last, activite, flows OnPublish. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
+description: "Publish Houdini (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Houdini, vNNN immuable + live, activite, flows OnPublish. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
 node_type: dcc.hou_publish
 interface:
   inputs:
@@ -17,7 +17,7 @@ interface:
     - {id: attr_filter, type: dict, label: "Filtre d'attributs"}
   outputs:
     - {id: publish, type: publish, label: "Le publish"}
-    - {id: path, type: path, label: "Fichier last publie"}
+    - {id: path, type: path, label: "Fichier live publie"}
     - {id: version, type: int, label: "Version ecrite"}
     - {id: files, type: "list[path]", label: "Tous les fichiers publies"}
     - {id: warnings, type: "list[str]", label: "Avertissements du publish"}

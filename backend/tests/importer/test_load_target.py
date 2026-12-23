@@ -55,7 +55,7 @@ class LoadTargets(unittest.TestCase):
                                        dest_dir=layout.variant_dir(self.project, _GEO),
                                        base_name="proj_char_dingo_geo_modeling_main", user="adam")
         ca.add_proposed(self.project, "dingo", ["geo"])     # components are created by hand (ADR 0023)
-        self.asset_last = ca.component_last(self.project, "dingo")
+        self.asset_live = ca.component_live(self.project, "dingo")
 
     def _rel(self, path: Path) -> str:
         return path.relative_to(self.project).as_posix()
@@ -65,7 +65,7 @@ class LoadTargets(unittest.TestCase):
         self.assertEqual(r["what"], "layer")
         self.assertEqual([t["primary"] for t in r["targets"]], [True, False])
         self.assertEqual(r["targets"][0]["rel_path"],
-                         "assets/char/dingo/usd/component/last/proj_char_dingo_component_last.usda")
+                         "assets/char/dingo/usd/component/live/proj_char_dingo_component_live.usda")
         self.assertEqual(r["targets"][1]["label"], "Couche seule")
 
     def test_a_layer_version_proposes_the_asset_version_that_uses_it(self) -> None:
@@ -77,7 +77,7 @@ class LoadTargets(unittest.TestCase):
                          f"assets/char/dingo/usd/component/{cver}/proj_char_dingo_component_{cver}.usda")
 
     def test_the_asset_itself_opens_as_is(self) -> None:
-        for entry in (self.asset_last, ca.latest_entry(ca.component_dir(self.project, "dingo"),
+        for entry in (self.asset_live, ca.latest_entry(ca.component_dir(self.project, "dingo"),
                                                        ca.component_base(self.project, "dingo"))):
             r = load_targets(self.project, entry)
             self.assertEqual((r["what"], len(r["targets"])), ("asset", 1), entry)
@@ -86,7 +86,7 @@ class LoadTargets(unittest.TestCase):
         anim = _touch(layout.variant_dir(self.project, _SHOT_ANIM) / "v001"
                       / "proj_sq010_sh0010_anim_dingo_main_v001.usda")
         self.assertEqual(load_targets(self.project, anim)["what"], "file")    # no stage yet
-        stage = _touch(ss.last_file(self.project, "010", "0010"))
+        stage = _touch(ss.live_file(self.project, "010", "0010"))
         r = load_targets(self.project, anim)
         self.assertEqual([(t["what"], t["rel_path"]) for t in r["targets"]],
                          [("shot", self._rel(stage)), ("layer", self._rel(anim))])
@@ -94,7 +94,7 @@ class LoadTargets(unittest.TestCase):
         self.assertEqual((r["what"], r["targets"][0]["label"]), ("shot", "Shot 010 0010"))
 
     def test_a_product_name_outside_its_folder_is_a_plain_file(self) -> None:
-        stray = _touch(self.project / "tmp" / self.asset_last.name)
+        stray = _touch(self.project / "tmp" / self.asset_live.name)
         self.assertEqual(load_targets(self.project, stray)["what"], "file")
         self.assertEqual(load_targets(self.project, _touch(self.project / "notes.usda"))["what"], "file")
 

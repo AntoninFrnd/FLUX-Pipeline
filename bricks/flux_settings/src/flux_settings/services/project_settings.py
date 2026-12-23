@@ -20,17 +20,17 @@ class ProjectSettings:
     """The settings page's view of project.json and its validated writes."""
 
     files: ProjectFiles
-    # LAST storage modes the pipe knows and its default link threshold.
-    last_modes: tuple[str, ...]
+    # LIVE storage modes the pipe knows and its default link threshold.
+    live_modes: tuple[str, ...]
     default_link_threshold_gb: float
 
     def read(self, project: Path) -> dict[str, object]:
-        """The editable values, the project id (read only), the LAST modes and the warnings of reading the file."""
+        """The editable values, the project id (read only), the LIVE modes and the warnings of reading the file."""
         data, warnings = self.files.load(project)
         return {
             "project_id": data.get("project_id", ""),
             "values": editable_values(data, self.default_link_threshold_gb),
-            "last_modes": list(self.last_modes),
+            "live_modes": list(self.live_modes),
             "warnings": warnings,
         }
 
@@ -45,7 +45,7 @@ class ProjectSettings:
 
         current, _warnings = self.files.load(project)
         merged = merge(current, patch)
-        errors = self.files.schema_errors(merged) + value_errors(merged, self.last_modes)
+        errors = self.files.schema_errors(merged) + value_errors(merged, self.live_modes)
         if errors:
             raise SettingError(" ; ".join(errors))
 

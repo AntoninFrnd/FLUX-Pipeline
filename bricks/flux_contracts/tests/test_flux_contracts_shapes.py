@@ -12,7 +12,7 @@ if str(_BRICK) not in sys.path:
     sys.path.insert(0, str(_BRICK))
 
 from flux_contracts import (  # noqa: E402
-    LAST,
+    LIVE,
     Entities,
     Entity,
     EntityRef,
@@ -80,8 +80,8 @@ class _MemoryProvider:
             if assignee is None or assignee_matches(t, assignee)
         ]
 
-    def resolve(self, ref, traits, version=LAST):
-        number = 2 if version.is_last else version.number
+    def resolve(self, ref, traits, version=LIVE):
+        number = 2 if version.is_live else version.number
         return Location(ref, traits, f"/p/{ref.name}/v{number:03d}", Version(number))
 
     def list_versions(self, ref, traits):
@@ -202,19 +202,19 @@ class EntitiesShapeTest(unittest.TestCase):
 
 class LocationsShapeTest(unittest.TestCase):
     def test_version_parse_and_label(self):
-        self.assertTrue(Version.parse("last").is_last)
-        self.assertTrue(Version.parse("latest").is_last)
+        self.assertTrue(Version.parse("live").is_live)
+        self.assertTrue(Version.parse("latest").is_live)
         self.assertEqual(Version.parse("v003"), Version(3))
         self.assertEqual(Version(3).label(), "v003")
         self.assertEqual(Version(3).label(padding=4), "v0003")
-        self.assertEqual(LAST.label(), "last")
+        self.assertEqual(LIVE.label(), "live")
         for bad in ("3", "v", "v0", "vx"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 Version.parse(bad)
 
-    def test_version_sort_puts_last_at_the_end(self):
-        versions = [LAST, Version(10), Version(2)]
-        self.assertEqual(sorted(versions, key=Version.sort_key), [Version(2), Version(10), LAST])
+    def test_version_sort_puts_live_at_the_end(self):
+        versions = [LIVE, Version(10), Version(2)]
+        self.assertEqual(sorted(versions, key=Version.sort_key), [Version(2), Version(10), LIVE])
 
     def test_traits_value_semantics(self):
         a = Traits({"step": "GEO", "instance": "null"})

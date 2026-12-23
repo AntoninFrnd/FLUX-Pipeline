@@ -112,7 +112,7 @@ th { background:var(--soft); color:#fff; }
 <a class="" href="#a6" data-id="a6"><span>A6</span>Accueil (Hub) et chat d&#x27;équipe</a>
 <a class="" href="#a7" data-id="a7"><span>A7</span>Folder Manager</a>
 <a class="" href="#a8" data-id="a8"><span>A8</span>Publisher</a>
-<a class="" href="#a9" data-id="a9"><span>A9</span>Versions : vNNN et last</a>
+<a class="" href="#a9" data-id="a9"><span>A9</span>Versions : vNNN et live</a>
 <a class="" href="#a10" data-id="a10"><span>A10</span>Importer dans un logiciel</a>
 <a class="" href="#a11" data-id="a11"><span>A11</span>Page USD : components, décors, shots</a>
 <a class="" href="#a12" data-id="a12"><span>A12</span>Production</a>
@@ -170,7 +170,7 @@ th { background:var(--soft); color:#fff; }
 <a class="tile" href="#a6"><span>A6</span>Accueil (Hub) et chat d&#x27;équipe</a>
 <a class="tile" href="#a7"><span>A7</span>Folder Manager</a>
 <a class="tile" href="#a8"><span>A8</span>Publisher</a>
-<a class="tile" href="#a9"><span>A9</span>Versions : vNNN et last</a>
+<a class="tile" href="#a9"><span>A9</span>Versions : vNNN et live</a>
 <a class="tile" href="#a10"><span>A10</span>Importer dans un logiciel</a>
 <a class="tile" href="#a11"><span>A11</span>Page USD : components, décors, shots</a>
 <a class="tile" href="#a12"><span>A12</span>Production</a>
@@ -221,7 +221,7 @@ th { background:var(--soft); color:#fff; }
 <tr><td><span class="tag exp">expérimental</span></td><td>Codé et testé automatiquement, pas encore validé en production dans le logiciel. Utilisable, signale les problèmes.</td></tr>
 <tr><td><span class="tag todo">prévu</span></td><td>Décidé, pas encore codé ou seulement en squelette.</td></tr>
 </table>
-<div class="note">Les noms de boutons sont donnés en français, comme dans l'app (FLUX existe aussi en anglais, Paramètres). Les termes métier restent en anglais : publish, asset, shot, last, layer, sublayer, payload, component.</div>
+<div class="note">Les noms de boutons sont donnés en français, comme dans l'app (FLUX existe aussi en anglais, Paramètres). Les termes métier restent en anglais : publish, asset, shot, live, layer, sublayer, payload, component.</div>
 </section>
 
 <!-- ============ PARTIE A ============ -->
@@ -236,7 +236,7 @@ th { background:var(--soft); color:#fff; }
 <p>FLUX est une application de bureau Windows qui remplace toutes les manipulations de fichiers à la main entre les logiciels de l'équipe. Elle :</p>
 <ul>
 <li><b>crée le projet</b> et son arborescence (assets, séquences, shots, départements) à partir de règles de nommage : les <b>tokens</b> ;</li>
-<li><b>publie</b> ton travail en versions numérotées qui ne sont jamais écrasées (<code>v001</code>, <code>v002</code>...) avec un pointeur <code>last</code> toujours à jour ;</li>
+<li><b>publie</b> ton travail en versions numérotées qui ne sont jamais écrasées (<code>v001</code>, <code>v002</code>...) avec un pointeur <code>live</code> toujours à jour ;</li>
 <li><b>importe</b> le travail des autres dans ton logiciel en un clic (Maya, Houdini, ZBrush, Nuke, Painter, Designer, Mari, Marvelous, Photoshop) ;</li>
 <li><b>assemble en USD</b> les assets, les décors et les shots, prêts pour le lighting et le rendu Karma ;</li>
 <li><b>suit la production</b> : tableau des assets et des shots, casting, plages d'images, calendrier d'équipe, fil d'activité, chat, mentions.</li>
@@ -313,17 +313,17 @@ th { background:var(--soft); color:#fff; }
 <p><b>ASSET</b> : <code>demo_char_dingo_geo_modeling_main_v003.usd</code></p>
 <table>
 <tr><th></th><th>1. Projet</th><th>2. Type</th><th>3. Name</th><th>4. Step</th><th>5. Task</th><th>6. Variant</th><th>7. Version</th></tr>
-<tr><th>Token</th><td>project</td><td>type</td><td>name</td><td>step</td><td>task</td><td>variant</td><td>vNNN / last</td></tr>
+<tr><th>Token</th><td>project</td><td>type</td><td>name</td><td>step</td><td>task</td><td>variant</td><td>vNNN / live</td></tr>
 <tr><th>Exemple</th><td>demo</td><td>char</td><td>dingo</td><td>geo</td><td>modeling</td><td>main</td><td>v003</td></tr>
-<tr><th>Valeurs</th><td>nom du dossier projet</td><td>char, props, env, set, fxrig</td><td>créés par l'équipe</td><td>geo, shading, groom, rig, anim, cfx, ref</td><td>une tâche par défaut par step (geo → modeling, rig → rigging, shading → lookdev...), ou libre (body, eyes...)</td><td><code>main</code> par défaut, ou libre (red, damaged...)</td><td>v001, v002... + last</td></tr>
+<tr><th>Valeurs</th><td>nom du dossier projet</td><td>char, props, env, set, fxrig</td><td>créés par l'équipe</td><td>geo, shading, groom, rig, anim, cfx, ref</td><td>une tâche par défaut par step (geo → modeling, rig → rigging, shading → lookdev...), ou libre (body, eyes...)</td><td><code>main</code> par défaut, ou libre (red, damaged...)</td><td>v001, v002... + live</td></tr>
 <tr><th>Rôle</th><td>projet</td><td>famille d'asset</td><td>nom de l'asset</td><td>étape de fabrication</td><td>action ou sous-partie</td><td>déclinaison</td><td>numéro de publish</td></tr>
 </table>
 <p><b>SHOT</b> : <code>demo_sq010_sh0020_anim_dingo_block_v003.usd</code></p>
 <table>
 <tr><th></th><th>1. Projet</th><th>2. Épisode</th><th>3. Sequence</th><th>4. Shot</th><th>5. Step</th><th>6. Task</th><th>7. Variant</th><th>8. Version</th></tr>
-<tr><th>Token</th><td>project</td><td>ep (optionnel)</td><td>seq</td><td>shot</td><td>step</td><td>task</td><td>variant</td><td>vNNN / last</td></tr>
+<tr><th>Token</th><td>project</td><td>ep (optionnel)</td><td>seq</td><td>shot</td><td>step</td><td>task</td><td>variant</td><td>vNNN / live</td></tr>
 <tr><th>Exemple</th><td>demo</td><td>-</td><td>010</td><td>0020</td><td>anim</td><td>dingo</td><td>block</td><td>v003</td></tr>
-<tr><th>Valeurs</th><td>nom du dossier projet</td><td>ep010... (réglage du projet)</td><td>010, 020... (015 pour intercaler)</td><td>0010, 0020... (0015 pour intercaler)</td><td>layout, anim, fx, cfx, crowd, light, comp, render</td><td>tâche par défaut du step ; en anim, le perso animé (dingo, un 2e dingo : dingo2)</td><td><code>main</code> par défaut ; en anim, l'avancement (block, spline, polish)</td><td>v001, v002... + last</td></tr>
+<tr><th>Valeurs</th><td>nom du dossier projet</td><td>ep010... (réglage du projet)</td><td>010, 020... (015 pour intercaler)</td><td>0010, 0020... (0015 pour intercaler)</td><td>layout, anim, fx, cfx, crowd, light, comp, render</td><td>tâche par défaut du step ; en anim, le perso animé (dingo, un 2e dingo : dingo2)</td><td><code>main</code> par défaut ; en anim, l'avancement (block, spline, polish)</td><td>v001, v002... + live</td></tr>
 </table>
 <p>Dans le nom de fichier, l'épisode, la séquence et le shot portent un préfixe (<code>ep</code>, <code>sq</code>, <code>sh</code>) ; les dossiers portent les numéros nus. FLUX lit ces tokens dans le nom et en déduit tout : <code>demo_char_dingo_geo_modeling_main_v003.usd</code> est la géométrie de l'asset dingo, version 3, rangée dans <code>assets/char/dingo/geo/modeling/main/v003/</code>.</p>
 <p>Les séquences et les shots se numérotent de 10 en 10 (sequences 010, 020 ; shots 0010, 0020). Pour en glisser un entre deux, tape le numéro principal puis un chiffre secondaire : 1 et 5 donnent 0015.</p>
@@ -332,8 +332,8 @@ th { background:var(--soft); color:#fff; }
   project.json, tokens.json
   assets/&lt;type&gt;/&lt;name&gt;/
       &lt;step&gt;/&lt;task&gt;/&lt;variant&gt;/v001, v002...   publishs, une version par dossier
-      &lt;step&gt;/&lt;task&gt;/&lt;variant&gt;/last/           la dernière version
-      usd/component|assembly|layout/            produits USD de l'asset (vNNN + last)
+      &lt;step&gt;/&lt;task&gt;/&lt;variant&gt;/live/           la dernière version
+      usd/component|assembly|layout/            produits USD de l'asset (vNNN + live)
   shots/[&lt;ep&gt;/]&lt;seq&gt;/
       usd/light/                                lumière de base de la séquence
       &lt;seq&gt;_render.hip                         scène de rendu de la séquence
@@ -374,7 +374,7 @@ th { background:var(--soft); color:#fff; }
 <li>Rendu Karma (local aujourd'hui ; farm Tractor <span class="tag todo">prévu</span>), sortie <code>.exr</code>.</li>
 <li>Nuke : Read du rendu publié, comp, Write publié en COMP.</li>
 </ol>
-<div class="note">Chaque étape consomme les <code>last</code> des étapes précédentes : un nouveau publish de modeling arrive automatiquement dans le lighting sans rien refaire. Pour le rendu final, FLUX figera les <code>last</code> en <code>vNNN</code> pour que rien ne bouge pendant le calcul.</div>
+<div class="note">Chaque étape consomme les <code>live</code> des étapes précédentes : un nouveau publish de modeling arrive automatiquement dans le lighting sans rien refaire. Pour le rendu final, FLUX figera les <code>live</code> en <code>vNNN</code> pour que rien ne bouge pendant le calcul.</div>
 </section>
 
 <section class="chap" id="a6">
@@ -457,22 +457,22 @@ th { background:var(--soft); color:#fff; }
 </section>
 
 <section class="chap" id="a9">
-<h1>A9. Versions : vNNN et last</h1>
-<p>Chaque publish crée un dossier de version immuable et met à jour le dossier <code>last/</code> à côté :</p>
+<h1>A9. Versions : vNNN et live</h1>
+<p>Chaque publish crée un dossier de version immuable et met à jour le dossier <code>live/</code> à côté :</p>
 <pre>assets/char/dingo/geo/modeling/main/
   v001/demo_char_dingo_geo_modeling_main_v001.usd   version 1, jamais modifiée
   v002/demo_char_dingo_geo_modeling_main_v002.usd   version 2, jamais modifiée
-  last/demo_char_dingo_geo_modeling_main_last.usd   pointe toujours vers la dernière</pre>
+  live/demo_char_dingo_geo_modeling_main_live.usd   pointe toujours vers la dernière</pre>
 <table>
-<tr><th>Type de fichier</th><th>Ce qu'est le last</th></tr>
+<tr><th>Type de fichier</th><th>Ce qu'est le live</th></tr>
 <tr><td>USD</td><td>un petit layer qui référence la vNNN (métadonnées recopiées)</td></tr>
 <tr><td>Fichier simple (.mb, .abc, image)</td><td>une copie + un fichier <code>.flux.json</code> qui dit de quelle version il vient</td></tr>
 <tr><td>Séquence d'images, cache &gt; 2 Go, .vdb</td><td>un fichier <code>.link</code> vers la version</td></tr>
 </table>
 <ul>
-<li><b>Utilise last</b> pour travailler : tu reçois les mises à jour.</li>
+<li><b>Utilise live</b> pour travailler : tu reçois les mises à jour.</li>
 <li><b>Utilise vNNN</b> pour figer (rendu final, rétro-compat).</li>
-<li>Houdini recharge les last à l'ouverture de la scène. Maya : bouton <b>MAJ</b> du shelf FLUX pour ré-importer tes imports FLUX en place.</li>
+<li>Houdini recharge les live à l'ouverture de la scène. Maya : bouton <b>MAJ</b> du shelf FLUX pour ré-importer tes imports FLUX en place.</li>
 </ul>
 </section>
 
@@ -490,7 +490,7 @@ th { background:var(--soft); color:#fff; }
 <h3>Maya</h3>
 <p>USD aplati en <code>.usda</code> temporaire (défaut, gère les chemins accentués) ou <code>mayaUsdProxyShape</code> (garde les variantes). Les imports FLUX sont tagués pour le bouton MAJ.</p>
 <h3>Autres logiciels</h3>
-<p>Import natif du last ou de la vNNN (Read Nuke, ouverture Photoshop, import ZBrush...).</p>
+<p>Import natif du live ou de la vNNN (Read Nuke, ouverture Photoshop, import ZBrush...).</p>
 </section>
 
 <section class="chap" id="a11">
@@ -605,7 +605,7 @@ th { background:var(--soft); color:#fff; }
 <ol>
 <li>Light rig de séquence (plus faible) + light rig de shot (au-dessus). Publish LIGHT → couche lighting du stage.</li>
 <li>Rendu Karma (usdrender / husk) en <code>.exr</code> multi-parties avec AOV et cryptomattes.</li>
-<li>Farm Tractor du studio : <span class="tag todo">prévu</span>. À la soumission, chaque last sera remplacé par sa vNNN (la farm ne lira jamais un last).</li>
+<li>Farm Tractor du studio : <span class="tag todo">prévu</span>. À la soumission, chaque live sera remplacé par sa vNNN (la farm ne lira jamais un live).</li>
 <li>Environnement du studio : tout ce qui est propre à la farm d'un studio (moteur Tractor, chemins Houdini et denoise des blades, tags de limite, motif des salles) est dans un fichier d'environnement lié depuis <code>config/studio.json</code> (clé <code>environment</code>, chemin relatif au dossier FLUX ou réseau). Il est vide par défaut. Il se règle dans Rendu &gt; Avancé &gt; Environnement du studio (rôle lead ou supervisor). Priorité : réglage du projet (<code>render.json</code>), puis environnement, puis vide.</li>
 </ol>
 </section>
@@ -615,7 +615,7 @@ th { background:var(--soft); color:#fff; }
 <ol>
 <li>Tout nouveau nom (asset, shot, tâche) se crée dans FLUX, jamais dans l'explorateur Windows.</li>
 <li>Ne renomme, ne déplace, n'efface jamais un publish à la main. Une version publiée ne se modifie pas : on republie.</li>
-<li>Travaille sur les last, fige en vNNN pour le rendu final.</li>
+<li>Travaille sur les live, fige en vNNN pour le rendu final.</li>
 <li>Un publish = un département. La géo dans GEO, les matériaux dans SHADING, le squelette dans RIG.</li>
 <li>Écris un commentaire de publish utile : c'est la note que l'équipe lira.</li>
 <li>En USD, charge des produits (asset, décor, shot), pas des couches.</li>
@@ -634,7 +634,7 @@ th { background:var(--soft); color:#fff; }
 <tr><td>Pastille grise alors que le logiciel est ouvert</td><td>Plugin non installé ou logiciel lancé hors FLUX avant l'installation</td><td>Shelf Manager → Installer, relancer le logiciel.</td></tr>
 <tr><td>Pastille jaune</td><td>Logiciel occupé (fenêtre modale, simulation)</td><td>Fermer la fenêtre modale, réessayer.</td></tr>
 <tr><td>« Plusieurs instances »</td><td>Deux Maya / Houdini ouverts</td><td>Choisir l'instance proposée, ou fermer l'autre depuis la barre latérale.</td></tr>
-<tr><td>Import USD vide dans Houdini</td><td>Fichier sans defaultPrim, ou version absente</td><td>FLUX prend le premier prim ; vérifier la version, sinon last.</td></tr>
+<tr><td>Import USD vide dans Houdini</td><td>Fichier sans defaultPrim, ou version absente</td><td>FLUX prend le premier prim ; vérifier la version, sinon live.</td></tr>
 <tr><td>Chemins accentués dans Maya</td><td>Limite de l'import USD Maya</td><td>Garder l'import aplati (défaut).</td></tr>
 <tr><td>Export Mari très long</td><td>Channel lourd</td><td>Le statut affiche la progression ; arrêt après 20 min sans progrès avec l'endroit du blocage.</td></tr>
 <tr><td>Un shot archivé réapparaît</td><td>Ancien comportement</td><td>Corrigé : l'archive retire aussi les tokens.</td></tr>
@@ -686,7 +686,7 @@ th { background:var(--soft); color:#fff; }
 <tr><td>Open source, copyleft faible</td><td>MPL-2.0 (ADR 0095), dépendances MIT / BSD / Apache, pas de GPL liée (pas de pymeshlab).</td></tr>
 <tr><td>Octets hors API (ADR 0005)</td><td>Les fichiers lourds passent par le filesystem, jamais par HTTP.</td></tr>
 <tr><td>YAML = vérité (ADR 0008)</td><td>Les actions sont décrites en YAML, le graphe n'en est qu'une vue / un éditeur.</td></tr>
-<tr><td>Versions immuables (ADR 0009 / 0017)</td><td><code>vNNN</code> jamais écrasé, <code>last</code> dérivé.</td></tr>
+<tr><td>Versions immuables (ADR 0009 / 0017)</td><td><code>vNNN</code> jamais écrasé, <code>live</code> dérivé.</td></tr>
 <tr><td>Windows seulement (ADR 0013)</td><td>Chemins DCC, COM Photoshop, winreg, NSIS.</td></tr>
 </table>
 <p>Cible 2028 : 4 équipes sur le serveur du studio avec un service de métadonnées central (ADR 0003), rendu farm Tractor avec versions gelées (ADR 0009, 0015), extensions YAML + plugins Python (ADR 0014).</p>
@@ -789,7 +789,7 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <table>
 <tr><th>Package</th><th>Contenu clé</th></tr>
 <tr><td><code>bricks/flux_folders</code> (porte <code>features/folder_manager/api.py</code>)</td><td><code>projects</code>, <code>assets</code>, <code>sequences</code>, <code>preset_library</code>, <code>locks</code>, <code>project_config</code>, <code>render_scenes</code></td></tr>
-<tr><td><code>bricks/flux_publisher</code> (porte <code>features/publisher/api.py</code>)</td><td><code>publisher</code>, <code>destination</code>, <code>notes</code>, <code>texture_tx</code> ; dans <code>core/publish_store</code> : <code>publish_layout</code>, <code>resolve_publish_path</code>, <code>last_pointer</code> ; dans <code>features/usd</code> : <code>proxy</code>, <code>publish_hooks</code></td></tr>
+<tr><td><code>bricks/flux_publisher</code> (porte <code>features/publisher/api.py</code>)</td><td><code>publisher</code>, <code>destination</code>, <code>notes</code>, <code>texture_tx</code> ; dans <code>core/publish_store</code> : <code>publish_layout</code>, <code>resolve_publish_path</code>, <code>live_pointer</code> ; dans <code>features/usd</code> : <code>proxy</code>, <code>publish_hooks</code></td></tr>
 <tr><td><code>features/importer</code></td><td>navigation des publishs, <code>load_target</code>, <code>usd_probe</code></td></tr>
 <tr><td><code>bricks/flux_production</code> (porte <code>features/production/api.py</code>)</td><td><code>disk_sync</code>, <code>reconcile</code>, <code>disk_scan</code>, archive, <code>locks</code></td></tr>
 <tr><td><code>features/usd_assembler</code></td><td><code>component_auto</code>, <code>assembly_v2</code>, <code>shot_stage</code>, <code>crowd</code>, <code>library</code>, <code>inspect</code>, <code>validate/publish_check</code>, <code>composer</code></td></tr>
@@ -872,16 +872,16 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
   <div class="box"><b>runner YAML</b>flux_actions</div><span class="arr">→</span>
   <div class="box"><b>resolve_publish_path</b></div><span class="arr">→</span>
   <div class="box"><b>écriture vNNN</b></div><span class="arr">→</span>
-  <div class="box"><b>last</b></div><span class="arr">→</span>
+  <div class="box"><b>live</b></div><span class="arr">→</span>
   <div class="box"><b>hooks</b></div><span class="arr">→</span>
   <div class="box"><b>logs</b></div>
 </div>
 <ol>
 <li><b>Entrée</b> : Publisher (app), shelf Maya, HDA / ROP Houdini, plugin ZBrush, bridges. Trois endpoints (Houdini, Maya, local) délèguent au moteur.</li>
 <li><b>Moteur</b> : <code>flux_actions/config/publish*.yml</code> décrit les étapes ; le runner exécute les commandes Python. <code>FLUX_LEGACY_PUBLISH</code> repasse à l'ancien chemin.</li>
-<li><b>Chemin</b> : <code>resolve_publish_path</code> (gabarit <code>flux_naming/layout.py</code>, ADR 0097) → <code>vNNN/&lt;base&gt;_vNNN</code> + <code>last/&lt;base&gt;_last</code>, jamais de sous-dossier par format. Séquences : <code>frame_padding</code>.</li>
-<li><b>Écriture (ADR 0017)</b> : <code>vNNN</code> réservé puis écrit, jamais écrasé. Écrivains directs (ROP Houdini, .hip, Write Nuke, Photoshop) écrivent la vNNN, last dérivé après ; sortie partielle supprimée si échec.</li>
-<li><b>last</b> (<code>last_pointer.py</code>) : USD = layer pointeur (<code>subLayers = [@../vNNN/&lt;base&gt;_vNNN@]</code>) ; fichier = copie + <code>.flux.json</code> ; séquence / &gt; 2 Go / .vdb = <code>.link</code>.</li>
+<li><b>Chemin</b> : <code>resolve_publish_path</code> (gabarit <code>flux_naming/layout.py</code>, ADR 0097) → <code>vNNN/&lt;base&gt;_vNNN</code> + <code>live/&lt;base&gt;_live</code>, jamais de sous-dossier par format. Séquences : <code>frame_padding</code>.</li>
+<li><b>Écriture (ADR 0017)</b> : <code>vNNN</code> réservé puis écrit, jamais écrasé. Écrivains directs (ROP Houdini, .hip, Write Nuke, Photoshop) écrivent la vNNN, live dérivé après ; sortie partielle supprimée si échec.</li>
+<li><b>live</b> (<code>live_pointer.py</code>) : USD = layer pointeur (<code>subLayers = [@../vNNN/&lt;base&gt;_vNNN@]</code>) ; fichier = copie + <code>.flux.json</code> ; séquence / &gt; 2 Go / .vdb = <code>.link</code>.</li>
 <li><b>Hooks</b> (<code>usd_publish_hooks.after_usd_publish</code>) : contrôle USD (warn), proxy USD, <code>.tx</code>, mise à jour du component existant (jamais de création), régénération du stage du shot.</li>
 <li><b>Traces</b> : <code>modif_logs.json</code> (note de publish, contrôle USD), activité JSONL.</li>
 </ol>
@@ -906,10 +906,10 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <h1>B10. USD dans FLUX</h1>
 <p><code>usd-core</code> (pip) est dans le backend, importé en lazy. Il ne doit jamais atteindre le Python de Houdini (crash) : d'où le package <code>flux.json</code> et l'interdiction de <code>houdini.env</code>.</p>
 <h3>Trois produits</h3>
-<pre>ASSET   assets/&lt;type&gt;/&lt;name&gt;/usd/component/last/&lt;p&gt;_&lt;type&gt;_&lt;name&gt;_component_last.usda   (ADR 0018, 0023, 0024)
-DECOR   assets/set/&lt;name&gt;/usd/assembly/last/&lt;p&gt;_set_&lt;name&gt;_assembly_last.usda
-SHOT    shots/&lt;seq&gt;/&lt;shot&gt;/usd/stage/last/&lt;p&gt;_sq&lt;seq&gt;_sh&lt;shot&gt;_stage_last.usda   (ADR 0020)</pre>
-<p>Chaque produit a ses versions : <code>usd/&lt;produit&gt;/vNNN/</code> + <code>usd/&lt;produit&gt;/last/</code> (ADR 0097).</p>
+<pre>ASSET   assets/&lt;type&gt;/&lt;name&gt;/usd/component/live/&lt;p&gt;_&lt;type&gt;_&lt;name&gt;_component_live.usda   (ADR 0018, 0023, 0024)
+DECOR   assets/set/&lt;name&gt;/usd/assembly/live/&lt;p&gt;_set_&lt;name&gt;_assembly_live.usda
+SHOT    shots/&lt;seq&gt;/&lt;shot&gt;/usd/stage/live/&lt;p&gt;_sq&lt;seq&gt;_sh&lt;shot&gt;_stage_live.usda   (ADR 0020)</pre>
+<p>Chaque produit a ses versions : <code>usd/&lt;produit&gt;/vNNN/</code> + <code>usd/&lt;produit&gt;/live/</code> (ADR 0097).</p>
 <h3>Couche de département</h3>
 <p>Un publish USD = un département (ADR 0019). Prim racine <code>/&lt;name&gt;</code>. Intérieur fixe : <code>geo/render/&lt;mesh&gt;</code>, <code>geo/proxy</code>, <code>mtl/&lt;Material&gt;</code>, <code>skel/Skeleton</code>, <code>skel/Anim</code>. Look = matériaux + <code>over</code> avec <code>material:binding</code>, sans géo. Variantes d'assign (ADR 0035) : <code>_mtl</code> + <code>_assign</code> (variantSet <code>assign</code>).</p>
 <h3>Component</h3>
@@ -919,17 +919,15 @@ SHOT    shots/&lt;seq&gt;/&lt;shot&gt;/usd/stage/last/&lt;p&gt;_sq&lt;seq&gt;_sh
 vNNN/&lt;base&gt;_payload.usda      def /&lt;name&gt; + sublayers : rig 300 &gt; look 200 &gt; model 100
 vNNN/&lt;base&gt;_&lt;step&gt;.usda       links du block : reference | payload | sublayer,
                                  variantSet on/off par link, variantSet du block
-last/&lt;base&gt;_last.usda            pointeur</pre>
+live/&lt;base&gt;_live.usda            pointeur</pre>
 <h3>Décor</h3>
 <p><code>/&lt;set&gt;</code> kind=assembly → <code>/&lt;set&gt;/&lt;type&gt;</code> kind=group → <code>&lt;instance&gt;</code> kind=component, instanceable, référence le component.</p>
 <h3>Shot stage (<code>shot_stage.py</code>)</h3>
-<p>Entrée avec fps, plage, unités, sublayers de la plus forte à la plus faible : lighting 600 &gt; fx 500 &gt; simulation 400 &gt; crowd &gt; animation 300 &gt; layout 200 &gt; _casting &gt; sequence. <code>_casting.usda</code> : <code>/assets/&lt;type&gt;/&lt;name&gt;_NN</code> (reference du component last), <code>/sets/&lt;set&gt;</code> ; kinds <code>group</code> sur <code>/assets</code>, <code>/assets/&lt;type&gt;</code>, <code>/sets</code>. <code>_animation.usda</code> : <code>over</code> de chaque instance → reference de l'anim.</p>
-<h3>Crowd (ADR 0022)</h3>
-<p>Signature de squelette écrite au publish, <code>GET /usd/crowd/compat</code> (assets de même rig, clips compatibles), couche <code>/crowd/&lt;GROUPE&gt;/agent_NNNN</code> : component + clip par agent avec décalage / vitesse.</p>
+<p>Entrée avec fps, plage, unités, sublayers de la plus forte à la plus faible : lighting 600 &gt; fx 500 &gt; simulation 400 &gt; crowd &gt; animation 300 &gt; layout 200 &gt; _casting &gt; sequence. <code>_casting.usda</code> : <code>/assets/&lt;type&gt;/&lt;name&gt;_NN</code> (reference du component live), <code>/sets/&lt;set&gt;</code> ; kinds <code>group</code> sur <code>/assets</code>, <code>/assets/&lt;type&gt;</code>, <code>/sets</code>. <code>_animation.usda</code> : <code>over</code> de chaque instance → reference de l'anim.</p>
 <h3>Chemins et résolution (ADR 0025)</h3>
 <ol>
 <li>Chemins relatifs partout dans les layers FLUX (repli absolu seulement si autre lecteur, avec warning).</li>
-<li>Gel <code>last → vNNN</code> par réécriture des layers à la soumission farm <span class="tag todo">prévu</span>.</li>
+<li>Gel <code>live → vNNN</code> par réécriture des layers à la soumission farm <span class="tag todo">prévu</span>.</li>
 <li>Resolver seulement si nécessaire, en évaluant d'abord <code>VFX-UsdAssetResolver</code> (Apache-2.0).</li>
 </ol>
 <h3>Unités (ADR 0011)</h3>
@@ -1027,7 +1025,7 @@ last/&lt;base&gt;_last.usda            pointeur</pre>
 <tr><td>0007</td><td>Dépendances permissives, zéro token</td></tr>
 <tr><td>0095</td><td>Licence MPL-2.0</td></tr>
 <tr><td>0008</td><td>Actions YAML source de vérité</td></tr>
-<tr><td>0009 / 0017</td><td>Versions immuables, last (copie ou link)</td></tr>
+<tr><td>0009 / 0017</td><td>Versions immuables, live (copie ou link)</td></tr>
 <tr><td>0010 → 0025</td><td>Chemins USD portables, résolution en paliers</td></tr>
 <tr><td>0011</td><td>Unités USD, Houdini référence</td></tr>
 <tr><td>0012</td><td>Templates Houdini .hip</td></tr>
@@ -1059,7 +1057,7 @@ last/&lt;base&gt;_last.usda            pointeur</pre>
 <p>Nuke, Photoshop, Painter, Designer, Marvelous, Mari (codés, tests automatiques, validation live à faire) ; multi-instances à 2 DCC ; scène de rendu de séquence (en attente d'une caméra publiée) ; qualité du proxy USD ; i18n des pages.</p>
 <h3>Prévu</h3>
 <ul>
-<li>Soumission farm Tractor + gel last → vNNN.</li>
+<li>Soumission farm Tractor + gel live → vNNN.</li>
 <li>Service de métadonnées central (<code>RemoteRepository</code>) et <code>ObjectStorage</code>.</li>
 <li>Maya → Houdini boneCapture, phases B à F.</li>
 <li>Décalage d'anim par perso (<code>LayerOffset</code>), value clips pour caches FX.</li>
@@ -1083,7 +1081,7 @@ last/&lt;base&gt;_last.usda            pointeur</pre>
 <tr><td>Component</td><td>Asset USD prêt à charger (kind=component).</td></tr>
 <tr><td>DCC</td><td>Logiciel de création (Maya, Houdini...).</td></tr>
 <tr><td>HDA</td><td>Node Houdini empaqueté (FLUX Import, Anim...).</td></tr>
-<tr><td>last</td><td>Pointeur vers la dernière version publiée.</td></tr>
+<tr><td>live</td><td>Pointeur vers la dernière version publiée.</td></tr>
 <tr><td>Layer / sublayer</td><td>Fichier USD ; empilement de fichiers, le plus haut gagne.</td></tr>
 <tr><td>Payload</td><td>Référence USD chargeable à la demande.</td></tr>
 <tr><td>Proxy</td><td>Version légère pour l'affichage (<code>purpose=proxy</code>).</td></tr>

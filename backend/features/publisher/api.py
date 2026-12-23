@@ -1,7 +1,7 @@
 """Public door of publisher: the only module other code imports from features.publisher.
 
 The engine is the flux_publisher brick (bricks/flux_publisher). This door plugs in what only FLUX knows: the
-publish layout of core.publish_store (token resolve, vNNN + LAST with its USD pointer layers, modif_logs.json
+publish layout of core.publish_store (token resolve, vNNN + LIVE with its USD pointer layers, modif_logs.json
 through the repository), the activity journal (log_publish, which also fires the Flows OnPublish event) and the
 USD hooks after a publish (features.usd.api). Services are built at each call, so tests that patch core.* or this
 door are followed. The DCC plugins, the actions, the routes and the Flows nodes publish through these functions.
@@ -59,9 +59,9 @@ def publish_file(
     target_name: str | None = None,
     soft: str = "",
 ) -> Path | None:
-    """Publish *source_path* into its folder of *project_path*; the LAST path, None when its name does not resolve.
+    """Publish *source_path* into its folder of *project_path*; the LIVE path, None when its name does not resolve.
 
-    Raises PublishError, whose message is for the artist, when the publish is refused or LAST stayed behind.
+    Raises PublishError, whose message is for the artist, when the publish is refused or LIVE stayed behind.
     """
     return _publisher().publish_file(source_path, project_path, description, user, project_name, target_name, soft)
 
@@ -75,7 +75,7 @@ def copy_publish(
     project_name: str,
     soft: str = "",
 ) -> Path:
-    """Write *source_path* as the next version in an already resolved *dest_folder*; the LAST path, or PublishError."""
+    """Write *source_path* as the next version in an already resolved *dest_folder*; the LIVE path, or PublishError."""
     return _publisher().copy_publish(source_path, dest_folder, filename, description, user, project_name, soft)
 
 
@@ -89,7 +89,7 @@ def finalize_publish(
     pattern: str | None = None,
     user: str = "",
 ) -> Path | None:
-    """Derive LAST once a writer rendered version *ver* in place, with the same USD hooks as a publish."""
+    """Derive LIVE once a writer rendered version *ver* in place, with the same USD hooks as a publish."""
     return _publisher().finalize_publish(
         dest_folder, base, ext, ver, is_sequence=is_sequence, pattern=pattern, user=user
     )
@@ -124,7 +124,7 @@ def _journal(user: str, filename: str, project: str, dest_folder: Path, soft: st
 
 
 def _after_usd_publish(dest_folder: Path, base: str, ext: str, version_file: Path, user: str) -> object:
-    """Proxy layer, then asset component and shot stage refresh, on the immutable version, never on LAST."""
+    """Proxy layer, then asset component and shot stage refresh, on the immutable version, never on LIVE."""
     # usd_api resolves its names on access: pxr loads on the first publish, never when the backend starts.
     return usd_api.after_usd_publish(dest_folder, base, ext, version_file, user=user)
 
@@ -170,11 +170,11 @@ class _FluxPublishStore:
     def is_listed(self, name: str) -> bool:
         return publish_layout.is_listed(name)
 
-    def last_extensions(self, folder: Path, base: str) -> list[str]:
-        return publish_layout.last_extensions(folder, base)
+    def live_extensions(self, folder: Path, base: str) -> list[str]:
+        return publish_layout.live_extensions(folder, base)
 
-    def last_version_label(self, folder: Path, base: str, extension: str) -> str | None:
-        return publish_layout.last_version_label(folder, base, extension)
+    def live_version_label(self, folder: Path, base: str, extension: str) -> str | None:
+        return publish_layout.live_version_label(folder, base, extension)
 
     def append_note(self, folder: Path, base: str, version_label: str, description: str, user: str) -> object:
         return modif_log.append_log(folder, base, version_label, description, user)

@@ -225,7 +225,7 @@ async def log_slow_requests(request: Request, call_next: RequestResponseEndpoint
 
 @app.exception_handler(PublishError)
 async def publish_refused(request: Request, exc: PublishError) -> JSONResponse:
-    """Every publish route answers a refusal, or a LAST that stayed behind, with the text the artist reads."""
+    """Every publish route answers a refusal, or a LIVE that stayed behind, with the text the artist reads."""
     log.warning("Publish not done on %s: %s", request.url.path, exc)
     return JSONResponse(status_code=409, content={"detail": str(exc)})
 

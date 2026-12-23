@@ -2,7 +2,7 @@
 FLUX - Houdini "FLUX Render Submit" LOP HDA: send a shot to the Tractor farm (ADR 0015).
 
 No farm logic here: the node only calls POST /render/submit, the same route as the
-Tractor page of the launcher (freeze LAST -> vNNN, Tractor job, team settings).
+Tractor page of the launcher (freeze LIVE -> vNNN, Tractor job, team settings).
 
   * the shot (project / sequence / shot, frame range) comes from the FLUX Shot Import
     found upstream;
@@ -248,7 +248,7 @@ _ptg.append(hou.MenuParmTemplate("source", "Source", ("shot", "input"), ("Shot p
 _ptg.append(hou.MenuParmTemplate("renderer", "Moteur", ("karma", "renderman"), ("Karma", "RenderMan"),
                                  default_value=0))
 _ptg.append(hou.ToggleParmTemplate("freeze", "Geler la version", default_value=True,
-                                   help="Render frozen vNNN files, not LAST (a LAST can move during the render)"))
+                                   help="Render frozen vNNN files, not LIVE (a LIVE can move during the render)"))
 _ptg.append(_btn("btn_submit", "Envoyer sur la farm", "submit", "Send this shot to Tractor through FLUX"))
 _ptg.append(hou.StringParmTemplate("status_msg", "Statut", 1, default_value=("",)))
 

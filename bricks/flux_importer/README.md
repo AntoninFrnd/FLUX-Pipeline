@@ -1,7 +1,7 @@
 # flux_importer
 
 Resolves which published file a DCC loads for a pipeline entity (ADR 0097: an asset or a shot, its step, task and
-variant, at `last` or `vNNN`), lists a project's folders and files for the file browser, and tells which scene
+variant, at `live` or `vNNN`), lists a project's folders and files for the file browser, and tells which scene
 imports are behind their published file (ADR 0017). Imports only `flux_runtime` and `flux_naming` from FLUX
 (import-linter contract `flux-importer-imports-only-runtime-and-naming`).
 

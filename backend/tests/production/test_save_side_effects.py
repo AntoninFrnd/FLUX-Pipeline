@@ -52,8 +52,8 @@ class PublishPaths(unittest.TestCase):
         router._attach_publish_paths(self.project, {"a|b": [event]})
         return event.get("path")
 
-    def test_the_journal_of_a_file_publish_points_at_last(self) -> None:
-        self.assertEqual(self._path("a/main/v002/x_v002.abc", "a/main/last", "x_v002.abc"), "a/main/v002/x_v002.abc")
+    def test_the_journal_of_a_file_publish_points_at_live(self) -> None:
+        self.assertEqual(self._path("a/main/v002/x_v002.abc", "a/main/live", "x_v002.abc"), "a/main/v002/x_v002.abc")
 
     def test_a_layered_usd_has_no_number_in_its_name(self) -> None:
         self.assertEqual(self._path("a/main/v002/x.usd", "a/main", "x_v002.usd"), "a/main/v002/x.usd")
@@ -62,7 +62,7 @@ class PublishPaths(unittest.TestCase):
         self.assertEqual(self._path("a/main/v001/x_v001.abc", "a/main/v001", "x_v001.abc"), "a/main/v001/x_v001.abc")
 
     def test_a_deleted_version_has_no_path(self) -> None:
-        self.assertIsNone(self._path("", "a/main/last", "x_v009.abc"))
+        self.assertIsNone(self._path("", "a/main/live", "x_v009.abc"))
 
 
 if __name__ == "__main__":

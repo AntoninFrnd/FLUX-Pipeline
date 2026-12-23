@@ -6,8 +6,8 @@ from pathlib import Path
 
 from flux_naming.naming import get_base_name, is_version_label, parse_version, split_extension
 
-# Files written beside a LAST that belong to it: its metadata and its link pointer.
-LAST_SIDE_SUFFIXES = (".flux.json", ".link")
+# Files written beside a LIVE that belong to it: its metadata and its link pointer.
+LIVE_SIDE_SUFFIXES = (".flux.json", ".link")
 
 
 def publish_filename(source: Path, target_name: str | None = None) -> str:
@@ -36,12 +36,12 @@ def is_version_folder(name: str) -> bool:
 
 
 def published_base_and_version(name: str, parent_name: str) -> tuple[str, str | None]:
-    """(base, 'vNNN' | None) of a published file named *name* in the folder *parent_name*; None = the LAST.
+    """(base, 'vNNN' | None) of a published file named *name* in the folder *parent_name*; None = the LIVE.
 
-    last/<base>_last.ext[.link|.flux.json] -> (base, None); vNNN/<base>_vNNN.ext or a frame of a vNNN/ sequence
+    live/<base>_live.ext[.link|.flux.json] -> (base, None); vNNN/<base>_vNNN.ext or a frame of a vNNN/ sequence
     -> (base, 'vNNN').
     """
-    for suffix in LAST_SIDE_SUFFIXES:
+    for suffix in LIVE_SIDE_SUFFIXES:
         name = name.removesuffix(suffix)
 
     stem, _extension = split_extension(name)

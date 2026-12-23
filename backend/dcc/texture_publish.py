@@ -2,9 +2,9 @@
 #
 # The app writes one file per map, or one file per UDIM tile of a map
 # ("Body_BaseColor_ACES - ACEScg.1001.exr"). Tiles of one map are ONE publish: a
-# version folder vNNN/ holding every tile, last/ pointing at the <UDIM> pattern (like
+# version folder vNNN/ holding every tile, live/ pointing at the <UDIM> pattern (like
 # a Nuke / Houdini frame sequence). Publishing tile by tile gave one
-# version per tile and a last/ with only the last tile.
+# version per tile and a live/ with only the last tile.
 #
 # The map is the task slot of the publish name (the old INSTANCE):
 # {project}_{type}_{name}_{step}_{map}_{variant}, map values lowercase (bcol, rough...).
@@ -149,7 +149,7 @@ def publish_udim_map(
 ) -> Path | None:
     """Publish every tile of one map as ONE version. Returns the version folder.
 
-    Raises PublishError when a tile is empty (nothing published) or when LAST stayed on the older version.
+    Raises PublishError when a tile is empty (nothing published) or when LIVE stayed on the older version.
     """
     from core.publish_store.modif_log import append_log  # noqa: PLC0415  loaded on use
     from core.publish_store.publish_layout import (  # noqa: PLC0415  loaded on use
@@ -212,7 +212,7 @@ def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[
     """ "Only .tx" publish: conform each exported map to a .tx in a temp folder.
 
     The .tx files are then published IN PLACE of the source images, so the publish
-    folder holds only vNNN/<base>_vNNN.tx + last/<base>_last.tx. Publishing the image then deleting it
+    folder holds only vNNN/<base>_vNNN.tx + live/<base>_live.tx. Publishing the image then deleting it
     would break versioning (versions are counted per extension: the next .png publish
     would restart at v001 and overwrite the v001.tx). A map whose conform fails keeps
     its source image (warning), never lost. Non-image files pass through unchanged.
@@ -294,7 +294,7 @@ def publish_maps(
                 published.append(str(dest))
         if plain:
             if len(plain) > 1:
-                warnings.append(f"{token} : {len(plain)} fichiers pour la meme map, seul le dernier reste last")
+                warnings.append(f"{token} : {len(plain)} fichiers pour la meme map, seul le dernier reste live")
             for f in plain:
                 try:
                     dest = publish_file(f, project_path, description, user, project, target, soft=soft)

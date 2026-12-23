@@ -15,7 +15,7 @@ if str(_BRICK) not in sys.path:
     sys.path.insert(0, str(_BRICK))
 
 from flux_contracts import (  # noqa: E402
-    LAST,
+    LIVE,
     Entity,
     EntityRef,
     Location,
@@ -76,14 +76,14 @@ class MemoryEntities:
 
 
 class MemoryLocations:
-    def resolve(self, ref, traits, version=LAST):
+    def resolve(self, ref, traits, version=LIVE):
         numbers = PUBLISHED.get((ref, traits))
         if not numbers:
             return None
-        number = numbers[-1] if version.is_last else version.number
+        number = numbers[-1] if version.is_live else version.number
         if number not in numbers:
             return None
-        return Location(ref, traits, f"/demo/{ref.name}_v{number:03d}.usd", LAST if version.is_last else version)
+        return Location(ref, traits, f"/demo/{ref.name}_v{number:03d}.usd", LIVE if version.is_live else version)
 
     def list_versions(self, ref, traits):
         return [Version(n) for n in PUBLISHED.get((ref, traits), ())]

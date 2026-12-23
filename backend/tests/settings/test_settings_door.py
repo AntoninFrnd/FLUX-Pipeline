@@ -78,23 +78,23 @@ class ProjectSettings(unittest.TestCase):
         res = adv.read_project_settings(self.project)
         self.assertTrue(res["project_id"])
         self.assertEqual(res["values"]["usd"], {"meters_per_unit": 1.0, "up_axis": "Y"})
-        self.assertEqual(res["values"]["storage"]["last_link_threshold_gb"], 2.0)
-        self.assertIn("link", res["last_modes"])
+        self.assertEqual(res["values"]["storage"]["live_link_threshold_gb"], 2.0)
+        self.assertIn("link", res["live_modes"])
 
     def test_write_merges_and_keeps_the_identity(self) -> None:
         pid = adv.read_project_settings(self.project)["project_id"]
         adv.write_project_settings(self.project, {"fps": 25, "usd": {"up_axis": "Z"},
-                                                  "storage": {"last_mode": {".abc": "link"}}})
+                                                  "storage": {"live_mode": {".abc": "link"}}})
         data = self._file()
         self.assertEqual((data["fps"], data["usd"]["up_axis"], data["usd"]["meters_per_unit"]), (25, "Z", 1.0))
-        self.assertEqual(data["storage"]["last_mode"], {".abc": "link"})
+        self.assertEqual(data["storage"]["live_mode"], {".abc": "link"})
         self.assertEqual(data["project_id"], pid)
 
     def test_invalid_values_leave_the_file_untouched(self) -> None:
         adv.read_project_settings(self.project)
         before = self._file()
-        for patch in ({"fps": -1}, {"usd": {"up_axis": "X"}}, {"storage": {"last_mode": {".abc": "move"}}},
-                      {"storage": {"last_link_threshold_gb": 0}}, {"project_id": "x"}, {"env": {"A": 1}}):
+        for patch in ({"fps": -1}, {"usd": {"up_axis": "X"}}, {"storage": {"live_mode": {".abc": "move"}}},
+                      {"storage": {"live_link_threshold_gb": 0}}, {"project_id": "x"}, {"env": {"A": 1}}):
             with self.assertRaises(ValueError, msg=patch):
                 adv.write_project_settings(self.project, patch)
         self.assertEqual(self._file(), before)

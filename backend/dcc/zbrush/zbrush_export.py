@@ -45,7 +45,7 @@ def publish_zbrush(
     Steps:
       1. Validate extension
       2. Resolve destination folder from pipeline tokens
-      3. Compute next version + archive existing LAST
+      3. Compute next version + archive existing LIVE
       4. Send export command to ZBrush (writes directly to pipeline path)
       5. Optionally copy to a local directory (keep_local)
       6. Log activity
@@ -102,7 +102,7 @@ def publish_zbrush(
         return {"ok": False, "error": "ZBrush n'a rien écrit, ou un fichier vide : rien n'est publié."}
 
     # ── 4. Versioning (after export — temp path is safe to consume) ────────────
-    # Immutable <base>_vNNN.ext, then LAST derived from it.
+    # Immutable <base>_vNNN.ext, then LIVE derived from it.
     try:
         dest_path, new_ver = publish_into_layout(temp_path, dest_folder, base_name, user=user)
     except OSError as exc:
@@ -137,7 +137,7 @@ def publish_zbrush(
         log.warning("modif_log failed: %s", exc)
 
     try:
-        # Log the versioned name (not the last alias) so publish history shows versions.
+        # Log the versioned name (not the live alias) so publish history shows versions.
         log_publish(
             user=user,
             filename=f"{base_name}_{ver_str}{dest_path.suffix}",

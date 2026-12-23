@@ -1,7 +1,7 @@
 flux_flow: 2
 name: sd_publish
 label: sdPublish
-description: "Publish Substance Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Substance Designer, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
+description: "Publish Substance Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Substance Designer, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
 node_type: dcc.sd_publish
 interface:
   inputs:
