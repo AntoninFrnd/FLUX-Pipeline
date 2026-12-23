@@ -77,8 +77,8 @@ function Row({ name, kind, link, note, loadLog }: {
   </>)
 }
 
-export function PublishDestination({ project, base, ext, sequence, ready, publishCount }: {
-  project: string; base: string; ext: string; sequence: boolean; ready: boolean; publishCount: number
+export function PublishDestination({ project, base, ext, sequence, layered, ready, publishCount }: {
+  project: string; base: string; ext: string; sequence: boolean; layered: boolean; ready: boolean; publishCount: number
 }) {
   const { tr } = useTr()
   const [dest, setDest] = useState<Dest | null>(null)
@@ -90,17 +90,17 @@ export function PublishDestination({ project, base, ext, sequence, ready, publis
     let cancelled = false
     // Debounced: the composer fires on every keystroke.
     const t = setTimeout(() => {
-      api.getPublishDestination(project, base, ext, sequence)
+      api.getPublishDestination(project, base, ext, sequence, layered)
         .then(d => { if (!cancelled) setDest(d) })
         .catch(() => { if (!cancelled) setDest(null) })
     }, 250)
     const refresh = () => {
-      api.getPublishDestination(project, base, ext, sequence)
+      api.getPublishDestination(project, base, ext, sequence, layered)
         .then(d => { if (!cancelled) setDest(d) }).catch(() => {})
     }
     window.addEventListener('flux:refresh', refresh)
     return () => { cancelled = true; clearTimeout(t); window.removeEventListener('flux:refresh', refresh) }
-  }, [project, base, ext, sequence, ready, publishCount])
+  }, [project, base, ext, sequence, layered, ready, publishCount])
 
   const crumbs = (dest?.rel_path ?? '').split('/').filter(Boolean)
   // Folder listing (with each file's latest modif_log entry), fetched on the first click.
@@ -159,7 +159,7 @@ export function PublishDestination({ project, base, ext, sequence, ready, publis
         {dest && (sequence ? (
           <Row name={`${base}_${dest.version}/`} kind="new" note={`.$F4${ext}`} />
         ) : (<>
-          <Row name={`${base}_${dest.version}${ext}`} kind="new" />
+          <Row name={layered ? `${dest.version}/${base}${ext}` : `${base}_${dest.version}${ext}`} kind="new" />
           <Row name={`${base}_last${ext}`} kind={dest.last_exists ? 'upd' : 'new'} link note={dest.version} />
         </>))}
 

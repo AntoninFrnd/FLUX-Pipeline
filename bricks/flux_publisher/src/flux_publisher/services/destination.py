@@ -24,18 +24,21 @@ class DestinationPreview:
         self._store = store
 
     def destination_preview(
-        self, project_path: Path, base: str, ext: str, sequence: bool = False
+        self, project_path: Path, base: str, ext: str, sequence: bool = False, layered: bool = False
     ) -> dict[str, object] | None:
-        """The Destination card of *base* + *ext*, None when its folder does not resolve."""
+        """The Destination card of *base* + *ext*, None when its folder does not resolve.
+
+        *layered*: a USD publish made of several layers, written as vNNN/<base>.usd.
+        """
         ext = ext if ext.startswith(".") else f".{ext}"
         dest = self._store.resolve_folder(project_path, f"{base}_{LAST_LABEL}{ext}")
         if dest is None:
             return None
 
-        label = format_version(self._next_version(dest, base, ext, sequence))
+        label = format_version(self._next_version(dest, base, ext, sequence, layered))
         entries = self._entries(dest)
         last_name = f"{LAST_LABEL}/{base}_{LAST_LABEL}{ext}"
-        picked = self._most_telling(dest, base, ext, sequence, entries)
+        picked = self._most_telling(dest, base, ext, sequence, layered, entries)
 
         # What this publish writes is not "existing"; the rest fills the card, newest versions first.
         written = {f"{label}/{base}_{label}{ext}", f"{label}/", last_name}
@@ -67,7 +70,12 @@ class DestinationPreview:
             "others": rest,
         }
 
-    def _next_version(self, dest: Path, base: str, ext: str, sequence: bool) -> int:
+    def _next_version(self, dest: Path, base: str, ext: str, sequence: bool, layered: bool) -> int:
+        if layered:
+            # Its files carry no version: any existing vNNN/ is taken, whatever its format.
+            numbers = [version for version, _folder in self._store.version_folders(dest)]
+            return max(numbers, default=0) + 1
+
         file_version = self._store.highest_file_version(dest, base, ext)
         if not sequence:
             return file_version + 1
@@ -93,10 +101,15 @@ class DestinationPreview:
                 names.append(path.name)
         return names
 
-    def _most_telling(self, dest: Path, base: str, ext: str, sequence: bool, entries: list[str]) -> list[str]:
+    def _most_telling(
+        self, dest: Path, base: str, ext: str, sequence: bool, layered: bool, entries: list[str]
+    ) -> list[str]:
         """The previous version of this format, then the LAST of the other formats."""
         picked: list[str] = []
-        previous = self._previous_entry(dest, base, ext, sequence)
+        if layered:
+            previous = self._previous_layered_entry(dest, base, ext, entries)
+        else:
+            previous = self._previous_entry(dest, base, ext, sequence)
         if previous and previous in entries:
             picked.append(previous)
 
@@ -116,6 +129,13 @@ class DestinationPreview:
 
         top = self._store.highest_file_version(dest, base, ext)
         return f"{format_version(top)}/{base}_{format_version(top)}{ext}" if top else None
+
+    def _previous_layered_entry(self, dest: Path, base: str, ext: str, entries: list[str]) -> str | None:
+        for _version, folder in reversed(self._store.version_folders(dest)):
+            name = f"{folder.name}/{base}{ext}"
+            if name in entries:
+                return name
+        return None
 
 
 def _relative(dest: Path, project_path: Path) -> str:
