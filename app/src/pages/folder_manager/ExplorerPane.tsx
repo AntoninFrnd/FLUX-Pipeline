@@ -838,6 +838,9 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                     {/* Checkbox multi-sélection */}
                     {(isHovered || isSel) && (
                       <div
+                        role="checkbox"
+                        aria-checked={isSel}
+                        aria-label={tr(`Sélectionner ${item.name}`, `Select ${item.name}`)}
                         onClick={e => {
                           e.stopPropagation()
                           setSelectedNames(prev => {
