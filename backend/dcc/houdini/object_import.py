@@ -7,6 +7,8 @@ Measured in hython 22.0.474 (2026-12-23) with files written by Maya and by Houdi
   skinned meshes goes through it, any other uses Houdini's own FBX import.
 
 Both keep the numbers of the file: FLUX converts no unit.
+
+The file may be a portable ``$FLUX/...`` path: the node stores it as is, the checks read the real file behind it.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
+from core.paths import from_flux_token
 from flux_runtime.logs import get_logger
 
 from dcc.houdini.client import HoudiniClient, houdini_client
@@ -47,7 +50,7 @@ def has_camera(entry):
     return kind == "camera" or any(has_camera(child) for child in children)
 
 
-if has_camera(alembic.alembicGetSceneHierarchy(FILE, "/")):
+if has_camera(alembic.alembicGetSceneHierarchy(hou.text.expandString(FILE), "/")):
     node = hou.node("/obj").createNode("alembicarchive", node_name=NAME)
     node.parm("fileName").set(FILE)
     node.parm("buildHierarchy").pressButton()
@@ -67,7 +70,7 @@ def import_as_objects(
     extension = path.suffix.lower()
     if extension == ".abc":
         code = _ABC_CODE
-    elif extension == ".fbx" and not _has_skin(path):
+    elif extension == ".fbx" and not _has_skin(from_flux_token(path)):
         code = _FBX_CODE
     else:
         return None
