@@ -156,28 +156,14 @@ def list_stage_shots(project_path: str | Path) -> list[dict]:
 
 # ── sequence light rig (read by every shot stage of the sequence) ───────────────────
 
-def _seq_tokens(project_path: str | Path, seq: str) -> dict:
+def seq_light_last(project_path: str | Path, seq: str) -> Path:
+    from core.publish_store import last_pointer as lp
     from core.tokens_store import load_tokens
+    from flux_naming import layout
+    from flux_naming.naming import build_product_filename, get_base_name
     from flux_naming.tokens import ep_of_seq
 
     project = Path(project_path)
-    return {"project": project_token(project), "ep": ep_of_seq(load_tokens(project) or {}, seq), "seq": seq}
-
-
-def seq_light_base(project_path: str | Path, seq: str) -> str:
-    from flux_naming.naming import build_product_filename, get_base_name
-
-    return get_base_name(build_product_filename(_seq_tokens(project_path, seq), PRODUCT_LIGHT))
-
-
-def seq_light_dir(project_path: str | Path, seq: str) -> Path:
-    """``shots/[ep/]seq/usd/light``: the product folder (its vNNN/ and last/)."""
-    from flux_naming import layout
-
-    return layout.product_dir(Path(project_path), _seq_tokens(project_path, seq), PRODUCT_LIGHT)
-
-
-def seq_light_last(project_path: str | Path, seq: str) -> Path:
-    from core.publish_store import last_pointer as lp
-
-    return lp.last_path(seq_light_dir(project_path, seq), seq_light_base(project_path, seq), LIGHT_EXT)
+    tokens = {"project": project_token(project), "ep": ep_of_seq(load_tokens(project) or {}, seq), "seq": seq}
+    base = get_base_name(build_product_filename(tokens, PRODUCT_LIGHT))
+    return lp.last_path(layout.product_dir(project, tokens, PRODUCT_LIGHT), base, LIGHT_EXT)

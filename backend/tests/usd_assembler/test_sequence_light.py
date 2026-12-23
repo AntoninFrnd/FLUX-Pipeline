@@ -16,12 +16,17 @@ from core.publish_store import last_pointer as lp
 from core.publish_store.publish_layout import flat_version_path, reserve_version
 from features.usd_assembler import shot_light as sl
 from features.usd_assembler import shot_stage as ss
+from flux_naming import layout
 from flux_naming import tokens as naming_tokens
+from flux_naming.constants import PRODUCT_LIGHT
+from flux_naming.naming import build_product_filename, get_base_name
 
 
 def _publish_rig(project: Path, seq: str) -> Path:
     """A one-light rig published as the sequence light product; returns its last/ file."""
-    folder, base = sl.seq_light_dir(project, seq), sl.seq_light_base(project, seq)
+    tokens = {"project": "proj", "ep": "", "seq": seq}
+    folder = layout.product_dir(project, tokens, PRODUCT_LIGHT)
+    base = get_base_name(build_product_filename(tokens, PRODUCT_LIGHT))
     version = reserve_version(folder, base, sl.LIGHT_EXT)
     root = flat_version_path(folder, base, version, sl.LIGHT_EXT)
     root.parent.mkdir(parents=True, exist_ok=True)
