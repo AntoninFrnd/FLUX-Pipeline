@@ -1136,7 +1136,7 @@ export const api = {
     apiCall<{ project: string; shots: UsdShotInfo[] }>('GET', `/usd/shots?${new URLSearchParams({ project, seq, shot })}`),
 
   generateUsdShot: (project: string, seq: string, shot: string, user: string, frozen = false) =>
-    apiCall<{ ok: boolean; changed: boolean; version: string; last: string; warnings: string[] }>(
+    apiCall<{ ok: boolean; changed: boolean; version: string; live: string; warnings: string[] }>(
       'POST', '/usd/shot/generate', { project, seq, shot, user, frozen }),
 
   // step -> department + what FLUX exports (asset steps, shot steps).
@@ -1151,7 +1151,7 @@ export const api = {
     return apiCall<UsdComposition>('GET', `/usd/composition?${qs}`)
   },
 
-  // Read instance placements from the open DCC: layout vNNN + last, then a new assembly version.
+  // Read instance placements from the open DCC: layout vNNN + live, then a new assembly version.
   publishUsdLayout: (project: string, name: string, dcc: 'houdini' | 'maya') =>
     apiCall<UsdAssemblyEditResult & { layout_version: string; layout: string; placements: number }>(
       'POST', '/usd/assembly/layout/publish', { project, name, dcc }),
@@ -1412,12 +1412,12 @@ export const api = {
     return `${BASE_URL}/production/${encodeURIComponent(project)}/ref/file?${qs}`
   },
 
-  // Delete one vNNN file of a /ref zone (last is re-pointed by the backend).
+  // Delete one vNNN file of a /ref zone (live is re-pointed by the backend).
   deleteRefVersion: (project: string, relPath: string, name: string) =>
-    apiCall<{ ok: boolean; deleted: string; last: string }>(
+    apiCall<{ ok: boolean; deleted: string; live: string }>(
       'POST', `/production/${encodeURIComponent(project)}/ref/delete`, { rel_path: relPath, name }),
 
-  // Set an older version as last (re-deposited as the next version).
+  // Set an older version as live (re-deposited as the next version).
   restoreRefVersion: (project: string, relPath: string, name: string) =>
     apiCall<{ ok: boolean; version: string; file: string }>(
       'POST', `/production/${encodeURIComponent(project)}/ref/restore`, { rel_path: relPath, name }),
@@ -1451,7 +1451,7 @@ export function tasksOfStep(tokens: Partial<FluxTokens> | null | undefined, step
 }
 
 // ADR 0097 entity keys of a publish (path_to_tokens, importer node, Nuke import).
-// Asset: type/name, shot: [ep/]seq/shot; then step/task/variant and version (last | vNNN).
+// Asset: type/name, shot: [ep/]seq/shot; then step/task/variant and version (live | vNNN).
 export interface FluxEntityTokens {
   type: string; name: string; ep: string; seq: string; shot: string
   step: string; task: string; variant: string; version: string
@@ -1469,7 +1469,7 @@ export interface UsdComponentFile {
   id: string; label: string; block: string; step: string; kind: UsdFileKind; format: string
   source: 'publish' | 'manual'
   arc: UsdLinkArc; choice: string; proxy: boolean
-  base?: string; task?: string; variant?: string; version?: string   // publish ("last" or vNNN)
+  base?: string; task?: string; variant?: string; version?: string   // publish ("live" or vNNN)
   path?: string                                                           // manual, project-relative
   prim?: string
   targets: string[]; proxy_of: string[]; depends: string[]
@@ -1481,7 +1481,7 @@ export interface UsdComponentRecipe { blocks: UsdComponentBlock[]; steps: string
 export interface UsdProposedFile {
   step: string; base: string; task: string; variant: string; version: string
   format: string; kind: UsdFileKind
-  path?: string   // non-USD publish (abc, fbx...): its last, linked as a file
+  path?: string   // non-USD publish (abc, fbx...): its live, linked as a file
 }
 export interface UsdComponentInfo {
   name: string
@@ -1497,14 +1497,14 @@ export interface UsdComponentInfo {
   variant_sets: Record<string, string[]>   // of the current version (assembly instances pick in them)
   warnings: string[]
   dir: string
-  last: string | null
+  live: string | null
   used_by: string[]
 }
 export interface UsdComponentResult {
-  ok: boolean; changed: boolean; version: string | null; last?: string; warnings: string[]
+  ok: boolean; changed: boolean; version: string | null; live?: string; warnings: string[]
 }
 export interface UsdAssemblyInstance {
-  prim: string; asset_path: string; component: string | null; broken: boolean; follows_last: boolean
+  prim: string; asset_path: string; component: string | null; broken: boolean; follows_live: boolean
   choices: Record<string, string>   // variant set of the component -> choice picked by this instance
 }
 export interface UsdAssemblyInfo {
@@ -1553,7 +1553,7 @@ export interface UsdAssetInfo {
   component: null | {
     version: string; versions: string[]; state: 'ok' | 'stale' | 'empty'
     steps: string[]; files: UsdAssetFile[]; proposed: { step: string; base: string }[]
-    warnings: string[]; last: string | null
+    warnings: string[]; live: string | null
   }
   assembly: null | {
     version: string; versions: string[]; file: string; broken: number
@@ -1564,7 +1564,7 @@ export interface UsdAssetInfo {
 export interface UsdShotInfo {
   seq: string; shot: string; base: string
   state: 'none' | 'up_to_date' | 'outdated' | 'frozen'
-  versions: string[]; last_version: string | null; last: string | null; rel_last: string | null
+  versions: string[]; live_version: string | null; live: string | null; rel_live: string | null
   departments: { department: string; step: string; files: string[] }[]
   range: [number, number] | null; fps: number | null; warnings: string[]
   render?: { camera: string; resolution: [number, number] }   // render layer (ADR 0060)
@@ -1604,11 +1604,11 @@ export interface UsdPrimNode {
 }
 // N8 "Parametres avances" (GET /settings/advanced).
 export interface AdvancedProject {
-  name: string; project_id: string; last_modes: string[]; warnings: string[]
+  name: string; project_id: string; live_modes: string[]; warnings: string[]
   values: {
     fps: number; resolution: [number, number]; ocio_config: string; env: Record<string, string>
     usd: { meters_per_unit: number; up_axis: string }
-    storage: { last_mode: Record<string, string>; last_link_threshold_gb: number }
+    storage: { live_mode: Record<string, string>; live_link_threshold_gb: number }
   }
 }
 export interface AdvancedSwitch {
@@ -1633,7 +1633,7 @@ export interface RefVersion {
   logged: boolean          // false: file older than the log (no author / date)
   available: boolean       // file still on disk
   playable: boolean        // the renderer can show it (mov / mkv often cannot)
-  latest: boolean          // what last/ is a copy of
+  latest: boolean          // what live/ is a copy of
 }
 export interface ShotPreviewMedia {
   step: string; rel_path: string; file: string; ext: string; kind: string

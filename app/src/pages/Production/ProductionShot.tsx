@@ -262,13 +262,13 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
     const m = pickShotMedia(state, shot, previews, source, origin)
     const label = `${seq?.name ?? ''} ${shot.name}`
     if (!m) { void openInKeyframe(project || '', []); return }
-    void openInKeyframe(project || '', [{ path: m.abs_path, label: `${label} · ${m.label} · ${m.version || 'last'}` }], { title: label, fallbackPath: m.abs_path })
+    void openInKeyframe(project || '', [{ path: m.abs_path, label: `${label} · ${m.label} · ${m.version || 'live'}` }], { title: label, fallbackPath: m.abs_path })
   }
   const keyframeSeq = (seqId: string) => {
     const seq = state.sequences.find(s => s.id === seqId)
     const clips = buildMontage(state, previews, source, fps, stableFrames, seqId, origin).filter(c => c.media)
     if (clips.length === 0) { void openInKeyframe(project || '', []); return }
-    void openInKeyframe(project || '', clips.map(c => ({ path: c.media!.abs_path, label: `${c.seq} ${c.shot} · ${c.media!.label} · ${c.media!.version || 'last'}` })),
+    void openInKeyframe(project || '', clips.map(c => ({ path: c.media!.abs_path, label: `${c.seq} ${c.shot} · ${c.media!.label} · ${c.media!.version || 'live'}` })),
       { title: seq?.name ?? 'Montage', siblings: false, fallbackPath: clips[0].media!.abs_path })
   }
   const widthOf = (frames: number) => Math.max(3, Math.round(frames * pxPerFrame))

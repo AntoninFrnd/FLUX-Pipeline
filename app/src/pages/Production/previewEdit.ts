@@ -1,6 +1,6 @@
 // previewEdit.ts — what the Timeline shows for a shot, and its auto edit.
 //
-// A shot's preview is the LAST media of a /ref zone of one of its tasks (what was
+// A shot's preview is the LIVE media of a /ref zone of one of its tasks (what was
 // dropped / published in Production). Candidates go from the least to the most
 // advanced stage: storyboard, animatic, then the shot departments in their
 // Production order (layout, anim, ..., comp), then any other task of the shot.
@@ -95,8 +95,8 @@ export function shotOrigin(shot: ProductionShot, global: PreviewOrigin): Preview
   return isOrigin(shot.preview_origin) ? shot.preview_origin : global
 }
 
-/** Same media pointing at version `version` (vNNN) instead of LAST. Unknown or
- *  missing version: the media unchanged (LAST). */
+/** Same media pointing at version `version` (vNNN) instead of LIVE. Unknown or
+ *  missing version: the media unchanged (LIVE). */
 export function applyVersion<T extends PreviewMedia>(m: T, version?: string): T {
   if (!version) return m
   const v = (m.versions ?? []).find(x => x.version === version)

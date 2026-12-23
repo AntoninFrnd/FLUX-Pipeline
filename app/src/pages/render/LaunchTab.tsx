@@ -93,7 +93,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
       if (r.frame_start == null) toast.message(tr('Pas de plage dans ce USD : la saisir', 'No frame range in this USD: type it'))
     } catch (e) { toast.error(errMsg(e)) }
   }
-  // USD library of the project (assemblies and components with a LAST), proposed before browsing.
+  // USD library of the project (assemblies and components with a LIVE), proposed before browsing.
   const [libItems, setLibItems] = useState<{ label: string; path: string }[]>([])
   useEffect(() => {
     if (source !== 'usd' || libItems.length) return
@@ -101,7 +101,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
     api.getUsdLibrary(project).then(lib => {
       if (!live) return
       const sets = lib.assemblies.map(a => ({ label: `${tr('Set', 'Set')} · ${a.name}`, path: a.file }))
-      const comps = lib.components.filter(c => c.last).map(c => ({ label: `${tr('Asset', 'Asset')} · ${c.name}`, path: c.last! }))
+      const comps = lib.components.filter(c => c.live).map(c => ({ label: `${tr('Asset', 'Asset')} · ${c.name}`, path: c.live! }))
       setLibItems([...sets, ...comps].sort((a, b) => a.label.localeCompare(b.label)))
     }).catch(() => { /* no library: browse only */ })
     return () => { live = false }
@@ -134,7 +134,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
   const [atHour, atMin] = atTime ? atTime.split(':') : ['', '']
   const setWhen = (day: string, hour: string, min: string) => setStartAt(day ? `${day}T${hour || '20'}:${min || '00'}` : '')
   const freezeAtStart = freeze && !!startAt && freezeWhen === 'start'
-  const freezeSummary = !freeze ? 'last' : freezeAtStart ? tr('gelé au démarrage', 'frozen at start') : tr('gelé', 'frozen')
+  const freezeSummary = !freeze ? 'live' : freezeAtStart ? tr('gelé au démarrage', 'frozen at start') : tr('gelé', 'frozen')
   const whenSummary = `${startAt ? startAt.replace('T', ' ') : tr('Maintenant', 'Now')}  ·  ${freezeSummary}`
 
   // ── last form of this artist: restored once shots are known, saved (debounced) on change ──
@@ -348,7 +348,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
               <Snowflake size={11} style={{ color: 'var(--ink-3)' }} />
               <Toggle value={freezeWhen} onChange={id => setFreezeWhen(id as RenderFreezeWhen)}
                 options={[
-                  { id: 'start', label: tr('Au démarrage', 'At start'), title: tr('Derniers publishs au moment du rendu', 'Latest publishes when the render starts') },
+                  { id: 'start', label: tr('Au démarrage', 'At start'), title: tr('Versions LIVE au moment du rendu', 'LIVE versions when the render starts') },
                   { id: 'submit', label: tr('Maintenant', 'Now'), title: tr('Versions publiées en ce moment', 'Versions published right now') },
                 ]} />
             </span>

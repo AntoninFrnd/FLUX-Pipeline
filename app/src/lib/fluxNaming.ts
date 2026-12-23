@@ -5,9 +5,9 @@
 // separates the slots of a file name, so it never appears inside a value.
 //   asset: {project}_{type}_{name}_{step}_{task}_{variant}_{version}.ext
 //   shot:  {project}[_ep{ep}]_sq{seq}_sh{shot}_{step}_{task}_{variant}_{version}.ext
-// {version} is vNNN or "last". Keep in step with naming.py (same inputs, same outputs).
+// {version} is vNNN or "live". Keep in step with naming.py (same inputs, same outputs).
 
-export const LAST_LABEL = 'last'
+export const LIVE_LABEL = 'live'
 export const DEFAULT_VARIANT = 'main'
 export const EP_PREFIX = 'ep'
 export const SEQ_PREFIX = 'sq'
@@ -44,7 +44,7 @@ export function validateToken(value: string): string | null {
   return null
 }
 
-export const isVersionLabel = (value: string): boolean => value === LAST_LABEL || VERSION_RE.test(value ?? '')
+export const isVersionLabel = (value: string): boolean => value === LIVE_LABEL || VERSION_RE.test(value ?? '')
 
 export const formatVersion = (n: number, padding = 3): string => `v${String(Math.trunc(n)).padStart(padding, '0')}`
 
@@ -58,7 +58,7 @@ const join = (parts: string[], ext: string): string => {
 
 export function buildAssetFilename(
   project: string, type: string, name: string, step: string, task: string,
-  variant = DEFAULT_VARIANT, version = LAST_LABEL, ext = '',
+  variant = DEFAULT_VARIANT, version = LIVE_LABEL, ext = '',
 ): string {
   const parts = [project, type, name, step, task, variant || DEFAULT_VARIANT].map(formatToken)
   return join([...parts, version.toLowerCase()], ext)
@@ -66,7 +66,7 @@ export function buildAssetFilename(
 
 export function buildShotFilename(
   project: string, seq: string, shot: string, step: string, task: string,
-  variant = DEFAULT_VARIANT, version = LAST_LABEL, ext = '', ep = '',
+  variant = DEFAULT_VARIANT, version = LIVE_LABEL, ext = '', ep = '',
 ): string {
   const parts = [formatToken(project)]
   if (ep) parts.push(`${EP_PREFIX}${formatToken(ep)}`)

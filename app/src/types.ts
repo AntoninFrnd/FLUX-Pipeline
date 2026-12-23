@@ -130,7 +130,7 @@ export interface PublishDestination {
   version: string
   sequence: boolean
   first: boolean
-  last_exists: boolean
+  live_exists: boolean
   existing: string[]
   existing_versions?: Record<string, string | null>
   more: number
@@ -300,7 +300,7 @@ export interface CastingLink {
   ref: string
   count?: number
   origin?: 'user' | 'auto'
-  // ADR 0048: pinned USD version of the asset ("v003"); absent or "" = follows last.
+  // ADR 0048: pinned USD version of the asset ("v003"); absent or "" = follows live.
   version?: string
 }
 
