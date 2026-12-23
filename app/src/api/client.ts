@@ -1191,6 +1191,7 @@ export const api = {
     step:  string
     task?: string | null
     text?: string
+    retake?: boolean
   }) =>
     apiCall<{ success: boolean }>(
       'POST', `/production/${encodeURIComponent(project)}/comment`, payload),

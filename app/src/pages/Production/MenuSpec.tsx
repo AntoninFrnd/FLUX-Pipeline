@@ -35,6 +35,7 @@ import type {
 } from '../../types'
 import { TaskDetail } from './TaskDetail'
 import { TaskStatusBadge } from './TaskStatusBadge'
+import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
 import { taskColorFromName } from './util'
 import type { Selection } from './Production'
@@ -456,6 +457,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
             onClose={() => setTaskPanel(null)}
             onPatchTask={patch => patchEntityTask(setState, res, task.id, patch)}
             onPatchDetail={patch => patchEntityDetail(setState, res, detailKey, patch)}
+            onRetake={() => setState(prev => sendToRetake(prev, res.entity, task, subtask, department?.statuses))}
           />
         )
       })()}

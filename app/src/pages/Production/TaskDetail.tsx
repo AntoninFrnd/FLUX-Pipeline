@@ -42,6 +42,7 @@ interface Props {
   onClose:       () => void
   onPatchTask:   (patch: Partial<ProductionStep>) => void
   onPatchDetail: (patch: Partial<ProductionStepDetail>) => void
+  onRetake:      () => void                      // a comment was sent as a retake
   renderHeader?: (actions: React.ReactNode) => React.ReactNode
 }
 
@@ -50,7 +51,7 @@ const nid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2,
 export function TaskDetail({
   asset, task, entityKind, publishes, subtaskFilter, detailKey,
   initialVersion, onClose, headerActions,
-  onPatchTask, onPatchDetail, renderHeader,
+  onPatchTask, onPatchDetail, onRetake, renderHeader,
 }: Props) {
   const { tr } = useTr()
   const { t }        = useI18n()
@@ -102,6 +103,7 @@ export function TaskDetail({
       ...(selVersion ? { version: selVersion } : {}),
     }
     onPatchDetail({ comments: [...(detail.comments || []), comment] })
+    if (asRetake) onRetake()
     setCommentInput('')
     setAsRetake(false)
     // Fan out an activity event so anyone with this task in their favorites
@@ -109,7 +111,7 @@ export function TaskDetail({
     if (project) {
       void api.notifyProductionComment(project, {
         type: asset.type, name: asset.name,
-        step: task.name, task: subtaskFilter, text: txt,
+        step: task.name, task: subtaskFilter, text: txt, retake: asRetake,
       }).catch(() => { /* non-fatal — the comment is already persisted */ })
     }
   }

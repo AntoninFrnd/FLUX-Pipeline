@@ -44,12 +44,17 @@ class ProductionPayload(BaseModel):
     base_version: str | None = None
 
 
+# Activity action of a retake; the feed files every action that says "comment" under its Comments filter.
+RETAKE_ACTION = "retake comment"
+
+
 class CommentNotify(BaseModel):
     type: str
     name: str
     step: str
     task: str | None = None
     text: str | None = None
+    retake: bool = False
 
 
 def _ensure_project(project: str) -> None:
@@ -445,10 +450,11 @@ async def notify_comment(project: str, payload: CommentNotify) -> dict[str, Any]
     # as a publish event (flux_naming.parse_filename).
     task = payload.task or default_task(load_tokens(get_project_path(project)), payload.step)
     filename = strip_version(build_asset_filename(project, payload.type, payload.name, payload.step, task))
+    action = RETAKE_ACTION if payload.retake else "comment"
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(
         None,
-        lambda: log_event(user, "comment", project, filename=filename, dest_folder=None),
+        lambda: log_event(user, action, project, filename=filename, dest_folder=None),
     )
     return {"success": True}
 
@@ -515,7 +521,7 @@ async def add_shot_retake(project: str, payload: ShotRetake) -> dict[str, Any]:
             )
         )
         await loop.run_in_executor(
-            None, lambda: log_event(user, "comment", project, filename=filename, dest_folder=None)
+            None, lambda: log_event(user, RETAKE_ACTION, project, filename=filename, dest_folder=None)
         )
     except Exception as e:  # noqa: BLE001
         log.warning("Activity event after board retake skipped for %r: %s", project, e)

@@ -22,6 +22,7 @@ from flux_production.core.ports import Document
 
 SCHEMA_VERSION = 1
 RETAKE_TEXT_LIMIT = 10_000
+RETAKE_STATUS = "RTK"
 
 
 def default_schema() -> Document:
@@ -219,7 +220,7 @@ def add_retake(entity: Document, step_name: str, text: str, author: str, date: s
 def add_shot_retake_comment(
     data: Document, seq: str, shot: str, step: str, text: str, author: str, date: str, time: str
 ) -> Document:
-    """Append a "retake" comment to the step row *step* of shot *seq* / *shot*.
+    """Append a "retake" comment to the step row *step* of shot *seq* / *shot*, and send the step back to retake.
 
     It is the kind the step panel and the home "Tes retakes" read. *step* must be one of the shot's rows (its
     own, or its sequence's when inherited). Raises ValueError when the shot or the step is unknown or the text
@@ -251,7 +252,19 @@ def add_shot_retake_comment(
         "kind": "retake",
     }
     detail.setdefault("comments", []).append(comment)
+    if _shot_step_has_status(data, name, RETAKE_STATUS):
+        detail["status"] = RETAKE_STATUS
     return comment
+
+
+def _shot_step_has_status(data: Document, step: str, status: str) -> bool:
+    """False when the project took *status* out of the department of *step*; the default departments have them all."""
+    tracking: Document = data.get("tracking") or {}
+    departments: list[Document] = tracking.get("departments") or []
+    for department in departments:
+        if department.get("scope") == "shot" and step in department.get("step_tokens", []):
+            return status in department.get("statuses", [])
+    return True
 
 
 def collect_project_step_tokens(data: Document) -> list[str]:

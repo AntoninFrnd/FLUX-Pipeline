@@ -1,5 +1,5 @@
 import type { ProductionAsset, ProductionDepartment, ProductionSequence, ProductionShot, ProductionState, ProductionStep, ProductionStepDetail } from '../../types'
-import { assigneeIncludes, assigneeList, departmentTasks, ensureTrackingTask, patchTrackingDetail } from './tracking'
+import { STATUS_TOKENS, assigneeIncludes, assigneeList, departmentTasks, ensureTrackingTask, patchTrackingDetail } from './tracking'
 import { trackingCellTasks } from './taskSelection'
 import { SHOT_PADDING, formatNumber } from '../../lib/fluxNaming'
 import { trNow } from '../../i18n'
@@ -41,6 +41,11 @@ export function setTaskStatus(state: ProductionState, entity: TaskEntity, task: 
     }
     return { ...seq, step_details: details }
   }) }
+}
+
+/** A retake comment sends the task back: status RTK, unless the project took that status out of the department. */
+export function sendToRetake(state: ProductionState, entity: TaskEntity, task: ProductionStep, subtask: string, statuses: string[] = STATUS_TOKENS): ProductionState {
+  return statuses.includes('RTK') ? setTaskStatus(state, entity, task, subtask, 'RTK') : state
 }
 
 export function taskPublisherPrefill(project: string, state: ProductionState, entity: TaskEntity, task: ProductionStep) {

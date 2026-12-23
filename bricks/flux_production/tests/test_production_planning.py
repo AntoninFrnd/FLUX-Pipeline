@@ -40,6 +40,20 @@ class ShotRetake(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.add_shot_retake_comment(p, "010", "0010", "layout", "x", "bob", "2026-10-30", "10:00")
 
+    def test_the_step_goes_to_retake_and_keeps_its_other_fields(self):
+        p = _prod()
+        p["shots"][0]["step_details"]["anim"].update(status="WFA", assignee="LEA", notes="keep")
+        store.add_shot_retake_comment(p, "010", "0010", "anim", "x", "bob", "2026-10-30", "10:00")
+        detail = p["shots"][0]["step_details"]["anim"]
+        self.assertEqual((detail["status"], detail["assignee"], detail["notes"]), ("RTK", "LEA", "keep"))
+
+    def test_a_department_without_the_retake_status_keeps_its_own(self):
+        p = _prod()
+        p["tracking"] = {"departments": [{"scope": "shot", "step_tokens": ["anim"], "statuses": ["TODO", "WIP"]}]}
+        p["shots"][0]["step_details"]["anim"]["status"] = "WIP"
+        store.add_shot_retake_comment(p, "010", "0010", "anim", "x", "bob", "2026-10-30", "10:00")
+        self.assertEqual(p["shots"][0]["step_details"]["anim"]["status"], "WIP")
+
     def test_unknown_shot_step_or_empty(self):
         p = _prod()
         for seq, shot, step, text in (
