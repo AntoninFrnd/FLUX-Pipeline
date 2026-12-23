@@ -711,7 +711,11 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const [isSequence, setIsSequence] = useSessionState(PUB + 'isSequence', false)
   // ANIMATION = one file with time samples over a frame range (abc / USD).
   // SÉQUENCE = one file per frame ($F4 folder). Frame fields are shared.
-  const [animRange, setAnimRange] = useSessionState(PUB + 'animRange', false)
+  // A shot is animated by default, an asset is still; each tab keeps the artist's own choice.
+  const [assetAnimRange, setAssetAnimRange] = useSessionState(PUB + 'animRange.asset', false)
+  const [shotAnimRange, setShotAnimRange]   = useSessionState(PUB + 'animRange.shot', true)
+  const animRange    = mode === 'shot' ? shotAnimRange : assetAnimRange
+  const setAnimRange = mode === 'shot' ? setShotAnimRange : setAssetAnimRange
   const [frameStart, setFrameStart] = useSessionState(PUB + 'frameStart', 1)
   const [frameEnd, setFrameEnd]     = useSessionState(PUB + 'frameEnd', 100)
   const [frameStep, setFrameStep]   = useSessionState(PUB + 'frameStep', 1)
@@ -926,7 +930,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   // null = no FLUX department, or the DCC writes the file ("custom").
   // Only for a USD format: a .ma / .mb / .fbx / .abc of the same task exports the scene
   // (or the selection) as usual, with that format's own options.
-  const usdPreset: UsdPreset | null = usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)
+  const fluxWritesUsd = usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)
+  const usdPreset: UsdPreset | null = fluxWritesUsd
     ? presetForStep(sel.step, mode === 'shot') : null
   const [usdPresetOpts, setUsdPresetOpts] = useSessionState(PUB + 'usdPresetOpts', defaultPresetOptions)
   const [usdPreview, setUsdPreview] = useState<MayaUsdPreview | null>(null)
@@ -2358,7 +2363,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
               ['Start', frameStart, setFrameStart], ['End', frameEnd, setFrameEnd],
             ]
             // Light USD export samples every frame (no step on that path).
-            if (!(animCapable && usdLayers)) fields.push(['Step', frameStep, setFrameStep])
+            if (!(animCapable && fluxWritesUsd)) fields.push(['Step', frameStep, setFrameStep])
             return (
               <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
                 <SecTitle>{animCapable ? 'ANIMATION' : tr('SÉQUENCE', 'SEQUENCE')}</SecTitle>
@@ -2376,7 +2381,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   </div>
                   <div style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink-3)' }}>
                     {animCapable
-                      ? (on ? tr('Plage animée · un seul fichier', 'Animated range · one file') : (usdLayers ? tr('Plage de lecture du DCC', 'DCC playback range') : tr('Image courante', 'Current frame')))
+                      ? (on ? tr('Plage animée · un seul fichier', 'Animated range · one file') : (fluxWritesUsd ? tr('Plage de lecture du DCC', 'DCC playback range') : tr('Fixe · image courante seulement', 'Still · current frame only')))
                       : (on ? tr('Activé · dossier versionné + $F4', 'On · versioned folder + $F4') : tr('Désactivé · fichier unique LAST', 'Off · single LAST file'))}
                   </div>
                 </div>
