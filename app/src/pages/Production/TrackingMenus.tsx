@@ -27,7 +27,7 @@ export function DepartmentSortMenu({ department, sort, onSort, setState, state }
       onKeyDown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rect = viewportRect(e.currentTarget); setAnchor({ x: rect.left, y: rect.bottom }); setOpen(true) } }}>{department.name}{sorted && <ArrowDownWideNarrow size={12} />}</button>
     <Menu.Root open={open} onOpenChange={setOpen} modal={false}>{createPortal(<Menu.Trigger tabIndex={-1} aria-hidden style={{ position: 'fixed', left: anchor.x, top: anchor.y, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />, document.body)}
       <Menu.Portal><Menu.Content className="production-context-menu" align="start" collisionPadding={10}>
-        <Menu.Label className="production-menu-artist">Sort · {department.name}</Menu.Label>
+        <Menu.Label className="production-menu-artist">{tr('Trier ·', 'Sort ·')} {department.name}</Menu.Label>
         {department.statuses.map(status => <Menu.Item key={status} className="production-menu-item" onSelect={() => onSort({ id: department.id, first: status })}><span className="tracking-status" data-status={status}>{status}</span>{sorted && sort.first === status && <Check size={13} />}</Menu.Item>)}
         {sort && <><Menu.Separator className="production-menu-separator" /><Menu.Item className="production-menu-item" onSelect={() => onSort(null)}>{tr('Ordre de production', 'Production order')}</Menu.Item></>}
         {setState && <><Menu.Separator className="production-menu-separator" />
@@ -53,7 +53,7 @@ export function SequenceEditMenu({ sequence, onEdit }: { sequence: ProductionSeq
       onContextMenu={e => { e.preventDefault(); setAnchor({ x: e.clientX, y: e.clientY }); setOpen(true) }}
       onKeyDown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const rect = viewportRect(e.currentTarget); setAnchor({ x: rect.left, y: rect.bottom }); setOpen(true) } }}>{sequence.name}</span>
     <Menu.Root open={open} onOpenChange={setOpen} modal={false}>{createPortal(<Menu.Trigger tabIndex={-1} aria-hidden style={{ position: 'fixed', left: anchor.x, top: anchor.y, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />, document.body)}
-      <Menu.Portal><Menu.Content className="production-context-menu" align="start"><Menu.Label className="production-menu-artist">{sequence.name}</Menu.Label><Menu.Item className="production-menu-item" onSelect={onEdit}>Edit</Menu.Item></Menu.Content></Menu.Portal>
+      <Menu.Portal><Menu.Content className="production-context-menu" align="start"><Menu.Label className="production-menu-artist">{sequence.name}</Menu.Label><Menu.Item className="production-menu-item" onSelect={onEdit}>{tr('Modifier', 'Edit')}</Menu.Item></Menu.Content></Menu.Portal>
     </Menu.Root>
   </>
 }
