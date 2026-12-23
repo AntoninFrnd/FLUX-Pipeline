@@ -184,6 +184,9 @@ class _Shard:
             # Phone notify hooks off: no test may queue a push in the real %APPDATA%
             # (tests/notify drives the module directly).
             "FLUX_NOTIFY": "0",
+            # An empty machine config: in a checkout that has a config.json, the tests would read the real shared folder,
+            # and the flow tests wrote their run logs into it.
+            "FLUX_USER_DIR": os.path.join(self.folder, f"user{self.index}"),
             "PYTHONIOENCODING": "utf-8",
         }
         command = [sys.executable, "-u", __file__]
