@@ -50,6 +50,9 @@ export interface LogRecord {
   msg:     string
 }
 
+// missing_version: the version the project asks for is not on this PC, nothing was started.
+export type LaunchResult = { dcc: string; launched: boolean; missing_version?: string; installed?: string[] }
+
 export async function apiCall<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH',
   endpoint: string,
@@ -403,8 +406,9 @@ export const api = {
   findDccExe: (dcc: string) =>
     apiCall<{ dcc: string; path: string | null; found: boolean }>('GET', `/dcc/find/${dcc}`),
 
-  launchDcc: (dcc: string, exe_path?: string) =>
-    apiCall<{ dcc: string; launched: boolean }>('POST', '/dcc/launch', { dcc, exe_path }),
+  // version: for this launch only, instead of the one the project asks for.
+  launchDcc: (dcc: string, version?: string) =>
+    apiCall<LaunchResult>('POST', '/dcc/launch', { dcc, version }),
 
   pingDcc: (dcc: string) =>
     apiCall<{ connected: boolean; version: string | null; busy?: boolean; publishing?: boolean }>('GET', `/dcc/${dcc}/ping`),
@@ -887,7 +891,7 @@ export const api = {
 
   // project.json and its schema (the advanced settings window is generated from it).
   getProjectConfig: (project: string) =>
-    apiCall<{ config: Record<string, unknown>; warnings: string[]; schema: Record<string, unknown> }>(
+    apiCall<{ config: Record<string, unknown>; warnings: string[]; schema: Record<string, unknown>; installed_versions: Record<string, string[]> }>(
       'GET', `/folder/projects/${encodeURIComponent(project)}/config`),
   putProjectConfig: (project: string, settings: Record<string, unknown>) =>
     apiCall<{ config: Record<string, unknown> }>('PUT', `/folder/projects/${encodeURIComponent(project)}/config`, { settings }),
@@ -1005,10 +1009,10 @@ export const api = {
       'PUT', `/folder/projects/${encodeURIComponent(project)}/presets/${encodeURIComponent(presetId)}/meta`,
       { task, soft }),
 
-  launchPreset: (project: string, presetId: string, dcc: string) =>
-    apiCall<{ ok: boolean; launched: boolean; dcc: string; scene: string }>(
+  launchPreset: (project: string, presetId: string, dcc: string, version?: string) =>
+    apiCall<LaunchResult & { ok: boolean; scene: string }>(
       'POST', `/folder/projects/${encodeURIComponent(project)}/presets/${encodeURIComponent(presetId)}/launch`,
-      { dcc }),
+      { dcc, version }),
 
   // FLUX Work (ADR 0103): saved Maya and Houdini scenes wNNN of a task, newest first.
   getWorkVersions: (work: WorkTask) => apiCall<{ versions: WorkVersion[] }>('POST', '/work/versions', work),
