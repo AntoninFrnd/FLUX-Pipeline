@@ -21,4 +21,6 @@ test('a publish toast names the file, its version and its format', () => {
   assert.equal(publishedMessage(en, 'demo_char_hero', '.abc', 'v002'), 'Published: demo_char_hero v002 (.abc)')
   assert.equal(publishedMessage(en, 'demo_char_hero', '.abc', '002'), 'Published: demo_char_hero v002 (.abc)')
   assert.equal(publishedMessage(en, 'demo_char_hero', '.png'), 'Published: demo_char_hero (.png)')
+  assert.equal(publishedMessage(en, 'demo_char_hero_geo_modeling_main', '.ma', 'v001'),
+    'Published: char_hero_geo_modeling_main v001 (.ma)')
 })

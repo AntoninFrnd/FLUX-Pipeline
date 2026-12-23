@@ -2,8 +2,11 @@
 
 type Tr = (fr: string, en: string) => string
 
-/** "Published: <base> v002 (.abc)". The version comes as "v002" or "002", or is unknown. */
+/** "Published: <base> v002 (.abc)", a FLUX name without its project, which the page already shows.
+ *  The version comes as "v002" or "002", or is unknown. */
 export function publishedMessage(tr: Tr, base: string, ext: string, version = ''): string {
   const label = version ? ` v${version.replace(/^v/i, '')}` : ''
-  return `${tr('Publié :', 'Published:')} ${base}${label} (${ext})`
+  const parts = base.split('_')
+  const name = parts.length >= 5 ? parts.slice(1).join('_') : base
+  return `${tr('Publié :', 'Published:')} ${name}${label} (${ext})`
 }
