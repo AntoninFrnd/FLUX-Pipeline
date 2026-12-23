@@ -19,8 +19,8 @@ log = get_logger(__name__)
 # template/ holds the interchangeable Houdini lighting base scenes the seq / shot generators read.
 TEMPLATE_SUBDIR = "template"
 # The pipeline seed copied into template/: the shot scene refines the seq lighting but starts from the same rig.
-SEED_NAME = "flux_template_sequence.hipnc"
-SEEDED_NAMES = ("flux_template_sequence.hipnc", "flux_template_shot.hipnc")
+SEED_NAME = "flux_template_sequence.hip"
+SEEDED_NAMES = ("flux_template_sequence.hip", "flux_template_shot.hip")
 
 
 def project_dirs() -> tuple[str, ...]:
@@ -103,8 +103,8 @@ class Projects:
     def _seed_templates(self, project_path: Path) -> None:
         """Seed <project>/template/ with the default Houdini lighting base scenes.
 
-        Idempotent: never overwrites files the team may have customised. A missing seed only logs. The seed is
-        .hipnc (Apprentice-authored); the team can drop .hip versions in, which the generators resolve first.
+        Idempotent: never overwrites files the team may have customised. A missing seed only logs. The seed must stay
+        a .hip: opening a .hipnc makes the whole Houdini session save non-commercial files.
         """
         seed = self._houdini_seeds / SEED_NAME
         if not seed.is_file():
