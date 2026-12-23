@@ -91,7 +91,7 @@ def list_clips(project_path: str | Path) -> list[dict]:
     [{"base", "asset", "clip", "last", "joints", "range", "fps"}]; "clip" is the task,
     "task/variant" when the variant is not the default one."""
     from features.importer.api import list_asset_clips
-    from core.publish_store.last_pointer import read_usd_root_info
+    from core.publish_store.usd_pointer import read_usd_root_info
 
     out = []
     for c in list_asset_clips(project_path):
@@ -700,7 +700,7 @@ def _anim_start(path: str | Path, prim: str) -> float:
 
 
 def _clip_root(path: Path) -> str:
-    from core.publish_store.last_pointer import read_usd_root_info
+    from core.publish_store.usd_pointer import read_usd_root_info
 
     return str(read_usd_root_info(path).get("defaultPrim") or "")
 

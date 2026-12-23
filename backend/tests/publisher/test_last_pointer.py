@@ -5,13 +5,17 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
 from flux_naming.naming import get_base_name, parse_filename, strip_version
 from core.publish_store import last_pointer as lp
+from core.publish_store import usd_pointer
 from core.publish_store.publish_layout import (
     find_last_file, highest_flat_version, last_version_label,
     next_publish_version, publish_into_layout,
@@ -47,6 +51,15 @@ def _v(dest: Path, n: int, ext: str) -> Path:
 
 def _last(dest: Path, ext: str, suffix: str = "") -> Path:
     return dest / "last" / f"{_BASE}_last{ext}{suffix}"
+
+
+def _leftovers(dest: Path) -> list[Path]:
+    """Temp files or lock a write forgot."""
+    return list(dest.rglob(f"{lp.TMP_PREFIX}*"))
+
+
+def _header(*lines: str) -> str:
+    return "\n".join(["#usda 1.0", "(", *lines, ")", "", 'def Xform "hero"', "{", "}", ""])
 
 
 class Classification(unittest.TestCase):
@@ -124,7 +137,7 @@ class LayerLast(unittest.TestCase):
             self.assertIn("metersPerUnit = 0.01", text)
             self.assertIn('upAxis = "Z"', text)
             self.assertIn("startTimeCode = 1001.0", text)
-            flux = lp.read_layer_flux(path)
+            flux = usd_pointer.read_layer_flux(path)
             self.assertEqual(flux["version"], "v001")
             self.assertEqual(flux["target"], f"../v001/{_BASE}_v001.usda")
             self.assertEqual(flux["user"], "adam")
@@ -154,7 +167,7 @@ class LayerLast(unittest.TestCase):
             cpath, _ = publish_into_layout(crate_src, dest, _BASE)
             self.assertEqual(cpath, _last(dest, ".usdc"))
             self.assertFalse(cpath.read_bytes().startswith(b"#usda"))
-            self.assertEqual(lp.read_layer_flux(cpath)["version"], "v001")
+            self.assertEqual(usd_pointer.read_layer_flux(cpath)["version"], "v001")
             stage = Usd.Stage.Open(str(cpath))
             self.assertTrue(stage.GetPrimAtPath("/hero").IsValid())
             del stage
@@ -197,6 +210,150 @@ class LinkLast(unittest.TestCase):
             self.assertEqual(next_publish_version(dest, _BASE, ".abc"), 3)
 
 
+class NeverBackwards(unittest.TestCase):
+    """Two people publish at once: whoever finishes last, LAST is the newest version."""
+
+    def _two_versions(self, tmp: Path, ext: str, text: str) -> tuple[Path, list[tuple[Path, int]]]:
+        dest = tmp / "main"
+        return dest, [lp.write_version(_src(tmp, f"{n}{ext}", text), dest, _BASE, ext, 1) for n in "ab"]
+
+    def test_slow_old_publish_keeps_the_newer_last(self):
+        for ext, mode in ((".usda", lp.MODE_LAYER), (".abc", lp.MODE_COPY), (".vdb", lp.MODE_LINK)):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                dest, (old, new) = self._two_versions(Path(tmp), ext, _USDA)
+                newest = lp.write_last(dest, _BASE, ext, *new, mode)
+                self.assertEqual(lp.write_last(dest, _BASE, ext, *old, mode), newest)
+                self.assertEqual(lp.read_last(dest, _BASE, ext)["version"], "v002")
+                self.assertEqual(_leftovers(dest), [])
+
+    def test_deleted_newer_version_gives_its_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest, (old, new) = self._two_versions(Path(tmp), ".usda", _USDA)
+            lp.write_last(dest, _BASE, ".usda", *new, lp.MODE_LAYER)
+            shutil.rmtree(new[0].parent)
+            lp.write_last(dest, _BASE, ".usda", *old, lp.MODE_LAYER)
+            self.assertEqual(lp.read_last(dest, _BASE, ".usda")["version"], "v001")
+
+    def test_many_publishes_at_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            sources = [_src(tmp, f"{n}.abc", f"content {n}") for n in range(12)]
+            with ThreadPoolExecutor(12) as pool:
+                results = list(pool.map(lambda source: publish_into_layout(source, dest, _BASE), sources))
+            self.assertEqual(sorted(ver for _path, ver in results), list(range(1, 13)))
+            self.assertEqual(last_version_label(dest, _BASE, ".abc"), "v012")
+            self.assertEqual(_last(dest, ".abc").read_text(), _v(dest, 12, ".abc").read_text())
+            self.assertEqual(_leftovers(dest), [])
+
+
+class HonestLast(unittest.TestCase):
+    """LAST never names another version than its data, and never hides a broken write."""
+
+    def test_crash_before_the_label_gives_an_unknown_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            publish_into_layout(_src(tmp, "a.abc", "v1"), dest, _BASE)
+            with mock.patch.object(lp, "write_json", side_effect=KeyboardInterrupt), \
+                    self.assertRaises(KeyboardInterrupt):
+                publish_into_layout(_src(tmp, "b.abc", "v2"), dest, _BASE)
+            self.assertEqual(_last(dest, ".abc").read_text(), "v2")
+            self.assertIsNone(lp.read_last(dest, _BASE, ".abc")["version"])
+
+            publish_into_layout(_src(tmp, "c.abc", "v3"), dest, _BASE)
+            self.assertEqual(lp.read_last(dest, _BASE, ".abc")["version"], "v003")
+
+    def test_cut_copy_is_refused(self):
+        def cut(source, target):
+            Path(target).write_bytes(Path(source).read_bytes()[:2])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            with mock.patch.object(lp.copy_limits, "copy_file", side_effect=cut), self.assertRaises(OSError):
+                publish_into_layout(_src(tmp, "a.abc", "12345678"), dest, _BASE)
+            self.assertEqual(list(dest.rglob("*.abc")), [])
+
+    def test_missing_version_never_becomes_last(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "main"
+            self.assertIsNone(lp.write_last(dest, _BASE, ".usda", _v(dest, 1, ".usda"), 1, lp.MODE_LAYER))
+            self.assertFalse(dest.exists())
+
+    def test_newest_of_link_and_copy_wins_whatever_the_dates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            link_all = {"last_link_threshold_gb": 1e-12}
+            publish_into_layout(_src(tmp, "a.abc", "heavy"), dest, _BASE, settings=link_all)
+            link = _last(dest, ".abc", ".link").read_bytes()
+            publish_into_layout(_src(tmp, "b.abc", "light"), dest, _BASE)
+            _last(dest, ".abc", ".link").write_bytes(link)  # left by a crash, and now the most recent file
+            self.assertEqual(lp.read_last(dest, _BASE, ".abc")["version"], "v002")
+
+            _last(dest, ".abc", ".flux.json").unlink()
+            _last(dest, ".abc").unlink()
+            _v(dest, 1, ".abc").unlink()
+            self.assertIsNone(lp.read_last(dest, _BASE, ".abc"))
+
+
+class PointerMetadata(unittest.TestCase):
+    """Whoever opens last/ gets the scene of the version: USD reads these fields on the opened layer only."""
+
+    def _pointer_info(self, text: str) -> dict:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            path, _ver = publish_into_layout(_src(tmp, "a.usda", text), tmp / "main", _BASE)
+            self.assertEqual(path.parent.name, "last")
+            return usd_pointer.read_usd_root_info(path)
+
+    def test_render_settings_and_units(self):
+        info = self._pointer_info(_header('renderSettingsPrimPath = "/Render/karma"', "kilogramsPerUnit = 1.5",
+                                          "timeCodesPerSecond = 25"))
+        self.assertEqual(info, {"renderSettingsPrimPath": "/Render/karma", "kilogramsPerUnit": 1.5,
+                                "timeCodesPerSecond": 25.0})
+
+    def test_header_longer_than_one_read(self):
+        note = "x" * 200000
+        info = self._pointer_info(_header(f'doc = """{note} (") """', 'defaultPrim = "hero"'))
+        self.assertEqual(info, {"defaultPrim": "hero"})
+
+    def test_lookalikes_are_not_metadata(self):
+        info = self._pointer_info(_header(
+            '"""upAxis = "X" ) """', "# metersPerUnit = 5", "customLayerData = {", '    string defaultPrim = "wrong"',
+            '    string note = "upAxis = \\"Y\\""', "}", "subLayers = [", "    @./a (1).usd@ (offset = 10)", "]",
+            'defaultPrim = "hero"'))
+        self.assertEqual(info, {"defaultPrim": "hero"})
+
+    def test_empty_layer(self):
+        self.assertEqual(self._pointer_info("#usda 1.0\n"), {})
+
+    def test_file_without_header(self):
+        self.assertEqual(self._pointer_info('#usda 1.0\n\ndef Xform "hero" (\n    kind = "component"\n)\n{\n}\n'), {})
+
+    def test_binary_version_without_usd_library_leaves_last_behind(self):
+        try:
+            from pxr import Sdf
+        except ImportError:
+            self.skipTest("pxr not available")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            for ext in (".usd", ".usdc"):
+                binary = tmp / f"binary{ext}"
+                Sdf.Layer.OpenAsAnonymous(str(_src(tmp, "a.usda", _USDA))).Export(str(binary), args={"format": "usdc"}
+                                                                                  if ext == ".usd" else {})
+                with self.subTest(ext=ext):
+                    with mock.patch.dict(sys.modules, {"pxr": None}):
+                        path, _ver = publish_into_layout(binary, dest, _BASE)
+                    self.assertEqual(path, _v(dest, 1, ext))
+                    self.assertIsNone(lp.read_last(dest, _BASE, ext))
+
+                    path, _ver = publish_into_layout(binary, dest, _BASE)
+                    self.assertEqual(usd_pointer.read_usd_root_info(path)["defaultPrim"], "hero")
+
+
 class Concurrency(unittest.TestCase):
     def test_existing_target_bumps_version(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -207,7 +364,7 @@ class Concurrency(unittest.TestCase):
             path, ver = lp.write_version(_src(tmp, "a.abc", "mine"), dest, _BASE, ".abc", 1)
             self.assertEqual((path, ver), (_v(dest, 2, ".abc"), 2))
             self.assertEqual(_v(dest, 1, ".abc").read_text(), "other publisher")
-            self.assertEqual([p for p in dest.rglob("*") if lp.is_temp_name(p.name)], [])
+            self.assertEqual(_leftovers(dest), [])
 
     def test_locked_last_keeps_version(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -227,7 +384,7 @@ class Concurrency(unittest.TestCase):
             self.assertEqual((path, ver), (_v(dest, 2, ".abc"), 2))
             self.assertEqual(_last(dest, ".abc").read_text(), "v1")
             self.assertEqual(last_version_label(dest, _BASE, ".abc"), "v001")
-            self.assertEqual([p for p in dest.rglob("*") if lp.is_temp_name(p.name)], [])
+            self.assertEqual(_leftovers(dest), [])
 
     def test_bgeo_sc_single_frame(self):
         with tempfile.TemporaryDirectory() as tmp:

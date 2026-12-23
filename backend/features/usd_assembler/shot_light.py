@@ -130,7 +130,7 @@ def list_stage_shots(project_path: str | Path) -> list[dict]:
     """Shots that have a stage, for the FLUX Shot node menus.
 
     [{"seq", "shot", "last", "versions", "files": {vNNN: entry}, "range", "fps"}]."""
-    from core.publish_store.last_pointer import read_usd_root_info
+    from core.publish_store.usd_pointer import read_usd_root_info
     from core.tokens_store import shot_keys
 
     from . import shot_stage as ss

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from core import config, paths, studio_config
-from core.publish_store import last_pointer
+from core.publish_store import usd_pointer
 from fastapi import APIRouter, HTTPException
 from features.render import api as render_api
 from features.roles import api as roles_api
@@ -237,7 +237,7 @@ def shots(project: str) -> dict[str, Any]:
 def _usd_range(path: Path) -> tuple[int, int] | None:
     """Frame range authored on the root layer (startTimeCode / endTimeCode), if any."""
     try:
-        info = cast("dict[str, Any]", last_pointer.read_usd_root_info(path))  # pyright: ignore[reportUnknownMemberType]
+        info = usd_pointer.read_usd_root_info(path)
     except Exception as exc:  # noqa: BLE001 - unreadable USD: the user types the range
         log.warning("Frame range unreadable on %s: %s", path, exc)
         return None

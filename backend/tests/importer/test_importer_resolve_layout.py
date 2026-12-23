@@ -36,7 +36,7 @@ class _ProjectCase(unittest.TestCase):
         src_dir = self.tmp / "src"
         src_dir.mkdir(exist_ok=True)
         src = src_dir / name
-        src.write_text(text)
+        src.write_text(f"#usda 1.0\n# {text}\n" if name.endswith(".usd") else text)
         return src
 
     def _publish(self, n: int, ext: str = ".usd", base: str = _BASE, settings: dict | None = None) -> Path:
@@ -80,7 +80,7 @@ class ImporterResolveLayout(_ProjectCase):
         v1 = ir.resolve_import_path(self.proj, _ENTITY, "v001")
         self.assertTrue(v1["ok"], v1)
         self.assertEqual(Path(v1["path"]), dest / "v001" / f"{_BASE}_v001.usd")
-        self.assertEqual(Path(v1["path"]).read_text(), "v1")
+        self.assertIn("# v1", Path(v1["path"]).read_text())
 
     def test_missing_version_reports_not_found(self):
         self._publish(1)

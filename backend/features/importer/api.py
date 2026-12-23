@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
 
 from core import paths, tokens_store
 from core.publish_store import last_pointer, modif_log, publish_layout, resolve
@@ -130,8 +129,7 @@ class _FluxPublishStore:
         return publish_layout.last_extensions(folder, base)
 
     def last_target(self, folder: Path, base: str, extension: str) -> Path | None:
-        # read_last is untyped legacy code: its answer is narrowed here.
-        last = cast("dict[str, Path] | None", last_pointer.read_last(folder, base, extension))  # pyright: ignore[reportUnknownMemberType]
+        last = last_pointer.read_last(folder, base, extension)
         return None if last is None else last["target"]
 
     def version_dirs(self, folder: Path) -> list[tuple[int, Path]]:

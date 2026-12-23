@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import cast
 
 from core import paths, studio_config
-from core.publish_store import last_pointer
+from core.publish_store import usd_pointer
 from flux_render.core import farm_targets, job_spec, limits_config, team_rules
 from flux_render.core.job_spec import (
     DENOISE_DIR,
@@ -160,9 +160,7 @@ class _UsdStages:
 
 
 def _last_target(path: Path) -> str | None:
-    flux = cast("dict[str, object] | None", last_pointer.read_layer_flux(path))  # pyright: ignore[reportUnknownMemberType]
-    target = (flux or {}).get("target")
-    return str(target) if target else None
+    return (usd_pointer.read_layer_flux(path) or {}).get("target")
 
 
 def freeze_usd(usd_path: Path, *, freeze: bool = True) -> dict[str, object]:

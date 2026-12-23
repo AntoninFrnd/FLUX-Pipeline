@@ -11,7 +11,6 @@ plan(dry=True) writes nothing (no stage version, no folder): it describes the jo
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -23,9 +22,8 @@ RENDERERS = ("karma", "renderman")
 
 
 def _usd_range(path: Path) -> tuple[int, int] | None:
-    from core.publish_store import last_pointer  # noqa: PLC0415 - loads pxr
+    from core.publish_store.usd_pointer import read_usd_root_info  # noqa: PLC0415 - loads pxr
 
-    read_usd_root_info = cast("Callable[[Path], dict[str, Any]]", last_pointer.read_usd_root_info)  # pyright: ignore[reportUnknownMemberType]
     try:
         info = read_usd_root_info(path)
     except Exception:  # noqa: BLE001 - unreadable USD: the user gives the range

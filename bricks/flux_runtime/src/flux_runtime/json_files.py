@@ -137,7 +137,7 @@ def append_lock(path: Path | str) -> Generator[None, None, None]:
     with suppress(OSError):  # open() below reports the real problem
         lock_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with _IN_PROCESS_APPEND_LOCK, open(lock_path, "a+") as lock_file:
+    with _IN_PROCESS_APPEND_LOCK, retry_refused(lambda: open(lock_path, "a+")) as lock_file:
         _lock_file(lock_file)
         try:
             yield
