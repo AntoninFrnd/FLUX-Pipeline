@@ -2292,6 +2292,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 ext={dcc === 'Fichier local' ? fileExt(sourcePath) : exportExt}
                 sequence={Boolean(seqCapable && isSequence) && !layeredUsd}
                 layered={layeredUsd}
+                rendered={dcc === 'Houdini' || dcc === 'Nuke' || dcc === 'Photoshop'}
                 publishCount={publishCount}
                 ready={filename.split('_').filter(Boolean).length >= 4 && !(dcc === 'Fichier local' && localFiles.length > 1)}
               />

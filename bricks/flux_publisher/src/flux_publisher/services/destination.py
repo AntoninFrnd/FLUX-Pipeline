@@ -24,10 +24,18 @@ class DestinationPreview:
         self._store = store
 
     def destination_preview(
-        self, project_path: Path, base: str, ext: str, sequence: bool = False, layered: bool = False
+        self,
+        project_path: Path,
+        base: str,
+        ext: str,
+        sequence: bool = False,
+        layered: bool = False,
+        rendered: bool = False,
     ) -> dict[str, object] | None:
         """The Destination card of *base* + *ext*, None when its folder does not resolve.
 
+        *rendered*: a software writes the file in place, so any vNNN/ already holding this format
+        (frames, or nothing yet) is taken.
         *layered*: a USD publish made of several layers, written as vNNN/<base>.usd.
         """
         ext = ext if ext.startswith(".") else f".{ext}"
@@ -35,7 +43,7 @@ class DestinationPreview:
         if dest is None:
             return None
 
-        label = format_version(self._next_version(dest, base, ext, sequence, layered))
+        label = format_version(self._next_version(dest, base, ext, sequence or rendered, layered))
         entries = self._entries(dest)
         last_name = f"{LAST_LABEL}/{base}_{LAST_LABEL}{ext}"
         picked = self._most_telling(dest, base, ext, sequence, layered, entries)
@@ -70,14 +78,14 @@ class DestinationPreview:
             "others": rest,
         }
 
-    def _next_version(self, dest: Path, base: str, ext: str, sequence: bool, layered: bool) -> int:
+    def _next_version(self, dest: Path, base: str, ext: str, frames_count: bool, layered: bool) -> int:
         if layered:
             # Its files carry no version: any existing vNNN/ is taken, whatever its format.
             numbers = [version for version, _folder in self._store.version_folders(dest)]
             return max(numbers, default=0) + 1
 
         file_version = self._store.highest_file_version(dest, base, ext)
-        if not sequence:
+        if not frames_count:
             return file_version + 1
         return max(file_version, self._store.highest_sequence_version(dest, base, ext)) + 1
 

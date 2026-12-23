@@ -37,6 +37,12 @@ class TokensViaRepositoryTests(unittest.TestCase):
             loaded = tk.load_tokens(Path(d))
             self.assertIn("type", loaded)  # defaults merged in
 
+    def test_missing_file_is_reported_once_per_project(self):
+        with tempfile.TemporaryDirectory() as d, self.assertLogs(tk.log, "WARNING") as logs:
+            tk.load_tokens(Path(d))
+            tk.load_tokens(Path(d))
+        self.assertEqual(len(logs.records), 1)
+
     def test_on_disk_format_stays_a_dict(self):
         with tempfile.TemporaryDirectory() as d:
             project = Path(d)
