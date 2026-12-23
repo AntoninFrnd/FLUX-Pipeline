@@ -6,7 +6,12 @@ Shelf Manager), never inside the FLUX backend:
 
     hython backend/dcc/houdini/work_template_build.py [out_dir]
 
-Writes into *out_dir* (default ``backend/resources/scenes/houdini/work``):
+Writes into *out_dir* (default ``backend/resources/scenes/houdini``):
+
+* ``flux_template_sequence.hip``  the lighting base copied into every new project: one empty branch per kind
+                      of element, a camera, a key light and the Karma render nodes;
+
+and into its ``work`` folder:
 
 * ``render.hip``      the maintainer's sequence render scene (``flux_template_sequence_render.hip``)
                       with a FLUX Work LOP in ``/stage``;
@@ -16,6 +21,7 @@ Writes into *out_dir* (default ``backend/resources/scenes/houdini/work``):
 The FLUX Work context stays empty: FLUX copies a template into ``w000`` and the Work
 fills it from the task's manifest when the scene opens. The extension of the outputs
 is .hip (a Commercial licence); rerun when the render scene or the defaults change.
+Never load a .hipnc here: it turns the whole session non-commercial, and every file saved after it.
 """
 
 # hou and pxr ship no type stubs
@@ -33,7 +39,21 @@ from typing import TYPE_CHECKING, Any
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = os.path.normpath(os.path.join(HERE, "..", "..", "resources", "scenes", "houdini"))
 RENDER_SOURCE = os.path.join(SCENES, "flux_template_sequence_render.hip")
+SEQUENCE_BASE = "flux_template_sequence.hip"
 WORK_NODE = "flux_work"
+
+# Branches of the lighting base, in graft order: name, parent prim, prims taken from the branch.
+BRANCHES = (
+    ("env", "/asset/env", "/*"),
+    ("char", "/asset/char", "/*"),
+    ("fx", "/fx", "/*"),
+    ("light_refs", "/light_refs", "/*"),
+    ("cameras", "/cameras", "/cameras/*"),
+    ("lights", "/lights", "/lights/*"),
+)
+LIGHT_REFS = ("grey_ball", "chrome_ball", "macbeth", "macbeth_flat")
+BRANCH_SPACING = 4
+BRANCH_OFFSET = 6
 
 if TYPE_CHECKING:
     import hou
@@ -57,6 +77,68 @@ def _note(parent: hou.Node, text: str, near: hou.Node) -> None:
     note = parent.createStickyNote("flux_template_note")
     note.setText(text)
     note.setPosition(near.position() + hou.Vector2(3, 0))
+
+
+def build_sequence_base(out_dir: str) -> dict[str, Any]:
+    import hou  # noqa: PLC0415 - only inside Houdini
+
+    hou.hipFile.clear(suppress_save_prompt=True)
+    stage = hou.node("/stage")
+    last = stage.createNode("primitive", "structure")
+    last.parm("primpath").set("\n".join(["/asset", *(prim for _, prim, _ in BRANCHES)]))
+    last.parm("primtype").set("UsdGeomScope")
+
+    merges: dict[str, hou.Node] = {}
+    for row, (name, prim, source) in enumerate(BRANCHES, start=1):
+        merge = stage.createNode("merge", f"merge_{name}")
+        merge.setPosition(hou.Vector2(BRANCH_OFFSET, 1 - row * BRANCH_SPACING))
+        graft = stage.createNode("graftbranches", f"graft_{name}")
+        graft.setPosition(hou.Vector2(0, -row * BRANCH_SPACING))
+        graft.setInput(0, last)
+        graft.setInput(1, merge)
+        graft.parm("primpath").set(prim)
+        graft.parm("parentprimtype").set("UsdGeomScope")
+        graft.parm("srcprimpath1").set(source)
+        graft.parm("dstprimpath1").set("")
+        merges[name] = merge
+        last = graft
+
+    _feed(merges["cameras"], "camera", ["camera"])
+    _feed(merges["lights"], "light::2.0", ["key"])
+    _feed(merges["light_refs"], "reference::2.0", list(LIGHT_REFS))
+    rop = _render_nodes(last)
+    text = "Template FLUX : branche tes elements dans les merge_*, le rendu suit en bas."
+    _note(stage, text, stage.node("structure"))
+    return {**_save(os.path.join(out_dir, SEQUENCE_BASE)), "rop": rop.path()}
+
+
+def _feed(merge: hou.Node, node_type: str, names: list[str]) -> None:
+    import hou  # noqa: PLC0415 - only inside Houdini
+
+    for index, name in enumerate(names):
+        node = merge.parent().createNode(node_type, name)
+        node.setPosition(merge.position() + hou.Vector2(index * 3, 1.5))
+        merge.setInput(index, node)
+
+
+def _render_nodes(last: hou.Node) -> hou.Node:
+    """Karma settings, render pass and ROP below *last*."""
+    import hou  # noqa: PLC0415 - only inside Houdini
+
+    stage = last.parent()
+    settings = stage.createNode("karmarendersettings", "render_settings")
+    settings.parm("camera").set("/cameras/camera")
+    render_pass = stage.createNode("renderpass", "render_pass")
+    render_pass.parm("renderSource_control").set("set")
+    render_pass.parm("renderSource").setExpression('chs("../render_settings/primpath")', hou.exprLanguage.Hscript)
+    rop = stage.createNode("usdrender_rop", "render")
+    rop.parm("renderpass").setExpression('chs("../render_pass/primpath")', hou.exprLanguage.Hscript)
+    for node in (settings, render_pass, rop):
+        node.setInput(0, last)
+        node.setPosition(last.position() + hou.Vector2(0, -1.5))
+        last = node
+    render_pass.setDisplayFlag(True)
+    return rop
 
 
 def build_render(out_dir: str) -> dict[str, Any]:
@@ -119,14 +201,16 @@ def _save(path: str) -> dict[str, Any]:
 
 
 def build(out_dir: str) -> dict[str, Any]:
+    work_dir = os.path.join(out_dir, "work")
     return {
         "ok": True,
-        "render": build_render(out_dir),
-        "default_sop": build_default_sop(out_dir),
-        "default_lop": build_default_lop(out_dir),
+        "sequence_base": build_sequence_base(out_dir),
+        "render": build_render(work_dir),
+        "default_sop": build_default_sop(work_dir),
+        "default_lop": build_default_lop(work_dir),
     }
 
 
 if __name__ == "__main__":
-    target = sys.argv[1] if len(sys.argv) > 1 else os.path.join(SCENES, "work")
+    target = sys.argv[1] if len(sys.argv) > 1 else SCENES
     print(json.dumps(build(target), indent=1))  # noqa: T201 - the Houdini console

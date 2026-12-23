@@ -15,6 +15,7 @@ from unittest import mock
 
 from features.folder_manager import api as hr
 from flux_folders.core.scene_scripts import SESSION_SOURCE, render_scene_script
+from flux_folders.services.projects import SEED_NAME
 from flux_folders.services.render_scenes import TEMPLATE_PRESET_ID
 
 
@@ -53,6 +54,11 @@ class RenderScene(unittest.TestCase):
         self.assertEqual(plan["required_parms"], {"flux_shot": "content"})       # FLUX Shot Import
         self.assertEqual(hr.render_scene_base(self.project, "seq001"),
                          self.project / "shots" / "seq001" / "seq001_render")  # ADR 0038 / 0097
+
+    def test_only_commercial_scenes_are_shipped(self) -> None:
+        # Opening a .hipnc makes the whole Houdini session save non-commercial files.
+        self.assertTrue((hr.HOUDINI_RESOURCES / SEED_NAME).is_file())
+        self.assertEqual(list(hr.HOUDINI_RESOURCES.rglob("*.hipnc")), [])
 
     def test_script_loads_the_template_and_grows_the_shot_blocks(self) -> None:
         script = render_scene_script(hr.build_plan(self.project, "seq001"), "C:/p/seq001_render")
