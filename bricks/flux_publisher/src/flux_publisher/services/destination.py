@@ -24,8 +24,13 @@ class DestinationPreview:
         self._store = store
 
     def destination_preview(
-        self, project_path: Path, base: str, ext: str, sequence: bool = False,
-        layered: bool = False, rendered: bool = False
+        self,
+        project_path: Path,
+        base: str,
+        ext: str,
+        sequence: bool = False,
+        layered: bool = False,
+        rendered: bool = False,
     ) -> dict[str, object] | None:
         """The Destination card of *base* + *ext*, None when its folder does not resolve.
 

@@ -47,8 +47,7 @@ class PublishResult(BaseModel):
 
 @router.get("/destination")
 def publish_destination(
-    project: str, base: str, ext: str, sequence: bool = False, layered: bool = False,
-    rendered: bool = False
+    project: str, base: str, ext: str, sequence: bool = False, layered: bool = False, rendered: bool = False
 ) -> dict[str, Any]:
     """Read-only preview of the folder a publish of *base* + *ext* lands in."""
     project_path = get_project_path(project)
