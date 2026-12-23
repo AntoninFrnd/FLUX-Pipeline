@@ -44,6 +44,7 @@ from features.folder_manager.api import preset_library as preset_manager
 from features.production.api import archive_folder
 from flux_naming import layout
 from flux_naming.constants import EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
+from flux_naming.naming import is_token_folder
 from flux_naming.tokens import ep_of_seq, names_of_type, type_of_name
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel
@@ -305,7 +306,7 @@ async def suggest_tokens(
         if folder is None:
             return []
         reserved = RESERVED_DIRS if field == "step" else RESERVED_TASK_DIRS
-        return sorted(d.name for d in _subdirs(folder) if d.name not in reserved)
+        return sorted(d.name for d in _subdirs(folder) if is_token_folder(d.name, reserved))
 
     loop = asyncio.get_running_loop()
     return {"suggestions": await loop.run_in_executor(None, _work)}

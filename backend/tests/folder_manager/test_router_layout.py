@@ -46,6 +46,15 @@ class RouterLayout(unittest.TestCase):
         self.assertEqual(self._run(fm.suggest_tokens("proj", "variant", name="ogre", step="rig",
                                                      task="rigging"))["suggestions"], ["main"])
 
+    def test_folders_with_an_invalid_name_are_not_suggested(self) -> None:
+        self._run(fm.post_asset(fm.AssetCreate(project="proj", type="char", name="ogre")))
+        ogre = self.project / "assets" / "char" / "ogre"
+        for folder in ("My step/x", "rig/My task", "rig/v001", "rig/rigging/My variant", "rig/rigging/main"):
+            (ogre / folder).mkdir(parents=True)
+        for field, expected in (("step", ["rig"]), ("task", ["rigging"]), ("variant", ["main"])):
+            found = self._run(fm.suggest_tokens("proj", field, name="ogre", step="rig", task="rigging"))
+            self.assertEqual(found["suggestions"], expected)
+
     def test_sequence_and_shot_with_episode(self) -> None:
         seq = self._run(fm.post_sequence(fm.SequenceCreate(project="proj", seq_number=10, ep=1)))
         self.assertEqual(seq["seq"], "010")

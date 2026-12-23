@@ -9,13 +9,12 @@ without its task, Production ignoring an empty step folder.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from flux_naming import layout
 from flux_naming.constants import RESERVED_DIRS, RESERVED_TASK_DIRS, WORK_DIR
-from flux_naming.naming import format_token, is_version_label, validate_token
+from flux_naming.naming import format_token, is_reserved_name, validate_token
 from flux_naming.tokens import ep_of_seq
 from flux_runtime.logs import get_logger
 
@@ -24,7 +23,6 @@ from flux_folders.core.ports import TokenStore
 log = get_logger(__name__)
 
 WORK_SOFTWARES = ("maya", "houdini")
-_WORK_VERSION = re.compile(r"w\d+", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -101,12 +99,6 @@ def _name(label: str, raw: str, reserved: frozenset[str]) -> str:
     if is_reserved_name(name, reserved):
         raise ValueError(f"{label} : le nom {name} est réservé par FLUX")
     return name
-
-
-def is_reserved_name(name: str, reserved: frozenset[str]) -> bool:
-    """True for a name FLUX keeps for itself: *reserved*, a published version or a work version."""
-    lowered = name.lower()
-    return lowered in reserved or is_version_label(lowered) or _WORK_VERSION.fullmatch(name) is not None
 
 
 def _entity_name(label: str, value: str) -> str:

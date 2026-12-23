@@ -31,6 +31,7 @@ FileTokens = dict[str, Any]
 
 # A valid token value: ASCII letters and digits, first character lowercase or a digit.
 VALUE_PATTERN = re.compile(r"^[a-z0-9][A-Za-z0-9]*$")
+WORK_VERSION_PATTERN = re.compile(r"w\d+", re.IGNORECASE)
 VERSION_PATTERN = re.compile(r"^v(\d+)$")
 EP_PATTERN = re.compile(rf"^{EP_PREFIX}(\d+)$")
 SEQ_PATTERN = re.compile(rf"^{SEQ_PREFIX}(\d+)$")
@@ -386,6 +387,17 @@ def validate_token(value: str) -> str | None:
     if not VALUE_PATTERN.match(value):
         return f"Token must be letters and digits only, camelCase for several words (e.g. 'oldTree'): {value!r}"
     return None
+
+
+def is_reserved_name(name: str, reserved: frozenset[str]) -> bool:
+    """True for a name FLUX keeps for itself: *reserved*, a published version or a work version."""
+    lowered = name.lower()
+    return lowered in reserved or is_version_label(lowered) or WORK_VERSION_PATTERN.fullmatch(name) is not None
+
+
+def is_token_folder(name: str, reserved: frozenset[str]) -> bool:
+    """True when a folder found on disk can be a step, a task or a variant: a valid value FLUX does not reserve."""
+    return validate_token(name) is None and not is_reserved_name(name, reserved)
 
 
 def validate_filename(filename: str) -> str | None:

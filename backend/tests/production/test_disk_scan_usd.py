@@ -27,6 +27,15 @@ class ShotScan(unittest.TestCase):
                 {"seq": "001", "shot": "0010", "steps": [{"step": "anim", "tasks": ["blocking"]}]},
             ])
 
+    def test_folders_with_an_invalid_name_are_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            shot = project / "shots" / "001" / "0010"
+            for folder in ("My step/blocking", "v001/blocking", "anim/My task", "anim/w001", "anim/blocking"):
+                (shot / folder).mkdir(parents=True)
+            found = scan_project_shots(project, build_default_tokens())
+            self.assertEqual(found[1]["steps"], [{"step": "anim", "tasks": ["blocking"]}])
+
     def test_episode_folders_hold_sequences(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)

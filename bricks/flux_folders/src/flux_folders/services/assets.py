@@ -12,12 +12,11 @@ from typing import cast
 
 from flux_naming import layout
 from flux_naming.constants import ASSETS_DIR, RESERVED_DIRS, SHOTS_DIR
-from flux_naming.naming import format_token, validate_token
+from flux_naming.naming import format_token, is_token_folder, validate_token
 from flux_naming.tokens import names_of_type, shot_key, type_of_name
 from flux_runtime.logs import get_logger
 
 from flux_folders.core.ports import TokenStore
-from flux_folders.services.task_folders import is_reserved_name
 
 log = get_logger(__name__)
 
@@ -136,7 +135,7 @@ def _add_new_steps(entity_dir: Path, known: list[str]) -> int:
     added = 0
     for step_dir in _subdirs(entity_dir):
         name = step_dir.name
-        if name in known or validate_token(name) is not None or is_reserved_name(name, RESERVED_DIRS):
+        if name in known or not is_token_folder(name, RESERVED_DIRS):
             continue
         known.append(name)
         added += 1
