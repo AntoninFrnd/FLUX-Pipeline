@@ -19,6 +19,7 @@ from features.work import api as work_api
 from flux_runtime.logs import get_logger
 from flux_work import Session
 from pydantic import BaseModel
+from utils.user_utils import is_valid_user_name
 
 from routers.dcc import maya_target
 
@@ -118,6 +119,14 @@ def _folder(ref: TaskRef) -> Path:
 
 def _author(author: str) -> str:
     return author or config.get_current_user() or ""
+
+
+def _ensure_artist(project: str, artist: str) -> None:
+    """An artist who saves their first work in a project gets their free space there."""
+    from features.folder_manager.api import ensure_artist_folders  # noqa: PLC0415 - loaded on use
+
+    if is_valid_user_name(artist):
+        ensure_artist_folders(_project_path(project), [artist])
 
 
 async def _run(work: Callable[[], T]) -> T:
@@ -258,12 +267,15 @@ async def work_save(req: SaveRequest) -> dict[str, Any]:
             confirmed=req.confirmed,
         )
     )
+    if saved["saved"]:
+        await _run(lambda: _ensure_artist(req.project, author))
     return saved
 
 
 @router.post("/reserve")
 async def work_reserve(req: ReserveRequest) -> dict[str, Any]:
     folder = _folder(req)
+    await _run(lambda: _ensure_artist(req.project, _author(req.author)))
     return await _run(
         lambda: work_api.reserve_version(
             folder,

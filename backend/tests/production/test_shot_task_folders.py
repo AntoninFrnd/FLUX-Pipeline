@@ -1,5 +1,4 @@
-# Bug A5 (2026-10-09): a shot task made in Production was created on disk but the sync
-# log did not count it. ADR 0097: shot step rows map to shots/[ep/]seq/shot/{step}/{task}.
+# The Production -> disk sync counts what it creates; the ref media of a shot task live in shots/[ep/]seq/shot/{step}/{task}.
 
 from __future__ import annotations
 
@@ -28,32 +27,17 @@ class _Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.project.parent, True)
         self.tokens = build_default_tokens()
         save_tokens(self.project, self.tokens)
-        for name in ("create_sequence_render_scene_async", "_write_shot_stage"):
-            patcher = mock.patch.object(ssc, name, return_value=None)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(ssc, "create_sequence_render_scene_async", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
 
 class SyncCountsWhatItCreates(_Base):
-    def test_task_counted_and_noop_counts_nothing(self) -> None:
-        anim = {"name": "anim", "step_tokens": ["anim"], "known_tasks": []}
-        first = sync_production_to_disk(self.project, _production([anim]))
-        self.assertEqual(first["sequences"], 2)
-        self.assertEqual(first["shots"], 1)
-        self.assertEqual(first["tasks"], 0)
-
-        anim["known_tasks"] = ["muscles"]
-        second = sync_production_to_disk(self.project, _production([anim]))
-        self.assertTrue((self.project / "shots/010/0030/anim/muscles").is_dir())
-        self.assertEqual(second, {"assets": 0, "sequences": 0, "shots": 0, "steps": 0, "tasks": 1})
-
-        third = sync_production_to_disk(self.project, _production([anim]))
-        self.assertFalse(any(third.values()), third)
-
-    def test_unknown_shot_step_makes_no_folder(self) -> None:
-        roto = {"name": "roto", "step_tokens": ["roto"], "known_tasks": ["mask"]}
-        sync_production_to_disk(self.project, _production([roto]))
-        self.assertFalse((self.project / "shots/010/0030/roto").exists())
+    def test_entities_counted_tasks_left_in_the_planning_and_noop_counts_nothing(self) -> None:
+        planning = _production([{"name": "anim", "step_tokens": ["anim"], "known_tasks": ["muscles"]}])
+        self.assertEqual(sync_production_to_disk(self.project, planning), {"assets": 0, "sequences": 2, "shots": 1})
+        self.assertEqual(list((self.project / "shots/010/0030").iterdir()), [])
+        self.assertFalse(any(sync_production_to_disk(self.project, planning).values()))
 
 
 class RowSteps(unittest.TestCase):

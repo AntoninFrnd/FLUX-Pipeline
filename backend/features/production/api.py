@@ -175,20 +175,16 @@ class FluxFolders:
     def update_sequence(
         self, project_path: Path, seq_number: int, shots: list[dict[str, Any]], seq_label: str, counts: dict[str, int]
     ) -> Path:
-        """Ensure a sequence, its shots and their step / task folders exist (create-only)."""
+        """Ensure a sequence and its shots exist (create-only)."""
         return _folder_manager().update_sequence(project_path, seq_number, shots, seq_label=seq_label, counts=counts)
 
     def create_shot(
         self, project_path: Path, seq_number: int, shot_number: int, seq_label: str, shot_label: str
     ) -> Path:
-        """Create a shot folder with its step folders."""
+        """Create a shot folder."""
         return _folder_manager().create_shot(
             project_path, seq_number, shot_number, seq_label=seq_label, shot_label=shot_label
         )
-
-    def ensure_shot_base(self, project_path: Path, seq: str, shot: str) -> None:
-        """Create the base folders of a shot when missing."""
-        _folder_manager().ensure_shot_base(project_path, seq, shot)
 
     def render_scene_base(self, project_path: Path, seq: str) -> Path:
         """The render scene path of *seq*, without extension."""

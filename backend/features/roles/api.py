@@ -88,7 +88,12 @@ def require(project: str, action: str, user: str | None = None) -> None:
 
 def set_role(project: str, target: str, new_role: str, actor: str | None = None) -> Roles:
     """Give *new_role* to *target* (as *actor*, default the active user). Returns read_roles()."""
-    return _roles().set_role(project, target, new_role, actor)
+    roles = _roles().set_role(project, target, new_role, actor)
+    # The folder manager loads on use: the bot reads roles without it.
+    from features.folder_manager.api import ensure_artist_folders  # noqa: PLC0415
+
+    ensure_artist_folders(paths.get_project_path(project), [_current_name()(target.strip().upper())])
+    return roles
 
 
 def claim_supervisor(project: str, user: str | None = None) -> Roles:

@@ -1,8 +1,7 @@
 """Asset folders (ADR 0097) and their name tokens.
 
   assets/{type}/{name}/        asset root
-  assets/{type}/{name}/usd/    the asset's USD (component, ADR 0018)
-{step} / {task} / ... folders come from a declared task or a publish.
+usd/ and the {step} / {task} / ... folders are born with a publish, a saved work or by hand (ADR 0103).
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ class Assets:
         self._tokens = tokens
 
     def create(self, project_path: Path, type_: str, asset_name: str) -> Path:
-        """Create assets/{type}/{name}/ (+ usd/) and register the name token; returns the asset root.
+        """Create assets/{type}/{name}/ and register the name token; returns the asset root.
 
         *type_* must be a type token of the project; *asset_name* is formatted (camelCase). ValueError (bad token,
         unknown type, name of another type) or FileExistsError (asset already there).
@@ -59,7 +58,7 @@ class Assets:
         asset_path = layout.asset_root(project_path, type_, name)
         if asset_path.exists():
             raise FileExistsError(f"Asset '{name}' already exists at {asset_path}")
-        layout.asset_usd_dir(project_path, type_, name).mkdir(parents=True, exist_ok=True)
+        asset_path.mkdir(parents=True)
         self._tokens.add(project_path, "name", name, type_)
         log.info("Asset created: %s", asset_path)
         return asset_path

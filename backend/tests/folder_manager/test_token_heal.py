@@ -63,10 +63,10 @@ class CreateAsset(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.proj, True)
         save_tokens(self.proj, build_default_tokens())
 
-    def test_root_and_usd_folder_and_token(self):
+    def test_root_and_token(self):
         path = create_asset(self.proj, "char", "Big Rock")
         self.assertEqual(path, self.proj / "assets" / "char" / "bigRock")
-        self.assertTrue((path / "usd").is_dir())
+        self.assertTrue(path.is_dir())
         self.assertEqual(list_assets(self.proj, "char"), ["bigRock"])
         with self.assertRaises(FileExistsError):
             create_asset(self.proj, "char", "bigRock")

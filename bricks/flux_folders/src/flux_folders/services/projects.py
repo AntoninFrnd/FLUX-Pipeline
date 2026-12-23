@@ -6,7 +6,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from flux_naming.constants import ASSETS_DIR, SHOTS_DIR
+from flux_naming.constants import ARTISTS_DIR, ASSETS_DIR, SHOTS_DIR
 from flux_naming.naming import format_token, validate_token
 from flux_naming.tokens import build_default_tokens
 from flux_runtime.logs import get_logger
@@ -24,9 +24,18 @@ SEEDED_NAMES = ("flux_template_sequence.hip", "flux_template_shot.hip")
 
 
 def project_dirs() -> tuple[str, ...]:
-    """Folders created inside every new project: assets/{type} per default type, shots/, usd/assembly, template/."""
+    """Folders created inside every new project: assets/{type} per default type, shots/, template/."""
     types = [str(type_) for type_ in build_default_tokens()["type"]]
-    return (*(f"{ASSETS_DIR}/{type_}" for type_ in types), SHOTS_DIR, "usd/assembly", TEMPLATE_SUBDIR)
+    return (*(f"{ASSETS_DIR}/{type_}" for type_ in types), SHOTS_DIR, TEMPLATE_SUBDIR)
+
+
+def ensure_artist_folders(project_path: Path, artists: list[str]) -> None:
+    """Give each artist their free space, user/<ARTIST>. Nothing is ever written in it or removed from it."""
+    for artist in artists:
+        try:
+            (project_path / ARTISTS_DIR / artist).mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            log.warning("No folder for %s in %s: %s", artist, project_path.name, exc)
 
 
 def project_names(projects_root: Path) -> list[str]:

@@ -18,13 +18,14 @@ from flux_folders.infrastructure.hython import hython_name, run_offline
 from flux_folders.services.assets import Assets
 from flux_folders.services.locks import Locks
 from flux_folders.services.project_config import ProjectConfigs, is_direct_project_dir
-from flux_folders.services.projects import Projects
+from flux_folders.services.projects import Projects, ensure_artist_folders
 from flux_folders.services.render_scenes import (
     BUILTIN_PREFIX,
     MIN_SHOT_BLOCKS,
     RenderScenes,
 )
 from flux_folders.services.sequences import Sequences
+from flux_folders.services.task_folders import TaskFolder, TaskFolderRequest, TaskFolders
 
 __all__ = [
     "BUILTIN_PREFIX",
@@ -40,7 +41,11 @@ __all__ = [
     "Projects",
     "RenderScenes",
     "Sequences",
+    "TaskFolder",
+    "TaskFolderRequest",
+    "TaskFolders",
     "TokenStore",
+    "ensure_artist_folders",
     "hython_name",
     "is_direct_project_dir",
     "preset_library",

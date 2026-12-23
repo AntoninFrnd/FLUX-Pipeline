@@ -11,17 +11,20 @@ from typing import Any, TypeVar, cast
 
 from core.paths import force_remove, force_rmtree, get_project_path, get_projects_dir, is_subpath
 from core.publish_store.publish_layout import holds_publish
-from core.tokens_store import add_token, load_tokens
+from core.tokens_store import load_tokens
 from fastapi import APIRouter, HTTPException
 from features.folder_manager.api import (
     BUILTIN_PREFIX,
     PROJECT_SCHEMA,
+    TaskFolderRequest,
     builtin_presets,
     create_asset,
     create_project,
     create_sequence,
     create_shot,
+    create_task_folder,
     ensure_project_config,
+    find_task_folder,
     heal_tokens_from_disk,
     is_direct_project_dir,
     is_locked,
@@ -40,7 +43,7 @@ from features.folder_manager.api import (
 from features.folder_manager.api import preset_library as preset_manager
 from features.production.api import archive_folder
 from flux_naming import layout
-from flux_naming.constants import ASSETS_DIR, EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
+from flux_naming.constants import EP_PADDING, RESERVED_DIRS, RESERVED_TASK_DIRS, SEQ_PADDING, SHOT_PADDING
 from flux_naming.tokens import ep_of_seq, names_of_type, type_of_name
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel
@@ -383,47 +386,39 @@ async def post_shot(req: ShotCreate) -> dict[str, Any]:
     return {"seq": path.parent.name, "shot": path.name, "path": str(path)}
 
 
-# ── Directory ─────────────────────────────────────────────────────────────────
+# ── Folders made by hand ──────────────────────────────────────────────────────
 
 
-class DirectoryCreate(BaseModel):
+class TaskFolderCreate(BaseModel):
+    """An asset (type, name) or a shot (seq, shot), a step, then a task or the software of a work folder."""
+
     project: str
-    subpath: str  # current folder, relative to the project root (may be "")
-    name: str  # folder to create
-    token: str = ""  # optional token value to register (e.g. an asset name)
-    token_type: str = ""  # its tokens.json section (type / name / step / ep / seq / ...)
+    step: str
+    task: str = ""
+    variant: str = ""
+    software: str = ""
+    type: str = ""
+    name: str = ""
+    seq: str = ""
+    shot: str = ""
+    preview: bool = False  # only answer the path, create nothing
 
 
-@router.post("/directory")
-async def post_directory(req: DirectoryCreate) -> dict[str, Any]:
+@router.post("/task-folder")
+async def post_task_folder(req: TaskFolderCreate) -> dict[str, Any]:
+    """Create a step / task folder by hand, or tell where it would go."""
     project_path = _require_project(req.project)
-
-    if not req.name.strip():
-        raise HTTPException(status_code=400, detail="Le nom du dossier est requis")
-
-    loop = asyncio.get_running_loop()
-    rel_created = f"{req.subpath}/{req.name}".lstrip("/") if req.subpath else req.name
-    dir_path = project_path / rel_created
-
-    if req.token and req.token_type:
-        # Tokens hold no paths: the folder is made where the user is, the
-        # value is registered; a name is attached to the type folder it sits in.
-        parts = [p for p in req.subpath.replace("\\", "/").split("/") if p]
-        attach = parts[1] if (req.token_type == "name" and len(parts) >= 2 and parts[0] == ASSETS_DIR) else None
-        await loop.run_in_executor(None, lambda: add_token(project_path, req.token_type, req.token, attach))
-
-    if not is_subpath(dir_path.resolve(), project_path.resolve()):
-        raise HTTPException(status_code=403, detail="Chemin non autorisé")
-
+    request = TaskFolderRequest(**req.model_dump(exclude={"project", "preview"}))
+    make = find_task_folder if req.preview else create_task_folder
     try:
-        await loop.run_in_executor(None, lambda: dir_path.mkdir(parents=True, exist_ok=False))
+        folder = await asyncio.get_running_loop().run_in_executor(None, lambda: make(project_path, request))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileExistsError as exc:
-        raise HTTPException(status_code=409, detail=f"'{req.name}' existe déjà") from exc
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
-
-    log.info("Created directory %s", dir_path)
-    return {"name": req.name, "path": str(dir_path), "rel_path": rel_created}
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return {"rel_path": layout.rel_posix(project_path, folder.path), "step": folder.step, "exists": folder.exists}
 
 
 # ── Rename / Move ─────────────────────────────────────────────────────────────

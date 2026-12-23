@@ -286,6 +286,9 @@ export interface RenderFarm {
 
 export type WorkSoftware = 'maya' | 'houdini'
 
+/** The asset (type, name) or the shot (seq, shot) a folder is made in. */
+export interface TaskFolderEntity { type?: string; name?: string; seq?: string; shot?: string }
+
 /** A task whose scenes are versioned: asset (type, name), shot (seq, shot) or sequence (seq). */
 export interface WorkTask { project: string; task: string; type?: string; name?: string; seq?: string; shot?: string }
 
@@ -937,11 +940,10 @@ export const api = {
   createShot: (project: string, seq_number: number, shot_number: number, ep?: string | number | null) =>
     apiCall<{ seq: string; shot: string; path: string }>('POST', '/folder/shots', { project, seq_number, shot_number, ep: ep ?? null }),
 
-  createDirectory: (project: string, subpath: string[], name: string, token?: string, token_type?: string) =>
-    apiCall<{ name: string; path: string; rel_path: string }>('POST', '/folder/directory', {
-      project, subpath: subpath.join('/'), name,
-      token: token ?? '', token_type: token_type ?? '',
-    }),
+  // Step / task folder made by hand (ADR 0103). preview = only the path it would have.
+  taskFolder: (req: TaskFolderEntity & {
+    project: string; step: string; task: string; variant: string; software: WorkSoftware | ''; preview: boolean
+  }) => apiCall<{ rel_path: string; step: string; exists: boolean }>('POST', '/folder/task-folder', req),
 
   deleteItem: (project: string, subpath: string[], name: string) =>
     apiCall<{ deleted: string }>('DELETE', '/folder/items', { project, subpath: subpath.join('/'), name }),
