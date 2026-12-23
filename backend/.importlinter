@@ -848,6 +848,7 @@ protected_modules =
     features.usd_export
     features.usd.proxy
     features.usd.publish_hooks
+    features.usd.source_check
 allowed_importers =
     features.usd
     features.usd_assembler

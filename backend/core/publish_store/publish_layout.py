@@ -24,7 +24,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from flux_naming.naming import format_version, get_base_name, is_version_label
+from flux_naming.naming import format_version, get_base_name, is_version_label, parse_version
 from flux_runtime.logs import get_logger
 
 from core.constants import DEFAULT_PADDING, LAST_LABEL
@@ -242,6 +242,37 @@ def discard_rendered_version(
         with suppress(OSError):
             if empty.is_dir() and not any(empty.iterdir()):
                 empty.rmdir()
+
+
+def rendered_problem(dest_folder: Path, base: str, ext: str, ver: int, *, is_sequence: bool = False) -> str:
+    """Why the version a writer has just rendered is not a publish, for the artist; empty when it is.
+
+    A software can answer "done" after writing nothing, or an empty file: that version is removed here.
+    """
+    version_path = flat_version_path(dest_folder, base, ver, ext)
+    rendered = list(version_path.parent.glob("*" if is_sequence else version_path.name))
+    problem = "" if rendered else "Le logiciel n'a écrit aucun fichier : rien n'est publié."
+    for path in rendered:
+        if path.is_file() and path.stat().st_size == 0:
+            problem = f"Le logiciel a écrit un fichier vide ({path.name}) : rien n'est publié."
+
+    if problem:
+        discard_rendered_version(dest_folder, base, ext, ver, is_sequence=is_sequence)
+    return problem
+
+
+def last_problem(dest_folder: Path, base: str, ext: str, ver: int) -> str:
+    """Why LAST does not give version *ver* after its publish, for the artist; empty when it does."""
+    info: dict[str, Any] | None = lp.read_last(dest_folder, base, ext)
+    if info is not None:
+        # A version that cannot be read is not a proof, and a newer one is a colleague's publish.
+        last_version = parse_version(info["version"] or "")
+        if last_version is None or last_version >= ver:
+            return ""
+    return (
+        f"{format_version(ver)} est écrite, mais last n'a pas suivi : le fichier last est ouvert dans un logiciel. "
+        "Ferme-le puis republie."
+    )
 
 
 def next_publish_version(dest_folder: Path, base: str, ext: str) -> int:

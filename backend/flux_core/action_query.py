@@ -37,6 +37,8 @@ class ActionQuery:
         # Snapshot the production context once, at construction (project/seq/shot/task).
         self.buffer.context = dict(context or {})
         self.logger = logger or logging.getLogger("flux_core.action")
+        # The exception of the command that stopped the run, for a caller that hands its message on.
+        self.failure: Exception | None = None
         self._on_diff = on_diff
         self._last_serialized = self.buffer.serialize()
         # (step_name, command_name) -> named outputs of that command.
@@ -157,6 +159,7 @@ class ActionQuery:
         try:
             outputs = await command_cls().run(resolved, self, self.logger)
         except Exception as exc:
+            self.failure = exc
             cmd.status = Status.ERROR
             cmd.logs.append(str(exc))
             self.logger.exception("command %s.%s raised", step_name, cmd_name)

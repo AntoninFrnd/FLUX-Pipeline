@@ -73,7 +73,7 @@ def publish_marvelous(
 
     Returns {ok, published:[paths], warnings} or {ok: False, error}."""
     from core.paths import get_project_path  # noqa: PLC0415  loaded on use
-    from features.publisher.api import publish_file  # noqa: PLC0415  loaded on use
+    from features.publisher.api import PublishError, publish_file  # noqa: PLC0415  loaded on use
 
     from dcc.marvelous.client import marvelous_client  # noqa: PLC0415  loaded on use
 
@@ -102,7 +102,11 @@ def publish_marvelous(
     warnings = list(result.get("warnings") or []) + warnings
     published: list[str] = []
     for f in chosen:
-        dest = publish_file(f, project_path, description, user, project, target_name, soft="marvelous")
+        try:
+            dest = publish_file(f, project_path, description, user, project, target_name, soft="marvelous")
+        except PublishError as exc:
+            warnings.append(str(exc))
+            continue
         if dest is None:
             warnings.append(f"{f.name} non publie (nom FLUX invalide ?)")
             continue

@@ -98,6 +98,8 @@ class PublishFromNuke(unittest.TestCase):
              mock.patch("pathlib.Path.mkdir"), \
              mock.patch("core.publish_store.publish_layout.finalize_rendered_version",
                         return_value=Path("/proj/dest/x_LAST.exr")) as fin, \
+             mock.patch("core.publish_store.publish_layout.rendered_problem", return_value=""), \
+             mock.patch("core.publish_store.publish_layout.last_problem", return_value=""), \
              mock.patch("flux_naming.naming.get_base_name",
                         return_value="X_REN_HERO_null"), \
              mock.patch("features.activity.api.log_publish"), \

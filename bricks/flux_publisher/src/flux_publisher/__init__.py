@@ -4,6 +4,7 @@ textures to .tx.
 Public names are re-exported here; the layers below are the brick's own business.
 """
 
+from flux_publisher.core.errors import PublishError
 from flux_publisher.core.ports import AfterPublish, PublishJournal, PublishNote, PublishStore
 from flux_publisher.core.publish_names import publish_filename
 from flux_publisher.core.textures import (
@@ -26,6 +27,7 @@ __all__ = [
     "ConformResult",
     "ConformSummary",
     "DestinationPreview",
+    "PublishError",
     "PublishJournal",
     "PublishNote",
     "PublishNotes",

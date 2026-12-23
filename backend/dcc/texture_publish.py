@@ -147,17 +147,23 @@ def publish_udim_map(
     user: str,
     soft: str = "",
 ) -> Path | None:
-    """Publish every tile of one map as ONE version. Returns the version folder."""
+    """Publish every tile of one map as ONE version. Returns the version folder.
+
+    Raises PublishError when a tile is empty (nothing published) or when LAST stayed on the older version.
+    """
     from core.publish_store.modif_log import append_log  # noqa: PLC0415  loaded on use
     from core.publish_store.publish_layout import (  # noqa: PLC0415  loaded on use
         DEFAULT_PADDING,
         discard_rendered_version,
         finalize_rendered_version,
+        last_problem,
+        rendered_problem,
         reserve_version,
         sequence_folder,
     )
     from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415  loaded on use
     from features.activity.api import log_publish  # noqa: PLC0415  loaded on use
+    from features.publisher.api import PublishError  # noqa: PLC0415  loaded on use
     from flux_naming.naming import format_version, get_base_name  # noqa: PLC0415  loaded on use
 
     ext = tiles[0][1].suffix.lower()
@@ -178,6 +184,9 @@ def publish_udim_map(
         log.warning("UDIM map copy failed for %s: %s", full_name, exc)
         discard_rendered_version(dest_folder, base, ext, ver, is_sequence=True)
         return None
+    problem = rendered_problem(dest_folder, base, ext, ver, is_sequence=True)
+    if problem:
+        raise PublishError(problem)
     finalize_rendered_version(
         dest_folder, base, ext, ver, is_sequence=True, pattern=f"{base}_{ver_str}.{UDIM_TOKEN}{ext}", user=user
     )
@@ -192,6 +201,9 @@ def publish_udim_map(
         )
     except Exception as exc:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         log.warning("UDIM publish logging failed (non-fatal): %s", exc)
+    problem = last_problem(dest_folder, base, ext, ver)
+    if problem:
+        raise PublishError(problem)
     log.info("Published UDIM map %s %s (%d tiles)", base, ver_str, len(tiles))
     return folder
 
@@ -259,7 +271,7 @@ def publish_maps(
     Returns (published paths, warnings). A plain map goes through publish_file; the
     tiles of a UDIM map become one version folder.
     """
-    from features.publisher.api import publish_file  # noqa: PLC0415  loaded on use
+    from features.publisher.api import PublishError, publish_file  # noqa: PLC0415  loaded on use
 
     published: list[str] = []
     warnings: list[str] = []
@@ -273,14 +285,22 @@ def publish_maps(
                     f"{token} : meme tuile exportee deux fois (plusieurs texture sets ?), une seule gardee par tuile"
                 )
                 tiles = list({t: (t, f) for t, f in tiles}.values())
-            dest = publish_udim_map(tiles, project_path, project, target, description, user, soft=soft)
+            try:
+                dest = publish_udim_map(tiles, project_path, project, target, description, user, soft=soft)
+            except PublishError as exc:
+                warnings.append(f"{token} : {exc}")
+                dest = None
             if dest is not None:
                 published.append(str(dest))
         if plain:
             if len(plain) > 1:
                 warnings.append(f"{token} : {len(plain)} fichiers pour la meme map, seul le dernier reste last")
             for f in plain:
-                dest = publish_file(f, project_path, description, user, project, target, soft=soft)
+                try:
+                    dest = publish_file(f, project_path, description, user, project, target, soft=soft)
+                except PublishError as exc:
+                    warnings.append(f"{token} : {exc}")
+                    continue
                 if dest is None:
                     log.warning("Map not published (unresolved name): %s", f.name)
                     continue

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,9 @@ log = get_logger(__name__)
 
 # The document is the JSON array itself, addressed by its folder: the repository appends the file name.
 _COLLECTION = "modif_log"
+
+# Publishes run on several threads: without it, two notes written at once keep only one.
+_append_lock = threading.Lock()
 
 
 def append_log(folder_path: Path, name: str, version: str, modification: str, user: str) -> bool:
@@ -31,12 +35,12 @@ def append_log(folder_path: Path, name: str, version: str, modification: str, us
         "user": user,
     }
     doc_id = str(folder_path)
-    entries = get_repository().get(_COLLECTION, doc_id)
-    if not isinstance(entries, list):
-        entries = []
-    entries.append(entry)
-
-    ok = get_repository().set(_COLLECTION, doc_id, entries)
+    with _append_lock:
+        entries = get_repository().get(_COLLECTION, doc_id)
+        if not isinstance(entries, list):
+            entries = []
+        entries.append(entry)
+        ok = get_repository().set(_COLLECTION, doc_id, entries)
     if not ok:
         log.error("Failed to write modif_logs.json for %s", folder_path)
     return ok

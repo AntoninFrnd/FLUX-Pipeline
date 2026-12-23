@@ -107,6 +107,7 @@ paths = [
     "backend/features/notify/api.py",
     "backend/features/production/api.py",
     "backend/features/publisher/api.py",
+    "backend/features/usd/source_check.py",
     "backend/features/render/api.py",
     "backend/features/roles/api.py",
     "backend/features/settings/api.py",

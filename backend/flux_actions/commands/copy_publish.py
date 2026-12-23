@@ -78,7 +78,4 @@ class CopyPublish(CommandBase):
             user,
             project_name,
         )
-        if dest is None:
-            raise ValueError(f"publish echoue pour: {source_path}")
-
         return {"dest_path": dest}

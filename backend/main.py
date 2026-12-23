@@ -39,6 +39,7 @@ from core import api_auth, config
 from core.api_auth import ApiAuthMiddleware
 from core.constants import APP_VERSION
 from features.production.api import invalidate_scan_cache
+from features.publisher.api import PublishError
 from flux_runtime.logs import get_logger
 
 log = get_logger("main")
@@ -217,6 +218,13 @@ async def log_slow_requests(request: Request, call_next: RequestResponseEndpoint
     if ms >= _SLOW_MS:
         log.warning("[slow] %s %s %.0f ms", request.method, request.url.path, ms)
     return response
+
+
+@app.exception_handler(PublishError)
+async def publish_refused(request: Request, exc: PublishError) -> JSONResponse:
+    """Every publish route answers a refusal, or a LAST that stayed behind, with the text the artist reads."""
+    log.warning("Publish not done on %s: %s", request.url.path, exc)
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 @app.exception_handler(Exception)
