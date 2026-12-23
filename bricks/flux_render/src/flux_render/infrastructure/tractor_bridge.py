@@ -40,7 +40,7 @@ class BridgeError(RuntimeError):
     """Raised when the Tractor bridge cannot answer (readable French message)."""
 
 
-class BridgeTimeout(BridgeError):
+class BridgeTimeoutError(BridgeError):
     """No answer in time: the engine may still have done what was asked."""
 
 
@@ -66,7 +66,7 @@ def call(verb: str, settings: JsonEntry, user: str, timeout: int = 30, **args: o
             timeout=timeout, env=env, creationflags=flags, check=False,
         )  # fmt: skip
     except subprocess.TimeoutExpired:
-        raise BridgeTimeout(f"Pont Tractor : délai dépassé ({timeout} s)") from None
+        raise BridgeTimeoutError(f"Pont Tractor : délai dépassé ({timeout} s)") from None
     except OSError as exc:
         raise BridgeError(f"Pont Tractor : lancement impossible ({exc})") from exc
     return _result(proc.stdout, proc.stderr)
@@ -137,10 +137,10 @@ def spool(spec: RenderJobSpec, settings: JsonEntry, user: str, out_dir: Path) ->
         return {"dry_run": True, "jid": None, "files": files}
     try:
         result = call("spool", settings, user, timeout=_SPOOL_TIMEOUT_S, alf_path=files["alf"])
-    except BridgeTimeout as exc:
+    except BridgeTimeoutError as exc:
         # The engine may have accepted it anyway: a blind retry would spool the job twice.
         message = f"{exc}. Le job est peut-être parti : vérifier l'onglet Jobs avant de relancer"
-        raise BridgeTimeout(message) from None
+        raise BridgeTimeoutError(message) from None
     return {"dry_run": False, "jid": result.get("jid"), "files": files, "output": result.get("output", "")}
 
 
