@@ -314,12 +314,11 @@ function DeleteProjectModal({ project, onConfirm, onCancel }: {
 }
 
 // ── Archives browser (physical PROJECT/ARCHIVE/ folder, shared) ───────────────
-// The "Archivés" tab shows the real on-disk ARCHIVE folder each project holds
+// The "Archivés" tab shows the real on-disk ARCHIVE folder of the open project
 // (where Production's delete-as-archive moves entities), not a per-user bookmark
 // list. Read-only browsing; "Ouvrir" jumps into the main explorer at that path.
-function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string[]) => void }) {
-  const [projects, setProjects] = useState<string[]>([])
-  const [cur, setCur]           = useState<{ project: string; sub: string[] } | null>(null)
+function ArchivesBrowser({ project, onOpen }: { project: string; onOpen: (project: string, subpath: string[]) => void }) {
+  const [sub, setSub]           = useState<string[]>(['ARCHIVE'])
   const [entries, setEntries]   = useState<ExplorerItem[]>([])
   const [loading, setLoading]   = useState(false)
   const [err, setErr]           = useState('')
@@ -330,19 +329,12 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
   const { tr } = useTr()
 
   useEffect(() => {
-    let ok = true
-    api.getProjects().then(d => { if (ok) setProjects(d.projects) }).catch(() => { if (ok) setProjects([]) })
-    return () => { ok = false }
-  }, [])
-
-  useEffect(() => {
     // Reset the delete selection whenever we change folder.
     setSelected(new Set())
     setConfirming(false)
-    if (!cur) { setEntries([]); return }
     let ok = true
     setLoading(true); setErr('')
-    api.browseProject(cur.project, cur.sub.join('/'))
+    api.browseProject(project, sub.join('/'))
       .then(d => {
         if (!ok) return
         setEntries([
@@ -353,7 +345,7 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
       .catch(() => { if (ok) { setEntries([]); setErr(trNow('Aucune archive pour ce projet.', 'No archive for this project.')) } })
       .finally(() => { if (ok) setLoading(false) })
     return () => { ok = false }
-  }, [cur])
+  }, [project, sub])
 
   const _hdr: React.CSSProperties = {
     padding: '7px 12px', borderBottom: '1px solid var(--rule)', flexShrink: 0,
@@ -365,36 +357,8 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
     cursor: 'pointer', marginBottom: 2, border: '1px solid transparent',
   }
 
-  // Project list (each project's ARCHIVE root).
-  if (!cur) {
-    return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <div style={_hdr}>{tr(`ARCHIVÉS · ${projects.length} projet${projects.length > 1 ? 's' : ''}`, `ARCHIVED · ${projects.length} project${projects.length > 1 ? 's' : ''}`)}</div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
-          {projects.length === 0 ? (
-            <div style={{ padding: '20px 12px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 11, fontStyle: 'italic' }}>{tr('Aucun projet', 'No projects')}</div>
-          ) : projects.map(p => (
-            <div
-              key={p}
-              onClick={() => setCur({ project: p, sub: ['ARCHIVE'] })}
-              style={_row}
-              onMouseEnter={e => (e.currentTarget.style.background = 'var(--accent-soft)')}
-              onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-            >
-              <Archive size={18} strokeWidth={1.75} color="var(--ink-3)" />
-              <span style={{ fontSize: 11, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  const goUp = () => {
-    if (cur.sub.length <= 1) setCur(null)                                   // back to project list
-    else setCur({ project: cur.project, sub: cur.sub.slice(0, -1) })
-  }
-  const relStr = cur.sub.slice(1).join('/')   // hide the leading "ARCHIVE"
+  const goUp = () => setSub(sub.slice(0, -1))
+  const relStr = sub.slice(1).join('/')   // hide the leading "ARCHIVE"
 
   const toggle = (name: string) => {
     setConfirming(false)
@@ -413,13 +377,13 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
     setDeleting(true)
     try {
       for (const name of selected) {
-        await api.deleteItem(cur.project, cur.sub, name)
+        await api.deleteItem(project, sub, name)
       }
       const removed = selected.size
       setSelected(new Set())
       setConfirming(false)
       // Reload the current folder.
-      const d = await api.browseProject(cur.project, cur.sub.join('/'))
+      const d = await api.browseProject(project, sub.join('/'))
       setEntries([
         ...d.folders.map(f => ({ name: f.name, isDir: true })),
         ...(d.files ?? []).map(f => ({ name: f.name, isDir: false })),
@@ -435,8 +399,8 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div style={_hdr}>
-        <span onClick={goUp} style={{ cursor: 'pointer', color: 'var(--accent-hi)' }}>{tr('‹ Retour', '‹ Back')}</span>
-        <span style={{ color: 'var(--ink-2)' }}>{cur.project}</span>
+        {sub.length > 1 && <span onClick={goUp} style={{ cursor: 'pointer', color: 'var(--accent-hi)' }}>{tr('‹ Retour', '‹ Back')}</span>}
+        <span style={{ color: 'var(--ink-2)' }}>{tr(`Archives de ${project}`, `Archives of ${project}`)}</span>
         {relStr && <span style={{ color: 'var(--ink-4)' }}>/ {relStr}</span>}
       </div>
       {selected.size > 0 && (
@@ -469,7 +433,7 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
         </div>
       )}
       <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
-        {cur.sub.length === 1 && <TeamArchive project={cur.project} />}
+        {sub.length === 1 && <TeamArchive project={project} />}
         {loading ? (
           <div style={{ padding: '20px 12px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 11, fontStyle: 'italic' }}>{tr('Chargement…', 'Loading…')}</div>
         ) : err ? (
@@ -481,7 +445,7 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
           return (
           <div
             key={i}
-            onClick={() => { if (it.isDir) setCur({ project: cur.project, sub: [...cur.sub, it.name] }) }}
+            onClick={() => { if (it.isDir) setSub([...sub, it.name]) }}
             style={{ ..._row, cursor: it.isDir ? 'pointer' : 'default', background: isSel ? 'var(--paper-2)' : 'transparent', border: isSel ? '1px solid var(--rule-3)' : '1px solid transparent' }}
             onMouseEnter={e => (e.currentTarget.style.background = 'var(--accent-soft)')}
             onMouseLeave={e => (e.currentTarget.style.background = isSel ? 'var(--accent-soft)' : 'transparent')}
@@ -496,7 +460,7 @@ function ArchivesBrowser({ onOpen }: { onOpen: (project: string, subpath: string
             {it.isDir ? <FolderSvg size={22} /> : <div style={{ width: 22, textAlign: 'center', color: 'var(--ink-4)', fontSize: 12 }}>·</div>}
             <span style={{ flex: 1, fontSize: 11, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</span>
             <span
-              onClick={e => { e.stopPropagation(); onOpen(cur.project, it.isDir ? [...cur.sub, it.name] : cur.sub) }}
+              onClick={e => { e.stopPropagation(); onOpen(project, it.isDir ? [...sub, it.name] : sub) }}
               title={tr("Ouvrir dans l'explorateur", 'Open in the explorer')}
               style={{ flexShrink: 0, fontSize: 10.5, fontFamily: 'var(--mono)', color: 'var(--accent-hi)', cursor: 'pointer', padding: '2px 6px', border: '1px solid var(--rule-2)', borderRadius: 4 }}
             >{tr('Ouvrir', 'Open')}</span>
@@ -1016,11 +980,6 @@ export function Projects() {
                       {favorites.length}
                     </span>
                   )}
-                  {id === 'archives' && archived.length > 0 && (
-                    <span style={{ marginLeft: 'auto', fontSize: 10.5, fontFamily: 'var(--mono)', color: active ? 'var(--accent)' : 'var(--ink-4)', background: active ? 'transparent' : 'var(--bg-deep)', padding: '1px 5px', borderRadius: 9, border: '1px solid var(--rule-2)' }}>
-                      {archived.length}
-                    </span>
-                  )}
                 </div>
               )
             })}
@@ -1110,8 +1069,13 @@ export function Projects() {
               onRemove={s => removeFromSaved(s, 'recents')}
             />
           )}
-          {sidebarTab === 'archives' && (
+          {sidebarTab === 'archives' && !activeProject && (
+            <div style={{ padding: '20px 12px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 11 }}>{tr('Aucun projet ouvert.', 'No open project.')}</div>
+          )}
+          {sidebarTab === 'archives' && activeProject && (
             <ArchivesBrowser
+              key={activeProject}
+              project={activeProject}
               onOpen={(project, subpath) => {
                 navigateActive({ kind: 'inside', project, subpath })
                 setSidebarTab('tous')
