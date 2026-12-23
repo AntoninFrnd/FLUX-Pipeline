@@ -38,6 +38,12 @@ def _require_role(project: str | None, action: str) -> None:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
+def _is_deletable(name: str) -> bool:
+    """True for an existing artist other than the active one."""
+    target = name.strip().upper()
+    return user_utils.user_exists(target) and user_utils.get_current_user() != target
+
+
 class ProfilesAtRequest(BaseModel):
     path: str
 
@@ -299,7 +305,9 @@ async def delete_user_endpoint(name: str, project: str | None = None) -> dict[st
     """Delete an artist and their data (refuses the active user; supervisor only)."""
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, lambda: _require_role(project, "manage_accounts"))
+    valid = await loop.run_in_executor(None, lambda: _is_deletable(name))
     ok, msg = await loop.run_in_executor(None, lambda: user_utils.delete_user(name))
     if not ok:
-        raise HTTPException(status_code=400, detail=msg)
+        # A valid request that still failed means the disk refused the deletion.
+        raise HTTPException(status_code=500 if valid else 400, detail=msg)
     return {"success": True, "message": msg}

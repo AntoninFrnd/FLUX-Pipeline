@@ -207,6 +207,21 @@ class AccountRouteTests(_TempWorkspace):
             self.assertEqual(res.status_code, 200, res.text)
         self.assertFalse(accounts.read_profile("BOB")["has_password"])
 
+    def test_delete_refused_by_the_disk_is_a_500(self):
+        held = PermissionError("settings.json is held")
+        with mock.patch("features.roles.api.require", return_value=None), \
+                mock.patch("core.paths.force_rmtree", side_effect=held):
+            res = self.client.delete("/settings/users/BOB?project=P")
+        self.assertEqual(res.status_code, 500, res.text)
+        self.assertIn("settings.json is held", res.json()["detail"])
+
+    def test_delete_bad_request_is_a_400(self):
+        with mock.patch("features.roles.api.require", return_value=None):
+            for name in ("ALICE", "NOBODY"):
+                with self.subTest(name=name):
+                    res = self.client.delete(f"/settings/users/{name}?project=P")
+                    self.assertEqual(res.status_code, 400, res.text)
+
     def test_rename_refused_is_a_400(self):
         res = self.client.put("/settings/users/rename", json={"old": "ALICE", "new": "BOB"})
         self.assertEqual(res.status_code, 400)
