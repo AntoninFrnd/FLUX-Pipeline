@@ -11,7 +11,7 @@ Imports only `flux_runtime` from FLUX (import-linter contract `flux-roles-import
 | `core/errors.py` | `RoleError` (role too low, change refused) |
 | `core/ports.py` | `RolesLocation`, `ActiveUser`, `LegacySupervisors`, `CurrentName`, `EntryRefusal`, `ValidName`, `IdentityStore`, `ActiveProject`, `WriteJournal` and the plain defaults |
 | `infrastructure/roles_file.py` | roles.json read / write / lock, the entry journal line |
-| `services/project_roles.py` | `ProjectRoles`: read, who is on the project, role_of, can, require, set_role, remove, claim, init, summary |
+| `services/project_roles.py` | `ProjectRoles`: read, who is on the project, role_of, can, require, set_role, remove, forget, claim, init, summary |
 | `services/supervisor_entry.py` | `SupervisorEntry`: who enters freely, enter and leave, the journal |
 | `ui/cli.py` | `flux-roles --file F show`, `init`, `set`, `remove`, `claim` |
 

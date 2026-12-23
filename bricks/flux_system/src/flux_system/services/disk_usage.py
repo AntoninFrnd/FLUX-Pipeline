@@ -13,18 +13,23 @@ from flux_runtime.logs import get_logger
 
 from flux_system.core.disk_view import build_view
 from flux_system.core.pipeline_index import IndexData
-from flux_system.core.ports import ProjectsDir
+from flux_system.core.ports import IsShown, ProjectsDir
 from flux_system.infrastructure.index_files import PipelineIndexes
 
 log = get_logger(__name__)
 
 
-class DiskUsage:
-    """The disk page of the projects folder."""
+def _every_project(_name: str) -> bool:
+    return True
 
-    def __init__(self, projects_dir: ProjectsDir, indexes: PipelineIndexes) -> None:
+
+class DiskUsage:
+    """The disk page of the projects folder, limited to the projects *is_shown* accepts."""
+
+    def __init__(self, projects_dir: ProjectsDir, indexes: PipelineIndexes, is_shown: IsShown = _every_project) -> None:
         self._projects_dir = projects_dir
         self._indexes = indexes
+        self._is_shown = is_shown
 
     def scan(self, project: str | None = None, limit: int = 200) -> dict[str, Any]:
         """Heaviest files of the projects folder (or one project) as of the last refresh."""
@@ -58,9 +63,10 @@ class DiskUsage:
                 return []
 
             folder = root / project
-            return [folder] if folder.is_dir() else []
+            return [folder] if folder.is_dir() and self._is_shown(project) else []
 
         if not root.is_dir():
             return []
 
-        return sorted(entry for entry in root.iterdir() if entry.is_dir())
+        folders = sorted(entry for entry in root.iterdir() if entry.is_dir())
+        return [folder for folder in folders if self._is_shown(folder.name)]

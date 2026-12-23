@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
-from core.paths import force_remove, force_rmtree, get_project_path, get_projects_dir, is_subpath
+from core.paths import force_remove, force_rmtree, get_flux_root, get_project_path, get_projects_dir, is_subpath
 from core.publish_store.publish_layout import holds_publish
 from core.tokens_store import load_tokens
 from fastapi import APIRouter, HTTPException
@@ -172,10 +172,14 @@ async def put_work_profiles(project_name: str, payload: WorkProfilesPayload) -> 
 
 @router.get("/projects")
 async def get_projects() -> dict[str, Any]:
-    """The projects the active user is on."""
+    """The projects the active user is on; 503 while the shared folder cannot be reached."""
     from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
 
     loop = asyncio.get_running_loop()
+    root = get_flux_root()
+    if root and not await loop.run_in_executor(None, root.is_dir):
+        raise HTTPException(status_code=503, detail=f"Dossier FLUX injoignable : {root}")
+
     projects = await loop.run_in_executor(None, lambda: roles_api.visible_projects(list_projects()))
     return {"projects": projects}
 

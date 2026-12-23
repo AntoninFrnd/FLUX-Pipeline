@@ -918,7 +918,11 @@ export function Projects() {
     }
   }, [refreshProjects, activeProject, projects, setActiveProject, bumpFs])
 
-  const recentSidebarItems = recents.slice(0, 5)
+  // An artist taken off a project keeps their saved items, hidden until they are back on it.
+  const onMyProjects = (s: SavedItem) => projects.includes(s.project)
+  const shownFavorites = favorites.filter(onMyProjects)
+  const shownRecents = recents.filter(onMyProjects)
+  const recentSidebarItems = shownRecents.slice(0, 5)
   const navBtn = (ok: boolean): React.CSSProperties => ({ width: 24, height: 24, border: '1px solid var(--rule-2)', borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ok ? 'var(--ink-2)' : 'var(--ink-4)', boxShadow: 'var(--shadow-xs)', cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : 0.4, flexShrink: 0 })
   const twoCols = layout === 'side' || layout === 'quad'
   const twoRows = layout === 'stacked' || layout === 'quad'
@@ -975,9 +979,9 @@ export function Projects() {
                 >
                   <Icon size={12} strokeWidth={1.75} color={active ? 'var(--accent)' : 'var(--ink-4)'} />
                   <span>{tr(label, labelEn)}</span>
-                  {id === 'favoris' && favorites.length > 0 && (
+                  {id === 'favoris' && shownFavorites.length > 0 && (
                     <span style={{ marginLeft: 'auto', fontSize: 10.5, fontFamily: 'var(--mono)', color: active ? 'var(--accent)' : 'var(--ink-4)', background: active ? 'transparent' : 'var(--bg-deep)', padding: '1px 5px', borderRadius: 9, border: '1px solid var(--rule-2)' }}>
-                      {favorites.length}
+                      {shownFavorites.length}
                     </span>
                   )}
                 </div>
@@ -1055,7 +1059,7 @@ export function Projects() {
           {/* Listes sauvegardées (Favoris / Récents / Archivés) : ouvrent dans la vue active */}
           {sidebarTab === 'favoris' && (
             <SavedList
-              items={favorites} label={tr('FAVORIS', 'FAVORITES')} emptyMsg={tr('Aucun favori', 'No favorites')}
+              items={shownFavorites} label={tr('FAVORIS', 'FAVORITES')} emptyMsg={tr('Aucun favori', 'No favorites')}
               removeLabel={tr('Retirer des Favoris', 'Remove from Favorites')}
               onNavigate={navigateToSaved}
               onRemove={s => removeFromSaved(s, 'favorites')}
@@ -1063,7 +1067,7 @@ export function Projects() {
           )}
           {sidebarTab === 'recents' && (
             <SavedList
-              items={recents} label={tr('RÉCENTS', 'RECENT')} emptyMsg={tr('Aucun élément récent', 'No recent items')}
+              items={shownRecents} label={tr('RÉCENTS', 'RECENT')} emptyMsg={tr('Aucun élément récent', 'No recent items')}
               removeLabel={tr('Retirer des Récents', 'Remove from Recent')}
               onNavigate={navigateToSaved}
               onRemove={s => removeFromSaved(s, 'recents')}

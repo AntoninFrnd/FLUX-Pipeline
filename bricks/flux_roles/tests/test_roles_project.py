@@ -131,6 +131,13 @@ class WhoIsOnTheProjectTests(_Project):
                 self.roles().remove("PROJ", target, [], actor=actor)
         self.assertNotIn("EVA", self.roles().remove("PROJ", "EVA", [], actor="LEO")["members"])
 
+    def test_forgetting_the_last_supervisor_opens_the_project(self):
+        self.roles().init_project("PROJ", "ADAM")
+        self.assertFalse(self.roles().is_on_project("PROJ", "EVA"))
+        self.roles().forget("PROJ", "adam")
+        self.assertEqual(self.roles().read("PROJ")["members"], {})
+        self.assertTrue(self.roles().is_on_project("PROJ", "EVA"))
+
     def test_a_project_without_supervisor_is_open_to_all(self):
         self.roles().init_project("PROJ", None)
         self.assertTrue(self.roles().is_on_project("PROJ", "EVA"))

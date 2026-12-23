@@ -145,7 +145,9 @@ def _indexes() -> PipelineIndexes:
 
 
 def _disk_usage() -> DiskUsage:
-    return DiskUsage(projects_dir=paths.get_projects_dir, indexes=_indexes())
+    from features.roles.api import is_on_project  # noqa: PLC0415 - loaded on use
+
+    return DiskUsage(projects_dir=paths.get_projects_dir, indexes=_indexes(), is_shown=is_on_project)
 
 
 def _manual_shelf(source: Path | None = None) -> ManualShelf:

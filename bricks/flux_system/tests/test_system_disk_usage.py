@@ -59,6 +59,12 @@ class DiskUsageTests(unittest.TestCase):
         self.assertEqual(view["by_project"], [])
         self.assertTrue(all(row["rel"].startswith("PROJ_A/") for row in view["top_files"]))
 
+    def test_a_project_that_is_not_shown_is_neither_read_nor_walked(self):
+        disk = DiskUsage(lambda: self.projects, self.indexes, is_shown=lambda name: name == "PROJ_A")
+        for view in (disk.scan(), disk.refresh(author="bob")):
+            self.assertEqual({row["project"] for row in view["top_files"]}, {"PROJ_A"})
+        self.assertEqual(disk.scan(project="PROJ_B")["file_count"], 0)
+
     def test_scan_never_walks(self):
         _write(self.projects / "PROJ_A" / "new.exr", 99999)
         with mock.patch("os.walk", side_effect=AssertionError("walked")):

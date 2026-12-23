@@ -318,4 +318,8 @@ async def delete_user_endpoint(name: str, project: str | None = None) -> dict[st
     if not ok:
         # A valid request that still failed means the disk refused the deletion.
         raise HTTPException(status_code=500 if valid else 400, detail=msg)
+
+    from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+
+    await loop.run_in_executor(None, lambda: roles_api.forget_artist(name))
     return {"success": True, "message": msg}

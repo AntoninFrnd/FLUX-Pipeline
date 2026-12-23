@@ -33,6 +33,7 @@ from flux_roles import (
     append_journal_line,
     supervisors,
 )
+from flux_runtime.logs import get_logger
 from utils import project_utils
 from utils.user_utils import is_valid_user_name
 
@@ -48,6 +49,7 @@ __all__ = [
     "can",
     "claim_supervisor",
     "enter_without_password",
+    "forget_artist",
     "identity_is_supervisor",
     "init_project_roles",
     "is_free_entry",
@@ -63,6 +65,8 @@ __all__ = [
     "supervisors",
     "visible_projects",
 ]
+
+log = get_logger(__name__)
 
 
 def roles_path(project: str) -> Path:
@@ -118,6 +122,15 @@ def set_role(project: str, target: str, new_role: str, actor: str | None = None)
 def remove_from_project(project: str, target: str, users: list[str]) -> Roles:
     """Take *target* off the project; *users* are the artists of the pipe. Their files stay."""
     return _roles().remove(project, target, users)
+
+
+def forget_artist(user: str) -> None:
+    """Take a deleted account off every project; a project that cannot be written is logged and keeps the name."""
+    for project in project_utils.list_projects():
+        try:
+            _roles().forget(project, user)
+        except OSError as exc:
+            log.warning("%s not taken off %s: %s", user, project, exc)
 
 
 def claim_supervisor(project: str, user: str | None = None) -> Roles:

@@ -11,7 +11,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from features.roles import api as roles
-from routers import accounts, folder_manager, project
+from routers import accounts, files, folder_manager, project, system
 from routers import roles as roles_router
 
 PIPE_ARTISTS = ("ADAM", "BOB", "EVA")
@@ -50,6 +50,8 @@ class ProjectArtistsTests(unittest.TestCase):
         app.include_router(project.router, prefix="/project")
         app.include_router(folder_manager.router, prefix="/folder-manager")
         app.include_router(accounts.router, prefix="/settings")
+        app.include_router(files.router, prefix="/files")
+        app.include_router(system.router, prefix="/system")
         self.client = TestClient(app)
 
     def project_path(self, *parts: str) -> Path:
@@ -100,6 +102,31 @@ class ProjectArtistsTests(unittest.TestCase):
     def test_users_of_a_project(self):
         self.assertEqual(self.client.get("/settings/users").json()["users"], list(PIPE_ARTISTS))
         self.assertEqual(self.client.get("/settings/users", params={"project": "NEW"}).json()["users"], ["ADAM"])
+
+    def test_the_files_of_another_project_are_refused(self):
+        self.assertEqual(self.client.get("/files/projects/NEW/browse").status_code, 200)
+        self.user = "EVA"
+        self.assertEqual(self.client.get("/files/projects/NEW/browse").status_code, 403)
+        self.assertEqual(self.client.get("/files/projects/OLD/browse").status_code, 200)
+
+    def test_the_disk_page_only_shows_their_projects(self):
+        self.user = "EVA"
+        view = self.client.post("/system/disk-usage/refresh").json()
+        self.assertEqual([row["project"] for row in view["by_project"]], ["OLD"])
+
+    def test_deleting_the_only_supervisor_leaves_a_project_to_claim(self):
+        self.last_project = "OLD"
+        roles.set_role("OLD", "BOB", "supervisor")
+        self.user = "BOB"
+        self.assertEqual(self.projects(), ["OLD"])
+        self.assertEqual(self.client.delete("/settings/users/ADAM", params={"project": "OLD"}).status_code, 200)
+        self.assertEqual(self.projects(), ["NEW", "OLD"])
+        self.assertEqual(roles.claim_supervisor("NEW")["members"], {"BOB": "supervisor"})
+        self.assertEqual(roles.read_roles("OLD")["members"], {"BOB": "supervisor"})
+
+    def test_an_unreachable_folder_is_not_an_empty_list(self):
+        with mock.patch("routers.folder_manager.get_flux_root", return_value=self.root / "gone"):
+            self.assertEqual(self.client.get("/folder-manager/projects").status_code, 503)
 
 
 if __name__ == "__main__":

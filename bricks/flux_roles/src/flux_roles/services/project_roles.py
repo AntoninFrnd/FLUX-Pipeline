@@ -152,6 +152,22 @@ class ProjectRoles:
         log.info("%s taken off %s by %s", target, project, actor)
         return self.read(project)
 
+    def forget(self, project: str, target: str) -> None:
+        """Drop *target*, whose account no longer exists, from the roles.
+
+        No rank is asked, even for the last supervisor: the project can then be claimed instead of staying locked.
+        """
+        target = ranks.normalize_name(target)
+        path = self.path(project)
+        with roles_file_lock(path):
+            roles = self.read(project)
+            if roles["legacy"] or target not in roles["members"]:
+                return
+            members = {name: role for name, role in roles["members"].items() if name != target}
+            write_roles_file(path, {**roles, "members": members}, self._who(None))
+
+        log.info("%s, account deleted, taken off %s", target, project)
+
     def claim_supervisor(self, project: str, user: str | None = None) -> Roles:
         """Become supervisor of a project that has none (old project, empty studio list)."""
         user = self._who(user)
