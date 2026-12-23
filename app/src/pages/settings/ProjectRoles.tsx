@@ -1,9 +1,10 @@
 // ProjectRoles.tsx - Parametres > Projet > Artistes (ADR 0064): who is on the project, junior < artist < lead <
-// supervisor. Having a role puts an artist on the project; the others do not see it.
+// supervisor. Having a role puts an artist on the project; the others do not see it. Artists are added from the
+// studio directory below (StudioDirectory).
 // The backend says which roles the active user may give each artist; the UI only offers those.
 
 import { useEffect, useState } from 'react'
-import { Shield, UserPlus, X } from 'lucide-react'
+import { Shield, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { rolesApi, type ProjectRole, type RolesSummary } from '../../api/roles'
 import { Btn, SecTitle } from '../../components/shared/ui'
@@ -91,16 +92,6 @@ export function ProjectRoles({ project, version, onChange }: { project: string; 
             ))}
           </div>
         ))}
-        {data.me.can.manage_roles && data.others.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
-            <UserPlus size={14} strokeWidth={1.75} color="var(--ink-3)" />
-            <select value="" disabled={busy} onChange={e => void run(() => rolesApi.set(project, e.target.value, data.default_role), tr(`${e.target.value} est sur le projet`, `${e.target.value} is on the project`))}
-              style={{ height: 24, fontSize: 11, background: 'var(--paper-2)', color: 'var(--ink)', border: '1px solid var(--rule-2)', borderRadius: 5 }}>
-              <option value="" disabled>{tr('Ajouter un artiste au projet', 'Add an artist to the project')}</option>
-              {data.others.map(name => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>
-        )}
       </div>
     </>
   )
