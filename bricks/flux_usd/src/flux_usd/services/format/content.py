@@ -13,7 +13,7 @@ from enum import IntEnum
 
 from pxr import Sdf
 
-from flux_usd.core.departments import GEOMETRY, GROUPS, Department, belongs
+from flux_usd.core.departments import GEOMETRY, GROUPS, RETIRED_VARIANTS, Department, belongs
 from flux_usd.core.reports import Removal
 
 # Applied schemas that only make sense with their properties: they leave with them.
@@ -141,9 +141,12 @@ class _ContentCleaning:
             else:
                 self._remove_property(prim, name)
 
+        retired = prim.customData.get(RETIRED_VARIANTS)
         for key in list(prim.ListInfoKeys()):
             if key not in _OVER_METADATA:
                 prim.ClearInfo(key)
+        if retired:
+            prim.customData = {RETIRED_VARIANTS: retired}
         if not is_parent:
             prim.specifier = Sdf.SpecifierOver
         # A group above a kept prim keeps its type, without it USD would ignore its transform.

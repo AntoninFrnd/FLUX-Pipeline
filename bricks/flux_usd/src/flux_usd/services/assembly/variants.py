@@ -6,10 +6,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 
 from pxr import Sdf, Usd
+
+from flux_usd.core.departments import RETIRED_VARIANTS
 
 Selection = dict[str, str]
 """The variant picked in each set; a set left out keeps the default of the asset."""
@@ -39,6 +41,24 @@ def variant_menus(selections: list[Selection]) -> dict[str, list[str]]:
             if variant not in names:
                 names.append(variant)
     return menus
+
+
+def retired_variants(stages: Iterable[Usd.Stage], asset: Sdf.Path) -> dict[str, set[str]]:
+    """The names each set only keeps for the shots that already use them, as marked by the last stage with the set.
+
+    Another department repeats a set to write in it, with the marks of the day it was exported: they do not count.
+    """
+    retired: dict[str, set[str]] = {}
+    for stage in stages:
+        marks = stage.GetPrimAtPath(asset).GetCustomDataByKey(RETIRED_VARIANTS) or {}
+        for set_name in variant_menus(variant_selections(stage, asset)):
+            retired[set_name] = set(marks.get(set_name, ()))
+    return retired
+
+
+def is_retired(selection: Selection, retired: dict[str, set[str]]) -> bool:
+    """True when *selection* picks a retired variant."""
+    return any(variant in retired.get(set_name, ()) for set_name, variant in selection.items())
 
 
 @contextmanager

@@ -35,6 +35,9 @@ GEOMETRY = frozenset(
 MATERIALS = frozenset({"Material", "NodeGraph", "Shader"})
 VOLUMES = frozenset({"Field3DAsset", "OpenVDBAsset", "Volume"})
 
+# customData of the root prim: {"retiredVariants": {"model": ["damaged"]}}
+RETIRED_VARIANTS = "retiredVariants"
+
 _MOVING_POINTS = (
     "accelerations",
     "extent",
@@ -76,6 +79,8 @@ class Department:
     keeps_parent_transforms: bool = False
     """Keep the transform of the groups above a kept prim: nobody else would place it."""
     is_static: bool = False
+    is_signed: bool = False
+    """Other departments are made on this file: it carries what they need to know that it changed."""
     needs: frozenset[str] = frozenset()
     """The file is empty for this department without a prim of one of these types."""
     checks: tuple[Check, ...] = ()
@@ -89,6 +94,7 @@ _MODEL = Department(
     drops=("material:binding", "skel", "primvars:skel"),
     keeps_parent_transforms=True,
     is_static=True,
+    is_signed=True,
     needs=GEOMETRY,
     checks=(Check.HIDDEN_PRIMS,),
 )
@@ -113,6 +119,7 @@ _RIG = Department(
     writes=("skel", "primvars:skel"),
     keeps_parent_transforms=True,
     is_static=True,
+    is_signed=True,
     needs=frozenset({"Skeleton"}),
     checks=(Check.SKIN,),
 )

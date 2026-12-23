@@ -12,6 +12,7 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 | `core/component_plan.py` | `ComponentPlan`: the file of each department of one asset |
 | `core/assembly_plan.py` | `AssemblyPlan`, `AssetCopy`: the copies of a decor and the layers that place them |
 | `core/shot_plan.py` | `ShotPlan`, `Element`, `SHOT_ORDER`: the casting of a shot, and which department wins |
+| `core/signature.py` | `Signature`, `lost_names`: what the other departments rely on in a geometry or a rig |
 | `core/reports.py` | `FileSummary`, `CleanReport`, `BuildReport`, `Finding`, `UsdFileError` |
 | `infrastructure/usd_files.py` | open a file without the USD cache, follow and rewrite the paths in it |
 | `services/format/inspection.py` | `inspect_file`: what a file holds |
@@ -19,13 +20,14 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 | `services/format/content.py` | removes what a department must not carry, variants included |
 | `services/format/root.py` | one root, the name of the asset or the path of the element in its shot, links kept |
 | `services/format/textures.py` | colour space of each texture |
+| `services/format/signing.py` | writes the signature in a published model or rig, reads it back |
 | `services/format/checking.py` | `check_file`: problems, blocking or warning, with where and why |
 | `services/assembly/component.py` | `build_component`: the assembled asset |
 | `services/assembly/assembly.py` | `build_assembly`: the decor |
 | `services/assembly/shot.py` | `build_shot`: the shot |
 | `services/assembly/layers.py` | what the three builders share: files that cannot be read, new layers, copies of an asset |
-| `services/assembly/fitting.py` | do the departments fit together: removed parts, skin weights, units, default variants |
-| `services/assembly/variants.py` | the variants of an asset, nested sets included |
+| `services/assembly/fitting.py` | do the departments fit together: removed, changed and new parts, skin weights, UV sets, joints, units, default variants |
+| `services/assembly/variants.py` | the variants of an asset, nested sets and retired names included |
 | `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component`, `build-assembly`, `build-shot` |
 
 ```
@@ -44,6 +46,28 @@ only writes on an asset that the casting brings; an fx file brings its own geome
 `{"name": "hero", "file_stem": "hero_component", "geometry": "model/live/hero.usd", "look": "look/live/hero.usd"}`.
 `rig` and `groom` are the other departments; `geometry` is the retopo when there is one, the model otherwise. A path to
 `live/` follows the department, a path to a version freezes it. Another named assembly is another plan in another folder.
+
+`made_on` says which files a department was made on, versions and never `live/`:
+`"made_on": {"rig": {"geometry": "model/v004/hero.usd"}, "look": {"geometry": "model/v003/hero.usd"}}`. Their signatures
+show what no count does:
+
+| Code | The asset waits when | For |
+| --- | --- | --- |
+| `topology` | a part has other faces, or its points in another order | rig, groom |
+| `uvSets` | a UV set was renamed or removed | look |
+| `joints` | a joint was renamed, removed or inserted in a chain | groom, look, when `made_on` gives their rig |
+| `newPart` | the geometry has a part that the rig never saw, without weights | rig |
+
+Without `made_on`, or with a file cleaned before signatures existed, the report warns `notCompared`.
+
+A part is declared rigid by the rig, with the usual USD skin weights in `constant` interpolation (`elementSize` 1, one joint):
+on the part, or on a group above it. A new part put in such a group follows its joint without a new rig.
+
+A variant is retired by the department that owns its set, on the root prim:
+`customData = { dictionary retiredVariants = { string[] model = ["damaged"] } }`. The variant stays in the file. The
+component no longer lists it, a shot that already picked it still loads it and gets a `retiredVariant` warning, and it
+never makes the asset wait. Once the payload is loaded, USD itself lists the name again: a menu made from a loaded asset
+must hide the names of `retiredVariants`, which the component repeats on its root.
 
 The build waits, and writes nothing, when a file is unreadable or when the departments do not fit together; `"use_now":
 true` builds anyway. A component already there still follows its `live/` paths: to hold it on the versions that go
@@ -74,4 +98,4 @@ past a warning, and writing why, is the job of the caller.
 Limits: units are never converted, only compared. The content of a referenced USD is reported and not cleaned;
 sublayers are merged. An fx file with one cache per frame is not stitched. In an anim or cfx file, points without time
 samples are removed: they are the rest shape.
-The fit is read from the files alone: same number of points in another order, or a renamed UV set, is not seen.
+The signature does not see points renumbered while the face indices stay the same, nor a part whose variants were all removed.

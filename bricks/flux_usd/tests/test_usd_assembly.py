@@ -242,6 +242,15 @@ class AssemblyTests(AssemblyTestCase):
         self.assertEqual(report.findings[0].where, "/street/prop/lamp01")
         self.assertEqual(len(report.files), 2)
 
+    def test_variant_the_asset_retired(self):
+        self.publish("lamp")
+        file = self.folder / "assets/lamp/v001/component.usda"
+        mark = 'customData = {\ndictionary retiredVariants = {\nstring[] model = ["damaged"]\n}\n}\n'
+        text = file.read_text(encoding="utf-8")
+        file.write_text(text.replace('kind = "component"', f'{mark}kind = "component"', 1), encoding="utf-8")
+        report = self.build(self.lamp(variants={"model": "damaged"}))
+        self.assertEqual(self.codes_of(report), [("warning", "retiredVariant")])
+
     def test_warns_about_a_file_on_another_drive(self):
         self.publish("lamp")
         with mock.patch("os.path.relpath", side_effect=ValueError):
