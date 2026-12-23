@@ -226,7 +226,7 @@ def add_to_casting(production: dict, seq: str, shot: str, name: str, count: int)
 
 def _frozen(path: Path) -> Path:
     """The vNNN file a last/ pointer targets (the file itself when it is not in last/)."""
-    from core.publish_store.last_pointer import read_layer_flux
+    from core.publish_store.usd_pointer import read_layer_flux
 
     if path.parent.name != LAST_LABEL:
         return path
@@ -274,13 +274,13 @@ def _anim_instance(item: dict) -> str:
 
 
 def _default_prim(path: Path) -> str:
-    from core.publish_store.last_pointer import read_usd_root_info
+    from core.publish_store.usd_pointer import read_usd_root_info
 
     return str(read_usd_root_info(path).get("defaultPrim") or "")
 
 
 def _time_range(path: Path) -> tuple[float, float] | None:
-    from core.publish_store.last_pointer import read_usd_root_info
+    from core.publish_store.usd_pointer import read_usd_root_info
 
     info = read_usd_root_info(path)
     if "startTimeCode" in info and "endTimeCode" in info:

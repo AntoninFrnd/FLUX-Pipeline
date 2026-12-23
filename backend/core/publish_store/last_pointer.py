@@ -1,36 +1,43 @@
-# last_pointer.py - ADR 0017: immutable vNNN written first, then LAST derived from it.
+# last_pointer.py: every version is kept in its vNNN/ folder, and last/ stands for the newest one.
 #
-# Inside one publish folder <dest> (the {variant} folder of ADR 0097):
-#   vNNN/<base>_vNNN<ext>         immutable version, written once (temp + rename, never overwritten);
+# Inside one publish folder <dest> (the {variant} folder):
+#   vNNN/<base>_vNNN<ext>         the version, written once, never overwritten;
 #                                 a frame sequence is the frames of its pattern inside vNNN/
 #   last/<base>_last<ext>         LAST, one per extension, in one of three forms:
-#     layer  (.usd .usda .usdc)   ~1 KB USD layer, subLayers = [@../vNNN/<base>_vNNN<ext>@],
-#                                 customLayerData.flux = {version, target, published_at, user}
+#     layer  (.usd .usda .usdc)   ~1 KB USD layer that sublayers the version (usd_pointer.py)
 #     copy   (other single files) full copy of the version + sidecar <base>_last<ext>.flux.json
-#   last/<base>_last<ext>.link    link (> threshold, sequences, .vdb): JSON pointer to the version
+#     link   (heavy file, sequence, .vdb) no data: last/<base>_last<ext>.link, JSON path of the version
 # "target" is relative to last/ ("../v003/<file>" or "../v003/" for a sequence).
 #
-# Classification (first match wins): size > storage.last_link_threshold_gb (non USD) -> link;
-# sequence or .vdb -> link; project override storage.last_mode[<ext>]; USD layer ext -> layer;
-# anything else -> copy.
+# What a reader can count on:
+#   * LAST never goes back to an older version, even when two machines publish at once (lock file in last/);
+#   * its label never names another version than its data: after a crash in between, the data tells its version;
+#   * a copy cut short is refused, and a LAST that would lose the USD metadata of its version is not written.
+#
+# Form of LAST (first match wins): size > storage.last_link_threshold_gb (non USD) -> link; sequence or .vdb ->
+# link; project override storage.last_mode[<ext>]; USD layer -> layer; anything else -> copy.
 
 from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import time
 import uuid
+from collections.abc import Generator
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, TypedDict, cast
+
+from flux_naming.naming import format_version, parse_version
+from flux_runtime.files import read_shared_text
+from flux_runtime.json_files import append_lock, write_json
+from flux_runtime.logs import get_logger
 
 from core.constants import DEFAULT_PADDING, JSON_PROJECT, LAST_LABEL
 from core.project_setup import setup_path
-from core.json_manager import write_json
-from core.logger import get_logger
-from flux_naming.naming import format_version
-from core.publish_store import copy_limits
+from core.publish_store import copy_limits, usd_pointer
 
 log = get_logger(__name__)
 
@@ -40,52 +47,202 @@ MODE_LINK = "link"
 MODES = (MODE_LAYER, MODE_COPY, MODE_LINK)
 
 USD_EXTS = (".usd", ".usda", ".usdc", ".usdz")
-LAYER_EXTS = (".usd", ".usda", ".usdc")      # .usdz is a package, never a pointer layer
-TEXT_LAYER_EXTS = (".usd", ".usda")
+LAYER_EXTS = (".usd", ".usda", ".usdc")  # .usdz is a package, never a pointer layer
 SEQUENCE_ONLY_EXTS = (".vdb",)
 COMPOUND_EXTS = (".bgeo.sc", ".bgeo.gz", ".geo.sc", ".geo.gz")
 
 LINK_SUFFIX = ".link"
 META_SUFFIX = ".flux.json"
-TMP_PREFIX = "~flux_tmp_"
+TMP_PREFIX = "~flux_tmp_"  # hidden from every listing
+LOCK_NAME = f"{TMP_PREFIX}last"  # append_lock adds ".lock"
 
 DEFAULT_LINK_THRESHOLD_GB = 2.0
+MAX_VERSION_TRIES = 10000
 REPLACE_ATTEMPTS = 3
 REPLACE_DELAY_S = 0.5
 
-# Root layer metadata a sublayer does not carry over: copied into the pointer layer.
-USD_ROOT_FIELDS = (
-    "defaultPrim", "metersPerUnit", "upAxis",
-    "startTimeCode", "endTimeCode", "timeCodesPerSecond", "framesPerSecond",
-)
-_STRING_FIELDS = ("defaultPrim", "upAxis")
-_HEADER_BYTES = 65536
+
+class LastInfo(TypedDict):
+    """The LAST of one extension."""
+
+    mode: str
+    path: Path  # the LAST file, or the .link
+    target: Path  # the file or folder to load
+    version: str | None  # vNNN, None when it is not known
+    origin: Path | None  # the version LAST stands for, which may have been deleted since
 
 
-# â”€â”€ names â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ── Writing ────────────────────────────────────────────────────────────────────
+
+
+def write_version(
+    source: Path, dest: Path, base: str, ext: str, first_ver: int, padding: int = DEFAULT_PADDING
+) -> tuple[Path, int]:
+    """Write *source* as a new vNNN/<base>_vNNN<ext> (file, or folder of frames).
+
+    The copy is made beside, checked, then renamed to the first free number from *first_ver*: a version is
+    whole or absent, and never overwrites another.
+    """
+    dest.mkdir(parents=True, exist_ok=True)
+    with _temporary(dest, ext) as copy:
+        if source.is_dir():
+            copy_limits.copy_tree(source, copy)
+        else:
+            copy_limits.copy_file(source, copy)
+        _check_whole(source, copy)
+        return _claim_version(copy, dest, base, ext, max(first_ver, 1), padding)
+
+
+def write_last(
+    dest: Path,
+    base: str,
+    ext: str,
+    version_path: Path,
+    ver: int,
+    mode: str,
+    *,
+    user: str = "",
+    padding: int = DEFAULT_PADDING,
+    pattern: str | None = None,
+    layer_target: str | None = None,
+) -> Path | None:
+    """Make LAST of *ext* stand for an already written version.
+
+    Returns the LAST path (the .link for a link), or None when it could not be written, for example open in a
+    software: the version stays valid, LAST is just behind. When a newer version is already LAST (a colleague was
+    faster), it stays. *layer_target* overrides the sublayer: a path relative to *dest* (root of a layered folder).
+    """
+    version_file = dest / layer_target if layer_target else version_path
+    notes = {
+        "version": format_version(ver, padding),
+        "target": rel_from_last(dest, version_file),
+        "published_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),  # noqa: UP017 - Maya 2024 runs Python 3.10
+        "user": user or "",
+    }
+    if pattern and mode == MODE_LINK:
+        notes["pattern"] = pattern
+
+    folder = last_dir(dest)
+    try:
+        if not version_file.exists():
+            raise FileNotFoundError(f"missing version {version_file}")
+        folder.mkdir(parents=True, exist_ok=True)
+
+        # The slow part, copying, stays outside the lock.
+        with _temporary(folder, ext) as prepared:
+            _prepare(prepared, version_file, mode, notes)
+            with _last_lock(folder):
+                newer = _newer_last(dest, base, ext, ver)
+                if newer is not None:
+                    log.info("LAST of %s%s stays on %s, newer than v%s", base, ext, newer["version"], ver)
+                    return newer["path"]
+                return _install(prepared, dest, base, ext, mode, notes)
+    except OSError as exc:
+        log.warning("LAST not updated for %s%s (version %s kept): %s", base, ext, notes["version"], exc)
+        return None
+
+
+# ── Reading ────────────────────────────────────────────────────────────────────
+
+
+def read_last(dest: Path, base: str, ext: str) -> LastInfo | None:
+    """Describe the LAST of *base* for *ext*, None when there is none that can be loaded."""
+    data = _read_data_last(dest, base, ext)
+    link = _read_link_last(dest, base, ext)
+    if data is None or link is None:
+        return data or link
+
+    # Both exist after a crash or a locked file: the newest version wins, never a file date.
+    return link if _number(link) >= _number(data) else data
+
+
+def read_link(path: Path) -> dict[str, Any] | None:
+    """The content of a .link file, None when it is broken."""
+    link = _read_json_object(path)
+    return link if link.get("target") else None
+
+
+def link_target(path: Path) -> Path | None:
+    """The file or sequence folder a .link names, None when the link is broken."""
+    link = read_link(path)
+    if link is None:
+        return None
+    target = Path(os.path.normpath(path.parent / str(link["target"]).rstrip("/\\")))
+    return target if target.exists() else None
+
+
+# ── Form of LAST ───────────────────────────────────────────────────────────────
+
+
+def classify(ext: str, size_bytes: int, *, is_sequence: bool = False, settings: dict[str, Any] | None = None) -> str:
+    """The form LAST takes for a version (rules at the top of this file)."""
+    settings = settings or {}
+    ext = ext.lower()
+    threshold = settings.get("last_link_threshold_gb", DEFAULT_LINK_THRESHOLD_GB)
+    if ext not in USD_EXTS and size_bytes > threshold * 1024**3:
+        return MODE_LINK
+    if is_sequence or ext in SEQUENCE_ONLY_EXTS:
+        return MODE_LINK
+
+    override = settings.get("last_mode", {}).get(ext)
+    if override and (override != MODE_LAYER or ext in LAYER_EXTS):
+        return override
+    return MODE_LAYER if ext in LAYER_EXTS else MODE_COPY
+
+
+def load_storage_settings(start: Path) -> dict[str, Any]:
+    """storage.last_mode and last_link_threshold_gb of the nearest project.json, from *start* upwards.
+
+    Missing or invalid values take the defaults. last_mode maps an extension to a form ({".abc": "link"}).
+    """
+    storage = _project_storage(start)
+
+    modes: dict[str, str] = {}
+    stored_modes = storage.get("last_mode")
+    if isinstance(stored_modes, dict):
+        for ext, mode in cast("dict[str, object]", stored_modes).items():
+            if mode in MODES:
+                modes["." + ext.lstrip(".").lower()] = str(mode)
+
+    threshold = storage.get("last_link_threshold_gb")
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or threshold <= 0:
+        threshold = DEFAULT_LINK_THRESHOLD_GB
+    return {"last_mode": modes, "last_link_threshold_gb": float(threshold)}
+
+
+def path_size(path: Path) -> int:
+    """Size of a file, or the sum of the files of a folder."""
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for entry in path.rglob("*"):
+        if entry.is_file():
+            total += entry.stat().st_size
+    return total
+
+
+# ── Names ──────────────────────────────────────────────────────────────────────
+
 
 def full_ext(name: str) -> str:
     """Extension of *name* including compound ones ('a.bgeo.sc' -> '.bgeo.sc')."""
-    low = name.lower()
-    for comp in COMPOUND_EXTS:
-        if low.endswith(comp) and len(name) > len(comp):
-            return name[-len(comp):]
+    for ext in COMPOUND_EXTS:
+        if name.lower().endswith(ext) and len(name) > len(ext):
+            return name[-len(ext) :]
     return Path(name).suffix
 
 
 def parse_published_name(name: str) -> tuple[str, str, str]:
     """Split a publish folder entry into (stem, ext, role).
 
-    role is 'meta' for a '.flux.json' sidecar, 'link' for a '.link' pointer, 'data'
-    otherwise. For meta/link, stem and ext describe the LAST they belong to
-    ('x_last.abc.link' -> ('x_last', '.abc', 'link')).
+    role is 'meta' for a '.flux.json' sidecar, 'link' for a '.link' pointer, 'data' otherwise. For meta and link,
+    stem and ext describe the LAST they belong to ('x_last.abc.link' -> ('x_last', '.abc', 'link')).
     """
-    low = name.lower()
     role = "data"
     inner = name
-    if low.endswith(META_SUFFIX):
+    if name.lower().endswith(META_SUFFIX):
         role, inner = "meta", name[: -len(META_SUFFIX)]
-    elif low.endswith(LINK_SUFFIX):
+    elif name.lower().endswith(LINK_SUFFIX):
         role, inner = "link", name[: -len(LINK_SUFFIX)]
     ext = full_ext(inner)
     stem = inner[: -len(ext)] if ext else inner
@@ -93,31 +250,38 @@ def parse_published_name(name: str) -> tuple[str, str, str]:
 
 
 def is_temp_name(name: str) -> bool:
+    """True for a file being written and for the lock of last/."""
     return name.startswith(TMP_PREFIX)
 
 
 def last_dir(dest: Path) -> Path:
+    """The last/ folder of a publish folder."""
     return dest / LAST_LABEL
 
 
 def version_dir(dest: Path, ver: int, padding: int = DEFAULT_PADDING) -> Path:
+    """The vNNN/ folder of a version."""
     return dest / format_version(ver, padding)
 
 
 def version_file(dest: Path, base: str, ver: int, ext: str, padding: int = DEFAULT_PADDING) -> Path:
+    """The file of a version."""
     label = format_version(ver, padding)
     return dest / label / f"{base}_{label}{ext}"
 
 
 def last_path(dest: Path, base: str, ext: str) -> Path:
+    """The LAST file of *ext* (layer or copy)."""
     return last_dir(dest) / f"{base}_{LAST_LABEL}{ext}"
 
 
 def meta_path(dest: Path, base: str, ext: str) -> Path:
+    """The sidecar that names the version of a copied LAST."""
     return last_dir(dest) / f"{base}_{LAST_LABEL}{ext}{META_SUFFIX}"
 
 
 def link_path(dest: Path, base: str, ext: str) -> Path:
+    """The .link that replaces the LAST file of a heavy version."""
     return last_dir(dest) / f"{base}_{LAST_LABEL}{ext}{LINK_SUFFIX}"
 
 
@@ -127,374 +291,184 @@ def rel_from_last(dest: Path, target: Path) -> str:
     return rel + ("/" if target.is_dir() else "")
 
 
-# â”€â”€ settings + classification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-def load_storage_settings(start: Path) -> dict:
-    """Read storage.last_mode / last_link_threshold_gb from the nearest project.json.
-
-    Walks up from *start* (the publish folder). Missing or invalid values fall back to
-    the ADR 0017 defaults. last_mode maps an extension to a mode ({".abc": "link"}).
-    """
-    storage: dict = {}
-    for d in (start, *start.parents):
-        cfg = setup_path(d, JSON_PROJECT)
-        if cfg.is_file():
-            try:
-                data = json.loads(cfg.read_text(encoding="utf-8"))
-                if isinstance(data, dict) and isinstance(data.get("storage"), dict):
-                    storage = data["storage"]
-            except (OSError, ValueError) as exc:
-                log.warning("Unreadable %s: %s", cfg, exc)
-            break
-    modes: dict[str, str] = {}
-    raw = storage.get("last_mode")
-    if isinstance(raw, dict):
-        for k, v in raw.items():
-            if isinstance(k, str) and v in MODES:
-                modes["." + k.lstrip(".").lower()] = v
-    threshold = storage.get("last_link_threshold_gb", DEFAULT_LINK_THRESHOLD_GB)
-    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or threshold <= 0:
-        threshold = DEFAULT_LINK_THRESHOLD_GB
-    return {"last_mode": modes, "last_link_threshold_gb": float(threshold)}
+# ── Steps of a write ───────────────────────────────────────────────────────────
 
 
-def path_size(p: Path) -> int:
-    """Size of a file, or the sum of the files of a folder."""
-    if p.is_file():
-        return p.stat().st_size
-    total = 0
-    for f in p.rglob("*"):
-        if f.is_file():
-            total += f.stat().st_size
-    return total
-
-
-def classify(ext: str, size_bytes: int, *, is_sequence: bool = False,
-             settings: dict | None = None) -> str:
-    """Return the LAST mode for a version (ADR 0017 section 5)."""
-    settings = settings or {}
-    e = ext.lower()
-    threshold = settings.get("last_link_threshold_gb", DEFAULT_LINK_THRESHOLD_GB)
-    if e not in USD_EXTS and size_bytes > threshold * 1024 ** 3:
-        return MODE_LINK
-    if is_sequence or e in SEQUENCE_ONLY_EXTS:
-        return MODE_LINK
-    override = settings.get("last_mode", {}).get(e)
-    if override and not (override == MODE_LAYER and e not in LAYER_EXTS):
-        return override
-    if e in LAYER_EXTS:
-        return MODE_LAYER
-    return MODE_COPY
-
-
-# â”€â”€ low level writes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-def _temp_sibling(dest: Path, ext: str) -> Path:
-    return dest / f"{TMP_PREFIX}{uuid.uuid4().hex}{ext}"
-
-
-def _remove(p: Path) -> None:
-    if p.is_dir():
-        shutil.rmtree(p, ignore_errors=True)
-    elif p.exists():
-        p.unlink(missing_ok=True)
-
-
-def _replace_with_retry(tmp: Path, target: Path) -> None:
-    """os.replace with REPLACE_ATTEMPTS tries (a DCC may hold the LAST open)."""
-    last_exc: OSError | None = None
-    for attempt in range(REPLACE_ATTEMPTS):
-        try:
-            os.replace(tmp, target)
-            return
-        except PermissionError as exc:
-            last_exc = exc
-            if attempt < REPLACE_ATTEMPTS - 1:
-                time.sleep(REPLACE_DELAY_S)
-    raise last_exc  # type: ignore[misc]
-
-
-def write_version(source: Path, dest: Path, base: str, ext: str, first_ver: int,
-                  padding: int = DEFAULT_PADDING) -> tuple[Path, int]:
-    """Write *source* as an immutable vNNN/<base>_vNNN<ext> (file, or folder of frames).
-
-    Copies to a temp sibling, then renames to the first free NNN >= *first_ver*.
-    Never overwrites: a target that exists (concurrent publish) bumps NNN.
-    """
-    dest.mkdir(parents=True, exist_ok=True)
-    tmp = _temp_sibling(dest, ext)
-    try:
-        # Parallel / throughput caps of this machine (copy_limits, Parametres avances).
-        if source.is_dir():
-            copy_limits.copy_tree(source, tmp)
-        else:
-            copy_limits.copy_file(source, tmp)
-        ver = max(first_ver, 1)
-        for _ in range(10000):
-            target = version_file(dest, base, ver, ext, padding)
-            if target.exists():
-                ver += 1
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                os.rename(tmp, target)   # Windows: fails if target appeared meanwhile
-            except FileExistsError:
-                ver += 1
-                continue
-            return target, ver
-        raise OSError(f"No free version slot for {base}{ext} in {dest}")
-    finally:
-        if tmp.exists():
-            _remove(tmp)
-
-
-# â”€â”€ USD layer pointer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-def _usd_text_header(path: Path) -> str | None:
-    """Text of a usda file header, or None when the file is not text USD."""
-    try:
-        with open(path, "rb") as fh:
-            head = fh.read(_HEADER_BYTES)
-    except OSError:
-        return None
-    if not head.startswith(b"#usda"):
-        return None
-    return head.decode("utf-8", errors="replace")
-
-
-def _open_anonymous(path: Path):
-    try:
-        from pxr import Sdf
-    except ImportError:
-        return None
-    try:
-        return Sdf.Layer.OpenAsAnonymous(str(path), True)
-    except Exception as exc:  # noqa: BLE001 - pxr raises Tf errors
-        log.debug("Sdf could not open %s: %s", path, exc)
-        return None
-
-
-_FLUX_DICT_RE = re.compile(r"dictionary\s+flux\s*=\s*\{(.*?)\}", re.DOTALL)
-_STR_ENTRY_RE = re.compile(r'string\s+(\w+)\s*=\s*"((?:[^"\\]|\\.)*)"')
-
-
-def read_layer_flux(path: Path) -> dict | None:
-    """customLayerData.flux of a USD file, or None (not a pointer)."""
-    text = _usd_text_header(path)
-    if text is not None:
-        m = _FLUX_DICT_RE.search(text)
-        if not m:
-            return None
-        return {k: re.sub(r"\\(.)", r"\1", v) for k, v in _STR_ENTRY_RE.findall(m.group(1))}
-    layer = _open_anonymous(path)
-    if layer is None:
-        return None
-    flux = dict(layer.customLayerData).get("flux")
-    return {k: str(v) for k, v in dict(flux).items()} if flux else None
-
-
-def read_usd_root_info(path: Path) -> dict:
-    """Root layer metadata of a USD version that the pointer layer must repeat."""
-    info: dict = {}
-    text = _usd_text_header(path)
-    if text is not None:
-        header = text.split("\ndef ", 1)[0].split("\nover ", 1)[0]
-        for key in USD_ROOT_FIELDS:
-            if key in _STRING_FIELDS:
-                m = re.search(rf'\b{key}\s*=\s*"([^"]*)"', header)
-                if m:
-                    info[key] = m.group(1)
-            else:
-                m = re.search(rf"\b{key}\s*=\s*(-?[\d.eE+-]+)", header)
-                if m:
-                    try:
-                        info[key] = float(m.group(1))
-                    except ValueError:
-                        pass
-        return info
-    layer = _open_anonymous(path)
-    if layer is None:
-        return info
-    root = layer.pseudoRoot
-    for key in USD_ROOT_FIELDS:
-        try:
-            if root.HasInfo(key):
-                value = root.GetInfo(key)
-                info[key] = str(value) if key in _STRING_FIELDS else float(value)
-        except Exception:  # noqa: BLE001
+def _claim_version(copy: Path, dest: Path, base: str, ext: str, ver: int, padding: int) -> tuple[Path, int]:
+    for number in range(ver, ver + MAX_VERSION_TRIES):
+        target = version_file(dest, base, number, ext, padding)
+        if target.exists():
             continue
-    return info
-
-
-def _usd_string(value: str) -> str:
-    return str(value).replace("\\", "\\\\").replace('"', '\\"')
-
-
-def pointer_layer_text(target_rel: str, meta: dict, root_info: dict) -> str:
-    """usda text of a LAST pointer layer (*target_rel* relative to last/, '../vNNN/...')."""
-    lines = ["#usda 1.0", "(", "    customLayerData = {", "        dictionary flux = {"]
-    for key in sorted(meta):
-        if meta[key] is not None:
-            lines.append(f'            string {key} = "{_usd_string(meta[key])}"')
-    lines += ["        }", "    }"]
-    for key in USD_ROOT_FIELDS:
-        if key not in root_info:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.rename(copy, target)  # Windows refuses it when the target appeared meanwhile
+        except FileExistsError:
             continue
-        value = root_info[key]
-        if key in _STRING_FIELDS:
-            lines.append(f'    {key} = "{_usd_string(value)}"')
-        else:
-            lines.append(f"    {key} = {float(value)!r}")
-    lines += ["    subLayers = [", f"        @{target_rel}@", "    ]", ")", ""]
-    return "\n".join(lines)
+        return target, number
+    raise OSError(f"No free version slot for {base}{ext} in {dest}")
 
 
-def _write_pointer_layer(target: Path, dest: Path, ext: str, text: str) -> bool:
-    """Write the pointer layer text to a temp sibling of *target* (crate for .usdc).
-
-    Returns False when a crate is needed and pxr is unavailable.
-    """
-    tmp_text = _temp_sibling(dest, ".usda")
-    tmp_text.write_text(text, encoding="utf-8")
-    if ext.lower() in TEXT_LAYER_EXTS:
-        tmp = _temp_sibling(dest, ext)
-        os.replace(tmp_text, tmp)
+def _prepare(prepared: Path, version_file: Path, mode: str, notes: dict[str, str]) -> None:
+    """Write the future LAST beside the current one."""
+    if mode == MODE_LAYER:
+        usd_pointer.write_pointer(prepared, version_file, notes["target"], notes)
+    elif mode == MODE_COPY:
+        shutil.copy2(version_file, prepared)
+        _check_whole(version_file, prepared)
     else:
-        try:
-            from pxr import Sdf
-        except ImportError:
-            tmp_text.unlink(missing_ok=True)
-            return False
-        tmp = _temp_sibling(dest, ext)
-        try:
-            layer = Sdf.Layer.OpenAsAnonymous(str(tmp_text))
-            ok = bool(layer) and layer.Export(str(tmp))
-            del layer
-        finally:
-            tmp_text.unlink(missing_ok=True)
-        if not ok:
-            _remove(tmp)
-            return False
-    try:
-        _replace_with_retry(tmp, target)
-    finally:
-        _remove(tmp)
-    return True
+        prepared.write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-# â”€â”€ LAST write â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def write_last(dest: Path, base: str, ext: str, version_path: Path, ver: int, mode: str, *,
-               user: str = "", padding: int = DEFAULT_PADDING, pattern: str | None = None,
-               layer_target: str | None = None) -> Path | None:
-    """Derive LAST for *ext* from an already written version.
-
-    Returns the LAST path (the .link for link mode), or None when LAST could not be
-    written (locked by a DCC): the version stays valid, LAST is just behind (warning).
-    *layer_target* overrides the sublayer: a path relative to *dest* (layered USD folder root).
-    """
-    root_file = dest / layer_target if layer_target else version_path
-    target_rel = rel_from_last(dest, root_file)
-    meta = {
-        "version": format_version(ver, padding),
-        "target": target_rel,
-        "published_at": _now(),
-        "user": user or "",
-    }
-    last = last_path(dest, base, ext)
-    sidecar = meta_path(dest, base, ext)
-    link = link_path(dest, base, ext)
-    ldir = last_dir(dest)
-
-    try:
-        if mode == MODE_LAYER:
-            ldir.mkdir(parents=True, exist_ok=True)
-            text = pointer_layer_text(target_rel, meta, read_usd_root_info(root_file))
-            if _write_pointer_layer(last, ldir, ext, text):
-                _remove(sidecar)
-                _remove(link)
-                return last
-            log.warning("pxr unavailable, LAST %s written as a copy", last.name)
-            mode = MODE_COPY
-        if mode == MODE_COPY:
-            ldir.mkdir(parents=True, exist_ok=True)
-            tmp = _temp_sibling(ldir, ext)
-            try:
-                shutil.copy2(version_path, tmp)
-                _replace_with_retry(tmp, last)
-            finally:
-                _remove(tmp)
-            write_json(sidecar, meta)
-            _remove(link)
-            return last
-        # link
-        if pattern:
-            meta["pattern"] = pattern
-        ldir.mkdir(parents=True, exist_ok=True)
-        if not write_json(link, meta):
-            raise OSError(f"Cannot write {link}")
-        _remove(sidecar)
-        _remove(last)   # stale copy of an older, already versioned LAST
-        return link
-    except OSError as exc:
-        log.warning("LAST not updated for %s%s (version %s kept): %s",
-                    base, ext, meta["version"], exc)
-        return None
-
-
-# â”€â”€ LAST read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-def read_link(path: Path) -> dict | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) and data.get("target") else None
-
-
-def link_target(path: Path) -> Path | None:
-    """Absolute target of a .link file (file or sequence folder), None if broken."""
-    data = read_link(path)
-    if data is None:
-        return None
-    target = Path(os.path.normpath(path.parent / str(data["target"]).rstrip("/\\")))
-    return target if target.exists() else None
-
-
-def read_last(dest: Path, base: str, ext: str) -> dict | None:
-    """Describe the LAST of *base* for *ext*.
-
-    Returns {"mode", "path" (LAST file or .link), "target" (file/folder to load),
-    "version" (vNNN, None when the metadata is
-    unreadable)} or None when there is no LAST.
-    """
+def _install(prepared: Path, dest: Path, base: str, ext: str, mode: str, notes: dict[str, str]) -> Path:
+    """Swap the prepared LAST in, in place of every file of the previous one, or change nothing at all."""
     data = last_path(dest, base, ext)
-    link = link_path(dest, base, ext)
-    data_ok = data.is_file()
-    link_ok = link.is_file()
-    if link_ok and (not data_ok or link.stat().st_mtime >= data.stat().st_mtime):
-        info = read_link(link)
-        target = link_target(link)
-        if info and target is not None:
-            return {"mode": MODE_LINK, "path": link, "target": target,
-                    "version": info.get("version")}
-    if not data_ok:
-        return None
     sidecar = meta_path(dest, base, ext)
-    if sidecar.is_file():
+    link = link_path(dest, base, ext)
+    final, obsolete = (link, (data, sidecar)) if mode == MODE_LINK else (data, (link, sidecar))
+
+    # A software that holds one of the old files refuses its move: the previous LAST is then put back whole.
+    aside: list[tuple[Path, Path]] = []
+    try:
+        for old in obsolete:
+            if old.exists():
+                kept = _temporary_path(old.parent, old.suffix)
+                _replace_with_retry(old, kept)
+                aside.append((old, kept))
+        _replace_with_retry(prepared, final)
+    except OSError:
+        for old, kept in aside:
+            _replace_with_retry(kept, old)
+        raise
+
+    for _old, kept in aside:
+        with suppress(OSError):
+            kept.unlink()
+    if mode == MODE_COPY and not write_json(sidecar, notes):
+        log.warning("The .flux.json of %s could not be written", data)
+    return final
+
+
+def _newer_last(dest: Path, base: str, ext: str, ver: int) -> LastInfo | None:
+    """The current LAST when it stands for a version above *ver* that still exists."""
+    current = read_last(dest, base, ext)
+    if current is None or _number(current) <= ver:
+        return None
+    origin = current["origin"]
+    return current if origin is not None and origin.exists() else None
+
+
+@contextmanager
+def _last_lock(folder: Path) -> Generator[None, None, None]:
+    """One writer at a time in this last/, across threads and machines; a crash frees it."""
+    try:
+        with append_lock(folder / LOCK_NAME):
+            yield
+    finally:
+        # Windows refuses to delete it while someone else waits on it: the last writer removes it.
+        with suppress(OSError):
+            (folder / f"{LOCK_NAME}.lock").unlink()
+
+
+@contextmanager
+def _temporary(folder: Path, ext: str) -> Generator[Path, None, None]:
+    """A path beside the final one, removed at the end when it was not moved into place."""
+    path = _temporary_path(folder, ext)
+    try:
+        yield path
+    finally:
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
+
+
+def _temporary_path(folder: Path, ext: str) -> Path:
+    return folder / f"{TMP_PREFIX}{uuid.uuid4().hex}{ext}"
+
+
+def _check_whole(source: Path, copy: Path) -> None:
+    expected = path_size(source)
+    written = path_size(copy)
+    if written != expected:
+        raise OSError(f"Incomplete copy of {source}: {written} bytes instead of {expected}")
+
+
+def _replace_with_retry(source: Path, target: Path) -> None:
+    """os.replace, tried again for a moment: a software may be reading LAST."""
+    for _ in range(REPLACE_ATTEMPTS - 1):
         try:
-            meta = json.loads(sidecar.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            meta = {}
-        return {"mode": MODE_COPY, "path": data, "target": data,
-                "version": meta.get("version") if isinstance(meta, dict) else None}
-    if ext.lower() in LAYER_EXTS:
-        flux = read_layer_flux(data)
-        # A crate pointer read without pxr has no readable version, it still loads.
-        return {"mode": MODE_LAYER, "path": data, "target": data,
-                "version": flux.get("version") if flux else None}
-    return {"mode": MODE_COPY, "path": data, "target": data, "version": None}
+            os.replace(source, target)
+            return
+        except PermissionError:
+            time.sleep(REPLACE_DELAY_S)
+    os.replace(source, target)
+
+
+# ── Steps of a read ────────────────────────────────────────────────────────────
+
+
+def _read_data_last(dest: Path, base: str, ext: str) -> LastInfo | None:
+    data = last_path(dest, base, ext)
+    if not data.is_file():
+        return None
+
+    mode = MODE_COPY
+    notes = _read_json_object(meta_path(dest, base, ext))
+    if not notes and ext.lower() in LAYER_EXTS:
+        mode = MODE_LAYER
+        notes = usd_pointer.read_layer_flux(data) or {}
+    if not notes:
+        notes = _notes_from_data(dest, base, ext)
+    return _last_info(mode, data, data, notes)
+
+
+def _read_link_last(dest: Path, base: str, ext: str) -> LastInfo | None:
+    link = link_path(dest, base, ext)
+    target = link_target(link)
+    if target is None:
+        return None
+    return _last_info(MODE_LINK, link, target, _read_json_object(link))
+
+
+def _last_info(mode: str, path: Path, target: Path, notes: dict[str, Any]) -> LastInfo:
+    origin = Path(os.path.normpath(path.parent / str(notes["target"]))) if notes.get("target") else None
+    return {"mode": mode, "path": path, "target": target, "version": notes.get("version"), "origin": origin}
+
+
+def _notes_from_data(dest: Path, base: str, ext: str) -> dict[str, Any]:
+    """The version a copy without its .flux.json was made from: a copy keeps the size and the date."""
+    data = last_path(dest, base, ext).stat()
+    found: dict[str, Any] = {}
+    newest = 0
+    for candidate in dest.glob(f"v*/{base}_v*{ext}"):
+        number = parse_version(candidate.parent.name) or 0
+        stat = candidate.stat()
+        if number > newest and (stat.st_size, stat.st_mtime_ns) == (data.st_size, data.st_mtime_ns):
+            newest = number
+            found = {"version": candidate.parent.name, "target": rel_from_last(dest, candidate)}
+    return found
+
+
+def _number(last: LastInfo) -> int:
+    return parse_version(last["version"] or "") or 0
+
+
+def _project_storage(start: Path) -> dict[str, Any]:
+    for folder in (start, *start.parents):
+        config = setup_path(folder, JSON_PROJECT)
+        if config.is_file():
+            storage = _read_json_object(config).get("storage")
+            return cast("dict[str, Any]", storage) if isinstance(storage, dict) else {}
+    return {}
+
+
+def _read_json_object(path: Path) -> dict[str, Any]:
+    """The JSON object of *path*, empty when it is missing or broken."""
+    try:
+        content = json.loads(read_shared_text(path))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        log.warning("Unreadable %s: %s", path, exc)
+        return {}
+    return cast("dict[str, Any]", content) if isinstance(content, dict) else {}

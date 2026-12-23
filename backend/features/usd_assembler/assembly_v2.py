@@ -271,7 +271,7 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
 
 def _component_choices(project_path: Path, component: str, version: str) -> dict[str, list[str]]:
     """{variantSet: [choice...]} offered by a component entry (ADR 0023 / 0024)."""
-    from core.publish_store.last_pointer import read_layer_flux
+    from core.publish_store.usd_pointer import read_layer_flux
 
     from .component_auto import entry_variant_sets
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from pxr import Usd
 
 from core import tokens_store as tok
-from core.publish_store import last_pointer as lp
+from core.publish_store import usd_pointer
 from features.usd_export import AnimData, LightAsset, MeshData, SkeletonData, publish_light_asset
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
@@ -57,7 +57,7 @@ class PublishLightAsset(unittest.TestCase):
         self.assertFalse((folder / f"{base}_skel.usd").exists())
         last = dest / "last" / f"{base}_last.usd"
         self.assertEqual(res["root"], last)
-        flux = lp.read_layer_flux(last)
+        flux = usd_pointer.read_layer_flux(last)
         self.assertEqual((flux["version"], flux["target"]), ("v001", f"../v001/{base}.usd"))
 
         stage = Usd.Stage.Open(str(last))
@@ -75,7 +75,7 @@ class PublishLightAsset(unittest.TestCase):
         res2 = publish_light_asset(_asset(), self.project, fmt="usd", dest_dir=dest, base_name=base)
         self.assertEqual(res2["version"], "v002")
         self.assertTrue((dest / "v001" / f"{base}.usd").exists())
-        self.assertEqual(lp.read_layer_flux(dest / "last" / f"{base}_last.usd")["version"], "v002")
+        self.assertEqual(usd_pointer.read_layer_flux(dest / "last" / f"{base}_last.usd")["version"], "v002")
         stage = Usd.Stage.Open(str(dest / "v001" / f"{base}.usd"))
         self.assertTrue(stage.GetPrimAtPath("/david/geo/render/body").IsValid())
         del stage  # release the memory-mapped crate before cleanup (Windows)

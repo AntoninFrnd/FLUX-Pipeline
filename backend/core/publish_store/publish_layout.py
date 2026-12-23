@@ -11,9 +11,6 @@
 # vNNN lineage, so a publish of .ma + .abc lands both in the same vNNN/ folder. Older layouts are
 # not read (no back-compat).
 
-# last_pointer returns untyped dicts until the USD work rewrites it.
-# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
-
 from __future__ import annotations
 
 import os
@@ -151,7 +148,7 @@ def publish_into_layout(
 
     mode = lp.classify(ext, lp.path_size(version_path), settings=settings)
     last = lp.write_last(dest_folder, base_name, ext, version_path, ver, mode, user=user, padding=padding)
-    if last is None or mode == lp.MODE_LINK:
+    if last is None or last.name.endswith(lp.LINK_SUFFIX):
         return version_path, ver
     return last, ver
 
@@ -217,7 +214,7 @@ def finalize_rendered_version(
     settings = lp.load_storage_settings(dest_folder)
     mode = lp.classify(ext, lp.path_size(version_path), is_sequence=is_sequence, settings=settings)
     last = lp.write_last(dest_folder, base, ext, version_path, ver, mode, user=user, padding=padding, pattern=pattern)
-    if last is None or mode == lp.MODE_LINK:
+    if last is None or last.name.endswith(lp.LINK_SUFFIX):
         return version_path
     return last
 
@@ -263,7 +260,7 @@ def rendered_problem(dest_folder: Path, base: str, ext: str, ver: int, *, is_seq
 
 def last_problem(dest_folder: Path, base: str, ext: str, ver: int) -> str:
     """Why LAST does not give version *ver* after its publish, for the artist; empty when it does."""
-    info: dict[str, Any] | None = lp.read_last(dest_folder, base, ext)
+    info = lp.read_last(dest_folder, base, ext)
     if info is not None:
         # A version that cannot be read is not a proof, and a newer one is a colleague's publish.
         last_version = parse_version(info["version"] or "")
