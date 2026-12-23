@@ -26,14 +26,18 @@ export function CreateMenu({ mode, hasSequences, onCreate }: {
   const { tr } = useTr()
   const kinds: CreateKind[] = mode === 'shot' ? ['shot', 'seq'] : ['asset', 'group']
   const [newProject, setNewProject] = useState(false)
+  // The page is under a CSS zoom: a menu mounted in body is placed with unzoomed coordinates and leaves the
+  // window on the right. Mounted here, it shares the zoom of its button.
+  const [menuHost, setMenuHost] = useState<HTMLSpanElement | null>(null)
   return (<>
+    <span ref={setMenuHost} style={{ display: 'contents' }} />
     <Menu.Root modal={false}>
       <Menu.Trigger asChild>
         <button type="button" className="production-create-trigger" aria-label="Create">
           <Plus size={13} /> Create <ChevronDown size={12} />
         </button>
       </Menu.Trigger>
-      <Menu.Portal>
+      <Menu.Portal container={menuHost}>
         <Menu.Content className="production-context-menu" align="start" sideOffset={4} collisionPadding={10}>
           {kinds.map(kind => {
             const blocked = kind === 'shot' && !hasSequences
