@@ -148,7 +148,7 @@ def publish_into_layout(
 
     mode = lp.classify(ext, lp.path_size(version_path), settings=settings)
     last = lp.write_last(dest_folder, base_name, ext, version_path, ver, mode, user=user, padding=padding)
-    if last is None or mode == lp.MODE_LINK:
+    if last is None or last.name.endswith(lp.LINK_SUFFIX):
         return version_path, ver
     return last, ver
 
@@ -214,7 +214,7 @@ def finalize_rendered_version(
     settings = lp.load_storage_settings(dest_folder)
     mode = lp.classify(ext, lp.path_size(version_path), is_sequence=is_sequence, settings=settings)
     last = lp.write_last(dest_folder, base, ext, version_path, ver, mode, user=user, padding=padding, pattern=pattern)
-    if last is None or mode == lp.MODE_LINK:
+    if last is None or last.name.endswith(lp.LINK_SUFFIX):
         return version_path
     return last
 

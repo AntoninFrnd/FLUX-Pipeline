@@ -11,7 +11,7 @@
 #
 # What a reader can count on:
 #   * LAST never goes back to an older version, even when two machines publish at once (lock file in last/);
-#   * its label never names another version than its data: a crash in between leaves an unknown version;
+#   * its label never names another version than its data: after a crash in between, the data tells its version;
 #   * a copy cut short is refused, and a LAST that would lose the USD metadata of its version is not written.
 #
 # Form of LAST (first match wins): size > storage.last_link_threshold_gb (non USD) -> link; sequence or .vdb ->
@@ -69,6 +69,7 @@ class LastInfo(TypedDict):
     path: Path  # the LAST file, or the .link
     target: Path  # the file or folder to load
     version: str | None  # vNNN, None when it is not known
+    origin: Path | None  # the version LAST stands for, which may have been deleted since
 
 
 # ── Writing ────────────────────────────────────────────────────────────────────
@@ -319,37 +320,41 @@ def _prepare(prepared: Path, version_file: Path, mode: str, notes: dict[str, str
 
 
 def _install(prepared: Path, dest: Path, base: str, ext: str, mode: str, notes: dict[str, str]) -> Path:
-    """Swap the prepared LAST in, and remove what the previous form left."""
+    """Swap the prepared LAST in, in place of every file of the previous one, or change nothing at all."""
     data = last_path(dest, base, ext)
     sidecar = meta_path(dest, base, ext)
     link = link_path(dest, base, ext)
-    if mode == MODE_LINK:
-        _replace_with_retry(prepared, link)
-        data.unlink(missing_ok=True)
-        sidecar.unlink(missing_ok=True)
-        return link
+    final, obsolete = (link, (data, sidecar)) if mode == MODE_LINK else (data, (link, sidecar))
 
-    # The old label goes first: a crash before the new one leaves an unknown version, never a wrong one.
-    old_label = _read_json_object(sidecar)
-    sidecar.unlink(missing_ok=True)
+    # A software that holds one of the old files refuses its move: the previous LAST is then put back whole.
+    aside: list[tuple[Path, Path]] = []
     try:
-        _replace_with_retry(prepared, data)
+        for old in obsolete:
+            if old.exists():
+                kept = _temporary_path(old.parent, old.suffix)
+                _replace_with_retry(old, kept)
+                aside.append((old, kept))
+        _replace_with_retry(prepared, final)
     except OSError:
-        if old_label:
-            write_json(sidecar, old_label)
+        for old, kept in aside:
+            _replace_with_retry(kept, old)
         raise
-    link.unlink(missing_ok=True)
+
+    for _old, kept in aside:
+        with suppress(OSError):
+            kept.unlink()
     if mode == MODE_COPY and not write_json(sidecar, notes):
-        log.warning("Version of %s unknown: its .flux.json could not be written", data)
-    return data
+        log.warning("The .flux.json of %s could not be written", data)
+    return final
 
 
 def _newer_last(dest: Path, base: str, ext: str, ver: int) -> LastInfo | None:
     """The current LAST when it stands for a version above *ver* that still exists."""
     current = read_last(dest, base, ext)
-    if current is None or current["version"] is None or _number(current) <= ver:
+    if current is None or _number(current) <= ver:
         return None
-    return current if (dest / current["version"]).is_dir() else None
+    origin = current["origin"]
+    return current if origin is not None and origin.exists() else None
 
 
 @contextmanager
@@ -367,7 +372,7 @@ def _last_lock(folder: Path) -> Generator[None, None, None]:
 @contextmanager
 def _temporary(folder: Path, ext: str) -> Generator[Path, None, None]:
     """A path beside the final one, removed at the end when it was not moved into place."""
-    path = folder / f"{TMP_PREFIX}{uuid.uuid4().hex}{ext}"
+    path = _temporary_path(folder, ext)
     try:
         yield path
     finally:
@@ -375,6 +380,10 @@ def _temporary(folder: Path, ext: str) -> Generator[Path, None, None]:
             shutil.rmtree(path, ignore_errors=True)
         else:
             path.unlink(missing_ok=True)
+
+
+def _temporary_path(folder: Path, ext: str) -> Path:
+    return folder / f"{TMP_PREFIX}{uuid.uuid4().hex}{ext}"
 
 
 def _check_whole(source: Path, copy: Path) -> None:
@@ -403,12 +412,14 @@ def _read_data_last(dest: Path, base: str, ext: str) -> LastInfo | None:
     if not data.is_file():
         return None
 
-    sidecar = meta_path(dest, base, ext)
-    if ext.lower() in LAYER_EXTS and not sidecar.is_file():
-        flux = usd_pointer.read_layer_flux(data) or {}
-        return {"mode": MODE_LAYER, "path": data, "target": data, "version": flux.get("version")}
-    label = _read_json_object(sidecar)
-    return {"mode": MODE_COPY, "path": data, "target": data, "version": label.get("version")}
+    mode = MODE_COPY
+    notes = _read_json_object(meta_path(dest, base, ext))
+    if not notes and ext.lower() in LAYER_EXTS:
+        mode = MODE_LAYER
+        notes = usd_pointer.read_layer_flux(data) or {}
+    if not notes:
+        notes = _notes_from_data(dest, base, ext)
+    return _last_info(mode, data, data, notes)
 
 
 def _read_link_last(dest: Path, base: str, ext: str) -> LastInfo | None:
@@ -416,7 +427,26 @@ def _read_link_last(dest: Path, base: str, ext: str) -> LastInfo | None:
     target = link_target(link)
     if target is None:
         return None
-    return {"mode": MODE_LINK, "path": link, "target": target, "version": _read_json_object(link).get("version")}
+    return _last_info(MODE_LINK, link, target, _read_json_object(link))
+
+
+def _last_info(mode: str, path: Path, target: Path, notes: dict[str, Any]) -> LastInfo:
+    origin = Path(os.path.normpath(path.parent / str(notes["target"]))) if notes.get("target") else None
+    return {"mode": mode, "path": path, "target": target, "version": notes.get("version"), "origin": origin}
+
+
+def _notes_from_data(dest: Path, base: str, ext: str) -> dict[str, Any]:
+    """The version a copy without its .flux.json was made from: a copy keeps the size and the date."""
+    data = last_path(dest, base, ext).stat()
+    found: dict[str, Any] = {}
+    newest = 0
+    for candidate in dest.glob(f"v*/{base}_v*{ext}"):
+        number = parse_version(candidate.parent.name) or 0
+        stat = candidate.stat()
+        if number > newest and (stat.st_size, stat.st_mtime_ns) == (data.st_size, data.st_mtime_ns):
+            newest = number
+            found = {"version": candidate.parent.name, "target": rel_from_last(dest, candidate)}
+    return found
 
 
 def _number(last: LastInfo) -> int:

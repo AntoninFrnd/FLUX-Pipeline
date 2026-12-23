@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-TEXT_FIELDS = ("defaultPrim", "upAxis", "renderSettingsPrimPath")
+TEXT_FIELDS = ("defaultPrim", "upAxis", "renderSettingsPrimPath", "colorManagementSystem")
 NUMBER_FIELDS = (
     "metersPerUnit",
     "kilogramsPerUnit",
@@ -34,6 +34,9 @@ NUMBER_FIELDS = (
     "timeCodesPerSecond",
     "framesPerSecond",
 )
+
+# Also read on the opened layer only, but not repeated: FLUX writes none, a warning says when a file has one.
+LOST_FIELDS = ("expressionVariables", "colorConfiguration")
 
 TEXT_MAGIC = b"#usda"
 _FIRST_READ_BYTES = 65536
@@ -66,7 +69,11 @@ class UnreadableUsdError(OSError):
 def read_layer_flux(path: Path) -> dict[str, str] | None:
     """What a pointer layer notes about its version (version, target, published_at, user), None for another file."""
     if _is_text(path):
-        entries = _text_metadata(path)
+        try:
+            entries = _text_metadata(path)
+        except UnreadableUsdError as exc:
+            log.warning("%s", exc)  # a damaged LAST is replaced by the next publish
+            return None
         flux = {
             keys[-1]: _unquote(value) for keys, value in entries.items() if keys[:-1] == ("customLayerData", "flux")
         }
@@ -121,7 +128,8 @@ def _root_info(path: Path) -> dict[str, Any]:
                 info[field] = _unquote(entries[field,])
         for field in NUMBER_FIELDS:
             if (field,) in entries:
-                info[field] = float(entries[field,])
+                info[field] = _number(path, field, entries[field,])
+        _warn_lost(path, {keys[0] for keys in entries})
         return info
 
     layer = _open_binary(path)
@@ -134,7 +142,21 @@ def _root_info(path: Path) -> dict[str, Any]:
     for field in NUMBER_FIELDS:
         if root.HasInfo(field):
             info[field] = float(root.GetInfo(field))
+    _warn_lost(path, {field for field in LOST_FIELDS if root.HasInfo(field)})
     return info
+
+
+def _number(path: Path, field: str, value: str) -> float:
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise UnreadableUsdError(f"{field} is not a number in {path}: {value}") from exc
+
+
+def _warn_lost(path: Path, fields: set[str]) -> None:
+    for field in LOST_FIELDS:
+        if field in fields:
+            log.warning("%s of %s is not seen through last/: USD reads it on the opened file only", field, path)
 
 
 def _is_text(path: Path) -> bool:

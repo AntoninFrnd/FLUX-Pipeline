@@ -250,7 +250,7 @@ class NeverBackwards(unittest.TestCase):
 class HonestLast(unittest.TestCase):
     """LAST never names another version than its data, and never hides a broken write."""
 
-    def test_crash_before_the_label_gives_an_unknown_version(self):
+    def test_crash_before_the_label(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             dest = tmp / "main"
@@ -259,7 +259,10 @@ class HonestLast(unittest.TestCase):
                     self.assertRaises(KeyboardInterrupt):
                 publish_into_layout(_src(tmp, "b.abc", "v2"), dest, _BASE)
             self.assertEqual(_last(dest, ".abc").read_text(), "v2")
-            self.assertIsNone(lp.read_last(dest, _BASE, ".abc")["version"])
+            self.assertEqual(lp.read_last(dest, _BASE, ".abc")["version"], "v002")
+            late = _v(dest, 1, ".abc")
+            lp.write_last(dest, _BASE, ".abc", late, 1, lp.MODE_COPY)
+            self.assertEqual(_last(dest, ".abc").read_text(), "v2")
 
             publish_into_layout(_src(tmp, "c.abc", "v3"), dest, _BASE)
             self.assertEqual(lp.read_last(dest, _BASE, ".abc")["version"], "v003")
@@ -280,6 +283,61 @@ class HonestLast(unittest.TestCase):
             dest = Path(tmp) / "main"
             self.assertIsNone(lp.write_last(dest, _BASE, ".usda", _v(dest, 1, ".usda"), 1, lp.MODE_LAYER))
             self.assertFalse(dest.exists())
+
+    def test_deleted_file_gives_its_place_though_its_folder_stays(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            for ext in (".usda", ".abc"):
+                publish_into_layout(_src(tmp, f"a{ext}", _USDA), dest, _BASE)
+                publish_into_layout(_src(tmp, f"b{ext}", _USDA), dest, _BASE)
+            _v(dest, 2, ".usda").unlink()
+            _v(dest, 1, ".usda").unlink()
+            publish_into_layout(_src(tmp, "c.usda", _USDA), dest, _BASE)
+            self.assertEqual(lp.read_last(dest, _BASE, ".usda")["version"], "v001")
+
+    def test_damaged_pointer_is_replaced_by_the_next_publish(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            path, _ver = publish_into_layout(_src(tmp, "a.usda", _USDA), dest, _BASE)
+            path.write_text(path.read_text()[:60])
+            self.assertIsNone(lp.read_last(dest, _BASE, ".usda")["version"])
+            publish_into_layout(_src(tmp, "b.usda", _USDA), dest, _BASE)
+            self.assertEqual(lp.read_last(dest, _BASE, ".usda")["version"], "v002")
+
+    def test_held_file_keeps_the_whole_previous_last(self):
+        """From link to copy and back, with the old file open: every way to read LAST still agrees."""
+        link_all, copy_all = {"last_link_threshold_gb": 1e-12}, {"last_link_threshold_gb": 2}
+        for before, after, held_suffix in ((link_all, copy_all, ".link"), (copy_all, link_all, "")):
+            with self.subTest(held=held_suffix), tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                dest = tmp / "main"
+                publish_into_layout(_src(tmp, "a.abc", "v1"), dest, _BASE, settings=before)
+                files = {p.name: p.read_bytes() for p in lp.last_dir(dest).iterdir()}
+                with open(_last(dest, ".abc", held_suffix), "rb"), mock.patch.object(lp, "REPLACE_DELAY_S", 0):
+                    path, _ver = publish_into_layout(_src(tmp, "b.abc", "v2"), dest, _BASE, settings=after)
+                self.assertEqual(path, _v(dest, 2, ".abc"))
+                self.assertEqual({p.name: p.read_bytes() for p in lp.last_dir(dest).iterdir()}, files)
+
+    def test_light_version_late_behind_a_heavy_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "main"
+            newer = lp.version_file(dest, _BASE, 5, ".abc")
+            newer.parent.mkdir(parents=True)
+            newer.write_text("heavy")
+            real_write = lp.write_version
+
+            def slow_write(*args):
+                written = real_write(*args[:4], 1)
+                lp.write_last(dest, _BASE, ".abc", newer, 5, lp.MODE_LINK)
+                return written
+
+            with mock.patch.object(lp, "write_version", side_effect=slow_write):
+                path, ver = publish_into_layout(_src(tmp, "a.abc", "light"), dest, _BASE)
+            self.assertEqual((path, ver), (_v(dest, 1, ".abc"), 1))
+            self.assertEqual(lp.read_last(dest, _BASE, ".abc")["version"], "v005")
 
     def test_newest_of_link_and_copy_wins_whatever_the_dates(self):
         with tempfile.TemporaryDirectory() as tmp:
