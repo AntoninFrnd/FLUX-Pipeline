@@ -913,6 +913,8 @@ class HoudiniLightExportRequest(BaseModel):
     include_anim: bool = True
     include_weights: bool = True
     include_uv: bool = True
+    description: str = ""
+    user: str | None = None
 
 
 @router.post("/houdini/export-usd")
@@ -946,6 +948,8 @@ async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
             include_anim=req.include_anim,
             include_weights=req.include_weights,
             include_uv=req.include_uv,
+            user=req.user or config.get_current_user() or "unknown",
+            description=req.description,
         ),
     )
     if not result.get("ok"):
@@ -968,6 +972,7 @@ class HoudiniLookExportRequest(BaseModel):
     filename: str  # full base (CLASS_SHADING_NAME_INSTANCE)
     lop_node: str | None = None  # LOP to export; None = display node of /stage
     fmt: str = "usda"
+    description: str = ""
     user: str | None = None
 
 
@@ -988,7 +993,8 @@ async def houdini_export_usd_look(req: HoudiniLookExportRequest) -> JsonDict:
             fmt=req.fmt,
             dest_dir=dest_dir,
             base_name=base_name,
-            user=req.user or "",
+            user=req.user or config.get_current_user() or "unknown",
+            description=req.description,
         ),
     )
     if not result.get("ok"):
@@ -1221,6 +1227,8 @@ class MayaLightExportRequest(BaseModel):
     # Publisher preset options: {"preset": "model"|"rig"|"anim"|"camera"|"light", ...}.
     # With a preset, Maya runs the preset sweep instead of the include flags.
     options: JsonDict | None = None
+    description: str = ""
+    user: str | None = None
     port: int | None = None  # target Maya instance (None → base commandPort)
 
 
@@ -1316,10 +1324,19 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
         base_name = naming.get_base_name(full)
 
         light = light_asset_from_dict(envelope["asset"])
+        user = req.user or config.get_current_user() or "unknown"
         try:
             pub = await loop.run_in_executor(
                 None,
-                lambda: publish_light_asset(light, project_path, fmt=req.fmt, dest_dir=dest_dir, base_name=base_name),
+                lambda: publish_light_asset(
+                    light,
+                    project_path,
+                    fmt=req.fmt,
+                    dest_dir=dest_dir,
+                    base_name=base_name,
+                    user=user,
+                    description=req.description,
+                ),
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1341,6 +1358,7 @@ class MayaLookExportRequest(BaseModel):
     filename: str  # full base (CLASS_SHADING_NAME_INSTANCE)
     fmt: str = "usda"
     scope: str = "scene"  # "scene" | "selection"
+    description: str = ""
     user: str | None = None
     port: int | None = None
 
@@ -1404,6 +1422,8 @@ async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
 
         from features.usd.api import publish_look_asset  # noqa: PLC0415  USD, loaded on use
 
+        user = req.user or config.get_current_user() or "unknown"
+
         try:
             pub = await loop.run_in_executor(
                 None,
@@ -1413,7 +1433,8 @@ async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
                     fmt=req.fmt,
                     dest_dir=dest_dir,
                     base_name=base_name,
-                    user=req.user or "",
+                    user=user,
+                    description=req.description,
                 ),
             )
         except ValueError as exc:

@@ -306,7 +306,7 @@ _EXPORT_CODE = textwrap.dedent(r'''
 
 def run_look_export(project_path: str, *, lop_node: str | None = None, fmt: str = "usda",
                     dest_dir: str | None = None, base_name: str | None = None,
-                    user: str = "") -> dict:
+                    user: str = "", description: str = "") -> dict:
     """Export the materials of a Houdini LOP stage and publish them as the look layer.
 
     Returns {"ok": True, "version": "vNNN", "root": "...", "materials": n, "bindings": n}
@@ -344,7 +344,8 @@ def run_look_export(project_path: str, *, lop_node: str | None = None, fmt: str 
             return {"ok": False, "error": "Houdini n'a pas ecrit toutes les variantes d'assign"}
         try:
             pub = publish_look_asset(written, Path(project_path), fmt=fmt, dest_dir=dest_dir,
-                                     base_name=base_name, user=user, variant_sources=variants,
+                                     base_name=base_name, user=user, description=description,
+                                     variant_sources=variants,
                                      variant_default=payload.get("default"),
                                      variant_bindings=payload.get("bindings") or None,
                                      variant_prim=payload.get("variant_prim"))

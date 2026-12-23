@@ -16,6 +16,7 @@ from core.logger import get_logger
 from flux_naming.constants import DEFAULT_VARIANT
 from flux_naming.naming import format_version
 from core.publish_store import last_pointer as lp
+from core.publish_store.modif_log import append_log
 from core.paths import ensure_dir
 from core.publish_store.publish_layout import (
     discard_rendered_version, reserve_layered_version, sequence_folder,
@@ -113,18 +114,19 @@ def _rig_needs_republish(project_path, name: str, variant: str) -> list[str]:
             "suivent cette geo et son nouveau proxy"]
 
 
-def log_usd_publish(user: str, project_path: str | Path, filename: str, dest_folder: Path) -> None:
-    """Record a USD publish in the team activity feed (Activity, calendar), never fatal.
-
-    2026-09-30: model / look publishes done through the USD exports (Maya light
-    export, Houdini look export) were written to disk but never reached the feed, so
-    they were missing from the Activity and the calendar.
-    """
+def log_usd_publish(
+    user: str, project_path: str | Path, dest_folder: Path, base: str, version: str, ext: str, description: str
+) -> None:
+    """Record a USD publish like any other publish: its note beside the versions, then the team
+    activity feed. Never fatal: the files are already published."""
+    author = user or "unknown"
     try:
         from features.activity.api import log_publish
-        log_publish(user or "unknown", filename, Path(project_path).name, dest_folder=dest_folder)
+
+        append_log(dest_folder, base, version, description, author)
+        log_publish(author, f"{base}_{version}{ext}", Path(project_path).name, dest_folder=dest_folder)
     except Exception as exc:  # noqa: BLE001 - the publish itself succeeded
-        log.warning("Activity log of %s failed (non-fatal): %s", filename, exc)
+        log.warning("Publish log of %s %s failed (non-fatal): %s", base, version, exc)
 
 
 def publish_light_asset(
@@ -135,6 +137,7 @@ def publish_light_asset(
     base_name: str,
     fmt: str = "usd",
     user: str = "",
+    description: str = "",
 ) -> dict:
     """Author *asset* into a new immutable version folder and point last/ at it.
 
@@ -210,7 +213,7 @@ def publish_light_asset(
                          layer_target=f"{folder.name}/{root.name}")
 
     log.info("Published light asset %s (%s) -> %s", base, version_str, folder)
-    log_usd_publish(user, project_path, f"{base}_{version_str}{ext}", parent)
+    log_usd_publish(user, project_path, parent, base, version_str, ext, description)
 
     # USD_ASSEMBLER_V2 A1 / ADR 0019: proxy layer beside the version root, then the
     # asset (component). Never fails.

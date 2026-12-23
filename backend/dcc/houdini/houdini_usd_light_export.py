@@ -339,6 +339,8 @@ def run_light_export(
     include_anim: bool = True,
     include_weights: bool = True,
     include_uv: bool = True,
+    user: str = "",
+    description: str = "",
 ) -> dict:
     """Extract a KineFX skinned asset from Houdini and publish a light USD asset.
 
@@ -374,7 +376,8 @@ def run_light_export(
 
         light = light_asset_from_dict(payload["asset"])
         pub = publish_light_asset(
-            light, Path(project_path), fmt=fmt, dest_dir=dest_dir, base_name=base_name
+            light, Path(project_path), fmt=fmt, dest_dir=dest_dir, base_name=base_name,
+            user=user, description=description,
         )
         log.info("Houdini light USD export published: %s (%s)", asset, pub["version"])
         return {"ok": True, "asset": asset, "version": pub["version"], "root": str(pub["root"]),
