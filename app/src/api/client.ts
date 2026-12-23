@@ -1210,6 +1210,10 @@ export const api = {
     apiCall<{ ok: boolean; archived: string; path: string; warnings: string[] }>(
       'POST', `/production/${encodeURIComponent(project)}/rename-seq-shot`, { kind, seq, shot, new: newName }),
 
+  renameAsset: (project: string, type: string, name: string, newName: string) =>
+    apiCall<{ ok: boolean; archived: string }>(
+      'POST', `/production/${encodeURIComponent(project)}/rename-asset`, { type, name, new: newName }),
+
   // Team calendar of a project: commitments, proposals (ping) and answers.
   getCalendar: (project: string) =>
     apiCall<{ items: CalendarItem[]; me: string }>('GET', `/calendar/${encodeURIComponent(project)}`),

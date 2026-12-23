@@ -562,9 +562,27 @@ function AssetSection({ project, asset, state, setState, setSelection, projectTa
     return [...bag].sort()
   }, [taskName, state.assets, publishesByTask])
 
-  const rename = (v: string) => {
-    const n = v
-    setState(prev => ({ ...prev, assets: prev.assets.map(a => a.id === asset.id ? { ...a, name: n, origin: 'user' } : a) }))
+  const { tr } = useTr()
+  // Typed freely, applied once on Enter or blur: a rename also moves the folder on disk.
+  const [nameDraft, setNameDraft] = useState(asset.name)
+  const [renaming, setRenaming] = useState(false)
+  useEffect(() => setNameDraft(asset.name), [asset.name])
+  const rename = async () => {
+    const newName = nameDraft.trim()
+    if (renaming || newName === asset.name) return
+    if (!newName) { setNameDraft(asset.name); return }
+    setRenaming(true)
+    try {
+      await productionSync.flush()
+      await api.renameAsset(project, asset.type, asset.name, newName)
+      await productionSync.reload()
+      toast.success(tr(`${asset.name} renommé en ${newName}`, `${asset.name} renamed to ${newName}`))
+    } catch (e) {
+      setNameDraft(asset.name)
+      toast.error(e instanceof Error ? e.message : String(e))
+    } finally {
+      setRenaming(false)
+    }
   }
 
   const duplicate = () => {
@@ -640,8 +658,11 @@ function AssetSection({ project, asset, state, setState, setSelection, projectTa
       <div style={_pad}>
         <div style={_lbl}>{asset.type} · {asset.name}</div>
         <input
-          value={asset.name}
-          onChange={e => rename(e.target.value)}
+          value={nameDraft}
+          disabled={renaming}
+          onChange={e => setNameDraft(e.target.value)}
+          onBlur={() => void rename()}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
           style={{ ..._input, width: '100%' }}
         />
         <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>

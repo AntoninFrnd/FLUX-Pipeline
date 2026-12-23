@@ -64,6 +64,7 @@
         "dest_folder": "$FLUX/DOSSIER_PROJETS/bricks/assets/char/utah/geo/modeling/main/v001",
         "file": "bricks_char_utah_geo_modeling_main_v001.usda",
         "id": "<EVENT_ID>",
+        "path": "assets/char/utah/geo/modeling/main/v001/bricks_char_utah_geo_modeling_main_v001.usda",
         "project": "bricks",
         "read": false,
         "step": "geo",

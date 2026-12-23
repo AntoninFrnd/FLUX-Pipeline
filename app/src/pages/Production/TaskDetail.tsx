@@ -27,7 +27,7 @@ import type {
 import { expandFluxPath, taskColorFromName } from './util'
 import { notifyRefChange } from './previewSourceStore'
 import { publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
-import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
+import { OpenInMenu } from '../../components/shared/OpenInMenu'
 
 interface Props {
   asset:         Asset
@@ -187,7 +187,6 @@ export function TaskDetail({
 
   const artist = (subtaskFilter ? asset.step_details?.[`${task.name}|${subtaskFilter}`]?.assignee : undefined)
     ?? asset.step_details?.[task.name]?.assignee ?? ''
-  const selRel = selPublish?.dest_folder && project ? projectRelPath(project, `${selPublish.dest_folder}/${selPublish.file}`) : ''
   const comments = (detail.comments || []).filter(c => !c.version || !selVersion || c.version === selVersion)
 
   return (
@@ -216,7 +215,7 @@ export function TaskDetail({
             </label>
           )}
           <div className="task-panel-actions">
-            <OpenInMenu project={project || ''} relPath={selRel} label={tr('Importer', 'Import')} />
+            <OpenInMenu project={project || ''} relPath={selPublish?.path ?? ''} label={tr('Importer', 'Import')} />
             <button onClick={openTaskFolder} title={tr('Ouvrir dans le Folder Manager', 'Open in the Folder Manager')} className="task-panel-btn">
               <FolderTree size={11} strokeWidth={1.75} />Folder Manager
             </button>
@@ -525,7 +524,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
             ? <span style={cut} title={layer.file}>{layer.file}</span>
             : <span style={{ ...cut, color: 'var(--ink-4)' }}>{tr('aucun publish USD pour cette tâche', 'no USD publish for this task')}</span>}
           {layer && project && (
-            <OpenInMenu project={project} relPath={projectRelPath(project, `${layer.dest_folder}/${layer.file}`)} compact />
+            <OpenInMenu project={project} relPath={layer.path ?? ''} compact />
           )}
         </div>
 
@@ -597,7 +596,7 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
   const comment = (p.description || '').trim()
   // "Importer dans >" like the Folder Manager (2026-09-26): the published file.
   const { project } = useProject()
-  const rel = p.dest_folder && project ? projectRelPath(project, `${p.dest_folder}/${p.file}`) : ''
+  const rel = p.path ?? ''
   return (
     <div
       onClick={onOpen}

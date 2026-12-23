@@ -43,6 +43,8 @@ export function useProduction(project: string | null | undefined): UseProduction
   const [shotsOnDisk, setShotsOnDisk] = useState<Set<string>>(new Set())
   const [loading, setLoading]        = useState(false)
   const loaded                       = useRef(false)
+  // The state as the server gave it: showing it is not an edit, so it is never saved back.
+  const fromServer                   = useRef<ProductionState>(EMPTY_STATE)
   const projectRef                   = useRef<string | null | undefined>(project)
 
   // Last ETag of GET /production/{project} (reset on project change). 304 = server unchanged
@@ -62,6 +64,7 @@ export function useProduction(project: string | null | undefined): UseProduction
       if (c.notModified || !c.data) return
       etagRef.current = c.etag
       const r: ProductionPayload = c.data
+      fromServer.current = r.production
       setStateRaw(r.production)
       setPublishesByTask(r.publishes_by_step || {})
       setPublishesUnmatched((r.publishes_unmatched || []).length)
@@ -70,7 +73,9 @@ export function useProduction(project: string | null | undefined): UseProduction
       loaded.current = true
     } catch {
       // backend down / project gone — leave empty state so UI never explodes
+      // and never save that empty state over the real one.
       etagRef.current = undefined
+      loaded.current = false
       setStateRaw(EMPTY_STATE)
       setPublishesByTask({})
       setPublishesUnmatched(0)
@@ -129,7 +134,7 @@ export function useProduction(project: string | null | undefined): UseProduction
   // Debounced persist. 400 ms mirrors Projects.tsx.
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => Promise<void> } | null>(null)
   useEffect(() => {
-    if (!project || !loaded.current) return
+    if (!project || !loaded.current || state === fromServer.current) return
     const proj = project
     const snapshot = state
     const run = () => {

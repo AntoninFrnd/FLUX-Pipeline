@@ -57,6 +57,7 @@ from flux_production import (
     parse_publish_event,
     reconcile,
     remove_entity,
+    rename_asset_in_production,
     rename_in_production,
     row_steps,
     scan_cache,
@@ -87,6 +88,8 @@ __all__ = [
     "archive_destination",
     "archive_folder",
     "archive_label",
+    "archive_renamed_asset",
+    "asset_rename_blockers",
     "cached_production_read",
     "default_schema",
     "delete_seq_shot",
@@ -108,6 +111,7 @@ __all__ = [
     "reconcile",
     "ref_media",
     "remove_entity",
+    "rename_asset_in_production",
     "rename_blockers",
     "rename_in_production",
     "rename_on_disk",
@@ -340,6 +344,16 @@ def sync_production_to_disk(project_path: Path, production: Document) -> dict[st
 def rename_blockers(project_path: Path, kind: str, seq: str, shot: str = "") -> list[str]:
     """Artist files that forbid renaming a sequence / shot, empty when it is safe."""
     return _renaming().blockers(project_path, kind, seq, shot)
+
+
+def asset_rename_blockers(project_path: Path, type_: str, name: str) -> list[str]:
+    """Files that forbid renaming an asset, empty when it is safe."""
+    return _renaming().asset_blockers(project_path, type_, name)
+
+
+def archive_renamed_asset(project_path: Path, type_: str, name: str) -> str:
+    """Archive the empty folder an asset leaves behind its old name."""
+    return _renaming().archive_renamed_asset(project_path, type_, name)
 
 
 def rename_on_disk(project_path: Path, kind: str, seq: str, shot: str, new: str) -> dict[str, Any]:

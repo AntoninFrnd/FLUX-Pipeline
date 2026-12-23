@@ -64,7 +64,7 @@ export function OpenInMenu({ project, relPath, label, compact = false }: {
       </button>
       {open && (
         <div style={{
-          position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 700, minWidth: 220,
+          position: 'absolute', top: 'calc(100% + 4px)', [compact ? 'right' : 'left']: 0, zIndex: 700, minWidth: 220,
           padding: 4, borderRadius: 7, border: '1px solid var(--rule-2)', background: 'var(--paper)',
           boxShadow: 'var(--shadow-md)', fontFamily: 'var(--sans)',
         }}>

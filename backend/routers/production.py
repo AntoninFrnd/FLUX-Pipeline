@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from features.accounts.api import alias_etag
 from features.activity.api import get_all_events, log_event
 from features.production import api as prod
+from flux_naming.constants import LAST_LABEL
 from flux_naming.naming import build_asset_filename, build_shot_filename, get_base_name, strip_version
 from flux_naming.tokens import default_task, ep_of_seq
 from flux_runtime.logs import get_logger
@@ -89,6 +90,7 @@ def _cached_modif_logs(folder: Path) -> list[dict[str, Any]]:
 
 
 _VERSION_IN_FILE = re.compile(r"_(v\d{3,})(?=\.|$)")
+_VERSION_FOLDER = re.compile(r"v\d{3,}")
 
 
 def _logs_named(folder: Path, base: str) -> list[dict[str, Any]]:
@@ -113,6 +115,51 @@ def _log_of_publish(logs: list[dict[str, Any]], event: dict[str, Any], version: 
     return None
 
 
+def _folder_in_project(event: dict[str, Any]) -> str:
+    """Folder of a publish event relative to its project, "" when it has none."""
+    dest = str(event.get("dest_folder") or "").replace("\\", "/").removeprefix("$FLUX/")
+    parts = dest.split("/")
+    if len(parts) >= 2 and parts[0].lower() == "dossier_projets":
+        parts = parts[2:]  # drop DOSSIER_PROJETS/<project>
+    return "/".join(parts).strip("/")
+
+
+def _attach_publish_paths(project_path: Path, publishes_by_step: dict[str, list[dict[str, Any]]]) -> None:
+    """Attach the published file as event["path"], project-relative (in place).
+
+    The journal keeps the folder to open (often last/) and the versioned name: put together they name a file
+    that does not exist. Left unset when the version is no longer on disk.
+    """
+    for bucket in publishes_by_step.values():
+        for event in bucket:
+            path = _published_file(project_path, event)
+            if path is not None:
+                event["path"] = path.relative_to(project_path).as_posix()
+
+
+def _published_file(project_path: Path, event: dict[str, Any]) -> Path | None:
+    """The file on disk of one publish event, or None."""
+    inside = _folder_in_project(event)
+    name = str(event.get("file") or "")
+    if not inside or not name:
+        return None
+
+    folder = project_path / inside
+    if folder.name == LAST_LABEL or _VERSION_FOLDER.fullmatch(folder.name):
+        folder = folder.parent
+
+    candidates = [folder / name]  # a version file published flat, before the vNNN folders
+    version = _VERSION_IN_FILE.search(name)
+    if version:
+        version_folder = folder / version.group(1)
+        # The layered USD writers name the root of a version without its number.
+        candidates = [version_folder / name, version_folder / strip_version(name), *candidates]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _attach_publish_comments(project_path: Path, publishes_by_step: dict[str, list[dict[str, Any]]]) -> None:
     """Attach each publish's modif-log comment as event['description'] (in place).
 
@@ -123,23 +170,9 @@ def _attach_publish_comments(project_path: Path, publishes_by_step: dict[str, li
     event's. Reads go through the mtime cache so disk is touched only on change.
     Best-effort — any failure just leaves description unset.
     """
-    flux_prefix = "$FLUX/"
-
-    def rel_for(ev: dict[str, Any]) -> str | None:
-        dest = (ev.get("dest_folder") or "").replace("\\", "/")
-        if not dest:
-            return None
-        if dest.startswith(flux_prefix):
-            dest = dest[len(flux_prefix) :]
-        parts = dest.split("/")
-        if len(parts) >= 2 and parts[0].lower() == "dossier_projets":
-            parts = parts[2:]  # drop DOSSIER_PROJETS/<project>
-        inside = "/".join(parts).strip("/")
-        return inside or None
-
     for bucket in publishes_by_step.values():
         for ev in bucket:
-            rel = rel_for(ev)
+            rel = _folder_in_project(ev)
             fname = ev.get("file") or ""
             if not rel or not fname:
                 continue
@@ -253,8 +286,9 @@ async def _compute_production(project: str) -> dict[str, Any]:
                     production = prod.load_production(project)
         try:
             _attach_publish_comments(get_project_path(project), publishes_by_step)
-        except Exception as e:  # noqa: BLE001 - comments are a bonus on the events
-            log.warning("attach_publish_comments failed: %s", e)
+            _attach_publish_paths(get_project_path(project), publishes_by_step)
+        except Exception as e:  # noqa: BLE001 - comments and paths are a bonus on the events
+            log.warning("publish comments or paths not attached: %s", e)
         seqs_on_disk = sorted({d["seq"] for d in disk_shots if d.get("seq")})
         shot_keys: set[tuple[str, str]] = set()
         for disk_shot in disk_shots:
@@ -295,16 +329,17 @@ def _refresh_changed_shot_stages(
 ) -> list[str]:
     """Regenerate the stage of every shot whose casting or range changed. Returns the
     ``seq_shot vNNN`` written; *changed* (optional) receives their (seq, shot)."""
-    from features.usd.api import stage_versions, write_stage  # noqa: PLC0415 - loads pxr
+    from features.usd.api import write_stage  # noqa: PLC0415 - loads pxr
 
     old, new = _shot_keys(before or {}), _shot_keys(after or {})
     written: list[str] = []
     project_path = get_project_path(project)
     for key, value in new.items():
-        # Every shot has its stage: a shot without one gets it now.
-        if old.get(key) == value and stage_versions(project_path, key[0], key[1]):
+        # Only what this save changed: writing every missing stage filled an old project
+        # with shot folders nobody asked for, at the first save.
+        if old.get(key) == value:
             continue
-        res = write_stage(get_project_path(project), key[0], key[1], production=after, save_casting=False)
+        res = write_stage(project_path, key[0], key[1], production=after, save_casting=False)
         if res.get("version"):
             written.append(f"{key[0]}_{key[1]} {res['version']}")
             if changed is not None:
@@ -658,6 +693,49 @@ async def rename_seq_shot(project: str, payload: RenameSeqShotRequest) -> dict[s
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         log.exception("rename-seq-shot failed")
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    return {"ok": True, **res}
+
+
+class RenameAssetRequest(BaseModel):
+    type: str
+    name: str
+    new: str
+
+
+@router.post("/{project}/rename-asset")
+async def rename_asset(project: str, payload: RenameAssetRequest) -> dict[str, Any]:
+    """Rename an asset in production.json AND on disk. Refused (409) while its folder holds
+    files: they carry the old name, so the asset would be split in two."""
+    _ensure_project(project)
+    _require_role(project, "edit_entity")
+    project_path = get_project_path(project)
+    loop = asyncio.get_running_loop()
+
+    def _do() -> dict[str, Any]:
+        found = prod.asset_rename_blockers(project_path, payload.type, payload.name)
+        if found:
+            raise PermissionError(
+                f"{payload.name} contient déjà {len(found)} fichier(s) : le renommer casserait leurs noms et "
+                f"les scènes qui les utilisent. Crée plutôt un nouvel asset. Ex. : {found[0]}"
+            )
+        production = prod.load_production(project)
+        prod.rename_asset_in_production(production, payload.type, payload.name, payload.new)
+        if not prod.save_production(project, production):
+            raise RuntimeError("Écriture production.json échouée")
+        # The old folder is empty: gone first, or the next disk scan brings the old name back.
+        archived = prod.archive_renamed_asset(project_path, payload.type, payload.name)
+        prod.sync_production_to_disk(project_path, production)
+        return {"archived": archived}
+
+    try:
+        res = await loop.run_in_executor(None, _do)
+    except PermissionError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        log.exception("rename-asset failed")
         raise HTTPException(status_code=500, detail=str(e)) from e
     return {"ok": True, **res}
 
