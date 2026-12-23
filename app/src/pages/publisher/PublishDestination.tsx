@@ -77,8 +77,8 @@ function Row({ name, kind, link, note, loadLog }: {
   </>)
 }
 
-export function PublishDestination({ project, base, ext, sequence, layered, ready, publishCount }: {
-  project: string; base: string; ext: string; sequence: boolean; layered: boolean; ready: boolean; publishCount: number
+export function PublishDestination({ project, base, ext, sequence, layered, rendered, ready, publishCount }: {
+  project: string; base: string; ext: string; sequence: boolean; layered: boolean; rendered: boolean; ready: boolean; publishCount: number
 }) {
   const { tr } = useTr()
   const [dest, setDest] = useState<Dest | null>(null)
@@ -90,17 +90,17 @@ export function PublishDestination({ project, base, ext, sequence, layered, read
     let cancelled = false
     // Debounced: the composer fires on every keystroke.
     const t = setTimeout(() => {
-      api.getPublishDestination(project, base, ext, sequence, layered)
+      api.getPublishDestination(project, base, ext, sequence, layered, rendered)
         .then(d => { if (!cancelled) setDest(d) })
         .catch(() => { if (!cancelled) setDest(null) })
     }, 250)
     const refresh = () => {
-      api.getPublishDestination(project, base, ext, sequence, layered)
+      api.getPublishDestination(project, base, ext, sequence, layered, rendered)
         .then(d => { if (!cancelled) setDest(d) }).catch(() => {})
     }
     window.addEventListener('flux:refresh', refresh)
     return () => { cancelled = true; clearTimeout(t); window.removeEventListener('flux:refresh', refresh) }
-  }, [project, base, ext, sequence, layered, ready, publishCount])
+  }, [project, base, ext, sequence, layered, rendered, ready, publishCount])
 
   const crumbs = (dest?.rel_path ?? '').split('/').filter(Boolean)
   // Folder listing (with each file's latest modif_log entry), fetched on the first click.

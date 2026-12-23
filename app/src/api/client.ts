@@ -493,9 +493,9 @@ export const api = {
     apiCall<{ ok: boolean }>('DELETE', '/logs'),
 
   // Publisher
-  getPublishDestination: (project: string, base: string, ext: string, sequence = false, layered = false) =>
+  getPublishDestination: (project: string, base: string, ext: string, sequence = false, layered = false, rendered = false) =>
     apiCall<PublishDestination>('GET', `/publish/destination?${new URLSearchParams({
-      project, base, ext, sequence: String(sequence), layered: String(layered) })}`),
+      project, base, ext, sequence: String(sequence), layered: String(layered), rendered: String(rendered) })}`),
   publish: (payload: PublishPayload) =>
     apiCall<PublishResult>('POST', '/publish', payload),
 

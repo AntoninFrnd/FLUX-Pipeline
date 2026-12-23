@@ -96,10 +96,13 @@ def finalize_publish(
 
 
 def destination_preview(
-    project_path: Path, base: str, ext: str, sequence: bool = False, layered: bool = False
+    project_path: Path, base: str, ext: str, sequence: bool = False,
+    layered: bool = False, rendered: bool = False
 ) -> dict[str, object] | None:
     """The publisher's Destination card of *base* + *ext*, None when its folder does not resolve."""
-    return DestinationPreview(_FluxPublishStore()).destination_preview(project_path, base, ext, sequence, layered)
+    return DestinationPreview(_FluxPublishStore()).destination_preview(
+        project_path, base, ext, sequence, layered, rendered
+    )
 
 
 def publish_notes(project_path: str | Path, rel_path: str) -> dict[str, object]:

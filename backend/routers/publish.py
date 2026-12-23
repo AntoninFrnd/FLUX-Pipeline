@@ -47,13 +47,14 @@ class PublishResult(BaseModel):
 
 @router.get("/destination")
 def publish_destination(
-    project: str, base: str, ext: str, sequence: bool = False, layered: bool = False
+    project: str, base: str, ext: str, sequence: bool = False, layered: bool = False,
+    rendered: bool = False
 ) -> dict[str, Any]:
     """Read-only preview of the folder a publish of *base* + *ext* lands in."""
     project_path = get_project_path(project)
     if not project_path.exists():
         raise HTTPException(status_code=400, detail=f"Projet introuvable : {project}")
-    info = destination_preview(project_path, base, ext, sequence, layered)
+    info = destination_preview(project_path, base, ext, sequence, layered, rendered)
     if info is None:
         raise HTTPException(status_code=422, detail="Destination non résolue")
     return info
