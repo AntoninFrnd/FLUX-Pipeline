@@ -914,7 +914,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const usdPreset: UsdPreset | null = fluxWritesUsd
     ? presetForStep(sel.step, mode === 'shot') : null
   const department = nativeDepartment(usdPreset, mode === 'shot')
-  const [refusal, setRefusal] = useState<UsdRefusal | null>(null)
+  const [refusal, setRefusal] = useState<(UsdRefusal & { element: string }) | null>(null)
+  const refusedName = refusal?.element || tr('Le fichier', 'The file')
   const [overrideReason, setOverrideReason] = useState('')
   const [usdPresetOpts, setUsdPresetOpts] = useSessionState(PUB + 'usdPresetOpts', defaultPresetOptions)
   const [usdPreview, setUsdPreview] = useState<MayaUsdPreview | null>(null)
@@ -1338,7 +1339,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           nodes,
           frame_range:     element ? [frameStart, frameEnd] : undefined,
           description:     description || undefined,
-          override_reason: overrideReason || undefined,
+          // The reason answers one refusal: it says nothing about the other elements.
+          override_reason: refusal?.element === element && overrideReason ? overrideReason : undefined,
           user:            settings?.username ?? undefined,
           port:            readActiveInstancePort(dcc) ?? undefined,
         })
@@ -1352,7 +1354,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       } catch (e) {
         const refused = usdRefusal(e)
         if (!refused) throw e
-        setRefusal(refused)
+        setRefusal({ ...refused, element })
         return false
       }
     }
@@ -1361,13 +1363,16 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       if (!animOn) { toast.error(tr("Active la plage animée : l'anim a besoin des images du plan", 'Turn the animated range on: the anim needs the frames of the shot')); return }
       const picked = shotElements.elements.filter(element => shotElements.ticked.includes(element.name))
       if (picked.length === 0) { toast.error(tr('Coche les éléments du plan à publier', 'Tick the shot elements to publish')); return }
-      for (const [index, element] of picked.entries()) {
-        const isPublished = await publishDepartment(software, 'anim', element.node ? [element.node] : selected, element.name)
-        if (!isPublished) {
-          // Only the elements still to publish stay ticked for the next try.
-          shotElements.setTicked(picked.slice(index).map(left => left.name))
-          return
+      let done = 0
+      try {
+        for (const element of picked) {
+          const isPublished = await publishDepartment(software, 'anim', element.node ? [element.node] : selected, element.name)
+          if (!isPublished) return
+          done += 1
         }
+      } finally {
+        // After a refusal or an error, only the elements still to publish stay ticked for the next try.
+        if (done < picked.length) shotElements.setTicked(picked.slice(done).map(left => left.name))
       }
     }
 
@@ -1711,7 +1716,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     bridgeStatus.connected, nukeExportOpts, psExportOpts, painterOpts, mariOpts, texItems, texChecked,
     designerOpts, designerGraphs, graphChecked, outputChecked, marvelousOpts, marvelousFormats,
     mapRows, mapChecked, mapOpts, painterChannels, channelRows,
-    mayaConnected, mayaScope, mayaExportOpts, usdLayers, usdInclude, usdPreset, usdPresetOpts, department, shotElements, overrideReason, sel, houdiniConnected, houExportOpts, houAttrMode, houAttrNames,
+    mayaConnected, mayaScope, mayaExportOpts, usdLayers, usdInclude, usdPreset, usdPresetOpts, department, shotElements, refusal, overrideReason, sel, houdiniConnected, houExportOpts, houAttrMode, houAttrNames,
     seqLabelOf, shotLabelOf, tr,
   ])
 
@@ -2851,8 +2856,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         <div style={{ borderTop: '1px solid var(--rule)', padding: '9px 20px', display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0, fontSize: 11 }}>
           <div style={{ color: 'var(--err)' }}>
             {refusal.needs_reason
-              ? tr('Rien n\'est publié. Pour publier quand même, écris pourquoi puis clique sur Publish :', 'Nothing is published. To publish anyway, write why, then click Publish:')
-              : tr('Rien n\'est publié : corrige ces problèmes.', 'Nothing is published: fix these problems.')}
+              ? tr(`${refusedName} n'est pas publié. Pour publier quand même, écris pourquoi puis clique sur Publish :`, `${refusedName} is not published. To publish anyway, write why, then click Publish:`)
+              : tr(`${refusedName} n'est pas publié : corrige ces problèmes.`, `${refusedName} is not published: fix these problems.`)}
           </div>
           {refusal.findings.map((f, i) => (
             <div key={i} title={f.where} style={{ color: 'var(--ink-2)' }}>

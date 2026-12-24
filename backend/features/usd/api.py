@@ -58,7 +58,7 @@ _PUBLIC: dict[str, tuple] = {
     ),
     "features.usd.shot_elements": (
         "find_cast_elements",
-        "find_shown_line",
+        "find_shown_version",
     ),
     "features.usd.shot_assembly": (
         "shot_state",

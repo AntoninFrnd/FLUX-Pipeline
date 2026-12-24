@@ -15,6 +15,6 @@ export function assetMessages(tr: Tr, component: UsdPublishResult['component'], 
   const waiting = component.waiting.map(w =>
     tr(`${name} garde ses versions d'avant : ${w}`, `${name} keeps its previous versions: ${w}`))
   // The blocking findings are the reasons to wait, already said.
-  const warnings = component.findings.filter(f => f.level === 'warning').map(f => `${name} : ${f.message}`)
+  const warnings = component.findings.filter(f => f.level === 'warning').map(f => `${isShot ? tr('Plan', 'Shot') : 'Asset'} : ${f.message}`)
   return [...waiting, ...warnings]
 }

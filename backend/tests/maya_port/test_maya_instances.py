@@ -29,6 +29,11 @@ class FakeCmds:
 
 
 class MayaInstances(unittest.TestCase):
+    def test_another_asset_with_a_longer_name(self) -> None:
+        labels = ("hero", "Hero2", "hero_rig", "heroine", "herO")
+        found = [label for label in labels if mi._is_named_after(label, "hero")]
+        self.assertEqual(found, ["hero", "Hero2", "hero_rig", "herO"])
+
     def test_instance_number(self) -> None:
         self.assertEqual(mi.instance_number("DINGO_02", "DINGO"), 2)
         self.assertEqual(mi.instance_number("dingo3", "DINGO"), 3)

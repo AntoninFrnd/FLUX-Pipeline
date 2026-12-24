@@ -38,10 +38,11 @@ def find_cast_elements(project: Path, sequence: str, shot: str) -> list[ShotElem
     return elements
 
 
-def find_shown_line(project: Path, sequence: str, shot: str, step: str, element: str) -> str:
-    """The line of *step* that the shot shows for *element*, `anim/polish/main/hero01`; empty when it shows none."""
+def find_shown_version(project: Path, sequence: str, shot: str, step: str, element: str) -> str:
+    """What the shot shows of *step* for *element*, `anim/polish/main/hero01 v003`; empty when it shows nothing."""
     state = shot_state(project, sequence, shot)
-    for line in state.versions if state else ():
+    versions = state.versions if state else {}
+    for line, version in versions.items():
         if line.startswith(f"{step}/") and line.endswith(f"/{element}"):
-            return line
+            return f"{line} {version}"
     return ""

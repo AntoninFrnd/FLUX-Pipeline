@@ -553,7 +553,6 @@ export const api = {
     project_name: string
     asset:        string
     filename?:    string
-    root?:        string   // one character instance node (U2), overrides scope
     mesh?:        string
     root_joint?:  string
     frame_start?: number

@@ -117,8 +117,9 @@ def usd_steps() -> dict[str, str]:
 
 
 def publish_usd_department(request: UsdPublishRequest, export: Callable[[Path], SceneExport]) -> UsdPublished:
-    """Publish one department of an asset, or one animated element of a shot, as USD, from what *export* writes in the file it is given.
+    """Publish one department of an asset, or one animated element of a shot, as USD.
 
+    *export* writes the USD of the software in the file it is given.
     See `usd_publish.publish_usd_department` for what it raises.
     """
     return usd_publish.publish_usd_department(request, export, _FluxPublishStore(), _journal)

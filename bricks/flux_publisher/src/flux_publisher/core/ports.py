@@ -51,7 +51,7 @@ class PublishStore(Protocol):
         ...
 
     def version_file(self, folder: Path, base: str, version: int, extension: str) -> Path:
-        """The immutable file of *version*: <folder>/vNNN/<base>_vNNN.ext, *extension* being `_hero01.usd` for an element."""
+        """The immutable file of *version*: <folder>/vNNN/<base>_vNNN.ext. An element comes with it: `_hero01.usd`."""
         ...
 
     def version_folders(self, folder: Path) -> list[tuple[int, Path]]:

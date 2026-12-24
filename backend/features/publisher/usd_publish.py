@@ -219,12 +219,12 @@ def _store(
             problem = f"{versions[0].parent.name} est publiée, mais son fichier live ne se lit pas : {exc}"
 
     published = versions[0]
-    warnings = [*scene.warnings, *_hook_warnings(request, target, hooks)]
+    warnings = [*scene.warnings, *_hook_warnings(request, target, hooks, published.parent.name)]
     update = _assembly_update(request, target, hooks)
     return UsdPublished(published, published.parent.name, problem, warnings, findings, update)
 
 
-def _hook_warnings(request: UsdPublishRequest, target: _Target, hooks: dict[str, Any]) -> list[str]:
+def _hook_warnings(request: UsdPublishRequest, target: _Target, hooks: dict[str, Any], version: str) -> list[str]:
     """What did not follow the publish, which stands."""
     warnings: list[str] = []
     if hooks["proxy_problem"]:
@@ -233,17 +233,17 @@ def _hook_warnings(request: UsdPublishRequest, target: _Target, hooks: dict[str,
         assembled = "Le plan" if target.is_shot else "L'asset"
         warnings.append(f"{assembled} n'a pas été assemblé : {hooks['asset_problem']}")
     elif target.is_shot:
-        warnings.extend(_shown_instead(request, target.slots))
+        warnings.extend(_shown_instead(request, target.slots, version))
     elif hooks["asset"] is None:
         used = usd_api.base_in_asset(request.project_path, target.prim, target.slots["step"])
         warnings.append(f"Ce publish n'entre pas dans l'asset, qui utilise {used}")
     return warnings
 
 
-def _shown_instead(request: UsdPublishRequest, slots: FileTokens) -> list[str]:
-    """Say when the shot shows another task or variant of the element than the one just published."""
-    published = f"{slots['step']}/{slots['task']}/{slots['variant']}/{request.element}"
-    shown = usd_api.find_shown_line(
+def _shown_instead(request: UsdPublishRequest, slots: FileTokens, version: str) -> list[str]:
+    """Say when the shot shows another task, variant or version of the element than the one just published."""
+    published = f"{slots['step']}/{slots['task']}/{slots['variant']}/{request.element} {version}"
+    shown = usd_api.find_shown_version(
         request.project_path, slots["seq"], slots["shot"], slots["step"], request.element
     )
     if shown == published:
@@ -255,6 +255,7 @@ def _assembly_update(request: UsdPublishRequest, target: _Target, hooks: dict[st
     report = hooks["asset"]
     if report is None:
         return None
+    waiting: list[str] = []
     if target.is_shot:
         state = usd_api.shot_state(request.project_path, target.slots["seq"], target.slots["shot"])
         waiting = [f"{line}: {reason}" for line, reason in state.waiting.items()] if state else []

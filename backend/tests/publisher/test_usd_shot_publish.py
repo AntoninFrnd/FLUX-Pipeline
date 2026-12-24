@@ -8,6 +8,7 @@ from unittest import mock
 import providers  # noqa: F401  (flux_contracts on sys.path)
 from features.publisher.api import SceneExport, UsdPublishRequest, publish_usd_department
 from features.usd.shot_elements import find_cast_elements
+from features.usd.shot_assembly import choose_shot_version
 from flux_naming import layout
 from flux_naming.naming import build_filename, get_base_name
 
@@ -82,6 +83,13 @@ class UsdShotPublishTests(ShotProjectTestCase):
         late = self.publish("anim", animated_root(5))
         self.assertIn("anim/polish/main/hero01", late.warnings[-1])
         self.assertEqual(self.x_in_shot("hero01"), 9)
+
+    def test_chosen_version_says_that_the_shot_stays_on_it(self):
+        self.publish("anim", animated_root(5))
+        choose_shot_version(self.project, *SHOT, "anim/blocking/main/hero01", "v001", by="tester", reason="approved")
+        late = self.publish("anim", animated_root(9))
+        self.assertIn("anim/blocking/main/hero01 v001", late.warnings[-1])
+        self.assertEqual(self.x_in_shot("hero01"), 5)
 
     def test_other_variant_says_that_the_shot_leaves_it(self):
         result = self.publish("anim", animated_root(5), variant="alt")
