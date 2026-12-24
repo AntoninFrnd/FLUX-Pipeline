@@ -110,7 +110,12 @@ def publish_designer(
 
     from features.publisher.api import PublishError, publish_file  # noqa: PLC0415  loaded on use
 
-    from dcc.texture_publish import convert_to_tx, publish_maps, texture_target  # noqa: PLC0415  loaded on use
+    from dcc.texture_publish import (  # noqa: PLC0415  loaded on use
+        conform_published,
+        convert_to_tx,
+        publish_maps,
+        texture_target,
+    )
 
     warnings: list[str] = list(result.get("warnings") or [])
     published: list[str] = []
@@ -140,11 +145,7 @@ def publish_designer(
         if tx_only:
             tx_paths.extend(done)
         elif conform_tx and done:
-            from dcc.substance_painter.substance_export import (  # noqa: PLC0415  loaded on use
-                _conform_published,  # pyright: ignore[reportPrivateUsage]
-            )
-
-            tx_paths.extend(_conform_published(done, "Designer"))
+            tx_paths.extend(conform_published(done, "Designer"))
 
     # .sbsar / .sbs: one publish per package file.
     pkg_files: list[Path] = []
