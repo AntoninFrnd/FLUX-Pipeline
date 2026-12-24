@@ -8,6 +8,7 @@ import { useActivityFeed } from '../../hooks/useFeeds'
 import { useProject } from '../../ProjectContext'
 import { useSessionState } from '../../hooks/useSessionState'
 import { useMentionsFeed } from '../../hooks/useFeeds'
+import { useMarkMentionsSeen } from '../../hooks/useMentions'
 import { useFavorites, eventMatchesFavorite, shotFollowKey } from '../../hooks/useFavorites'
 import { useSettings } from '../../hooks/useSettings'
 import { useI18n, useTr } from '../../i18n'
@@ -94,7 +95,10 @@ export function ActivityPanel({ onClose }: { onClose: () => void }) {
 
   // @mentions addressed to the current user are surfaced in the feed too (not
   // only on the home page). They come from the shared feed — no private poller.
-  const { mentions } = useMentionsFeed()
+  const { mentions, unreadMentions } = useMentionsFeed()
+  // Unread ones open the panel on Self, where they are listed; showing them marks them read.
+  useEffect(() => { if (unreadMentions > 0) setView('self') }, [])
+  useMarkMentionsSeen(view === 'self' && (activeFilter === null || activeFilter === 'mention'))
 
   // Older, rotated events pulled on demand from the cold archives (outside the
   // polling path). They are appended below the bounded live feed.
