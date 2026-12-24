@@ -408,6 +408,24 @@ async def put_advanced_project(req: AdvancedProjectUpdate) -> dict[str, Any]:
     return res
 
 
+@router.post("/advanced/project/{project}/kit")
+def post_project_kit(project: str) -> dict[str, str]:
+    """Write in the project what it needs to go on without FLUX, or bring it up to date."""
+    from features.roles import api as roles  # noqa: PLC0415 - loaded on use
+    from features.usd.api import write_project_kit  # noqa: PLC0415 - loaded on use
+
+    project_path = get_project_path(project)
+    if not project_path.is_dir():
+        raise HTTPException(status_code=404, detail=f"Projet introuvable : {project}")
+    try:
+        roles.require(project, "edit_entity")
+        return {"folder": str(write_project_kit(project_path))}
+    except roles.RoleError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Kit non écrit : {exc}") from exc
+
+
 @router.put("/advanced/switches")
 async def put_advanced_switches(req: AdvancedSwitchesUpdate) -> dict[str, Any]:
     """Save and apply the publish switches of this machine."""

@@ -80,6 +80,8 @@ hidden = (
 # frozen app hits FileNotFoundError (-> bare HTTP 500): the action YAML drive every
 # engine publish (Maya, Houdini, generic, texture conform, USD proxy), and the DCC plugin sources are copied into the softwares.
 app_datas = [
+    # Copied as source into the kit of each project (features/usd/project_kit.py).
+    (str(ROOT / "bricks/flux_usd/src/flux_usd"), "flux_usd"),
     (str(ROOT / "backend/flux_actions/config/*.yml"), "flux_actions/config"),
     # Shipped v2 flows (legacy_* today, publish_<soft> from P8): a folder = copied recursively.
     (str(ROOT / "bricks/flux_flows/src/flux_flows/shipped"), "flux_flows/shipped"),

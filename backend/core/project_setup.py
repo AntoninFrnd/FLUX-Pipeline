@@ -26,6 +26,7 @@ from core.constants import (
     JSON_PRODUCTION,
     JSON_PROJECT,
     JSON_TOKENS,
+    KIT_DIR,
     PRODUCTION_MEDIA_DIR,
     SETUP_DIR,
 )
@@ -34,7 +35,7 @@ log = logging.getLogger(__name__)
 
 SETUP_FILES: tuple[str, ...] = (JSON_PROJECT, JSON_TOKENS, JSON_PRODUCTION, JSON_CALENDAR, JSON_CHAT, JSON_LOCKS)
 SETUP_DIRS: tuple[str, ...] = (PRODUCTION_MEDIA_DIR,)
-SETUP_NAMES: frozenset[str] = frozenset((SETUP_DIR, *SETUP_FILES, *SETUP_DIRS))
+SETUP_NAMES: frozenset[str] = frozenset((SETUP_DIR, KIT_DIR, *SETUP_FILES, *SETUP_DIRS))
 
 
 def setup_dir(project: Path | str) -> Path:

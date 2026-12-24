@@ -876,6 +876,7 @@ protected_modules =
     features.usd.decor_edit
     features.usd.department_file
     features.usd.department_versions
+    features.usd.project_kit
     features.usd.proxy
     features.usd.publish_hooks
     features.usd.reassembly
