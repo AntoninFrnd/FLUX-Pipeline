@@ -27,7 +27,11 @@ _CAMERAS = "/cameras"
 
 # The Hydra delegate of RenderMan, and its beauty: it does not name the AOVs like Karma.
 _RENDERMAN = "HdPrmanLoaderRendererPlugin"
-_RENDERMAN_BEAUTY = {"Ci": "color3f", "a": "float"}
+_RENDERMAN_BEAUTY = {
+    # An AOV of the project may be called `a` too.
+    "renderman_Ci": Aov("Ci", "raw", "color3f", "color3h", channel="Ci"),
+    "renderman_a": Aov("a", "raw", "float", "half", channel="a"),
+}
 
 # What Karma adds to the standard USD of a render var.
 _AOV_PREFIX = "driver:parameters:aov"
@@ -56,7 +60,7 @@ def build_render(plan: RenderPlan, folder: Path) -> BuildReport:
     _set(karma, "husk:default_delegate", Sdf.ValueTypeNames.String, ENGINES[choices.settings.engine])
     _set(karma, "karma:global:pathtracedsamples", Sdf.ValueTypeNames.Int, choices.settings.samples)
 
-    beauty = [_define_raw(stage, name, data_type) for name, data_type in _RENDERMAN_BEAUTY.items()]
+    beauty = [_define_aov(stage, name, aov) for name, aov in _RENDERMAN_BEAUTY.items()]
     renderman = _define_settings(stage, RENDERMAN_SETTINGS, choices.settings, camera, plan.output, beauty)
     _set(renderman, "husk:default_delegate", Sdf.ValueTypeNames.String, _RENDERMAN)
 
@@ -116,15 +120,6 @@ def _define_settings(
     render.CreateIncludedPurposesAttr(["default", "render"])
     render.CreateDisableMotionBlurAttr(not settings.motion_blur)
     return render.GetPrim()
-
-
-def _define_raw(stage: Usd.Stage, name: str, data_type: str) -> Sdf.Path:
-    # An AOV of the project may be called `a` too.
-    var = UsdRender.Var.Define(stage, f"{_VARS}/renderman_{name}")
-    var.CreateSourceNameAttr(name)
-    var.CreateSourceTypeAttr("raw")
-    var.CreateDataTypeAttr(data_type)
-    return var.GetPath()
 
 
 def _define_aov(stage: Usd.Stage, name: str, aov: Aov) -> Sdf.Path:
