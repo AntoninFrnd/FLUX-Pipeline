@@ -12,7 +12,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-_LAYER = '#usda 1.0\n(\n    defaultPrim = "hero"\n)\ndef Xform "hero"\n{{\n    custom string version = "{version}"\n}}\n'
+_LAYER = (
+    '#usda 1.0\n(\n    defaultPrim = "hero"\n)\ndef Xform "hero"\n{{\n    custom string version = "{version}"\n}}\n'
+)
 _POINTER = '#usda 1.0\n(\n    defaultPrim = "hero"\n    subLayers = [@../v002/hero_v002.usda@]\n)\n'
 _SHOT = '#usda 1.0\ndef "hero" (\n    references = @../model/live/hero_live.usda@\n)\n{\n}\n'
 _OPEN = (
