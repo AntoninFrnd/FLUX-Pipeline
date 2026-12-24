@@ -5,7 +5,7 @@
 .production-tracking button:disabled { cursor:default; opacity:.55; }
 .production-tracking :focus-visible { outline:2px solid var(--rule-3); outline-offset:2px; }
 .production-tracking input, .production-tracking select { background:var(--paper); border:1px solid var(--rule-2); border-radius:4px; padding:6px 8px; min-width:0; }
-.tracking-toolbar { display:flex; align-items:center; gap:8px; padding:12px 16px; flex-wrap:wrap; border-bottom:1px solid var(--rule); }
+.tracking-toolbar { display:flex; align-items:center; gap:8px; box-sizing:border-box; min-height:var(--bar-h); padding:8px 16px; flex-wrap:wrap; flex-shrink:0; background:var(--paper-2); border-bottom:1px solid var(--rule-2); }
 .tracking-search { display:flex; align-items:center; gap:8px; color:var(--ink-2); min-width:180px; width:260px; }
 .tracking-search input { width:100%; }
 .tracking-spacer { flex:1; }
@@ -51,7 +51,7 @@
 .tracking-dependencies { min-width:190px; max-width:280px; }
 .tracking-dependencies button { display:flex; font-size:11px; margin:3px 0; background:transparent; text-align:left; }
 .tracking-dependencies button[data-blocked="true"] { color:#c9bb91; }
-.tracking-footer { display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:8px 16px; border-top:1px solid var(--rule); color:var(--ink-2); font-size:11px; }
+.tracking-footer { display:flex; gap:14px; align-items:center; justify-content:space-between; box-sizing:border-box; min-height:var(--foot-h); flex-wrap:wrap; padding:8px 16px; background:var(--paper-2); border-top:1px solid var(--rule-2); color:var(--ink-3); font-size:11px; }
 .tracking-footer button { font-size:11px; padding:3px 6px; }
 .tracking-empty { padding:50px 20px; display:flex; flex-direction:column; align-items:center; gap:12px; color:var(--ink-2); }
 .tracking-empty strong { color:var(--ink); font-weight:500; }
@@ -69,7 +69,7 @@
 .tracking-settings-actions { display:flex; align-items:center; gap:8px; margin:12px 0; }
 .tracking-dependency-editor > span { display:flex; gap:6px; align-items:center; }
 .tracking-dependency-editor { margin:0; border-left:0; border-right:0; border-bottom:0; }
-@media (max-width:900px) { .tracking-toolbar { gap:6px; padding:10px; } .tracking-search { width:200px; } .tracking-footer > span:last-of-type { display:none; } }
+@media (max-width:900px) { .tracking-toolbar { gap:6px; } .tracking-search { width:200px; } .tracking-footer > span:last-of-type { display:none; } }
 
 .tracking-status, .production-tracking .tracking-status { display:inline-flex; align-items:center; justify-content:center; min-width:68px; padding:5px 8px; border:0; border-radius:4px; font:600 11px var(--mono); color:#fff; background:#626b78; cursor:pointer; box-shadow:none; }
 .tracking-status[data-status="WIP"], .production-tracking .tracking-status[data-status="WIP"] { color:#fff; background:#3573aa; border:0; }

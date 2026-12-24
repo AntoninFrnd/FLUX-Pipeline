@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { useLocation } from 'react-router-dom'
 import {
   Star, LayoutGrid, Clock, Archive,
-  HardDrive, X, Trash2, Copy, RotateCcw,
+  X, Trash2, Copy, RotateCcw,
   Grid3x3, Grid2x2, Square, FileDown, Rows2, Columns2, ChevronDown, Check,
 } from 'lucide-react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
@@ -455,7 +455,7 @@ function ArchivesBrowser({ project, onOpen }: { project: string; onOpen: (projec
               checked={isSel}
               onClick={e => e.stopPropagation()}
               onChange={() => toggle(it.name)}
-              style={{ flexShrink: 0, accentColor: 'var(--accent)', cursor: 'pointer' }}
+              style={{ flexShrink: 0, cursor: 'pointer' }}
             />
             {it.isDir ? <FolderSvg size={22} /> : <div style={{ width: 22, textAlign: 'center', color: 'var(--ink-4)', fontSize: 12 }}>·</div>}
             <span style={{ flex: 1, fontSize: 11, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</span>
@@ -932,7 +932,7 @@ export function Projects() {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
 
       {/* Barre commune : annuler + Token Finder (résultats dans la vue active) + presse-papier */}
-      <div style={{ padding: '6px 10px 7px', borderBottom: '1px solid var(--rule)', background: 'var(--paper-2)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div className="page-toolbar" style={{ gap: 6 }}>
         <ProjectPicker width={170} />
         <div onClick={undoStack.length > 0 ? () => void undoLast() : undefined} title={tr('Annuler (Ctrl+Z)', 'Undo (Ctrl+Z)')} style={navBtn(undoStack.length > 0)}>
           <RotateCcw size={12} strokeWidth={2} />
@@ -953,7 +953,7 @@ export function Projects() {
           </div>
         )}
         <div style={{ flex: 1 }} />
-        <label className="fm-setup-toggle" title={tr('Afficher le dossier _flux_setup et les fichiers de configuration du projet', 'Show the _flux_setup folder and the project configuration files')}>
+        <label className="check-label" title={tr('Afficher le dossier _flux_setup et les fichiers de configuration du projet', 'Show the _flux_setup folder and the project configuration files')}>
           <input type="checkbox" checked={showSetup} onChange={e => setShowSetupValue(e.target.checked ? 'shown' : 'hidden')} />
           <span>Setup files</span>
         </label>
@@ -967,7 +967,7 @@ export function Projects() {
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
 
         {/* Sidebar gauche */}
-        <div style={{ width: 170, borderRight: '1px solid var(--rule)', display: 'flex', flexDirection: 'column', background: 'var(--paper-2)', flexShrink: 0 }}>
+        <div className="side-col" style={{ width: 170 }}>
           <div style={{ padding: '8px 0 4px' }}>
             {SIDEBAR_TABS.map(({ id, label, labelEn, icon: Icon }) => {
               const active = sidebarTab === id
@@ -1041,15 +1041,9 @@ export function Projects() {
           <div style={{ height: 1, background: 'var(--rule)', margin: '10px 0 0' }} />
 
           <div style={{ flex: 1 }} />
-          <div style={{ padding: '10px 12px 12px', borderTop: '1px solid var(--rule)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8 }}>
-              <HardDrive size={10} strokeWidth={1.75} color="var(--ink-4)" />
-              <div className="cap">WORKSPACE</div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-              <span style={{ color: 'var(--ink-3)' }}>{tr('Projets', 'Projects')}</span>
-              <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-2)', fontSize: 11 }}>{projects.length}</span>
-            </div>
+          <div className="page-foot" style={{ justifyContent: 'space-between', padding: '0 12px', fontSize: 11 }}>
+            <span style={{ color: 'var(--ink-3)' }}>{tr('Projets', 'Projects')}</span>
+            <span style={{ color: 'var(--ink-2)' }}>{projects.length}</span>
           </div>
         </div>
 

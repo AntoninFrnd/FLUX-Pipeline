@@ -890,11 +890,11 @@ export function Sidebar({ dccStatus }: Props) {
       [item('home', Home, t('nav.home'), '', '/', { notif: unreadMentions, onClick: goHome })],
       [
         item('production', ClipboardList, t('nav.production'), 'Production', '/production', { active: onProduction }),
-        // Assets / Shots only exist in the wide bar otherwise: shown here while on Production.
-        ...(onProduction ? (['asset', 'shot'] as const).map((mode): RailItem => ({
+        // Always shown: the icons below must not move when the page opens.
+        ...(['asset', 'shot'] as const).map((mode): RailItem => ({
           id: `production-${mode}`, icon: mode === 'asset' ? Box : Clapperboard, label: t(mode === 'asset' ? 'prod.mode.asset' : 'prod.mode.shot'),
-          group: 'Production', child: true, active: productionMode === mode, onClick: () => navigate(`/production?mode=${mode}`),
-        })) : []),
+          group: 'Production', child: true, active: onProduction && productionMode === mode, onClick: () => navigate(`/production?mode=${mode}`),
+        })),
       ],
       [
         item('calendar', CalendarDays, t('nav.calendar'), 'Team', '/calendar'),

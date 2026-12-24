@@ -2173,7 +2173,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 {(localFiles.length ? localFiles : [sourcePath]).some(isTextureFile) && (
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, cursor: 'pointer', fontSize: 11, color: 'var(--ink-2)' }}
                          title={tr('Publie seulement le .tx (sans la texture source) : publish plus léger', 'Publish only the .tx (no source image): lighter publish')}>
-                    <input type="checkbox" checked={txOnly} onChange={e => setTxOnly(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
+                    <input type="checkbox" checked={txOnly} onChange={e => setTxOnly(e.target.checked)} />
                     {tr('Export .tx seulement', 'Export .tx only')}
                   </label>
                 )}
@@ -2187,7 +2187,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                       <span className="cap">{localFiles.length} {tr('FICHIERS', 'FILES')}</span>
                       <span style={{ flex: 1 }} />
                       <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', fontSize: 11, color: 'var(--ink-2)' }}>
-                        <input type="checkbox" checked={autoGroup} onChange={e => setAutoGroup(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
+                        <input type="checkbox" checked={autoGroup} onChange={e => setAutoGroup(e.target.checked)} />
                         {tr('Autogroup par map', 'Autogroup by map')}
                       </label>
                       <span
@@ -2879,7 +2879,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       )}
 
       {/* Bottom bar: where it lands + actions */}
-      <div style={{ borderTop: '1px solid var(--rule)', padding: '9px 20px', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
+      <div className="page-foot">
         <div title={tr('Fichier publié', 'Published file')} style={{ flex: 1, minWidth: 0, fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {!project ? tr('Choisis un projet pour publier', 'Choose a project to publish')
             : dcc === 'Fichier local' && localFiles.length > 1

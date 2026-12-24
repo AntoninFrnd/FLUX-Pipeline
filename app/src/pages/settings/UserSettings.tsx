@@ -141,7 +141,7 @@ export function UserSettings({ username }: { username: string }) {
 
       <div className="card" style={card}>
         <label style={{ ...row, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={navRail} onChange={e => setNavRail(e.target.checked)} style={{ accentColor: 'var(--accent)', margin: 0 }} />
+          <input type="checkbox" checked={navRail} onChange={e => setNavRail(e.target.checked)} style={{ margin: 0 }} />
           {t('settings.navRail')}
         </label>
       </div>
@@ -149,7 +149,7 @@ export function UserSettings({ username }: { username: string }) {
       <SecTitle>{t('settings.logColors')}</SecTitle>
       <div className="card" style={card}>
         <label style={{ ...row, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={followsAccent} onChange={toggleFollowAccent} style={{ accentColor: 'var(--accent)', margin: 0 }} />
+          <input type="checkbox" checked={followsAccent} onChange={toggleFollowAccent} style={{ margin: 0 }} />
           {tr('Messages de la console à la couleur d\'accent', 'Console messages in the accent color')}
         </label>
         {LOG_LEVELS.map(l => {
@@ -173,7 +173,7 @@ export function UserSettings({ username }: { username: string }) {
       <div className="card" style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px 10px' }}>
         {SOFTWARE.map(s => (
           <label key={s.key} style={{ ...row, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={isDccEnabled(s.key)} onChange={() => toggleDcc(s.key)} style={{ accentColor: 'var(--accent)', margin: 0 }} />
+            <input type="checkbox" checked={isDccEnabled(s.key)} onChange={() => toggleDcc(s.key)} style={{ margin: 0 }} />
             {s.name}
           </label>
         ))}
@@ -218,13 +218,13 @@ function FlowBoxes() {
       <label style={box}>
         <input type="checkbox" disabled={!boxes} checked={!!boxes?.td}
           onChange={e => set({ td: e.target.checked, team_td: e.target.checked && !!boxes?.team_td })}
-          style={{ accentColor: 'var(--accent)', margin: 0 }} />
+          style={{ margin: 0 }} />
         {tr('TD : ouvrir l\'éditeur de flows, modifier mes flows perso, essais à blanc', 'TD: open the flow editor, edit my personal flows, dry runs')}
       </label>
       <label style={box}>
         <input type="checkbox" disabled={!boxes} checked={!!boxes?.team_td}
           onChange={e => set({ td: e.target.checked || !!boxes?.td, team_td: e.target.checked })}
-          style={{ accentColor: 'var(--accent)', margin: 0 }} />
+          style={{ margin: 0 }} />
         {tr('Team TD : modifier les flows de l\'équipe et des projets, migrer les actions v1', 'Team TD: edit the team and project flows, migrate the v1 actions')}
       </label>
       <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>

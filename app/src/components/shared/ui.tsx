@@ -81,6 +81,20 @@ export const Check = ({ on }: { on: boolean }) => (
   </div>
 )
 
+/** Tabs of a page, on its top bar. */
+export function PageTabs<T extends string>({ value, tabs, onChange }: {
+  value: T; tabs: { id: T; label: React.ReactNode; title?: string }[]; onChange: (id: T) => void
+}) {
+  return (
+    <div className="page-tabs" role="tablist">
+      {tabs.map(tab => (
+        <button key={tab.id} type="button" role="tab" className="page-tab" title={tab.title}
+          aria-selected={tab.id === value} onClick={() => onChange(tab.id)}>{tab.label}</button>
+      ))}
+    </div>
+  )
+}
+
 export const FolderIcon = ({ size = 12, color = 'currentColor' }: { size?: number; color?: string }) => (
   <svg width={size} height={size * 0.85} viewBox="0 0 14 12" fill="none" stroke={color} strokeWidth="1.2" strokeLinejoin="round">
     <path d="M0.6 2.8h4.8l1.4 1.4h6.6v6.4H0.6z" />
