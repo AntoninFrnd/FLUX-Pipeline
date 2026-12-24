@@ -32,7 +32,7 @@ from typing import Any, cast
 from flux_runtime.files import read_shared_text, replace_text, retry_refused
 from flux_runtime.logs import get_logger
 
-from flux_flows.model import NAME_RE, Flow, FlowSchemaError, dump_flow, load_flow_text
+from flux_flows.core.model import NAME_RE, Flow, FlowSchemaError, dump_flow, load_flow_text
 
 log = get_logger("flows.store")
 
@@ -88,7 +88,7 @@ def shipped_file(root: Path, name: str) -> Path:
     if path.is_file():
         return path
     # Loaded at the call: the DCC node flows are themselves read through this store.
-    from flux_flows import dcc_nodes  # noqa: PLC0415
+    from flux_flows.services import dcc_nodes  # noqa: PLC0415
 
     if Path(root).resolve() == dcc_nodes.shipped_dcc_dir().parent.resolve():
         found = dcc_nodes.shipped_file(name)

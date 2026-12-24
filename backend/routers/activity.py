@@ -265,7 +265,7 @@ async def get_chat(
     validator = get_repository().version_token("chat_log", str(chat_path))
     # Channels the artist does not see (Team, access per channel): their state is part of the view.
     from features.team import api as team  # noqa: PLC0415 - loaded on use
-    from flux_flows import page_data  # noqa: PLC0415 - loaded on use
+    from flux_flows.services import page_data  # noqa: PLC0415 - loaded on use
 
     me = config.get_current_user() or ""
     chat_project = project or ""  # never empty here, its chat was found

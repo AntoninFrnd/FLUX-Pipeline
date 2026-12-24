@@ -26,9 +26,10 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from flux_flows import engine, locations, runs, store
-from flux_flows.model import Flow
-from flux_flows.publish_records import PROBE_KEY
+from flux_flows.infrastructure import locations, runs, store
+from flux_flows.services import engine
+from flux_flows.core.model import Flow
+from flux_flows.core.publish_records import PROBE_KEY
 
 log = logging.getLogger("flux.flows.publish")
 

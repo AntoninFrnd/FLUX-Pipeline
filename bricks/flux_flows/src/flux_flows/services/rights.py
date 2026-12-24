@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from flux_flows.ports import plugged_ports
-from flux_flows.store import SCOPE_ORDER, FlowStoreError
+from flux_flows.core.ports import plugged_ports
+from flux_flows.infrastructure.store import SCOPE_ORDER, FlowStoreError
 
 TD_KEY = "flows_td"
 TEAM_TD_KEY = "flows_team_td"

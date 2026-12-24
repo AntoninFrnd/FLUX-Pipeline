@@ -36,7 +36,7 @@ from flux_flows.nodes.common import (
 )
 from flux_flows.nodes.contract import NodeContext, NodeError, Value, Values, text_of
 from flux_flows.nodes.registry import Port, flow_node, port
-from flux_flows.patterns import PatternError, mask
+from flux_flows.core.patterns import PatternError, mask
 
 _EXEC = port("exec", "exec", required=True)
 _EXITS = [

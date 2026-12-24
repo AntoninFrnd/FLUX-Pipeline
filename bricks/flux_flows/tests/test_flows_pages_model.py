@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-from flux_flows import pages
-from flux_flows.model import parse_flow
-from flux_flows.pages import FlowInfo, PageEnv, PageSchemaError
+from flux_flows.core import pages
+from flux_flows.core.model import parse_flow
+from flux_flows.core.pages import FlowInfo, PageEnv, PageSchemaError
 
 
 def _daily(**extra) -> dict:

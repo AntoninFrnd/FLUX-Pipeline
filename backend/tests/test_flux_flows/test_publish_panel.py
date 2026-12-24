@@ -14,11 +14,13 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, pages, rights, runs, scheduler, store
+from flux_flows.core import pages
+from flux_flows.infrastructure import locations, runs, store
+from flux_flows.services import rights, scheduler
 from flux_flows.bridges import extension
-from flux_flows.model import parse_flow
-from flux_flows.pages import FlowInfo
-from flux_flows import router as flows_router
+from flux_flows.core.model import parse_flow
+from flux_flows.core.pages import FlowInfo
+from flux_flows.ui import router as flows_router
 
 
 def _flow(event: str = "event.publish_request"):

@@ -12,10 +12,10 @@ from datetime import datetime
 from pathlib import Path, PureWindowsPath
 from typing import cast
 
-from flux_flows.hooks import wants
+from flux_flows.core.hooks import wants
 from flux_flows.nodes.contract import NodeContext, Values
 from flux_flows.nodes.registry import Port, flow_node, port
-from flux_flows.publish_records import publish_infos, publish_record
+from flux_flows.core.publish_records import publish_infos, publish_record
 
 _THEN = port("then", "exec", "Suite du flow", "Next step")
 _VALUES = port(

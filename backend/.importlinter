@@ -198,7 +198,7 @@ ignore_imports =
     flux_activity.flow_nodes -> flux_flows.nodes.common
     flux_activity.flow_nodes -> flux_flows.nodes.contract
     flux_activity.flow_nodes -> flux_flows.nodes.registry
-    flux_activity.flow_nodes -> flux_flows.team_commands
+    flux_activity.flow_nodes -> flux_flows.services.team_commands
 forbidden_modules =
     core
     features
@@ -286,7 +286,7 @@ ignore_imports =
     flux_production.flow_nodes -> flux_flows.nodes.common
     flux_production.flow_nodes -> flux_flows.nodes.contract
     flux_production.flow_nodes -> flux_flows.nodes.registry
-    flux_production.flow_nodes -> flux_flows.patterns
+    flux_production.flow_nodes -> flux_flows.core.patterns
 forbidden_modules =
     core
     features
@@ -365,8 +365,8 @@ source_modules =
 ignore_imports =
     flux_calendar.flow_nodes -> flux_flows.nodes.contract
     flux_calendar.flow_nodes -> flux_flows.nodes.registry
-    flux_calendar.flow_nodes -> flux_flows.patterns
-    flux_calendar.flow_nodes -> flux_flows.publish_records
+    flux_calendar.flow_nodes -> flux_flows.core.patterns
+    flux_calendar.flow_nodes -> flux_flows.core.publish_records
 forbidden_modules =
     core
     features

@@ -14,7 +14,7 @@ import argparse
 import json
 import sys
 
-from flux_flows.direct_run import FlowRunError, run_flow
+from flux_flows.services.direct_run import FlowRunError, run_flow
 
 EXIT_OK = 0
 EXIT_RUN_FAILED = 1
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
 def _serve(port: int | None, *, with_scheduler: bool) -> int:
     """Serve until Ctrl+C; the web server is imported here so that `run` works without it."""
     try:
-        from flux_flows.serve import ServeError, serve  # noqa: PLC0415 - optional dependency (the `serve` extra)
+        from flux_flows.ui.serve import ServeError, serve  # noqa: PLC0415 - optional dependency (the `serve` extra)
     except ModuleNotFoundError as exc:
         sys.stderr.write(f"`serve` needs {exc.name}: pip install flux-flows[serve]\n")
         return EXIT_NOT_STARTED

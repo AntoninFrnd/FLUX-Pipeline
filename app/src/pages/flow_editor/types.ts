@@ -380,7 +380,7 @@ export type FlowsWsMessage =
   | { type: 'page_data'; page: string; collection: string; project: string | null; etag: string; by: string | null }
 
 // -- TOOL pages (P7, 04_PAGES_TOOL, ADR 0066) ---------------------------------------
-// Same keys as the page YAML (bricks/flux_flows/src/flux_flows/pages.py is the truth).
+// Same keys as the page YAML (bricks/flux_flows/src/flux_flows/core/pages.py is the truth).
 
 export type PageScope = 'team' | 'project' | 'shipped'
 export type PageFormKind = 'button' | 'float' | 'int' | 'text' | 'path' | 'dir' | 'toggle' | 'select' | 'list'

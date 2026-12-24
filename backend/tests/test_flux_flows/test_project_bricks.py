@@ -17,9 +17,10 @@ from fastapi.testclient import TestClient
 
 import flux_cli
 from brick_table import BRICK_NAMES, REQUIRED_BRICKS
-from flux_flows import engine, store, validate
-from flux_flows.model import parse_flow
-from flux_flows.router import router
+from flux_flows.infrastructure import store
+from flux_flows.services import engine, validate
+from flux_flows.core.model import parse_flow
+from flux_flows.ui.router import router
 from node_packs import plug_node_packs
 
 
@@ -121,7 +122,7 @@ class ProjectBricks(unittest.TestCase):
         said, answer = io.StringIO(), io.StringIO()
         with mock.patch.object(flux_cli, "use_saved_artist"), redirect_stderr(said), redirect_stdout(answer), \
                 mock.patch("core.config.get_current_user", return_value="LEA"), \
-                mock.patch("flux_flows.rights.current_rights",
+                mock.patch("flux_flows.services.rights.current_rights",
                            return_value={"user": "LEA", "td": True, "team_td": True}):
             code = flux_cli.main(["flows", "run", "daily", "--project", "DEMO", "--dry"])
         self.assertNotEqual(code, 0)

@@ -7,7 +7,9 @@ import time
 import unittest
 from unittest import mock
 
-from flux_flows import locations, page_data, page_store, pages
+from flux_flows.core import pages
+from flux_flows.infrastructure import locations, page_store
+from flux_flows.services import page_data
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows import _sched_helpers as s
 
@@ -113,7 +115,7 @@ class PageNodes(unittest.TestCase):
         self.assertEqual([v for _, v in h.CALLS], ["ZOE"])
 
     def test_shipped_templates_load(self) -> None:
-        from flux_flows import locations as loc
+        from flux_flows.infrastructure import locations as loc
 
         roots = {"shipped": loc.shipped_dir() / "pages", "team": None, "project": None}
         ids = sorted(t["id"] for t in page_store.list_templates(roots))

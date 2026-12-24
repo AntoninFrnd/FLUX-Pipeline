@@ -15,11 +15,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from flux_flows import store
+from flux_flows.infrastructure import store
 
 # The same walk over the active flows as the page buttons.
-from flux_flows.page_inputs import _active_flows  # pyright: ignore[reportPrivateUsage]
-from flux_flows.store import FlowStoreError
+from flux_flows.services.page_inputs import _active_flows  # pyright: ignore[reportPrivateUsage]
+from flux_flows.infrastructure.store import FlowStoreError
 
 COMMAND_NODE = "event.team_command"
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{1,31}$")

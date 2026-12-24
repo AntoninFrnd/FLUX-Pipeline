@@ -36,7 +36,7 @@ from typing import IO, cast
 from flux_flows.bridges import softs
 from flux_flows.bridges.primitives import BridgeError, Response
 from flux_flows.bridges.session import Session
-from flux_flows.ports import plugged_ports
+from flux_flows.core.ports import plugged_ports
 
 READY_TIMEOUT_S = 180.0
 

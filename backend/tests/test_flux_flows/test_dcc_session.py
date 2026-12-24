@@ -136,7 +136,7 @@ class InstanceNode(unittest.TestCase):
         self.assertIn("aucune instance", rec["nodes"]["inst"]["error"])
 
     def test_validation_flags(self) -> None:
-        from flux_flows import validate
+        from flux_flows.services import validate
 
         flow = h.flow({"ev": "event.manual", "inst": ("session.hou_instance", {"mode": "headless"}),
                        "sel": "dcc.hou_selected", "orphan": "dcc.hou_get_parm"},

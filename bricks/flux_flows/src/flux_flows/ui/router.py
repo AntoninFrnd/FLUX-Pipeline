@@ -5,12 +5,12 @@ knows (roles, Team chat) comes from ports.py; without a host every route answers
 rest of the brick does not. POST /flows/migrate (v1) is FLUX's own: backend/routers/flows_migrate.py.
 
 Static routes are declared before /{name} so a flow can never shadow them
-(their names are reserved by flux_flows.model.RESERVED_NAMES).
+(their names are reserved by flux_flows.core.model.RESERVED_NAMES).
 Reads are open to everyone; every mutation checks the TD / Team TD boxes of the
-local user first (flux_flows.rights, 01 §7: a guard, not security). Scope and
+local user first (flux_flows.services.rights, 01 §7: a guard, not security). Scope and
 project come from the query or the body; the user is the local config user.
 P2: runs (draft run, dry run, active version), run history, cancel, WS /flows/ws
-(01 §10). P4: POST /flows/validate (flux_flows.validate is the truth); a save keeps
+(01 §10). P4: POST /flows/validate (flux_flows.services.validate is the truth); a save keeps
 ``valid`` in state.json (saving with errors is allowed); PUT / increment refuse a
 destructive node added without being in ``confirmed_destructive`` (409,
 E_DESTRUCTIVE_UNCONFIRMED); activation refuses a frozen version with errors; the
@@ -45,33 +45,15 @@ from flux_runtime.files import replace_text
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel, Field
 
-from flux_flows import (
-    board_mentions,
-    board_templates,
-    dcc_nodes,
-    engine,
-    events,
-    locations,
-    page_data,
-    page_inputs,
-    page_links,
-    page_store,
-    pages,
-    patterns,
-    resolver,
-    rights,
-    runs,
-    scheduler,
-    store,
-    team_commands,
-    validate,
-)
+from flux_flows.core import pages, patterns, resolver
+from flux_flows.infrastructure import events, locations, page_store, runs, store
+from flux_flows.services import board_mentions, board_templates, dcc_nodes, engine, page_data, page_inputs, page_links, rights, scheduler, team_commands, validate
 from flux_flows.bridges import extension, flow_templates, installer
-from flux_flows.model import Flow, FlowSchemaError, parse_flow, to_document, v1_limit_issues
+from flux_flows.core.model import Flow, FlowSchemaError, parse_flow, to_document, v1_limit_issues
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
-from flux_flows.ports import Audience, PortsNotPluggedError, ProjectSetupError, plugged_ports
-from flux_flows.store import FlowStoreError
+from flux_flows.core.ports import Audience, PortsNotPluggedError, ProjectSetupError, plugged_ports
+from flux_flows.infrastructure.store import FlowStoreError
 
 log = get_logger("flows.router")
 

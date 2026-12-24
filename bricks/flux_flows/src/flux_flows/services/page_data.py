@@ -41,10 +41,10 @@ from typing import Any, cast
 from flux_runtime.files import read_shared_text, replace_text
 from flux_runtime.json_files import append_lock
 
-from flux_flows import locations, page_store
-from flux_flows.model import FIELD_ID_RE
-from flux_flows.pages import BOARD_FIELDS, DataField, DataSpec, Page
-from flux_flows.store import FlowStoreError
+from flux_flows.infrastructure import locations, page_store
+from flux_flows.core.model import FIELD_ID_RE
+from flux_flows.core.pages import BOARD_FIELDS, DataField, DataSpec, Page
+from flux_flows.infrastructure.store import FlowStoreError
 
 SUFFIX = ".jsonl"
 MEDIA = "media"

@@ -12,8 +12,10 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import engine, events, hooks, hosts, locations, scheduler
-from flux_flows import router as flows_router
+from flux_flows.core import hooks
+from flux_flows.infrastructure import events, hosts, locations
+from flux_flows.services import engine, scheduler
+from flux_flows.ui import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows import _sched_helpers as s
 

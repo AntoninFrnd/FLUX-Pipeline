@@ -9,7 +9,7 @@ from typing import Any, cast
 
 from flux_runtime.logs import get_logger
 
-from flux_flows.ports import plugged_ports
+from flux_flows.core.ports import plugged_ports
 
 log = get_logger(__name__)
 

@@ -11,10 +11,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from flux_flows import page_store
-from flux_flows.model import Flow
-from flux_flows.pages import Page, iter_widgets
-from flux_flows.store import FlowStoreError
+from flux_flows.infrastructure import page_store
+from flux_flows.core.model import Flow
+from flux_flows.core.pages import Page, iter_widgets
+from flux_flows.infrastructure.store import FlowStoreError
 
 Roots = Mapping[str, Path | None]
 

@@ -65,7 +65,7 @@ PROJECT_SCHEMA: JsonObject = {
                 "painter_presets": {"type": "array", "items": {"type": "string"}, "title": "Presets d'export Painter"}
             },
         },
-        # Publish path of the project (read by flux_flows/switch.py): absent = v1. Temporary, removed once v2
+        # Publish path of the project (read by flux_flows/infrastructure/switch.py): absent = v1. Temporary, removed once v2
         # (publish by the shipped flows) is validated. No default written in default_project_config(): existing
         # project.json files are not rewritten for it.
         "publish_engine": {

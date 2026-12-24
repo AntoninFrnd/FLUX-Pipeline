@@ -8,8 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from flux_flows import page_store, pages
-from flux_flows.store import FlowStoreError
+from flux_flows.core import pages
+from flux_flows.infrastructure import page_store
+from flux_flows.infrastructure.store import FlowStoreError
 
 
 def _page(page_id: str = "daily_render", label: str = "Daily render"):

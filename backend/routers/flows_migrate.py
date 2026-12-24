@@ -11,8 +11,8 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from flux_actions import migrate_v1
-from flux_flows import rights
-from flux_flows.store import FlowStoreError
+from flux_flows.services import rights
+from flux_flows.infrastructure.store import FlowStoreError
 from pydantic import BaseModel
 
 router = APIRouter()

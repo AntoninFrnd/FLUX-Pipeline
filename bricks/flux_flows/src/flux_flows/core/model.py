@@ -22,7 +22,7 @@ from typing import Any, Literal, cast
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from flux_flows.types import is_valid_type
+from flux_flows.core.types import is_valid_type
 
 FORMAT_VERSION = 2
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,40}$")

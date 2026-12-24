@@ -17,11 +17,12 @@ import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import dcc_nodes, locations, rights, store
+from flux_flows.infrastructure import locations, store
+from flux_flows.services import dcc_nodes, rights
 from flux_flows.bridges import extension, flow_templates
 from flux_flows.bridges.templates import TEMPLATES_DIR
 from flux_flows.nodes import registry
-from flux_flows import router as flows_router
+from flux_flows.ui import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._ext_helpers import MAX_YML, ExtFolder
 from tests.test_flux_flows.test_bridge_templates import _free_base

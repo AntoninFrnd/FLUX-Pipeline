@@ -45,10 +45,10 @@ from typing import Any, cast
 from dcc import api as dcc_api
 from flux_runtime.files import read_shared_text, replace_text
 
-from flux_flows import events, hosts, runs
-from flux_flows.engine import Run
-from flux_flows.model import Flow
-from flux_flows.ports import plugged_ports
+from flux_flows.infrastructure import events, hosts, runs
+from flux_flows.services.engine import Run
+from flux_flows.core.model import Flow
+from flux_flows.core.ports import plugged_ports
 
 log = logging.getLogger("flux.flows.scheduler")
 
@@ -148,7 +148,7 @@ def note_slot(root: Path, name: str, node: str, slot: datetime, *, ran: bool) ->
     """Note *slot* for the Schedule *node* in state.json, unless this slot (or a later
     one) is already noted. True when this call noted it (= this backend fires)."""
     # Read at the call, like the other flows modules below: tests patch them.
-    from flux_flows import store  # noqa: PLC0415
+    from flux_flows.infrastructure import store  # noqa: PLC0415
 
     iso = slot.isoformat(timespec="seconds")
 
@@ -195,7 +195,7 @@ class ActiveFlow:
 
 def scan_active(user: str | None) -> list[ActiveFlow]:
     """Every active flow this backend may run (sync: call it in a thread)."""
-    from flux_flows import locations, store  # noqa: PLC0415
+    from flux_flows.infrastructure import locations, store  # noqa: PLC0415
 
     folders: list[tuple[str, str | None, Path]] = []
     try:
@@ -275,7 +275,7 @@ def _read_seen(path: Path) -> Any:  # noqa: ANN401 - whatever the JSON file hold
 
 def scan_folder(folder: Path, pattern: str, recursive: bool) -> dict[str, int]:
     """{relative path: size} of the files of *folder* matching *pattern* (os.scandir)."""
-    from flux_flows.patterns import mask  # noqa: PLC0415
+    from flux_flows.core.patterns import mask  # noqa: PLC0415
 
     out: dict[str, int] = {}
     stack = [folder]
@@ -372,7 +372,7 @@ class Scheduler:
 
     # -- main loop -----------------------------------------------------------------------
     def _ready(self) -> bool:
-        from flux_flows import locations  # noqa: PLC0415
+        from flux_flows.infrastructure import locations  # noqa: PLC0415
 
         self.user = self.user_fn()
         if not self.user:
@@ -506,7 +506,7 @@ class Scheduler:
     # -- firing ------------------------------------------------------------------------------
     async def fire(self, af: ActiveFlow, nid: str, payload: dict[str, Any], *, track: bool = False) -> dict[str, Any]:
         """Start the active version of *af* from event *nid* with *payload*."""
-        from flux_flows import engine  # noqa: PLC0415
+        from flux_flows.services import engine  # noqa: PLC0415
 
         folder = runs.runs_dir(af.scope, project=af.project, user=self.user)
         run = engine.Run(
@@ -529,7 +529,7 @@ class Scheduler:
 
     async def _probe(self, af: ActiveFlow, nid: str) -> dict[str, Any]:
         """Inputs of event *nid* evaluated from their pure sources (nothing runs)."""
-        from flux_flows import engine  # noqa: PLC0415
+        from flux_flows.services import engine  # noqa: PLC0415
 
         probe = engine.Run(
             af.flow,
@@ -672,7 +672,7 @@ class Scheduler:
     # -- event.page_data (P7) -------------------------------------------------------------------
     async def page_data_tick(self, w: Watcher) -> list[dict[str, Any]]:
         """One read of the watched collection(s). Returns the records of the runs started."""
-        from flux_flows import page_data  # noqa: PLC0415
+        from flux_flows.services import page_data  # noqa: PLC0415
 
         params = w.af.flow.nodes[w.node].params
         page, coll = str(params.get("page") or ""), str(params.get("collection") or "")
@@ -728,7 +728,7 @@ class Scheduler:
             log.warning("page_data %s: %d enregistrements, %d runs lances", w.key, len(todo), MAX_PAGE_FIRES)
         # One run after the other: with run_policy skip_if_running two messages arriving
         # together would lose the second one.
-        from flux_flows import engine  # noqa: PLC0415
+        from flux_flows.services import engine  # noqa: PLC0415
 
         started: list[dict[str, Any]] = []
         for project, rec, kind in todo[:MAX_PAGE_FIRES]:
@@ -835,7 +835,7 @@ class Scheduler:
     # -- event.on_publish (local) -------------------------------------------------------------------
     def _on_publish(self, signal: dict[str, Any]) -> None:
         """Listener of events.publish_done (on the loop): fire the matching OnPublish nodes."""
-        from flux_flows import hooks  # noqa: PLC0415
+        from flux_flows.core import hooks  # noqa: PLC0415
 
         try:
             matches = hooks.matching(self.flows, signal)
@@ -877,8 +877,9 @@ def page_data_folders(page: str, collection: str, project: str | None) -> list[t
     """[(project or None, folder)] watched by an event.page_data (sync: call it in a thread).
     A project flow: its project. A team / perso flow: the team page; a collection `per:
     project` of it is watched in every project that has the page data folder."""
-    from flux_flows import locations, page_data, page_store  # noqa: PLC0415
-    from flux_flows.store import FlowStoreError  # noqa: PLC0415
+    from flux_flows.infrastructure import locations, page_store  # noqa: PLC0415
+    from flux_flows.services import page_data  # noqa: PLC0415
+    from flux_flows.infrastructure.store import FlowStoreError  # noqa: PLC0415
 
     if project:
         folder, _, _ = page_data.locate(page, collection, project)

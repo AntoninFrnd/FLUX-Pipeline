@@ -1,5 +1,5 @@
 # P4 (2026-10-23): app/src/pages/flow_editor/portTypes.ts is the TS mirror of
-# flux_flows/types.py (refusal while dragging a link, 03_EDITEUR §5). No front test
+# flux_flows/core/types.py (refusal while dragging a link, 03_EDITEUR §5). No front test
 # runner: the TS literals are read as text and compared to the Python tables and to
 # the "types" of GET /flows/catalog.
 
@@ -9,7 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
-from flux_flows import types
+from flux_flows.core import types
 from flux_flows.nodes import registry
 
 TS = Path(__file__).resolve().parents[3] / "app" / "src" / "pages" / "flow_editor" / "portTypes.ts"

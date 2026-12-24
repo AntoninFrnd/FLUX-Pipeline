@@ -28,13 +28,13 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any, cast
 
-from flux_flows import patterns, resolver
-from flux_flows.model import SUBNET_TYPE, Flow, FlowSchemaError, Link, Node, iter_nodes, parse_flow, v1_limit_issues
+from flux_flows.core import patterns, resolver
+from flux_flows.core.model import SUBNET_TYPE, Flow, FlowSchemaError, Link, Node, iter_nodes, parse_flow, v1_limit_issues
 from flux_flows.nodes import registry
 from flux_flows.nodes.data import VALUE_TYPES, cast_literal
 from flux_flows.nodes.registry import NodeSpec, Port, flag_on
-from flux_flows.ports import ProjectSetupError, plugged_ports
-from flux_flows.types import can_connect
+from flux_flows.core.ports import ProjectSetupError, plugged_ports
+from flux_flows.core.types import can_connect
 
 ERROR, WARNING = "error", "warning"
 MIN_EVERY_S = 5  # hard minimum of a scan (01 §8, E_PARAM_INVALID below)
@@ -654,7 +654,7 @@ def _check_node_rules(net: _Net, nid: str, node: Node, issues: list[Issue]) -> N
     # data.value ``type`` is checked by its choices (VALUE_TYPES), in _check_nodes.
     if node.type == SCHEDULE:
         # Loaded at the call: the scheduler starts runs, and a run validates its flow.
-        from flux_flows import scheduler  # noqa: PLC0415
+        from flux_flows.services import scheduler  # noqa: PLC0415
 
         for pname in ("days", "time"):  # missed: checked by its choices
             problem = scheduler.schedule_param_error(pname, params.get(pname))
@@ -1194,7 +1194,7 @@ def _check_destructive(flow: Flow, issues: list[Issue], env: Env) -> None:
 
 def _check_pages(flow: Flow, issues: list[Issue], env: Env) -> None:
     """Page nodes: the page exists, and every linked button or field is still in it."""
-    from flux_flows import page_inputs  # noqa: PLC0415 - read at the call, like the modules above
+    from flux_flows.services import page_inputs  # noqa: PLC0415 - read at the call, like the modules above
 
     if env.page_lookup is None:
         return
@@ -1264,7 +1264,7 @@ def validate(flow: Flow, env: Env | None = None) -> list[Issue]:
     if env.page_lookup is not None:
         _check_pages(flow, issues, env)
     if env.page_links:
-        from flux_flows import page_links  # noqa: PLC0415
+        from flux_flows.services import page_links  # noqa: PLC0415
 
         for broken in page_links.broken_by(flow, env.page_links):
             issues.append(
@@ -1337,6 +1337,6 @@ def _ensure_team_nodes(flow: Flow) -> None:
         return
     # A team node the catalog has not loaded yet; a folder that cannot be read leaves it unknown.
     with contextlib.suppress(Exception):
-        from flux_flows.locations import team_nodes_dir  # noqa: PLC0415
+        from flux_flows.infrastructure.locations import team_nodes_dir  # noqa: PLC0415
 
         registry.load_team_nodes(team_nodes_dir())

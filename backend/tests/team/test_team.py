@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 import core.json_manager as jm
 from features.activity import api as cm
 from features.team import api as team_api
-from flux_flows.store import FlowStoreError
+from flux_flows.infrastructure.store import FlowStoreError
 from routers import team as team_router
 
 # Pin the JSON backend so a dev config flipped to sqlite does not fail these tests.

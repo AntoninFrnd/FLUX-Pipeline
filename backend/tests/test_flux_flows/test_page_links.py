@@ -8,8 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from flux_flows import page_links, page_store, pages, validate
-from flux_flows.model import parse_flow
+from flux_flows.core import pages
+from flux_flows.infrastructure import page_store
+from flux_flows.services import page_links, validate
+from flux_flows.core.model import parse_flow
 
 
 def _page() -> pages.Page:

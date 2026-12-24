@@ -47,8 +47,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
-from flux_flows import events, page_inputs, resolver, runs
-from flux_flows.model import SUBNET_TYPE, Flow, Node
+from flux_flows.core import resolver
+from flux_flows.infrastructure import events, runs
+from flux_flows.services import page_inputs
+from flux_flows.core.model import SUBNET_TYPE, Flow, Node
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import EXEC_KEY, NodeContext, NodeError
 from flux_flows.nodes.data import cast_literal
@@ -65,8 +67,8 @@ from flux_flows.nodes.operator import (
 )
 from flux_flows.nodes.registry import NodeSpec
 from flux_flows.nodes.subflow import FLOW_CALL, FLOW_OUTPUT
-from flux_flows.page_inputs import PAGE_NODE
-from flux_flows.ports import FlowJob, JobRefusedError, plugged_ports
+from flux_flows.services.page_inputs import PAGE_NODE
+from flux_flows.core.ports import FlowJob, JobRefusedError, plugged_ports
 
 log = logging.getLogger("flux.flows.engine")
 
@@ -154,7 +156,7 @@ def precheck(
     """(start event id, blocking issues): the validation of 01 §8 (P4). A type mismatch
     does not block a dry run; warnings never block."""
     # Loaded at the call: the validation reads the scheduler, which starts runs of this engine.
-    from flux_flows import validate  # noqa: PLC0415
+    from flux_flows.services import validate  # noqa: PLC0415
 
     found = validate.validate(flow, validate.Env(project=project))
     issues: list[dict[str, Any]] = [
@@ -487,7 +489,7 @@ class Run:
         if self._flow_loader is not None:
             return self._flow_loader(name, version)
         # Read at the call: the tests patch the locations module.
-        from flux_flows import locations, store  # noqa: PLC0415
+        from flux_flows.infrastructure import locations, store  # noqa: PLC0415
 
         roots = locations.roots_for(user=self.user, project=self.project)
         scope = store.resolve(roots, name)

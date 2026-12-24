@@ -37,7 +37,7 @@ def run_node(soft: str, node_type: str, port, params=None, inputs=None, out=None
             rec = h.run_flow(flow, mode=mode, checked=False)
         else:
             import asyncio
-            from flux_flows import engine
+            from flux_flows.services import engine
 
             async def scenario():
                 mgr = engine.manager()

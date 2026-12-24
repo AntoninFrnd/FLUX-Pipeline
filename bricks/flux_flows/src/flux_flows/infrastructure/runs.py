@@ -26,7 +26,7 @@ from typing import Any, cast
 
 from flux_runtime.files import replace_text
 
-from flux_flows.model import NAME_RE
+from flux_flows.core.model import NAME_RE
 
 RUN_STATUSES = ("queued", "running", "ok", "error", "cancelled", "interrupted", "skipped", "refused")
 NODE_STATES = ("idle", "running", "ok", "error", "error_handled", "skipped", "cancelled")
@@ -75,7 +75,7 @@ def now_iso() -> str:
 def runs_dir(scope: str, *, project: str | None = None, user: str | None = None) -> Path | None:
     """Folder of the run records of *scope*; None when it is unavailable (no FLUX_ROOT)."""
     # Read at the call: the tests patch the locations module.
-    from flux_flows import locations  # noqa: PLC0415
+    from flux_flows.infrastructure import locations  # noqa: PLC0415
 
     try:
         if scope in ("team", "shipped"):

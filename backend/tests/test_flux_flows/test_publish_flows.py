@@ -22,7 +22,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, store
+from flux_flows.infrastructure import locations, store
 from flux_flows.bridges import primitives, softs
 from tests.test_flux_flows import _flow_helpers as h
 
@@ -101,7 +101,7 @@ class PublishParity(unittest.TestCase):
                                                  "project": None, "perso": None}
         self._p = [mock.patch("core.paths.get_project_path", side_effect=lambda name: self.tmp / name),
                    mock.patch.object(locations, "roots_for", side_effect=roots),
-                   mock.patch("flux_flows.runs.runs_dir", return_value=None),
+                   mock.patch("flux_flows.infrastructure.runs.runs_dir", return_value=None),
                    mock.patch("flux_flows.bridges.session.find_instance", side_effect=self._find),
                    mock.patch("flux_flows.bridges.session.scene_of", return_value=""),
                    mock.patch.object(primitives, "ping", side_effect=lambda soft, port=None: {"ok": True,
@@ -143,7 +143,7 @@ class PublishParity(unittest.TestCase):
             calls.append(_SAME.get(soft, dict)(dict(bound.arguments)))
             return dict(result if result is not None else v1_result)
 
-        from flux_flows import publish_runner
+        from flux_flows.services import publish_runner
 
         real_run = publish_runner.run_publish
         self.verdicts: list = []
@@ -172,7 +172,7 @@ class PublishParity(unittest.TestCase):
 
     def test_switch_values(self) -> None:
         # Absent / unknown = v1: the flow never runs, a broken flow would not matter.
-        with mock.patch("flux_flows.publish_runner.run_publish") as runner:
+        with mock.patch("flux_flows.services.publish_runner.run_publish") as runner:
             for value in (None, "v3", "V1", ""):
                 with self.subTest(value=value):
                     r, calls = self._publish("nuke", value)

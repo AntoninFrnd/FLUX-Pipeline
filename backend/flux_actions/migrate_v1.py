@@ -30,8 +30,8 @@ from typing import Any
 import yaml
 from flux_core import CommandBase, OutputRef, get_command, load_action
 from flux_core.buffers import ActionBuffer, CommandBuffer, ParameterBuffer
-from flux_flows import store
-from flux_flows.model import LABEL_MAX, NAME_RE, RESERVED_NAMES, Flow, dump_flow, parse_flow
+from flux_flows.infrastructure import store
+from flux_flows.core.model import LABEL_MAX, NAME_RE, RESERVED_NAMES, Flow, dump_flow, parse_flow
 
 # Layout: one column per step (320 px, node width 240). Inside a column, each command then its
 # data.flow_input feeders, stacked with the editor's node height (v1_adapter.ts).
@@ -316,7 +316,7 @@ def migrate_shipped(
 ) -> list[dict[str, Any]]:
     """flux_actions/config/*.yml to shipped/legacy_<name>.flow.yml. Rewrites only on change."""
     # Imported here: registering the commands and locating Flows' folders is only needed to migrate.
-    from flux_flows import locations  # noqa: PLC0415
+    from flux_flows.infrastructure import locations  # noqa: PLC0415
 
     from flux_actions import commands as _commands  # noqa: F401, PLC0415  # pyright: ignore[reportUnusedImport]
 
@@ -348,7 +348,7 @@ def migrate_shipped(
 def migrate_team_config(*, user: str, dry_run: bool = True) -> dict[str, Any]:
     """POST /flows/migrate: the real config/ folders (rights checked by the router)."""
     # Imported here: the team's folders and commands are only needed to migrate.
-    from flux_flows import locations  # noqa: PLC0415
+    from flux_flows.infrastructure import locations  # noqa: PLC0415
 
     from flux_actions import catalog  # noqa: PLC0415
     from flux_actions import commands as _commands  # noqa: F401, PLC0415  # pyright: ignore[reportUnusedImport]

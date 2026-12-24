@@ -2,7 +2,7 @@
 (01_ARCHITECTURE §9, arbitration A9).
 
 features.activity.api.log_publish emits core.events PUBLISH_DONE, which
-event_wiring hands to flux_flows.events.publish_done. The scheduler listens to it and asks
+event_wiring hands to flux_flows.infrastructure.events.publish_done. The scheduler listens to it and asks
 this module which active flows want that publish. A local event: the flows run on
 the backend of the artist who publishes, without the host lock.
 type and version come from the name and the extension (publish_record); soft is sent
@@ -18,8 +18,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from flux_flows.patterns import PatternError, mask
-from flux_flows.publish_records import NAME_INFO_KEYS, publish_infos, publish_record, type_tags
+from flux_flows.core.patterns import PatternError, mask
+from flux_flows.core.publish_records import NAME_INFO_KEYS, publish_infos, publish_record, type_tags
 
 ON_PUBLISH = "event.on_publish"
 

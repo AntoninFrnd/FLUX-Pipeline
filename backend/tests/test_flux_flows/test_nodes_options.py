@@ -15,7 +15,7 @@ from unittest import mock
 
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
-from flux_flows.validate import validate
+from flux_flows.services.validate import validate
 from tests.test_flux_flows import _flow_helpers as helpers
 from tests.test_flux_flows._flow_helpers import flow
 

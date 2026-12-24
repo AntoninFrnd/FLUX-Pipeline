@@ -13,7 +13,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from flux_flows import engine, locations, publish_runner, store
+from flux_flows.infrastructure import locations, store
+from flux_flows.services import engine, publish_runner
 from flux_flows.bridges import primitives
 from flux_flows.nodes import registry
 from tests.test_flux_flows import _flow_helpers as h
@@ -45,7 +46,7 @@ class PublishRunner(unittest.TestCase):
                                                  "perso": None}
         self._p = [mock.patch("core.paths.get_project_path", side_effect=lambda name: self.tmp / name),
                    mock.patch.object(locations, "roots_for", side_effect=roots),
-                   mock.patch("flux_flows.runs.runs_dir", return_value=None)]
+                   mock.patch("flux_flows.infrastructure.runs.runs_dir", return_value=None)]
         for p in self._p:
             p.start()
         self.seen: dict = {}

@@ -13,9 +13,11 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, page_data, page_store, pages, rights
-from flux_flows.store import FlowStoreError
-from flux_flows import router as flows_router
+from flux_flows.core import pages
+from flux_flows.infrastructure import locations, page_store
+from flux_flows.services import page_data, rights
+from flux_flows.infrastructure.store import FlowStoreError
+from flux_flows.ui import router as flows_router
 
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201"
                     "a5d6f0e60000000049454e44ae426082")
@@ -234,7 +236,7 @@ class BoardV3(unittest.TestCase):
                 self._put({"type": "ink", "x": 0, "y": 0, **bad})
 
     def test_shipped_templates_are_valid(self) -> None:
-        from flux_flows import board_templates
+        from flux_flows.services import board_templates
 
         got = {t["id"]: t for t in board_templates.list_templates()}
         self.assertEqual(sorted(got), ["moodboard", "planning", "retro", "shotboard", "storyboard"])
@@ -245,7 +247,7 @@ class BoardV3(unittest.TestCase):
         self.assertEqual(sum(1 for i in got["storyboard"]["items"] if i.get("type") == "link"), 5)
 
     def test_bad_template(self) -> None:
-        from flux_flows import board_templates
+        from flux_flows.services import board_templates
 
         for data in ({"items": []}, {"board": 1, "items": [{"type": "note"}]},
                      {"board": 1, "items": [{"key": "a", "type": "note"}, {"key": "a", "type": "note"}]},
@@ -288,7 +290,7 @@ class BoardV5(unittest.TestCase):
                 self._put({"type": "shot", "target": sb, "ref": "shot:SEQ010/SH020", **bad})
 
     def test_templates_are_not_locked_by_default(self) -> None:
-        from flux_flows import board_templates
+        from flux_flows.services import board_templates
 
         for tpl in board_templates.list_templates():
             for item in tpl["items"]:
@@ -330,7 +332,7 @@ class BoardV4(unittest.TestCase):
                 self._put(bad)
 
     def test_comment_mentions_notify(self) -> None:
-        from flux_flows import board_mentions
+        from flux_flows.services import board_mentions
 
         calls = []
         with mock.patch("features.activity.api.get_user_list", return_value=["ADAM", "BOB", "CLEO"]), \

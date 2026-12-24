@@ -21,12 +21,12 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from flux_flows import locations
-from flux_flows.model import Flow, FlowSchemaError, InterfaceInput, Node, iter_nodes, load_flow_text
+from flux_flows.infrastructure import locations
+from flux_flows.core.model import Flow, FlowSchemaError, InterfaceInput, Node, iter_nodes, load_flow_text
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeContext, Value, Values
 from flux_flows.nodes.registry import NodeSpec, Port, port
-from flux_flows.store import SUFFIX
+from flux_flows.infrastructure.store import SUFFIX
 
 DCC_DIR = "dcc"
 # The team folder may sit on the share: it is scanned at most this often.

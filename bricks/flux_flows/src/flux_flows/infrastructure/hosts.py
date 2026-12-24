@@ -19,7 +19,7 @@ LOCK_NAME = "host.lock"
 def lock_path() -> Path | None:
     """config/extensions/runs/host.lock, None without FLUX_ROOT."""
     # Read at the call: the tests patch the locations module.
-    from flux_flows import locations  # noqa: PLC0415
+    from flux_flows.infrastructure import locations  # noqa: PLC0415
 
     try:
         return locations.extensions_dir() / "runs" / LOCK_NAME

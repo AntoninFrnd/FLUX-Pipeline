@@ -9,7 +9,7 @@ from pathlib import Path
 
 from flux_flows.nodes import registry
 from flux_flows.nodes.registry import NodeDefinitionError, flow_node, port
-from flux_flows.types import can_connect, is_valid_type
+from flux_flows.core.types import can_connect, is_valid_type
 
 
 class Types(unittest.TestCase):

@@ -19,8 +19,8 @@ from typing import Any, Protocol
 
 from flux_flows.nodes.contract import NodeContext, NodeError, text_of
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.patterns import PatternError, mask
-from flux_flows.publish_records import publish_record
+from flux_flows.core.patterns import PatternError, mask
+from flux_flows.core.publish_records import publish_record
 
 from flux_calendar.core.ports import Event
 

@@ -126,7 +126,7 @@ class MayaNodes(unittest.TestCase):
         self.assertIsInstance(MayaLiveSession(1), MayaLiveSession)
 
     def test_playblast_is_live_only(self) -> None:
-        from flux_flows import validate
+        from flux_flows.services import validate
 
         movie = (self.tmp / "a.mov").as_posix()
         flow = h.flow({"ev": "event.manual", "inst": ("session.may_instance", {"mode": "headless"}),

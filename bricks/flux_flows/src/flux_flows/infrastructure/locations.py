@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flux_flows.ports import plugged_ports
+from flux_flows.core.ports import plugged_ports
 
 SCOPES = ("perso", "project", "team", "shipped")  # resolution order, narrowest first
 WRITABLE_SCOPES = ("perso", "project", "team")
@@ -21,7 +21,7 @@ WRITABLE_SCOPES = ("perso", "project", "team")
 def shipped_dir() -> Path:
     """The flows that come with FLUX, read only."""
     # Same pattern as flux_actions/runner.py: backend.spec bundles the folder next to the package.
-    return Path(__file__).parent / "shipped"
+    return Path(__file__).parents[1] / "shipped"
 
 
 def extensions_dir() -> Path:

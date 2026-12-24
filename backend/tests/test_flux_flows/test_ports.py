@@ -12,7 +12,9 @@ import node_packs
 from core import dcc_instances
 from features.dispatcher import api as dispatcher_door
 from flow_ports import FluxFolders, plug_flow_ports
-from flux_flows import board_mentions, engine, hosts, locations, pages, ports, resolver, rights, switch, validate
+from flux_flows.core import pages, ports, resolver
+from flux_flows.infrastructure import hosts, locations, switch
+from flux_flows.services import board_mentions, engine, rights, validate
 from flux_flows.bridges import headless, primitives, session, softs
 from flux_flows.nodes import common
 

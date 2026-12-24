@@ -20,7 +20,7 @@ from typing import cast
 import yaml
 
 from flux_flows.bridges.extension import BridgeManifest, Extension
-from flux_flows.model import parse_flow
+from flux_flows.core.model import parse_flow
 
 INSTANCE = """\
 flux_flow: 2
@@ -111,7 +111,8 @@ def create_flows(
 
     An existing flow is kept unless *overwrite* (its revision is then bumped like any save).
     """
-    from flux_flows import dcc_nodes, store  # noqa: PLC0415  <the store and nodes build on the bridges>
+    from flux_flows.infrastructure import store  # noqa: PLC0415  <the store and nodes build on the bridges>
+    from flux_flows.services import dcc_nodes  # noqa: PLC0415  <the store and nodes build on the bridges>
 
     if not ext.ok:
         raise ValueError("; ".join(ext.errors) or "bridge invalide")

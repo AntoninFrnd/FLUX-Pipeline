@@ -11,8 +11,9 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, rights
-from flux_flows import router as flows_router
+from flux_flows.infrastructure import locations
+from flux_flows.services import rights
+from flux_flows.ui import router as flows_router
 
 
 def _doc(name: str = "daily", label: str = "Daily") -> dict:

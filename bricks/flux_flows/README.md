@@ -40,4 +40,4 @@ Command line, from `backend/`:
   127.0.0.1 only and applies the rule of the backend: a web page needs the API token (`X-Flux-Token`, WebSockets
   included), a local script does not. The token is `FLUX_API_TOKEN` when set, else a new one nobody else knows. The port
   is 8765 when free, else a free one, always written in `%APPDATA%/FLUX/flows_port`. The scheduler is off unless asked.
-  `python -m flux_flows.cli serve` plugs no host, so no guard: it refuses to start.
+  `python -m flux_flows.ui.cli serve` plugs no host, so no guard: it refuses to start.

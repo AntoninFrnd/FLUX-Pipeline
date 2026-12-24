@@ -30,9 +30,9 @@ from typing import Any, cast
 
 from flux_runtime.logs import get_logger
 
-from flux_flows.model import NODE_TYPE_RE
+from flux_flows.core.model import NODE_TYPE_RE
 from flux_flows.nodes.contract import Value, Values
-from flux_flows.types import catalog_types, is_valid_type
+from flux_flows.core.types import catalog_types, is_valid_type
 
 FAMILIES: tuple[str, ...] = (
     "event",
@@ -447,13 +447,13 @@ def get_node(node_type: str) -> NodeSpec | None:
     spec = get_core(node_type)
     if spec is not None:
         return spec
-    from flux_flows import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
+    from flux_flows.services import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
 
     return dcc_nodes.get_spec(node_type)
 
 
 def all_nodes() -> list[NodeSpec]:
-    from flux_flows import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
+    from flux_flows.services import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
 
     ensure_builtin()
     with _LOCK:

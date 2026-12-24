@@ -16,11 +16,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from flux_flows import locations, page_store, store
-from flux_flows.model import Flow, Node
+from flux_flows.infrastructure import locations, page_store, store
+from flux_flows.core.model import Flow, Node
 from flux_flows.nodes.contract import EXEC_KEY
-from flux_flows.pages import VALUE_KINDS, Page, iter_widgets
-from flux_flows.store import FlowStoreError
+from flux_flows.core.pages import VALUE_KINDS, Page, iter_widgets
+from flux_flows.infrastructure.store import FlowStoreError
 
 PAGE_NODE = "event.page_inputs"
 # Own output of the node, whatever the page (a widget with this id is left out). The

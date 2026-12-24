@@ -20,7 +20,7 @@ from typing import Any, Protocol
 from flux_flows.nodes.common import as_path
 from flux_flows.nodes.contract import NodeContext, NodeError, required_text, text_of
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.team_commands import REPLY_NAME
+from flux_flows.services.team_commands import REPLY_NAME
 
 from flux_activity.core.chat import Audience
 

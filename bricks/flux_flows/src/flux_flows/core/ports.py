@@ -228,5 +228,5 @@ def use_ports(ports: FlowPorts) -> None:
 def plugged_ports() -> FlowPorts:
     """The ports of the host; PortsNotPluggedError when it plugged none."""
     if _plugged is None:
-        raise PortsNotPluggedError("Flows has no host: call flux_flows.ports.use_ports before using it")
+        raise PortsNotPluggedError("Flows has no host: call flux_flows.core.ports.use_ports before using it")
     return _plugged

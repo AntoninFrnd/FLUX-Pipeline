@@ -26,7 +26,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 # The YAML emitters are the ones of flows, so pages and flows are written alike.
-from flux_flows.model import (
+from flux_flows.core.model import (
     FIELD_ID_RE,
     NAME_RE,
     Flow,
@@ -34,7 +34,7 @@ from flux_flows.model import (
     _scalar,  # pyright: ignore[reportPrivateUsage]
     iter_nodes,
 )
-from flux_flows.ports import plugged_ports
+from flux_flows.core.ports import plugged_ports
 
 PAGE_FORMAT = 1
 MAX_BYTES = 512 * 1024

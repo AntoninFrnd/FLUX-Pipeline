@@ -24,7 +24,7 @@ from typing import Any, cast
 from dcc import api as dcc_api
 
 from flux_flows.bridges import softs
-from flux_flows.ports import plugged_ports
+from flux_flows.core.ports import plugged_ports
 
 LOCAL_HOST = "127.0.0.1"
 

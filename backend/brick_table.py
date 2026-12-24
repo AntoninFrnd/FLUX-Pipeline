@@ -57,7 +57,7 @@ BRICKS: tuple[Brick, ...] = (
     Brick(
         "flows",
         "flux_flows",
-        (_route("flows_migrate", "Flows", "/flows"), _route("flows", "Flows", module="flux_flows.router")),
+        (_route("flows_migrate", "Flows", "/flows"), _route("flows", "Flows", module="flux_flows.ui.router")),
         cli="cli",
     ),
     Brick("activity", "flux_activity", (_route("activity", "Activity"),), ("flux_activity.flow_nodes",)),
