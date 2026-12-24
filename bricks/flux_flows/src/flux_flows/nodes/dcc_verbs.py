@@ -1,4 +1,6 @@
-"""Nodes made from the verbs a bridge declares. ZBrush is always released after its calls, even on error, timeout or cancel."""
+"""Nodes made from the verbs a bridge declares.
+
+ZBrush is always released after its calls, even on error, timeout or cancel."""
 
 from __future__ import annotations
 
