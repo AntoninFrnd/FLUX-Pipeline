@@ -564,7 +564,7 @@ export const api = {
     include_anim?:    boolean
     include_weights?: boolean
     include_uv?:      boolean
-    // Publisher preset options (ADR 0034): { preset: 'model' | 'rig' | 'anim', ... }.
+    // Publisher preset options (ADR 0034): { preset: 'anim' | 'camera' | 'light', ... }.
     options?:         Record<string, unknown>
     description?:     string
     user?:            string
@@ -603,28 +603,19 @@ export const api = {
     apiCall<{ ok: boolean; asset: string; version: string; root: string; warnings?: string[] }>(
       'POST', '/dcc/houdini/export-usd', payload),
 
-  // Look department (ADR 0019 A1b): the DCC exports its materials, the backend
-  // rewrites them into /<NAME>/mtl + bindings and publishes the look layer.
-  exportMayaLookUsd: (payload: {
+  // Model, look or rig of an asset: the software exports, FLUX checks, stores and assembles the asset.
+  // Refused with a 409: see usdRefusal().
+  publishUsdDepartment: (software: 'maya' | 'houdini', payload: {
     project_name: string
     filename:     string
-    fmt?:         string
-    scope?:       string
+    department:   UsdDepartment
+    nodes?:       string[]   // empty = the selection in the software
     description?: string
+    override_reason?: string
     user?:        string
     port?:        number
   }) =>
-    apiCall<LookExportResult>('POST', '/dcc/maya/export-usd-look', payload),
-
-  exportHoudiniLookUsd: (payload: {
-    project_name: string
-    filename:     string
-    lop_node?:    string
-    fmt?:         string
-    description?: string
-    user?:        string
-  }) =>
-    apiCall<LookExportResult>('POST', '/dcc/houdini/export-usd-look', payload),
+    apiCall<UsdPublishResult>('POST', `/dcc/${software}/publish-usd`, payload),
 
   // ZBrush
   publishZBrush: (payload: ZBrushPublishPayload) =>
@@ -1595,9 +1586,19 @@ export interface UsdTaskContribution {
   writer: 'light' | 'look'
   include: { geo: boolean; skel: boolean; anim: boolean; weights: boolean; uv: boolean }
 }
-export interface LookExportResult {
-  ok: boolean; asset: string; version: string; root: string
-  materials: number; bindings: number; warnings?: string[]
+export type UsdDepartment = 'model' | 'look' | 'rig'
+export interface UsdFinding { level: 'blocking' | 'warning'; code: string; where: string; message: string }
+export interface UsdPublishResult {
+  success: boolean; dest_path: string; message: string; version: string
+  warnings: string[]; findings: UsdFinding[]
+  // null = the asset could not be assembled (the last warning says why), the publish stands.
+  component: { files: string[]; waiting: string[]; findings: UsdFinding[] } | null
+}
+// Why the check refused a USD publish. needs_reason: only warnings, a reason lets it pass.
+export interface UsdRefusal { findings: UsdFinding[]; needs_reason: boolean }
+export function usdRefusal(error: unknown): UsdRefusal | null {
+  const detail = (error as { detail?: UsdRefusal } | null)?.detail
+  return detail && Array.isArray(detail.findings) ? detail : null
 }
 export interface UsdPrimNode {
   path: string; name: string; type: string; kind: string; purpose: string

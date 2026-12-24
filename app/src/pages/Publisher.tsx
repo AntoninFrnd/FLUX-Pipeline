@@ -9,7 +9,7 @@ import { Btn, SecTitle, Pill, Select, SelectTrigger, SelectContent, SelectItem, 
 import { ExportOptions } from '../components/shared/ExportOptions'
 import { schemaForExt, defaultOptions } from '../lib/mayaExportOptions'
 import { houdiniSchemaForExt } from '../lib/houdiniExportOptions'
-import { ANIMATED_PRESETS, USD_PRESET_SCHEMAS, defaultPresetOptions, presetForStep, exportedAttrs } from '../lib/usdPresetOptions'
+import { ANIMATED_PRESETS, USD_PRESET_SCHEMAS, defaultPresetOptions, nativeDepartment, presetForStep, exportedAttrs } from '../lib/usdPresetOptions'
 import type { UsdPreset } from '../lib/usdPresetOptions'
 import { zbrushSchemaForExt, defaultZbrushOptions } from '../lib/zbrushExportOptions'
 import { nukeSchemaForExt, defaultNukeOptions } from '../lib/nukeExportOptions'
@@ -18,11 +18,11 @@ import { PAINTER_OPTIONS, defaultPainterOptions } from '../lib/painterExportOpti
 import { MARI_OPTIONS, defaultMariOptions } from '../lib/mariExportOptions'
 import { DESIGNER_OPTIONS, defaultDesignerOptions } from '../lib/designerExportOptions'
 import { MARVELOUS_OPTIONS, defaultMarvelousOptions } from '../lib/marvelousExportOptions'
-import { api } from '../api/client'
+import { api, usdRefusal } from '../api/client'
 import { tasksOfStep } from '../api/client'
 import type { FluxTokens } from '../api/client'
 import { DEFAULT_VARIANT, LIVE_LABEL, buildAssetFilename, buildShotFilename, formatNumber, formatToken, getBaseName } from '../lib/fluxNaming'
-import type { DesignerPackage, MayaUsdPreview, MayaUsdTreeNode, PainterChannel, PainterPreset, UsdTaskContribution } from '../api/client'
+import type { DesignerPackage, MayaUsdPreview, MayaUsdTreeNode, PainterChannel, PainterPreset, UsdDepartment, UsdRefusal, UsdTaskContribution } from '../api/client'
 import { useProject } from '../ProjectContext'
 import { useWorkProfile } from '../WorkProfileContext'
 import { useVisibleDccs } from '../hooks/useVisibleDccs'
@@ -918,8 +918,6 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const usdContribution = mode === 'asset' ? usdDepartments[sel.step] : usdShotDepartments[sel.step]
   // FLUX writes the layered USD by default for a step that has a department.
   const usdLayers = (fluxWriter ?? !!usdContribution) && !!usdContribution
-  // The look department is written by its own exporter (materials, no geometry).
-  const usdLook = usdLayers && usdContribution?.writer === 'look'
   const usdInclude = usdContribution?.include
     ?? { geo: true, skel: true, anim: true, weights: true, uv: true }
   // USD preset FLUX writes for this task (ADR 0034): its own options, its own listing.
@@ -929,6 +927,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const fluxWritesUsd = usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)
   const usdPreset: UsdPreset | null = fluxWritesUsd
     ? presetForStep(sel.step, mode === 'shot') : null
+  const department = mode === 'asset' ? nativeDepartment(usdPreset) : null
+  const [refusal, setRefusal] = useState<UsdRefusal | null>(null)
+  const [overrideReason, setOverrideReason] = useState('')
   const [usdPresetOpts, setUsdPresetOpts] = useSessionState(PUB + 'usdPresetOpts', defaultPresetOptions)
   const [usdPreview, setUsdPreview] = useState<MayaUsdPreview | null>(null)
   const [usdPreviewBusy, setUsdPreviewBusy] = useState(false)
@@ -1332,7 +1333,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     setUsdPreviewBusy(true)
     setUsdPreviewErr('')
     try {
-      const r = await api.getMayaUsdPreview(usdPreset, mayaScope,
+      const r = await api.getMayaUsdPreview(usdPreset, department ? 'selection' : mayaScope,
         usdPreset === 'anim' ? frameStart : undefined, usdPreset === 'anim' ? frameEnd : undefined,
         readActiveInstancePort('Maya') ?? undefined)
       setUsdPreview(r)
@@ -1342,7 +1343,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     } finally {
       setUsdPreviewBusy(false)
     }
-  }, [dcc, usdPreset, mayaScope, frameStart, frameEnd])
+  }, [dcc, usdPreset, department, mayaScope, frameStart, frameEnd])
   const previewRef = useRef(fetchUsdPreview)
   previewRef.current = fetchUsdPreview
   useEffect(() => {
@@ -1363,6 +1364,31 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       return
     }
 
+    const publishDepartment = async (software: 'maya' | 'houdini', name: UsdDepartment) => {
+      try {
+        const res = await api.publishUsdDepartment(software, {
+          project_name:    project,
+          filename,
+          department:      name,
+          nodes:           software === 'houdini' && ropNodePath ? [ropNodePath] : [],
+          description:     description || undefined,
+          override_reason: overrideReason || undefined,
+          user:            settings?.username ?? undefined,
+          port:            readActiveInstancePort(dcc) ?? undefined,
+        })
+        setRefusal(null)
+        setOverrideReason('')
+        if (res.success) toast.success(publishedMessage(tr, filename, '.usd', res.version))
+        else toast.warning(res.message)
+        res.warnings.forEach(w => toast.warning(w))
+        res.component?.waiting.forEach(w => toast.warning(tr(`L'asset garde ses versions d'avant : ${w}`, `The asset keeps its previous versions: ${w}`)))
+      } catch (e) {
+        const refused = usdRefusal(e)
+        if (!refused) throw e
+        setRefusal(refused)
+      }
+    }
+
     setPublishing(true)
 
     try {
@@ -1373,25 +1399,12 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           toast.error(tr('Maya non connecté : ouvre Maya avec le bridge FLUX actif (commandPort 7001)', 'Maya not connected: open Maya with the FLUX bridge active (commandPort 7001)'))
           return
         }
-        if (usdLook && mode === 'asset' && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
-          const res = await api.exportMayaLookUsd({
-            project_name: project,
-            filename,
-            fmt:          exportExt.replace('.', ''),
-            scope:        mayaScope,
-            description:  description || undefined,
-            user:         settings?.username ?? undefined,
-            port:         readActiveInstancePort('Maya') ?? undefined,
-          })
-          toast.success(publishedMessage(tr, filename, exportExt, res.version) + tr(` · ${res.materials} matériau(x), ${res.bindings} liaison(s)`, ` · ${res.materials} material(s), ${res.bindings} binding(s)`))
-          res.warnings?.forEach(w => toast.warning(w))
-          return
-        }
+        if (department) { await publishDepartment('maya', department); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
           const assetName = shotCharacter ?? formatToken(sel.name)
           if (!assetName) { toast.error(tr('Choisis le perso animé (case Perso)', 'Pick the animated character (Character field)')); return }
-          // Preset options (ADR 0034): Maya runs the preset sweep (model / rig / anim).
-          const presetOptions = usdPreset && usdPreset !== 'look'
+          // Preset options (ADR 0034): Maya runs the preset sweep (anim / camera / light).
+          const presetOptions = usdPreset
             ? { preset: usdPreset, ...usdPresetOpts[usdPreset] } : undefined
           const picked = mode === 'shot' ? charInstances.filter(i => charChecked.has(i.node)) : []
           if (picked.length > 0) {
@@ -1459,19 +1472,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           toast.error(tr('Houdini non connecté : lance le serveur FLUX dans Houdini', 'Houdini not connected: start the FLUX server in Houdini'))
           return
         }
-        if (usdLook && mode === 'asset' && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
-          const res = await api.exportHoudiniLookUsd({
-            project_name: project,
-            filename,
-            lop_node:     ropNodePath || undefined,
-            fmt:          exportExt.replace('.', ''),
-            description:  description || undefined,
-            user:         settings?.username ?? undefined,
-          })
-          toast.success(publishedMessage(tr, filename, exportExt, res.version) + tr(` · ${res.materials} matériau(x), ${res.bindings} liaison(s)`, ` · ${res.materials} material(s), ${res.bindings} binding(s)`))
-          res.warnings?.forEach(w => toast.warning(w))
-          return
-        }
+        if (department) { await publishDepartment('houdini', department); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
           const assetName = shotCharacter ?? formatToken(sel.name)
           if (!assetName) { toast.error(tr('Choisis le perso animé (case Perso)', 'Pick the animated character (Character field)')); return }
@@ -1749,7 +1750,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     bridgeStatus.connected, nukeExportOpts, psExportOpts, painterOpts, mariOpts, texItems, texChecked,
     designerOpts, designerGraphs, graphChecked, outputChecked, marvelousOpts, marvelousFormats,
     mapRows, mapChecked, mapOpts, painterChannels, channelRows,
-    mayaConnected, mayaScope, mayaExportOpts, usdLayers, usdInclude, usdPreset, usdPresetOpts, sel, houdiniConnected, houExportOpts, houAttrMode, houAttrNames,
+    mayaConnected, mayaScope, mayaExportOpts, usdLayers, usdInclude, usdPreset, usdPresetOpts, department, overrideReason, sel, houdiniConnected, houExportOpts, houAttrMode, houAttrNames,
     seqLabelOf, shotLabelOf, tr,
   ])
 
@@ -1965,6 +1966,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   }, [dcc, publishing, handlePublish])
 
   const filename = buildFilename()
+  // A refusal is about one publish: another name starts afresh.
+  useEffect(() => { setRefusal(null); setOverrideReason('') }, [filename, exportExt])
   const layeredUsd = fluxWritesUsd && (dcc === 'Maya' || dcc === 'Houdini')
 
   // One connection indicator in the toolbar (ADR 0044). Ports, versions and setup steps
@@ -2322,7 +2325,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 options={formatsForDcc(dcc).map(ext => ({ value: ext, label: ext }))}
                 onChange={setExportExt}
               />
-              {dcc === 'Maya' && (
+              {dcc === 'Maya' && !department && (
                 <ExpandPicker title={tr('Ce qui est exporté', 'What is exported')}
                   value={mayaScope}
                   options={[{ value: 'scene', label: tr('Scène', 'Scene') }, { value: 'selection', label: tr('Sélection', 'Selection') }]}
@@ -2482,7 +2485,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             </div>
           )}
 
-          {/* À EXPORTER + ATTRIBUTS — Maya, FLUX writes: listing and attribute renamer. */}
+          {/* À EXPORTER + ATTRIBUTS — Maya, a USD department: listing of what will be exported. */}
           {dcc === 'Maya' && usdPreset && (
             <UsdPresetPanel
               preset={usdPreset}
@@ -2492,7 +2495,6 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
               connected={mayaConnected}
               opts={usdPresetOpts[usdPreset]}
               onRefresh={() => { void fetchUsdPreview() }}
-              onRenames={renames => setUsdPresetOpts(prev => ({ ...prev, [usdPreset]: { ...prev[usdPreset], renames } }))}
             />
           )}
 
@@ -2910,16 +2912,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                     {tr(`TASK ${sel.task} : département `, `TASK ${sel.task}: `)}<span style={{ fontFamily: 'var(--mono)' }}>{contribution.department}</span>
                     {tr(` de l'asset, ${contribution.what}. La task décide de ce qui est exporté.`, ` department of the asset, ${contribution.whatEn ?? contribution.what}. The task decides what is exported.`)}
                     {on
-                      ? (contribution.writer === 'look'
-                        ? tr(` FLUX lit les matériaux de ${dcc === 'Houdini' ? 'Solaris (LOP affiché ou chemin du node)' : 'la scène'} et écrit /NAME/mtl + les assignations sur /NAME/geo/render (textures .tx si converties).`,
-                             ` FLUX reads the materials from ${dcc === 'Houdini' ? 'Solaris (displayed LOP or node path)' : 'the scene'} and writes /NAME/mtl + the assignments on /NAME/geo/render (.tx textures if converted).`)
-                        : usdPreset === 'model'
-                          ? tr(' FLUX écrit la géo seule sous /NAME/geo/render (+ proxy auto) ; skeleton et poids viennent du rig.', ' FLUX writes the geo only under /NAME/geo/render (+ auto proxy); skeleton and weights come from the rig.')
-                          : usdPreset === 'rig'
-                            ? tr(' FLUX écrit /NAME/skel/Skeleton en rest pose et pose les poids de skin sur /NAME/geo/render du GEO publié (boneCapture dans Houdini).', ' FLUX writes /NAME/skel/Skeleton in rest pose and puts the skin weights on /NAME/geo/render of the published GEO (boneCapture in Houdini).')
-                            : usdPreset === 'anim'
-                              ? tr(' FLUX écrit /NAME/skel/Anim : les rotations des joints qui bougent, sans altérer la courbe.', ' FLUX writes /NAME/skel/Anim: the rotations of the joints that move, without altering the curve.')
-                              : tr(" FLUX extrait la scène et écrit /NAME/geo/render, /NAME/skel (structure du pipe).", ' FLUX extracts the scene and writes /NAME/geo/render, /NAME/skel (pipeline structure).'))
+                      ? (department
+                        ? tr(` ${dcc} exporte la sélection, FLUX nettoie et contrôle le fichier, puis assemble l'asset.`, ` ${dcc} exports the selection, FLUX cleans and checks the file, then assembles the asset.`)
+                        : tr(' FLUX écrit /NAME/skel/Anim : les rotations des joints qui bougent, sans altérer la courbe.', ' FLUX writes /NAME/skel/Anim: the rotations of the joints that move, without altering the curve.'))
                       : tr(` ${dcc} écrit le fichier tel quel (matériaux, blend shapes… mais structure non garantie).`, ` ${dcc} writes the file as is (materials, blend shapes… but structure not guaranteed).`)}
                   </>) : (
                     mode === 'shot'
@@ -2937,6 +2932,32 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
         </div>
       </div>
+
+      {refusal && (
+        <div style={{ borderTop: '1px solid var(--rule)', padding: '9px 20px', display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0, fontSize: 11 }}>
+          <div style={{ color: 'var(--err)' }}>
+            {refusal.needs_reason
+              ? tr('Rien n\'est publié. Pour publier quand même, écris pourquoi puis clique sur Publish :', 'Nothing is published. To publish anyway, write why, then click Publish:')
+              : tr('Rien n\'est publié : corrige ces problèmes.', 'Nothing is published: fix these problems.')}
+          </div>
+          {refusal.findings.map((f, i) => (
+            <div key={i} title={f.where} style={{ color: 'var(--ink-2)' }}>
+              <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-4)' }}>{f.code}</span> {f.message}
+            </div>
+          ))}
+          {refusal.needs_reason && (
+            <input
+              value={overrideReason}
+              onChange={e => setOverrideReason(e.target.value)}
+              placeholder={tr('Raison (gardée dans la note du publish)', 'Reason (kept in the publish note)')}
+              style={{
+                height: 26, background: 'var(--bg-deep)', border: '1px solid var(--rule-2)', borderRadius: 5,
+                padding: '0 8px', fontSize: 11, color: 'var(--ink)', boxShadow: 'var(--shadow-inset)', outline: 'none',
+              }}
+            />
+          )}
+        </div>
+      )}
 
       {/* Bottom bar: where it lands + actions */}
       <div style={{ borderTop: '1px solid var(--rule)', padding: '9px 20px', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
@@ -3005,7 +3026,7 @@ function PresetTreeNode({ node, depth }: { node: MayaUsdTreeNode; depth: number 
   )
 }
 
-function UsdPresetPanel({ preset, preview, busy, error, connected, opts, onRefresh, onRenames }: {
+function UsdPresetPanel({ preset, preview, busy, error, connected, opts, onRefresh }: {
   preset: UsdPreset
   preview: MayaUsdPreview | null
   busy: boolean
@@ -3013,15 +3034,10 @@ function UsdPresetPanel({ preset, preview, busy, error, connected, opts, onRefre
   connected: boolean
   opts: Record<string, unknown>
   onRefresh: () => void
-  onRenames: (renames: Record<string, string>) => void
 }) {
   const { tr } = useTr()
-  const renames = (opts.renames as Record<string, string> | undefined) ?? {}
   const items = preview?.items ?? []
-  const colorSets = preset === 'model'
-    ? Array.from(new Set(items.flatMap(i => i.color_sets ?? []))) : []
-  const attrs = exportedAttrs(preset, opts, colorSets)
-  const renamable = attrs.filter(a => a.rename)
+  const attrs = exportedAttrs(preset, opts)
 
   let summary = connected ? '' : tr('Maya non connecté', 'Maya not connected')
   if (preview) {
@@ -3120,60 +3136,20 @@ function UsdPresetPanel({ preset, preview, busy, error, connected, opts, onRefre
       )}
     </div>
 
-    <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
+    {attrs.length > 0 && <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
       <SecTitle>{tr('ATTRIBUTS EXPORTÉS', 'EXPORTED ATTRIBUTES')}</SecTitle>
-      {renamable.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-          <Btn ghost sm onClick={() => {
-            const next = { ...renames }
-            renamable.forEach(a => { if (a.houdiniName) next[a.key ?? a.usd] = a.houdiniName })
-            onRenames(next)
-          }}>{tr('Nomenclature Houdini', 'Houdini naming')}</Btn>
-          <Btn ghost sm onClick={() => onRenames({})}>{tr('Noms USD', 'USD names')}</Btn>
-        </div>
-      )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr)', gap: '4px 8px', alignItems: 'center' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)', gap: '4px 8px', alignItems: 'center' }}>
         <span className="cap" style={{ fontSize: 10.5 }}>USD</span>
-        <span className="cap" style={{ fontSize: 10.5 }}>{tr('Nom exporté', 'Exported name')}</span>
         <span className="cap" style={{ fontSize: 10.5 }}>{tr('Dans Houdini', 'In Houdini')}</span>
-        {attrs.map(a => {
-          const key = a.key ?? a.usd
-          const value = renames[key] ?? ''
-          return (
-            <div key={a.usd} style={{ display: 'contents' }}>
-              <span title={a.what} style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)',
-                                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.usd}</span>
-              {a.rename ? (
-                <input
-                  value={value}
-                  placeholder={key}
-                  onChange={e => onRenames({ ...renames, [key]: e.target.value.replace(/[^A-Za-z0-9_]/g, '') })}
-                  style={{
-                    height: 22, minWidth: 0, background: 'var(--bg-deep)', border: '1px solid var(--rule-2)',
-                    borderRadius: 5, padding: '0 6px', fontFamily: 'var(--mono)', fontSize: 11,
-                    color: 'var(--ink)', boxShadow: 'var(--shadow-inset)', outline: 'none',
-                  }}
-                />
-              ) : (
-                <span style={{ fontSize: 10.5, color: 'var(--ink-4)' }} title={a.what}>{tr('fixe', 'fixed')}</span>
-              )}
-              <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--accent-hi)',
-                             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {a.rename && value ? value : a.houdini}
-              </span>
-            </div>
-          )
-        })}
+        {attrs.map(a => (
+          <div key={a.usd} style={{ display: 'contents' }}>
+            <span title={a.what} style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)',
+                                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.usd}</span>
+            <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--accent-hi)',
+                           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.houdini}</span>
+          </div>
+        ))}
       </div>
-      <div className="lbl" style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 6, lineHeight: 1.5 }}>
-        {preset === 'rig'
-          ? tr("Houdini reconstruit boneCapture à partir de skel:jointIndices / jointWeights et du Skeleton (USD Skin Import, UsdSkel Character Import) : ces noms restent fixes. Les poids se posent sur la géo du GEO publié (et sur son proxy).",
-               'Houdini rebuilds boneCapture from skel:jointIndices / jointWeights and the Skeleton (USD Skin Import, UsdSkel Character Import): these names stay fixed. The weights go onto the geo of the published GEO (and onto its proxy).')
-          : preset === 'model'
-            ? tr("UV : st est le nom lu par les matériaux USD (UsdPreviewSurface) ; ne renomme en uv que pour un pipe 100 % Houdini. Un color set renommé Cd devient la couleur de point dans Houdini.",
-                 'UV: st is the name USD materials read (UsdPreviewSurface); rename it to uv only for a 100% Houdini pipe. A color set renamed Cd becomes the point color in Houdini.')
-            : tr('Attributs du schéma USD : noms fixes.', 'USD schema attributes: fixed names.')}
-      </div>
-    </div>
+    </div>}
   </>)
 }
