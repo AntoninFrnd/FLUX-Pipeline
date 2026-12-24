@@ -232,16 +232,17 @@ export function TaskDetail({
       <header className="task-head">
         <h3 title={title}>{title}</h3>
         {status}
-        <div role="tablist" className="task-tabs">
-          {tabs.map(({ key, label }) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
-          ))}
-        </div>
+        <span className="flex-1" />
         <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />
         <button className="task-icon" onClick={onClose} title={tr('Fermer', 'Close')} aria-label={tr('Fermer la tâche', 'Close the task')}>
           <X size={14} strokeWidth={1.75} />
         </button>
       </header>
+      <div role="tablist" className="task-tabs">
+        {tabs.map(({ key, label }) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </div>
 
       <div className="task-body" hidden={tab !== 'task'}>
         <MediaEmbed project={project || ''} relPath={refBasePath} unresolved={refError} color={color} fallbackImage={fallbackImage}
