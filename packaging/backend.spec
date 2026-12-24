@@ -84,6 +84,7 @@ app_datas = [
     # Shipped v2 flows (legacy_* today, publish_<soft> from P8): a folder = copied recursively.
     (str(ROOT / "bricks/flux_flows/src/flux_flows/shipped"), "flux_flows/shipped"),
     (str(ROOT / "backend/dcc/houdini/flux_houdini_server.py"), "dcc/houdini"),
+    (str(ROOT / "backend/dcc/houdini/usd_versions.py"), "dcc/houdini"),
     (str(ROOT / "backend/dcc/mari/mari_bridge.py"), "dcc/mari"),
     # Flows P6c: dcc_side templates of the extension bridges, copied by the installer.
     (str(ROOT / "bricks/flux_flows/src/flux_flows/bridges/templates/*_server.py"),

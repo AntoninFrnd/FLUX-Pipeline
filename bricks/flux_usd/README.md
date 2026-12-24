@@ -152,3 +152,14 @@ Limits: units are never converted, only compared. The content of a referenced US
 sublayers are merged. In an anim or cfx file, points without time
 samples are removed: they are the rest shape.
 The signature does not see points renumbered while the face indices stay the same, nor a part whose variants were all removed.
+
+## Frozen versions
+
+The files read each other through `live/`, which follows every publish. `resolver/` is a small USD plugin that opens
+other versions instead, written in the file named by `FLUX_USD_PINS`:
+`{"pins": {"../model/live/hero_live.usda": "../model/v003/hero_v003.usda"}}`, paths from the folder of that file.
+A version that is missing opens nothing, never `live/`. Without the plugin the same files open, on `live/`.
+
+It is compiled once per software, `python resolver/build.py HOUDINI_FOLDER OUTPUT_FOLDER` (Visual Studio Build Tools and
+CMake), and proven by `python resolver/tests/check_in_houdini.py HOUDINI_FOLDER OUTPUT_FOLDER`. After the variable or the
+file changes in an open session, call `RefreshContext` on the resolver, then reload the layers whose file moved.

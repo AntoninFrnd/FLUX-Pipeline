@@ -183,11 +183,45 @@ if pane is not None and pane.pwd() != here:
 ]]></script>
   </tool>
 
+  <tool name="flux_tool_usd_versions" label="FLUX USD versions" icon="LOP_stage">
+    <helpText><![CDATA[Keep the scene on the USD versions it shows now, move it to the newest ones, or let it follow live.]]></helpText>
+    <script scriptType="python"><![CDATA[
+import hou
+
+try:
+    import flux_usd_versions as versions
+except ImportError:
+    hou.ui.displayMessage("Connecte Houdini depuis FLUX, puis relance Houdini.", severity=hou.severityType.Error)
+    raise hou.InterruptedError()
+
+actions = (versions.freeze_scene, versions.update_scene, versions.release_scene)
+choice = hou.ui.displayMessage(
+    "Versions USD de cette scène",
+    help="Figer : la scène garde ce qu'elle affiche. Mettre à jour : elle passe aux dernières versions et y reste. "
+         "Suivre live : elle prend chaque nouvelle publication.",
+    buttons=("Figer", "Mettre à jour", "Suivre live", "Annuler"), default_choice=0, close_choice=3, title="FLUX")
+if choice < len(actions):
+    try:
+        report = actions[choice]()
+    except (ValueError, OSError) as exc:
+        hou.ui.displayMessage(str(exc), severity=hou.severityType.Error, title="FLUX")
+        raise hou.InterruptedError()
+    if report is None:
+        hou.ui.setStatusMessage("FLUX : la scène suit live")
+    else:
+        lines = [version.name for version in report.pins.values()]
+        lines += [f"{live.name} : reste sur live, sa version est inconnue" for live in report.left_on_live]
+        notice = "" if versions.has_resolver() else "\nLe resolver FLUX n'est pas chargé : la scène affiche encore live."
+        hou.ui.displayMessage(f"{len(report.pins)} fichiers figés{notice}", details="\n".join(lines), title="FLUX")
+]]></script>
+  </tool>
+
   <toolshelf name="flux" label="FLUX">
     <memberTool name="flux_tool_import"/>
     <memberTool name="flux_tool_export"/>
     <memberTool name="flux_tool_shot"/>
     <memberTool name="flux_tool_work"/>
+    <memberTool name="flux_tool_usd_versions"/>
     <memberTool name="flux_tool_unreal_live"/>
   </toolshelf>
 </shelfDocument>
