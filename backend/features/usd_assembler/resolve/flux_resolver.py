@@ -210,29 +210,6 @@ class FluxResolver:
                 for ver, i in self._scan(name, step, task, variant).items()}
 
     # ── contextual suggestions (feed the assembler comboboxes) ──────────────────
-    def list_steps(self, name: str) -> list[str]:
-        """Step folders of asset *name* (usd/, work/ never a step); [] when unknown."""
-        try:
-            root = self._asset_root(name)
-        except ResolveError:
-            return []
-        return [p.name for p in _subdirs(root, RESERVED_DIRS)]
-
-    def list_tasks(self, name: str, step: str = "") -> list[str]:
-        """Task folders of *name* (under *step*, or under every step)."""
-        try:
-            root = self._asset_root(name)
-        except ResolveError:
-            return []
-        steps = [root / step] if step else _subdirs(root, RESERVED_DIRS)
-        return sorted({t.name for s in steps for t in _subdirs(s, RESERVED_TASK_DIRS)})
-
-    def list_variants(self, name: str, step: str, task: str = "") -> list[str]:
-        try:
-            return sorted({v for _, v, _ in self._variant_dirs(name, step, task)})
-        except ResolveError:
-            return []
-
     def list_publish_bases(self, name: str, step: str, task: str = "") -> list[dict]:
         """Every published USD base of *name*/*step*: ``[{"base", "task", "variant"}]``.
 

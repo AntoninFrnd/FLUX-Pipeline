@@ -31,6 +31,7 @@ from flux_folders import (
 )
 from flux_folders import relative_path as tokens_relative_path
 from flux_naming.tokens import TokensDocument
+from flux_work import SOFTWARE_EXTS
 
 __all__ = [
     "PROJECT_SCHEMA",
@@ -207,12 +208,12 @@ def list_shots(project_path: Path, seq_number: int | None = None) -> list[str]:
 
 def find_task_folder(project_path: Path, request: TaskFolderRequest) -> TaskFolder:
     """Where a folder made by hand would go; ValueError with the reason when a name is refused."""
-    return TaskFolders(_TokenStore()).find(project_path, request)
+    return TaskFolders(_TokenStore(), SOFTWARE_EXTS).find(project_path, request)
 
 
 def create_task_folder(project_path: Path, request: TaskFolderRequest) -> TaskFolder:
     """Create a task folder by hand; ValueError, or FileExistsError when it is there."""
-    return TaskFolders(_TokenStore()).create(project_path, request)
+    return TaskFolders(_TokenStore(), SOFTWARE_EXTS).create(project_path, request)
 
 
 # ── locks ─────────────────────────────────────────────────────────────────────

@@ -101,31 +101,6 @@ def _resolver_for(project: str | None):
     return name, FluxResolver(project_path)
 
 
-@router.get("/steps")
-async def list_usd_steps(asset: str, project: str | None = None) -> dict:
-    """Steps published under *asset*: feeds the slot step combobox."""
-    name, resolver = _resolver_for(project)
-    return {"project": name, "asset": asset, "steps": resolver.list_steps(asset)}
-
-
-@router.get("/tasks")
-async def list_usd_tasks(asset: str, step: str = "", project: str | None = None) -> dict:
-    """Tasks published for *asset* (optionally scoped to *step*)."""
-    name, resolver = _resolver_for(project)
-    return {"project": name, "asset": asset, "step": step,
-            "tasks": resolver.list_tasks(asset, step)}
-
-
-@router.get("/variants")
-async def list_usd_variants(
-    asset: str, step: str, task: str = "", project: str | None = None
-) -> dict:
-    """Variants published for *asset*/*step* (optionally one *task*)."""
-    name, resolver = _resolver_for(project)
-    return {"project": name, "asset": asset, "step": step, "task": task,
-            "variants": resolver.list_variants(asset, step, task)}
-
-
 def _library(project_path: Path) -> dict:
     from features.usd_assembler.library import build_library
 

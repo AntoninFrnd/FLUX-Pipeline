@@ -61,7 +61,7 @@ class Versions(unittest.TestCase):
         with self.assertRaises(ws.WorkError):
             ws.reserve_version(self.folder, rig, author="adam", ext=".hip")
         with self.assertRaises(ws.WorkError):
-            ws.reserve_version(self.folder, replace(rig, software="blender"), author="adam")
+            ws.reserve_version(self.folder, replace(rig, software="unreal"), author="adam")
 
     def test_concurrent_reservations_never_share_a_number(self):
         got, lock = [], threading.Lock()

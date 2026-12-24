@@ -6,6 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, tasksOfStep, type FluxTokens, type TaskFolderEntity, type WorkSoftware } from '../../api/client'
+import { WORK_SOFTWARES } from '../../lib/workScenes'
 import { useTr } from '../../i18n'
 import '../../pages/Production/tracking.css'
 
@@ -99,8 +100,7 @@ export function TaskFolderDialog({ project, entity, initialStep = '', onClose, o
               <span>{tr('Dossier de travail', 'Work folder')}</span>
               <select value={software} disabled={busy} onChange={e => setSoftware(e.target.value as WorkSoftware | '')}>
                 <option value="">{tr('Non', 'No')}</option>
-                <option value="maya">Maya</option>
-                <option value="houdini">Houdini</option>
+                {WORK_SOFTWARES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
           </details>

@@ -1,9 +1,9 @@
-"""FLUX Work: versions of a Maya or Houdini work scene (ADR 0051, 0090, 0103: one work = one scene).
+"""FLUX Work: versions of a work scene, whatever its software (ADR 0051, 0090, 0103: one work = one scene).
 
 One folder per entity, software and step::
 
-    assets/<type>/<name>/work/<maya|houdini>/<step>/
-    shots/[<ep>/]<seq>/[<shot>/]work/<maya|houdini>/<step>/
+    assets/<type>/<name>/work/<software>/<step>/
+    shots/[<ep>/]<seq>/[<shot>/]work/<software>/<step>/
         w000.hip + w000.json       template (version 0), copied by FLUX
         w001.hipnc + w001.json ... versions, never overwritten, no LIVE
         lock.json                  indicative lock (who, host, since)
@@ -20,6 +20,7 @@ Where the task folder lives (project tokens and layout) is the pipe's business: 
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import os
 import re
@@ -53,14 +54,34 @@ TASK_CATEGORY = {"cfx": "Sop", "fx": "Sop", "light": "Lop", "render": "Lop"}
 PROJECT_TEMPLATES = ("template", "houdini_work")
 # Scene extensions, by Houdini license.
 HIP_EXTS = (".hip", ".hiplc", ".hipnc")
-# Scene extensions a version may have, by software.
-MAYA_EXTS = (".ma", ".mb")
-SOFTWARE_EXTS = {"houdini": HIP_EXTS, "maya": MAYA_EXTS}
-SCENE_EXTS = (*HIP_EXTS, *MAYA_EXTS)
+# Softwares with work scenes and the extensions of their scenes, the default one first. Unreal is not one: its scenes
+# live inside an Unreal project and cannot be copied out of it.
+SOFTWARE_EXTS = {
+    "houdini": HIP_EXTS,
+    "maya": (".ma", ".mb"),
+    "blender": (".blend",),
+    "zbrush": (".zpr", ".ztl"),
+    "substance_painter": (".spp",),
+    "substance_designer": (".sbs",),
+    "mari": (".mra",),
+    "marvelous": (".zprj",),
+    "nuke": (".nk", ".nknc"),
+    "photoshop": (".psd", ".psb"),
+}
+SCENE_EXTS = tuple(itertools.chain.from_iterable(SOFTWARE_EXTS.values()))
 
 
 class WorkError(ValueError):
     """Bad request on the work store (unknown task, bad name, wrong state)."""
+
+
+def software_of(scene: str | Path) -> str:
+    """The software that writes files like *scene*, empty when it is no work scene."""
+    ext = Path(scene).suffix.lower()
+    for software, exts in SOFTWARE_EXTS.items():
+        if ext in exts:
+            return software
+    return ""
 
 
 def hip_ext_for_license(category: str) -> str:
@@ -156,8 +177,8 @@ def reserve_version(
     """Take the next number by creating ``wNNN.json`` exclusively (state ``writing``).
 
     Two hosts asking at the same time get two different numbers. *template* reserves ``w000`` (refused when it
-    already exists). *ext* = scene extension (default: .ma for Maya, the one of *license* for Houdini). Returns the
-    manifest + the path to write (``scene``).
+    already exists). *ext* = scene extension (default: the one of *license* for Houdini, else the first of
+    the software). Returns the manifest + the path to write (``scene``).
     """
     folder = Path(folder)
     allowed = SOFTWARE_EXTS.get(ref.software)

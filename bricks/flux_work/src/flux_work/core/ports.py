@@ -1,6 +1,6 @@
 """What the FLUX Work engine asks of the pipe it runs in (ADR 0096, engine + ports).
 
-The FLUX backend plugs in the pipeline index of a project (flux_system) and the running Maya and Houdini. The brick's
+The FLUX backend plugs in the pipeline index of a project (flux_system) and the running softwares. The brick's
 own command line plugs in no index (the cleaner walks the project).
 """
 
@@ -23,13 +23,14 @@ IndexedDirs = Callable[[Path], list[str] | None]
 
 @dataclass(frozen=True)
 class SceneState:
-    """The scene open in the software. *path* is empty for a scene never saved."""
+    """The scene open in the software. *path* is empty for a scene never saved, *modified* is None when the software
+    does not tell whether there is work to save."""
 
     path: str
     ext: str
     software_version: str = ""
     license: str = ""
-    modified: bool = False
+    modified: bool | None = False
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,7 @@ class SessionError(Exception):
 
 
 class Session(Protocol):
-    """One running Maya or Houdini. Every method raises SessionError."""
+    """One running software. Every method raises SessionError."""
 
     def state(self) -> SceneState:
         """The open scene."""

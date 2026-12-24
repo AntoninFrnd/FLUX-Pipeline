@@ -230,6 +230,14 @@ def _do_export(config: dict[str, Any]) -> dict[str, Any]:
         return {"status": "error", "msg": str(exc)}
 
 
+def _project_path(project: Any) -> str:
+    """The file of the open project, empty before its first save."""
+    try:
+        return str(project.file_path() or "")
+    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
+        return ""
+
+
 def _do_info() -> dict[str, Any]:
     """Texture sets of the open project (Publisher: choose what to export)."""
     if not _SP_AVAILABLE:
@@ -252,12 +260,11 @@ def _do_info() -> dict[str, Any]:
             except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
                 item["resolution"] = 0
             sets.append(item)
-        name = ""
-        with contextlib.suppress(Exception):
-            name = os.path.basename(_project.file_path() or "")
+        path = _project_path(_project)
         return {
             "status": "ok",
-            "project": name,
+            "project": os.path.basename(path),
+            "path": path,
             "texture_sets": sets,
             "presets": _presets(),
             "channels": _channels(_ts),
@@ -364,13 +371,6 @@ def _secret() -> str:
         with open(os.path.splitext(os.path.abspath(__file__))[0] + ".json", encoding="utf-8") as fh:
             return str(json.load(fh).get("secret") or "")
     except (OSError, ValueError, NameError):
-        return ""
-
-
-def _project_path(_project: Any) -> str:
-    try:
-        return str(_project.file_path() or "")
-    except Exception:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         return ""
 
 

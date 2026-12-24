@@ -1,4 +1,4 @@
-"""FLUX Work (ADR 0051, 0090, 0103): versions of a Maya or Houdini work scene, for the FLUX Work HDA and Production.
+"""FLUX Work (ADR 0051, 0090, 0103): versions of the work scenes, for the FLUX Work HDA, Production and the Publisher.
 
 Metadata and the template copy only: the software writes its scene itself (ADR 0005). Mounted at /work.
 """
@@ -12,12 +12,13 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from core import config, paths, tokens_store
+from dcc.bridge_sessions import bridge_session
 from dcc.work_sessions import HoudiniSession, MayaSession
 from fastapi import APIRouter, HTTPException
 from features.production import api as production_store
 from features.work import api as work_api
 from flux_runtime.logs import get_logger
-from flux_work import Session
+from flux_work import Session, SessionError
 from pydantic import BaseModel
 from utils.user_utils import is_valid_user_name
 
@@ -78,8 +79,15 @@ class CommitRequest(TaskRef):
 
 class SaveRequest(TaskRef):
     comment: str = ""
-    port: int | None = None  # the Maya chosen in FLUX
+    port: int | None = None  # the instance chosen in FLUX
     confirmed: bool = False  # the artist answered the questions of a first call
+
+
+class AddRequest(TaskRef):
+    """*path*: the scene file of the artist; its extension gives the software."""
+
+    path: str
+    comment: str = ""
 
 
 class ResumeRequest(TaskRef):
@@ -121,7 +129,12 @@ def _folder(ref: TaskRef) -> Path:
 async def _session(software: str, port: int | None) -> Session:
     if software == "maya":
         return MayaSession(await maya_target(port))
-    return HoudiniSession()
+    if software == "houdini":
+        return HoudiniSession()
+    try:
+        return bridge_session(software, port)
+    except SessionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 def _author(author: str) -> str:
@@ -215,7 +228,7 @@ async def work_status(
 
 @router.post("/versions")
 async def work_versions(req: TaskRef) -> dict[str, Any]:
-    """The saved scenes of a step, Maya and Houdini together, newest first."""
+    """The saved scenes of a step, every software together, newest first."""
     project_path = _project_path(req.project)
     return {"versions": await _run(lambda: work_api.work_versions(project_path, req.work_ref()))}
 
@@ -242,6 +255,26 @@ async def work_save(req: SaveRequest) -> dict[str, Any]:
     if saved["saved"]:
         await _run(lambda: _ensure_artist(req.project, author))
     return saved
+
+
+@router.post("/add")
+async def work_add(req: AddRequest) -> dict[str, Any]:
+    """Copy a scene file of the artist as the next version of a work."""
+    source = Path(req.path)
+    software = work_api.software_of(source)
+    if not software:
+        raise HTTPException(status_code=400, detail=f"{source.name} n'est pas une scene de travail")
+    ref = req.model_copy(update={"software": software})
+    folder = _folder(ref)
+    author = _author("")
+
+    added = await _run(
+        lambda: work_api.add_scene(
+            folder, ref.work_ref(), source, author=author, host=socket.gethostname(), comment=req.comment
+        )
+    )
+    await _run(lambda: _ensure_artist(req.project, author))
+    return added
 
 
 @router.post("/resume")
