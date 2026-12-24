@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
-from dcc.houdini.hda.hda_common import READER_CODE
+from dcc.houdini.hda.hda_common import READER_CODE, icon_file
 from dcc.houdini.project_root import PROJECT_ROOT_CODE
 
 log = get_logger(__name__)
@@ -234,9 +234,7 @@ def on_loaded(node):
 def _build_code(hda_path: str) -> str:
     """Return the Python code string that creates the HDA inside Houdini."""
 
-    # FLUX logo used as the HDA node icon (embedded as a section → portable).
-    from pathlib import Path as _P
-    icon_path = str(_P(__file__).parents[3] / "resources" / "shelves" / "houdini" / "flux_hda.svg")
+    icon_path = icon_file("import")
 
     # Keep the artists' settings when the HDA is rebuilt (live 2026-09-18).
     from dcc.houdini.hda.preserve_instances import RESTORE, snapshot

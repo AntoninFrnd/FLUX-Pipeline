@@ -4,7 +4,7 @@
   <!-- This file IS the source; shelf install copies it to houdiniX.Y/toolbar.  -->
   <!-- Edit here, then reinstall the Houdini shelf from the FLUX Shelf Manager. -->
 
-  <tool name="flux_tool_window" label="FLUX" icon="BUTTONS_list">
+  <tool name="flux_tool_window" label="FLUX" icon="__BACKEND__/resources/shelves/icons/flux_window.svg">
     <helpText><![CDATA[Import an asset or a shot, publish the selected node: USD and classic formats.]]></helpText>
     <script scriptType="python"><![CDATA[
 import sys
@@ -198,7 +198,7 @@ if pane is not None and pane.pwd() != here:
 ]]></script>
   </tool>
 
-  <tool name="flux_tool_usd_versions" label="FLUX USD versions" icon="LOP_stage">
+  <tool name="flux_tool_usd_versions" label="FLUX USD versions" icon="__BACKEND__/resources/shelves/icons/flux_versions.svg">
     <helpText><![CDATA[Keep the scene on the USD versions it shows now, move it to the newest ones, or let it follow live.]]></helpText>
     <script scriptType="python"><![CDATA[
 import hou

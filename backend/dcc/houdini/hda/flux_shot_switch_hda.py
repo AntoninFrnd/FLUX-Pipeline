@@ -340,7 +340,9 @@ def _build_code(hda_path: str) -> str:
 
     _snapshot = snapshot('hou.lopNodeTypeCategory()', NODE_NAME).replace("{{", "{").replace("}}", "}")
     _restore = RESTORE
-    from dcc.houdini.hda.hda_common import FINALIZE as _finalize, ICON_PATH as icon_path
+    from dcc.houdini.hda.hda_common import FINALIZE as _finalize, icon_file
+
+    icon_path = icon_file("shot")
 
     return f'''
 import hou

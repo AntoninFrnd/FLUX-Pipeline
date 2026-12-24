@@ -1,7 +1,7 @@
 """
 FLUX - pieces shared by the Houdini HDA builders (V9-08, L8).
 
-ICON_PATH   the FLUX logo embedded as the IconSVG section (Houdini 22 draws SVG, not PNG).
+icon_file   the drawing of a node, embedded as its IconSVG section (Houdini 22 draws SVG, not PNG).
 FINALIZE    end of a LOP builder script run inside Houdini: once ``_asset`` (the new HDA
             node), ``_PM_CODE`` (its PythonModule), ``_ptg`` (parm interface),
             ``_ICON_PATH`` and ``_HDA_PATH`` exist, it writes the Python sections, the
@@ -185,7 +185,13 @@ def on_created(node):
 
 READER_CODE = Path(__file__).with_name("project_reader.py").read_text("utf-8") + _IMPORT_NODE
 
-ICON_PATH = str(Path(__file__).parents[3] / "resources" / "shelves" / "houdini" / "flux_hda.svg")
+_ICONS = Path(__file__).parents[3] / "resources" / "shelves" / "icons"
+
+
+def icon_file(tool: str) -> str:
+    """The icon of a FLUX node or shelf tool ("import", "shot"...), the same drawing in every software."""
+    return str(_ICONS / f"flux_{tool}.svg")
+
 
 FINALIZE = """
 _def = _asset.type().definition()

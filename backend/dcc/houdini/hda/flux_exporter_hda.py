@@ -322,7 +322,9 @@ _CONTAINERS = {
 
 def _build_code(hda_path: str, context: str) -> str:
     from dcc.houdini.hda.hda_common import FINALIZE as _finalize  # noqa: PLC0415, N811 - loaded when used
-    from dcc.houdini.hda.hda_common import ICON_PATH as icon_path  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.hda_common import icon_file  # noqa: PLC0415 - loaded when used
+
+    icon_path = icon_file("export")
     from dcc.houdini.hda.preserve_instances import RESTORE, snapshot  # noqa: PLC0415 - loaded when used
 
     category, container = _CONTAINERS[context]

@@ -16,7 +16,7 @@ HDA `flux_importer` (2026-09-17) : parm `source_mode` = Publish (tokens) / Bibli
 
 Layout d'assembly (2026-09-17) : `houdini_layout.collect_layout(name)` lit les matrices locales des instances `<set>/<type>/<instance>` sur le stage du node LOP selectionne (sinon display node) et les renvoie au backend (`features/usd/decor_edit.py` ecrit le layer). Rien n'est ecrit par Houdini.
 
-Icone des HDA FLUX (2026-09-19) : section `IconSVG` = `resources/shelves/houdini/flux_hda.svg`, `setIcon("opdef:.?IconSVG")`. Pas de PNG en `IconImage` : Houdini 22 ne le dessine pas.
+Icone des HDA FLUX (2026-09-19) : section `IconSVG` = `resources/shelves/icons/flux_<outil>.svg` (un dessin par outil, le meme dans Maya en PNG et dans la page Shelf), `setIcon("opdef:.?IconSVG")`. Pas de PNG en `IconImage` : Houdini 22 ne le dessine pas.
 
 FLUX Import /stage importe un asset par son fichier component, sans choix par fichier : le node garde le prim, l'affichage (proxy / geo complete) et le chargement de la geo. Un HDA construit avant ce changement montre encore le dossier "Contenu du component", sans effet : reinstaller le HDA.
 
