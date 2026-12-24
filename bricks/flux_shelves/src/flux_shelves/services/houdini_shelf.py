@@ -6,7 +6,6 @@ keeps the HDAs, the Houdini autostart still uses them (its own uninstall removes
 
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -18,6 +17,9 @@ from flux_shelves.core.ports import Houdini
 from flux_shelves.infrastructure.user_dirs import UserDirs
 
 log = get_logger(__name__)
+
+# Where the shelf file names the FLUX backend, which its buttons import.
+_BACKEND_MARK = "__BACKEND__"
 
 
 class HdaInstaller(Protocol):
@@ -50,7 +52,10 @@ class HoudiniShelf:
         destination = self.dirs.houdini_toolbar_dir(version) / HOUDINI_SHELF_FILE
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(self.source, destination)
+            # The source is <backend>/resources/shelves/houdini/Flux.shelf.
+            backend = self.source.parents[3].as_posix()
+            shelf = self.source.read_text(encoding="utf-8").replace(_BACKEND_MARK, backend)
+            destination.write_text(shelf, encoding="utf-8")
             log.info("Shelf installed: %s → %s", self.source.name, destination)
         except OSError as exc:
             log.error("Shelf install failed: %s", exc)

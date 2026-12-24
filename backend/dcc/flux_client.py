@@ -1,4 +1,4 @@
-"""What the publish buttons of Maya and Houdini ask the running FLUX, and how its answer reads.
+"""What the buttons and the window of Maya and Houdini ask the running FLUX, and how its answer reads.
 
 Standard library only: it runs inside both programs. The checks and the naming stay in FLUX.
 """
@@ -16,6 +16,9 @@ from typing import Any, cast
 
 NOT_RUNNING = "FLUX n'est pas ouvert : démarre FLUX puis réessaie."
 _DEFAULT_PORT = 8765
+# An object, or a list for some routes.
+_Json = Any
+
 _ASK_TIMEOUT = 5.0
 # The software exports the file while FLUX waits for it.
 _PUBLISH_TIMEOUT = 900.0
@@ -40,9 +43,30 @@ class Answer:
 
 
 def guess_scene(scene: str) -> dict[str, Any]:
-    """Project and asset entity that the scene file is named after, "" where unknown, and the step of each
-    department under "steps". Raises FluxError."""
+    """Project and entity (asset or shot) that the scene file is named after, "" where unknown, and the step of each
+    department of an asset under "steps". Raises FluxError."""
     return _request("/dcc/publish-usd/guess", query={"scene": scene})
+
+
+def read_project(project: str) -> dict[str, Any]:
+    """Every project under "projects", and the assets, shots and tasks of *project* under "tokens". Raises FluxError."""
+    return {"project": project, **_request("/dcc/houdini/importer/tokens", query={"project": project})}
+
+
+def list_files(software: str, project: str, entity: dict[str, str]) -> dict[str, Any]:
+    """What *software* can import of *entity*: "assembled" and "products". Raises FluxError."""
+    return _request(f"/dcc-window/{urllib.parse.quote(project)}/files", query={"software": software, **entity})
+
+
+def list_elements(project: str, shot: dict[str, str]) -> list[str]:
+    """The copies of the breakdown that *shot* shows: "hero01". Raises FluxError."""
+    route = f"/usd-assembly/{urllib.parse.quote(project)}/shot/{urllib.parse.quote(shot['shot'])}/elements"
+    return [element["name"] for element in _request(route, query={"parent": shot["seq"]})]
+
+
+def send(route: str, body: dict[str, Any]) -> dict[str, Any]:
+    """Ask for an import or an export, which FLUX does in this program. Raises FluxError."""
+    return _request(route, body=body)
 
 
 def publish_name(entity: dict[str, str]) -> str:
@@ -94,7 +118,7 @@ def _port() -> int:
         return _DEFAULT_PORT
 
 
-def _request(path: str, query: dict[str, str] | None = None, body: dict[str, Any] | None = None) -> dict[str, Any]:
+def _request(path: str, query: dict[str, str] | None = None, body: dict[str, Any] | None = None) -> _Json:
     url = f"http://127.0.0.1:{_port()}{path}"
     if query:
         url += "?" + urllib.parse.urlencode(query)

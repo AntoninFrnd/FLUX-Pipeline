@@ -69,7 +69,7 @@ class HoudiniShelfTests(_Tmp):
     def setUp(self):
         super().setUp()
         self.source = self.root / "Flux.shelf"
-        self.source.write_text("<shelfDocument/>")
+        self.source.write_text("<shelfDocument>__BACKEND__</shelfDocument>")
         self.toolbar = self.root / "docs" / "houdini21.0" / "toolbar"
 
     def shelf(self, hdas, houdini=None):
@@ -80,7 +80,8 @@ class HoudiniShelfTests(_Tmp):
         ok, message = self.shelf(hdas).install("21.0")
         self.assertEqual(hdas.calls, ["21.0"])
         self.assertTrue(ok)
-        self.assertTrue((self.toolbar / "Flux.shelf").is_file())
+        installed = (self.toolbar / "Flux.shelf").read_text()
+        self.assertEqual(installed, f"<shelfDocument>{self.source.parents[3].as_posix()}</shelfDocument>")
         self.assertIn("HDAs installed", message)
 
     def test_hda_failure_or_exception_does_not_fail_shelf(self):
