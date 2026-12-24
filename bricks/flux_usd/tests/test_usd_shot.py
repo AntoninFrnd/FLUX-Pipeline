@@ -74,7 +74,11 @@ over "assets"
 {{
     over "char"
     {{
-        over "{name}"
+        over "{name}" (
+            variants = {{
+                string lod = "high"
+            }}
+        )
         {{
             matrix4d xformOp:transform.timeSamples = {{
                 1: ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), ({start}, 0, 0, 1)),

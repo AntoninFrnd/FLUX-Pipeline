@@ -38,6 +38,7 @@ from flux_usd.services.assembly.sequences import (
     play_images,
     sequence_warnings,
 )
+from flux_usd.services.assembly.shot_fitting import check_cached_lods
 
 _Stages = dict[Element, Usd.Stage]
 _Sequences = dict[Element, Sequence]
@@ -63,7 +64,7 @@ def build_shot(plan: ShotPlan, folder: Path) -> BuildReport:
 
     generated = _generated_layers(plan, stages, sequences)
     warnings = [
-        *_shot_warnings(plan, generated),
+        *_shot_warnings(plan, generated, stages),
         *_unplaced_animations(plan, stages),
         *other_drive_files([*(copy.file for copy in plan.copies), *files], folder),
     ]
@@ -191,12 +192,16 @@ def _write_sequences(generated: dict[str, Sdf.Layer], sequences: _Sequences, fol
     return files
 
 
-def _shot_warnings(plan: ShotPlan, generated: dict[str, Sdf.Layer]) -> list[Finding]:
+def _shot_warnings(plan: ShotPlan, generated: dict[str, Sdf.Layer], stages: _Stages) -> list[Finding]:
     """What the assembled shot shows, before it is written."""
     entry = _entry_layer(plan, {department: layer.identifier for department, layer in generated.items()})
     shot = open_unloaded(entry)
     copies = {plan.prim_of(copy): copy for copy in plan.copies}
-    return [*lost_variants(shot, copies), *_missing_elements(plan, shot)]
+    return [
+        *lost_variants(shot, copies),
+        *_missing_elements(plan, shot),
+        *check_cached_lods(entry, shot, stages),
+    ]
 
 
 def _missing_elements(plan: ShotPlan, shot: Usd.Stage) -> Iterator[Finding]:

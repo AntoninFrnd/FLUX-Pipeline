@@ -36,6 +36,8 @@ CURVES = frozenset({"BasisCurves", "NurbsCurves"})
 MATERIALS = frozenset({"Material", "NodeGraph", "Shader"})
 VOLUMES = frozenset({"Field3DAsset", "OpenVDBAsset", "Volume"})
 
+# The variant set of the levels of detail: only meshes have some, never the hair.
+LOD_SET = "lod"
 # customData of the root prim: {"retiredVariants": {"model": ["damaged"]}}
 RETIRED_VARIANTS = "retiredVariants"
 

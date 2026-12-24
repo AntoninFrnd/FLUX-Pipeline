@@ -28,6 +28,7 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 | `services/assembly/sequences.py` | an element in one file per image, read as USD value clips |
 | `services/assembly/layers.py` | what the three builders share: files that cannot be read, new layers, copies of an asset |
 | `services/assembly/fitting.py` | do the departments fit together: removed, changed and new parts, skin weights, UV sets, joints, units, default variants |
+| `services/assembly/shot_fitting.py` | do the caches of a shot go with its assets: LOD |
 | `services/assembly/variants.py` | the variants of an asset, nested sets and retired names included |
 | `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component`, `build-assembly`, `build-shot` |
 
@@ -100,6 +101,10 @@ shot reads them as value clips, `<file_stem>_fx_smoke01_topology.usda` and `..._
 they are and USD opens only those it shows. Whole numbers only. A missing image blocks (`missingImage`). Three images are
 opened, whatever their number: `changingPrims` warns when they do not hold the same prims, `stillImages` when nothing in
 them has a time. Measured with 300 images of 200 000 points (720 MB): the shot is built in 0.03 s and opened in 0.01 s.
+
+A point cache only fits the LOD it was made on: `clean_file(..., lod="high")`, or `--lod high`, writes it in the anim or cfx
+file, above the choice of the layout. `cacheLod` warns when a cache of meshes does not say it, or when something stronger
+picks another one. A groom cache needs none: only meshes have LODs.
 
 In `elements`, anim files go under `animation`, cfx files under `simulation`, fx files under `fx`.
 
