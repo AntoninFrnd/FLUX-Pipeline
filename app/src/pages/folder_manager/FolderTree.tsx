@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { api } from '../../api/client'
 import { useSessionState } from '../../hooks/useSessionState'
 import { useTr } from '../../i18n'
-import { carriesFiles, droppedPaths } from '../../lib/droppedFiles'
+import { carriesFiles, droppedItems } from '../../lib/droppedFiles'
 import { moveTreeFocus } from '../../lib/treeKeys'
 import { useFolderManager, type NavLevel } from './shared'
 
@@ -117,7 +117,7 @@ function useFolderDrop(project: string, subpath: string[]) {
     fm.dragRef.current = null
 
     const dest = { project, subpath }
-    if (!dragged) { void fm.bringIn(droppedPaths(e), dest); return }
+    if (!dragged) { void fm.bringIn(droppedItems(e), dest); return }
 
     const target = pathOf(project, subpath)
     const source = pathOf(dragged.project, dragged.subpath)

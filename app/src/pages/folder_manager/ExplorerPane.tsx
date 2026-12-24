@@ -11,7 +11,7 @@ import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Copy, Lock, Plus, Search, X } from 'lucide-react'
 import { NewProjectDialog } from '../Production/CreateMenu'
-import { carriesFiles, droppedPaths } from '../../lib/droppedFiles'
+import { carriesFiles, droppedItems } from '../../lib/droppedFiles'
 import { api } from '../../api/client'
 import type { FluxEntityTokens, LoadTargets } from '../../api/client'
 import { TaskFolderDialog } from '../../components/shared/TaskFolderDialog'
@@ -563,7 +563,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
     const p = fm.dragRef.current
     fm.dragRef.current = null
     if (nav.kind !== 'inside') return
-    if (!p) { void fm.bringIn(droppedPaths(e), { project: nav.project, subpath: destSub }); return }
+    if (!p) { void fm.bringIn(droppedItems(e), { project: nav.project, subpath: destSub }); return }
     // A folder dropped onto itself is skipped (the rest of the selection still goes in).
     const names = p.project === nav.project
       ? p.names.filter(n => !sameSub([...p.subpath, n], destSub))

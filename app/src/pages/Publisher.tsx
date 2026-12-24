@@ -5,6 +5,7 @@ import { SoftwareSelector } from '../components/shared/SoftwareSelector'
 import { ExpandPicker } from '../components/shared/ExpandPicker'
 import { ProjectPicker } from '../components/shared/ProjectPicker'
 import { carriesFiles, droppedFilePaths } from '../lib/droppedFiles'
+import type { PublishPrefill } from '../lib/folderDrop'
 import { ConnectionPill } from '../components/shared/ConnectionPill'
 import { Btn, SecTitle, Pill, Select, SelectTrigger, SelectContent, SelectItem, Popover, PopoverTrigger, PopoverContent } from '../components/shared/ui'
 import { ExportOptions } from '../components/shared/ExportOptions'
@@ -974,15 +975,20 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     window.dispatchEvent(new Event('flux:refresh'))
   }, [project, tokenArchive, reloadTokens, tr])
 
+  const publishLocalFiles = (paths: string[]) => {
+    changeDcc('Fichier local')
+    setLocalFiles(paths)
+    setSourcePath(paths[0])
+  }
+
   // "Publish here" from Production — prefill project + mode + composer once.
   useEffect(() => {
-    const prefill = (location.state as {
-      prefill?: { project?: string; mode?: PublishMode; sel?: Record<string, string> }
-    } | null)?.prefill
+    const prefill = (location.state as { prefill?: Partial<PublishPrefill> } | null)?.prefill
     if (!prefill) return
     if (prefill.project && prefill.project !== project) setProject(prefill.project)
     if (prefill.mode) setMode(prefill.mode)
     if (prefill.sel) setSel({ ...EMPTY_SEL, ...prefill.sel })
+    if (prefill.files?.length) publishLocalFiles(prefill.files)
   }, [location.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sequences (shot mode)
@@ -2024,9 +2030,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const publishDropped = async (e: React.DragEvent) => {
     const paths = await droppedFilePaths(e)
     if (!paths.length) { toast.info(tr('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
-    changeDcc('Fichier local')
-    setLocalFiles(paths)
-    setSourcePath(paths[0])
+    publishLocalFiles(paths)
   }
 
   // ── Render ──────────────────────────────────────────────────────────────────

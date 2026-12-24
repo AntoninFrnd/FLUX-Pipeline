@@ -18,13 +18,6 @@ import { ago } from '../tool_pages/links'
 // The softwares FLUX has a starting scene for.
 const STARTABLE: WorkSoftware[] = ['maya', 'houdini']
 
-/** The work a task panel shows: an asset (type, name), a shot (seq, shot) or a sequence (seq). */
-export function workTask(project: string, task: string, kind: 'asset' | 'shot' | 'seq', type: string, name: string): WorkTask {
-  if (kind === 'asset') return { project, task, type, name }
-  if (kind === 'shot') return { project, task, seq: type, shot: name }
-  return { project, task, seq: name }
-}
-
 /** The button to work on the task; with *history*, the list of its saved scenes instead.
  *  *published*: the published files of the task, newest first, they tell its software while it has no saved scene. */
 export function WorkFiles({ work, published = [], history = false }: { work: WorkTask; published?: string[]; history?: boolean }) {

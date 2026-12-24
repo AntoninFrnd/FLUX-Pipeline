@@ -6,9 +6,13 @@ export function carriesFiles(e: DragEvent): boolean {
   return e.dataTransfer.types.includes('Files')
 }
 
-/** Paths of what was dropped, folders kept as folders. Empty outside the FLUX app. */
-export function droppedPaths(e: DragEvent): string[] {
-  return pathsOf([...e.dataTransfer.files])
+export interface Dropped {
+  paths: string[]            // what was dropped, folders kept as folders; empty outside the FLUX app
+  files: Promise<string[]>   // every file, the content of the folders included
+}
+
+export function droppedItems(e: DragEvent): Dropped {
+  return { paths: pathsOf([...e.dataTransfer.files]), files: droppedFilePaths(e) }
 }
 
 /** Paths of every dropped file, the content of the folders included. */

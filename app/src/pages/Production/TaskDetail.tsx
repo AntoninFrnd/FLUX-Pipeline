@@ -19,6 +19,9 @@ import { openInKeyframe } from '../../lib/keyframe'
 import { useI18n, useTr } from '../../i18n'
 import { useProject } from '../../ProjectContext'
 import { RetakeBox, TaskThread, useRoles } from './TaskThread'
+import { carriesFiles, droppedFilePaths } from '../../lib/droppedFiles'
+import { softwareOfScene } from '../../lib/taskSoftware'
+import { addSceneFiles, workTask } from '../../lib/workScenes'
 import { taskThread } from './threadParts'
 import { assigneeIncludes } from './tracking'
 import { useSettings } from '../../hooks/useSettings'
@@ -33,7 +36,7 @@ import { publishOfVersion, publishVersion, sortPublishes } from './taskPublishes
 import { LiveVersionsOfFiles } from '../../components/shared/LiveVersion'
 import { makeRef, type EntityRef } from '../../lib/contracts'
 import { OpenInMenu } from '../../components/shared/OpenInMenu'
-import { WorkFiles, workTask } from './WorkFiles'
+import { WorkFiles } from './WorkFiles'
 import { TaskUsd, usdReadiness, useUsd } from './TaskUsd'
 
 type TaskTab = 'task' | 'retakes' | 'versions' | 'usd' | 'advanced'
@@ -178,13 +181,13 @@ export function TaskDetail({
 
   // Open the Publisher with the composer pre-filled from this step / task, ready to
   // publish (ADR 0097 slots). Assets → asset mode; shots / seqs → shot mode.
-  const goPublishHere = () => {
+  const goPublishHere = (files: string[] = []) => {
     const step = sel.task || task.step_tokens[0] || task.name || ''
     const taskTok = subtaskFilter || ''      // empty: the Publisher takes the step's default task
     if (entityKind === 'asset') {
       navigate('/publisher', { state: { prefill: {
         project, mode: 'asset',
-        sel: { type: asset.type, name: asset.name, step, task: taskTok, variant: '' },
+        sel: { type: asset.type, name: asset.name, step, task: taskTok, variant: '' }, files,
       } } })
     } else {
       // shot: type = seq name, name = shot name; seq: name = seq name (shot left blank)
@@ -192,9 +195,25 @@ export function TaskDetail({
       const shot = entityKind === 'shot' ? asset.name : ''
       navigate('/publisher', { state: { prefill: {
         project, mode: 'shot',
-        sel: { seq, shot, step, task: taskTok, variant: '' },
+        sel: { seq, shot, step, task: taskTok, variant: '' }, files,
       } } })
     }
+  }
+
+  // Files or folders dropped from Windows: a scene is the next work version, anything else goes to the Publisher.
+  const [dropping, setDropping] = useState(false)
+  const [droppedScenes, setDroppedScenes] = useState(0)
+  const takeDrop = async (e: React.DragEvent) => {
+    const paths = await droppedFilePaths(e)
+    if (!paths.length) { toast.info(tr('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+
+    const scenes = work ? paths.filter(softwareOfScene) : []
+    const others = paths.filter(path => !scenes.includes(path))
+    if (work && scenes.length) {
+      await addSceneFiles(tr, work, scenes, '')
+      setDroppedScenes(count => count + scenes.length)
+    }
+    if (others.length) goPublishHere(others)
   }
 
   const artist = (subtaskFilter ? asset.step_details?.[`${task.name}|${subtaskFilter}`]?.assignee : undefined)
@@ -206,7 +225,10 @@ export function TaskDetail({
   }
 
   return (
-    <section className="task-panel" aria-label={title}>
+    <section className="task-panel" aria-label={title} data-dropping={dropping || undefined}
+      onDragOver={e => { if (carriesFiles(e)) { e.preventDefault(); setDropping(true) } }}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false) }}
+      onDrop={e => { setDropping(false); if (carriesFiles(e)) { e.preventDefault(); void takeDrop(e) } }}>
       <header className="task-head">
         <h3 title={title}>{title}</h3>
         {status}
@@ -228,9 +250,9 @@ export function TaskDetail({
         <div className="task-act">
           {artist ? <span className="task-artist">{artist}</span>
             : <button type="button" className="task-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}
-          {work && <WorkFiles work={work} published={sortedPublishes.map(publish => publish.path ?? '')} />}
+          {work && <WorkFiles key={droppedScenes} work={work} published={sortedPublishes.map(publish => publish.path ?? '')} />}
           <div className="task-actions">
-            <button onClick={goPublishHere} className="task-btn"><UploadCloud size={13} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
+            <button onClick={() => goPublishHere()} className="task-btn"><UploadCloud size={13} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
             {selPublish && <OpenInMenu project={project || ''} relPath={selPublish.path ?? ''} label={`${tr('Importer', 'Import')} ${selVersion}`.trim()} />}
           </div>
           {detail.notes?.trim() && <p className="task-note" title={detail.notes}>{detail.notes}</p>}
@@ -686,9 +708,13 @@ function MediaEmbed({ project, relPath, unresolved, color, context, fallbackImag
     e.dataTransfer.dropEffect = 'copy'
     if (!dragOver) setDragOver(true)
   }
+  // Files without any image or video are left to the panel around, which publishes them.
   const onDrop = (e: React.DragEvent) => {
-    e.preventDefault(); e.stopPropagation()
+    e.preventDefault()
     setDragOver(false)
+    const files = [...e.dataTransfer.files]
+    if (files.length && !files.some(isAcceptedMedia)) return
+    e.stopPropagation()
     if (e.dataTransfer.files?.length) void doUpload(e.dataTransfer.files)
     else toast.error(t('prod.refNoFile'))
   }

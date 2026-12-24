@@ -25,6 +25,13 @@ export function workSoftwareNamed(name: string): WorkSoftware | undefined {
 /** The instance chosen in the launcher. */
 export const workPort = (software: WorkSoftware): number | null => readActiveInstancePort(DCC_STATUS_KEYS[software])
 
+/** The work a task panel shows: an asset (type, name), a shot (seq, shot) or a sequence (seq). */
+export function workTask(project: string, task: string, kind: 'asset' | 'shot' | 'seq', type: string, name: string): WorkTask {
+  if (kind === 'asset') return { project, task, type, name }
+  if (kind === 'shot') return { project, task, seq: type, shot: name }
+  return { project, task, seq: name }
+}
+
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 export function workQuestionText(tr: Tr, question: WorkQuestion): string {

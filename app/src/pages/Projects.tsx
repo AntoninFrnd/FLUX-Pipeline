@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ProjectPicker } from '../components/shared/ProjectPicker'
 import { toast } from 'sonner'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Star, LayoutGrid, Clock, Archive,
   X, Trash2, Copy, RotateCcw,
@@ -10,6 +10,10 @@ import {
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { PublishNote } from '../components/shared/PublishNote'
 import { api, type FluxTokens } from '../api/client'
+import type { Dropped } from '../lib/droppedFiles'
+import { folderDrop } from '../lib/folderDrop'
+import { softwareOfScene } from '../lib/taskSoftware'
+import { addSceneFiles, errorText, workTask } from '../lib/workScenes'
 import type { Preset } from '../types'
 import { useProject } from '../ProjectContext'
 import { useSettings } from '../hooks/useSettings'
@@ -578,6 +582,7 @@ export function Projects() {
   // project (in the active view) makes it the active project everywhere.
   const { project: activeProject, projects, setProject: setActiveProject, refreshProjects } = useProject()
   const { settings } = useSettings()
+  const navigate = useNavigate()
   const dccStatus = useDccStatus()
   const location = useLocation()
   const { tr } = useTr()
@@ -804,9 +809,25 @@ export function Projects() {
     return ok
   }, [forgetSaved, pushUndo, bumpFs])
 
-  // Files or folders dropped from Windows: copied, like a drop between two disks.
-  const bringIn = useCallback(async (paths: string[], dest: TransferDest) => {
+  // Files or folders dropped from Windows. On an asset, a shot or a step they go to the Publisher; a scene on a work folder is
+  // its next version; anywhere else they are copied.
+  const bringIn = useCallback(async ({ paths, files }: Dropped, dest: TransferDest) => {
     if (!paths.length) { toast.info(trNow('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+    try {
+      const drop = folderDrop(dest.project, dest.subpath, await api.tokensOfFolder(dest.project, dest.subpath))
+      if (drop.kind === 'publish') {
+        navigate('/publisher', { state: { prefill: { ...drop.prefill, files: await files } } })
+        return
+      }
+      if (drop.kind === 'work' && paths.every(softwareOfScene)) {
+        await addSceneFiles(trNow, workTask(dest.project, drop.step, drop.entity, drop.type, drop.name), paths, '')
+        bumpFs()
+        return
+      }
+    } catch (e) {
+      toast.error(errorText(e))
+      return
+    }
     const actions: UndoAction[] = []
     for (const path of paths) {
       try {
@@ -820,7 +841,7 @@ export function Projects() {
     pushUndo({ label: trNow(`copie (${actions.length})`, `copy (${actions.length})`), actions })
     toast.success(trNow(`${actions.length} élément(s) copié(s)`, `${actions.length} item(s) copied`))
     bumpFs()
-  }, [pushUndo, bumpFs])
+  }, [pushUndo, bumpFs, navigate])
 
   const shared: FolderManagerShared = useMemo(() => ({
     workspace: settings?.workspace,

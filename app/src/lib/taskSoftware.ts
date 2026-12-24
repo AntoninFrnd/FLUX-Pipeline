@@ -16,10 +16,15 @@ const SOFTWARE_OF_STEP: [RegExp, WorkSoftware][] = [
   [/^sculpt/, 'zbrush'],
 ]
 
+/** The software a scene file belongs to; null for any other file. */
+export function softwareOfScene(file: string): WorkSoftware | null {
+  return SOFTWARE_OF_SCENE[(file.split('.').pop() ?? '').toLowerCase()] ?? null
+}
+
 /** *files*: the files of the task, newest first. A format several softwares read (usd, abc, fbx) decides nothing. */
 export function softwareOfTask(step: string, files: string[]): WorkSoftware {
   for (const file of files) {
-    const software = SOFTWARE_OF_SCENE[(file.split('.').pop() ?? '').toLowerCase()]
+    const software = softwareOfScene(file)
     if (software) return software
   }
   return SOFTWARE_OF_STEP.find(([name]) => name.test(step.toLowerCase()))?.[1] ?? 'maya'

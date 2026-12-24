@@ -3,6 +3,7 @@
 
 import { createContext, useContext } from 'react'
 import type { MutableRefObject } from 'react'
+import type { Dropped } from '../../lib/droppedFiles'
 import type { DccStatusMap } from '../../types'
 import { trNow } from '../../i18n'
 
@@ -167,7 +168,7 @@ export interface FolderManagerShared {
   showSetup:     boolean
   dragRef:       MutableRefObject<DragPayload | null>
   transfer:      (src: TransferSource, dest: TransferDest, op: 'move' | 'copy') => Promise<number>
-  bringIn:       (paths: string[], dest: TransferDest) => Promise<void>
+  bringIn:       (dropped: Dropped, dest: TransferDest) => Promise<void>
 }
 
 export const FolderManagerContext = createContext<FolderManagerShared | null>(null)
