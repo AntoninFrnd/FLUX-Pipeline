@@ -48,8 +48,9 @@ export function presetForStep(step: string, shot = false): UsdPreset | null {
   return ({ geo: 'model', rig: 'rig', anim: 'anim', shading: 'look' } as Record<string, UsdPreset>)[step] ?? null
 }
 
-// The departments of an asset that the software exports itself, checked by FLUX.
-export function nativeDepartment(preset: UsdPreset | null): UsdDepartment | null {
+// What the software exports itself, checked by FLUX: the departments of an asset, the animation of a shot.
+export function nativeDepartment(preset: UsdPreset | null, shot = false): UsdDepartment | null {
+  if (shot) return preset === 'anim' ? preset : null
   return preset === 'model' || preset === 'look' || preset === 'rig' ? preset : null
 }
 

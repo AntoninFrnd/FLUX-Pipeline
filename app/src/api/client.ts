@@ -604,13 +604,21 @@ export const api = {
     apiCall<{ ok: boolean; asset: string; version: string; root: string; warnings?: string[] }>(
       'POST', '/dcc/houdini/export-usd', payload),
 
-  // Model, look or rig of an asset: the software exports, FLUX checks, stores and assembles the asset.
+  // The characters and props of a shot whose animation is published one by one.
+  getShotElements: (project: string, sequence: string, shot: string) =>
+    apiCall<ShotElement[]>(
+      'GET', `/usd-assembly/${encodeURIComponent(project)}/shot/${encodeURIComponent(shot)}/elements?parent=${encodeURIComponent(sequence)}`),
+
+  // A department of an asset, or an animated element of a shot: the software exports, FLUX checks, stores and
+  // assembles the asset or the shot.
   // Refused with a 409: see usdRefusal().
   publishUsdDepartment: (software: 'maya' | 'houdini', payload: {
     project_name: string
     filename:     string
     department:   UsdDepartment
+    element?:     string     // in a shot: hero01
     nodes?:       string[]   // empty = the selection in the software
+    frame_range?: [number, number]
     description?: string
     override_reason?: string
     user?:        string
@@ -1481,12 +1489,13 @@ export interface UsdTaskContribution {
   writer: 'native' | 'light'
   include: { geo: boolean; skel: boolean; anim: boolean; weights: boolean; uv: boolean }
 }
-export type UsdDepartment = 'model' | 'look' | 'rig'
+export type UsdDepartment = 'model' | 'look' | 'rig' | 'anim'
+export interface ShotElement { name: string; asset: string; prim: string }
 export interface UsdFinding { level: 'blocking' | 'warning'; code: string; where: string; message: string }
 export interface UsdPublishResult {
   success: boolean; dest_path: string; message: string; version: string
   warnings: string[]; findings: UsdFinding[]
-  // null = the asset could not be assembled (the last warning says why), the publish stands.
+  // null = the asset or the shot could not be assembled (the last warning says why), the publish stands.
   component: { files: string[]; waiting: string[]; findings: UsdFinding[] } | null
 }
 // Why the check refused a USD publish. needs_reason: only warnings, a reason lets it pass.

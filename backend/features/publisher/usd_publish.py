@@ -110,7 +110,8 @@ def publish_usd_department(
     """Publish what *export* writes in the file it is given.
 
     Raises ValueError when the request does not name a department of a known asset or an element of a shot,
-    UsdPublishRefusedError when the check refuses, PublishError when a file cannot be read or written, and what *export* raises.
+    UsdPublishRefusedError when the check refuses, PublishError when a file cannot be read or written, and what
+    *export* raises.
     """
     target = _find_target(request)
     folder = store.resolve_folder(request.project_path, f"{request.filename}.usd")
@@ -125,7 +126,8 @@ def publish_usd_department(
         scene = export(exported)
         prepared = staging / f"{request.filename}.usd"
         problems = usd_api.prepare_department(request.project_path, request.department, target.prim, exported, prepared)
-        findings = _name_publish(problems, prepared, request.filename)
+        published = f"{request.filename}_{request.element}" if request.element else request.filename
+        findings = _name_publish(problems, prepared, published)
         _refuse_problems(findings, request.override_reason)
 
         if not target.is_shot:
@@ -163,12 +165,12 @@ def _element_prim(request: UsdPublishRequest, slots: FileTokens) -> str:
     raise ValueError(f"{request.element or 'Aucun élément'} n'est pas dans le casting du plan {shot} ({known})")
 
 
-def _name_publish(findings: list[Finding], prepared: Path, filename: str) -> list[Finding]:
+def _name_publish(findings: list[Finding], prepared: Path, published: str) -> list[Finding]:
     """The same findings, about the publish instead of its temporary file, which the artist never sees."""
     named: list[Finding] = []
     for finding in findings:
         is_about_file = finding.where == str(prepared)
-        named.append(replace(finding, where=filename) if is_about_file else finding)
+        named.append(replace(finding, where=published) if is_about_file else finding)
     return named
 
 

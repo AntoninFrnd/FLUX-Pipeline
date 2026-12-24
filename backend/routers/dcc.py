@@ -1006,9 +1006,10 @@ async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
 class UsdPublishBody(BaseModel):
     project_name: str
     filename: str  # publish base, no version nor extension
-    department: str  # "model" | "look" | "rig"
+    department: str  # "model" | "look" | "rig", or "anim" in a shot
+    element: str = ""  # in a shot, the copy of the breakdown: "hero01"
     nodes: list[str] = []  # empty = the selection of the software
-    frame_range: list[float] | None = None
+    frame_range: list[float] | None = None  # first and last frame of the shot
     description: str = ""
     override_reason: str = ""  # why the warnings of the check are accepted
     user: str | None = None
@@ -1020,23 +1021,30 @@ _AskSoftware = Callable[[Path], usd_publish.DepartmentExport]
 
 @router.post("/maya/publish-usd")
 async def maya_publish_usd(req: UsdPublishBody) -> JsonDict:
-    """Publish the model, look or rig of an asset from Maya, checked then assembled."""
+    """Publish a department of an asset or an animated element of a shot from Maya, checked then assembled."""
     port = await maya_target(req.port)
     return await _publish_usd(
         req,
         "maya",
-        lambda file: usd_publish.export_from_maya(req.department, req.nodes, req.frame_range, file, port),
+        lambda file: usd_publish.export_from_maya(req.department, req.nodes, _exported_frames(req), file, port),
     )
 
 
 @router.post("/houdini/publish-usd")
 async def houdini_publish_usd(req: UsdPublishBody) -> JsonDict:
-    """Publish the model, look or rig of an asset from Houdini, checked then assembled."""
+    """Publish a department of an asset or an animated element of a shot from Houdini, checked then assembled."""
     return await _publish_usd(
         req,
         "houdini",
-        lambda file: usd_publish.export_from_houdini(req.department, req.nodes, req.frame_range, file, req.port),
+        lambda file: usd_publish.export_from_houdini(req.department, req.nodes, _exported_frames(req), file, req.port),
     )
+
+
+def _exported_frames(req: UsdPublishBody) -> list[float] | None:
+    """One frame more on each side of the shot, for the motion blur of its first and last frames."""
+    if not req.frame_range:
+        return None
+    return [req.frame_range[0] - 1, req.frame_range[1] + 1]
 
 
 async def _publish_usd(req: UsdPublishBody, software: str, ask: _AskSoftware) -> JsonDict:
@@ -1049,6 +1057,7 @@ async def _publish_usd(req: UsdPublishBody, software: str, ask: _AskSoftware) ->
         description=req.description,
         override_reason=req.override_reason,
         software=software,
+        element=req.element,
     )
 
     def export(file: Path) -> publisher_api.SceneExport:

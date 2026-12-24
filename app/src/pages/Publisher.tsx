@@ -33,6 +33,8 @@ import { GeneratedPublishPanel } from './tool_pages/GeneratedPublishPanel'
 import { TextureMapTable, mapParams as buildMapParams } from './publisher/TextureMapTable'
 import { PublishDestination } from './publisher/PublishDestination'
 import { publishedMessage } from './publisher/publishedMessage'
+import { ShotElementPicker } from './publisher/ShotElementPicker'
+import { useShotElements } from './publisher/useShotElements'
 import type { MapOpts } from './publisher/TextureMapTable'
 import { useSettings } from '../hooks/useSettings'
 import { isInstanceDisconnected, readActiveInstance, readActiveInstancePort, writeActiveInstancePort } from '../hooks/useActiveInstances'
@@ -361,8 +363,6 @@ function shotStepsFor(dcc: string, stepShot: string[] | undefined): string[] {
   return dcc === 'Nuke' ? base : base.filter(s => s !== 'comp')
 }
 const DEFAULT_ASSET_STEPS = ['geo', 'shading', 'groom', 'rig', 'cfx', 'anim', 'ref']
-// Stages of a shot animation, offered as its variants.
-const ANIM_STAGES = ['block', 'spline', 'polish']
 
 // Which step writes which USD department comes from the backend (GET /usd/departments,
 // ADR 0019): one table, no copy to drift. This is only the fallback used while the
@@ -377,11 +377,10 @@ const USD_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
   shading: { department: 'look', label: 'look', what: 'matériaux et assignations (sans géométrie)', whatEn: 'materials and assignments (no geometry)', writer: 'native',
              include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
 }
-// Shot steps FLUX writes itself (2026-09-18): an anim = the motion of one character,
-// the task slot is the character.
+// Shot steps published as USD through FLUX.
 const USD_SHOT_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
-  anim: { department: 'animation', label: 'anim', what: "mouvement du squelette d'un perso (seulement les joints qui bougent)", whatEn: "a character's skeleton motion (only the joints that move)",
-          writer: 'light', include: { geo: false, skel: true, anim: true, weights: false, uv: false } },
+  anim: { department: 'animation', label: 'anim', what: 'animation des personnages et accessoires du plan, un fichier par élément', whatEn: 'animation of the characters and props of the shot, one file per element',
+          writer: 'native', include: { geo: false, skel: true, anim: true, weights: false, uv: false } },
   layout: { department: 'layout', label: 'camera', what: 'caméras du plan (animées), sans géométrie ni lumière', whatEn: 'shot cameras (animated), no geometry or lights',
             writer: 'light', include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
   light: { department: 'lighting', label: 'light', what: 'lumières du plan (animées), sans géométrie ni caméra', whatEn: 'shot lights (animated), no geometry or camera',
@@ -399,9 +398,7 @@ function tokenInfos(tr: Tr): Record<string, TokenInfo> {
     variant:  { title: tr('Variante', 'Variant'), desc: tr('Déclinaison de la tâche (vide = main).', 'Variation of the task (empty = main).'), expected: tr('Champ libre', 'Free text'), example: 'proj_char_oldTree_rig_main_hero' },
     seq:      { title: 'Sequence', desc: tr('La séquence du plan.', 'The sequence of the shot.'), expected: tr('Numéro (de 10 en 10)', 'Number (in steps of 10)'), example: '010 → sq010' },
     shot:     { title: 'Shot', desc: tr('Le plan dans la séquence.', 'The shot in the sequence.'), expected: tr('Numéro (de 10 en 10, 0015 pour intercaler)', 'Number (in steps of 10, 0015 to insert one)'), example: '0010 → sh0010' },
-    shotStep: { title: 'Step', desc: tr('Le step du plan. layout porte la caméra du plan.', 'The shot step. layout carries the shot camera.'), expected: tr('anim, layout (caméra), fx, light, render (comp depuis Nuke)', 'anim, layout (camera), fx, light, render (comp from Nuke)'), example: 'proj_sq010_sh0010_anim_dingo_block' },
-    shotCharacter: { title: tr('Perso', 'Character'), desc: tr("L'anim d'un plan = le mouvement d'un perso (2026-09-18). Un 2e dingo dans le plan : dingo2.", 'A shot anim = the motion of one character (2026-09-18). A 2nd dingo in the shot: dingo2.'), expected: tr("Name d'un asset", 'An asset name'), example: 'proj_sq010_sh0010_anim_dingo_block' },
-    shotStage: { title: tr('Étape', 'Stage'), desc: tr("Avancement de l'anim : la plus avancée est choisie au montage du plan.", 'Progress of the anim: the most advanced one is picked when the shot is assembled.'), expected: 'block, spline, polish', example: 'proj_sq010_sh0010_anim_dingo_polish' },
+    shotStep: { title: 'Step', desc: tr('Le step du plan. layout porte la caméra du plan.', 'The shot step. layout carries the shot camera.'), expected: tr('anim, layout (caméra), fx, light, render (comp depuis Nuke)', 'anim, layout (camera), fx, light, render (comp from Nuke)'), example: 'proj_sq010_sh0010_anim_blocking_main' },
   }
 }
 
@@ -559,7 +556,6 @@ function PublishComposer({ project, tokens, seqs, shots, mode, sel, dcc, onModeS
   // Asset names of the selected type (tokens.json name -> type)
   const names = Object.entries(tokens.name ?? {}).filter(([, t]) => t === sel.type).map(([n]) => n).sort()
   const steps = isShot ? shotStepsFor(dcc, tokens.step_shot) : (tokens.step?.length ? tokens.step : DEFAULT_ASSET_STEPS)
-  const shotAnim = isShot && sel.step === 'anim'
 
   // Contextual suggestions: the step's tasks from tokens.json + what is on disk (never global)
   const [taskSug, setTaskSug] = useState<string[]>([])
@@ -568,12 +564,12 @@ function PublishComposer({ project, tokens, seqs, shots, mode, sel, dcc, onModeS
   const entityOk = isShot ? !!(sel.seq && sel.shot) : !!(sel.type && sel.name)
 
   useEffect(() => {
-    if (!project || !entityOk || !sel.step || shotAnim) { setTaskSug([]); return }
+    if (!project || !entityOk || !sel.step) { setTaskSug([]); return }
     let ok = true
     api.suggestTokens({ project, field: 'task', mode, ...entity, step: sel.step })
       .then(d => { if (ok) setTaskSug(d.suggestions) }).catch(() => { if (ok) setTaskSug([]) })
     return () => { ok = false }
-  }, [project, mode, sel.type, sel.name, sel.seq, sel.shot, sel.step, shotAnim])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project, mode, sel.type, sel.name, sel.seq, sel.shot, sel.step])   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!project || !entityOk || !sel.step || !sel.task) { setVariantSug([]); return }
@@ -583,10 +579,8 @@ function PublishComposer({ project, tokens, seqs, shots, mode, sel, dcc, onModeS
     return () => { ok = false }
   }, [project, mode, sel.type, sel.name, sel.seq, sel.shot, sel.step, sel.task])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const taskOptions = shotAnim
-    ? Object.keys(tokens.name ?? {}).sort()
-    : uniq([...tasksOfStep(tokens, sel.step, isShot), ...taskSug])
-  const variantOptions = uniq([...(shotAnim ? ANIM_STAGES : [DEFAULT_VARIANT]), ...variantSug])
+  const taskOptions = uniq([...tasksOfStep(tokens, sel.step, isShot), ...taskSug])
+  const variantOptions = uniq([DEFAULT_VARIANT, ...variantSug])
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -619,11 +613,11 @@ function PublishComposer({ project, tokens, seqs, shots, mode, sel, dcc, onModeS
       )}
       <ModuleBox label="Step" info={isShot ? TOKEN_INFO.shotStep : TOKEN_INFO.step} value={sel.step} fixed options={steps} onChange={v => onSelect('step', v)} />
       <ModuleBox
-        label={shotAnim ? tr('Perso', 'Character') : 'Task'} info={shotAnim ? TOKEN_INFO.shotCharacter : TOKEN_INFO.task}
+        label="Task" info={TOKEN_INFO.task}
         value={sel.task} options={taskOptions} onChange={v => onSelect('task', v)}
-        onArchiveOption={(entityOk && sel.step && !shotAnim) ? (v => onArchiveToken('task', v)) : undefined}
+        onArchiveOption={(entityOk && sel.step) ? (v => onArchiveToken('task', v)) : undefined}
       />
-      <ModuleBox label={shotAnim ? tr('Étape', 'Stage') : tr('Variante', 'Variant')} info={shotAnim ? TOKEN_INFO.shotStage : TOKEN_INFO.variant}
+      <ModuleBox label={tr('Variante', 'Variant')} info={TOKEN_INFO.variant}
         value={sel.variant} options={variantOptions} onChange={v => onSelect('variant', v)} />
     </div>
   )
@@ -634,11 +628,6 @@ function PublishComposer({ project, tokens, seqs, shots, mode, sel, dcc, onModeS
 type TokenField = 'name' | 'task' | 'seq' | 'shot'
 interface TokenArchiveParams {
   field: TokenField; type?: string; name?: string; step?: string; task?: string; seq?: string; shot?: string
-}
-
-// Character name of a shot animation task: dingo2 -> dingo (U2).
-function characterBase(token: string): string {
-  return token.replace(/\d+$/, '')
 }
 
 // Session memory of the publish setup (2026-10-08): kept across page changes,
@@ -901,10 +890,6 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const [openInstances, setOpenInstances] = useState<{ port: number; pid?: number | null; label: string; scene: string | null; selection?: string[] }[]>([])
   const [activeInstPort, setActiveInstPort] = useState<number | null>(null)
   const pickedNodeRef = useRef<string | null>(null)
-  // Multi-instance shot anim (U2): character instances found in Maya, ticked ones publish.
-  const [charInstances, setCharInstances] = useState<{ node: string; label: string; instance: number; meshes: number }[]>([])
-  const [charChecked, setCharChecked]     = useState<Set<string>>(new Set())
-  const [charLoading, setCharLoading]     = useState(false)
   // Who writes the USD of an asset task: null = the default for this task (FLUX when
   // the task has a department), true/false = the artist's explicit choice.
   const [fluxWriter, setFluxWriter]                 = useSessionState<boolean | null>(PUB + 'fluxWriter', null)
@@ -928,7 +913,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const fluxWritesUsd = usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)
   const usdPreset: UsdPreset | null = fluxWritesUsd
     ? presetForStep(sel.step, mode === 'shot') : null
-  const department = mode === 'asset' ? nativeDepartment(usdPreset) : null
+  const department = nativeDepartment(usdPreset, mode === 'shot')
   const [refusal, setRefusal] = useState<UsdRefusal | null>(null)
   const [overrideReason, setOverrideReason] = useState('')
   const [usdPresetOpts, setUsdPresetOpts] = useSessionState(PUB + 'usdPresetOpts', defaultPresetOptions)
@@ -1269,32 +1254,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const seqCapable = (dcc === 'Houdini' && !animCapable && !['.hip', '.hiplc', '.hipnc'].includes(exportExt))
     || (dcc === 'Nuke' && exportExt !== '.nk')
 
-  // Character instances in Maya (U2): listed as soon as a shot animation of a
-  // character is being published, every instance ticked by default.
-  const shotCharName = mode === 'shot' && sel.step === 'anim' && formatToken(sel.task)
-    ? characterBase(formatToken(sel.task)) : ''
-  const instancePicker = dcc === 'Maya' && mode === 'shot' && usdLayers && usdPreset === 'anim'
-    && ['.usd', '.usda', '.usdc'].includes(exportExt) && !!shotCharName
-  const loadInstances = useCallback(async (quiet: boolean) => {
-    if (!shotCharName) return
-    setCharLoading(true)
-    try {
-      const r = await api.getMayaCharacterInstances(shotCharName, readActiveInstancePort('Maya') ?? undefined)
-      setCharInstances(r.items)
-      setCharChecked(new Set(r.items.map(i => i.node)))
-      if (!quiet && r.items.length === 0) toast.info(tr(`Aucune instance de ${shotCharName} dans Maya`, `No instance of ${shotCharName} in Maya`))
-    } catch (e) {
-      setCharInstances([])
-      if (!quiet) toast.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setCharLoading(false)
-    }
-  }, [shotCharName, tr])
-
-  useEffect(() => {
-    if (instancePicker && mayaConnected) void loadInstances(true)
-    else { setCharInstances([]); setCharChecked(new Set()) }
-  }, [instancePicker, mayaConnected, loadInstances])
+  const isShotAnim = department === 'anim'
+  const shotElements = useShotElements(
+    isShotAnim ? project : '', seqLabelOf(sel.seq), shotLabelOf(sel.shot), dcc === 'Maya' && mayaConnected)
 
   // Fill Start / End from the DCC (U1): first / last key of what is exported, else
   // the timeline. Runs when ANIMATION is switched on and when the Maya scope changes.
@@ -1348,16 +1310,14 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const previewRef = useRef(fetchUsdPreview)
   previewRef.current = fetchUsdPreview
   useEffect(() => {
-    if (dcc === 'Maya' && usdPreset && mayaConnected) void previewRef.current()
+    if (dcc === 'Maya' && usdPreset && department !== 'anim' && mayaConnected) void previewRef.current()
     else setUsdPreview(null)
-  }, [dcc, usdPreset, mayaScope, mayaConnected])
+  }, [dcc, usdPreset, department, mayaScope, mayaConnected])
 
   const handlePublish = useCallback(async () => {
     if (!project) { toast.error(tr('Sélectionne un projet', 'Select a project')); return }
     const animOn = animCapable && animRange
     const seqOn = seqCapable && isSequence
-    // Shot animation: the task slot is the animated character.
-    const shotCharacter = mode === 'shot' ? formatToken(sel.task) : null
 
     const filename = buildFilename()
     if (!filename) {
@@ -1365,13 +1325,18 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       return
     }
 
-    const publishDepartment = async (software: 'maya' | 'houdini', name: UsdDepartment) => {
+    // False when the check refuses: the page then shows why.
+    const publishDepartment = async (
+      software: 'maya' | 'houdini', name: UsdDepartment, nodes: string[], element = '',
+    ): Promise<boolean> => {
       try {
         const res = await api.publishUsdDepartment(software, {
           project_name:    project,
           filename,
           department:      name,
-          nodes:           software === 'houdini' && ropNodePath ? [ropNodePath] : [],
+          element,
+          nodes,
+          frame_range:     element ? [frameStart, frameEnd] : undefined,
           description:     description || undefined,
           override_reason: overrideReason || undefined,
           user:            settings?.username ?? undefined,
@@ -1379,14 +1344,30 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         })
         setRefusal(null)
         setOverrideReason('')
-        if (res.success) toast.success(publishedMessage(tr, filename, '.usd', res.version))
+        if (res.success) toast.success(publishedMessage(tr, filename, element ? `_${element}.usd` : '.usd', res.version))
         else toast.warning(res.message)
         res.warnings.forEach(w => toast.warning(w))
-        assetMessages(tr, res.component).forEach(message => toast.warning(message))
+        assetMessages(tr, res.component, mode === 'shot').forEach(message => toast.warning(message))
+        return true
       } catch (e) {
         const refused = usdRefusal(e)
         if (!refused) throw e
         setRefusal(refused)
+        return false
+      }
+    }
+
+    const publishElements = async (software: 'maya' | 'houdini', selected: string[]) => {
+      if (!animOn) { toast.error(tr("Active la plage animée : l'anim a besoin des images du plan", 'Turn the animated range on: the anim needs the frames of the shot')); return }
+      const picked = shotElements.elements.filter(element => shotElements.ticked.includes(element.name))
+      if (picked.length === 0) { toast.error(tr('Coche les éléments du plan à publier', 'Tick the shot elements to publish')); return }
+      for (const [index, element] of picked.entries()) {
+        const isPublished = await publishDepartment(software, 'anim', element.node ? [element.node] : selected, element.name)
+        if (!isPublished) {
+          // Only the elements still to publish stay ticked for the next try.
+          shotElements.setTicked(picked.slice(index).map(left => left.name))
+          return
+        }
       }
     }
 
@@ -1400,38 +1381,14 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           toast.error(tr('Maya non connecté : ouvre Maya avec le bridge FLUX actif (commandPort 7001)', 'Maya not connected: open Maya with the FLUX bridge active (commandPort 7001)'))
           return
         }
-        if (department) { await publishDepartment('maya', department); return }
+        if (department === 'anim') { await publishElements('maya', []); return }
+        if (department) { await publishDepartment('maya', department, []); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
-          const assetName = shotCharacter ?? formatToken(sel.name)
-          if (!assetName) { toast.error(tr('Choisis le perso animé (case Perso)', 'Pick the animated character (Character field)')); return }
+          // The cameras and the lights of a shot are named after their step.
+          const assetName = mode === 'shot' ? sel.step : formatToken(sel.name)
           // Preset options (ADR 0034): Maya runs the preset sweep (anim / camera / light).
           const presetOptions = usdPreset
             ? { preset: usdPreset, ...usdPresetOpts[usdPreset] } : undefined
-          const picked = mode === 'shot' ? charInstances.filter(i => charChecked.has(i.node)) : []
-          if (picked.length > 0) {
-            // One shot animation per ticked instance, from the meshes under its node.
-            const charName = characterBase(assetName)
-            for (const it of picked) {
-              const fn = composeBase(it.instance === 1 ? charName : `${charName}${it.instance}`)
-              try {
-                const r = await api.exportMayaLightUsd({
-                  project_name: project, asset: charName, filename: fn, root: it.node,
-                  fmt: exportExt.replace('.', ''), scope: 'selection',
-                  frame_start: animOn ? frameStart : undefined, frame_end: animOn ? frameEnd : undefined,
-                  include_geo: usdInclude.geo, include_skel: usdInclude.skel, include_anim: usdInclude.anim,
-                  include_weights: usdInclude.weights, include_uv: usdInclude.uv,
-                  options: presetOptions,
-                  description: description || undefined, user: settings?.username ?? undefined,
-                  port: readActiveInstancePort('Maya') ?? undefined,
-                })
-                toast.success(publishedMessage(tr, fn, exportExt, r.version))
-                r.warnings?.forEach(w => toast.warning(w))
-              } catch (e) {
-                toast.error(`${fn} : ${e instanceof Error ? e.message : String(e)}`)
-              }
-            }
-            return
-          }
           const res = await api.exportMayaLightUsd({
             project_name: project,
             asset:        assetName,
@@ -1473,10 +1430,12 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           toast.error(tr('Houdini non connecté : lance le serveur FLUX dans Houdini', 'Houdini not connected: start the FLUX server in Houdini'))
           return
         }
-        if (department) { await publishDepartment('houdini', department); return }
+        const selected = ropNodePath ? [ropNodePath] : []
+        if (department === 'anim') { await publishElements('houdini', selected); return }
+        if (department) { await publishDepartment('houdini', department, selected); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
-          const assetName = shotCharacter ?? formatToken(sel.name)
-          if (!assetName) { toast.error(tr('Choisis le perso animé (case Perso)', 'Pick the animated character (Character field)')); return }
+          // The cameras and the lights of a shot are named after their step.
+          const assetName = mode === 'shot' ? sel.step : formatToken(sel.name)
           const res = await api.exportHoudiniLightUsd({
             project_name: project,
             asset:        assetName,
@@ -1752,7 +1711,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     bridgeStatus.connected, nukeExportOpts, psExportOpts, painterOpts, mariOpts, texItems, texChecked,
     designerOpts, designerGraphs, graphChecked, outputChecked, marvelousOpts, marvelousFormats,
     mapRows, mapChecked, mapOpts, painterChannels, channelRows,
-    mayaConnected, mayaScope, mayaExportOpts, usdLayers, usdInclude, usdPreset, usdPresetOpts, department, overrideReason, sel, houdiniConnected, houExportOpts, houAttrMode, houAttrNames,
+    mayaConnected, mayaScope, mayaExportOpts, usdLayers, usdInclude, usdPreset, usdPresetOpts, department, shotElements, overrideReason, sel, houdiniConnected, houExportOpts, houAttrMode, houAttrNames,
     seqLabelOf, shotLabelOf, tr,
   ])
 
@@ -2428,55 +2387,10 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             )
           })()}
 
-          {/* INSTANCES — Maya shot animation (U2): tick the character instances to publish */}
-          {instancePicker && (() => {
-            const charName = shotCharName
-            return (
-              <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
-                <SecTitle>INSTANCES</SecTitle>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: charInstances.length ? 8 : 0 }}>
-                  <Btn ghost disabled={charLoading} style={{ height: 26, gap: 5, flexShrink: 0 }} onClick={() => { void loadInstances(false) }}>
-                    <RefreshCw size={11} strokeWidth={2} />
-                    {charLoading ? tr('Lecture…', 'Reading…') : tr(`Relire ${charName}`, `Reload ${charName}`)}
-                  </Btn>
-                  <div style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'var(--mono)', minWidth: 0 }}>
-                    {charInstances.length
-                      ? tr(`${charChecked.size} / ${charInstances.length} coché(s) · une anim par instance`, `${charChecked.size} / ${charInstances.length} ticked · one anim per instance`)
-                      : tr('Sans liste : une seule anim (scope ci-dessous)', 'No list: a single anim (scope below)')}
-                  </div>
-                </div>
-                {charInstances.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {charInstances.map(it => {
-                      const on = charChecked.has(it.node)
-                      const tag = `${charName}_${String(it.instance).padStart(2, '0')}`
-                      return (
-                        <div key={it.node} title={it.node}
-                          onClick={() => setCharChecked(prev => {
-                            const next = new Set(prev)
-                            if (next.has(it.node)) next.delete(it.node); else next.add(it.node)
-                            return next
-                          })}
-                          style={{
-                            padding: '5px 10px', borderRadius: 6, cursor: 'pointer', maxWidth: '100%',
-                            fontFamily: 'var(--mono)', fontSize: 11, fontWeight: on ? 600 : 400,
-                            border: on ? '1px solid var(--rule-3)' : '1px solid var(--rule-2)',
-                            background: on ? 'var(--accent-soft)' : 'var(--paper-2)',
-                            color: on ? 'var(--accent-hi)' : 'var(--ink-3)',
-                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                          }}>
-                          {tag} · {it.label}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            )
-          })()}
+          {isShotAnim && <ShotElementPicker list={shotElements} />}
 
           {/* OPTIONS du preset USD — Maya, FLUX writes: only what makes sense for it (ADR 0034). */}
-          {dcc === 'Maya' && usdPreset && USD_PRESET_SCHEMAS[usdPreset].length > 0 && (
+          {dcc === 'Maya' && usdPreset && department !== 'anim' && USD_PRESET_SCHEMAS[usdPreset].length > 0 && (
             <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
               <SecTitle>OPTIONS {usdPreset.toUpperCase()}</SecTitle>
               <ExportOptions
@@ -2488,7 +2402,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           )}
 
           {/* À EXPORTER + ATTRIBUTS — Maya, a USD department: listing of what will be exported. */}
-          {dcc === 'Maya' && usdPreset && (
+          {dcc === 'Maya' && usdPreset && department !== 'anim' && (
             <UsdPresetPanel
               preset={usdPreset}
               preview={usdPreview}
@@ -2905,10 +2819,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   </>) : usdOk && mode === 'shot' ? (<>
                     {tr(`Step ${sel.step} du plan : ${contribution.what}, avec la plage d'images et les fps.`,
                         `Shot step ${sel.step}: ${contribution.whatEn ?? contribution.what}, with the frame range and the fps.`)}
-                    {' '}{tr('La task est le perso animé', 'The task is the animated character')} (<span style={{ fontFamily: 'var(--mono)' }}>proj_sq010_sh0010_anim_dingo_block</span>){tr(' ;', ';')}
-                    {' '}{tr(`sélectionne son rig dans ${dcc}.`, `select its rig in ${dcc}.`)}
                     {on
-                      ? tr(" FLUX écrit /NAME/skel/Anim seul : le squelette et la géo viennent de l'asset.", ' FLUX writes /NAME/skel/Anim only: the skeleton and the geo come from the asset.')
+                      ? tr(` ${dcc} exporte chaque élément coché, FLUX nettoie et contrôle le fichier, puis assemble le plan.`, ` ${dcc} exports each ticked element, FLUX cleans and checks the file, then assembles the shot.`)
                       : tr(` ${dcc} écrit le fichier tel quel (structure non garantie).`, ` ${dcc} writes the file as is (structure not guaranteed).`)}
                   </>) : usdOk ? (<>
                     {tr(`TASK ${sel.task} : département `, `TASK ${sel.task}: `)}<span style={{ fontFamily: 'var(--mono)' }}>{contribution.department}</span>

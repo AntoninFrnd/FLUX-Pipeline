@@ -43,8 +43,8 @@ PRESET_LABELS: dict[str, str] = {"geo": "model", "rig": "rig", "anim": "anim", "
 # shot cameras in layout and the shot lights in light (2026-09-27, Maya presets
 # "camera" / "light"). Prim root of a camera / light publish: /cameras, /lights.
 SHOT_EXPORT_CONTENT: dict[str, dict] = {
-    "anim": {"department": "animation", "label": "anim", "writer": "light",
-             "what": "mouvement du squelette d'un perso (seulement les joints qui bougent)",
+    "anim": {"department": "animation", "label": "anim", "writer": "native",
+             "what": "animation des personnages et accessoires du plan, un fichier par élément",
              "include": {"geo": False, "skel": True, "anim": True, "weights": False, "uv": False}},
     "layout": {"department": "layout", "label": "camera", "writer": "light",
                "what": "cameras du plan (animees), sans geometrie ni lumiere",
