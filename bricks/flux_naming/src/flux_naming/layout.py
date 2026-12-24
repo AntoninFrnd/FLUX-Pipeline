@@ -3,13 +3,13 @@
 #   asset: {root}/assets/{type}/{name}/{step}/{task}/{variant}/{version}/<filename>
 #          {root}/assets/{type}/{name}/usd/
 #   shot:  {root}/shots/[{ep}/]{seq}/{shot}/{step}/{task}/{variant}/{version}/<filename>
-# {version} is vNNN or "last"; {root} is the project folder, whose name is the project token.
+# {version} is vNNN or "live"; {root} is the project folder, whose name is the project token.
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from .constants import ASSETS_DIR, DEFAULT_VARIANT, LAST_LABEL, SHOTS_DIR, USD_DIR
+from .constants import ASSETS_DIR, DEFAULT_VARIANT, LIVE_LABEL, SHOTS_DIR, USD_DIR
 from .naming import FileTokens, build_filename, build_product_filename
 
 
@@ -44,31 +44,31 @@ def entity_root(root: Path, tokens: FileTokens) -> Path:
 
 
 def variant_dir(root: Path, tokens: FileTokens) -> Path:
-    """.../{step}/{task}/{variant}: the folder that holds the vNNN/ and last/ folders."""
+    """.../{step}/{task}/{variant}: the folder that holds the vNNN/ and live/ folders."""
     variant = tokens.get("variant") or DEFAULT_VARIANT
     return entity_root(root, tokens) / tokens["step"] / tokens["task"] / variant
 
 
 def version_dir(root: Path, tokens: FileTokens, version: str | None = None) -> Path:
-    """.../{variant}/{version}; *version* overrides tokens['version'] (default 'last')."""
-    return variant_dir(root, tokens) / (version or tokens.get("version") or LAST_LABEL)
+    """.../{variant}/{version}; *version* overrides tokens['version'] (default 'live')."""
+    return variant_dir(root, tokens) / (version or tokens.get("version") or LIVE_LABEL)
 
 
-def last_dir(root: Path, tokens: FileTokens) -> Path:
-    """.../{variant}/last."""
-    return variant_dir(root, tokens) / LAST_LABEL
+def live_dir(root: Path, tokens: FileTokens) -> Path:
+    """.../{variant}/live."""
+    return variant_dir(root, tokens) / LIVE_LABEL
 
 
 def file_path(root: Path, tokens: FileTokens, extension: str = "", version: str | None = None) -> Path:
     """Full path of a published file: version folder + file name with the same version."""
     file_tokens = dict(tokens)
-    file_tokens["version"] = version or file_tokens.get("version") or LAST_LABEL
+    file_tokens["version"] = version or file_tokens.get("version") or LIVE_LABEL
     file_name = build_filename(file_tokens, extension or file_tokens.get("extension", ""))
     return version_dir(root, file_tokens) / file_name
 
 
 # ── generated USD products ─────────────────────────────────
-#   {entity}/usd/{product}/{vNNN|last}/{project}_{entity}_{product}_{version}.usda
+#   {entity}/usd/{product}/{vNNN|live}/{project}_{entity}_{product}_{version}.usda
 # entity = asset root, shot root, or sequence root (tokens without "shot").
 
 
@@ -84,13 +84,13 @@ def entity_usd_dir(root: Path, tokens: FileTokens) -> Path:
 
 
 def product_dir(root: Path, tokens: FileTokens, product: str) -> Path:
-    """{entity}/usd/{product}: the folder that holds the product's vNNN/ and last/ folders."""
+    """{entity}/usd/{product}: the folder that holds the product's vNNN/ and live/ folders."""
     return entity_usd_dir(root, tokens) / product
 
 
 def product_version_dir(root: Path, tokens: FileTokens, product: str, version: str | None = None) -> Path:
-    """{entity}/usd/{product}/{version} (default 'last')."""
-    return product_dir(root, tokens, product) / (version or LAST_LABEL)
+    """{entity}/usd/{product}/{version} (default 'live')."""
+    return product_dir(root, tokens, product) / (version or LIVE_LABEL)
 
 
 def product_file(
@@ -100,8 +100,8 @@ def product_file(
     version: str | None = None,
     extension: str = "usda",
 ) -> Path:
-    """Full path of a product layer; the last/ file is the pointer layer to the active version."""
-    label = version or LAST_LABEL
+    """Full path of a product layer; the live/ file is the pointer layer to the active version."""
+    label = version or LIVE_LABEL
     file_name = build_product_filename(tokens, product, label, extension)
     return product_version_dir(root, tokens, product, label) / file_name
 

@@ -37,8 +37,8 @@ class PublishRunner(unittest.TestCase):
         self.team = self.tmp / "team"
         self.team.mkdir()
         self.shipped = locations.shipped_dir()
-        self.last = self.project / "publish" / "last" / "demo_char_chair_geo_modeling_main_last.ma"
-        for p in (self.last, self.project / "publish" / "v003" / "demo_char_chair_geo_modeling_main_v003.ma"):
+        self.live = self.project / "publish" / "live" / "demo_char_chair_geo_modeling_main_live.ma"
+        for p in (self.live, self.project / "publish" / "v003" / "demo_char_chair_geo_modeling_main_v003.ma"):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text("x")
         roots = lambda user=None, project=None: {"shipped": self.shipped, "team": self.team, "project": None,  # noqa: E731
@@ -64,7 +64,7 @@ class PublishRunner(unittest.TestCase):
     def _publish(self, result=None, instances=True, values=None):
         def runner(**kwargs):
             self.seen.update(kwargs)
-            return None if result is FAILED else self.last
+            return None if result is FAILED else self.live
 
         cmds = FakeCmds()
         saved = install_fake_maya(cmds)
@@ -85,7 +85,7 @@ class PublishRunner(unittest.TestCase):
     def test_ok_gives_the_flow_outputs(self) -> None:
         out = self._publish(values={**VALUES, "options": {"uv": True}, "frame_range": "1001-1010-0.5"})
         self.assertEqual(out.status, "ok", out.message)
-        self.assertEqual(out.outputs, {"path": str(self.last), "version": 3, "files": [str(self.last)],
+        self.assertEqual(out.outputs, {"path": str(self.live), "version": 3, "files": [str(self.live)],
                                        "warnings": []})
         self.assertEqual(self.calls, 1)
         # The form reaches the v1 runner untouched: no resolver on the description (links), options,

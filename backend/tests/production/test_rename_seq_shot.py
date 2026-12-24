@@ -49,10 +49,10 @@ class RenameSeqShot(unittest.TestCase):
         self.assertNotIn("001/0010", shots)
 
     def test_a_shot_with_publishes_is_refused(self) -> None:
-        pub = self.project / "shots/001/0010/anim/blocking/proj_sq001_sh0010_anim_blocking_main_last.usd"
+        pub = self.project / "shots/001/0010/anim/blocking/proj_sq001_sh0010_anim_blocking_main_live.usd"
         pub.write_text("x", encoding="utf-8")
         self.assertEqual(rename.rename_blockers(self.project, "shot", "001", "0010"),
-                         ["shots/001/0010/anim/blocking/proj_sq001_sh0010_anim_blocking_main_last.usd"])
+                         ["shots/001/0010/anim/blocking/proj_sq001_sh0010_anim_blocking_main_live.usd"])
 
     def test_a_sequence_is_renamed_with_its_shots(self) -> None:
         self.assertEqual(rename.rename_blockers(self.project, "seq", "001"), [])

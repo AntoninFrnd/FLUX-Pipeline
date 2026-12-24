@@ -5,7 +5,7 @@
 // api/contracts.ts, the hooks hooks/useContracts.ts.
 //
 // Keep in step with wire.py: a field added there is added here (and in both providers).
-// Read only today; writes and capabilities will come as new contracts (PRODUCT_GOAL §5).
+// The only write is the live lock; other writes will come as new contracts (PRODUCT_GOAL §5).
 
 /** Bare kind as used in URLs. Payloads carry the full key ("entity:shot"). */
 export type EntityKind = 'asset' | 'episode' | 'sequence' | 'shot'
@@ -38,8 +38,8 @@ export interface Task {
 }
 
 export interface Version {
-  number: number | null   // null = last (the moving pointer)
-  label: string           // "v003" | "last"
+  number: number | null   // null = live (the moving pointer)
+  label: string           // "v003" | "live"
 }
 
 export interface Location {
@@ -58,6 +58,18 @@ export interface ProjectTaskList { project: string; kind: string | null; assigne
 export interface Person { key: string; full_name: string; display_name: string; email: string; departments: string[]; id: string }
 export interface PersonList { project: string; persons: Person[] }
 export interface VersionList { ref: EntityRef; traits: Record<string, string>; versions: Version[] }
+
+/** Who keeps the live version on a chosen vNNN, since when and why. */
+export interface LiveLock { by: string; at: string; reason: string }
+/** The live version of a task: automatic (lock null, it follows the newest) or locked. */
+export interface LiveState {
+  version: string
+  newest: string
+  lock: LiveLock | null
+  can_lock: boolean
+  formats: string[]
+}
+export interface LockRequest { version: string; reason: string; accept_missing: boolean }
 
 /** Traits of a location query. ``step`` is required by the routes. */
 export interface TraitsQuery { step: string; task?: string; variant?: string; format?: string }

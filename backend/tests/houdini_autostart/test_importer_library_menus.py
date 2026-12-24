@@ -10,15 +10,15 @@ from dcc.houdini.hda import flux_importer_hda
 
 _ITEMS = [
     {"key": "component:dingo", "name": "dingo", "label": "Component  dingo", "kind": "asset",
-     "type": "char", "seq": "", "versions": ["last"]},
+     "type": "char", "seq": "", "versions": ["live"]},
     {"key": "component:box", "name": "box", "label": "Component  box", "kind": "asset",
-     "type": "props", "seq": "", "versions": ["last"]},
+     "type": "props", "seq": "", "versions": ["live"]},
     {"key": "assembly:park", "name": "park", "label": "Assembly  park", "kind": "decor",
-     "type": "set", "seq": "", "versions": ["last"]},
+     "type": "set", "seq": "", "versions": ["live"]},
     {"key": "shot:010/0010", "name": "0010", "label": "Shot  010 0010", "kind": "shot",
-     "type": "", "seq": "010", "versions": ["last"]},
+     "type": "", "seq": "010", "versions": ["live"]},
     {"key": "shot:020/0010", "name": "0010", "label": "Shot  020 0010", "kind": "shot",
-     "type": "", "seq": "020", "versions": ["last"]},
+     "type": "", "seq": "020", "versions": ["live"]},
 ]
 
 _TOKENS = {
@@ -66,7 +66,7 @@ def _module() -> dict:
 
 def _node(**over) -> _Node:
     base = dict(project="p", source_mode="library", lib_kind="asset", lib_type="", lib_seq="",
-                lib_item="", lib_version="last", status_msg="")
+                lib_item="", lib_version="live", status_msg="")
     base.update(over)
     return _Node(**base)
 
@@ -117,7 +117,7 @@ class LibraryMenus(unittest.TestCase):
         called = set(re.findall(r'"(menu_[a-z_]+)"', code)) | set(re.findall(r"hou\.phm\(\)\.([a-z_]+)\(", code))
         self.assertIn("menu_lib_version", called)
         self.assertEqual(sorted(n for n in called if n not in ns), [])
-        self.assertEqual(ns["menu_lib_version"](_node(lib_item="component:dingo")), ["last", "last"])
+        self.assertEqual(ns["menu_lib_version"](_node(lib_item="component:dingo")), ["live", "live"])
 
     def test_the_build_adds_the_filter_menus(self) -> None:
         code = flux_importer_hda._build_code("x.hda", flux_importer_hda.PYTHON_MODULE)
@@ -133,7 +133,7 @@ class LibraryMenus(unittest.TestCase):
 def _tok_node(**over) -> _Node:
     base = dict(project="p", source_mode="tokens", flux_kind="asset", flux_type="", flux_name="",
                 flux_ep="", flux_seq="", flux_shot="", flux_step="", flux_task="",
-                flux_variant="main", flux_version="last", status_msg="")
+                flux_variant="main", flux_version="live", status_msg="")
     base.update(over)
     return _Node(**base)
 

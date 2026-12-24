@@ -136,7 +136,7 @@ def open_proxy(file_path: str | Path) -> list[str] | None:
         log.error("proxy USD: plugin mayaUsdPlugin indisponible")
         return None
     try:
-        name = re.sub(r"[^A-Za-z0-9_]", "_", src.stem.removesuffix("_last")) or "usd"
+        name = re.sub(r"[^A-Za-z0-9_]", "_", src.stem.removesuffix("_live")) or "usd"
         tr = cmds.createNode("transform", name=f"{name}_usd")
         shape = cmds.createNode("mayaUsdProxyShape", parent=tr, name=f"{name}_usdShape")
         cmds.setAttr(f"{shape}.filePath", str(src).replace("\\", "/"), type="string")
@@ -179,7 +179,7 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
         if nodes:
             _show_imported_range(nodes)
         if nodes is not None and tag_json and mode != "reference":
-            # Where the import comes from: the shelf button "MAJ" follows LAST (X4). It re-imports in place, which
+            # Where the import comes from: the shelf button "MAJ" follows LIVE (X4). It re-imports in place, which
             # Maya forbids on referenced nodes: a reference reads its file again by itself.
             from dcc.maya.maya_update import tag_nodes  # noqa: PLC0415 - only inside Maya
 

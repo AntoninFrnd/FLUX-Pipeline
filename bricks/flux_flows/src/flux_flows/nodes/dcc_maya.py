@@ -323,7 +323,7 @@ def _send_through(session: Session) -> Callable[..., str | None]:
             "path",
             "Fichier à importer (.ma .mb .abc .fbx .obj .usd)",
             "File to import",
-            "$FLUX/demo/assets/props/chair/geo/modeling/main/last/demo_props_chair_geo_modeling_main_last.fbx",
+            "$FLUX/demo/assets/props/chair/geo/modeling/main/live/demo_props_chair_geo_modeling_main_live.fbx",
             required=True,
         ),
     ],
@@ -431,10 +431,10 @@ def _sim_update(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     effect=True,
     simulate=_sim_update,
     shelf=197,
-    aliases=["maj", "update", "mettre a jour", "last"],
-    doc_fr="Met à jour les imports FLUX de la scène dont le LAST a changé (comme le bouton MAJ) ; les imports "
+    aliases=["maj", "update", "mettre a jour", "live"],
+    doc_fr="Met à jour les imports FLUX de la scène dont le LIVE a changé (comme le bouton MAJ) ; les imports "
     "vNNN restent figes.",
-    doc_en="Updates the FLUX imports of the scene whose LAST changed (like the MAJ button); vNNN imports stay frozen.",
+    doc_en="Updates the FLUX imports of the scene whose LIVE changed (like the MAJ button); vNNN imports stay frozen.",
 )
 def may_update_ref(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     s = dc.need_session(ctx, inputs)

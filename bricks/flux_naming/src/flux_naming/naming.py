@@ -5,7 +5,7 @@
 # a Maya node, and a filename has fixed slots joined by '_':
 #   asset: {project}_{type}_{name}_{step}_{task}_{variant}_{version}.ext
 #   shot:  {project}[_ep{ep}]_sq{seq}_sh{shot}_{step}_{task}_{variant}_{version}.ext
-# {version} is vNNN or "last".
+# {version} is vNNN or "live".
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from .constants import (
     DEFAULT_VARIANT,
     EP_PADDING,
     EP_PREFIX,
-    LAST_LABEL,
+    LIVE_LABEL,
     SEQ_PADDING,
     SEQ_PREFIX,
     SHOT_PADDING,
@@ -88,7 +88,7 @@ def format_version(number: int, padding: int = DEFAULT_PADDING) -> str:
 
 
 def parse_version(value: str) -> int | None:
-    """Number of a version label: 'v003' -> 3; 'last' or anything else -> None."""
+    """Number of a version label: 'v003' -> 3; 'live' or anything else -> None."""
     match = VERSION_PATTERN.match(value or "")
     if match is None:
         return None
@@ -96,8 +96,8 @@ def parse_version(value: str) -> int | None:
 
 
 def is_version_label(value: str) -> bool:
-    """True for 'vNNN' and 'last'."""
-    return value == LAST_LABEL or VERSION_PATTERN.match(value or "") is not None
+    """True for 'vNNN' and 'live'."""
+    return value == LIVE_LABEL or VERSION_PATTERN.match(value or "") is not None
 
 
 def format_ep(number: int | str, padding: int = EP_PADDING) -> str:
@@ -125,7 +125,7 @@ def build_asset_filename(
     step: str,
     task: str,
     variant: str = DEFAULT_VARIANT,
-    version: str = LAST_LABEL,
+    version: str = LIVE_LABEL,
     extension: str = "",
 ) -> str:
     """Asset file name: {project}_{type}_{name}_{step}_{task}_{variant}_{version}[.ext]."""
@@ -142,7 +142,7 @@ def build_shot_filename(
     step: str,
     task: str,
     variant: str = DEFAULT_VARIANT,
-    version: str = LAST_LABEL,
+    version: str = LIVE_LABEL,
     extension: str = "",
     ep: str | None = None,
 ) -> str:
@@ -161,7 +161,7 @@ def build_shot_filename(
 def build_filename(tokens: FileTokens, extension: str = "") -> str:
     """Build an asset or shot file name from a parse_filename()-shaped dict."""
     variant = tokens.get("variant") or DEFAULT_VARIANT
-    version = tokens.get("version") or LAST_LABEL
+    version = tokens.get("version") or LIVE_LABEL
 
     if tokens.get("is_shot") or tokens.get("seq"):
         return build_shot_filename(
@@ -190,7 +190,7 @@ def build_filename(tokens: FileTokens, extension: str = "") -> str:
 def build_product_filename(
     tokens: FileTokens,
     product: str,
-    version: str = LAST_LABEL,
+    version: str = LIVE_LABEL,
     extension: str = "usda",
 ) -> str:
     """Generated USD product: {project}_{entity}_{product}_{version}.ext.
@@ -200,7 +200,7 @@ def build_product_filename(
     parts = [format_token(tokens["project"])]
     parts += _entity_parts(tokens)
     parts.append(format_token(product))
-    parts.append((version or LAST_LABEL).lower())
+    parts.append((version or LIVE_LABEL).lower())
     return _join(parts, extension)
 
 

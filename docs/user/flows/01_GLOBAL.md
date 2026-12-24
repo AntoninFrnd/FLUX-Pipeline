@@ -170,7 +170,7 @@ actifs. Pour s'en servir : clic droit > **Dupliquer** : le nom est propose sans 
 copie est un flow normal, et la page TOOL que l'exemple lit est creee dans le projet si elle manque. Exemples livres :
 `example_daily_render`, `example_foreach`, `example_error`, `example_rig_publish_notify`, et ceux de T1 (page
 **annonces** : annonce a l'equipe ; page **livraison_plan** : stage USD aplati ou zip du plan ; page **controle_usd** :
-UsdCheck de tous les last USD du projet en tableau ; `example_journal_rig` apres un publish de rig ;
+UsdCheck de tous les live USD du projet en tableau ; `example_journal_rig` apres un publish de rig ;
 `example_rapport_publishs` chaque lundi).
 
 **Gerer un flow** : clic droit sur un flow de Fichier > Ouvrir (ou menu Fichier pour le flow ouvert) :

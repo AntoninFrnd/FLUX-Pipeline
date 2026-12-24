@@ -490,8 +490,8 @@ class LookPublish(unittest.TestCase):
                             base_name="proj_char_david_geo_modeling_main", user="adam")
         add_proposed(self.project, "david", ["geo", "shading"])   # created by hand (ADR 0023)
 
-    def _component_last(self) -> Path:
-        return self.usd_dir / "last" / f"{self._COMP}_last.usda"
+    def _component_live(self) -> Path:
+        return self.usd_dir / "live" / f"{self._COMP}_live.usda"
 
     def test_look_publish_feeds_the_component_between_model_and_rig(self) -> None:
         self._publish_geo()
@@ -502,7 +502,7 @@ class LookPublish(unittest.TestCase):
 
         self.assertEqual(res["version"], "v001")
         self.assertTrue((dest / "v001" / f"{self._LOOK}_look.usda").is_file())
-        self.assertTrue((dest / "last" / f"{self._LOOK}_last.usda").is_file())
+        self.assertTrue((dest / "live" / f"{self._LOOK}_live.usda").is_file())
         self.assertIsNone(res["component"])          # a new publish is proposed, never added
         version = add_proposed(self.project, "david")["version"]
         # A look carries no render mesh: no proxy file may be written beside it.
@@ -512,7 +512,7 @@ class LookPublish(unittest.TestCase):
         self.assertEqual([p.rsplit("/", 1)[-1] for p in payload.subLayerPaths],
                          [f"{self._COMP}_look.usda", f"{self._COMP}_model.usda"])
 
-        stage = Usd.Stage.Open(str(self._component_last()))
+        stage = Usd.Stage.Open(str(self._component_live()))
         mesh = stage.GetPrimAtPath("/david/geo/render/body")
         self.assertTrue(mesh.IsValid())
         bound, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
@@ -532,7 +532,7 @@ class LookPublish(unittest.TestCase):
         entry = self.usd_dir / version / f"{self._COMP}_{version}.usda"
         self.assertEqual(ca.entry_variant_sets(entry)["assign"], ["blue", "red"])
 
-        stage = Usd.Stage.Open(str(self._component_last()))
+        stage = Usd.Stage.Open(str(self._component_live()))
         self.assertEqual(_bound(stage, "/david/geo/render/body"), "/david/mtl/blue")
         stage.GetPrimAtPath("/david").GetVariantSet("assign").SetVariantSelection("red")
         self.assertEqual(_bound(stage, "/david/geo/render/body"), "/david/mtl/red")
@@ -577,8 +577,8 @@ class LookPublish(unittest.TestCase):
 
         self.assertIsNone(asset_prim_paths(self.project, "david"))
 
-    def test_last_follows_the_newest_pointer_when_the_format_changed(self) -> None:
-        """Live UTAH 2026-09-26: skin look v010 in .usd, v011 in .usda left two last
+    def test_live_follows_the_newest_pointer_when_the_format_changed(self) -> None:
+        """Live UTAH 2026-09-26: skin look v010 in .usd, v011 in .usda left two live
         pointers; the component kept v010 because the .usd pointer was read first."""
         from features.usd_assembler.resolve.flux_resolver import FluxResolver
 
@@ -587,8 +587,8 @@ class LookPublish(unittest.TestCase):
         for i, fmt in enumerate(("usd", "usda")):
             publish_look_asset(_source_export(Path(self._tmp.name) / f"src{i}"), self.project,
                                fmt=fmt, dest_dir=dest, base_name=self._LOOK)
-        self.assertTrue((dest / "last" / f"{self._LOOK}_last.usd").is_file())
-        hit = FluxResolver(self.project).resolve_root("david", "shading", "last", base_name=self._LOOK)
+        self.assertTrue((dest / "live" / f"{self._LOOK}_live.usd").is_file())
+        hit = FluxResolver(self.project).resolve_root("david", "shading", "live", base_name=self._LOOK)
         self.assertEqual(hit.version, "v002")
         self.assertEqual(hit.path.suffix, ".usda")
 

@@ -3,7 +3,7 @@
 The engine is the flux_settings brick (bricks/flux_settings): the advanced switches of this machine (saved in the
 prefs, applied to the environment the publish code reads, decision D1) and the editable part of project.json
 (ADR 0006). This door plugs into it what only the FLUX backend knows: the per-machine config, os.environ, the value
-each FLUX module reads for a switch, project.json healed and schema checked by the folder manager, and the LAST modes.
+each FLUX module reads for a switch, project.json healed and schema checked by the folder manager, and the LIVE modes.
 
 The services are built at each call, so a test that patches core.config is followed. The function names are the ones
 callers used before the brick existed.
@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from core import config
-from core.publish_store.last_pointer import DEFAULT_LINK_THRESHOLD_GB, MODES
+from core.publish_store.live_pointer import DEFAULT_LINK_THRESHOLD_GB, MODES
 from flux_runtime.json_files import write_json
 from flux_settings import (
     SWITCHES,
@@ -65,7 +65,7 @@ def save_switches(values: Mapping[str, object]) -> dict[str, dict[str, object]]:
 
 
 def read_project_settings(project_path: str | Path) -> dict[str, object]:
-    """The editable part of project.json, its id (read only), the LAST modes and the healing warnings."""
+    """The editable part of project.json, its id (read only), the LIVE modes and the healing warnings."""
     return _project_settings().read(Path(project_path))
 
 
@@ -113,7 +113,7 @@ def _machine_switches() -> MachineSwitches:
 def _project_settings() -> ProjectSettings:
     return ProjectSettings(
         files=_FluxProjectFiles(),
-        last_modes=MODES,
+        live_modes=MODES,
         default_link_threshold_gb=DEFAULT_LINK_THRESHOLD_GB,
     )
 

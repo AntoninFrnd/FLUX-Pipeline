@@ -27,7 +27,7 @@ class MayaPublishSwitch(unittest.TestCase):
 
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_maya_switch_"))
         (self.tmp / "PROJ").mkdir()
-        self.dest = self.tmp / "PROJ" / "CHAR_ANIM_chair_null_LAST.abc"
+        self.dest = self.tmp / "PROJ" / "CHAR_ANIM_chair_null_LIVE.abc"
         app = FastAPI()
         app.include_router(dcc_router.router, prefix="/dcc")
         self.client = TestClient(app)
@@ -56,16 +56,18 @@ class MayaPublishSwitch(unittest.TestCase):
     def test_v1_project_keeps_the_current_path(self) -> None:
         r = self._post(False)
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json(), {"ok": True, "version_str": "001", "dest": str(self.dest)})
+        self.assertEqual(r.json(), {"ok": True, "version_str": "001", "dest": str(self.dest), "live_lock": None})
         self.run_publish.assert_not_called()
         self.assertEqual(self.v1.call_count, 1)
 
     def test_v2_publishes_by_the_flow(self) -> None:
         self.run_publish.return_value = Outcome("ok", {"path": str(self.dest), "version": 4, "files": [str(self.dest)],
-                                                       "warnings": ["uv vides"]})
+                                                       "warnings": ["uv vides"],
+                                    "live_lock": None})
         r = self._post(True)
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json(), {"ok": True, "version_str": "v004", "dest": str(self.dest), "warnings": ["uv vides"]})
+        self.assertEqual(r.json(), {"ok": True, "version_str": "v004", "dest": str(self.dest), "warnings": ["uv vides"],
+                                    "live_lock": None})
         self.v1.assert_not_called()
         args, kwargs = self.run_publish.call_args
         self.assertEqual(args, ("maya",))
@@ -77,7 +79,7 @@ class MayaPublishSwitch(unittest.TestCase):
     def test_v2_without_version_keeps_the_preflight_one(self) -> None:
         self.run_publish.return_value = Outcome("ok", {"path": str(self.dest), "version": None})
         r = self._post(True)
-        self.assertEqual(r.json(), {"ok": True, "version_str": "001", "dest": str(self.dest)})
+        self.assertEqual(r.json(), {"ok": True, "version_str": "001", "dest": str(self.dest), "live_lock": None})
 
     def test_failure_before_the_core_falls_back_to_v1(self) -> None:
         self.run_publish.return_value = Outcome("fallback", message="aucune instance Maya ouverte")

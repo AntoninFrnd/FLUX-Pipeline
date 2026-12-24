@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from core import tokens_store as tok
-from core.publish_store import last_pointer as lp
+from core.publish_store import live_pointer as lp
 from features.usd_assembler.resolve.base import ResolveError
 from features.usd_assembler.resolve.flux_resolver import FluxResolver
 from flux_naming import layout
@@ -59,11 +59,11 @@ class ResolveLayers(unittest.TestCase):
 
     def test_list_layer_versions(self) -> None:
         versions = self.resolver.list_layer_versions(_NAME, _STEP)
-        self.assertEqual(set(versions), {"last", "v001", "v002"})
+        self.assertEqual(set(versions), {"live", "v001", "v002"})
         self.assertEqual(versions["v001"]["base"], _BASE)
         self.assertEqual(versions["v001"]["layers"], ["model", "skel"])
-        # no pointer: last = highest version
-        self.assertEqual(versions["last"]["layers"], ["model"])
+        # no pointer: live = highest version
+        self.assertEqual(versions["live"]["layers"], ["model"])
 
     def test_list_empty_when_nothing_published(self) -> None:
         tokens = tok.load_tokens(self.project)
@@ -132,7 +132,7 @@ class SuggestAndNarrow(unittest.TestCase):
 
 
 class ResolveLayersPointer(unittest.TestCase):
-    """last/<base>_last.usd pointer layer (ADR 0017 in last/): latest follows it."""
+    """live/<base>_live.usd pointer layer (ADR 0017 in live/): latest follows it."""
 
     def test_latest_follows_pointer_and_freezes_its_version(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -141,7 +141,7 @@ class ResolveLayersPointer(unittest.TestCase):
             for ver in ("v001", "v002", "v003"):
                 _layered(vdir, _BASE, ver)
             v2 = vdir / "v002"
-            lp.write_last(vdir, _BASE, ".usd", v2, 2, lp.MODE_LAYER,
+            lp.write_live(vdir, _BASE, ".usd", v2, 2, lp.MODE_LAYER,
                           layer_target=f"v002/{_BASE}.usd")
             resolver = FluxResolver(project)
             resolved = resolver.resolve_root(_NAME, _STEP, "latest")
@@ -154,8 +154,8 @@ class FreezeLabel(unittest.TestCase):
 
     def test_freeze(self) -> None:
         freeze = FluxResolver._freeze_label
-        self.assertEqual(freeze("last", {"last": {"version": "v002"}, "v002": {}}), "v002")
-        self.assertEqual(freeze("last", {"v001": {}, "v003": {}}), "v003")
+        self.assertEqual(freeze("live", {"live": {"version": "v002"}, "v002": {}}), "v002")
+        self.assertEqual(freeze("live", {"v001": {}, "v003": {}}), "v003")
         self.assertEqual(freeze("v002", {"v002": {}}), "v002")
 
 

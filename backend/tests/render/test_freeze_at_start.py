@@ -11,7 +11,7 @@ from unittest import mock
 
 from pxr import Sdf, UsdUtils
 
-from core.publish_store import last_pointer as lp
+from core.publish_store import live_pointer as lp
 from features.render import api as render_api
 from flux_render.core import job_spec as job_builder
 from flux_render.services import freeze as brick_freeze
@@ -30,11 +30,11 @@ def _publish(folder: Path, base: str, ver: int) -> Path:
     version = lp.version_file(folder, base, ver, ".usda")
     version.parent.mkdir(parents=True, exist_ok=True)
     version.write_text(_LEAF, encoding="utf-8")
-    return lp.write_last(folder, base, ".usda", version, ver, lp.MODE_LAYER, user="t")
+    return lp.write_live(folder, base, ".usda", version, ver, lp.MODE_LAYER, user="t")
 
 
 class BladeScript(unittest.TestCase):
-    """Shot stage version folder: entry -> dept last/ + ./casting (-> asset last/)."""
+    """Shot stage version folder: entry -> dept live/ + ./casting (-> asset live/)."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -48,16 +48,16 @@ class BladeScript(unittest.TestCase):
         self.stage.mkdir(parents=True)
         casting = Sdf.Layer.CreateNew(str(self.stage / "sh_casting.usda"))
         prim = Sdf.PrimSpec(casting, "tree_01", Sdf.SpecifierDef)
-        prim.referenceList.prependedItems = [Sdf.Reference("../../asset/last/tree_last.usda")]
+        prim.referenceList.prependedItems = [Sdf.Reference("../../asset/live/tree_live.usda")]
         casting.Save()
         entry = Sdf.Layer.CreateNew(str(self.stage / "sh.usda"))
-        entry.subLayerPaths[:] = ["../../anim/last/anim_last.usda", "./sh_casting.usda"]
+        entry.subLayerPaths[:] = ["../../anim/live/anim_live.usda", "./sh_casting.usda"]
         entry.Save()
         self.job = self.root / "render" / "v001" / "_job"
         self.job.mkdir(parents=True)
         self.out = self.job / "sh_frozen.usda"
 
-    def test_reads_the_last_of_render_start(self):
+    def test_reads_the_live_of_render_start(self):
         # Published after the click, before the job starts: the render must read it.
         _publish(self.dept_dir, "anim", 2)
         result = blade.freeze(str(self.stage / "sh.usda"), str(self.out))
@@ -70,11 +70,11 @@ class BladeScript(unittest.TestCase):
         ref = casting.GetPrimAtPath("/tree_01").referenceList.prependedItems[0]
         self.assertTrue(ref.assetPath.endswith("asset/v001/tree_v001.usda"))
         layers, _assets, unresolved = UsdUtils.ComputeAllDependencies(str(self.out))
-        self.assertFalse([l for l in layers if blade.is_last(l.realPath or l.identifier)])
+        self.assertFalse([l for l in layers if blade.is_live(l.realPath or l.identifier)])
         self.assertEqual(list(unresolved), [])
-        # Sources untouched: the stage version keeps following LAST.
+        # Sources untouched: the stage version keeps following LIVE.
         source = Sdf.Layer.FindOrOpen(str(self.stage / "sh.usda"))
-        self.assertTrue(source.subLayerPaths[0].endswith("last/anim_last.usda"))
+        self.assertTrue(source.subLayerPaths[0].endswith("live/anim_live.usda"))
 
     def test_drive_letter_case_does_not_matter(self):
         # Houdini's pxr 0.24 computes "c:/..." paths: the casting must still be copied and frozen.
@@ -82,19 +82,19 @@ class BladeScript(unittest.TestCase):
         blade.freeze(src[0].swapcase() + src[1:], str(self.out))
         self.assertTrue((self.job / "sh_casting_frozen.usda").is_file())
 
-    def test_source_last_pointer_uses_its_target(self):
-        last = lp.write_last(
+    def test_source_live_pointer_uses_its_target(self):
+        live = lp.write_live(
             self.stage_dir, "sh", ".usda", self.stage, 1, lp.MODE_LAYER, user="t", layer_target="v001/sh.usda"
         )
-        result = blade.freeze(str(last), str(self.out))
+        result = blade.freeze(str(live), str(self.out))
         self.assertTrue(result["source"].endswith("stage/v001/sh.usda"))
         self.assertTrue((self.job / "sh_casting_frozen.usda").is_file())
 
-    def test_deeper_last_is_a_warning(self):
+    def test_deeper_live_is_a_warning(self):
         deep = self.dept_dir / "v001" / "anim_v001.usda"
-        deep.write_text("#usda 1.0\n(\n    subLayers = [@../../asset/last/tree_last.usda@]\n)\n", encoding="utf-8")
+        deep.write_text("#usda 1.0\n(\n    subLayers = [@../../asset/live/tree_live.usda@]\n)\n", encoding="utf-8")
         result = blade.freeze(str(self.stage / "sh.usda"), str(self.out))
-        self.assertTrue(any("last/tree_last.usda" in w.replace("\\", "/") for w in result["warnings"]))
+        self.assertTrue(any("live/tree_live.usda" in w.replace("\\", "/") for w in result["warnings"]))
 
     def test_missing_source_fails_the_task(self):
         with mock.patch("builtins.print"):

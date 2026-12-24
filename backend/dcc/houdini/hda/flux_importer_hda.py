@@ -182,7 +182,7 @@ def menu_project(node):
     return _flat(projects) if projects else ["", "no projects"]
 
 # ADR 0097 entity: kind asset (type + name) or shot ([ep] + seq + shot), then
-# step / task / variant (folders on disk) / version (last or vNNN on disk).
+# step / task / variant (folders on disk) / version (live or vNNN on disk).
 ENTITY_PARMS = ("type", "name", "ep", "seq", "shot", "step", "task", "variant")
 
 def _is_shot(node):
@@ -239,10 +239,10 @@ def menu_variant(node):
 def menu_version(node):
     project = _pval(node, "project")
     if not project:
-        return _flat(["last"])
+        return _flat(["live"])
     r = _cached("versions:" + _entity_key(node), lambda: _get(
         "/dcc/houdini/importer/versions", project=project, **_entity(node)))
-    return _flat(r.get("versions") or ["last"])
+    return _flat(r.get("versions") or ["live"])
 
 def _sync_kind(node):
     """A node created with a seq (Open in, path_to_tokens) shows the shot fields."""
@@ -320,7 +320,7 @@ def on_lib_filter(node):
 def menu_lib_version(node):
     key = _pval(node, "lib_item")
     it = next((i for i in _library(node) if i["key"] == key), None)
-    return _flat(it["versions"] if it else ["last"])
+    return _flat(it["versions"] if it else ["live"])
 
 def _sync_lib_filters(node):
     """Kind / Type / Sequence follow the element (set by "Open in" or an old node).
@@ -429,7 +429,7 @@ def _check(node, key, active, previous=None):
     # rig (one shader per geometry, one animation per rig), the backend decides.
     return _post("/usd/component/check", {
         "project": _pval(node, "project"), "name": key.split(":", 1)[1],
-        "version": _pval(node, "lib_version") or "last", "active": active,
+        "version": _pval(node, "lib_version") or "live", "active": active,
         "previous": previous})
 
 def _write_toggles(node, active):
@@ -661,7 +661,7 @@ def _apply_lop(node, r):
 
 def _reload_sop(node):
     """Same as the LOP: the import SOPs keep a file they already read, so a scene
-    reopened after a republish would show the old LAST (X4, ADR 0017)."""
+    reopened after a republish would show the old LIVE (X4, ADR 0017)."""
     for inner in ("usd_import", "abc_import", "file_import", "char_import"):
         sop = node.node(inner)
         btn = sop.parm("reload") if sop is not None else None
@@ -712,12 +712,12 @@ def resolve_path(node):
         _sync_lib_filters(node)
         _apply(node, _get("/dcc/houdini/importer/library_resolve", _timeout=_RESOLVE_TIMEOUT,
                           project=project,
-                          key=_pval(node, "lib_item"), version=_pval(node, "lib_version") or "last"))
+                          key=_pval(node, "lib_item"), version=_pval(node, "lib_version") or "live"))
         return
     _sync_kind(node)
     _apply(node, _get(
         "/dcc/houdini/importer/resolve", _timeout=_RESOLVE_TIMEOUT,
-        project=project, version=_pval(node, "flux_version") or "last", **_entity(node)))
+        project=project, version=_pval(node, "flux_version") or "live", **_entity(node)))
 
 
 # ── move to local ─────────────────────────────────────────────────────────────
@@ -925,7 +925,7 @@ _ptg.append(_kind_only(_menu_str("flux_shot", "Shot",     "", "menu_shot", "Shot
 _ptg.append(_only(_menu_str("flux_step",    "Step",    "",     "menu_step",    "Step of the entity (modeling, anim...)"), "tokens"))
 _ptg.append(_only(_menu_str("flux_task",    "Task",    "",     "menu_task",    "Task of the step"), "tokens"))
 _ptg.append(_only(_menu_str("flux_variant", "Variant", "main", "menu_variant", "Variant folder on disk (main first)"), "tokens"))
-_ptg.append(_only(_menu_str("flux_version", "Version", "last", "menu_version", "last follows new publishes, vNNN is frozen"), "tokens"))
+_ptg.append(_only(_menu_str("flux_version", "Version", "live", "menu_version", "live follows new publishes, vNNN is frozen"), "tokens"))
 
 _lib_cb = "hou.phm().on_lib_filter(kwargs[\'node\'])"
 _kind = hou.MenuParmTemplate(
@@ -944,7 +944,7 @@ _seq.setScriptCallback(_lib_cb)
 _seq.setConditional(hou.parmCondType.HideWhen, "{{ source_mode != library }} {{ lib_kind != shot }}")
 _ptg.append(_seq)
 _ptg.append(_only(_menu_str("lib_item",    "Element",   "",     "menu_lib_item",    "Asset, decor or shot of the USD library"), "library"))
-_ptg.append(_only(_menu_str("lib_version", "Version",   "last", "menu_lib_version", "last follows new publishes, vNNN is frozen"), "library"))
+_ptg.append(_only(_menu_str("lib_version", "Version",   "live", "menu_lib_version", "live follows new publishes, vNNN is frozen"), "library"))
 
 _fp = hou.StringParmTemplate(
     "free_path", "Fichier", 1, default_value=("",),

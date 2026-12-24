@@ -1,7 +1,7 @@
 flux_flow: 2
 name: legacy_publish
 label: "publish (v1)"
-description: "Publish local : trois etapes, une commande chacune. select  -> choisit la source, calcule le nom FLUX resolve -> trouve le dossier de destination publish -> copie versionnee (vNNN + last) + logs dans ce dossier La copie reutilise le chemin resolu (lien de donnees), jamais recalcule. Le contexte (projet, utilisateur) est donne par FLUX au lancement."
+description: "Publish local : trois etapes, une commande chacune. select  -> choisit la source, calcule le nom FLUX resolve -> trouve le dossier de destination publish -> copie versionnee (vNNN + live) + logs dans ce dossier La copie reutilise le chemin resolu (lien de donnees), jamais recalcule. Le contexte (projet, utilisateur) est donne par FLUX au lancement."
 run_policy: skip_if_running
 origin: {kind: v1, name: publish, shelf: publish}
 interface:

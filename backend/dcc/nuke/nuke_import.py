@@ -80,13 +80,13 @@ def import_path_into_nuke(
 def import_into_nuke(
     project: str,
     entity: dict[str, Any],
-    version: str = "last",
+    version: str = "live",
     first: int | None = None,
     last: int | None = None,
     colorspace: str = DEFAULT_READ_COLORSPACE,
 ) -> dict[str, Any]:
     """Resolve a published file from an entity (importer_resolve.ENTITY_KEYS) at
-    *version* ('last' or vNNN) and create a Read node in Nuke.
+    *version* ('live' or vNNN) and create a Read node in Nuke.
 
     Returns {ok, node, path} on success, or {ok: False, error}.
     """

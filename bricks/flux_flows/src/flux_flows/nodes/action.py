@@ -360,7 +360,7 @@ def _simulate_copy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "path",
             "Fichier ou dossier à copier",
             "File or folder to copy",
-            "assets/CHR/HERO/publish/LAST",
+            "assets/CHR/HERO/publish/LIVE",
             required=True,
         ),
         port(
@@ -903,7 +903,7 @@ def _simulate_zip(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     icon="FileArchive",
     inputs=[
         _EXEC,
-        port("folder", "dir", "Dossier à zipper", "Folder to zip", "assets/CHR/HERO/publish/LAST", required=True),
+        port("folder", "dir", "Dossier à zipper", "Folder to zip", "assets/CHR/HERO/publish/LIVE", required=True),
         port(
             "dest",
             "path",

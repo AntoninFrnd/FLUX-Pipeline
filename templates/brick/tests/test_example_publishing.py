@@ -24,7 +24,7 @@ class NextVersionTests(unittest.TestCase):
         self.assertEqual(next_version_folder(MemoryStore(["v001", "v007", "v003"])), "v008")
 
     def test_other_folders_are_skipped(self):
-        self.assertEqual(next_version_folder(MemoryStore(["last", "_trash", "v002"])), "v003")
+        self.assertEqual(next_version_folder(MemoryStore(["live", "_trash", "v002"])), "v003")
 
 
 if __name__ == "__main__":

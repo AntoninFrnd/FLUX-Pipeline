@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from features.accounts.api import alias_etag
 from features.activity.api import get_all_events, log_event
 from features.production import api as prod
-from flux_naming.constants import LAST_LABEL
+from flux_naming.constants import LIVE_LABEL
 from flux_naming.naming import build_asset_filename, build_shot_filename, get_base_name, strip_version
 from flux_naming.tokens import default_task, ep_of_seq
 from flux_runtime.logs import get_logger
@@ -139,7 +139,7 @@ def _folder_in_project(event: dict[str, Any]) -> str:
 def _attach_publish_paths(project_path: Path, publishes_by_step: dict[str, list[dict[str, Any]]]) -> None:
     """Attach the published file as event["path"], project-relative (in place).
 
-    The journal keeps the folder to open (often last/) and the versioned name: put together they name a file
+    The journal keeps the folder to open (often live/) and the versioned name: put together they name a file
     that does not exist. Left unset when the version is no longer on disk.
     """
     for bucket in publishes_by_step.values():
@@ -157,7 +157,7 @@ def _published_file(project_path: Path, event: dict[str, Any]) -> Path | None:
         return None
 
     folder = project_path / inside
-    if folder.name == LAST_LABEL or _VERSION_FOLDER.fullmatch(folder.name):
+    if folder.name == LIVE_LABEL or _VERSION_FOLDER.fullmatch(folder.name):
         folder = folder.parent
 
     candidates = [folder / name]  # a version file published flat, before the vNNN folders
@@ -177,7 +177,7 @@ def _attach_publish_comments(project_path: Path, publishes_by_step: dict[str, li
 
     The comment (the publish description) lives in modif_logs.json inside the
     variant folder. An event's dest_folder may point at that folder or at one of
-    its vNNN/ or last/ children, so we search the folder and up to two parents,
+    its vNNN/ or live/ children, so we search the folder and up to two parents,
     matching by base name and preferring the entry whose timestamp equals the
     event's. Reads go through the mtime cache so disk is touched only on change.
     Best-effort — any failure just leaves description unset.
@@ -922,7 +922,7 @@ async def archive_token(project: str, payload: ArchiveTokenRequest) -> dict[str,
 
 class RefExport(BaseModel):
     rel_path: str = ""
-    name: str  # last.<ext> or vNNN.<ext>
+    name: str  # live.<ext> or vNNN.<ext>
     dest_path: str  # absolute path chosen via the OS save dialog
 
 
@@ -959,7 +959,7 @@ async def resolve_ref(
 
 @router.post("/{project}/ref")
 async def deposit_ref(project: str, request: Request, rel_path: str = "", filename: str = "") -> dict[str, Any]:
-    """Store a dropped image/video as the next version and refresh last.
+    """Store a dropped image/video as the next version and refresh live.
 
     The body is the raw file bytes (the renderer POSTs the File directly);
     `rel_path` is the project-relative root of the step / task.
@@ -989,7 +989,7 @@ async def deposit_ref(project: str, request: Request, rel_path: str = "", filena
 
 @router.get("/{project}/ref/latest")
 async def latest_ref(project: str, rel_path: str = "") -> dict[str, Any]:
-    """Return info about the current last file, or {found: false} when empty."""
+    """Return info about the current live file, or {found: false} when empty."""
     _ensure_project(project)
     project_path = get_project_path(project)
     loop = asyncio.get_running_loop()
@@ -1027,7 +1027,7 @@ class ShotPreviewsRequest(BaseModel):
 
 @router.post("/{project}/shot-previews")
 async def shot_previews(project: str, payload: ShotPreviewsRequest) -> dict[str, Any]:
-    """last media of each step of the given shots (Timeline preview, auto edit)."""
+    """live media of each step of the given shots (Timeline preview, auto edit)."""
     _ensure_project(project)
     project_path = get_project_path(project)
     loop = asyncio.get_running_loop()
@@ -1088,7 +1088,7 @@ async def stream_ref(project: str, rel_path: str = "", name: str = "", scope: st
     """Stream a ref file (Range-enabled by FileResponse) for the <img>/<video> src.
 
     scope="publish": a published image/video of the variant folder `rel_path`,
-    *name* ``last/<f>`` or ``vNNN/<f>`` (Timeline preview fallback), not its /ref zone.
+    *name* ``live/<f>`` or ``vNNN/<f>`` (Timeline preview fallback), not its /ref zone.
     """
     _ensure_project(project)
     project_path = get_project_path(project)
@@ -1111,7 +1111,7 @@ class RefFileOp(BaseModel):
 
 @router.post("/{project}/ref/delete")
 async def delete_ref_version(project: str, payload: RefFileOp) -> dict[str, Any]:
-    """Delete one version of a /ref zone; last is re-pointed to the newest remaining one."""
+    """Delete one version of a /ref zone; live is re-pointed to the newest remaining one."""
     _ensure_project(project)
     project_path = get_project_path(project)
     loop = asyncio.get_running_loop()
@@ -1127,7 +1127,7 @@ async def delete_ref_version(project: str, payload: RefFileOp) -> dict[str, Any]
 
 @router.post("/{project}/ref/restore")
 async def restore_ref_version(project: str, payload: RefFileOp) -> dict[str, Any]:
-    """Set an older version as last (re-deposited as the next version)."""
+    """Set an older version as live (re-deposited as the next version)."""
     _ensure_project(project)
     project_path = get_project_path(project)
     loop = asyncio.get_running_loop()

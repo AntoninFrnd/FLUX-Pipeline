@@ -10,6 +10,6 @@ Sous-dossiers de FLUX_ROOT (`constants.FLUX_ROOT_DIRS`, crees au premier lanceme
 `user_spec`, `DOSSIER_PROJETS`, `config`, `FLUX_UPDATE` (installeurs, `get_update_dir`), `FLUX_DOC` (manuel, `get_doc_dir`, ADR 0049).
 Patterns de detection des exe DCC : partis dans la brique `flux_launcher` (`core/install_patterns.py`), lus par `features.launcher.api`.
 
-`publish_store/` : ou un publish atterrit sur le disque (dossier, `vNNN/`, `last/`, modif log, plafonds de copie). Ne connait ni publisher ni l'USD.
+`publish_store/` : ou un publish atterrit sur le disque (dossier, `vNNN/`, `live/`, modif log, plafonds de copie). Ne connait ni publisher ni l'USD.
 
 Zone a risque : `paths.py` et bootstrap `config.py`. Les stores passent par `get_repository()`, pas par `json_manager` (`backend/.importlinter`).

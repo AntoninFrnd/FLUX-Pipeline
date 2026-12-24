@@ -37,9 +37,9 @@ async function importInHoudini(project: string, rel_path: string, name: string) 
   const id = toast.loading(trNow(`Import de ${name} dans Houdini…`, `Importing ${name} into Houdini…`))
   try {
     const tok = await api.getFluxTokensFromPath(project, rel_path)
-    // Entity keys read from the path (ADR 0097 template), version of the file or last.
+    // Entity keys read from the path (ADR 0097 template), version of the file or live.
     const res = await api.createFluxImporterNode({
-      project, ...tok, version: tok.version || 'last',
+      project, ...tok, version: tok.version || 'live',
       rel_path,   // exact file selected → used to re-path a selected node
     })
     // Node is created but resolve can still find nothing (asset missing for these

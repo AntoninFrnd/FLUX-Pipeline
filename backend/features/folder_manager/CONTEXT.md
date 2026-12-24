@@ -14,7 +14,7 @@ Dossiers (ADR 0103). Racine du pipe : `config/` (reglages du pipe), `user_spec/<
   `counts=` recoit ce qu'il a vraiment cree (`sequences`, `shots`).
 * A la main : `POST /folder/task-folder` (`services/task_folders.py`), un step et sa tache, listes ou libres, variante ou dossier
   de travail `work/<maya|houdini>/<step>` ; `preview` = le chemin exact, sans creer. Nom nettoye par `format_token`, refuse s'il est
-  reserve (`usd`, `work`, `last`, `ref` pour une tache, `vNNN`, `wNNN`). Le step libre rejoint les tokens du projet.
+  reserve (`usd`, `work`, `live`, `ref` pour une tache, `vNNN`, `wNNN`). Le step libre rejoint les tokens du projet.
 * Fait dans l'explorateur Windows : `heal_tokens_from_disk` (`GET /folder/projects/{p}/tokens`) ajoute aux tokens les assets,
   sequences, shots et steps au nom valide ; un autre nom reste un dossier ordinaire. On y publie comme ailleurs.
 * `<projet>/user/<ARTISTE>` : espace libre, cree avec le projet, a un role ou a la premiere sauvegarde de travail

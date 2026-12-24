@@ -1,5 +1,5 @@
 # test_rendered_version.py - ADR 0017 for writers that render straight to disk (U3b):
-# reserve vNNN, the writer fills it, LAST is derived; failed renders are discarded.
+# reserve vNNN, the writer fills it, LIVE is derived; failed renders are discarded.
 # Houdini is faked: export_via_node writes the file the ROP would have cooked.
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from core.tokens_store import save_tokens
 from flux_naming.tokens import build_default_tokens
 from core.publish_store.resolve import resolve_publish_path
 from core.publish_store.publish_layout import (
-    discard_rendered_version, finalize_rendered_version, last_version_label, reserve_layered_version, reserve_version,
+    discard_rendered_version, finalize_rendered_version, live_version_label, reserve_layered_version, reserve_version,
 )
 
 _BASE = "proj_char_cecile_rig_rigging_main"
@@ -104,30 +104,30 @@ class HoudiniRop(unittest.TestCase):
             return hx.publish_houdini_rop(proj, _BASE, ext, rop_node_path="/out/rop1",
                                           user="adam", **kw)
 
-    def test_single_file_writes_version_then_copy_last(self):
+    def test_single_file_writes_version_then_copy_live(self):
         with tempfile.TemporaryDirectory() as tmp:
             proj = _project(tmp)
-            dest = resolve_publish_path(proj, f"{_BASE}_last.abc")
+            dest = resolve_publish_path(proj, f"{_BASE}_live.abc")
             r1 = self._publish(proj, ".abc")
             r2 = self._publish(proj, ".abc")
             self.assertTrue(r2["ok"], r2)
             self.assertEqual((r1["version"], r2["version"]), (1, 2))
-            self.assertEqual(Path(r2["path"]), dest / "last" / f"{_BASE}_last.abc")
+            self.assertEqual(Path(r2["path"]), dest / "live" / f"{_BASE}_live.abc")
             self.assertEqual((dest / "v001" / f"{_BASE}_v001.abc").read_text(), f"cook {_BASE}_v001.abc")
-            self.assertEqual((dest / "last" / f"{_BASE}_last.abc").read_text(), f"cook {_BASE}_v002.abc")
-            self.assertEqual(last_version_label(dest, _BASE, ".abc"), "v002")
+            self.assertEqual((dest / "live" / f"{_BASE}_live.abc").read_text(), f"cook {_BASE}_v002.abc")
+            self.assertEqual(live_version_label(dest, _BASE, ".abc"), "v002")
             self.assertFalse((dest / "v003").exists())
 
     def test_bgeo_sc_sequence_gets_link(self):
         with tempfile.TemporaryDirectory() as tmp:
             proj = _project(tmp)
-            dest = resolve_publish_path(proj, f"{_BASE}_last.bgeo.sc")
+            dest = resolve_publish_path(proj, f"{_BASE}_live.bgeo.sc")
             self._publish(proj, ".bgeo.sc", is_sequence=True, frame_range=(1001, 1002, 1))
             r2 = self._publish(proj, ".bgeo.sc", is_sequence=True, frame_range=(1001, 1002, 1))
             self.assertEqual(r2["version"], 2)
             seq = dest / "v002"
             self.assertTrue((seq / f"{_BASE}_v002.1001.bgeo.sc").is_file())
-            link = json.loads((dest / "last" / f"{_BASE}_last.bgeo.sc.link").read_text())
+            link = json.loads((dest / "live" / f"{_BASE}_live.bgeo.sc.link").read_text())
             self.assertEqual(link["target"], "../v002/")
             self.assertEqual(link["pattern"], f"{_BASE}_v002.$F4.bgeo.sc")
             self.assertEqual(link["version"], "v002")
@@ -135,7 +135,7 @@ class HoudiniRop(unittest.TestCase):
     def test_failed_cook_leaves_no_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             proj = _project(tmp)
-            dest = resolve_publish_path(proj, f"{_BASE}_last.abc")
+            dest = resolve_publish_path(proj, f"{_BASE}_live.abc")
 
             def failing(_node, _ext, output_path, *_a, **_k):
                 Path(output_path).write_text("partial")
@@ -150,7 +150,7 @@ class HoudiniRop(unittest.TestCase):
     def test_scene_publish_saves_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             proj = _project(tmp)
-            dest = resolve_publish_path(proj, f"{_BASE}_last.hip")
+            dest = resolve_publish_path(proj, f"{_BASE}_live.hip")
 
             def save(path, _ext):
                 Path(path).write_text("hip")
@@ -161,7 +161,7 @@ class HoudiniRop(unittest.TestCase):
                 res = hx.publish_houdini_rop(proj, _BASE, ".hip", user="adam")
             self.assertTrue(res["ok"], res)
             self.assertTrue((dest / "v001" / f"{_BASE}_v001.hip").is_file())
-            self.assertEqual(Path(res["path"]), dest / "last" / f"{_BASE}_last.hip")
+            self.assertEqual(Path(res["path"]), dest / "live" / f"{_BASE}_live.hip")
 
 
 if __name__ == "__main__":

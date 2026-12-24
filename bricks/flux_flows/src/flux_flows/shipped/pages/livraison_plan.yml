@@ -14,7 +14,7 @@ layout:
           - {id: dest, kind: dir, label: "Dossier de livraison", tooltip: "Relatif au projet (LIVRAISON = <projet>/LIVRAISON), ou un chemin absolu / $FLUX/...", w: 2, default: LIVRAISON}
       - row:
           - {id: aplatir, kind: button, label: "Aplatir le stage (usdc)", tooltip: "Un seul .usdc avec toutes les couches et references du plan", icon: layers}
-          - {id: zipper, kind: button, label: "Zipper le dossier USD", tooltip: "Zip du dossier shots/<seq>/<shot>/usd (produits USD, versions et last)", icon: package}
+          - {id: zipper, kind: button, label: "Zipper le dossier USD", tooltip: "Zip du dossier shots/<seq>/<shot>/usd (produits USD, versions et live)", icon: package}
   - folder: {id: aide, label: Aide, mode: collapsible}
     children:
       - row:

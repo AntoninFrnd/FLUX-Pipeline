@@ -95,7 +95,7 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
     def test_publish_returns_result_and_forwards_intent(self):
         self._tmp = tempfile.TemporaryDirectory()
         project = Path(self._tmp.name)
-        landed = project / "assets/char/hero/rig/rigging/main/last/testproj_char_hero_rig_rigging_main_last.abc"
+        landed = project / "assets/char/hero/rig/rigging/main/live/testproj_char_hero_rig_rigging_main_live.abc"
 
         captured = {}
 
@@ -136,7 +136,7 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
         self.assertEqual(result["rop_node"], "/out/geo1")
         dest = Path(result["path"])
         self.assertTrue(dest.exists())
-        self.assertEqual(dest.name, "testproj_char_hero_rig_rigging_main_last.abc")
+        self.assertEqual(dest.name, "testproj_char_hero_rig_rigging_main_live.abc")
         self.assertEqual(dest.read_bytes(), b"houdini-cache-bytes")
         # The select intent reached the reused publish block unchanged.
         self.assertEqual(captured["filename"], "testproj_char_hero_rig_rigging_main")
@@ -151,7 +151,7 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
         # The engine path must thread frame_padding through to publish_houdini_rop,
         # so sequences keep the caller's token width instead of the default.
         project = Path(tempfile.mkdtemp())
-        landed = project / "assets/char/hero/rig/rigging/main/last/testproj_char_hero_rig_rigging_main_last.abc"
+        landed = project / "assets/char/hero/rig/rigging/main/live/testproj_char_hero_rig_rigging_main_live.abc"
         captured = {}
 
         def fake_cook(project_path, filename, extension, **kwargs):
@@ -190,7 +190,7 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
         # When no padding is given, the engine must NOT pass one, so the publish
         # block applies its own FRAME_PADDING (single source of truth).
         project = Path(tempfile.mkdtemp())
-        landed = project / "assets/char/hero/rig/rigging/main/last/testproj_char_hero_rig_rigging_main_last.abc"
+        landed = project / "assets/char/hero/rig/rigging/main/live/testproj_char_hero_rig_rigging_main_live.abc"
         captured = {}
 
         def fake_cook(project_path, filename, extension, **kwargs):

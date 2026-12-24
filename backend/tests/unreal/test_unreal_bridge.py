@@ -160,9 +160,9 @@ class ClientAndRouter(unittest.TestCase):
     def test_open_stage_payload(self):
         from dcc.unreal import client
         with mock.patch.object(client, "send_json_line", return_value={"ok": True}) as send:
-            client.unreal_client.open_stage("C:/p/SH010_LAST.usda", "render")
+            client.unreal_client.open_stage("C:/p/SH010_LIVE.usda", "render")
         payload = send.call_args[0][2]
-        self.assertEqual(payload, {"action": "open_stage", "path": "C:/p/SH010_LAST.usda", "purpose": "render"})
+        self.assertEqual(payload, {"action": "open_stage", "path": "C:/p/SH010_LIVE.usda", "purpose": "render"})
 
     def test_router_refuses_missing_stage_and_bad_purpose(self):
         from fastapi import HTTPException

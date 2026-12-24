@@ -32,7 +32,7 @@ class DestinationPreviewTests(unittest.TestCase):
         info = publisher.destination_preview(self.project, BASE, ".mb")
         self.assertEqual(info["version"], "v001")
         self.assertTrue(info["first"])
-        self.assertFalse(info["last_exists"])
+        self.assertFalse(info["live_exists"])
         self.assertEqual(info["rel_path"], "assets/char/hero/geo/modeling/main")
 
     def test_existing_folder(self):
@@ -42,13 +42,13 @@ class DestinationPreviewTests(unittest.TestCase):
         info = publisher.destination_preview(self.project, BASE, "mb")
         self.assertEqual(info["version"], "v003")
         self.assertFalse(info["first"])
-        self.assertTrue(info["last_exists"])
-        # Previous version of this format first, then the other format's LAST.
-        self.assertEqual(info["existing"][:2], [f"v002/{BASE}_v002.mb", f"last/{BASE}_last.abc"])
-        self.assertEqual(info["existing_versions"][f"last/{BASE}_last.abc"], "v001")
+        self.assertTrue(info["live_exists"])
+        # Previous version of this format first, then the other format's LIVE.
+        self.assertEqual(info["existing"][:2], [f"v002/{BASE}_v002.mb", f"live/{BASE}_live.abc"])
+        self.assertEqual(info["existing_versions"][f"live/{BASE}_live.abc"], "v001")
         shown = set(info["existing"]) | set(info["others"])
         self.assertIn(f"v001/{BASE}_v001.mb", shown)
-        self.assertNotIn(f"last/{BASE}_last.mb", shown)   # rewritten by this publish
+        self.assertNotIn(f"live/{BASE}_live.mb", shown)   # rewritten by this publish
 
     def test_layered_usd_announces_the_version_it_writes(self):
         self._publish(".abc", "a")

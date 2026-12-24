@@ -107,9 +107,9 @@ class MayaPublishActionEndToEndTests(unittest.TestCase):
 
         self.assertIsNotNone(dest)
         self.assertTrue(dest.exists())
-        expected_folder = project / "assets/char/hero/rig/rigging/main" / "last"
+        expected_folder = project / "assets/char/hero/rig/rigging/main" / "live"
         self.assertEqual(dest.parent, expected_folder)
-        self.assertEqual(dest.name, "testproj_char_hero_rig_rigging_main_last.mb")
+        self.assertEqual(dest.name, "testproj_char_hero_rig_rigging_main_live.mb")
         self.assertEqual(dest.read_bytes(), b"maya-scene-bytes")
 
         self._tmp.cleanup()

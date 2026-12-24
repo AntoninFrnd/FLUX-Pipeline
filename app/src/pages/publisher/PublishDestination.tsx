@@ -1,5 +1,5 @@
 // Publisher "Destination" card: where the publish lands (ADR 0017 flat layout),
-// what it writes (new vNNN + LAST) and what already sits in that folder.
+// what it writes (new vNNN + LIVE) and what already sits in that folder.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Folder, FileText, Link2, RefreshCw, ExternalLink } from 'lucide-react'
@@ -160,7 +160,7 @@ export function PublishDestination({ project, base, ext, sequence, layered, rend
           <Row name={`${base}_${dest.version}/`} kind="new" note={`.$F4${ext}`} />
         ) : (<>
           <Row name={layered ? `${dest.version}/${base}${ext}` : `${base}_${dest.version}${ext}`} kind="new" />
-          <Row name={`${base}_last${ext}`} kind={dest.last_exists ? 'upd' : 'new'} link note={dest.version} />
+          <Row name={`${base}_live${ext}`} kind={dest.live_exists ? 'upd' : 'new'} link note={dest.version} />
         </>))}
 
         {dest && (dest.first ? (
@@ -169,8 +169,8 @@ export function PublishDestination({ project, base, ext, sequence, layered, rend
           {(dest.existing.length > 0 || dest.more > 0) && (
             <div style={{ height: 1, background: 'var(--rule)', margin: '4px 6px' }} />
           )}
-          {dest.existing.map(n => <Row key={n} name={n} kind="old" link={n.includes('_last')} note={dest.existing_versions?.[n] ?? undefined} loadLog={loadLog} />)}
-          {showAll && (dest.others ?? []).map(n => <Row key={n} name={n} kind="old" link={n.includes('_last')} loadLog={loadLog} />)}
+          {dest.existing.map(n => <Row key={n} name={n} kind="old" link={n.includes('_live')} note={dest.existing_versions?.[n] ?? undefined} loadLog={loadLog} />)}
+          {showAll && (dest.others ?? []).map(n => <Row key={n} name={n} kind="old" link={n.includes('_live')} loadLog={loadLog} />)}
           {dest.more > 0 && (
             <button
               onClick={() => setShowAll(v => !v)}

@@ -98,6 +98,7 @@ BRICKS: tuple[Brick, ...] = (
 # The same rows, as each reader needs them.
 ROUTERS = tuple(chain.from_iterable(brick.routers for brick in BRICKS))
 CLI_MODULES = {brick.name.replace("_", "-"): f"{brick.package}.{brick.cli}" for brick in BRICKS if brick.package}
+CLI_MODULES["live"] = "providers.live_cli"  # the live version of a publish: FLUX's own, it needs the whole backend
 BRICK_NAMES = tuple(brick.name for brick in BRICKS if brick.package)
 REQUIRED_BRICKS = tuple(brick.name for brick in BRICKS if brick.required)
 

@@ -1,7 +1,7 @@
 """Which DCC imports are behind their published file (X4, ADR 0017).
 
 A FLUX import in a scene carries a tag: project, the project-relative published file, its stamp at import time
-and the mode. An import of a LAST file follows new publishes; an import of a vNNN file is frozen on purpose.
+and the mode. An import of a LIVE file follows new publishes; an import of a vNNN file is frozen on purpose.
 """
 
 from __future__ import annotations

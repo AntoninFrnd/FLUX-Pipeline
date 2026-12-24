@@ -1,5 +1,5 @@
 # FLUX Shot served module: FLUX offline keeps the loaded stage, a version of another
-# shot falls back to last, opening a scene never touches the timeline.
+# shot falls back to live, opening a scene never touches the timeline.
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import unittest
 from dcc.houdini.hda import flux_shot_switch_hda
 from tests.houdini_autostart.test_importer_component import _Node
 
-SHOT = {"seq": "001", "shot": "0010", "last": "/p/last/proj_sq001_sh0010_stage_last.usda",
+SHOT = {"seq": "001", "shot": "0010", "live": "/p/live/proj_sq001_sh0010_stage_live.usda",
         "versions": ["v001"], "files": {"v001": "/p/v001.usda"}, "range": [1001, 1100], "fps": 24.0}
 
 
@@ -48,8 +48,8 @@ class ShotModule(unittest.TestCase):
     def test_opening_a_scene_never_moves_the_timeline(self) -> None:
         self.ns["on_loaded"](self.node)
         self.assertEqual(self.applied, [])
-        self.assertEqual(self.node.evalParm("version"), "last")         # v007 unknown for this shot
-        self.assertEqual(self.node.evalParm("resolved_path"), "/p/last/proj_sq001_sh0010_stage_last.usda")
+        self.assertEqual(self.node.evalParm("version"), "live")         # v007 unknown for this shot
+        self.assertEqual(self.node.evalParm("resolved_path"), "/p/live/proj_sq001_sh0010_stage_live.usda")
         self.assertEqual((self.node.evalParm("frame_rangex"), self.node.evalParm("frame_rangey")), (1001, 1100))
 
 

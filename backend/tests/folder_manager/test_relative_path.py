@@ -53,8 +53,8 @@ class RelativePath(unittest.TestCase):
         self.assertEqual(self._rel("render/seq0010"), f"{ROOT}/render/seq0010")
 
     def test_character(self) -> None:
-        self.assertEqual(self._rel("assets/char/mechant/rig/rigging/main/last/x_mechant_rig.usd"),
-                         f"{ROOT}/assets/char/$ASSET/rig/rigging/main/last/x_${{ASSET}}_rig.usd")
+        self.assertEqual(self._rel("assets/char/mechant/rig/rigging/main/live/x_mechant_rig.usd"),
+                         f"{ROOT}/assets/char/$ASSET/rig/rigging/main/live/x_${{ASSET}}_rig.usd")
 
     def test_prop_keeps_its_name(self) -> None:
         self.assertEqual(self._rel("assets/props/chaise"), f"{ROOT}/assets/props/chaise")

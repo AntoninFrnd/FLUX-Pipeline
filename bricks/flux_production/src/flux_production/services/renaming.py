@@ -5,7 +5,7 @@ second, empty folder under the new name.
 
 SAFETY CONTRACT
 * Only an entity WITHOUT artist files is renamed. Publishes carry the name in their file names and in the USD
-  paths they reference (last/ pointers, stages): renaming them would break every reference. Such an entity is
+  paths they reference (live/ pointers, stages): renaming them would break every reference. Such an entity is
   refused with the files found (blockers).
 * FLUX-generated content (``<shot>/usd/``: stages, logs) is regenerated under the new name; the old folder goes
   to ARCHIVE (never a delete). The empty step / task folders are recreated as they were.

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, cast
 
-# {"layers": [...], "last_pointers": [...], "unresolved": [...]}
+# {"layers": [...], "live_pointers": [...], "unresolved": [...]}
 Audit = dict[str, list[str]]
 
 
@@ -20,8 +20,8 @@ class _Layer(Protocol):
 _Compute = Callable[[str], tuple[list[_Layer], object, list[str]]]
 
 
-def audit_dependencies(usd_path: Path, is_last_pointer: Callable[[Path], bool]) -> Audit:
-    """Every layer the file reads, the LAST pointers among them and the paths that do not resolve."""
+def audit_dependencies(usd_path: Path, is_live_pointer: Callable[[Path], bool]) -> Audit:
+    """Every layer the file reads, the LIVE pointers among them and the paths that do not resolve."""
     # pxr ships no type stubs and is heavy: loaded by name, only when a submit audits its USD.
     compute = cast("_Compute", importlib.import_module("pxr.UsdUtils").ComputeAllDependencies)
     layers, _assets, unresolved = compute(str(usd_path))
@@ -29,12 +29,12 @@ def audit_dependencies(usd_path: Path, is_last_pointer: Callable[[Path], bool]) 
     for layer in layers:
         paths.append(layer.realPath or layer.identifier)
 
-    last_pointers: list[str] = []
+    live_pointers: list[str] = []
     for path in paths:
-        if is_last_pointer(Path(path)):
-            last_pointers.append(path)
+        if is_live_pointer(Path(path)):
+            live_pointers.append(path)
     return {
         "layers": paths,
-        "last_pointers": last_pointers,
+        "live_pointers": live_pointers,
         "unresolved": [str(path) for path in unresolved],
     }

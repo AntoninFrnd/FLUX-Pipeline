@@ -10,45 +10,50 @@ from pathlib import Path
 
 from pxr import Sdf
 
-from flux_usd.core.departments import Department
+from flux_usd.core.departments import Department, belongs
 from flux_usd.core.reports import CleanReport
-from flux_usd.infrastructure.usd_files import open_merged, write_layer
+from flux_usd.infrastructure.usd_files import define_group, open_merged, write_layer
 from flux_usd.services.format.content import remove_foreign_content
-from flux_usd.services.format.root import gather_under_root, geometry_roots
+from flux_usd.services.format.root import gather_under_root, geometry_roots, isolate_element, root_path
+from flux_usd.services.format.signing import sign_layer
 from flux_usd.services.format.textures import share_known_color_spaces
 
 
-def clean_file(source: Path, destination: Path, department: Department, name: str, fps: float) -> CleanReport:
-    """Write in *destination* what *department* publishes from *source*, under one root prim `/name`.
+def clean_file(source: Path, destination: Path, department: Department, prim: str, fps: float) -> CleanReport:
+    """Write in *destination* what *department* publishes from *source*, all of it under *prim*.
+
+    *prim* is the name of the asset, `hero`, or for a file of a shot the path of its element, `/assets/char/hero01`.
 
     *source* is never modified. *fps* is the project rate, written only when nothing is animated: an animated file
     keeps its own rate, and the check compares it. Raises UsdFileError when a file cannot be read or written, ValueError
-    when *name* is not a prim name or when both paths are the same file.
+    when *prim* is not a prim path or when both paths are the same file.
     """
-    if not Sdf.Path.IsValidIdentifier(name):
-        raise ValueError(f"not a valid prim name: {name!r}")
+    root = root_path(prim)
     if source.resolve() == destination.resolve():
         raise ValueError(f"the result would overwrite the export: {source}")
 
     layer = open_merged(source)
+    surroundings = isolate_element(layer, root)
     # Before the cleaning, which removes the geometry of most departments.
     main_roots = geometry_roots(layer)
     removed = remove_foreign_content(layer, department)
-    moved = gather_under_root(layer, name, main_roots)
-    _finish_root(layer.GetPrimAtPath(f"/{name}"), department)
-    _finish_layer(layer, name, fps)
+    moved = gather_under_root(layer, root, main_roots)
+    _finish_root(layer, root, department)
+    _finish_layer(layer, root, fps)
     share_known_color_spaces(layer)
+    if department.is_signed:
+        sign_layer(layer)
 
     write_layer(layer, source.parent, destination)
-    return CleanReport(str(destination), removed, moved)
+    return CleanReport(str(destination), surroundings + removed, moved)
 
 
-def _finish_root(root: Sdf.PrimSpec, department: Department) -> None:
-    root.specifier = Sdf.SpecifierDef
+def _finish_root(layer: Sdf.Layer, path: Sdf.Path, department: Department) -> None:
+    root = layer.GetPrimAtPath(path)
+    root_type = department.root_types[0]
     if root.typeName not in department.root_types:
         # USD refuses an empty type: it is removed first, then written when there is one.
         root.ClearInfo("typeName")
-        root_type = department.root_types[0]
         if root_type:
             root.typeName = root_type
 
@@ -57,9 +62,21 @@ def _finish_root(root: Sdf.PrimSpec, department: Department) -> None:
     else:
         root.ClearInfo("kind")
 
+    # Without a transform, the position of the layout would be added to the animation. Maya writes none at the origin.
+    if belongs("xformOpOrder", department.writes) and "xformOpOrder" not in root.properties:
+        order = Sdf.AttributeSpec(root, "xformOpOrder", Sdf.ValueTypeNames.TokenArray, Sdf.VariabilityUniform)
+        order.default = []
 
-def _finish_layer(layer: Sdf.Layer, name: str, fps: float) -> None:
-    layer.defaultPrim = name
+    # In a shot, a file that only writes on an asset must not make it exist: the casting does.
+    groups = path.GetPrefixes()[:-1]
+    exists = bool(root_type) or not groups
+    root.specifier = Sdf.SpecifierDef if exists else Sdf.SpecifierOver
+    for group in groups if exists else []:
+        define_group(layer, group)
+
+
+def _finish_layer(layer: Sdf.Layer, root: Sdf.Path, fps: float) -> None:
+    layer.defaultPrim = root.GetPrefixes()[0].name
     # The render settings it names are never part of a department file.
     layer.pseudoRoot.ClearInfo("renderSettingsPrimPath")
 

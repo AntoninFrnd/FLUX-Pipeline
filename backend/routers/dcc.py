@@ -9,15 +9,16 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import functools
 import json
 import os
 import shutil
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from types import ModuleType
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, ParamSpec, cast
 
 from core import config, dcc_identity, dcc_instances, dcc_process, paths
 from core.constants import DCC_COLORS, DCC_PORT_RANGES, DCC_PORTS
@@ -104,6 +105,29 @@ _AUTOSTART_MODULES: JsonDict = {
 
 log = get_logger(__name__)
 router = APIRouter()
+
+_Arguments = ParamSpec("_Arguments")
+# Where the publish routes answer the files they wrote.
+_PUBLISHED_KEYS = ("path", "dest", "root")
+
+
+def _says_live_lock(
+    route: Callable[_Arguments, Coroutine[Any, Any, JsonDict]],
+) -> Callable[_Arguments, Coroutine[Any, Any, JsonDict]]:
+    """Add `live_lock` to the reply of a publish route: null, or the lock that kept live on its version."""
+
+    @functools.wraps(route)
+    async def answer(*args: _Arguments.args, **kwargs: _Arguments.kwargs) -> JsonDict:
+        reply = await route(*args, **kwargs)
+        published: list[str] = list(reply.get("published") or [])
+        for key in _PUBLISHED_KEYS:
+            if reply.get(key):
+                published.append(reply[key])
+        lock = await asyncio.to_thread(publisher_api.live_lock_of, published)
+        return {**reply, "live_lock": lock}
+
+    return answer
+
 
 # ── Continuous Maya zombie detection (throttled) ──────────────────────────────
 # find_stuck_maya() shells out to netstat/tasklist, so it is far too heavy to run
@@ -571,7 +595,7 @@ class HoudiniFluxImporterCreateRequest(BaseModel):
     step: str = ""
     task: str = ""
     variant: str = ""
-    version: str = "last"
+    version: str = "live"
     # Exact project-relative path of the file the user selected in the folder
     # manager. Used to re-path a selected node with the file they actually picked
     # (the token flow below resolves to a default format/version and can pick a
@@ -675,7 +699,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
     if req.project and req.step and ((req.type and req.name) or (req.seq and req.shot)):
         pp = paths.get_project_path(req.project)
         if pp.exists():
-            r = importer_api.resolve_import_path(pp, entity, req.version or "last")
+            r = importer_api.resolve_import_path(pp, entity, req.version or "live")
             if r.get("ok"):
                 resolved_path = str(r.get("path") or "")
 
@@ -786,7 +810,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
 
     result = await loop.run_in_executor(
         None,
-        lambda: houdini_import.create_flux_importer_node(req.project, entity, req.version or "last", resolved_path),
+        lambda: houdini_import.create_flux_importer_node(req.project, entity, req.version or "live", resolved_path),
     )
     if not result.get("ok"):
         raise HTTPException(status_code=503, detail=result.get("error", "Create node failed"))
@@ -845,6 +869,7 @@ async def _houdini_flow_publish(req: HoudiniPublishRequest, user: str) -> tuple[
 
 
 @router.post("/houdini/publish")
+@_says_live_lock
 async def houdini_publish(req: HoudiniPublishRequest) -> JsonDict:
     """Houdini ROP publish workflow.
 
@@ -941,6 +966,7 @@ class HoudiniLightExportRequest(BaseModel):
 
 
 @router.post("/houdini/export-usd")
+@_says_live_lock
 async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
     """Light layered UsdSkel export from a KineFX rig: Houdini extracts, backend authors."""
     from dcc.houdini.houdini_usd_light_export import run_light_export  # noqa: PLC0415  USD, loaded on use
@@ -1000,6 +1026,7 @@ class HoudiniLookExportRequest(BaseModel):
 
 
 @router.post("/houdini/export-usd-look")
+@_says_live_lock
 async def houdini_export_usd_look(req: HoudiniLookExportRequest) -> JsonDict:
     """Look department of an asset from Solaris: Houdini writes, the backend authors."""
     from dcc.houdini.houdini_usd_look_export import run_look_export  # noqa: PLC0415  USD, loaded on use
@@ -1133,7 +1160,7 @@ class MayaUpdateImportsRequest(BaseModel):
 
 @router.post("/maya/update-imports")
 async def maya_update_imports(req: MayaUpdateImportsRequest) -> JsonDict:
-    """Bring the FLUX imports of the Maya scene to their LAST (X4): each tagged import whose
+    """Bring the FLUX imports of the Maya scene to their LIVE (X4): each tagged import whose
     published file changed is re-imported in place (same parent and transform); vNNN
     imports stay frozen. Called by the shelf button "MAJ" of the Maya that asks.
     The logic lives in dcc/maya/maya_hub.py (shared with the Flows node mayUpdateRef)."""
@@ -1256,11 +1283,12 @@ class MayaLightExportRequest(BaseModel):
 
 
 @router.post("/maya/export-usd")
+@_says_live_lock
 async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
     """Light layered UsdSkel export: Maya extracts raw data, the backend authors USD.
 
     Maya writes a JSON envelope (no pxr in Maya); the hub rebuilds the LightAsset and
-    publishes it with pxr into {asset}/model/usd as the active LAST set.
+    publishes it with pxr into {asset}/model/usd as the active LIVE set.
     """
 
     project_path = _existing_project(req.project_name, status=400)
@@ -1334,7 +1362,7 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
             raise HTTPException(status_code=500, detail=f"Export USD léger échoué{reason}")
 
         # Author + publish with pxr, backend-side (Maya stays pxr-free). The destination is
-        # the publish's {variant} folder: an immutable vNNN/ folder + a last/ pointer layer
+        # the publish's {variant} folder: an immutable vNNN/ folder + a live/ pointer layer
         # (published versions are never rewritten).
         from features.usd.api import light_asset_from_dict, publish_light_asset  # noqa: PLC0415  USD, loaded on use
 
@@ -1393,6 +1421,7 @@ class MayaLookExportRequest(BaseModel):
         "the backend rewrites it into /<NAME>/mtl + bindings and publishes it (ADR 0019)."
     ),
 )
+@_says_live_lock
 async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
 
     project_path = _existing_project(req.project_name, status=400)
@@ -1514,6 +1543,7 @@ async def _maya_flow_publish(
 
 
 @router.post("/maya/publish")
+@_says_live_lock
 async def maya_publish(req: MayaPublishRequest) -> JsonDict:
     """Maya publish workflow.
 
@@ -1712,6 +1742,7 @@ class ZBrushPublishRequest(BaseModel):
 
 
 @router.post("/zbrush/publish")
+@_says_live_lock
 async def zbrush_publish(req: ZBrushPublishRequest) -> JsonDict:
     """ZBrush publish workflow.
 
@@ -1815,7 +1846,7 @@ class NukeImportRequest(BaseModel):
     step: str = ""
     task: str = ""
     variant: str = ""
-    version: str = "last"
+    version: str = "live"
     first: int | None = None
     last: int | None = None
     colorspace: str | None = None
@@ -1916,6 +1947,7 @@ def _with_warnings(result: JsonDict, warnings: list[str]) -> JsonDict:
 
 
 @router.post("/nuke/publish")
+@_says_live_lock
 async def nuke_publish_write(req: NukePublishRequest) -> JsonDict:
     """Publish from Nuke like Houdini: build a Write on the selected node with the
     requested options, render it into the FLUX layout (Write outputs direct-to-dest)."""
@@ -2021,6 +2053,7 @@ async def photoshop_install() -> JsonDict:
 
 
 @router.post("/photoshop/publish")
+@_says_live_lock
 async def photoshop_publish(req: PhotoshopPublishRequest) -> JsonDict:
     """Save the active Photoshop document into the FLUX layout (PSD, PNG, JPG, TIF...)."""
 
@@ -2068,6 +2101,7 @@ class SubstancePublishRequest(BaseModel):
 
 
 @router.post("/substance/publish")
+@_says_live_lock
 async def substance_publish(req: SubstancePublishRequest) -> JsonDict:
     """Export Substance Painter maps and ingest them into FLUX (opt .tx conform)."""
 
@@ -2230,6 +2264,7 @@ class MariPublishRequest(BaseModel):
 
 
 @router.post("/mari/publish")
+@_says_live_lock
 async def mari_publish(req: MariPublishRequest) -> JsonDict:
     """Export Mari channels and ingest them into FLUX (opt .tx conform)."""
 
@@ -2317,6 +2352,7 @@ def _ingest_file(req: FilePublishRequest, soft: str) -> JsonDict:
 
 
 @router.post("/designer/publish")
+@_says_live_lock
 async def designer_publish(req: FilePublishRequest) -> JsonDict:
     """Ingest a Substance Designer file (.sbsar / maps) into FLUX."""
     loop = asyncio.get_running_loop()
@@ -2327,6 +2363,7 @@ async def designer_publish(req: FilePublishRequest) -> JsonDict:
 
 
 @router.post("/marvelous/publish")
+@_says_live_lock
 async def marvelous_publish(req: FilePublishRequest) -> JsonDict:
     """Ingest a Marvelous Designer file (.zprj / .abc / .obj / .fbx) into FLUX."""
     loop = asyncio.get_running_loop()
@@ -2386,6 +2423,7 @@ async def designer_info() -> JsonDict:
 
 
 @router.post("/designer/bridge/publish")
+@_says_live_lock
 async def designer_bridge_publish(req: DesignerBridgePublishRequest) -> JsonDict:
     """Export Designer graph maps / .sbsar / .sbs through the bridge and publish them."""
 
@@ -2477,6 +2515,7 @@ async def marvelous_info() -> JsonDict:
 
 
 @router.post("/marvelous/bridge/publish")
+@_says_live_lock
 async def marvelous_bridge_publish(req: MarvelousBridgePublishRequest) -> JsonDict:
     """Export the open Marvelous project through the bridge and publish it."""
 
@@ -2634,9 +2673,9 @@ class ImporterEntityQuery(BaseModel):
 
 
 @router.get("/houdini/importer/resolve")
-async def houdini_importer_resolve(q: Annotated[ImporterEntityQuery, Depends()], version: str = "last") -> JsonDict:
+async def houdini_importer_resolve(q: Annotated[ImporterEntityQuery, Depends()], version: str = "live") -> JsonDict:
     """Resolve an entity (type/name or [ep/]seq/shot + step/task/variant) and a
-    version ('last' or vNNN) to an absolute file path on disk."""
+    version ('live' or vNNN) to an absolute file path on disk."""
 
     project_path = _existing_project(q.project)
     loop = asyncio.get_running_loop()
@@ -2674,7 +2713,7 @@ async def houdini_importer_library(project: str) -> JsonDict:
 
 
 @router.get("/houdini/importer/library_resolve")
-async def houdini_importer_library_resolve(project: str, key: str, version: str = "last") -> JsonDict:
+async def houdini_importer_library_resolve(project: str, key: str, version: str = "live") -> JsonDict:
     """Library item + version -> file ($FLUX token when portable) + has_skel."""
 
     project_path = _existing_project(project)
@@ -2709,7 +2748,7 @@ async def houdini_importer_variants(q: Annotated[ImporterEntityQuery, Depends()]
 
 @router.get("/houdini/importer/versions")
 async def houdini_importer_versions(q: Annotated[ImporterEntityQuery, Depends()]) -> JsonDict:
-    """Version labels on disk for the entity: 'last' first, then vNNN descending."""
+    """Version labels on disk for the entity: 'live' first, then vNNN descending."""
 
     project_path = _existing_project(q.project)
     loop = asyncio.get_running_loop()
@@ -2889,7 +2928,7 @@ async def houdini_shot_switch_shots(project: str) -> JsonDict:
 
     if actions_switch.portable_paths_enabled():
         for s in shots:
-            s["last"] = paths.to_flux_token(s["last"])
+            s["live"] = paths.to_flux_token(s["live"])
             s["files"] = {v: paths.to_flux_token(p) for v, p in s["files"].items()}
     return {"shots": shots}
 
@@ -2906,6 +2945,7 @@ class ShotLightPublishRequest(BaseModel):
 
 
 @router.post("/houdini/shot-light/publish")
+@_says_live_lock
 async def houdini_shot_light_publish(req: ShotLightPublishRequest) -> JsonDict:
     """Publish the shot light rig exported by the FLUX Shot node (SEQ_SHOT_LIGHT)."""
     from features.usd.api import publish_shot_light  # noqa: PLC0415  USD, loaded on use
@@ -2923,7 +2963,8 @@ async def houdini_shot_light_publish(req: ShotLightPublishRequest) -> JsonDict:
         "ok": True,
         "base": res["base"],
         "version": res["version"],
-        "last": str(res["last"] or ""),
+        "live": str(res["live"] or ""),
+        "root": str(res["root"]),
         "stage": res["stage"],
         "warnings": res.get("warnings", []),
     }

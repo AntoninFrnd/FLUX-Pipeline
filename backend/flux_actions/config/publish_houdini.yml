@@ -7,12 +7,12 @@
 # Houdini writes big caches (muscle sims) DIRECTLY to the destination, so there is
 # NO temp file and NO copy step (unlike publish_maya.yml). The cook command reuses
 # dcc.houdini.houdini_export.publish_houdini_rop whole — it resolves the versioned
-# path, archives the previous last, sets the ROP output and cooks in one block.
+# path, archives the previous live, sets the ROP output and cooks in one block.
 # Data flows by named reference (value: {from: "step.command.output_key"}).
 # Production context (project_path, user, project_name) is injected at run time.
 #
 # FR:
-# Publish depuis Houdini : choix du ROP puis cuisson directe dans la version vNNN depuis le Houdini ouvert ; last derive apres.
+# Publish depuis Houdini : choix du ROP puis cuisson directe dans la version vNNN depuis le Houdini ouvert ; live derive apres.
 
 name: publish_houdini
 shelf: publish

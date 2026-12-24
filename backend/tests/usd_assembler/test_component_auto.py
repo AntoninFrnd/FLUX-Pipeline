@@ -76,7 +76,7 @@ class ManualComponent(unittest.TestCase):
         return recipe
 
     def _stage(self) -> Usd.Stage:
-        return Usd.Stage.Open(str(self.usd_dir / "last" / f"{_BASE}_last.usda"))
+        return Usd.Stage.Open(str(self.usd_dir / "live" / f"{_BASE}_live.usda"))
 
     def _manual(self, rel: str, prim: str = "/X") -> str:
         path = self.project / rel
@@ -96,7 +96,7 @@ class ManualComponent(unittest.TestCase):
     def test_component_is_a_product_of_the_asset(self) -> None:
         res = ca.create_component(self.project, _NAME, ["geo"])
         self.assertEqual(res["entry"], self.usd_dir / "v001" / f"{_BASE}_v001.usda")
-        self.assertEqual(ca.component_last(self.project, _NAME), self.usd_dir / "last" / f"{_BASE}_last.usda")
+        self.assertEqual(ca.component_live(self.project, _NAME), self.usd_dir / "live" / f"{_BASE}_live.usda")
         stage = self._stage()
         root = stage.GetPrimAtPath("/utah")
         self.assertEqual(Usd.ModelAPI(root).GetKind(), "component")
@@ -142,14 +142,14 @@ class ManualComponent(unittest.TestCase):
         self.assertIsNone(self._publish("rig", ["Root"])["component"])
 
     def test_unreadable_latest_version_is_skipped(self) -> None:
-        """2026-09-26: the v017 entry unreadable (OneDrive), last on v016: the component
+        """2026-09-26: the v017 entry unreadable (OneDrive), live on v016: the component
         page showed the pxr error and no link at all."""
         from features.usd_assembler.library import list_components
 
         self._publish("geo", ["Root"])
         ca.create_component(self.project, _NAME, ["geo"])
         recipe = self._add_publishes(ca.current_recipe(self.project, _NAME))
-        ca.save_component(self.project, _NAME, recipe)                    # v002, last
+        ca.save_component(self.project, _NAME, recipe)                    # v002, live
         broken = self.usd_dir / "v003"
         broken.mkdir()
         (broken / f"{_BASE}_v003.usda").write_text("#usda 1.0\n(\n  customLayerData = {")
@@ -168,15 +168,15 @@ class ManualComponent(unittest.TestCase):
         base = "proj_char_utah_geo_modeling_main"
         folder = self.project / _ROOT_REL / "geo" / "modeling" / "main"
         (folder / "v003").mkdir(parents=True)
-        (folder / "last").mkdir()
+        (folder / "live").mkdir()
         (folder / "v003" / f"{base}_v003.abc").write_bytes(b"abc")
-        (folder / "last" / f"{base}_last.abc").write_bytes(b"abc")
-        (folder / "last" / f"{base}_last.abc.flux.json").write_text(json.dumps({"version": "v003"}))
+        (folder / "live" / f"{base}_live.abc").write_bytes(b"abc")
+        (folder / "live" / f"{base}_live.abc.flux.json").write_text(json.dumps({"version": "v003"}))
         ca.create_component(self.project, _NAME, ["geo"])
         recipe = ca.current_recipe(self.project, _NAME)
         got = ca.proposed_files(self.project, _NAME, recipe, ["geo"])
         self.assertEqual([(p["base"], p["format"], p["version"], p["path"]) for p in got],
-                         [(base, "abc", "v003", f"{_ROOT_REL}/geo/modeling/main/last/{base}_last.abc")])
+                         [(base, "abc", "v003", f"{_ROOT_REL}/geo/modeling/main/live/{base}_live.abc")])
         # Linked as a file, it is not offered again; "Tout ajouter" leaves it to the artist.
         recipe["files"].append({"id": "geo_main_abc", "step": "geo", "source": "manual",
                                 "path": got[0]["path"], "format": "abc"})
@@ -254,8 +254,8 @@ class ManualComponent(unittest.TestCase):
         st = Usd.Stage.CreateNew(str(gp))
         UsdGeom.BasisCurves.Define(st, "/Utah/groom/wings")
         st.GetRootLayer().Save()
-        tex_name = "proj_char_utah_shading_lookdev_feathers_last.tx"
-        tex_rel = f"{_ROOT_REL}/shading/lookdev/feathers/last/{tex_name}"
+        tex_name = "proj_char_utah_shading_lookdev_feathers_live.tx"
+        tex_rel = f"{_ROOT_REL}/shading/lookdev/feathers/live/{tex_name}"
         tp = self.project / tex_rel
         tp.parent.mkdir(parents=True, exist_ok=True)
         tp.write_bytes(b"tx")
@@ -510,7 +510,7 @@ class ManualComponent(unittest.TestCase):
         self._publish("geo", ["Root"])
         ca.create_component(self.project, _NAME, ["geo"])
         ca.save_component(self.project, _NAME, self._add_publishes(ca.current_recipe(self.project, _NAME)))
-        view = ca.component_files(self.project, _NAME, "last", {"geo_main": False})
+        view = ca.component_files(self.project, _NAME, "live", {"geo_main": False})
         self.assertEqual(view["version"], "v002")
         self.assertEqual([(f["id"], f["variant_set"]) for f in view["files"]], [("geo_main", "geo_main")])
         self.assertTrue(ca.current_recipe(self.project, _NAME)["files"][0]["active"])

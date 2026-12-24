@@ -15,7 +15,7 @@ interface:
     - {id: options, type: dict, label: "Parms du ROP (Publisher)"}
     - {id: attr_filter, type: dict, label: "Filtre d'attributs"}
   outputs:
-    - {id: path, type: path, label: "Fichier last publie"}
+    - {id: path, type: path, label: "Fichier live publie"}
     - {id: version, type: int, label: "Version ecrite"}
     - {id: files, type: "list[path]", label: "Tous les fichiers publies"}
     - {id: warnings, type: "list[str]", label: "Avertissements du publish"}

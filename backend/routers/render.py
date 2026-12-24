@@ -218,7 +218,7 @@ def shots(project: str) -> dict[str, Any]:
     production, _ = usd_api.load_project_production(root)
     out: list[dict[str, Any]] = []
     for item in usd_api.list_shots(root, production):
-        stage = usd_api.shot_last_file(root, item["seq"], item["shot"])
+        stage = usd_api.shot_live_file(root, item["seq"], item["shot"])
         rng = usd_api.read_frame_range(production, item["seq"], item["shot"])
         if not rng and stage.is_file():
             rng = _usd_range(stage)
@@ -388,7 +388,7 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
     freeze_when = body.freeze_when or settings["freeze_when"]
     if freeze_when not in render_api.team_rules.FREEZE_WHEN:
         raise HTTPException(status_code=400, detail=f"freeze_when inconnu : {freeze_when}")
-    # Scheduled job: freeze on the blade when it starts (latest LAST then), not now. Immediate: same thing, freeze now.
+    # Scheduled job: freeze on the blade when it starts (latest LIVE then), not now. Immediate: same thing, freeze now.
     at_start = do_freeze and bool(body.start_at) and freeze_when == "start"
 
     if not body.usd_path and not (body.seq and body.shot):

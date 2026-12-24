@@ -85,7 +85,7 @@ def _match(render: dict, want: str, leaf: str, n_points: int) -> str | None:
 
 def _geo_entry(project_path, name: str | None, variant: str = "") -> Path | None:
     """The layer to read the published model of asset *name* from: the proxy layer of
-    the version its geo last/ points at (it sublayers that version, so render meshes AND
+    the version its geo live/ points at (it sublayers that version, so render meshes AND
     proxies), else that version root. The geo of *variant* first, then the default
     variant. None when no geo was published."""
     if not name:
@@ -112,16 +112,16 @@ def _component_entry(project_path, name: str | None) -> Path | None:
     """The asset's component (all departments), when it was created (ADR 0023)."""
     if not name:
         return None
-    from features.usd_assembler.component_auto import component_last
+    from features.usd_assembler.component_auto import component_live
 
-    return component_last(project_path, name)
+    return component_live(project_path, name)
 
 
 def skin_targets(project_path, name: str | None, meshes: list[MeshData],
                  variant: str = "") -> tuple[list[str], list[dict], list[str]]:
     """(targets, proxy_skins, warnings) for the skin-only meshes of a rig publish.
 
-    The model is read from the geo publish of the same asset (its last/, the rig's
+    The model is read from the geo publish of the same asset (its live/, the rig's
     *variant* first), else from the asset's component. *targets* are root-relative
     prim paths parallel to *meshes*; *proxy_skins* feed skel_export's proxy overrides.
     """

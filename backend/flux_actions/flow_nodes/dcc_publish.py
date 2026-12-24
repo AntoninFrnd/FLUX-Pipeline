@@ -5,7 +5,7 @@ shipped/dcc/<soft>/<p>_publish.flow.yml (node_type dcc.<p>_publish, dcc_nodes.py
 They call the SAME code as the Publisher, nothing is cut: run_maya_publish_action /
 run_houdini_publish_action (flux_actions/runner.py, the publisher untouched). The runner
 calls asyncio.run: the body is a plain function, run in the FLOWS pool, never on the loop.
-log_publish (inside) emits event.on_publish (P5). Never destructive (immutable vNNN + LAST).
+log_publish (inside) emits event.on_publish (P5). Never destructive (immutable vNNN + LIVE).
 Live only: the Maya action talks to the commandPort of the session; the Houdini action
 cooks in the instance chosen in FLUX (its singleton client), so a session on another
 Houdini instance is refused instead of publishing from the wrong scene.
@@ -119,7 +119,7 @@ def version_of(path: object) -> int | None:
 
 
 def next_version_of_existing(path: Path, ext: str) -> tuple[Path, int]:
-    """(publish folder, highest vNNN of the base) of a published *path*: last/<base>_last.ext,
+    """(publish folder, highest vNNN of the base) of a published *path*: live/<base>_live.ext,
     vNNN/<base>_vNNN.ext or a vNNN/ sequence folder."""
     from core.publish_store.publish_layout import highest_version_any  # noqa: PLC0415
     from flux_naming.naming import get_base_name, is_version_label  # noqa: PLC0415
@@ -148,7 +148,7 @@ def _sim(soft: str) -> NodeFunction:
                 "lines": [{"kind": "publish", "text_fr": f"ne publierait pas : nom `{name}` hors nomenclature"}],
                 "outputs": empty,
             }
-        from core.publish_store.last_pointer import version_file  # noqa: PLC0415
+        from core.publish_store.live_pointer import version_file  # noqa: PLC0415
         from flux_naming.naming import get_base_name  # noqa: PLC0415
 
         target = version_file(folder, get_base_name(name), version, ext)
@@ -172,7 +172,7 @@ _OUTS = [
     dc.THEN,
     dc.ERR,
     port("publish", "publish", "Le publish (PublishFields pour le lire)", "The publish"),
-    port("path", "path", "Fichier last publie", "Published last file"),
+    port("path", "path", "Fichier live publie", "Published live file"),
     port("version", "int", "Version ecrite", "Written version", 3),
     port("files", "list[path]", "Tous les fichiers publies", "Every published file"),
     port(
@@ -231,10 +231,10 @@ _OUTS = [
     effect=True,
     simulate=_sim("maya"),
     shelf=202,
-    aliases=["publier", "publish", "version", "last"],
-    doc_fr="Publie la scene ou la selection de Maya exactement comme le Publisher (vNNN immuable + LAST, "
+    aliases=["publier", "publish", "version", "live"],
+    doc_fr="Publie la scene ou la selection de Maya exactement comme le Publisher (vNNN immuable + LIVE, "
     "activite, flows OnPublish). Session Live.",
-    doc_en="Publishes the Maya scene or selection exactly like the Publisher (immutable vNNN + LAST, activity, "
+    doc_en="Publishes the Maya scene or selection exactly like the Publisher (immutable vNNN + LIVE, activity, "
     "OnPublish flows). Live session.",
 )
 def may_publish(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -353,10 +353,10 @@ def maya_frame_range(value: object) -> list[float] | None:
     effect=True,
     simulate=_sim("houdini"),
     shelf=184,
-    aliases=["publier", "publish", "version", "last", "rop"],
-    doc_fr="Publie un ROP (ou la scene .hip) de Houdini exactement comme le Publisher (vNNN immuable + LAST, "
+    aliases=["publier", "publish", "version", "live", "rop"],
+    doc_fr="Publie un ROP (ou la scene .hip) de Houdini exactement comme le Publisher (vNNN immuable + LIVE, "
     "activite, flows OnPublish). Session Live sur l'instance choisie dans FLUX.",
-    doc_en="Publishes a Houdini ROP (or the .hip scene) exactly like the Publisher (immutable vNNN + LAST, "
+    doc_en="Publishes a Houdini ROP (or the .hip scene) exactly like the Publisher (immutable vNNN + LIVE, "
     "activity, OnPublish flows). Live session on the instance chosen in FLUX.",
 )
 def hou_publish(ctx: NodeContext, inputs: Values, params: Values) -> Values:
@@ -501,7 +501,7 @@ def _sim_soft(label: str) -> NodeFunction:
             }
         name = inputs.get("name") or ""
         return {
-            "lines": [{"kind": "publish", "text_fr": f"publierait {name} depuis {label} (vNNN + LAST)"}],
+            "lines": [{"kind": "publish", "text_fr": f"publierait {name} depuis {label} (vNNN + LIVE)"}],
             "outputs": {"publish": None, "path": "", "version": 0, "files": [], "warnings": []},
         }
 

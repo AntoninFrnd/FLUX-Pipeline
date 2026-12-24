@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from .entities import Entities, Entity, EntityRef, Project, Task, assignee_matches
 from .keys import split_key
-from .locations import LAST, Location, Locations, Traits, Version
+from .locations import LIVE, Location, Locations, Traits, Version
 from .persons import Person, Persons, resolve_person
 from .profile import Profile, ProfileProvider
 
@@ -152,17 +152,17 @@ class LocationsContractTests(_MixinBase):
     def test_list_versions(self) -> None:
         versions = self.locations.list_versions(self.published_ref, self.published_traits)
         self.assertTrue(versions)
-        self.assertNotIn(LAST, versions)
+        self.assertNotIn(LIVE, versions)
         self.assertEqual(versions, sorted(versions, key=Version.sort_key))
 
-    def test_resolve_last(self) -> None:
+    def test_resolve_live(self) -> None:
         loc = self.locations.resolve(self.published_ref, self.published_traits)
         if not isinstance(loc, Location):
-            self.fail(f"last version not resolved: {loc!r}")
+            self.fail(f"live version not resolved: {loc!r}")
         self.assertEqual(loc.ref, self.published_ref)
         self.assertEqual(loc.traits, self.published_traits)
         versions = self.locations.list_versions(self.published_ref, self.published_traits)
-        self.assertTrue(loc.version.is_last or loc.version in versions)
+        self.assertTrue(loc.version.is_live or loc.version in versions)
 
     def test_resolve_each_version(self) -> None:
         for version in self.locations.list_versions(self.published_ref, self.published_traits):

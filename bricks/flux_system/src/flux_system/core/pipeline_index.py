@@ -4,7 +4,7 @@
 date and author. It is written only on that explicit request.
 
 RULE: the index is a possibly stale snapshot, for display and search only. It is NEVER used to decide a write (next
-version number, LAST, publish, deletion): those always read the live filesystem. A reader that gets None must walk
+version number, LIVE, publish, deletion): those always read the live filesystem. A reader that gets None must walk
 the disk.
 """
 

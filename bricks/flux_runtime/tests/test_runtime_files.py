@@ -29,7 +29,7 @@ class ForceRemoveReadOnly(unittest.TestCase):
     def test_force_rmtree_deletes_tree_with_readonly_file(self):
         d = self.root / "ARCHIVE" / "shot" / "SEQ001"
         d.mkdir(parents=True)
-        f = d / "CHAR_REN_X_null_LAST.exr"
+        f = d / "CHAR_REN_X_null_LIVE.exr"
         f.write_text("bytes")
         os.chmod(f, stat.S_IREAD)  # read-only → plain rmtree would WinError 5
         top = self.root / "ARCHIVE"

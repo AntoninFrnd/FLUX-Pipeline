@@ -1,20 +1,20 @@
 flux_flow: 2
 name: example_controle_usd_projet
 label: "Exemple : controle USD du projet"
-description: "Page controle_usd : UsdCheck sur chaque *_last.usd* du projet (hors archive et _flux*), une ligne par fichier dans le tableau de la page, rapport JSON dans _flux_flows/controles_usd. Exemple livre : clic droit > Dupliquer dans Fichier > Ouvrir pour l'utiliser dans ton projet."
+description: "Page controle_usd : UsdCheck sur chaque *_live.usd* du projet (hors archive et _flux*), une ligne par fichier dans le tableau de la page, rapport JSON dans _flux_flows/controles_usd. Exemple livre : clic droit > Dupliquer dans Fichier > Ouvrir pour l'utiliser dans ton projet."
 run_policy: skip_if_running
 interface:
   inputs: []
   outputs:
-    - {id: rapport, type: "list[str]", label: "Une ligne par last"}
+    - {id: rapport, type: "list[str]", label: "Une ligne par live"}
 variables:
   - {name: fichier, type: str, default: ""}
   - {name: "n", type: int, default: 0}
   - {name: details, type: str, default: ""}
 nodes:
-  page: {type: event.page_inputs, pos: [0, 160], params: {page: controle_usd, ports: {outputs: {controler: exec}, labels: {controler: "Controler les last USD"}}}}
+  page: {type: event.page_inputs, pos: [0, 160], params: {page: controle_usd, ports: {outputs: {controler: exec}, labels: {controler: "Controler les live USD"}}}}
   racine: {type: data.path, pos: [0, 400], params: {value: ".", relative_to: project}}
-  lister: {type: action.list_files, pos: [320, 160], params: {pattern: "*_last.usd*", recursive: true, kind: file}}
+  lister: {type: action.list_files, pos: [320, 160], params: {pattern: "*_live.usd*", recursive: true, kind: file}}
   filtrer: {type: operator.list_filter, pos: [320, 400], params: {pattern: "** ^**/archive/** ^**/_flux*/**", match_on: path}}
   trier: {type: operator.list_sort, pos: [320, 560], params: {key: natural}}
   boucle: {type: operator.foreach_begin, pos: [640, 160], params: {mode: sequential}}
@@ -62,4 +62,4 @@ links:
   - {from: sortie.then, to: json.exec}
   - {from: trier.items, to: boucle.list}
 notes:
-  - {id: k1, pos: [0, 720], text: "Page controle_usd : bouton Controler les last USD, tableau = sortie rapport du dernier run.\nUne ligne par last : chemin relatif au projet, nombre de problemes, details.\nLecture seule sur les publishs ; le rapport JSON va dans _flux_flows/controles_usd."}
+  - {id: k1, pos: [0, 720], text: "Page controle_usd : bouton Controler les live USD, tableau = sortie rapport du dernier run.\nUne ligne par live : chemin relatif au projet, nombre de problemes, details.\nLecture seule sur les publishs ; le rapport JSON va dans _flux_flows/controles_usd."}

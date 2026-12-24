@@ -27,6 +27,8 @@ import type {
 import { expandFluxPath, taskColorFromName } from './util'
 import { notifyRefChange } from './previewSourceStore'
 import { publishLabel, publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
+import { LiveVersionsOfFiles } from '../../components/shared/LiveVersion'
+import { makeRef, type EntityRef } from '../../lib/contracts'
 import { OpenInMenu } from '../../components/shared/OpenInMenu'
 import { WorkFiles, workTask } from './WorkFiles'
 
@@ -77,6 +79,11 @@ export function TaskDetail({
 
   const sortedPublishes = sortPublishes(publishes)
   const latestPublish = sortedPublishes[0] ?? null
+  const publishedFiles = sortedPublishes.map(p => p.file)
+  // A sequence has no publish address; a shot shim carries its sequence in "type".
+  const entity: EntityRef | null = !project || entityKind === 'seq' ? null
+    : entityKind === 'asset' ? makeRef(project, 'asset', asset.name)
+    : makeRef(project, 'shot', asset.name, makeRef(project, 'sequence', asset.type))
   // Version picker: the publish whose note and comments are shown (newest by default).
   const [publishId, setPublishId] = useState(() => publishOfVersion(sortedPublishes, initialVersion)?.id ?? '')
   const selPublish = sortedPublishes.find(p => p.id === publishId) ?? latestPublish
@@ -349,6 +356,7 @@ export function TaskDetail({
 
         <Fold id="publishes" label={t('prod.recentPublishes')} count={sortedPublishes.length}>
           {!latestPublish && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{t('prod.noPublishes')}</div>}
+          {entity && <LiveVersionsOfFiles entity={entity} files={publishedFiles} />}
           {selPublish && (
             <PublishRow
               p={selPublish}
@@ -407,6 +415,7 @@ export function TaskDetail({
         <PublishListModal
           title={`${t('prod.recentPublishes')}${subtaskFilter ? ` · ${subtaskFilter}` : ` · ${task.name}`}`}
           publishes={sortedPublishes}
+          entity={entity}
           color={color}
           onClose={() => setPublishListOpen(false)}
           onOpen={openInFolderManager}
@@ -558,9 +567,9 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
           <div style={line}>
             <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Stage du shot', 'Shot stage')}</span>
             <span style={{ ...cut, color: shot?.state === 'outdated' ? 'var(--warn)' : 'var(--ink-4)' }}>
-              {shot ? `${shot.last_version ?? '—'} · ${tr(SHOT_STATE_LABEL[shot.state], SHOT_STATE_LABEL_EN[shot.state])}` : '…'}
+              {shot ? `${shot.live_version ?? '—'} · ${tr(SHOT_STATE_LABEL[shot.state], SHOT_STATE_LABEL_EN[shot.state])}` : '…'}
             </span>
-            {shot?.rel_last && project && <OpenInMenu project={project} relPath={shot.rel_last} compact />}
+            {shot?.rel_live && project && <OpenInMenu project={project} relPath={shot.rel_live} compact />}
           </div>
           {shot && shot.departments.length > 0 && (
             <div style={{ ...line, paddingLeft: 10, flexWrap: 'wrap', gap: 4 }}>
@@ -659,9 +668,10 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
 }
 
 // ── all-recent-publishes modal (newest first, by date) ───────────────────────
-function PublishListModal({ title, publishes, color, onClose, onOpen, onCopy, onExplorer }: {
+function PublishListModal({ title, publishes, entity, color, onClose, onOpen, onCopy, onExplorer }: {
   title:      string
   publishes:  ProductionPublish[]
+  entity:     EntityRef | null
   color:      string
   onClose:    () => void
   onOpen:     (p: ProductionPublish) => void
@@ -706,6 +716,7 @@ function PublishListModal({ title, publishes, color, onClose, onOpen, onCopy, on
           {publishes.length === 0 && (
             <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>—</div>
           )}
+          {entity && <LiveVersionsOfFiles entity={entity} files={publishes.map(p => p.file)} />}
           {publishes.map(p => (
             <PublishRow
               key={p.id}
@@ -910,7 +921,7 @@ const _slotLocked: React.CSSProperties = {
 
 // ── media embed (reference images / videos / playblasts, /ref folder) ────────
 // A single-slot viewer below the recent publishes: drop an image or video to
-// deposit a new version on disk; the newest (LAST) shows by default. Videos
+// deposit a new version on disk; the newest (LIVE) shows by default. Videos
 // play on hover (muted, looping, no controls). Click opens a full-screen
 // overlay; clicking the greyed backdrop minimises it back.
 // Retake 10: a strip UNDER the media (never over it) names the version shown;
@@ -941,7 +952,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
   const { t } = useI18n()
   const [latest, setLatest] = useState<{ file: string; kind: string } | null>(null)
   const [versions, setVersions] = useState<RefVersion[]>([])
-  const [rev, setRev]       = useState(0)          // cache-buster: LAST.* is overwritten in place
+  const [rev, setRev]       = useState(0)          // cache-buster: LIVE.* is overwritten in place
   const [dragOver, setDragOver] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [full, setFull]     = useState(false)
@@ -1011,7 +1022,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
   const newest = versions.find(v => v.latest) ?? null
   const watched = viewing ? versions.find(v => v.file === viewing) ?? null : null
   const lostVersion = !!viewing && versions.length > 0 && (!watched || !watched.available)
-  // What the slot shows: the watched version, else LAST.
+  // What the slot shows: the watched version, else LIVE.
   const shown = watched && watched.available
     ? { file: watched.file, kind: watched.kind, playable: watched.playable, version: watched.version, old: !watched.latest }
     : latest
@@ -1037,7 +1048,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
     }
   }
 
-  // Per-version actions of the list: export a copy, set as LAST (re-deposit), delete.
+  // Per-version actions of the list: export a copy, set as LIVE (re-deposit), delete.
   const exportVersion = async (v: RefVersion) => {
     const ext = v.file.split('.').pop() ?? ''
     const dest = await window.electronAPI?.saveFile?.(`${relPath.split('/').pop() || 'ref'}_${v.file}`, [
@@ -1154,7 +1165,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
               <span style={{ color: 'var(--warn)', fontWeight: 600 }}>Version {watched?.version ?? viewing} inaccessible</span>
             ) : shown && (
               <>
-                <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: shown.old ? 'var(--warn)' : 'var(--ink)' }}>{shown.version || 'LAST'}</span>
+                <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: shown.old ? 'var(--warn)' : 'var(--ink)' }}>{shown.version || 'LIVE'}</span>
                 <span style={{ color: 'var(--ink-4)' }}>{shown.old ? tr('ancienne version', 'old version') : tr('dernière version', 'latest version')}</span>
               </>
             )}

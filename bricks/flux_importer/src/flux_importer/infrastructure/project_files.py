@@ -63,7 +63,7 @@ def list_files_immediate(folder_path: Path) -> list[Path]:
 
 
 def source_stamp(path: str | Path) -> str:
-    """State of a published file: changes when its LAST is rewritten ("" when missing)."""
+    """State of a published file: changes when its LIVE is rewritten ("" when missing)."""
     try:
         status = Path(path).stat()
     except OSError:

@@ -1,6 +1,6 @@
 """Which published file a DCC loads for an entity, and the menus that pick it (ADR 0097).
 
-An entity's publish folder is the {variant} folder of the publish template, holding vNNN/ and last/, so an import
+An entity's publish folder is the {variant} folder of the publish template, holding vNNN/ and live/, so an import
 path always matches what the publisher wrote. Scans of the menus are kept a few seconds in the given cache.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from flux_naming.constants import DEFAULT_VARIANT, LAST_LABEL, RESERVED_DIRS
+from flux_naming.constants import DEFAULT_VARIANT, LIVE_LABEL, RESERVED_DIRS
 from flux_naming.naming import is_version_label, project_token
 
 from flux_importer.core.entity import Entity, entity_base, entity_key, import_menus, path_to_tokens
@@ -59,7 +59,7 @@ class ImportResolver:
     def publish_folder(self, project_path: Path, entity: Entity) -> Path | None:
         """The {variant} publish folder of *entity*, None when its tokens are refused."""
         try:
-            name = f"{self.entity_base(project_path, entity)}_{LAST_LABEL}"
+            name = f"{self.entity_base(project_path, entity)}_{LIVE_LABEL}"
         except KeyError:
             return None
         return self._store.publish_folder(project_path, name)
@@ -73,15 +73,15 @@ class ImportResolver:
         )
 
     def available_versions(self, project_path: Path, entity: Entity) -> list[str]:
-        """Version labels of *entity*: 'last' first when present, then vNNN descending; ['last'] when none."""
+        """Version labels of *entity*: 'live' first when present, then vNNN descending; ['live'] when none."""
         return self._cache.get(
             f"versions:{project_path}:{entity_key(entity)}",
             lambda: self._scan_versions(project_path, entity),
             SCAN_SECONDS,
         )
 
-    def resolve(self, project_path: Path, entity: Entity, version: str = LAST_LABEL) -> dict[str, object]:
-        """Find the file to load for *entity* at *version* ('last' or 'vNNN').
+    def resolve(self, project_path: Path, entity: Entity, version: str = LIVE_LABEL) -> dict[str, object]:
+        """Find the file to load for *entity* at *version* ('live' or 'vNNN').
 
         Returns ok, path (absolute string or None), ext (with its dot), exists, and error when ok is False.
         A frame sequence adds is_sequence, first, last and frame_pattern.
@@ -93,9 +93,9 @@ class ImportResolver:
             return not_found(f"Pipeline folder does not exist: {folder}")
 
         base = self.entity_base(project_path, entity)
-        version = (version or LAST_LABEL).strip().lower()
-        if version == LAST_LABEL:
-            return self._resolve_last(folder, base)
+        version = (version or LIVE_LABEL).strip().lower()
+        if version == LIVE_LABEL:
+            return self._resolve_live(folder, base)
         if not is_version_label(version):
             return not_found(f"Invalid version: {version}")
         return self._resolve_version(folder, base, version)
@@ -121,22 +121,22 @@ class ImportResolver:
     def _scan_versions(self, project_path: Path, entity: Entity) -> list[str]:
         folder = self.publish_folder(project_path, entity)
         if folder is None or not folder.is_dir():
-            return [LAST_LABEL]
+            return [LIVE_LABEL]
 
         base = self.entity_base(project_path, entity)
-        labels = [LAST_LABEL] if self._store.last_extensions(folder, base) else []
+        labels = [LIVE_LABEL] if self._store.live_extensions(folder, base) else []
         for _number, version_folder in reversed(self._store.version_dirs(folder)):
             prefix = f"{base}_{version_folder.name}"
             if any(file.name.startswith(prefix) for file in files_in(version_folder)):
                 labels.append(version_folder.name)
 
-        return labels or [LAST_LABEL]
+        return labels or [LIVE_LABEL]
 
-    def _resolve_last(self, folder: Path, base: str) -> dict[str, object]:
-        # last/<base>_last.<ext> (layer or copy) or the target of its .link.
+    def _resolve_live(self, folder: Path, base: str) -> dict[str, object]:
+        # live/<base>_live.<ext> (layer or copy) or the target of its .link.
         targets: list[Path] = []
-        for extension in self._store.last_extensions(folder, base):
-            target = self._store.last_target(folder, base, extension)
+        for extension in self._store.live_extensions(folder, base):
+            target = self._store.live_target(folder, base, extension)
             if target is not None:
                 targets.append(target)
 
@@ -158,7 +158,7 @@ class ImportResolver:
             if sequence is not None:
                 return sequence
 
-        return not_found(f"No last for {base}")
+        return not_found(f"No live for {base}")
 
     def _resolve_version(self, folder: Path, base: str, version: str) -> dict[str, object]:
         version_folder = folder / version
@@ -184,7 +184,7 @@ class ImportResolver:
         return {"ok": True, "path": str(best), "ext": self._extension(best), "exists": True}
 
     def _extension(self, file: Path) -> str:
-        """Data extension, compound ones included; a LAST .link reports its target's."""
+        """Data extension, compound ones included; a LIVE .link reports its target's."""
         return self._store.split_published_name(file.name)[1].lower()
 
 

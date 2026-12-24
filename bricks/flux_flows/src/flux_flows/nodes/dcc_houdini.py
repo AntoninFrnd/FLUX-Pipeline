@@ -265,7 +265,7 @@ def hou_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "path",
             "Fichier à importer",
             "File to import",
-            "$FLUX/demo/assets/props/chair/geo/modeling/main/last/demo_props_chair_geo_modeling_main_last.usd",
+            "$FLUX/demo/assets/props/chair/geo/modeling/main/live/demo_props_chair_geo_modeling_main_live.usd",
             required=True,
         ),
     ],

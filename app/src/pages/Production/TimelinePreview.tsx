@@ -84,7 +84,7 @@ export function TimelinePreview({ project, state, selection, previews, loading, 
     const withMedia = list.filter(c => c.media)
     if (withMedia.length === 0) { void openInKeyframe(project, []); return }
     void openInKeyframe(project, withMedia.map(c => ({
-      path: c.media!.abs_path, label: `${c.seq} ${c.shot} · ${c.media!.label} · ${c.media!.version || 'last'}`,
+      path: c.media!.abs_path, label: `${c.seq} ${c.shot} · ${c.media!.label} · ${c.media!.version || 'live'}`,
     })), { title, siblings: false, fallbackPath: withMedia[0].media!.abs_path })
   }
   // Montage open: its scope; else the selected sequence (or the shot's), else the film.
@@ -203,7 +203,7 @@ function ShotSourcePicker({ shot, groups, onPick }: {
 }
 
 // Origin and version this shot uses in the edit (shared in the project). Missing
-// = inherit the global origin / LAST. A version absent from the list falls back to LAST.
+// = inherit the global origin / LIVE. A version absent from the list falls back to LIVE.
 function ShotOriginPicker({ shot, versions, onPick }: {
   shot: ProductionShot; versions: Array<{ version: string; file: string }>
   onPick: (patch: { preview_origin?: PreviewOrigin; preview_version?: string }) => void
@@ -221,13 +221,13 @@ function ShotOriginPicker({ shot, versions, onPick }: {
         {ORIGIN_LABELS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
     </label>
-    <label className="timeline-preview-source" title={tr('Version utilisée pour ce plan (last par défaut)', 'Version used for this shot (last by default)')}>
+    <label className="timeline-preview-source" title={tr('Version utilisée pour ce plan (live par défaut)', 'Version used for this shot (live by default)')}>
       <span>Version</span>
       <select value={version} onChange={e => onPick({ preview_version: e.target.value || undefined })}
         aria-label={tr(`Version de ${shot.name} dans le montage`, `Version of ${shot.name} in the edit`)}>
-        <option value="">last</option>
+        <option value="">live</option>
         {versions.map(v => <option key={v.version} value={v.version}>{v.version}</option>)}
-        {missing && <option value={version}>{version} {tr('(absente, last)', '(missing, last)')}</option>}
+        {missing && <option value={version}>{version} {tr('(absente, live)', '(missing, live)')}</option>}
       </select>
     </label>
   </>)
@@ -254,11 +254,11 @@ function ShotPreview({ rev, project, label, media, loading, empty }: {
           </div>
           <figcaption>
             <strong>{m.label}</strong>
-            <span>{m.version || 'last'}{m.version_count > 1 ? ` · ${m.version_count} versions` : ''}</span>
+            <span>{m.version || 'live'}{m.version_count > 1 ? ` · ${m.version_count} versions` : ''}</span>
             <span style={{ flex: 1 }} />
             {m.kind === 'video' && (
               <button className="timeline-preview-btn" title={tr('Ouvrir dans Keyframe Pro, avec les autres versions', 'Open in Keyframe Pro, with the other versions')}
-                onClick={() => void openInKeyframe(project, [{ path: m.abs_path, label: `${label} · ${m.label} · ${m.version || 'last'}` }], { title: label, fallbackPath: m.abs_path })}>
+                onClick={() => void openInKeyframe(project, [{ path: m.abs_path, label: `${label} · ${m.label} · ${m.version || 'live'}` }], { title: label, fallbackPath: m.abs_path })}>
                 <Clapperboard size={10} /> Keyframe
               </button>
             )}
@@ -328,7 +328,7 @@ function MontagePlayer({ rev, project, clips, loading, onPlayingShot, shotPicker
         <button className="timeline-preview-btn" aria-label={playing ? 'Pause' : tr('Lecture', 'Play')} onClick={() => { if (!playing && index >= clips.length - 1) setIndex(0); setPlaying(p => !p) }}>{playing ? <Pause size={11} /> : <Play size={11} />}</button>
         <button className="timeline-preview-btn" aria-label={tr('Shot suivant', 'Next shot')} onClick={() => setIndex(i => Math.min(clips.length - 1, i + 1))}><SkipForward size={11} /></button>
         <span className="timeline-montage-label">
-          <strong>{clip.seq} {clip.shot}</strong> {clip.media ? `· ${clip.media.label} · ${clip.media.version || 'last'}` : ''} · {index + 1}/{clips.length}
+          <strong>{clip.seq} {clip.shot}</strong> {clip.media ? `· ${clip.media.label} · ${clip.media.version || 'live'}` : ''} · {index + 1}/{clips.length}
         </span>
         {shotPicker(clip)}
         {missing > 0 && <span className="timeline-montage-missing">{missing} shot{missing > 1 ? 's' : ''} {tr('sans média', 'no media')}</span>}

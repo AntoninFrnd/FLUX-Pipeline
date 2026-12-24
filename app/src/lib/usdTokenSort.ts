@@ -1,6 +1,6 @@
 // usdTokenSort.ts - sort / filter USD components and assemblies by their classification
 // tokens (retake 03). Tokens come from tokens.json through GET /usd/library (`tokens`,
-// `token_keys`): never a prim name, a vNNN or a LAST pointer.
+// `token_keys`): never a prim name, a vNNN or a LIVE pointer.
 //
 // Order is stable and deterministic: groups by token value (natural order), the
 // "no token" group last, then by name inside a group.

@@ -94,7 +94,7 @@ class ShotStage(unittest.TestCase):
         prod = _production([{"id": "asset_dingo", "ref": "char/dingo", "count": 2}], frame_range=(1001, 1100))
         res = self._write(prod)
         self.assertEqual(res["version"], "v001")
-        stage = Usd.Stage.Open(str(res["last"]))
+        stage = Usd.Stage.Open(str(res["live"]))
         for n in ("01", "02"):
             prim = stage.GetPrimAtPath(f"/assets/char/dingo_{n}")
             self.assertTrue(prim, n)
@@ -116,7 +116,7 @@ class ShotStage(unittest.TestCase):
         self._publish_anim()
         prod = _production([{"id": "asset_dingo", "ref": "char/dingo", "count": 2}], frame_range=(1001, 1003))
         res = self._write(prod)
-        stage = Usd.Stage.Open(str(res["last"]))
+        stage = Usd.Stage.Open(str(res["live"]))
         cache = UsdSkel.Cache()
         for n, animated in (("01", True), ("02", False)):
             root = UsdSkel.Root(stage.GetPrimAtPath(f"/assets/char/dingo_{n}"))
@@ -131,7 +131,7 @@ class ShotStage(unittest.TestCase):
         for sub, times in (("block", (1001.0, 1002.0)), ("polish", (1001.0, 1002.0, 1003.0))):
             self._publish_anim("dingo", times, variant=sub)
         res = self._write(_production([{"id": "asset_dingo", "ref": "char/dingo"}]))
-        stage = Usd.Stage.Open(str(res["last"]))
+        stage = Usd.Stage.Open(str(res["live"]))
         prim = stage.GetPrimAtPath("/assets/char/dingo_01")
         vset = prim.GetVariantSets().GetVariantSet(ss.ANIM_VARIANT_SET)
         self.assertEqual(sorted(vset.GetVariantNames()), ["block", "polish"])
@@ -148,7 +148,7 @@ class ShotStage(unittest.TestCase):
         self._publish_anim("dingo2")
         prod = _production()
         res = self._write(prod)
-        stage = Usd.Stage.Open(str(res["last"]))
+        stage = Usd.Stage.Open(str(res["live"]))
         self.assertTrue(stage.GetPrimAtPath("/assets/char/dingo_02"))
         self.assertTrue(stage.GetPrimAtPath("/assets/char/dingo_01"))
         self.assertTrue(any("ajoute au casting" in w for w in res["warnings"]))
@@ -184,7 +184,7 @@ class ShotStage(unittest.TestCase):
         entry = Sdf.Layer.FindOrOpen(str(res["entry"]))
         self.assertEqual(entry.subLayerPaths[0], f"./{_BASE}_render.usda")
         self.assertEqual(entry.pseudoRoot.GetInfo("renderSettingsPrimPath"), "/Render/karma")
-        stage = Usd.Stage.Open(str(res["last"]))
+        stage = Usd.Stage.Open(str(res["live"]))
         for renderer, aovs in (("karma", ["C"]), ("renderman", ["Ci", "a"])):
             rs = UsdRender.Settings(stage.GetPrimAtPath(f"/Render/{renderer}"))
             self.assertTrue(rs, renderer)
@@ -204,7 +204,7 @@ class ShotStage(unittest.TestCase):
         self._publish_layout("shotCam")
         res = self._write(_production([{"id": "asset_dingo", "ref": "char/dingo"}]))
         self.assertEqual(stage_settings(res["entry"], "renderman"), "/Render/renderman")
-        self.assertEqual(stage_settings(res["last"], "karma"), "/Render/karma")
+        self.assertEqual(stage_settings(res["live"], "karma"), "/Render/karma")
         self.assertEqual(stage_settings(res["entry"], "arnold"), "")
         summary = ss.shot_summary(self.project, "010", "0010",
                                   _production([{"id": "asset_dingo", "ref": "char/dingo"}]))
@@ -241,7 +241,7 @@ class ShotStage(unittest.TestCase):
         self.assertIn("/v001/", ref.assetPath)
         casting = Sdf.Layer.FindOrOpen(str(res["entry"].parent / f"{_BASE}_casting.usda"))
         cref = casting.GetPrimAtPath("/assets/char/dingo_01").referenceList.prependedItems[0]
-        self.assertNotIn("/last/", cref.assetPath)
+        self.assertNotIn("/live/", cref.assetPath)
 
     def test_summary_for_the_usd_page(self) -> None:
         prod = _production([{"id": "asset_dingo", "ref": "char/dingo"}])
@@ -274,12 +274,12 @@ class ShotStage(unittest.TestCase):
         self.assertNotIn("shot:010/0010", [i["key"] for i in library_items(self.project)])
         res = self._write(_production([{"id": "asset_dingo", "ref": "char/dingo"}]))
         item = next(i for i in library_items(self.project) if i["key"] == "shot:010/0010")
-        self.assertEqual(item["versions"], ["last", "v001"])
-        r = resolve_library_item(self.project, "shot:010/0010", "last")
+        self.assertEqual(item["versions"], ["live", "v001"])
+        r = resolve_library_item(self.project, "shot:010/0010", "live")
         self.assertEqual((r["ok"], r["kind"]), (True, "shot"))
-        self.assertEqual(Path(r["path"]), res["last"])
-        src = importer_source_for_file(self.project, res["last"])
-        self.assertEqual((src["lib_item"], src["lib_version"]), ("shot:010/0010", "last"))
+        self.assertEqual(Path(r["path"]), res["live"])
+        src = importer_source_for_file(self.project, res["live"])
+        self.assertEqual((src["lib_item"], src["lib_version"]), ("shot:010/0010", "live"))
         src = importer_source_for_file(self.project, res["entry"])
         self.assertEqual(src["lib_version"], "v001")
 
@@ -300,13 +300,13 @@ class ShotStage(unittest.TestCase):
         layer.Save()
         res = publish_shot_light(src, self.project, "010", "0010", user="adam")
         self.assertEqual((res["base"], res["version"]), ("proj_sq010_sh0010_light_lighting_main", "v001"))
-        self.assertTrue(str(res["last"]).replace("\\", "/").endswith(
-            "shots/010/0010/light/lighting/main/last/proj_sq010_sh0010_light_lighting_main_last.usda"))
+        self.assertTrue(str(res["live"]).replace("\\", "/").endswith(
+            "shots/010/0010/light/lighting/main/live/proj_sq010_sh0010_light_lighting_main_live.usda"))
         self.assertEqual(res["stage"], "v002")              # the stage now sublayers the light rig
-        stage = Usd.Stage.Open(str(ss.last_file(self.project, "010", "0010")))
+        stage = Usd.Stage.Open(str(ss.live_file(self.project, "010", "0010")))
         self.assertTrue(stage.GetPrimAtPath("/lights/key"))
         entry = Sdf.Layer.FindOrOpen(str(ss.version_entry(self.project, "010", "0010", "v002")))
-        self.assertIn("light_lighting_main_last.usda", entry.subLayerPaths[0])   # lighting = strongest
+        self.assertIn("light_lighting_main_live.usda", entry.subLayerPaths[0])   # lighting = strongest
 
     def test_a_light_export_of_edits_only_is_refused(self) -> None:
         from features.usd_assembler.shot_light import publish_shot_light
@@ -328,7 +328,7 @@ class ShotStage(unittest.TestCase):
         self._write(prod)
         src = Path(self._tmp.name) / "light.usda"
         layer = Sdf.Layer.CreateNew(str(src))
-        layer.subLayerPaths = [f"../{_BASE}_last.usda"]
+        layer.subLayerPaths = [f"../{_BASE}_live.usda"]
         Sdf.CreatePrimInLayer(layer, "/lights/key").specifier = Sdf.SpecifierDef
         layer.Save()
         res = publish_shot_light(src, self.project, "010", "0010", user="adam")
@@ -362,9 +362,9 @@ class CastingVersionPin(unittest.TestCase):
     def test_setup_has_three_component_versions(self) -> None:
         self.assertEqual(ss.asset_versions(self.project, "dingo"), ["v001", "v002", "v003"])
 
-    def test_old_links_without_the_field_follow_last(self) -> None:
+    def test_old_links_without_the_field_follow_live(self) -> None:
         res = self._write(_production([dict(_LINK)]))
-        self.assertIn("last/proj_char_dingo_component_last.usda", self._casting_ref(res))
+        self.assertIn("live/proj_char_dingo_component_live.usda", self._casting_ref(res))
         self.assertEqual(ss.read_casting(_production([dict(_LINK)]), "010", "0010")[0]["version"], "")
 
     def test_a_sequence_pin_reaches_every_instance(self) -> None:
@@ -374,7 +374,7 @@ class CastingVersionPin(unittest.TestCase):
             self.assertTrue(ref.endswith("v003/proj_char_dingo_component_v003.usda"), ref)
             self.assertFalse(os.path.isabs(ref))
             self.assertNotIn("\\", ref)
-        stage = Usd.Stage.Open(str(res["last"]))
+        stage = Usd.Stage.Open(str(res["live"]))
         prim = stage.GetPrimAtPath("/assets/char/dingo_02")
         self.assertTrue(prim.IsA(UsdSkel.Root))
         self.assertTrue(Usd.ModelAPI(prim).IsModel())
@@ -388,10 +388,10 @@ class CastingVersionPin(unittest.TestCase):
         prod = _production([{**_LINK, "version": "v001"}], [{**_LINK, "count": 2, "origin": "auto"}])
         self.assertEqual(ss.read_casting(prod, "010", "0010")[0]["version"], "v001")
 
-    def test_a_missing_pin_falls_back_on_last_with_a_warning(self) -> None:
+    def test_a_missing_pin_falls_back_on_live_with_a_warning(self) -> None:
         res = self._write(_production([{**_LINK, "version": "v009"}]))
-        self.assertIn("last/proj_char_dingo_component_last.usda", self._casting_ref(res))
-        self.assertTrue(any("v009" in w and "last" in w for w in res["warnings"]), res["warnings"])
+        self.assertIn("live/proj_char_dingo_component_live.usda", self._casting_ref(res))
+        self.assertTrue(any("v009" in w and "live" in w for w in res["warnings"]), res["warnings"])
 
     def test_changing_the_pin_writes_a_new_stage_version(self) -> None:
         prod = _production([{**_LINK, "version": "v001"}])
@@ -399,14 +399,14 @@ class CastingVersionPin(unittest.TestCase):
         self.assertIsNone(self._write(prod)["version"])            # nothing changed
         prod["sequences"][0]["assets"][0]["version"] = "v002"
         self.assertEqual(self._write(prod)["version"], "v002")
-        prod["sequences"][0]["assets"][0]["version"] = ""           # back to LAST
+        prod["sequences"][0]["assets"][0]["version"] = ""           # back to LIVE
         self.assertEqual(self._write(prod)["version"], "v003")
 
     def test_a_new_asset_publish_does_not_move_a_pinned_actor(self) -> None:
         prod = _production([{**_LINK, "version": "v001"}])
         self.assertEqual(self._write(prod)["version"], "v001")
         self._publish_asset("geo", "modeling")                        # a new geo publish
-        add_proposed(self.project, "dingo")                        # component v004, last/ moves
+        add_proposed(self.project, "dingo")                        # component v004, live/ moves
         self.assertEqual(ss.asset_versions(self.project, "dingo")[-1], "v004")
         self.assertIsNone(self._write(prod)["version"])
         summary = ss.shot_summary(self.project, "010", "0010", prod)

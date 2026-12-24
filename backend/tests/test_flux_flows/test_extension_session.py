@@ -124,7 +124,7 @@ class ExtensionFlows(unittest.TestCase):
 
         def fake_publish(source, *args, **kwargs):
             published.append((Path(source).name, Path(source).read_text(encoding="utf-8"), Path(source).parent))
-            out = self.ext.tmp / "pub" / "SCENE_LAST.max"
+            out = self.ext.tmp / "pub" / "SCENE_LIVE.max"
             out.parent.mkdir(exist_ok=True)
             out.write_text("x", encoding="utf-8")
             return out
@@ -140,7 +140,7 @@ class ExtensionFlows(unittest.TestCase):
             rec = h.run_flow(flow, checked=False)
         self.assertEqual(rec["status"], "ok", rec)
         self.assertEqual([p[:2] for p in published], [("max_scene.max", "max scene runtime")])
-        self.assertTrue(str(h.CALLS[-1][1]).endswith("SCENE_LAST.max"))
+        self.assertTrue(str(h.CALLS[-1][1]).endswith("SCENE_LIVE.max"))
         self.assertFalse(published[0][2].exists())          # the temporary folder is removed
 
     def test_unwritten_save_code_fails_clearly(self) -> None:

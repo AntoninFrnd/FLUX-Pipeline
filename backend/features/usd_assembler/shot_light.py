@@ -4,11 +4,11 @@
 # lights the lighter adds after it are new layers. Its "Publier le light rig du shot"
 # button writes them (USD ROP, layers above the break stripped) to a temp file, then this
 # module publishes that file as the shot step light ({project}_sq{seq}_sh{shot}_light_
-# {task}_main, vNNN/ + last/, ADR 0017) and the shot stage is regenerated (it sublayers
+# {task}_main, vNNN/ + live/, ADR 0017) and the shot stage is regenerated (it sublayers
 # the light publishes, ADR 0020).
 # Sequence: the general rig of a sequence is the product light of the sequence,
-# shots/[ep/]seq/usd/light/vNNN/<base>_vNNN.usda + last/. Every shot stage of the
-# sequence sublayers its last/ under its own layers ("sequence" role).
+# shots/[ep/]seq/usd/light/vNNN/<base>_vNNN.usda + live/. Every shot stage of the
+# sequence sublayers its live/ under its own layers ("sequence" role).
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
                        user: str = "") -> dict:
     """Publish *source* (an exported light layer) as the shot's step light.
 
-    Returns {"base", "version", "folder", "root", "last", "stage", "warnings"}. ValueError
+    Returns {"base", "version", "folder", "root", "live", "stage", "warnings"}. ValueError
     when the file is missing, holds only edits ("over") of existing lights, or the tokens
     cannot place the publish. Sublayers of the export (the shot stage above the Layer
     Break) are dropped from the published copy: they would loop the stage into itself.
@@ -69,7 +69,7 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
     from pxr import Sdf
 
     from flux_naming.naming import format_version
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
     from core.publish_store.modif_log import append_log
     from core.paths import ensure_dir
     from core.publish_store.resolve import resolve_publish_path
@@ -115,21 +115,21 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
     except Exception:
         discard_rendered_version(parent, base, LIGHT_EXT, ver, is_sequence=True)
         raise
-    last = lp.write_last(parent, base, LIGHT_EXT, folder, ver, lp.MODE_LAYER, user=user,
+    live = lp.write_live(parent, base, LIGHT_EXT, folder, ver, lp.MODE_LAYER, user=user,
                          layer_target=f"{folder.name}/{root.name}")
     version = format_version(ver)
     append_log(parent, base, version, "light rig du shot publie depuis la scene de sequence", user or "flux")
     hooked = after_usd_publish(parent, base, LIGHT_EXT, root, user=user)
     stage = (hooked.get("shot") or {}).get("version")
     log.info("Shot light %s %s -> %s (stage %s)", base, version, folder, stage or "unchanged")
-    return {"base": base, "version": version, "folder": folder, "root": root, "last": last,
+    return {"base": base, "version": version, "folder": folder, "root": root, "live": live,
             "stage": stage, "warnings": warnings}
 
 
 def list_stage_shots(project_path: str | Path) -> list[dict]:
     """Shots that have a stage, for the FLUX Shot node menus.
 
-    [{"seq", "shot", "last", "versions", "files": {vNNN: entry}, "range", "fps"}]."""
+    [{"seq", "shot", "live", "versions", "files": {vNNN: entry}, "range", "fps"}]."""
     from core.publish_store.usd_pointer import read_usd_root_info
     from core.tokens_store import shot_keys
 
@@ -139,14 +139,14 @@ def list_stage_shots(project_path: str | Path) -> list[dict]:
     out = []
     for seq, shot in shot_keys(project):
         versions = ss.stage_versions(project, seq, shot)
-        last = ss.last_file(project, seq, shot)
-        if not versions or not last.is_file():
+        live = ss.live_file(project, seq, shot)
+        if not versions or not live.is_file():
             continue
-        info = read_usd_root_info(last)
+        info = read_usd_root_info(live)
         rng = ([int(info["startTimeCode"]), int(info["endTimeCode"])]
                if "startTimeCode" in info and "endTimeCode" in info else None)
         out.append({
-            "seq": seq, "shot": shot, "last": str(last), "versions": versions,
+            "seq": seq, "shot": shot, "live": str(live), "versions": versions,
             "files": {v: str(ss.version_entry(project, seq, shot, v)) for v in versions},
             "range": rng,
             "fps": float(info.get("framesPerSecond") or info.get("timeCodesPerSecond") or 24),
@@ -156,8 +156,8 @@ def list_stage_shots(project_path: str | Path) -> list[dict]:
 
 # ── sequence light rig (read by every shot stage of the sequence) ───────────────────
 
-def seq_light_last(project_path: str | Path, seq: str) -> Path:
-    from core.publish_store import last_pointer as lp
+def seq_light_live(project_path: str | Path, seq: str) -> Path:
+    from core.publish_store import live_pointer as lp
     from core.tokens_store import load_tokens
     from flux_naming import layout
     from flux_naming.naming import build_product_filename, get_base_name
@@ -166,4 +166,4 @@ def seq_light_last(project_path: str | Path, seq: str) -> Path:
     project = Path(project_path)
     tokens = {"project": project_token(project), "ep": ep_of_seq(load_tokens(project) or {}, seq), "seq": seq}
     base = get_base_name(build_product_filename(tokens, PRODUCT_LIGHT))
-    return lp.last_path(layout.product_dir(project, tokens, PRODUCT_LIGHT), base, LIGHT_EXT)
+    return lp.live_path(layout.product_dir(project, tokens, PRODUCT_LIGHT), base, LIGHT_EXT)

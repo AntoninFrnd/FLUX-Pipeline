@@ -13,7 +13,7 @@ Outputs feed the cook step by named reference:
   base_name     -> the FLUX stem (resolves the destination, names the output)
   extension     -> the target format, selects the ROP output parameter
   rop_node_path -> the node to cook; None means "use the selected node"
-  is_sequence   -> single vNNN file (LAST derived) vs a per-version frame sequence folder
+  is_sequence   -> single vNNN file (LIVE derived) vs a per-version frame sequence folder
 """
 
 from __future__ import annotations

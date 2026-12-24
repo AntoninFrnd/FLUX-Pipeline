@@ -16,6 +16,7 @@ from flux_usd.core.departments import Check, Department
 from flux_usd.core.reports import Finding, Level, Removal, UsdFileError
 from flux_usd.infrastructure.usd_files import external_files, open_copy
 from flux_usd.services.format.content import prim_types, remove_foreign_content
+from flux_usd.services.format.root import root_path
 from flux_usd.services.format.textures import find_textures
 
 # What USD reads when a file gives no frame rate, no unit and no axis.
@@ -31,8 +32,8 @@ _ROOT_ONLY_METADATA = ("expressionVariables", "colorConfiguration", "colorManage
 class Expected:
     """What the project wants of the file."""
 
-    name: str
-    """Name of the root prim."""
+    prim: str
+    """Name of the asset, `hero`, or in a shot the path of the element, `/assets/char/hero01`."""
     fps: float
     frame_range: tuple[float, float] | None = None
     """Frames an animation must cover, handles included. None: not checked."""
@@ -44,19 +45,24 @@ class Expected:
 class _Context:
     file: Path
     layer: Sdf.Layer
+    root: Sdf.Path
     types: dict[Sdf.Path, str]
     department: Department
     expected: Expected
 
 
 def check_file(file: Path, department: Department, expected: Expected) -> list[Finding]:
-    """Every problem of *file* for *department*, the blocking ones first. An empty list means it is good."""
+    """Every problem of *file* for *department*, the blocking ones first. An empty list means it is good.
+
+    Raises ValueError when the prim of *expected* is not a prim path.
+    """
+    root = root_path(expected.prim)
     try:
         layer = open_copy(file)
     except UsdFileError as exc:
         return [Finding(Level.BLOCKING, "unreadable", str(file), str(exc))]
 
-    context = _Context(file, layer, prim_types(layer), department, expected)
+    context = _Context(file, layer, root, prim_types(layer), department, expected)
     findings: list[Finding] = []
     department_checks = [_DEPARTMENT_CHECKS[check] for check in department.checks]
     for check in (*_COMMON_CHECKS, *department_checks):
@@ -92,17 +98,21 @@ def _check_color_spaces(context: _Context) -> Iterator[Finding]:
 
 
 def _check_root(context: _Context) -> Iterator[Finding]:
-    name = context.expected.name
-    roots = [prim.name for prim in context.layer.rootPrims]
-    if roots != [name]:
-        yield _file_warning(context, "root", f"root prims {roots}, expected only {name}")
+    for path in context.root.GetPrefixes():
+        names = [prim.name for prim in context.layer.GetPrimAtPath(path.GetParentPath()).nameChildren]
+        if names != [path.name]:
+            place = "root prims" if path.IsRootPrimPath() else f"prims of {path.GetParentPath()}:"
+            yield _file_warning(context, "root", f"{place} {names}, expected only {path.name}")
+            break
+
+    name = context.root.GetPrefixes()[0].name
     if context.layer.defaultPrim != name:
         message = (
             f"the default prim is {context.layer.defaultPrim!r}, expected {name!r}: a reference would load nothing"
         )
         yield _file_warning(context, "defaultPrim", message)
 
-    root = context.layer.GetPrimAtPath(f"/{name}")
+    root = context.layer.GetPrimAtPath(context.root)
     if root is None:
         return
     department = context.department
@@ -206,7 +216,9 @@ def _check_skin(context: _Context) -> Iterator[Finding]:
 
 def _check_animation(context: _Context) -> Iterator[Finding]:
     if not context.layer.ListAllTimeSamples():
-        yield _file_warning(context, "empty", "nothing to publish for anim: no value changes with time")
+        yield _file_warning(
+            context, "empty", f"nothing to publish for {context.department.name}: no value changes with time"
+        )
 
     sources: set[Sdf.Path] = set()
     for binding in _relationships(context.layer, "skel:animationSource"):

@@ -18,7 +18,7 @@ const state = () => ({
   ],
   assets: [], asset_groups: [],
 })
-const media = (taskTok) => ({ step: taskTok, rel_path: `x/${taskTok}`, file: 'LAST.mp4', ext: '.mp4', kind: 'video', version: 'v001', version_file: 'v001.mp4', version_count: 1, abs_path: `C:/p/${taskTok}.mp4` })
+const media = (taskTok) => ({ step: taskTok, rel_path: `x/${taskTok}`, file: 'LIVE.mp4', ext: '.mp4', kind: 'video', version: 'v001', version_file: 'v001.mp4', version_count: 1, abs_path: `C:/p/${taskTok}.mp4` })
 
 test('candidates go from storyboard to the last department, custom tasks after', () => {
   const s = state()
@@ -64,7 +64,7 @@ test('a shot department choice wins in the edit, falls back when empty', () => {
 test('origin picks ref or publish per task, auto prefers ref, version swaps the file', () => {
   const s = state(), cands = m.previewCandidates(s, s.shots[1])
   const ref = { ...media('anim'), source: 'ref', versions: [{ version: 'v002', file: 'v002.mp4' }, { version: 'v001', file: 'v001.mp4' }] }
-  const pub = { ...media('anim'), file: 'A_LAST.mp4', abs_path: 'C:/p/A_LAST.mp4', rel_path: 'x/pub', source: 'publish',
+  const pub = { ...media('anim'), file: 'A_LIVE.mp4', abs_path: 'C:/p/A_LIVE.mp4', rel_path: 'x/pub', source: 'publish',
     versions: [{ version: 'v002', file: 'A_v002.mp4' }, { version: 'v001', file: 'A_v001.mp4' }] }
   const list = [ref, pub]
   assert.deepEqual(m.pickMedia(list, cands, 'auto').map(x => x.source), ['ref'])
@@ -77,8 +77,8 @@ test('origin picks ref or publish per task, auto prefers ref, version swaps the 
   sh.preview_origin = 'publish'; sh.preview_version = 'v001'
   const v = m.pickShotMedia(s, sh, previews, 'auto', 'ref')
   assert.deepEqual([v.source, v.file, v.version, v.abs_path], ['publish', 'A_v001.mp4', 'v001', 'C:/p/A_v001.mp4'])
-  sh.preview_version = 'v009'                       // missing version: LAST
-  assert.equal(m.pickShotMedia(s, sh, previews, 'auto').file, 'A_LAST.mp4')
+  sh.preview_version = 'v009'                       // missing version: LIVE
+  assert.equal(m.pickShotMedia(s, sh, previews, 'auto').file, 'A_LIVE.mp4')
 })
 
 test('montage follows sequence then shot order, keeps gaps and durations', () => {

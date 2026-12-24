@@ -1,4 +1,4 @@
-"""PublishNotes: the note of a LAST, of a version folder or its files, and a folder's whole log."""
+"""PublishNotes: the note of a LIVE, of a version folder or its files, and a folder's whole log."""
 
 from __future__ import annotations
 
@@ -33,12 +33,12 @@ class PublishNotesTests(unittest.TestCase):
         self.folder = self.project / self.rel
         (self.folder / "v002").mkdir(parents=True)
         (self.folder / "v002" / f"{BASE}_v002.usda").write_text("x")
-        (self.folder / "last").mkdir()
-        (self.folder / "last" / f"{BASE}_last.usda").write_text("x")
+        (self.folder / "live").mkdir()
+        (self.folder / "live" / f"{BASE}_live.usda").write_text("x")
         self.notes = PublishNotes(NotesStore(self.folder))
 
-    def test_last_shows_the_newest_note(self):
-        note = self.notes.publish_notes(self.project, f"{self.rel}/last/{BASE}_last.usda")
+    def test_live_shows_the_newest_note(self):
+        note = self.notes.publish_notes(self.project, f"{self.rel}/live/{BASE}_live.usda")
         self.assertEqual((note["base"], note["version"]), (BASE, None))
         self.assertEqual(note["latest"]["modification"], "fix uv")
         self.assertEqual([n["version"] for n in note["history"]], ["v003", "v002"])
@@ -49,7 +49,7 @@ class PublishNotesTests(unittest.TestCase):
             self.assertEqual(note["latest"]["user"], "LOU", rel)
 
     def test_file_log_has_matched_and_whole_folder(self):
-        log = self.notes.file_log(self.project, f"{self.rel}/last/{BASE}_last.usda")
+        log = self.notes.file_log(self.project, f"{self.rel}/live/{BASE}_live.usda")
         self.assertEqual((len(log["matched"]), len(log["folder_log"])), (2, 3))
         self.assertEqual(log["folder_path"], str(self.folder))
 

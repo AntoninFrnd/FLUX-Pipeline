@@ -2,7 +2,7 @@
 
 Advanced settings: the switches of one machine (publish conform .tx, USD proxy, portable paths, copy caps, Flows
 hooks and scheduler, Houdini autosave and backup cleaner), saved in its prefs and applied to the environment the pipe
-reads, and the editable part of a project's project.json (fps, resolution, USD units, OCIO, env, LAST storage).
+reads, and the editable part of a project's project.json (fps, resolution, USD units, OCIO, env, LIVE storage).
 Imports only `flux_runtime` from FLUX (import-linter contract `flux-settings-imports-only-runtime`).
 
 | Layer | Holds |

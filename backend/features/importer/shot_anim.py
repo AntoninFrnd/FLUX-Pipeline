@@ -3,7 +3,7 @@
 # A shot animation is the motion of one character: shot step anim, the character in the
 # task slot (dingo, dingo2 = a second dingo), its variants block / spline / polish...
 # (features/usd_export/departments.is_motion_only). It lives in
-# {shot}/{step}/{task}/{variant}/ with its vNNN/ folders and last/ pointer. The shot
+# {shot}/{step}/{task}/{variant}/ with its vNNN/ folders and live/ pointer. The shot
 # stage reads them by tokens.
 
 from __future__ import annotations
@@ -20,19 +20,19 @@ _USD_EXTS = (".usd", ".usda", ".usdc")
 
 
 def _publishes(folder: Path, base: str) -> tuple[str, dict[str, str]]:
-    """(last/ file or "", {vNNN: root file}) of the USD publish *base* in its {variant}
+    """(live/ file or "", {vNNN: root file}) of the USD publish *base* in its {variant}
     *folder*. A version is ``vNNN/<base>.usd*`` (layered) or ``vNNN/<base>_vNNN.usd*``."""
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
     from core.publish_store.publish_layout import version_dirs
 
-    last = next((str(p) for e in _USD_EXTS if (p := lp.last_path(folder, base, e)).is_file()), "")
+    live = next((str(p) for e in _USD_EXTS if (p := lp.live_path(folder, base, e)).is_file()), "")
     versions = {}
     for _n, d in version_dirs(folder):
         hit = next((p for e in _USD_EXTS for p in (d / f"{base}{e}", d / f"{base}_{d.name}{e}")
                     if p.is_file()), None)
         if hit is not None:
             versions[d.name] = str(hit)
-    return last, versions
+    return live, versions
 
 
 def _variant_folders(step_dir: Path):
@@ -57,19 +57,19 @@ def _scan(step_dir: Path, toks: dict, accept) -> list[dict]:
         fields = accept(base, task, variant)
         if fields is None:
             continue
-        last, versions = _publishes(folder, base)
-        if last or versions:
-            items.append({**fields, "base": base, "variant": variant, "last": last, "versions": versions})
+        live, versions = _publishes(folder, base)
+        if live or versions:
+            items.append({**fields, "base": base, "variant": variant, "live": live, "versions": versions})
     return items
 
 
 def list_shot_anims(project_path: str | Path) -> list[dict[str, Any]]:
     """Every published shot animation of the project.
 
-    Returns [{"seq", "shot", "step", "character", "name", "base", "variant", "last",
+    Returns [{"seq", "shot", "step", "character", "name", "base", "variant", "live",
     "versions": {"vNNN": root file}}], sorted by seq / shot / character / variant.
-    ``character`` is the task (dingo2), ``name`` the asset it animates (dingo), ``last``
-    the last/ pointer file ("" when only versions exist).
+    ``character`` is the task (dingo2), ``name`` the asset it animates (dingo), ``live``
+    the live/ pointer file ("" when only versions exist).
     """
     from core.tokens_store import load_tokens
     from features.usd_export.departments import (

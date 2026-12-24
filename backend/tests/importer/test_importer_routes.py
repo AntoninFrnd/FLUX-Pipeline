@@ -1,5 +1,5 @@
 # ADR 0097: the Houdini importer routes of routers/dcc.py take the entity as query params
-# (type/name or [ep/]seq/shot + step/task/variant) and a version ('last' | vNNN). The route
+# (type/name or [ep/]seq/shot + step/task/variant) and a version ('live' | vNNN). The route
 # functions are called directly so the test does not need the whole app.
 
 from __future__ import annotations
@@ -35,10 +35,10 @@ class ImporterRoutes(_RouteCase):
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["path"], str(dest / "v001" / f"{_BASE}_v001.abc"))
         self.assertFalse(res["has_skel"])
-        last = asyncio.run(dcc.houdini_importer_resolve(self._q(), version="last"))
-        self.assertTrue(last["ok"], last)
+        live = asyncio.run(dcc.houdini_importer_resolve(self._q(), version="live"))
+        self.assertTrue(live["ok"], live)
         self.assertEqual(asyncio.run(dcc.houdini_importer_versions(self._q()))["versions"],
-                         ["last", "v002", "v001"])
+                         ["live", "v002", "v001"])
         (dest.parent / "damaged").mkdir()
         ir._CACHE.clear()
         self.assertEqual(asyncio.run(dcc.houdini_importer_variants(self._q()))["variants"],

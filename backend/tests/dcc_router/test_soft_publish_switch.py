@@ -59,13 +59,13 @@ class _SoftSwitch:
 
     def test_v1_project_keeps_the_current_path(self) -> None:
         r = self._post(False)
-        self.assertEqual((r.status_code, r.json()), (200, self.v1_result))
+        self.assertEqual((r.status_code, r.json()), (200, {**self.v1_result, "live_lock": None}))
         self.run_publish.assert_not_called()
 
     def test_v2_gives_the_v1_shape(self) -> None:
         self.run_publish.return_value = Outcome("ok", dict(self.flow_outputs))
         r = self._post(True)
-        self.assertEqual((r.status_code, r.json()), (200, self.v2_result), r.text)
+        self.assertEqual((r.status_code, r.json()), (200, {**self.v2_result, "live_lock": None}), r.text)
         self.v1.assert_not_called()
         args, kwargs = self.run_publish.call_args
         self.assertEqual((args, kwargs["project"], kwargs["user"]), ((self.soft,), "PROJ", "ADAM"))
@@ -81,7 +81,7 @@ class _SoftSwitch:
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self.v1.call_count, 1)
         warnings = ["publie par l'ancien chemin : aucune instance ouverte", *(self.v1_result.get("warnings") or [])]
-        self.assertEqual(r.json(), {**self.v1_result, "warnings": warnings})
+        self.assertEqual(r.json(), {**self.v1_result, "warnings": warnings, "live_lock": None})
 
     def test_refusal_is_a_409_and_never_v1(self) -> None:
         self.run_publish.return_value = Outcome("refused", message="Pas de publish le vendredi")
@@ -183,14 +183,14 @@ class ZBrushPublishSwitch(_SoftSwitch, unittest.TestCase):
     v1_target = "dcc.zbrush.zbrush_export.publish_zbrush"
     body = {"project_name": "PROJ", "filename": "proj_char_head_sculpt_main_main", "extension": ".ztl",
             "export_options": {"subdiv": 2}, "description": "d", "user": "ADAM"}
-    v1_result = {"ok": True, "path": "D:/p/last/proj_char_head_sculpt_main_main_last.ztl", "version": 5, "version_str": "v005"}
-    flow_outputs = {"path": "D:/p/last/proj_char_head_sculpt_main_main_last.ztl", "version": 5,
-                    "files": ["D:/p/last/proj_char_head_sculpt_main_main_last.ztl"], "warnings": []}
+    v1_result = {"ok": True, "path": "D:/p/live/proj_char_head_sculpt_main_main_live.ztl", "version": 5, "version_str": "v005"}
+    flow_outputs = {"path": "D:/p/live/proj_char_head_sculpt_main_main_live.ztl", "version": 5,
+                    "files": ["D:/p/live/proj_char_head_sculpt_main_main_live.ztl"], "warnings": []}
     flow_values = {"name": "proj_char_head_sculpt_main_main", "format": ".ztl", "options": {"subdiv": 2}, "description": "d"}
     v2_result = v1_result
 
     def test_v2_keep_local_copies_the_publish(self) -> None:
-        src = self.tmp / "PROJ" / "proj_char_head_sculpt_main_main_last.ztl"
+        src = self.tmp / "PROJ" / "proj_char_head_sculpt_main_main_live.ztl"
         src.write_bytes(b"ztl")
         local = self.tmp / "local"
         local.mkdir()

@@ -10,13 +10,13 @@ team's Houdini uses its newest Houdini (only paths are rewritten, the version do
 Standalone on purpose: no FLUX import, only pxr (Houdini's, found from sys.executable;
 the backend's usd-core when the tests import it). Python 2.7 and 3.
 
-  * <source> may be a LAST pointer: its current vNNN is used.
+  * <source> may be a LIVE pointer: its current vNNN is used.
   * Every layer of the source folder (shot stage: entry, casting, animation) is copied
-    next to <output> as <name>_frozen.usda, with each LAST path (last/<base>_last.usd*) replaced by the vNNN it
+    next to <output> as <name>_frozen.usda, with each LIVE path (live/<base>_live.usd*) replaced by the vNNN it
     points to right now (customLayerData.flux.target, else its first sublayer) and every
     other path made absolute (UNC), so the copies read the same files from anywhere.
-  * Same limit as the freeze at submit (flux_render/services/freeze.py): a LAST read deeper
-    (department vNNN -> asset LAST) is reported, not frozen.
+  * Same limit as the freeze at submit (flux_render/services/freeze.py): a LIVE read deeper
+    (department vNNN -> asset LIVE) is reported, not frozen.
 
 Exit code 1 when the source cannot be read: Tractor then stops the job before rendering.
 """
@@ -28,7 +28,7 @@ import subprocess
 import sys
 
 USD_LAYER_EXTS = (".usd", ".usda", ".usdc")
-LAST_LABEL = "last"   # flux_naming.constants.LAST_LABEL (no FLUX import here)
+LIVE_LABEL = "live"   # flux_naming.constants.LIVE_LABEL (no FLUX import here)
 
 
 def _numbers(name):
@@ -87,15 +87,15 @@ def norm(path):
     return os.path.normpath(path).replace("\\", "/")
 
 
-def is_last(path):
-    """last/<base>_last<ext> (ADR 0097): the folder and the suffix."""
+def is_live(path):
+    """live/<base>_live<ext> (ADR 0097): the folder and the suffix."""
     folder = os.path.basename(os.path.dirname(norm(path)))
     stem = os.path.splitext(os.path.basename(path))[0]
-    return folder == LAST_LABEL and stem.endswith("_" + LAST_LABEL)
+    return folder == LIVE_LABEL and stem.endswith("_" + LIVE_LABEL)
 
 
-def last_target(path, Sdf):
-    """The vNNN a LAST pointer layer targets, or None."""
+def live_target(path, Sdf):
+    """The vNNN a LIVE pointer layer targets, or None."""
     layer = Sdf.Layer.FindOrOpen(path)
     if layer is None:
         return None
@@ -113,16 +113,16 @@ def freeze(source, output):
     """Write the frozen copy of *source* at *output*. Returns {"source", "output", "copies", "frozen", "warnings"}."""
     Sdf, UsdUtils = _pxr()
     source, output = norm(source), norm(output)
-    if is_last(source):
-        target = last_target(source, Sdf)
+    if is_live(source):
+        target = live_target(source, Sdf)
         if target is None:
-            raise RuntimeError("LAST sans cible lisible : %s" % source)
+            raise RuntimeError("LIVE sans cible lisible : %s" % source)
         source = target
     # Case-insensitive keys: Houdini's pxr 0.24 answers "c:/..." for "C:/..." (Windows).
     home = os.path.normcase(os.path.dirname(source))
     out_dir = os.path.dirname(output)
     copies = {}   # normcase(source layer) -> frozen copy
-    frozen = {}   # LAST -> vNNN
+    frozen = {}   # LIVE -> vNNN
     warnings = []
 
     def copy_layer(src, dst):
@@ -135,10 +135,10 @@ def freeze(source, output):
             if not asset:
                 return asset
             path = norm(layer.ComputeAbsolutePath(asset))
-            if is_last(path):
-                target = last_target(path, Sdf)
+            if is_live(path):
+                target = live_target(path, Sdf)
                 if target is None:
-                    warnings.append("LAST sans cible, garde tel quel : %s" % path)
+                    warnings.append("LIVE sans cible, garde tel quel : %s" % path)
                     return path
                 frozen[path] = target
                 return target
@@ -166,8 +166,8 @@ def freeze(source, output):
     layers, _assets, unresolved = UsdUtils.ComputeAllDependencies(output)
     for layer in layers:
         path = layer.realPath or layer.identifier
-        if is_last(path):
-            warnings.append("LAST encore lu par le rendu (non fige) : %s" % path)
+        if is_live(path):
+            warnings.append("LIVE encore lu par le rendu (non fige) : %s" % path)
     warnings += ["Fichier introuvable : %s" % p for p in unresolved]
     return {"source": source, "output": output, "copies": sorted(copies.values()),
             "frozen": frozen, "warnings": warnings}
@@ -185,8 +185,8 @@ def main(argv):
         print("GEL ECHOUE : %s: %s" % (type(exc).__name__, exc))
         return 1
     print("source :", result["source"])
-    for last, target in sorted(result["frozen"].items()):
-        print("fige :", last, "->", target)
+    for live, target in sorted(result["frozen"].items()):
+        print("fige :", live, "->", target)
     for warning in result["warnings"]:
         print("avertissement :", warning)
     print("rendu lit :", result["output"])

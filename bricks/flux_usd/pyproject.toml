@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "flux-usd"
 version = "0.1.0"
-description = "Read, clean and check a USD file exported by Maya or Houdini, department by department."
+description = "Read, clean, check and assemble the USD files exported by Maya or Houdini."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MPL-2.0"

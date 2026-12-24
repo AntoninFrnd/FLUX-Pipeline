@@ -5,7 +5,7 @@ One folder per entity, software and step::
     assets/<type>/<name>/work/<maya|houdini>/<step>/
     shots/[<ep>/]<seq>/[<shot>/]work/<maya|houdini>/<step>/
         w000.hip + w000.json       template (version 0), copied by FLUX
-        w001.hipnc + w001.json ... versions, never overwritten, no LAST
+        w001.hipnc + w001.json ... versions, never overwritten, no LIVE
         lock.json                  indicative lock (who, host, since)
 
 The extension of a Houdini scene follows the license that saved it (.hip / .hiplc / .hipnc). The software writes

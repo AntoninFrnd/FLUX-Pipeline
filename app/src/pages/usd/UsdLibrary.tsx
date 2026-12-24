@@ -23,7 +23,7 @@ import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { ExpandPicker } from '../../components/shared/ExpandPicker'
 import { useSessionState } from '../../hooks/useSessionState'
 import { NO_TOKEN, SORT_NAME, sortAndFilter, tokenValue, tokenValues } from '../../lib/usdTokenSort'
-import { DEFAULT_VARIANT, LAST_LABEL } from '../../lib/fluxNaming'
+import { DEFAULT_VARIANT, LIVE_LABEL } from '../../lib/fluxNaming'
 
 type Tab = 'components' | 'assemblies'
 type DetailTab = 'content' | 'versions' | 'composition' | 'deps'
@@ -410,7 +410,7 @@ function NewComponent({ project, creatable, onCreated }: {
   )
 }
 
-// Versions of one published base: "last" follows its last, a vNNN freezes it.
+// Versions of one published base: "live" follows its live, a vNNN freezes it.
 function VersionSelect({ project, name, file, disabled, onChange }: {
   project: string; name: string; file: UsdComponentFile; disabled: boolean; onChange: (v: string) => void
 }) {
@@ -422,12 +422,12 @@ function VersionSelect({ project, name, file, disabled, onChange }: {
         .sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)))))
       .catch(() => setVersions([]))
   }, [project, name, file.step, file.task, file.variant])
-  const value = !file.version || file.version === 'latest' ? LAST_LABEL : file.version
+  const value = !file.version || file.version === 'latest' ? LIVE_LABEL : file.version
   return (
     <select value={value} disabled={disabled} onChange={e => onChange(e.target.value)}
       style={{ ...selectStyle, width: 70, fontFamily: 'var(--mono)' }}>
-      <option value={LAST_LABEL}>{tr('usd.lib.followLast')}</option>
-      {!versions.includes(value) && value !== LAST_LABEL && <option value={value}>{value}</option>}
+      <option value={LIVE_LABEL}>{tr('usd.lib.followLive')}</option>
+      {!versions.includes(value) && value !== LIVE_LABEL && <option value={value}>{value}</option>}
       {versions.map(v => <option key={v} value={v}>{v}</option>)}
     </select>
   )
@@ -556,7 +556,7 @@ function NewLink({ comp, steps, taken, busy, onAdd, defaultStep = '' }: {
   const [step, setStep] = useState(defaultStep)
   const [pick, setPick] = useState('')
   const [path, setPath] = useState('')
-  // USD publishes by base, other formats (abc, fbx...) by the path of their LAST.
+  // USD publishes by base, other formats (abc, fbx...) by the path of their LIVE.
   const publishes = comp.proposed.filter(p => p.step === step && !taken.has(p.path ?? p.base))
   const keyOf = (p: UsdProposedFile) => p.path ?? p.base
   const manual = pick === '__manual__'
@@ -670,7 +670,7 @@ function ComponentDetail({ project, comp, steps, rules, onChanged, onOpenAssembl
       setDraft(d => ({ ...d, files: [...d.files, {
         ...common, id: makeId(stem, taken), label: stem, format: fmtOf(what), source: 'manual', path: what }] }))
     } else if (what.path) {
-      // A non-USD publish (abc, fbx...): linked as a file, its LAST follows new publishes.
+      // A non-USD publish (abc, fbx...): linked as a file, its LIVE follows new publishes.
       const id = makeId(`${step}_${what.task}${what.variant && what.variant !== DEFAULT_VARIANT ? `_${what.variant}` : ''}_${what.format}`, taken)
       const filePath = what.path
       setDraft(d => ({ ...d, files: [...d.files, {
@@ -679,7 +679,7 @@ function ComponentDetail({ project, comp, steps, rules, onChanged, onOpenAssembl
       const id = makeId(`${step}_${what.task}${what.variant && what.variant !== DEFAULT_VARIANT ? `_${what.variant}` : ''}`, taken)
       setDraft(d => ({ ...d, files: [...d.files, {
         ...common, id, label: what.base, format: what.format, source: 'publish',
-        base: what.base, task: what.task, variant: what.variant, version: LAST_LABEL }] }))
+        base: what.base, task: what.task, variant: what.variant, version: LIVE_LABEL }] }))
     }
   }
 
@@ -703,9 +703,9 @@ function ComponentDetail({ project, comp, steps, rules, onChanged, onOpenAssembl
             <ClipboardList size={11} strokeWidth={2} /> {tr('usd.lib.openProduction')}
           </Btn>
         )}
-        {comp.last && <OpenInMenu project={project} relPath={projectRelPath(project, comp.last)} />}
-        {comp.last && (
-          <Btn sm ghost onClick={() => copy(comp.last as string, tr('usd.lib.copied'))} title={comp.last}>
+        {comp.live && <OpenInMenu project={project} relPath={projectRelPath(project, comp.live)} />}
+        {comp.live && (
+          <Btn sm ghost onClick={() => copy(comp.live as string, tr('usd.lib.copied'))} title={comp.live}>
             <Copy size={11} strokeWidth={2} />
           </Btn>
         )}
@@ -795,7 +795,7 @@ function ComponentDetail({ project, comp, steps, rules, onChanged, onOpenAssembl
       </>)}
 
       {tab === 'versions' && <VersionsView versions={comp.versions} current={comp.version} />}
-      {tab === 'composition' && <CompositionView project={project} file={comp.last} />}
+      {tab === 'composition' && <CompositionView project={project} file={comp.live} />}
 
       {tab === 'deps' && (<>
       <SecTitle>{tr('usd.deps.sources')}</SecTitle>
@@ -883,11 +883,11 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
   // prim of the row being relinked / renamed
   const [editing, setEditing] = useState<{ prim: string; mode: 'link' | 'rename' } | null>(null)
   const [target, setTarget] = useState('')
-  const [version, setVersion] = useState(LAST_LABEL)
+  const [version, setVersion] = useState(LIVE_LABEL)
   const [newName, setNewName] = useState('')
   const [addComp, setAddComp] = useState('')
   const [addCount, setAddCount] = useState(1)
-  const [addVersion, setAddVersion] = useState(LAST_LABEL)
+  const [addVersion, setAddVersion] = useState(LIVE_LABEL)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<DetailTab>('content')
   useEffect(() => { setEditing(null) }, [asm.file])
@@ -904,7 +904,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
   }
   const instName = (prim: string) => prim.split('/').pop() ?? prim
   const instVersion = (i: UsdAssemblyInfo['instances'][number]) =>
-    i.follows_last ? LAST_LABEL : (i.asset_path.match(/[\\/](v\d+)[\\/]/)?.[1] ?? LAST_LABEL)
+    i.follows_live ? LIVE_LABEL : (i.asset_path.match(/[\\/](v\d+)[\\/]/)?.[1] ?? LIVE_LABEL)
 
   async function publishLayout(dcc: 'houdini' | 'maya') {
     setBusy(true)
@@ -944,9 +944,9 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
   }
 
   const freezeOps: UsdAssemblyOp[] = asm.instances
-    .filter(i => i.follows_last && i.component)
+    .filter(i => i.follows_live && i.component)
     .map(i => ({ op: 'set_version', name: instName(i.prim),
-                 version: components.find(c => c.name === i.component)?.version ?? LAST_LABEL }))
+                 version: components.find(c => c.name === i.component)?.version ?? LIVE_LABEL }))
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 820 }}>
@@ -994,7 +994,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
       {tab === 'content' && (<>
       <SecTitle>{tr('usd.lib.add')}</SecTitle>
       <div className="card" style={{ padding: '6px 10px', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-        <select value={addComp} onChange={e => { setAddComp(e.target.value); setAddVersion(LAST_LABEL) }} style={{ ...selectStyle, width: 170 }}>
+        <select value={addComp} onChange={e => { setAddComp(e.target.value); setAddVersion(LIVE_LABEL) }} style={{ ...selectStyle, width: 170 }}>
           <option value="">{tr('usd.lib.components')}</option>
           {linkable.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
         </select>
@@ -1002,7 +1002,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
         <input type="number" min={1} max={500} value={addCount} onChange={e => setAddCount(Math.max(1, Number(e.target.value) || 1))}
           style={{ ...selectStyle, width: 56, fontFamily: 'var(--mono)' }} />
         <select value={addVersion} onChange={e => setAddVersion(e.target.value)} style={{ ...selectStyle, width: 100, fontFamily: 'var(--mono)' }}>
-          <option value={LAST_LABEL}>{tr('usd.lib.followLast')}</option>
+          <option value={LIVE_LABEL}>{tr('usd.lib.followLive')}</option>
           {[...versionsOf(addComp)].reverse().map(v => <option key={v} value={v}>{v}</option>)}
         </select>
         <div style={{ flex: 1 }} />
@@ -1016,7 +1016,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
         <SecTitle>{tr('usd.lib.instances')}</SecTitle>
         <div style={{ flex: 1 }} />
         <Btn sm ghost disabled={busy || asm.instances.length === 0}
-          onClick={() => void edit([{ op: 'set_version', all: true, version: LAST_LABEL }])}>{tr('usd.lib.allLast')}</Btn>
+          onClick={() => void edit([{ op: 'set_version', all: true, version: LIVE_LABEL }])}>{tr('usd.lib.allLive')}</Btn>
         <Btn sm ghost disabled={busy || freezeOps.length === 0} onClick={() => void edit(freezeOps)}>
           <PinIcon size={10} strokeWidth={2} /> {tr('usd.lib.freezeAll')}
         </Btn>
@@ -1043,7 +1043,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
                 <span className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('usd.lib.notComponent')}</span>
               )}
               <span className="lbl" style={{ fontSize: 11, color: 'var(--ink-3)', width: 40, textAlign: 'right' }}>
-                {i.follows_last ? tr('usd.lib.followLast') : (i.asset_path.match(/[\\/](v\d+)[\\/]/)?.[1] ?? tr('usd.lib.frozen'))}
+                {i.follows_live ? tr('usd.lib.followLive') : (i.asset_path.match(/[\\/](v\d+)[\\/]/)?.[1] ?? tr('usd.lib.frozen'))}
               </span>
               {/* ADR 0023/0024: a variant set per toggled link (on / off) or per block (its variants);
                   an instance may override the component default. */}
@@ -1082,12 +1082,12 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
             {rowEdit === 'link' && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--rule)', paddingTop: 6 }}>
                 <span className="cap">{tr('usd.lib.components')}</span>
-                <select value={target} onChange={e => { setTarget(e.target.value); setVersion(LAST_LABEL) }} style={{ ...selectStyle, width: 160 }}>
+                <select value={target} onChange={e => { setTarget(e.target.value); setVersion(LIVE_LABEL) }} style={{ ...selectStyle, width: 160 }}>
                   {linkable.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                 </select>
                 <span className="cap">{tr('usd.col.version')}</span>
                 <select value={version} onChange={e => setVersion(e.target.value)} style={{ ...selectStyle, width: 110, fontFamily: 'var(--mono)' }}>
-                  <option value={LAST_LABEL}>{tr('usd.lib.followLast')}</option>
+                  <option value={LIVE_LABEL}>{tr('usd.lib.followLive')}</option>
                   {[...versionsOf(target)].reverse().map(v => <option key={v} value={v}>{v}</option>)}
                 </select>
                 <div style={{ flex: 1 }} />
@@ -1153,7 +1153,7 @@ function DetailTabs({ tab, onTab }: { tab: DetailTab; onTab: (t: DetailTab) => v
   )
 }
 
-// Version history: newest first, the one LAST points at is marked.
+// Version history: newest first, the one LIVE points at is marked.
 function VersionsView({ versions, current }: { versions: string[]; current: string | null }) {
   const { t: tr } = useI18n()
   if (versions.length === 0) return <span className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)' }}>-</span>

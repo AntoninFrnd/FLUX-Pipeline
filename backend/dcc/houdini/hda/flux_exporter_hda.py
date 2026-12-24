@@ -1,5 +1,5 @@
 """
-FLUX - Houdini "FLUX Export" HDA: publish what is wired into it to FLUX (vNNN + last).
+FLUX - Houdini "FLUX Export" HDA: publish what is wired into it to FLUX (vNNN + live).
 
 One node type name, three contexts (2026-09-25: "il doit pouvoir etre pose autant
 dans le stage que obj ou autre") :
@@ -455,7 +455,7 @@ _ptg.append(_prev)
 _ptg.append(hou.ButtonParmTemplate("btn_export", "Publier dans FLUX",
                                    script_callback="hou.phm().export_geo(kwargs['node'])",
                                    script_callback_language=_PY,
-                                   help="Publie une nouvelle version (vNNN) et met a jour last"))
+                                   help="Publie une nouvelle version (vNNN) et met a jour live"))
 _ptg.append(hou.StringParmTemplate("status_msg", "Statut", 1, default_value=("",)))
 
 {container}

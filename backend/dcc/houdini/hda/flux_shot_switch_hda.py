@@ -4,14 +4,14 @@ FLUX - Houdini "FLUX Shot" HDA for Solaris (A5, 2026-09-18).
 The shot selector of the sequence scene: one node that loads the stage of the chosen
 shot (ADR 0020: casting, animation per character, layout, sequence light rig...) and
 drives the scene from it:
-  * menus: project, sequence, shot, version (last / vNNN);
+  * menus: project, sequence, shot, version (live / vNNN);
   * the shot stage is sublayered; "Geometrie" shows the proxy or the render meshes;
   * frame range + fps of the shot applied to the timeline when the shot changes
     ("Suivre la plage du shot"), camera found in the stage (menu, auto = first one);
   * a Layer Break at the output: everything authored downstream (the shot lights) is
     a new layer. "Publier le light rig du shot" writes those layers (USD ROP, strip
     layers above layer breaks) to a temp file inside Houdini, then FLUX publishes it
-    as the shot product light (vNNN + last) and regenerates the shot stage.
+    as the shot product light (vNNN + live) and regenerates the shot stage.
 Several FLUX Shot nodes can sit side by side in one sequence scene (ADR 0023, the
 template is made by the team): common lights upstream feed every shot (the node's
 input), each shot has its own branch (its lights after its Layer Break, published with
@@ -182,7 +182,7 @@ def menu_shot(node):
 
 def menu_version(node):
     item = _current(node)
-    return _flat(["last"] + list(reversed((item or {}).get("versions", []))))
+    return _flat(["live"] + list(reversed((item or {}).get("versions", []))))
 
 def _stage_cameras(node):
     try:
@@ -236,11 +236,11 @@ def resolve_path(node, opening=False):
     if item is None:
         _set(node, "resolved_path", "")
         _status(node, "Shot sans stage : genere-le depuis la page USD de FLUX"); return
-    version = _pval(node, "version") or "last"
-    if version != "last" and version not in (item.get("files") or {}):
-        version = "last"                  # another shot picked: follow its last
-        _set(node, "version", "last")
-    path = item["last"] if version == "last" else item.get("files", {}).get(version, "")
+    version = _pval(node, "version") or "live"
+    if version != "live" and version not in (item.get("files") or {}):
+        version = "live"                  # another shot picked: follow its live
+        _set(node, "version", "live")
+    path = item["live"] if version == "live" else item.get("files", {}).get(version, "")
     if not path:
         _set(node, "resolved_path", "")
         _status(node, "Version introuvable : " + version); return
@@ -284,7 +284,7 @@ def refresh_from_flux(node, project, changed):
     if key not in [[str(s), str(h)] for s, h in changed]:
         return None
     _cache.pop("shots:" + project, None)
-    if (_pval(node, "version") or "last") != "last":
+    if (_pval(node, "version") or "live") != "live":
         _status(node, "Stage regenere par FLUX : version epinglee gardee")
         return "pinned"
     try:
@@ -296,9 +296,9 @@ def refresh_from_flux(node, project, changed):
         _status(node, "FLUX injoignable : stage actuel garde"); return "offline"
     _cache["shots:" + project] = (time.monotonic() + _TTL, shots)
     item = _current(node)
-    if item is None or not item.get("last"):
+    if item is None or not item.get("live"):
         return "missing"
-    _set(node, "resolved_path", item["last"].replace(chr(92), "/"))
+    _set(node, "resolved_path", item["live"].replace(chr(92), "/"))
     rng = item.get("range") or [1, 0]
     node.parmTuple("frame_range").set((int(rng[0]), int(rng[1])))
     _set(node, "fps", float(item.get("fps") or 24))
@@ -361,7 +361,7 @@ def publish_light(node):
     msg = "Light rig publie : %s %s (stage %s)" % (r.get("base", ""), r.get("version", ""),
                                                   r.get("stage") or "inchange")
     if r.get("stage"):
-        # The stage now sublayers the new light rig: reload it (version last).
+        # The stage now sublayers the new light rig: reload it (version live).
         _cache.pop("shots:" + project, None)
         resolve_path(node, opening=True)
     warns = r.get("warnings") or []
@@ -534,7 +534,7 @@ _ptg = hou.ParmTemplateGroup()
 _ptg.append(_menu("project", "Projet", "", "menu_project", "FLUX project"))
 _ptg.append(_menu("seq", "Sequence", "", "menu_seq", "Sequence of the scene"))
 _ptg.append(_menu("shot", "Shot", "", "menu_shot", "Shot loaded in the scene"))
-_ptg.append(_menu("version", "Version", "last", "menu_version", "last follows new publishes, vNNN is frozen"))
+_ptg.append(_menu("version", "Version", "live", "menu_version", "live follows new publishes, vNNN is frozen"))
 _ptg.append(hou.MenuParmTemplate("content", "Contenu", ("all", "sets", "assets"),
                                  menu_labels=("Tout le shot", "Decors (/sets)", "Persos (/assets, /crowd)"),
                                  default_value=0,
@@ -569,7 +569,7 @@ _ptg.append(hou.SeparatorParmTemplate("sep_light"))
 _ptg.append(hou.ButtonParmTemplate("btn_publish_light", "Publier le light rig du shot",
                                    script_callback="hou.phm().publish_light(kwargs['node'])",
                                    script_callback_language=_PY,
-                                   help="Publishes the layers authored after this node as the shot light rig (vNNN + last)"))
+                                   help="Publishes the layers authored after this node as the shot light rig (vNNN + live)"))
 # Assets et variantes: one row per asset (on / off) and per variant set of an asset.
 _vf = hou.FolderParmTemplate("fold_variants", "Assets et variantes", folder_type=hou.folderType.Collapsible)
 _vf.addParmTemplate(hou.ButtonParmTemplate("btn_scan_variants", "Lister les assets et variantes",

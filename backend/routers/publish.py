@@ -15,6 +15,7 @@ from features.publisher.api import (
     PublishError,
     destination_preview,
     is_texture_source,
+    live_lock_of,
     publish_file,
     resolve_publish_filename,
 )
@@ -43,6 +44,8 @@ class PublishResult(BaseModel):
     tx_paths: list[str] | None = None
     # Populated only when USD proxy is enabled and the file was a USD asset.
     proxy_path: str | None = None
+    # {version, by, reason} when the live version is locked: the publish did not move it.
+    live_lock: dict[str, str] | None = None
 
 
 @router.get("/destination")
@@ -120,12 +123,19 @@ async def publish(req: PublishRequest) -> PublishResult:
     tx_paths = [str(dest)] if tx_only_done else await _maybe_conform_texture(Path(dest), loop)
     proxy_path = await _maybe_generate_proxy(Path(dest), loop)
 
+    live_lock = live_lock_of([dest])
+    message = "Publish réussi"
+    if live_lock is not None:
+        published = Path(dest).parent.name
+        message = f"{published} est publiée, live reste sur {live_lock['version']}, bloquée par {live_lock['by']}"
+
     return PublishResult(
         success=True,
         dest_path=str(dest),
-        message="Publish réussi",
+        message=message,
         tx_paths=tx_paths,
         proxy_path=proxy_path,
+        live_lock=live_lock,
     )
 
 
@@ -193,24 +203,24 @@ async def _maybe_conform_texture(dest: Path, loop: asyncio.AbstractEventLoop) ->
 async def _maybe_generate_proxy(dest: Path, loop: asyncio.AbstractEventLoop) -> str | None:
     """Proxy layer of this publish (purpose=proxy), or None when the flag is off.
 
-    Authored beside the IMMUTABLE version, never beside LAST: the asset
-    references the proxy layer, and a LAST pointer must stay a pointer. The publish
+    Authored beside the IMMUTABLE version, never beside LIVE: the asset
+    references the proxy layer, and a LIVE pointer must stay a pointer. The publish
     hook (features/usd/publish_hooks) usually wrote it already, in which
     case this only reports its path back to the UI.
     """
-    from core.publish_store import last_pointer as lp  # noqa: PLC0415 - loaded on use
+    from core.publish_store import live_pointer as lp  # noqa: PLC0415 - loaded on use
     from features.usd.api import generate_proxy_layer, is_usd_asset, proxy_sibling  # noqa: PLC0415 - loads pxr
     from flux_actions.switch import proxy_usd_enabled  # noqa: PLC0415 - loads pxr
 
     dest = Path(dest)
     if not proxy_usd_enabled() or not is_usd_asset(dest):
         return None
-    # A LAST pointer layer is not a source: follow it to the version it targets.
+    # A LIVE pointer layer is not a source: follow it to the version it targets.
     source = dest
     stem, ext, _role = lp.parse_published_name(dest.name)
     # The pointer module is not typed yet (USD rewrite), hence the cast.
-    read_last = cast("Callable[[Path, str, str], dict[str, Any] | None]", lp.read_last)  # pyright: ignore[reportUnknownMemberType]
-    info = await loop.run_in_executor(None, lambda: read_last(dest.parent, stem.rsplit("_", 1)[0], ext))
+    read_live = cast("Callable[[Path, str, str], dict[str, Any] | None]", lp.read_live)  # pyright: ignore[reportUnknownMemberType]
+    info = await loop.run_in_executor(None, lambda: read_live(dest.parent, stem.rsplit("_", 1)[0], ext))
     if info and info.get("target"):
         target = dest.parent / str(info["target"])
         if target.is_file():

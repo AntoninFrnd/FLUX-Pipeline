@@ -21,7 +21,7 @@ import { MARVELOUS_OPTIONS, defaultMarvelousOptions } from '../lib/marvelousExpo
 import { api } from '../api/client'
 import { tasksOfStep } from '../api/client'
 import type { FluxTokens } from '../api/client'
-import { DEFAULT_VARIANT, LAST_LABEL, buildAssetFilename, buildShotFilename, formatNumber, formatToken, getBaseName } from '../lib/fluxNaming'
+import { DEFAULT_VARIANT, LIVE_LABEL, buildAssetFilename, buildShotFilename, formatNumber, formatToken, getBaseName } from '../lib/fluxNaming'
 import type { DesignerPackage, MayaUsdPreview, MayaUsdTreeNode, PainterChannel, PainterPreset, UsdTaskContribution } from '../api/client'
 import { useProject } from '../ProjectContext'
 import { useWorkProfile } from '../WorkProfileContext'
@@ -1213,7 +1213,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     }
     const seq = seqLabelOf(sel.seq), shot = shotLabelOf(sel.shot)
     if (!seq || !shot) return ''
-    return getBaseName(buildShotFilename(project, seq, shot, sel.step, task, variant, LAST_LABEL, '', seqEpisodes[seq] ?? ''))
+    return getBaseName(buildShotFilename(project, seq, shot, sel.step, task, variant, LIVE_LABEL, '', seqEpisodes[seq] ?? ''))
   }, [project, mode, sel, tokens, seqLabelOf, shotLabelOf, seqEpisodes])
   const buildFilename = useCallback(() => composeBase(), [composeBase])
 
@@ -2390,7 +2390,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   <div style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink-3)' }}>
                     {animCapable
                       ? (on ? tr('Plage animée · un seul fichier', 'Animated range · one file') : (fluxWritesUsd ? tr('Plage de lecture du DCC', 'DCC playback range') : tr('Fixe · image courante seulement', 'Still · current frame only')))
-                      : (on ? tr('Activé · dossier versionné + $F4', 'On · versioned folder + $F4') : tr('Désactivé · fichier unique LAST', 'Off · single LAST file'))}
+                      : (on ? tr('Activé · dossier versionné + $F4', 'On · versioned folder + $F4') : tr('Désactivé · fichier unique LIVE', 'Off · single LIVE file'))}
                   </div>
                 </div>
                 {on && (
@@ -2944,7 +2944,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           {!project ? tr('Choisis un projet pour publier', 'Choose a project to publish')
             : dcc === 'Fichier local' && localFiles.length > 1
             ? tr(`${localFiles.length} fichiers`, `${localFiles.length} files`)
-            : (seqCapable && isSequence && !layeredUsd) ? `${filename}.$F4${exportExt}` : `${filename}_${LAST_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
+            : (seqCapable && isSequence && !layeredUsd) ? `${filename}.$F4${exportExt}` : `${filename}_${LIVE_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
         </div>
         {publishing && queueWaiting > 0 && (
           <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>

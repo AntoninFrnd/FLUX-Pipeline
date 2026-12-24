@@ -19,7 +19,7 @@ def next_version_folder(store: VersionStore) -> str:
     """The folder name the next publish goes to: one past the highest version, v001 when there is none."""
     numbers: list[int] = []
     for name in store.folder_names():
-        # Other folders (last/, _trash...) live next to the versions: they are not versions, skip them.
+        # Other folders (live/, _trash...) live next to the versions: they are not versions, skip them.
         try:
             numbers.append(parse_version(name))
         except VersionNameError:

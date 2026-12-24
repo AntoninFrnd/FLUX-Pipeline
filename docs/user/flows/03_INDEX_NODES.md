@@ -219,8 +219,8 @@ Exemple : `Path (value: {project_path}/ARCHIVE)` comme dossier a lister par List
 
 Compose un chemin du projet avec les tokens, comme le Publisher : choisis le type et le nom (asset) ou la
 sequence et le plan (shot), puis le step, la task et la variante ; le node donne le dossier du publish
-(`assets/<type>/<name>/<step>/<task>/<variant>`). `level: last` donne le fichier last de ce dossier
-(`last/<base>_last.<ext>`, choisis le format avec `ext`), `level: entity` le dossier de l'asset ou du plan. Les menus proposent les tokens du projet ; chaque reglage peut aussi etre relie. Lecture : tourne
+(`assets/<type>/<name>/<step>/<task>/<variant>`). `level: live` donne le fichier live de ce dossier
+(`live/<base>_live.<ext>`, choisis le format avec `ext`), `level: entity` le dossier de l'asset ou du plan. Les menus proposent les tokens du projet ; chaque reglage peut aussi etre relie. Lecture : tourne
 aussi en essai a blanc.
 
 Les entrees suivent le `mode` : en asset le node montre type et nom ; en shot, sequence et plan. Les
@@ -230,8 +230,8 @@ le projet du flow.
 
 * Sorties : `path`, `dir` (le meme si c'est un dossier existant, sinon vide), `exists`.
 * Reglages : `mode` (asset, shot), `project` (vide : celui du flow), `type`, `name` (asset), `seq`, `shot` (shot),
-  `step`, `task` (vide : la task par defaut du step), `variant` (main par defaut), `level` (publish, last, entity),
-  `ext` (format du last, level last).
+  `step`, `task` (vide : la task par defaut du step), `variant` (main par defaut), `level` (publish, live, entity),
+  `ext` (format du live, level live).
 
 Exemple : `TokenPath (asset, char, hero, geo)` > `path` vers `ListFiles.folder` pour lister les publishs du modeling.
 
@@ -565,7 +565,7 @@ Renvoie une nouvelle liste avec l'element ajoute a la fin (la liste d'origine ne
 
 * Entrees : `list`, `item`. Sortie : `items`.
 
-Exemple : ajouter le dossier `last` a la liste des dossiers a zipper.
+Exemple : ajouter le dossier `live` a la liste des dossiers a zipper.
 
 ### operator.path_join : PathJoin
 
@@ -638,7 +638,7 @@ Ouvre un fichier dans son logiciel (Maya, Houdini, Nuke...), detache de FLUX : l
 * Entrees : `exec`, `path`. Sorties : `then`, `on_error`, `launched`.
 * Reglage : `soft` (auto, maya, houdini, nuke, painter...).
 
-Exemple : `ResolvePath (last de la scene de layout)` > `Run` : bouton "ouvrir le layout du plan".
+Exemple : `ResolvePath (live de la scene de layout)` > `Run` : bouton "ouvrir le layout du plan".
 
 ### action.rename : Rename
 
@@ -835,11 +835,11 @@ Exemple : dans un ForEach sur `FindPublishes.items` : `item` > `PublishFields.pa
 ### flux.resolve_path : ResolvePath
 
 Donne le chemin publie d'un asset d'apres ses tokens (type, nom, step, task, variante) : le dossier du publish et
-le fichier `last` ou d'une version `vNNN`. `exists` dit si le fichier est la. Simple lecture.
+le fichier `live` ou d'une version `vNNN`. `exists` dit si le fichier est la. Simple lecture.
 
 * Entree : `exec`. Sorties : `then`, `path`, `dir`, `exists`.
 * Reglages : `project`, `type`, `name`, `step`, `task` (vide : la task par defaut du step), `variant` (main par
-  defaut), `version` (last ou vNNN).
+  defaut), `version` (live ou vNNN).
 
 Exemple : `ResolvePath (type: props, name: chair, step: geo)` > `GenerateProxy.source`.
 
@@ -924,7 +924,7 @@ Exemple : archiver les anciennes versions `v0*` d'un dossier de publish en garda
 
 ### flux.publish_file : PublishFile
 
-Publie un fichier dans le layout FLUX comme le Publisher : nouvelle version `vNNN`, mise a jour de `last`, logs. Une
+Publie un fichier dans le layout FLUX comme le Publisher : nouvelle version `vNNN`, mise a jour de `live`, logs. Une
 version publiee ne s'ecrase jamais.
 
 * Entrees : `exec`, `source` (obligatoire). Sorties : `then`, `on_error`, `publish`, `path`.
@@ -951,7 +951,7 @@ aucun logiciel ouvert, aucune licence. Saute les `.tx` deja a jour, sauf avec `f
 * Entrees : `exec`, `source`. Sorties : `then`, `on_error`, `tx_paths`, `converted`, `skipped`.
 * Reglages : `out_dir` (vide = a cote), `colorconvert`, `color_in`, `color_out`, `force`.
 
-Exemple : apres un publish de surfacing : `ResolvePath (step: shading, version: last)` > `ConformTexture` > `Notify ("{converted} .tx")`.
+Exemple : apres un publish de surfacing : `ResolvePath (step: shading, version: live)` > `ConformTexture` > `Notify ("{converted} .tx")`.
 
 ### flux.generate_proxy : GenerateProxy
 
@@ -975,7 +975,7 @@ Exemple : `UsdCheck` > `If (ok)` : `else` > `StrJoin issues` > `Ping` l'artiste 
 ### flux.usd_flatten : UsdFlatten
 
 Aplatit un stage USD (couches, references, variantes) en un seul fichier `.usda` ou `.usdc`, pour une livraison ou un
-outil qui ne suit pas les references. N'ecrase qu'avec `overwrite` (`!`). Une reference introuvable (un last
+outil qui ne suit pas les references. N'ecrase qu'avec `overwrite` (`!`). Une reference introuvable (un live
 archive, un fichier deplace) n'arrete pas l'aplatissement mais manque dans le fichier : `missing` la liste,
 `complete` est faux (relie-le a un If pour prevenir). L'essai a blanc le dit aussi.
 
@@ -1086,7 +1086,7 @@ Exemple : `WaitJob` > `on_error` > `CancelJob` pour arreter le reste d'un job qu
 
 ### dispatcher.render_shot : RenderShot
 
-Rend un plan (`seq` + `shot`) ou un USD publie avec husk, Karma ou RenderMan, comme l'onglet Render : gel last -> vNNN
+Rend un plan (`seq` + `shot`) ou un USD publie avec husk, Karma ou RenderMan, comme l'onglet Render : gel live -> vNNN
 (recommande), plage du plan ou du USD si vide, une tache par paquet de `chunk_size` frames, images dans
 `render/vNNN/<nom>.$F4.exr`. Sur la farm, les chemins doivent etre ceux du partage (UNC).
 
@@ -1442,7 +1442,7 @@ Exemple : `FindPublishes` > `ForEach` > `mayImport (mode: reference)`.
 
 ### dcc.may_update_ref : mayUpdateRef
 
-Met a jour les imports FLUX de la scene dont le last a change (comme le bouton MAJ) ; les imports `vNNN` restent figes.
+Met a jour les imports FLUX de la scene dont le live a change (comme le bouton MAJ) ; les imports `vNNN` restent figes.
 En essai a blanc : liste les imports qui seraient remplaces.
 
 * Entrees : `session`, `node` (vide = tous).
@@ -1490,19 +1490,19 @@ Exemple : `mayGetAttr (attr: translate)` > `Template` pour un rapport.
 
 ### dcc.hou_publish : houPublish
 
-Publie un ROP (ou la scene .hip) exactement comme le Publisher Houdini : version `vNNN` immuable + last, journal
+Publie un ROP (ou la scene .hip) exactement comme le Publisher Houdini : version `vNNN` immuable + live, journal
 d'activite, flows OnPublish. Session Live sur le Houdini choisi dans FLUX (une autre instance est refusee). Jamais
 destructif. En essai a blanc : calcule la destination et la version suivante, n'ecrit rien.
 
 * Entrees : `session`, `name` (vide = nom du node), `node` (vide = selection).
-* Sorties : `publish`, `path` (last), `version`.
+* Sorties : `publish`, `path` (live), `version`.
 * Reglages : `format`, `description`, `frame_range`, `sequence`, `options`, `project` (vide = celui du flow).
 
 Exemple : le flow livre `publish_houdini` : `PublishRequest` > `HoudiniInstance` > `houPublish` > `FlowOutput`.
 
 ### dcc.may_publish : mayPublish
 
-Publie la scene ou la selection de Maya exactement comme le Publisher Maya (vNNN + last, activite, flows OnPublish).
+Publie la scene ou la selection de Maya exactement comme le Publisher Maya (vNNN + live, activite, flows OnPublish).
 Session Live. En essai a blanc : destination et version calculees, rien d'ecrit.
 
 * Entrees : `session`, `name` (nom FLUX sans version).
@@ -1711,7 +1711,7 @@ Exemple : `MariInstance` > `mariOpenScene` > `mariSaveAs`.
 
 ### dcc.mari_publish : mariPublish
 
-Publish Mari (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Mari, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
+Publish Mari (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Mari, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
 
 * Entrees : `session`, `type`, `name`, `step` (la map est la task), `variant`, `format`, `channels`, `conform_tx`, `description`.
 * Sorties : `publish`, `path`, `version`, `files`.
@@ -1798,7 +1798,7 @@ Exemple : `MarvelousDesignerInstance` > `mvdOpenScene` > `mvdSaveAs`.
 
 ### dcc.mvd_publish : mvdPublish
 
-Publish Marvelous Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Marvelous Designer, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
+Publish Marvelous Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Marvelous Designer, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
 
 * Entrees : `session`, `name`, `format`, `with_zprj`, `description`.
 * Sorties : `publish`, `path`, `version`, `files`.
@@ -1886,7 +1886,7 @@ Exemple : `NukeInstance` > `nkOpenScene`.
 
 ### dcc.nk_publish : nkPublish
 
-Publish Nuke (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Nuke, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
+Publish Nuke (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Nuke, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
 
 * Entrees : `session`, `name`, `node`, `format`, `frame_range`, `sequence`, `description`, `colorspace`.
 * Sorties : `publish`, `path`, `version`, `files`.
@@ -1992,7 +1992,7 @@ Exemple : `SubstanceDesignerInstance` > `sdOpenScene` > `sdSaveAs`.
 
 ### dcc.sd_publish : sdPublish
 
-Publish Substance Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Substance Designer, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
+Publish Substance Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Substance Designer, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
 
 * Entrees : `session`, `type`, `name`, `step` (la map est la task), `variant`, `format`, `size`, `bit_depth`, `maps`, `sbsar`, `sbs`, `conform_tx`, `description`.
 * Sorties : `publish`, `path`, `version`, `files`.
@@ -2079,7 +2079,7 @@ Exemple : `PainterInstance` > `spOpenScene` (mesh) > `spSaveAs`.
 
 ### dcc.sp_publish : spPublish
 
-Publish Substance Painter (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Substance Painter, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
+Publish Substance Painter (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Substance Painter, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
 
 * Entrees : `session`, `type`, `name`, `step` (la map est la task), `variant`, `preset`, `format`, `bit_depth`, `size`, `maps`, `conform_tx`, `description`.
 * Sorties : `publish`, `path`, `version`, `files`.
@@ -2165,7 +2165,7 @@ Exemple : `ZBrushInstance` > `zbOpenScene` > `zbSaveAs`.
 
 ### dcc.zb_publish : zbPublish
 
-Publish ZBrush (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher ZBrush, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
+Publish ZBrush (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher ZBrush, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish).
 
 * Entrees : `session`, `name`, `format`, `description`.
 * Sorties : `publish`, `path`, `version`, `files`.

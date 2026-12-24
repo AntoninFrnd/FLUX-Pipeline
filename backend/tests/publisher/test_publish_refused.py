@@ -1,4 +1,4 @@
-# test_publish_refused.py - a publish that would lie says why: empty file, USD in several files, LAST held open.
+# test_publish_refused.py - a publish that would lie says why: empty file, USD in several files, LIVE held open.
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from core.publish_store import last_pointer, modif_log, publish_layout
+from core.publish_store import live_pointer, modif_log, publish_layout
 from fastapi.testclient import TestClient
 from features.publisher.api import PublishError, copy_publish
 from pxr import Sdf, Usd, UsdGeom
@@ -87,9 +87,9 @@ class PublishRefused(unittest.TestCase):
                 (self.export / "root.usda").unlink(missing_ok=True)
                 self.assertTrue(self._publish(self._usd_with(asset)).is_file())
 
-    def test_a_held_last_is_said_after_the_version_is_written(self) -> None:
+    def test_a_held_live_is_said_after_the_version_is_written(self) -> None:
         self._publish(self._source("a.fbx", "one"))
-        with mock.patch.object(last_pointer, "write_last", return_value=None):
+        with mock.patch.object(live_pointer, "write_live", return_value=None):
             with self.assertRaisesRegex(PublishError, "v002 est écrite"):
                 self._publish(self._source("a.fbx", "two"))
 

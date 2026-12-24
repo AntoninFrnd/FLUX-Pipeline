@@ -5,7 +5,7 @@
 # the set (ADR 0097 point 3), base {project}_set_{name}_layout:
 #   assets/set/{name}/usd/layout/vNNN/<base>_vNNN.usda   over /{name}/{type}/{instance}
 #                                                        xformOp:transform only
-#   assets/set/{name}/usd/layout/last/<base>_last.usda   pointer layer (ADR 0017)
+#   assets/set/{name}/usd/layout/live/<base>_live.usda   pointer layer (ADR 0017)
 # then a new assembly version whose payload sublayers that layout vNNN (frozen: an
 # assembly version never moves when a later layout is published).
 
@@ -84,12 +84,12 @@ def author_layout(path: Path, root_name: str, rows: list[tuple[dict, list[float]
 
 def publish_layout(project_path: str | Path, name: str, placements: dict[str, list], *,
                    user: str = "", source: str = "") -> dict:
-    """Publish a layout vNNN + last/ from DCC *placements*, then a new assembly version.
+    """Publish a layout vNNN + live/ from DCC *placements*, then a new assembly version.
 
-    Returns {"layout_version", "layout", "layout_last", "version", "last", "warnings"}.
+    Returns {"layout_version", "layout", "layout_live", "version", "live", "warnings"}.
     """
     from flux_naming.naming import format_version
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
     from core.publish_store.publish_layout import (
         discard_rendered_version, flat_version_path, reserve_version,
     )
@@ -113,12 +113,12 @@ def publish_layout(project_path: str | Path, name: str, placements: dict[str, li
     except Exception:
         discard_rendered_version(folder, base, ASSEMBLY_EXT, ver)
         raise
-    last = lp.write_last(folder, base, ASSEMBLY_EXT, path, ver, lp.MODE_LAYER, user=user)
-    if last is None:
-        warnings.append("layout last/ non mis a jour (fichier verrouille) : la version d'assembly pointe quand meme le nouveau layout")
+    live = lp.write_live(folder, base, ASSEMBLY_EXT, path, ver, lp.MODE_LAYER, user=user)
+    if live is None:
+        warnings.append("layout live/ non mis a jour (fichier verrouille) : la version d'assembly pointe quand meme le nouveau layout")
     log.info("Layout %s %s -> %s (%d placements, %s)", name, version, path, len(rows), source or "?")
 
     res = write_version(project, name, instances, user=user, force=True, layout_path=path)
-    return {"layout_version": version, "layout": path, "layout_last": last,
-            "version": res["version"] if res else None, "last": res.get("last") if res else None,
+    return {"layout_version": version, "layout": path, "layout_live": live,
+            "version": res["version"] if res else None, "live": res.get("live") if res else None,
             "warnings": warnings + (res.get("warnings", []) if res else [])}

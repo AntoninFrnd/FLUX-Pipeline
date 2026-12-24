@@ -47,7 +47,7 @@ _PUBLIC: dict[str, tuple] = {
         "stage_versions",
         "write_stage",
         ("refresh_shot_from_publish", "refresh_from_publish_folder"),
-        ("shot_last_file", "last_file"),
+        ("shot_live_file", "live_file"),
         ("shot_render_name", "render_name"),
         ("shot_stage_base", "stage_base"),
     ),

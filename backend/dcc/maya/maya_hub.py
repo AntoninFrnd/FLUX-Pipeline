@@ -155,7 +155,7 @@ def update_imports(
     only: str | None = None,
     call: Callable[..., dict[str, Any] | None] = call_maya_update,
 ) -> dict[str, Any]:
-    """Bring the FLUX imports of the Maya scene to their LAST (X4): each tagged import whose
+    """Bring the FLUX imports of the Maya scene to their LIVE (X4): each tagged import whose
     published file changed is re-imported in place; vNNN imports stay frozen. *dry* = the
     plan only (nothing replaced). *only* = one Maya node (full path). Returns
     {"ok", "message", "items", "updated", "skipped"}."""

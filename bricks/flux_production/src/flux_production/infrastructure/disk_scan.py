@@ -9,7 +9,7 @@ This walks the ADR 0097 trees and returns what reconcile then adopts:
 
 Rules: a step counts only when its folder has at least one child (the artist's "a task shows up when its folder
 is not empty"); its tasks are its child folders. A folder whose name is not a valid value ("My step", made in the
-Explorer) or is reserved (usd/, work/, last/, v001/, and ref/ below a step) is never a step or a task: nothing could
+Explorer) or is reserved (usd/, work/, live/, v001/, and ref/ below a step) is never a step or a task: nothing could
 be published in it.
 """
 

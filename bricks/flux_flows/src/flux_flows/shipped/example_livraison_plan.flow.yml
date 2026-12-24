@@ -10,8 +10,8 @@ nodes:
   ctx: {type: data.context, pos: [0, 520], params: {}}
   shot_dir: {type: operator.path_join, pos: [320, 520], params: {a: shots}}
   usd_dir: {type: operator.path_join, pos: [640, 520], params: {a: usd}}
-  last_dir: {type: operator.path_join, pos: [640, 680], params: {a: stage, b: last}}
-  stage: {type: action.list_files, pos: [960, 600], params: {pattern: "*_stage_last.usd*", kind: file}}
+  live_dir: {type: operator.path_join, pos: [640, 680], params: {a: stage, b: live}}
+  stage: {type: action.list_files, pos: [960, 600], params: {pattern: "*_stage_live.usd*", kind: file}}
   usdc_name: {type: data.template, pos: [320, 840], params: {text: "sq{seq}_sh{shot}_{date:%Y%m%d_%H%M}.usdc"}}
   zip_name: {type: data.template, pos: [320, 1000], params: {text: "sq{seq}_sh{shot}_{date:%Y%m%d_%H%M}.zip"}}
   usdc_dest: {type: operator.path_join, pos: [640, 840], params: {}}
@@ -43,7 +43,7 @@ links:
   - {from: journal_a.then, to: notify_a.exec}
   - {from: journal_inc.then, to: notify_inc.exec}
   - {from: journal_z.then, to: notify_z.exec}
-  - {from: last_dir.dir, to: stage.folder}
+  - {from: live_dir.dir, to: stage.folder}
   - {from: ligne_a.text, to: journal_a.text}
   - {from: ligne_inc.text, to: journal_inc.text}
   - {from: ligne_z.text, to: journal_z.text}
@@ -68,7 +68,7 @@ links:
   - {from: stage.first, to: aplatir.source}
   - {from: texte_inc.text, to: notify_inc.text}
   - {from: usd_dir.dir, to: zipper.folder}
-  - {from: usd_dir.path, to: last_dir.base}
+  - {from: usd_dir.path, to: live_dir.base}
   - {from: usdc_dest.path, to: aplatir.dest}
   - {from: usdc_name.text, to: usdc_dest.a}
   - {from: zip_dest.path, to: zipper.dest}
@@ -76,4 +76,4 @@ links:
   - {from: zipper.then, to: journal_z.exec}
   - {from: zipper.zip, to: notify_z.path}
 notes:
-  - {id: k1, pos: [0, 1160], text: "Page livraison_plan : Sequence (010) + Plan (0020) + Dossier de livraison.\nAplatir -> UsdFlatten du stage last du plan (shots/<seq>/<shot>/usd/stage/last) ; Zipper -> ZipFolder de shots/<seq>/<shot>/usd.\nNoms dates a la minute : jamais d'ecrasement."}
+  - {id: k1, pos: [0, 1160], text: "Page livraison_plan : Sequence (010) + Plan (0020) + Dossier de livraison.\nAplatir -> UsdFlatten du stage live du plan (shots/<seq>/<shot>/usd/stage/live) ; Zipper -> ZipFolder de shots/<seq>/<shot>/usd.\nNoms dates a la minute : jamais d'ecrasement."}

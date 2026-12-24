@@ -4,4 +4,4 @@ from __future__ import annotations
 
 
 class PublishError(Exception):
-    """A publish refused before anything is written, or whose LAST stayed on the older version."""
+    """A publish refused before anything is written, or whose LIVE stayed on the older version."""
