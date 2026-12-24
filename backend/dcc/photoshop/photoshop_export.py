@@ -6,7 +6,7 @@
 # Photoshop to save the active document there, in the requested format.
 #
 # The format -> save-options mapping is pure (unit-testable). The COM save is
-# isolated in _save_active_document and lazy-imports the library, so the backend
+# isolated in save_active_document and lazy-imports the library, so the backend
 # (and its tests) run fine on a machine without Photoshop or the lib.
 
 # Pyright: photoshop-python-api and comtypes are untyped.
@@ -68,7 +68,7 @@ def save_options_for_ext(extension: str, options: dict[str, Any] | None = None) 
     return cls, kwargs
 
 
-def _save_active_document(dest_path: str, extension: str, options: dict[str, Any] | None) -> dict[str, Any]:
+def save_active_document(dest_path: str, extension: str, options: dict[str, Any] | None) -> dict[str, Any]:
     """Drive Photoshop over COM to save the active document to *dest_path*.
 
     Lazy-imports photoshop-python-api so the module loads without it. Returns
@@ -144,7 +144,7 @@ def publish_photoshop(
     effective_ver = reserve_version(dest_folder, base_name, ext)
     version_path = flat_version_path(dest_folder, base_name, effective_ver, ext)
 
-    saved = _save_active_document(str(version_path), ext, options)
+    saved = save_active_document(str(version_path), ext, options)
     if not saved.get("ok"):
         discard_rendered_version(dest_folder, base_name, ext, effective_ver)
         return saved

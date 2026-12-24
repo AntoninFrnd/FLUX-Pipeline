@@ -247,6 +247,18 @@ class Routes(unittest.TestCase):
         self.assertEqual((started["version"], resumed["version"], resumed["based_on"]), ("w001", "w002", "w001"))
         self.assertEqual(setups[0].frames, (1001, 1050))
 
+    def test_a_file_of_any_software_is_added_to_a_task(self) -> None:
+        asset = {"project": "PROJ", "task": "rig", "type": "char", "name": "utah"}
+        source = self.project / "mine.spp"
+        source.write_text("scene", encoding="utf-8")
+
+        added = self.client.post("/work/add", json={**asset, "path": str(source), "comment": "v"}).json()
+        refused = self.client.post("/work/add", json={**asset, "path": str(self.project / "mine.umap")})
+
+        self.assertEqual((added["version"], added["comment"]), ("w001", "v"))
+        self.assertTrue((self.project / "assets/char/utah/work/substance_painter/rig/w001.spp").is_file())
+        self.assertEqual(refused.status_code, 400)
+
     def test_resuming_starts_a_software_that_is_not_running(self) -> None:
         folder = ws.work_dir(self.project, _shot("010", "0020", "fx"))
         saved = ws.reserve_version(folder, _shot("010", "0020", "fx"), author="a", host="h")
@@ -265,7 +277,8 @@ class Routes(unittest.TestCase):
         stored = [{**saved, "version": "w001"}, {**saved, "version": "w002"}]
         ref = _shot("010", "0020", "fx")
 
-        with mock.patch.object(ws, "list_versions", side_effect=[[], stored]):
+        nothing_elsewhere = [[] for _ in range(len(ws.SOFTWARE_EXTS) - 1)]
+        with mock.patch.object(ws, "list_versions", side_effect=[*nothing_elsewhere, stored]):
             listed = ws.work_versions(self.project, ref)
 
         self.assertEqual([version["version"] for version in listed], ["w002", "w001"])
