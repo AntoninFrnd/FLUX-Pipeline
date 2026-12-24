@@ -101,7 +101,8 @@ class LiveRoutes(_Live):
         source = self.env.root / f"{self.base}.usda"
         source.write_text(USDA, encoding="utf-8")
         body = {"source_path": str(source), "project_name": PROJECT, "user": "EVE"}
-        with mock.patch("features.usd.api.after_usd_publish", create=True):
+        nothing_reads_it = {"issues": [], "proxy": None, "proxy_problem": "", "asset": None, "asset_problem": ""}
+        with mock.patch("features.usd.api.after_usd_publish", create=True, return_value=nothing_reads_it):
             answer = self.client.post("/publish", json=body).json()
         self.assertTrue(answer["success"], answer)
         self.assertEqual(answer["live_lock"], {"version": "v001", "by": "EVE", "reason": "v002 is broken"})
