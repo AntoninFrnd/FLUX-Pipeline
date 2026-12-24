@@ -219,6 +219,8 @@ def _copy_output(node: _Node, output: int, sops: _Node) -> _Node:
     The character import takes node paths and silently ignores an output number, and a null cannot be wired to a
     node of another network.
     """
+    if node.geometry(output) is None:
+        raise NativeUsdError(f"{node.path()} is in error: {' '.join(node.errors())}")
     copy = sops.createNode("python")
     code = f"geo = hou.pwd().geometry()\ngeo.clear()\ngeo.merge(hou.node({node.path()!r}).geometry({output}))\n"
     copy.parm("python").set(code)
@@ -266,7 +268,10 @@ def _transform_warnings(container: _Node) -> list[str]:
 
 
 def _root_warnings(stage_node: _Node) -> list[str]:
-    top_prims = stage_node.stage().GetPseudoRoot().GetChildren()
+    stage = stage_node.stage()
+    if stage is None:
+        raise NativeUsdError(f"Houdini could not make the stage: {' '.join(_errors_above(stage_node))}")
+    top_prims = stage.GetPseudoRoot().GetChildren()
     names = [prim.GetName() for prim in top_prims if prim.GetTypeName() != "HoudiniLayerInfo"]
     if not names:
         raise NativeUsdError("there is nothing to export in the chosen nodes")
@@ -274,6 +279,14 @@ def _root_warnings(stage_node: _Node) -> list[str]:
         return []
     listed = ", ".join(names)
     return [f"Several top prims ({listed}): their paths may not line up with the other departments."]
+
+
+def _errors_above(node: _Node) -> list[str]:
+    """What the nodes that lead to *node* complain about: the last one only says that its input failed."""
+    errors: list[str] = []
+    for source in (*node.inputAncestors(), node):
+        errors.extend(source.errors())
+    return errors
 
 
 def _write(stage_node: _Node, file: str, frame_range: tuple[float, float] | None) -> None:
