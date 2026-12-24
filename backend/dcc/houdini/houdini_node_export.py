@@ -31,6 +31,8 @@ _OUTPUT_PARMS = ("sopoutput", "outputfilepath", "filename", "lopoutput", "file",
 _PASS_THROUGH = ("null", "output")
 # Rest geometry, capture pose, animated pose.
 _CHARACTER_INPUTS = 3
+# What makes the picture of a camera, baked with its motion.
+_LENS_PARMS = ("resx", "resy", "aspect", "focal", "aperture", "near", "far", "focus", "fstop")
 
 
 class _RefusedError(Exception):
@@ -114,7 +116,7 @@ def _find_writer(
         return _lop_writer(node, extension, temporary)
 
     if category == "Object" and type_name == "cam":
-        return _camera_writer(node, extension, temporary)
+        return _camera_writer(node, extension, frame_range, temporary)
 
     if category == "Sop":
         return _sop_writer(node, extension, frame_range, attr_filter, temporary)
@@ -145,26 +147,31 @@ def _lop_writer(node: _Node, extension: str, temporary: list[_Node]) -> _Writer:
     return _Writer(rop, "lopoutput")
 
 
-def _camera_writer(camera: _Node, extension: str, temporary: list[_Node]) -> _Writer:
+def _camera_writer(
+    camera: _Node, extension: str, frame_range: tuple[float, ...] | None, temporary: list[_Node]
+) -> _Writer:
     """A camera has no geometry: its SOP is only the icon of the viewport."""
     if extension not in _CAMERA_EXTS:
         raise _RefusedError(f"Une caméra ne tient pas dans un {extension} : choisis abc, usd ou fbx.")
 
     if extension == ".abc":
         rop = _create(hou.node("/out"), "alembic", temporary)
-        rop.parm("root").set(camera.parent().path())
-        rop.parm("objects").set(camera.name())
+        # From the root of /obj, so every parent of the camera is in the archive.
+        rop.parm("root").set("/obj")
+        rop.parm("objects").set(camera.path())
         return _Writer(rop, "filename", forced={"trange": 1})
 
     if extension == ".fbx":
+        baked = _baked_object(camera, "cam", frame_range, temporary)
+        _bake(baked, camera, _LENS_PARMS, frame_range)
         rop = _create(hou.node("/out"), "filmboxfbx", temporary)
-        rop.parm("startnode").set(camera.path())
+        rop.parm("startnode").set(baked.path())
         return _Writer(rop, "sopoutput")
 
     network = _create(hou.node("/obj"), "lopnet", temporary)
-    imported = network.createNode("sceneimport")
+    imported = _create(network, "sceneimport", temporary)
     imported.parm("objects").set(camera.path())
-    rop = network.createNode("usd_rop")
+    rop = _create(network, "usd_rop", temporary)
     rop.setInput(0, imported)
     return _Writer(rop, "lopoutput")
 
@@ -180,13 +187,11 @@ def _sop_writer(
     warnings = _lost_by_format(sop, extension)
     character = _character_inputs(sop) if extension == ".fbx" else None
     if character is not None:
-        return _character_writer(sop, character, warnings, temporary)
+        return _character_writer(sop, character, frame_range, warnings, temporary)
 
-    network = sop.parent()
-    tail = _filter_attributes(sop, attr_filter, temporary)
-    # The Alembic ROP places the geometry with the transform of its object by itself; the others do not.
-    if extension != ".abc":
-        tail = _place_in_world(tail, temporary)
+    source_object = _object_of(sop)
+    network = _temporary_object(source_object, temporary)
+    tail = _merge_into(network, _filter_attributes(sop, attr_filter, temporary), sop.name(), temporary)
 
     if extension == ".abc":
         writer = _Writer(_create(network, "rop_alembic", temporary), "filename")
@@ -198,7 +203,7 @@ def _sop_writer(
     elif extension in _USD_EXTS:
         # A rop_geometry would write classic geometry under a .usd name. The top prim is named after the object.
         writer = _Writer(_create(network, "usdexport", temporary), "lopoutput")
-        writer.rop.parm("pathprefix").set("/" + _object_of(sop).name())
+        writer.rop.parm("pathprefix").set("/" + source_object.name())
     else:
         writer = _Writer(_create(network, "rop_geometry", temporary), "sopoutput", forced={"xformtype": "none"})
 
@@ -210,10 +215,14 @@ def _sop_writer(
 def _fbx_object_writer(
     geo_object: _Node, shown: _Node, frame_range: tuple[float, ...] | None, temporary: list[_Node]
 ) -> _Writer:
-    """A whole geo object, with its transform: the Filmbox ROP of /out (a rop_geometry cannot write FBX)."""
+    """A whole geo object, with its motion: the Filmbox ROP of /out (a rop_geometry cannot write FBX)."""
     warnings = _lost_by_format(shown, ".fbx")
+    baked = _baked_object(geo_object, "geo", frame_range, temporary)
+    # The geometry as it is: the baked object carries the transform.
+    _merge_into(baked, shown, shown.name(), temporary, "none")
+
     writer = _Writer(_create(hou.node("/out"), "filmboxfbx", temporary), "sopoutput", warnings=warnings)
-    writer.rop.parm("startnode").set(geo_object.path())
+    writer.rop.parm("startnode").set(baked.path())
     if frame_range is not None and shown.isTimeDependent():
         writer.forced["deformsasvcs"] = True
     return writer
@@ -229,30 +238,118 @@ def _character_inputs(sop: _Node) -> list[Any] | None:
     return sorted(connections, key=lambda connection: connection.inputIndex())
 
 
-def _character_writer(sop: _Node, inputs: list[Any], warnings: list[str], temporary: list[_Node]) -> _Writer:
+def _character_writer(
+    sop: _Node,
+    inputs: list[Any],
+    frame_range: tuple[float, ...] | None,
+    warnings: list[str],
+    temporary: list[_Node],
+) -> _Writer:
     """Skeleton, skin and animation: a moving character without a vertex cache."""
-    rop = _create(sop.parent(), "kinefx::rop_fbxcharacteroutput", temporary)
+    network = _temporary_object(_object_of(sop), temporary)
+    rop = _create(network, "kinefx::rop_fbxcharacteroutput", temporary)
     for index, connection in enumerate(inputs):
         source = connection.inputNode()
-        output = connection.outputIndex()
+        # An object merge reads one output: a null picks the wired one.
+        picked = _create(source.parent(), "null", temporary, "flux_output")
+        picked.setInput(0, source, connection.outputIndex())
         # Only the animated pose takes the transform of the object: the skin follows its joints.
-        if index == _CHARACTER_INPUTS - 1:
-            picked = _create(sop.parent(), "null", temporary, "flux_pose")
-            picked.setInput(0, source, output)
-            rop.setInput(index, _place_in_world(picked, temporary))
-        else:
-            rop.setInput(index, source, output)
+        is_pose = index == _CHARACTER_INPUTS - 1
+        merged = _merge_into(network, picked, source.name(), temporary, "local" if is_pose else "none")
+        if index == 0:
+            _refuse_unnamed_skin(merged)
+        if is_pose:
+            merged = _with_clip_info(network, merged, frame_range, temporary)
+        rop.setInput(index, merged)
     return _Writer(rop, "outputfilepath", warnings=warnings)
 
 
-def _place_in_world(sop: _Node, temporary: list[_Node]) -> _Node:
-    """*sop* seen from the world, still and animated: an object merge relative to an object left at the origin."""
-    origin = _create(hou.node("/obj"), "null", temporary, "flux_origin")
-    merge = _create(sop.parent(), "object_merge", temporary, "flux_world")
+def _refuse_unnamed_skin(skin: _Node) -> None:
+    geometry = skin.geometry()
+    if geometry.findPrimAttrib("name") is None and geometry.findPrimAttrib("path") is None:
+        raise _RefusedError(
+            "La peau du personnage n'a pas d'attribut name ni path : ajoute un node Name sur le mesh, puis réexporte."
+        )
+
+
+def _with_clip_info(
+    network: _Node, pose: _Node, frame_range: tuple[float, ...] | None, temporary: list[_Node]
+) -> _Node:
+    """The character ROP needs the name, rate and length of the clip; only an imported animation brings them."""
+    if pose.geometry().findGlobalAttrib("clipinfo") is not None:
+        return pose
+
+    start, end = frame_range[:2] if frame_range is not None else (hou.frame(), hou.frame())
+    seconds = f"set({hou.frameToTime(start)!r}, {hou.frameToTime(end)!r})"
+    info = _create(network, "attribwrangle", temporary, "flux_clip")
+    info.setFirstInput(pose)
+    info.parm("class").set("detail")
+    info.parm("snippet").set(
+        'dict clip; clip["name"] = "Take 001";'
+        f' clip["rate"] = {hou.fps()!r}; clip["source_rate"] = {hou.fps()!r};'
+        f' clip["range"] = {seconds}; clip["source_range"] = {seconds};'
+        " d@clipinfo = clip;"
+    )
+    return info
+
+
+def _temporary_object(source: _Node, temporary: list[_Node]) -> _Node:
+    """A geo object at the origin, named as *source* so the file keeps the names of the artist."""
+    holder = _create(hou.node("/obj"), "subnet", temporary)
+    return _create(holder, "geo", temporary, source.name())
+
+
+def _merge_into(network: _Node, sop: _Node, name: str, temporary: list[_Node], transform: str = "local") -> _Node:
+    """*sop* read into *network*; "local" places it in the world, still and animated, "none" takes it as it is."""
+    merge = _create(network, "object_merge", temporary, name)
     merge.parm("objpath1").set(sop.path())
-    merge.parm("xformtype").set("object")
-    merge.parm("xformpath").set(origin.path())
+    merge.parm("xformtype").set(transform)
     return merge
+
+
+def _baked_object(
+    source: _Node, node_type: str, frame_range: tuple[float, ...] | None, temporary: list[_Node]
+) -> _Node:
+    """An object that moves as *source* does in the world: the Filmbox ROP loses the parents of what it writes."""
+    holder = _create(hou.node("/obj"), "subnet", temporary)
+    baked = _create(holder, node_type, temporary, source.name())
+    frames = _frames(frame_range)
+    for frame in frames:
+        parts = source.worldTransformAtTime(hou.frameToTime(frame)).explode()
+        for prefix, part in (("t", "translate"), ("r", "rotate"), ("s", "scale")):
+            for axis, value in zip("xyz", parts[part]):
+                _set_at(baked.parm(prefix + axis), value, frame, frame_range is not None)
+    return baked
+
+
+def _bake(node: _Node, source: _Node, names: tuple[str, ...], frame_range: tuple[float, ...] | None) -> None:
+    for name in names:
+        parm = source.parm(name)
+        if parm is None or node.parm(name) is None:
+            continue
+        for frame in _frames(frame_range):
+            _set_at(node.parm(name), parm.evalAtFrame(frame), frame, frame_range is not None)
+
+
+def _frames(frame_range: tuple[float, ...] | None) -> list[float]:
+    """The frames written, the current one without a range."""
+    if frame_range is None:
+        return [hou.frame()]
+    start, end = frame_range[:2]
+    step = frame_range[2] if len(frame_range) > 2 else 1
+    count = int((end - start) / step) + 1
+    return [start + index * step for index in range(count)]
+
+
+def _set_at(parm: _Node, value: float, frame: float, is_animated: bool) -> None:
+    if not is_animated:
+        parm.set(value)
+        return
+    key = hou.Keyframe()
+    key.setFrame(frame)
+    key.setValue(value)
+    key.setExpression("linear()")
+    parm.setKeyframe(key)
 
 
 def _filter_attributes(sop: _Node, attr_filter: dict[str, Any], temporary: list[_Node]) -> _Node:
