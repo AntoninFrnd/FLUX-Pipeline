@@ -18,27 +18,27 @@
 .tracking-scroll:focus, .tracking-scroll:focus-visible { outline: none; }
 .tracking-scroll::-webkit-scrollbar { width:10px; height:10px; }
 .tracking-table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; text-align:left; }
-.tracking-table th { position:sticky; top:0; z-index:2; background:var(--paper-2); padding:12px; color:var(--ink-2); font-size:11px; font-weight:500; border-bottom:1px solid var(--rule-2); white-space:nowrap; }
-.tracking-table td { padding:10px 12px; border-bottom:1px solid var(--rule); vertical-align:middle; }
+.tracking-table th { position:sticky; top:0; z-index:2; background:var(--paper-2); padding:12px 8px; color:var(--ink-2); font-size:11px; font-weight:500; border-bottom:1px solid var(--rule-2); white-space:nowrap; }
+.tracking-table td { padding:6px 8px; border-bottom:1px solid var(--rule); vertical-align:middle; }
 .tracking-table tbody tr:hover td { background:var(--paper-2); }
 .tracking-table tr[data-selected] td { background:color-mix(in srgb, var(--accent) 7%, var(--paper)); }
 .tracking-table .tracking-identity { position:sticky; left:0; background:var(--paper); z-index:1; border-right:1px solid var(--rule); }
 .tracking-table th.tracking-identity { z-index:3; background:var(--paper-2); }
-.tracking-name-cell { display:flex; align-items:center; gap:12px; }
+.tracking-name-cell { display:flex; align-items:center; gap:9px; }
 /* Retakes B2-B5 (2026-10-09). */
 .tracking-asset-class { font-size:12px; color:var(--ink); }
 .production-tracking .tracking-row-expand { padding:2px; margin-right:-6px; border:0; background:transparent; color:var(--ink-2); flex-shrink:0; }
 .production-tracking .tracking-row-expand:disabled { opacity:.3; cursor:default; }
 .tracking-table .tracking-panel-row { scroll-margin-top:60px; }
 .tracking-table .tracking-panel-row > td { padding:0; background:var(--paper-2); }
-.tracking-panel-row > td > div { position:sticky; left:0; width:100cqw; }
+.tracking-panel-row > td > div { position:sticky; left:0; width:calc(100cqw - 10px); }
 .tracking-task-slot[data-open] .tracking-status { outline:2px solid var(--accent); outline-offset:2px; }
 .tracking-table .tracking-subtask-row td { padding-top:5px; padding-bottom:5px; background:var(--paper-2); }
 .tracking-subtask-row .tracking-task-badges > .tracking-task-slot { grid-template-rows:25px auto; }
 .tracking-subtask-row .tracking-task-artist:empty { display:none; }
 .tracking-subtask-name { display:flex; align-items:center; gap:8px; padding-left:28px; font-size:11px; }
 .tracking-preview-check { display:inline-flex; width:12px; flex-shrink:0; color:var(--accent); }
-.tracking-thumbnail { width:64px; height:40px; flex-shrink:0; }
+.tracking-thumbnail { width:52px; height:34px; flex-shrink:0; }
 .tracking-thumbnail button { width:100%; height:100%; padding:0; overflow:hidden; color:var(--ink-2); }
 .tracking-thumbnail img { width:100%; height:100%; object-fit:cover; }
 .tracking-name { display:flex; flex-direction:column; align-items:flex-start; text-align:left; min-width:0; gap:3px; }
@@ -49,10 +49,12 @@
 .tracking-parent { color:var(--ink-2); font-size:11px; }
 .tracking-parent span:hover { text-decoration:underline; }
 .tracking-label { max-width:190px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; color:var(--ink-2); }
-.tracking-relations { min-width:190px; max-width:300px; }
+.tracking-relations button { max-width:100%; overflow:hidden; }
+.tracking-related-summary { overflow:hidden; text-overflow:ellipsis; }
 .tracking-relations > div { display:flex; flex-wrap:wrap; gap:4px; max-height:88px; overflow:auto; }
 .tracking-relations button { font-size:11px; padding:4px 6px; background:transparent; }
-.tracking-status-cell { text-align:center; min-width:110px; }
+.tracking-status-cell { text-align:center; }
+.tracking-table th.tracking-department-column, .tracking-table .tracking-status-cell { padding-left:3px; padding-right:3px; }
 .tracking-status-cell > span { display:block; margin-top:4px; }
 .tracking-blocked { display:block; color:#c9bb91; font-size:11px; margin-top:4px; }
 .tracking-dependencies { min-width:190px; max-width:280px; }
@@ -129,7 +131,7 @@
 .production-mode { background:transparent; font-family:var(--sans); }
 .tracking-task-badges { display:flex; flex-direction:column; align-items:center; gap:6px; }
 .tracking-task-badges > div { display:flex; flex-direction:column; align-items:center; gap:3px; }
-.tracking-task-badges > .tracking-task-slot { display:grid; grid-template-rows:14px 25px 14px; justify-items:center; align-items:center; gap:2px; position:relative; width:100%; min-width:90px; }
+.tracking-task-badges > .tracking-task-slot { display:grid; grid-template-rows:14px 25px 14px; justify-items:center; align-items:center; gap:2px; position:relative; width:100%; min-width:0; }
 .production-tracking .tracking-task-slot > .tracking-task-select { position:absolute; inset:0; width:100%; height:100%; padding:0; border:0; background:transparent; border-radius:4px; }
 .tracking-task-slot > .tracking-status, .tracking-task-meta, .tracking-task-artist { position:relative; }
 .tracking-task-meta, .tracking-task-artist { pointer-events:none; }
@@ -144,7 +146,7 @@
 .production-tracking button.tracking-need { display:inline-flex; gap:3px; min-width:0; max-width:96px; padding:0; border:0; background:transparent; color:#ec666f; font:600 10.5px var(--mono); line-height:14px; cursor:help; }
 .tracking-need-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .production-tracking button.tracking-need:hover { color:#ff8992; background:transparent; }
-.tracking-table th.tracking-department-column { text-align:center; min-width:110px; }
+.tracking-table th.tracking-department-column { text-align:center; overflow:hidden; text-overflow:ellipsis; }
 .production-tracking button.tracking-department-heading { border:0; background:transparent; font:inherit; font-weight:500; width:100%; padding:0; cursor:context-menu; }
 .tracking-assigned-user { color:var(--accent-hi); flex-shrink:0; }
 .tracking-table .tracking-sequence-gap td { padding:0; height:12px; border:0; background:var(--paper); }
@@ -166,7 +168,7 @@
 .tracking-entity-name strong { display:flex; align-items:center; gap:6px; }
 .production-menu-item[data-disabled] { opacity:.45; cursor:default; }
 .production-menu-delete { color:#ec666f; }
-.tracking-timing { min-width:100px; font:11px var(--mono); }
+.tracking-timing { white-space:nowrap; font:11px var(--mono); }
 .tracking-timing small { display:block; margin-top:4px; font:11px var(--sans); color:var(--ink-2); }
 .tracking-relations { min-width:150px; max-width:220px; }
 .tracking-related-summary { white-space:nowrap; font-size:11px; }

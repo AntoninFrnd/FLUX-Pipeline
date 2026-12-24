@@ -50,7 +50,7 @@ interface Props {
 }
 
 const LS_SORT_DEADLINE_MINE = 'flux.production.sort.deadlineMine'
-const IDENTITY_WIDTH = 280, TIMING_WIDTH = 110, CASTING_WIDTH = 170, DEPARTMENT_MIN_WIDTH = 110
+const IDENTITY_WIDTH = 190, TIMING_WIDTH = 86, CASTING_WIDTH = 120, DEPARTMENT_MIN_WIDTH = 78
 
 export function ProductionTracking({ project, mode, state, setState, selection, setSelection, onOpenDetail, publishesByTask, onEdit, onNew, onSettings, onOpenEntity, onlyEntityId, loading }: Props) {
   const [query, setQuery] = useState('')
