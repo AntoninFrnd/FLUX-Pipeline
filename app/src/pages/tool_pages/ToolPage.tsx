@@ -133,11 +133,11 @@ export function ToolPage() {
       <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '16px 22px' }}>
         {listError && <div className="tp-note" style={{ color: 'var(--err)' }}>{listError}</div>}
         {list && !visible.length && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-            <div style={{ fontSize: 14, color: 'var(--ink-2)' }}>{tr('Aucune page TOOL pour le moment.', 'No TOOL page yet.')}</div>
+          <div className="page-empty">
+            {tr('Aucune page d’outils pour le moment.', 'No tool page yet.')}
             {canCreate
               ? <button type="button" className="btn primary" onClick={() => navigate('/tool/new/edit')}><Plus size={13} /> {tr('Nouvelle page', 'New page')}</button>
-              : <div className="tp-note">{tr('Un Team TD crée les pages de l\'équipe.', 'A Team TD creates the team pages.')}</div>}
+              : <span>{tr('Un Team TD crée les pages de l’équipe.', 'A Team TD creates the team pages.')}</span>}
           </div>
         )}
         {error && <div className="tp-note" style={{ color: 'var(--err)' }}>{error}</div>}

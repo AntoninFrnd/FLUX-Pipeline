@@ -217,7 +217,7 @@ export function AdvancedTab({ project, settings, warning, farm, farmTeams, onSav
                   onBlur={() => set('retry_exit_codes', parseCodes(codesDraft))} />
                 {seenCodes.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6, alignItems: 'center' }}>
-                    <span style={hint}>{tr('Vus sur vos rendus :', 'Seen on your renders:')}</span>
+                    <span style={hint}>{tr('Vus sur tes rendus :', 'Seen on your renders:')}</span>
                     {seenCodes.map(c => {
                       const inDraft = draft.retry_exit_codes.includes(c.code)
                       const canAdd = c.proposed && !inDraft

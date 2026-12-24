@@ -16,6 +16,7 @@ import type {
   UsdAssemblyInfo, UsdAssemblyOp, UsdComponentInfo, UsdComposition, UsdLibrary as Library, UsdPrimNode,
 } from '../../api/client'
 import { useI18n, trNow } from '../../i18n'
+import { ProjectPicker } from '../../components/shared/ProjectPicker'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { ExpandPicker } from '../../components/shared/ExpandPicker'
 import { useSessionState } from '../../hooks/useSessionState'
@@ -31,8 +32,8 @@ const stateColor: Record<UsdComponentInfo['state'], string> = {
 
 const mono: React.CSSProperties = { fontFamily: 'var(--mono)', fontSize: 11.5 }
 
-export function UsdLibrary({ project, projects, onProject }: {
-  project: string | null | undefined; projects: string[]; onProject: (name: string) => void
+export function UsdLibrary({ project }: {
+  project: string | null | undefined
 }) {
   const { t: tr } = useI18n()
   const [lib, setLib] = useState<Library | null>(null)
@@ -116,16 +117,8 @@ export function UsdLibrary({ project, projects, onProject }: {
     setSel({ tab: tabName, name })
   }
 
-  const projectPicker = (
-    <select value={project ?? ''} onChange={e => onProject(e.target.value)} title={tr('usd.project')}
-      style={{ ...selectStyle, width: '100%', height: 26 }}>
-      {!project && <option value="">{tr('usd.lib.noProject')}</option>}
-      {projects.map(p => <option key={p} value={p}>{p}</option>)}
-    </select>
-  )
-
   if (!project) {
-    return <div style={{ padding: 20, width: 320, display: 'flex', flexDirection: 'column', gap: 8 }}>{projectPicker}</div>
+    return <div className="page-empty">{tr('usd.lib.noProject')}<ProjectPicker /></div>
   }
 
   return (
@@ -143,7 +136,7 @@ export function UsdLibrary({ project, projects, onProject }: {
           </Btn>
         </div>
         <div style={{ padding: '12px 12px 8px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {projectPicker}
+          <ProjectPicker width="100%" />
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <Search size={11} strokeWidth={2} color="var(--ink-4)" style={{ position: 'absolute', left: 8, top: 8 }} />

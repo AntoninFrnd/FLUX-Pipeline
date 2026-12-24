@@ -128,7 +128,7 @@ function NoProject() {
     <div style={{ width: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{projects.length ? tr('Aucun projet actif', 'No active project') : tr('Aucun projet', 'No project')}</div>
       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-        {projects.length ? tr('Choisissez un projet dans la barre latérale ou créez-en un nouveau.', 'Choose a project in the sidebar or create a new one.') : tr('Créez votre premier projet, ou demandez au Lead d\'une équipe de vous ajouter au sien.', 'Create your first project, or ask the Lead of a team to add you to theirs.')}
+        {projects.length ? tr('Choisis un projet dans la barre latérale ou crées-en un nouveau.', 'Choose a project in the sidebar or create a new one.') : tr('Crée ton premier projet, ou demande au Lead d\'une équipe de vous ajouter au sien.', 'Create your first project, or ask the Lead of a team to add you to theirs.')}
       </div>
       <input autoFocus style={{ padding: '6px 8px', borderRadius: 5, border: '1px solid var(--rule-2)', background: 'var(--bg-deep)', color: 'var(--ink)', fontSize: 12 }} value={name} placeholder={tr('Nom du projet', 'Project name')} onChange={e => setName(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') void create() }} />

@@ -132,7 +132,7 @@ export function WorkProfileDialog() {
           <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close>
         </div>
         <p className="work-profile-intro">
-          {tr('Un profil pré-règle votre vue Production (colonnes de Show) et vos notifications d\'activité, ainsi que la page d\'accueil, les logiciels affichés et le Publisher. Tout reste modifiable à la main : Production > Show, cloche > Notifications. Le profil suit votre utilisateur sur tous les postes.', 'A profile presets your Production view (Show columns) and your activity notifications, as well as the home page, the software shown and the Publisher. Everything can still be changed by hand: Production > Show, bell > Notifications. The profile follows your user on every machine.')}
+          {tr('Un profil pré-règle ta vue Production (colonnes de Show) et tes notifications d\'activité, ainsi que la page d\'accueil, les logiciels affichés et le Publisher. Tout reste modifiable à la main : Production > Show, cloche > Notifications. Le profil suit ton utilisateur sur tous les postes.', 'A profile presets your Production view (Show columns) and your activity notifications, as well as the home page, the software shown and the Publisher. Everything can still be changed by hand: Production > Show, bell > Notifications. The profile follows your user on every machine.')}
         </p>
         <div className="work-profile-body">
           <div className="work-profile-list">
@@ -194,7 +194,7 @@ export function WorkProfileDialog() {
         <Dialog.Content className="work-profile-dialog work-profile-confirm">
           <Dialog.Title>{tr('Supprimer le profil ?', 'Delete the profile?')}</Dialog.Title>
           <Dialog.Description>
-            {deleting?.name}{confirmDelete?.source === 'project' ? tr(` sera retiré pour tous les artistes de ${wp.project}.`, ` will be removed for all the artists of ${wp.project}.`) : tr(' sera retiré de vos profils.', ' will be removed from your profiles.')} {tr('Votre configuration en cours est conservée.', 'Your current configuration is kept.')}
+            {deleting?.name}{confirmDelete?.source === 'project' ? tr(` sera retiré pour tous les artistes de ${wp.project}.`, ` will be removed for all the artists of ${wp.project}.`) : tr(' sera retiré de tes profils.', ' will be removed from your profiles.')} {tr('Ton configuration en cours est conservée.', 'Your current configuration is kept.')}
           </Dialog.Description>
           <div className="work-profile-actions">
             <Dialog.Close>{tr('Annuler', 'Cancel')}</Dialog.Close>

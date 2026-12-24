@@ -226,7 +226,6 @@ export const STRINGS: Record<string, { fr: string; en: string }> = {
   // USD page — layers editor
 
   // USD page — action bar
-  'usd.project':             { fr: 'Projet',                    en: 'Project' },
 
   // USD page — diagram toggle + log + toasts
   'usd.tab.content':         { fr: 'Contenu',                   en: 'Content' },

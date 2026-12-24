@@ -2894,13 +2894,14 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       <div className="page-foot">
         <div title={tr('Fichier publié', 'Published file')} style={{ flex: 1, minWidth: 0, fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {!project ? tr('Choisis un projet pour publier', 'Choose a project to publish')
+            : !filename ? tr('Complète le nom pour publier', 'Complete the name to publish')
             : dcc === 'Fichier local' && localFiles.length > 1
             ? tr(`${localFiles.length} fichiers`, `${localFiles.length} files`)
             : (seqCapable && isSequence && !layeredUsd) ? `${filename}.$F4${exportExt}` : `${filename}_${LIVE_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
         </div>
         {publishing && queueWaiting > 0 && (
           <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>
-            {tr(`En attente : ${queueWaiting} publish(s) avant le vôtre sur ce poste`,
+            {tr(`En attente : ${queueWaiting} publish(s) avant le tien sur ce poste`,
                 `Waiting: ${queueWaiting} publish(es) ahead of yours on this machine`)}
           </span>
         )}
@@ -2908,7 +2909,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         {dcc === 'ZBrush' && (
           <Btn ghost onClick={handleCancelZBrush}>{tr('Annuler', 'Cancel')}</Btn>
         )}
-        <Btn primary disabled={!project} onClick={() => void requestPublish()}>
+        <Btn primary disabled={!project || !filename} onClick={() => void requestPublish()}>
           {publishing ? tr('Publication…', 'Publishing…') : 'Publish'}
         </Btn>
       </div>

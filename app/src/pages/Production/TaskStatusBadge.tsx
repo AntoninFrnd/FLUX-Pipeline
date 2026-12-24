@@ -82,15 +82,15 @@ export function TaskStatusBadge({ project, state, setState, entity, task, subtas
   const pickArtist = async () => {
     setAssignOpen(true); setLoading(true); setError(''); setSearch('')
     try { const result = await api.listUsers(project); setUsers(result.users) }
-    catch { setError(tr('Impossible de charger les artistes du projet. Réessayez.', 'Could not load the project artists. Try again.')) }
+    catch { setError(tr('Impossible de charger les artistes du projet. Réessaie.', 'Could not load the project artists. Try again.')) }
     finally { setLoading(false) }
   }
   const takeTask = async () => {
     try {
       const current = settings ?? await api.getSettings()
-      if (!current.username?.trim()) { toast.error(tr('Renseignez votre nom d’artiste dans les paramètres.', 'Enter your artist name in the settings.')); return }
+      if (!current.username?.trim()) { toast.error(tr('Renseigne ton nom d’artiste dans les paramètres.', 'Enter your artist name in the settings.')); return }
       setState(prev => applyTaskSelection(prev, targets, { kind: 'artist_add', value: current.username! }))
-    } catch { toast.error(tr('Impossible de charger votre profil.', 'Could not load your profile.')) }
+    } catch { toast.error(tr('Impossible de charger ton profil.', 'Could not load your profile.')) }
   }
   const folder = async () => {
     try {
@@ -162,7 +162,7 @@ export function TaskStatusBadge({ project, state, setState, entity, task, subtas
     </Dialog.Content></Dialog.Portal></Dialog.Root>
     <Dialog.Root open={assignOpen} onOpenChange={setAssignOpen}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog" onCloseAutoFocus={e => { e.preventDefault(); (!status && selectionControl ? selectionButton : button).current?.focus() }}>
       <div className="production-dialog-heading"><Dialog.Title>{tr('Assigner artistes', 'Assign artists')}</Dialog.Title><Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
-      <Dialog.Description>{description}{tr('. Cliquez plusieurs artistes pour les ajouter ou les retirer.', '. Click several artists to add or remove them.')}</Dialog.Description>
+      <Dialog.Description>{description}{tr('. Clique plusieurs artistes pour les ajouter ou les retirer.', '. Click several artists to add or remove them.')}</Dialog.Description>
       <input autoFocus aria-label={tr('Rechercher un artiste', 'Search an artist')} placeholder={tr('Rechercher un artiste…', 'Search an artist…')} value={search} onChange={e => setSearch(e.target.value)} />
       <div className="production-artist-list">{loading ? <p>{tr('Chargement…', 'Loading…')}</p> : error ? <p role="alert">{error}<button onClick={() => void pickArtist()}>{tr('Réessayer', 'Retry')}</button></p> : <>{users.filter(u => u.toLowerCase().includes(search.toLowerCase())).map(user => <button key={user} aria-pressed={assignedToAll(user)} onClick={() => toggleArtist(user)}><UserRound size={14} /><span>{user}</span>{assignedToAll(user) && <Check size={14} />}</button>)}{!users.filter(u => u.toLowerCase().includes(search.toLowerCase())).length && <p>{tr('Aucun artiste trouvé.', 'No artist found.')}</p>}<button onClick={() => assign('')}>{tr('Retirer l’assignation', 'Remove the assignment')}</button></>}</div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>

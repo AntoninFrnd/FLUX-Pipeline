@@ -177,7 +177,7 @@ function saveProduction(project: string, production: ProductionState) {
       if (revision && (error as { status?: number }).status === 409) {
         // No message for an unchanged copy (the save that follows every load).
         if (sent !== revision.synced) {
-          toast.warning(trNow('Production modifiée ailleurs (Discord ou autre fenêtre). Vos derniers changements ', 'Production changed elsewhere (Discord or another window). Your latest changes ')
+          toast.warning(trNow('Production modifiée ailleurs (Discord ou autre fenêtre). Tes derniers changements ', 'Production changed elsewhere (Discord or another window). Your latest changes ')
             + trNow('ne sont pas enregistrés : la page est rechargée, refaites-les.', 'were not saved: the page is reloaded, redo them.'),
             { id: 'production-stale', duration: 15000 })
         }

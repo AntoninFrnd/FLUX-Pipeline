@@ -19,7 +19,7 @@ export function ProductionShowMenu({ filter, onChange, sequences, departments, d
   const label = filter.kind === 'seq' ? sequences.find(s => s.id === filter.id)?.name ?? 'Seq' : filter.kind === 'mine' ? tr('Moi', 'Mine') : tr('Tout', 'All')
   const shown = visibleDepartments(departments, departmentPref)
   const partial = shown.length < departments.length
-  return <Menu.Root><MenuTrigger className="tracking-show"><Filter size={13} />{tr('Afficher', 'Show')} · {label}{partial && <span className="tracking-show-count">{shown.length}/{departments.length} {tr('dép.', 'dept.')}</span>}<ChevronDown size={12} /></MenuTrigger><Menu.Portal><Menu.Content className="production-context-menu" align="end" collisionPadding={10}>
+  return <Menu.Root><MenuTrigger className="tracking-show"><Filter size={13} />{tr('Afficher', 'Show')} · {label}<ChevronDown size={12} /></MenuTrigger><Menu.Portal><Menu.Content className="production-context-menu" align="end" collisionPadding={10}>
     <Menu.Label className="production-menu-artist">{tr('Lignes', 'Rows')}</Menu.Label>
     <Menu.Item className="production-menu-item" onSelect={() => onChange({ kind: 'all' })}>{tr('Tout', 'All')}{filter.kind === 'all' && <Check size={13} />}</Menu.Item>
     <Menu.Sub><Menu.SubTrigger className="production-menu-item">Seq<ChevronRight size={13} /></Menu.SubTrigger><Menu.Portal><Menu.SubContent className="production-context-menu" sideOffset={5} collisionPadding={10}>

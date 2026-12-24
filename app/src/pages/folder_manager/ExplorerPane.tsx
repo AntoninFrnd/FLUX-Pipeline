@@ -507,7 +507,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
       if (e.key === 'Delete') {
         if (selectedNames.size === 0 || nav.kind !== 'inside') return
         const targets = items.filter(it => selectedNames.has(it.name))
-        if (targets.some(isItemLocked)) { toast.error(trNow('Élément verrouillé : déverrouillez d’abord', 'Item locked: unlock it first')); return }
+        if (targets.some(isItemLocked)) { toast.error(trNow('Élément verrouillé : déverrouille d’abord', 'Item locked: unlock it first')); return }
         if (targets.length > 0) setDeleteConfirm(targets)
         return
       }

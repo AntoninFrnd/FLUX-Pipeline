@@ -42,7 +42,7 @@ export interface WorkPrefs {
 export type NotifyKey = 'notifyMention' | 'notifyFollowed' | 'notifyPublish' | 'notifyComment' | 'notifyError'
 
 export const NOTIFY_OPTIONS: { key: NotifyKey; label: string; labelEn: string; hint: string; hintEn: string }[] = [
-  { key: 'notifyMention', label: 'Mentions', labelEn: 'Mentions', hint: 'Quand un artiste vous mentionne dans le chat', hintEn: 'When an artist mentions you in the chat' },
+  { key: 'notifyMention', label: 'Mentions', labelEn: 'Mentions', hint: 'Quand un artiste te mentionne dans le chat', hintEn: 'When an artist mentions you in the chat' },
   { key: 'notifyFollowed', label: 'Tâches suivies', labelEn: 'Followed tasks', hint: 'Publish ou commentaire sur une tâche en favori', hintEn: 'Publish or comment on a favorite task' },
   { key: 'notifyPublish', label: 'Publishs du projet', labelEn: 'Project publishes', hint: 'Chaque publish d\'un autre artiste du projet actif', hintEn: 'Every publish of another artist of the active project' },
   { key: 'notifyComment', label: 'Commentaires du projet', labelEn: 'Project comments', hint: 'Chaque commentaire d\'un autre artiste du projet actif', hintEn: 'Every comment of another artist of the active project' },

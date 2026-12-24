@@ -1096,7 +1096,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
             cursor: shown && !unreadable ? 'pointer' : 'default',
           }}
           onClick={() => { if (shown && !unreadable) setFull(true) }}
-          title={shown ? (unreadable ? '' : tr('Cliquer pour agrandir', 'Click to enlarge')) : tr('Glissez une image ou une vidéo ici', 'Drop an image or a video here')}
+          title={shown ? (unreadable ? '' : tr('Cliquer pour agrandir', 'Click to enlarge')) : tr('Glisse une image ou une vidéo ici', 'Drop an image or a video here')}
         >
           {shown && !unreadable ? (
             <>
@@ -1131,7 +1131,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
                 <Film size={16} strokeWidth={1.5} />
               </div>
               {canUse
-                ? <span><UploadCloud size={11} style={{ verticalAlign: '-2px' }} strokeWidth={1.75} /> {tr('Glissez une image ou une vidéo', 'Drop an image or a video')}</span>
+                ? <span><UploadCloud size={11} style={{ verticalAlign: '-2px' }} strokeWidth={1.75} /> {tr('Glisse une image ou une vidéo', 'Drop an image or a video')}</span>
                 : <span style={{ color: 'var(--warn)', textAlign: 'center' }}>{blockedReason}</span>}
             </div>
           )}

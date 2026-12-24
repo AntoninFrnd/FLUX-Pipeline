@@ -176,7 +176,7 @@ export function TimelinePreview({ project, state, selection, previews, loading, 
           empty={source === 'auto' || source === 'all' ? tr('Rien de publié en Production pour ce shot', 'Nothing published in Production for this shot')
             : tr(`Rien de publié en ${sources.find(o => o.id === source)?.label ?? source} pour ce shot`, `Nothing published in ${SOURCE_LABEL_EN[source] ?? sources.find(o => o.id === source)?.label ?? source} for this shot`)} />
       </>) : (
-        <div className="timeline-preview-empty">{seq ? tr(`${seq.name} : lancez son montage ou choisissez un shot.`, `${seq.name}: start its edit or choose a shot.`) : tr('Choisissez un shot pour voir son aperçu.', 'Choose a shot to see its preview.')}</div>
+        <div className="timeline-preview-empty">{seq ? tr(`${seq.name} : lance son montage ou choisis un shot.`, `${seq.name}: start its edit or choose a shot.`) : tr('Choisis un shot pour voir son aperçu.', 'Choose a shot to see its preview.')}</div>
       )}
     </div>
   )

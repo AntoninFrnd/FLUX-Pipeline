@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { CreateMenu, type CreateKind } from './CreateMenu'
 import { ProjectPicker } from '../../components/shared/ProjectPicker'
-import { CalendarClock, Check, ChevronDown, ChevronRight, ImagePlus, Plus, Search, Settings2, UserRound, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronDown, ChevronRight, Columns3, ImagePlus, Plus, Search, Settings2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import { useSettings } from '../../hooks/useSettings'
@@ -24,7 +24,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { ProductionShowMenu, ProductionRelatedMenu } from './ProductionTableMenus'
 import { useProductionShow } from './useProductionShow'
 import { useWorkProfile } from '../../WorkProfileContext'
-import { visibleDepartments } from '../../lib/workProfiles'
+import { showAllDepartments, visibleDepartments } from '../../lib/workProfiles'
 import { emptyTaskSelection, pruneTaskSelection, selectProductionTask, taskSelectionKey, trackingCellTasks, type TaskActionTarget } from './taskSelection'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/shared/ui'
 import { lastVersion } from './taskPublishes'
@@ -171,6 +171,9 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
       <span className="tracking-count">{entities.length} / {mode === 'shot' ? state.shots.length : state.assets.length}</span>
       <div className="tracking-spacer" />
       <button className="tracking-sort-toggle" aria-pressed={deadlineMine} title={t('prod.sort.deadlineMineHint')} onClick={() => setDeadlineMine(!deadlineMine)}><CalendarClock size={13} /> {t('prod.sort.deadlineMine')}</button>
+      {departments.length < allDepartments.length && <button title={tr('Afficher toutes les colonnes', 'Show every column')} onClick={() => setWorkPref('productionDepartments', showAllDepartments(allDepartments, workPrefs.productionDepartments))}>
+        <Columns3 size={13} /> {tr(`${allDepartments.length - departments.length} colonnes masquées`, `${allDepartments.length - departments.length} hidden columns`)}
+      </button>}
       <ProductionShowMenu filter={filter} onChange={setFilter} sequences={state.sequences}
         departments={allDepartments} departmentPref={workPrefs.productionDepartments} onDepartmentPref={v => setWorkPref('productionDepartments', v)} />
       <button onClick={onSettings}><Settings2 size={13} /> {tr('Paramètres', 'Settings')}</button>
@@ -258,7 +261,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                   } }}
                   onContextTask={() => { if (!taskSelected) setTaskSelection({ keys: [taskKey], anchor: taskKey }) }}
                   onClick={editable ? () => openCell(entity, task) : undefined} />
-                  <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette tâche vous est assignée', 'This task is assigned to you')} />}{version && <span title={tr('Dernière version publiée', 'Last published version')}>{version}</span>}</div>
+                  <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette tâche t’est assignée', 'This task is assigned to you')} />}{version && <span title={tr('Dernière version publiée', 'Last published version')}>{version}</span>}</div>
                 </div>
               })}</div></td>
             })}
@@ -273,7 +276,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                   <TaskStatusBadge project={project} state={state} setState={setState} entity={entity} task={row.task} subtask={row.subtask}
                     statuses={dep.statuses} tooltipScale={0.9 * zoom}
                     onClick={editable ? () => { setState(prev => ensureTrackingTask(prev, entity.id, row.task)); onOpenDetail(selectEntity(entity), row.task, row.subtask) } : undefined} />
-                  <div className="tracking-task-artist">{assigneeIncludes(entity.step_details?.[`${row.task.name}|${row.subtask}`]?.assignee, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette sous-tâche vous est assignée', 'This subtask is assigned to you')} />}</div>
+                  <div className="tracking-task-artist">{assigneeIncludes(entity.step_details?.[`${row.task.name}|${row.subtask}`]?.assignee, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette sous-tâche t’est assignée', 'This subtask is assigned to you')} />}</div>
                 </div></div>}</td>)}
             </tr>
           })}
@@ -288,7 +291,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             <button onClick={() => beginCreate(first)}><Plus size={13} /> {tr(...FIRST_STEP[first].button)}</button>
           </> : <>
             <strong>{tr('Aucun résultat', 'No result')}</strong>
-            <span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Afficher.', 'Change the search or the Show filter.')}</span>
+            <span>{filter.kind === 'mine' ? tr('Aucune tâche ne t’est assignée.', 'No task is assigned to you.') : tr('Modifie la recherche ou le filtre Afficher.', 'Change the search or the Show filter.')}</span>
           </>}
       </div>}
     </div>
@@ -300,17 +303,17 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
 const FIRST_STEP: Record<'asset' | 'seq' | 'shot', Record<'title' | 'hint' | 'button', [string, string]>> = {
   asset: {
     title: ['Aucun asset pour le moment', 'No asset yet'],
-    hint: ['Commencez par votre premier asset : un personnage, un décor ou un accessoire.', 'Start with your first asset: a character, a set or a prop.'],
+    hint: ['Commence par ton premier asset : un personnage, un décor ou un accessoire.', 'Start with your first asset: a character, a set or a prop.'],
     button: ['Créer un asset', 'Create an asset'],
   },
   seq: {
     title: ['Aucune séquence pour le moment', 'No sequence yet'],
-    hint: ['Commencez par votre première séquence, puis ajoutez-y des shots.', 'Start with your first sequence, then add shots to it.'],
+    hint: ['Commence par ta première séquence, puis ajoutes-y des shots.', 'Start with your first sequence, then add shots to it.'],
     button: ['Créer une séquence', 'Create a sequence'],
   },
   shot: {
     title: ['Aucun shot pour le moment', 'No shot yet'],
-    hint: ['Ajoutez le premier shot de votre séquence.', 'Add the first shot of your sequence.'],
+    hint: ['Ajoute le premier shot de ta séquence.', 'Add the first shot of your sequence.'],
     button: ['Créer un shot', 'Create a shot'],
   },
 }
@@ -349,7 +352,7 @@ function Thumbnail({ project, entity, locked, onChange, previewMenu }: { project
   useEffect(() => setBroken(false), [thumb?.file, thumb?.rel_path])
   const upload = async (file?: File) => {
     if (!file || busy || locked) return
-    if (!/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.name)) { toast.error(tr('Choisissez une image PNG, JPEG, WebP, GIF, AVIF ou BMP', 'Choose a PNG, JPEG, WebP, GIF, AVIF or BMP image')); return }
+    if (!/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.name)) { toast.error(tr('Choisis une image PNG, JPEG, WebP, GIF, AVIF ou BMP', 'Choose a PNG, JPEG, WebP, GIF, AVIF or BMP image')); return }
     setBusy(true)
     try {
       const rel_path = `_production/thumbnails/${entity.id}`

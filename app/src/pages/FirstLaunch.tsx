@@ -306,7 +306,7 @@ export function FirstLaunch() {
               /* nouvel artiste */
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <div style={{ fontFamily: 'var(--mono)', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-4)' }}>
-                  {users.length > 0 ? tr('Ou créer un nouvel artiste', 'Or create a new artist') : tr('Votre prénom et votre nom', 'Your first and last name')}
+                  {users.length > 0 ? tr('Ou créer un nouvel artiste', 'Or create a new artist') : tr('Ton prénom et ton nom', 'Your first and last name')}
                 </div>
                 <NewArtistFields value={newArtist} onChange={setNewArtist} onSubmit={() => void handleFinish()} />
               </div>
