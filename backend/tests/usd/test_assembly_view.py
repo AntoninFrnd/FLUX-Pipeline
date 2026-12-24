@@ -24,6 +24,12 @@ POLISH = "anim/polish/main/hero01"
 
 
 class AssemblyTestCase(ShotProjectTestCase):
+    def set_role(self, allowed):
+        for name in ("may_act", "can"):
+            patch = mock.patch.object(usd_assembly.roles, name, lambda *_args: allowed)
+            patch.start()
+            self.addCleanup(patch.stop)
+
     def setUp(self):
         super().setUp()
         self.patch_router("project_exists", lambda name: name == "demo")
@@ -76,6 +82,25 @@ class AssetTests(AssemblyTestCase):
         self.assertEqual(self.lines()["geometry"], ("v001", "v002", "outdated"))
         self.assertTrue(self.read()["waiting"])
 
+    def test_held_asset_shows_the_live_versions_when_somebody_decides_it(self):
+        self.publish_hero()
+        self.publish("model", model(points=4))
+        assemble_asset(self.project, "hero")
+        address = "/usd-assembly/demo/asset/hero/use-live"
+        self.set_role(False)
+        self.assertEqual(self.client.post(address).status_code, 403)
+        self.assertEqual(self.lines()["geometry"][2], "outdated")
+
+        self.set_role(True)
+        response = self.client.post(address)
+        self.assertEqual((response.status_code, response.json()["waiting"]), (200, []), response.text)
+        self.assertEqual(self.lines()["geometry"], ("v002", "v002", "current"))
+
+        self.publish("look", look())
+        assemble_asset(self.project, "hero")
+        self.assertEqual(self.lines()["geometry"], ("v002", "v002", "current"))
+        self.assertEqual(self.lines()["look"][2], "outdated")
+
     def test_locked_department_is_pinned_and_carries_its_lock(self):
         self.publish_hero()
         slots = {"type": "char", "name": "hero", "step": "rig", "task": "rigging"}
@@ -116,12 +141,6 @@ class ShotTests(AssemblyTestCase):
         user = mock.patch.object(usd_assembly.config, "get_current_user", lambda: "lea")
         user.start()
         self.addCleanup(user.stop)
-
-    def set_role(self, allowed):
-        for name in ("may_act", "can"):
-            patch = mock.patch.object(usd_assembly.roles, name, lambda *_args: allowed)
-            patch.start()
-            self.addCleanup(patch.stop)
 
     def shot(self):
         return self.read(f"{IN_SHOT}?parent=010")

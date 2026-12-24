@@ -44,6 +44,9 @@ function address(entity: EntityRef, action = '', params: Record<string, string> 
 /** Assembly of an asset, a decor or a shot; 404 when the project does not know it. */
 export const readAssembly = (entity: EntityRef) => apiCall<Assembly>('GET', address(entity))
 
+/** Load the live versions of an asset that waits, although its departments do not go together. */
+export const loadLiveVersions = (asset: EntityRef) => apiCall<Assembly>('POST', address(asset, '/use-live'))
+
 export const assembleShot = (shot: EntityRef) => apiCall<Assembly>('POST', address(shot, '/assemble'))
 
 /** Keep *line* of the shot on *version*; 'live' shows this task and still follows its publishes. */
