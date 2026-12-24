@@ -1312,7 +1312,7 @@ class MayaLightExportRequest(BaseModel):
     include_uv: bool = True
     include_cam: bool = False  # user cameras (no preset); shot cameras: preset "camera"
     include_light: bool = False  # Maya lights (no preset); shot lights: preset "light"
-    # Publisher preset options: {"preset": "model"|"rig"|"anim"|"camera"|"light", ...}.
+    # Publisher preset options: {"preset": "anim"|"camera"|"light", ...}.
     # With a preset, Maya runs the preset sweep instead of the include flags.
     options: JsonDict | None = None
     description: str = ""

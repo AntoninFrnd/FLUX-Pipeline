@@ -552,7 +552,7 @@ def run_light_export(
     rebuilds the LightAsset and publishes it. Called via commandPort by the hub.
 
     *options_b64* is base64(JSON) of the Publisher preset options; with a "preset"
-    key ("model" | "rig" | "anim" | "camera" | "light", ADR 0034) the preset sweep of
+    key ("anim" | "camera" | "light") the preset sweep of
     maya_usd_presets runs
     instead of the include flags.
     """

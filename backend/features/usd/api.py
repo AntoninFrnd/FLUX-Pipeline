@@ -81,7 +81,6 @@ _PUBLIC: dict[str, tuple] = {
         "LightData",
         "MeshData",
         "SkeletonData",
-        "compact_weights",
         "filter_animated_joints",
         "hold_keys",
         "light_asset_from_dict",
