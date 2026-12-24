@@ -47,15 +47,17 @@ RESERVED_TASK_DIRS: frozenset[str] = RESERVED_DIRS | {REF_DIR}
 
 # Generated USD products, one folder each under {entity}/usd/ with their own vNNN/ + live/
 # usd/{product}/{version}/{project}_{entity}_{product}_{version}.usda
-PRODUCT_COMPONENT: str = "component"
 PRODUCT_ASSEMBLY: str = "assembly"
 PRODUCT_LAYOUT: str = "layout"
 PRODUCT_STAGE: str = "stage"
 PRODUCT_LIGHT: str = "light"
-USD_PRODUCTS: tuple[str, ...] = (PRODUCT_COMPONENT, PRODUCT_ASSEMBLY, PRODUCT_LAYOUT, PRODUCT_STAGE, PRODUCT_LIGHT)
+USD_PRODUCTS: tuple[str, ...] = (PRODUCT_ASSEMBLY, PRODUCT_LAYOUT, PRODUCT_STAGE, PRODUCT_LIGHT)
+
+# The asset type of a decor: its USD is made of other assets.
+DECOR_TYPE: str = "set"
 
 # Default asset types (ex-CLASS).
-DEFAULT_TYPES: tuple[str, ...] = ("char", "props", "env", "set", "fxrig")
+DEFAULT_TYPES: tuple[str, ...] = ("char", "props", "env", DECOR_TYPE, "fxrig")
 
 # Default steps (ex-TYPE) of an asset and of a shot, with the default task of each step:
 # a task is always a real action name, never a placeholder.

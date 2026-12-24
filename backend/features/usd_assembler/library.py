@@ -1,5 +1,5 @@
 # library.py — what already exists in a project for the USD assembler default view
-# (USD_ASSEMBLER_V2 step A2): the assembled assets (product usd/component) and the decors
+# (USD_ASSEMBLER_V2 step A2): the assembled assets (usd/asset_<name>.usda) and the decors
 # (assets of type set, product usd/assembly), with the versions they hold, broken links and
 # "used by". Reads layers with Sdf only (no geometry), so a large project lists quickly.
 

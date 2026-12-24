@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from flux_naming import layout
+from flux_naming.constants import DECOR_TYPE
 from flux_usd import AssetCopy, Finding, Level
 
 from features.production import api as production
 from features.usd import _assembling as assembling
-from features.usd._assembling import DECOR_TYPE
 
 
 @dataclass(frozen=True)
@@ -85,7 +86,7 @@ def _copies(project: Path, cast: Mapping[str, _CastAsset]) -> tuple[tuple[AssetC
     copies: list[AssetCopy] = []
     missing: list[Finding] = []
     for name, asset in sorted(cast.items()):
-        file = assembling.asset_file(project, asset.asset_type, name)
+        file = layout.usd_entry_file(project, {"type": asset.asset_type, "name": name})
         is_decor = asset.asset_type == DECOR_TYPE
         # A decor is there once, under its own name.
         names = [name] if is_decor else [f"{name}{number:02d}" for number in range(1, asset.count + 1)]

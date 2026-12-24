@@ -17,13 +17,13 @@ from pathlib import Path
 from core.publish_store.live_pointer import live_dir
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.constants import LIVE_LABEL, PRODUCT_LAYOUT, PRODUCT_LIGHT, RESERVED_DIRS
+from flux_naming.constants import DEFAULT_VARIANT, LIVE_LABEL, PRODUCT_LAYOUT, PRODUCT_LIGHT, RESERVED_DIRS
 from flux_naming.naming import FileTokens, build_filename, build_product_filename, get_base_name, project_token
 from flux_naming.tokens import ep_of_seq, shot_key, tasks_of
 from flux_usd import UsdFileError
 from pxr import Sdf, Tf
 
-from features.usd._assembling import MAIN, Published, PublishLine
+from features.usd._assembling import Published, PublishLine
 
 SEQUENCE_LIGHT = "sequence/light"
 SEQUENCE_DECOR = "sequence/layout"
@@ -92,20 +92,20 @@ def _department_lines(project: Path, step: FileTokens, department: str) -> Itera
     for task in _published_tasks(project, step):
         content = _CAMERA if (department, task) == ("layout", _CAMERA) else department
         # `main` first: it is what the shot takes by itself.
-        task_folder = layout.variant_dir(project, {**step, "task": task, "variant": MAIN}).parent
-        for variant in sorted(_folders(task_folder), key=lambda name: (name != MAIN, name)):
+        task_folder = layout.variant_dir(project, {**step, "task": task, "variant": DEFAULT_VARIANT}).parent
+        for variant in sorted(_folders(task_folder), key=lambda name: (name != DEFAULT_VARIANT, name)):
             slots = {**step, "task": task, "variant": variant}
             folder, base = task_folder / variant, get_base_name(build_filename(slots))
             elements = _elements(folder, base) if department in ELEMENT_DEPARTMENTS else [""]
             for element in elements:
                 key = "/".join(filter(None, (step["step"], task, variant, element)))
-                yield key, ShotLine(content, PublishLine(folder, base, element), variant == MAIN)
+                yield key, ShotLine(content, PublishLine(folder, base, element), variant == DEFAULT_VARIANT)
 
 
 def _published_tasks(project: Path, step: FileTokens) -> list[str]:
     """The tasks of *step* that have a folder, the most advanced of the project first, the unknown ones last."""
     known = tasks_of(load_tokens(project), step["step"], is_shot=True)
-    step_folder = layout.variant_dir(project, {**step, "task": known[0], "variant": MAIN}).parent.parent
+    step_folder = layout.variant_dir(project, {**step, "task": known[0], "variant": DEFAULT_VARIANT}).parent.parent
     return sorted(_folders(step_folder), key=lambda task: (-known.index(task) if task in known else 1, task))
 
 

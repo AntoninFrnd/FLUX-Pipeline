@@ -19,7 +19,7 @@ from pxr import Sdf
 
 from tests.usd._shot_project import SHOT, ShotProjectTestCase, camera, layer, moved, point_count, x_of
 
-STEM = "demo_sq010_sh0020_stage"
+STEM = "shot_010_0020"
 HERO = "/assets/char/hero01"
 LAMP = "/assets/props/lamp01"
 POLISH = "anim/polish/main/hero01"
@@ -32,7 +32,7 @@ class ShotTestCase(ShotProjectTestCase):
         for name in ("hero", "lamp"):
             self.publish_asset(name)
         self.set_planning(shot_assets=["char/hero", "props/lamp"])
-        self.folder = self.project / "shots" / "010" / "0020" / "usd" / "stage"
+        self.folder = self.project / "shots" / "010" / "0020" / "usd"
         self.entry = self.folder / f"{STEM}.usda"
 
     def animate(self, x, task="blocking", path=HERO, variant="main"):
@@ -90,12 +90,12 @@ class WholeShotTests(ShotTestCase):
             self.layers(),
             [
                 f"./{STEM}_animation.usda",
-                "../../layout/camera/main/live/demo_sq010_sh0020_layout_camera_main_live.usd",
-                "../../layout/layout/main/live/demo_sq010_sh0020_layout_layout_main_live.usd",
+                "../layout/camera/main/live/demo_sq010_sh0020_layout_camera_main_live.usd",
+                "../layout/layout/main/live/demo_sq010_sh0020_layout_layout_main_live.usd",
                 f"./{STEM}_casting.usda",
             ],
         )
-        blocking = "../../anim/blocking/main/live/demo_sq010_sh0020_anim_blocking_main_live"
+        blocking = "../anim/blocking/main/live/demo_sq010_sh0020_anim_blocking_main_live"
         self.assertEqual(self.layers("_animation"), [f"{blocking}_hero01.usd", f"{blocking}_lamp01.usd"])
         for file in self.folder.glob("*.usda"):
             self.assertNotIn(self.root.as_posix(), file.read_text(encoding="utf-8"))

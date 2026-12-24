@@ -13,13 +13,13 @@ from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdSkel
 
 from tests.usd._project import UsdProjectTestCase, look, model, rig
 
-STEM = "demo_char_hero_component_main"
+STEM = "asset_hero"
 
 
 class AssetTestCase(UsdProjectTestCase):
     def setUp(self):
         super().setUp()
-        self.folder = self.project / "assets" / "char" / "hero" / "usd" / "component" / "main"
+        self.folder = self.project / "assets" / "char" / "hero" / "usd"
 
     def assemble(self):
         report = assemble_asset(self.project, "hero")
@@ -30,7 +30,7 @@ class AssetTestCase(UsdProjectTestCase):
     def folders_read(self):
         """`live` or `vNNN` for each department file, the strongest first."""
         payload = Sdf.Layer.OpenAsAnonymous(str(self.folder / f"{STEM}_payload.usda"))
-        self.assertTrue(all(path.startswith("../../../") for path in payload.subLayerPaths), payload.subLayerPaths)
+        self.assertTrue(all(path.startswith("../") for path in payload.subLayerPaths), payload.subLayerPaths)
         return [path.split("/")[-2] for path in payload.subLayerPaths]
 
     def body(self):
@@ -173,7 +173,7 @@ class WritingTests(AssetTestCase):
         ):
             assemble_asset(self.project, "hero")
         self.assertEqual((self.folder / f"{STEM}.usda").read_bytes(), before)
-        self.assertEqual(os.listdir(self.folder.parent), ["main"])
+        self.assertEqual(sorted(os.listdir(self.folder.parent)), ["geo", "rig", "shading", "usd"])
 
 
 if __name__ == "__main__":

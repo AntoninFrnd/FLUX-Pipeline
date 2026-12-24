@@ -20,6 +20,7 @@ from pathlib import Path
 
 from core.publish_store import publish_layout
 from core.publish_store.live_pointer import TMP_PREFIX
+from flux_naming import layout
 from flux_naming.constants import LIVE_LABEL
 from flux_naming.naming import FileTokens
 from flux_runtime.files import retry_refused
@@ -27,7 +28,7 @@ from flux_runtime.logs import get_logger
 from flux_usd import BuildReport, ComponentPlan, Finding, Level, UsdFileError, build_component
 from pxr import Sdf, Tf, Vt
 
-from features.usd.component_file import asset_tokens, component_file
+from features.usd.component_file import asset_tokens
 from features.usd.department_versions import (
     STEPS,
     USD_FORMAT,
@@ -73,7 +74,7 @@ def assemble_asset(project: Path, name: str) -> BuildReport:
 
 def component_state(project: Path, name: str) -> ComponentState | None:
     """What the component of the asset *name* holds and waits for, None when it was never written."""
-    return _read_state(component_file(project, asset_tokens(project, name)))
+    return _read_state(layout.usd_entry_file(project, asset_tokens(project, name)))
 
 
 # ── Where things are ───────────────────────────────────────────────────────────
@@ -100,7 +101,7 @@ def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> 
         message = "no model is published yet: there is nothing to assemble"
         return BuildReport([], [Finding(Level.WARNING, "noGeometry", asset["name"], message)])
 
-    component = component_file(project, asset)
+    component = layout.usd_entry_file(project, asset)
     files = {department: published.file for department, published in live.items()}
     versions = {department: published.version for department, published in live.items()}
     plan = _plan(asset, component, files, _made_on(project, asset, versions))
@@ -112,7 +113,7 @@ def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> 
 
 def _hold(project: Path, asset: FileTokens, findings: list[Finding]) -> BuildReport:
     """Write the component with the versions that last went together; *findings* say why the live ones do not."""
-    component = component_file(project, asset)
+    component = layout.usd_entry_file(project, asset)
     state = _read_state(component)
     if state is None:
         return BuildReport([], findings)

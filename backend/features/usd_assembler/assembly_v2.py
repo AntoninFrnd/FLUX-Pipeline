@@ -25,7 +25,7 @@ from flux_naming import layout
 from flux_naming.constants import PRODUCT_ASSEMBLY, PRODUCT_LAYOUT
 from flux_naming.naming import build_product_filename, get_base_name, project_token, validate_token
 
-from features.usd.component_file import component_file, find_component
+from features.usd.component_file import find_component
 
 from .structure.naming import sanitize_token
 
@@ -296,7 +296,7 @@ def _layout_warnings(layout_path: Path | None, root: str, instances: list[dict])
 def _component_of(project: Path, inst: dict) -> Path:
     """Where the component of *inst* is, assembled or not yet."""
     asset = {"project": project_token(project), "type": inst["type"], "name": inst["component"]}
-    return component_file(project, asset)
+    return layout.usd_entry_file(project, asset)
 
 
 def _missing_component_warnings(project: Path, instances: list[dict]) -> list[str]:

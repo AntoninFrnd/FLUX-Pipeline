@@ -23,17 +23,12 @@ from typing import Any, TypedDict, cast
 from core.publish_store import live_pointer
 from core.publish_store.live_pointer import TMP_PREFIX
 from flux_folders import fps_of
-from flux_naming import layout
-from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_COMPONENT
-from flux_naming.naming import build_product_filename, get_base_name, project_token
+from flux_naming.constants import LIVE_LABEL
 from flux_runtime.files import retry_refused
 from flux_usd import BuildReport, Finding, Level, UsdFileError
 from pxr import Sdf, Tf
 
 from features.folder_manager import api as folder_manager
-
-MAIN = "main"
-DECOR_TYPE = "set"
 
 # The clean departments are always `.usd`, the products made by FLUX are `.usda`.
 _EXTENSIONS = (".usd", ".usda")
@@ -99,7 +94,7 @@ class SoundBuild:
     """Why a line is not on the version it should show."""
 
 
-# ── Where things are ───────────────────────────────────────────────────────────
+# ── What the builds share ───────────────────────────────────────────────────────────
 
 
 def project_settings(project: Path) -> ProjectSettings:
@@ -111,14 +106,6 @@ def project_settings(project: Path) -> ProjectSettings:
         "up_axis": usd.get("up_axis", "Y"),
         "meters_per_unit": usd.get("meters_per_unit", 1.0),
     }
-
-
-def asset_file(project: Path, asset_type: str, name: str) -> Path:
-    """The file to reference for an asset: always the same path, whatever is published in it."""
-    product = PRODUCT_ASSEMBLY if asset_type == DECOR_TYPE else PRODUCT_COMPONENT
-    tokens = {"project": project_token(project), "type": asset_type, "name": name}
-    base = get_base_name(build_product_filename(tokens, product))
-    return layout.product_dir(project, tokens, product) / MAIN / f"{base}_{MAIN}.usda"
 
 
 def not_assembled(copy: str, file: Path) -> Finding:
