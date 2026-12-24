@@ -24,9 +24,12 @@ shots/<seq>/<shot>/usd/shot_<seq>_<shot>.usda      le plan assemblé, à ouvrir
 ## 2. Ouvrir
 
 - **Houdini** : LOP *Reference* ou *Sublayer* sur le fichier assemblé.
+- Les nodes *FLUX Import* et *FLUX Shot* marchent sans FLUX : ils lisent les dossiers du projet. Avant de lancer
+  Houdini : `set HOUDINI_PACKAGE_DIR=<projet>\_pipeline\houdini`, puis sauve ta scène dans le projet.
 - **Maya** : *mayaUsd*, *Create > Universal Scene Description > Stage from file*.
 - Une scène Houdini figée sur ses versions demande le résolveur USD. Avant de lancer Houdini 22 :
-  `set HOUDINI_PACKAGE_DIR=<projet>\_pipeline\usd\houdini22.0`. Sans lui, la scène s'ouvre sur `live/`.
+  `set HOUDINI_PACKAGE_DIR=<projet>\_pipeline\houdini;<projet>\_pipeline\usd\houdini22.0`. Sans lui, la scène
+  s'ouvre sur `live/`.
 
 ## 3. Publier
 

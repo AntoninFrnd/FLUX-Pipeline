@@ -1,4 +1,4 @@
-# publish.py — place the motion, the cameras or the lights of a shot into the Flux publish layout
+# publish.py — place the animation clip of an asset, the cameras or the lights of a shot into the Flux publish layout
 # (ADR 0017, 0097). The departments of an asset have their own path: features/publisher/usd_publish.py.
 #
 # The files live in ONE immutable version folder of their {variant} folder, and live/ holds a
@@ -129,15 +129,15 @@ def publish_light_asset(
     *dest_dir* is the {variant} publish folder (layout.variant_dir, resolve_publish_path);
     *base_name* the publish base ``{project}_{type}_{name}_{step}_{task}_{variant}`` (or
     its shot form). The publish keeps only its department's data
-    (departments.restrict_light_asset) and its prim root is the asset name, the
-    character of a shot anim, or /cameras, /lights for a shot layout / light.
+    (departments.restrict_light_asset) and its prim root is the asset name, or
+    /cameras, /lights for a shot layout / light.
 
     Returns {"root": Path (live/ pointer, or the version root if live/ is locked),
     "version": "vNNN", "folder": version folder, "version_root": Path, "layers": {...},
     "warnings": [...]}.
     """
     from .departments import (
-        SHOT_PRIM_ROOTS, character_name, contribution, is_motion_only, restrict_light_asset,
+        SHOT_PRIM_ROOTS, contribution, is_motion_only, restrict_light_asset,
     )
 
     base = base_name
@@ -149,11 +149,6 @@ def publish_light_asset(
     root_name = contrib["name"] or None
     if contrib["kind"] == "shot" and contrib["step"] in SHOT_PRIM_ROOTS:
         root_name = SHOT_PRIM_ROOTS[contrib["step"]]    # /cameras, /lights
-    if motion_only and contrib["kind"] == "shot":
-        root_name = character_name(contrib, project_path) or None
-        if root_name is None:
-            raise ValueError(f"anim de plan sans perso : la task ({contrib['task']}) doit etre "
-                             "le name de l'asset anime (ex. ..._anim_dingo_main)")
     if motion_only:
         if asset.anim is None or not asset.anim.joints:
             raise ValueError("aucune anim a publier : rien ne bouge sur la plage demandee "

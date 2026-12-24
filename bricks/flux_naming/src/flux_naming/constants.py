@@ -75,7 +75,6 @@ DEFAULT_SHOT_TASKS: dict[str, str] = {
     "anim": "blocking",
     "fx": "fx",
     "cfx": "sim",
-    "crowd": "crowd",
     "light": "lighting",
     "comp": "comp",
     "render": "render",

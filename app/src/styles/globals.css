@@ -619,6 +619,8 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .task-panel-actions { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .task-panel-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--rule-2); background: var(--paper); color: var(--ink-2); font: 11px var(--sans); cursor: pointer; }
 .task-panel-btn:hover { background: var(--paper-2); color: var(--ink); }
+.task-panel-btn.primary { justify-content: center; padding: 6px 10px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.task-panel-btn.primary:hover { background: var(--accent-hi); color: var(--on-accent); }
 .task-panel-fold { border-bottom: 1px solid var(--rule); }
 .task-panel-fold-head { width: 100%; display: flex; align-items: center; gap: 6px; padding: 8px 0; border: 0; background: transparent; color: var(--ink-2); font: 600 11px var(--sans); text-align: left; cursor: pointer; }
 .task-panel-fold-head:hover { color: var(--ink); }

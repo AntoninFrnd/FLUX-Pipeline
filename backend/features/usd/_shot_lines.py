@@ -35,7 +35,6 @@ STEPS = {
     "lighting": "light",
     "fx": "fx",
     "simulation": "cfx",
-    "crowd": "crowd",
     "animation": "anim",
     "layout": "layout",
 }

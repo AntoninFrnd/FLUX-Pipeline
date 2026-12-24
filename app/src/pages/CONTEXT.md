@@ -31,6 +31,8 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   vient de `POST /folder/task-folder` (`preview`), jamais recompose ici.
 * `WorkFiles.tsx` (dans `TaskDetail`) : versions Maya et Houdini du step (`POST /work/versions`), import dans la scene ouverte,
   bouton de sauvegarde (`POST /work/save`) qui montre les questions du backend avant de confirmer.
+  Un seul bouton principal : `Reprendre w012` si la tache a une version (`/work/resume`, demarre le logiciel s'il est ferme),
+  sinon `Demarrer dans Maya / Houdini` (`/work/start-scene`).
 * Production est a 90% par defaut ; boutons de zoom retires, Ctrl+molette reste disponible.
 * `NewProductionDialog.tsx` : creation asset/groupe ou sequence/shots, choix de sequence,
   creation multiple validee avant sauvegarde. Assets/Shots sont sous Production dans la sidebar.

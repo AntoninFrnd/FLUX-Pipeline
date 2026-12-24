@@ -562,23 +562,6 @@ async def remove_autostart(dcc_key: str) -> JsonDict:
     return result
 
 
-class HoudiniMoveToLocalRequest(BaseModel):
-    file_path: str
-    dest_folder: str = ""  # explicit local dir; empty → $HIP/sourceimages/
-
-
-@router.post("/houdini/import/move_to_local")
-async def houdini_import_move_to_local(req: HoudiniMoveToLocalRequest) -> JsonDict:
-    """Copy a pipeline file into $HIP/sourceimages/ of the current Houdini project."""
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        None, lambda: houdini_import.move_to_local(req.file_path, req.dest_folder or None)
-    )
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Move to local failed"))
-    return result
-
-
 class HoudiniFluxImporterCreateRequest(BaseModel):
     project: str = ""
     houdini_port: int | None = None  # the Houdini that asked (several can run)
@@ -2638,68 +2621,6 @@ class ImporterEntityQuery(BaseModel):
     variant: str = ""
 
 
-@router.get("/houdini/importer/resolve")
-async def houdini_importer_resolve(q: Annotated[ImporterEntityQuery, Depends()], version: str = "live") -> JsonDict:
-    """Resolve an entity (type/name or [ep/]seq/shot + step/task/variant) and a
-    version ('live' or vNNN) to an absolute file path on disk."""
-
-    project_path = _existing_project(q.project)
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        None, lambda: importer_api.resolve_import_path(project_path, _entity_of(q), version)
-    )
-    # A USD publish with a skeleton (geo with skin, rig, anim) imports as a KineFX
-    # character in the HDA (mesh + boneCapture, skeleton, animated skeleton).
-    if result.get("ok") and result.get("path"):
-        probed = await loop.run_in_executor(None, lambda: importer_api.probe_file(str(result["path"])))
-        result["has_skel"] = bool(probed.get("has_skel"))
-        result["prim_path"] = probed.get("prim_path", "")
-    # F2: hand Houdini a portable "$FLUX/..." path so the HDA stores a token the
-    # scene can carry across machines. Houdini expands $FLUX (F1 package) at cook.
-    # Opt-in; the resolver itself stays absolute for backend-internal use.
-    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
-
-    if actions_switch.portable_paths_enabled() and result.get("ok") and result.get("path"):
-        result["path"] = paths.to_flux_token(str(result["path"]))
-    return result
-
-
-@router.get("/houdini/importer/library")
-async def houdini_importer_library(project: str) -> JsonDict:
-    """USD library items (components / assemblies) for the importer HDA "Bibliotheque" mode."""
-
-    project_path = _existing_project(project)
-    loop = asyncio.get_running_loop()
-    try:
-        items = await loop.run_in_executor(None, lambda: importer_api.library_items(project_path))
-    except Exception as exc:
-        log.exception("importer library failed")
-        return {"ok": False, "error": str(exc), "items": []}
-    return {"ok": True, "items": items}
-
-
-@router.get("/houdini/importer/library_resolve")
-async def houdini_importer_library_resolve(project: str, key: str, version: str = "live") -> JsonDict:
-    """Library item + version -> file ($FLUX token when portable) + has_skel."""
-
-    project_path = _existing_project(project)
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(None, lambda: importer_api.resolve_library_item(project_path, key, version))
-    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
-
-    if actions_switch.portable_paths_enabled() and result.get("ok"):
-        result["path"] = paths.to_flux_token(result["path"])
-    return result
-
-
-@router.get("/houdini/importer/probe")
-async def houdini_importer_probe(file: str) -> JsonDict:
-    """Free path mode of the importer HDA: file exists? skeleton inside (USD)?"""
-
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, lambda: importer_api.probe_file(file))
-
-
 @router.get("/houdini/importer/variants")
 async def houdini_importer_variants(q: Annotated[ImporterEntityQuery, Depends()]) -> JsonDict:
     """Variant folders that exist on disk for the entity's step + task, default first."""
@@ -2710,18 +2631,6 @@ async def houdini_importer_variants(q: Annotated[ImporterEntityQuery, Depends()]
         None, lambda: importer_api.get_available_variants(project_path, _entity_of(q))
     )
     return {"variants": variants}
-
-
-@router.get("/houdini/importer/versions")
-async def houdini_importer_versions(q: Annotated[ImporterEntityQuery, Depends()]) -> JsonDict:
-    """Version labels on disk for the entity: 'live' first, then vNNN descending."""
-
-    project_path = _existing_project(q.project)
-    loop = asyncio.get_running_loop()
-    versions = await loop.run_in_executor(
-        None, lambda: importer_api.get_available_versions(project_path, _entity_of(q))
-    )
-    return {"versions": versions}
 
 
 @router.get(
@@ -2816,16 +2725,6 @@ async def houdini_exporter_export(req: HoudiniExporterRequest) -> JsonDict:
     )
 
 
-@router.get("/houdini/importer/open_hub")
-async def houdini_importer_open_hub() -> JsonDict:
-    """Best-effort stub — signal to open/focus the FLUX Hub.
-
-    Full integration with the Importer page is pending.
-    Returns ok=True unconditionally so the HDA callback never errors out.
-    """
-    return {"ok": True, "message": "Hub open requested (stub)"}
-
-
 @router.websocket("/ws/status")
 async def dcc_status_websocket(websocket: WebSocket) -> None:
     """Push DCC status every few seconds via WebSocket (probes run in parallel)."""
@@ -2837,28 +2736,6 @@ async def dcc_status_websocket(websocket: WebSocket) -> None:
             await asyncio.sleep(_STATUS_PUSH_S)
     except (WebSocketDisconnect, RuntimeError):
         pass
-
-
-# ── FLUX Shot node of the sequence scene (A5) ────────────────────────────────
-
-
-@router.get(
-    "/houdini/shot_switch/shots",
-    description=("Shots with a generated stage (ADR 0020): menus of the FLUX Shot node."),
-)
-async def houdini_shot_switch_shots(project: str) -> JsonDict:
-    from features.usd.api import list_stage_shots  # noqa: PLC0415  USD, loaded on use
-
-    project_path = _existing_project(project)
-    loop = asyncio.get_running_loop()
-    shots = await loop.run_in_executor(None, lambda: list_stage_shots(project_path))
-    from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
-
-    if actions_switch.portable_paths_enabled():
-        for s in shots:
-            s["live"] = paths.to_flux_token(s["live"])
-            s["files"] = {v: paths.to_flux_token(p) for v, p in s["files"].items()}
-    return {"shots": shots}
 
 
 # ── FLUX Shot light publish ────────────────────────────────────────

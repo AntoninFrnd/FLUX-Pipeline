@@ -310,6 +310,9 @@ export type WorkQuestion =
   | { kind: 'locked'; author: string; since: string }
   | { kind: 'other_scene'; scene: string; latest: string | null }
   | { kind: 'newer_version'; loaded: string; latest: string }
+  | { kind: 'unsaved'; scene: string }
+
+export type OpenedWork = { opened: true; version: string; scene: string } | { opened: false; questions: WorkQuestion[] }
 
 /** An asset (type, name) or a shot (seq, name) whose images are exported. */
 export interface ImageOwner { id: string; kind: 'asset' | 'shot'; name: string; type?: string; seq?: string }
@@ -1039,6 +1042,15 @@ export const api = {
   saveWork: (req: WorkTask & { software: WorkSoftware; port: number | null; comment: string; confirmed: boolean }) =>
     apiCall<{ saved: true; version: string; scene: string } | { saved: false; questions: WorkQuestion[] }>(
       'POST', '/work/save', req, 600000),
+
+  // A copy of a saved version, named as the next one, opens in the software. launch: it is not running, FLUX starts it.
+  resumeWork: (req: WorkTask & {
+    software: WorkSoftware; port: number | null; version: string; launch: boolean; confirmed: boolean
+  }) => apiCall<OpenedWork>('POST', '/work/resume', req, 600000),
+
+  // A new scene with the frame rate and the frames of the task, saved as its first version.
+  startWorkScene: (req: WorkTask & { software: WorkSoftware; port: number | null; confirmed: boolean }) =>
+    apiCall<OpenedWork>('POST', '/work/start-scene', req, 600000),
 
   // Merge a .hip into the open Houdini scene (never opened: no save can be overwritten).
   importSceneInHoudini: (project: string, rel_path: string, accept_license: boolean) =>

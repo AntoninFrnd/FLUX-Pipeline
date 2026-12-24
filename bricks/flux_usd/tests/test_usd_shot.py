@@ -316,7 +316,7 @@ class ShotRuleTests(ShotTestCase):
             del stage
             del files[winners[-1]]
 
-        expected = "render lighting overrides cullLod fx simulation crowd animation camera layout lod sequence"
+        expected = "render lighting overrides cullLod fx simulation animation camera layout lod sequence"
         self.assertEqual(winners, expected.split())
 
     def test_shot_turns_off_the_decor_of_the_sequence(self):
