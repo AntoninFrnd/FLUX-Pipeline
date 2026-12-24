@@ -1,4 +1,4 @@
-"""Open and write USD files, and follow the paths written in them.
+"""Open and write USD files, their groups included, and follow the paths written in them.
 
 A file is always read as an anonymous copy: the layer cache of USD would answer with an older content after a republish,
 and editing a cached layer would change the scene open in the DCC.
@@ -11,6 +11,7 @@ and editing a cached layer would change the scene open in the DCC.
 from __future__ import annotations
 
 import os
+import uuid
 from pathlib import Path, PureWindowsPath
 
 from pxr import Sdf, Tf, Usd, UsdUtils
@@ -74,6 +75,23 @@ def external_files(layer: Sdf.Layer, folder: Path) -> list[ExternalFile]:
     return files
 
 
+def define_group(layer: Sdf.Layer, path: Sdf.Path, kind: str = "group") -> None:
+    """A prim that sorts others. Without a kind on every group, no asset below counts as a model."""
+    prim = Sdf.CreatePrimInLayer(layer, path)
+    prim.specifier = Sdf.SpecifierDef
+    prim.typeName = "Xform"
+    prim.kind = kind
+
+
+def has_relative_path(file: Path, folder: Path) -> bool:
+    """False when *file* is on another drive than *folder*."""
+    try:
+        os.path.relpath(file, folder)
+    except ValueError:
+        return False
+    return True
+
+
 def write_layer(layer: Sdf.Layer, source_folder: Path, destination: Path) -> None:
     """Write *layer*, read from *source_folder*, with paths relative to the folder of *destination*."""
 
@@ -81,12 +99,16 @@ def write_layer(layer: Sdf.Layer, source_folder: Path, destination: Path) -> Non
         return _relative_path(path, source_folder, destination.parent)
 
     UsdUtils.ModifyAssetPaths(layer, relative)
+    # Written beside, then put in place in one move: nobody reads a half-written file, a failure keeps the old one.
+    temporary = destination.with_name(f"{destination.stem}.{uuid.uuid4().hex}{destination.suffix}")
     try:
-        is_written = layer.Export(str(destination))
-    except Tf.ErrorException as exc:
+        if not layer.Export(str(temporary)):
+            raise UsdFileError(f"{destination} cannot be written")
+        temporary.replace(destination)
+    except (Tf.ErrorException, OSError) as exc:
         raise UsdFileError(f"{destination} cannot be written: {exc}") from exc
-    if not is_written:
-        raise UsdFileError(f"{destination} cannot be written")
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _relative_path(path: str, source_folder: Path, result_folder: Path) -> str:
@@ -96,11 +118,9 @@ def _relative_path(path: str, source_folder: Path, result_folder: Path) -> str:
     if not path or not is_anchored:
         return path
 
-    try:
-        relative = Path(os.path.relpath(target, result_folder)).as_posix()
-    except ValueError:
-        # Another drive: no relative path exists, the check reports it.
+    if not has_relative_path(target, result_folder):
         return target.as_posix()
+    relative = Path(os.path.relpath(target, result_folder)).as_posix()
     return relative if relative.startswith("../") else f"./{relative}"
 
 
