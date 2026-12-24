@@ -15,6 +15,7 @@ import { TaskStatusBadge } from './TaskStatusBadge'
 import { EntityContextMenu } from './EntityContextMenu'
 import { ShotDeadlineBadge, useShotCalendar } from './ShotDeadlineBadge'
 import { DepartmentSortMenu, SequenceEditMenu } from './TrackingMenus'
+import { lightThumbnail } from './entityImages'
 import { productionRowGroups, type DepartmentSort, type PersonalSort } from './tableRows'
 import { entityDeadline } from './taskPriority'
 import { previewCandidates, previewSources, type PreviewSource } from './previewEdit'
@@ -356,7 +357,7 @@ function Thumbnail({ project, entity, locked, onChange, previewMenu }: { project
     setBusy(true)
     try {
       const rel_path = `_production/thumbnails/${entity.id}`
-      const result = await api.depositRef(project, rel_path, file)
+      const result = await api.depositRef(project, rel_path, await lightThumbnail(file))
       onChange({ rel_path, file: `${result.version}${result.ext}` })
     } catch (e) { toast.error(e instanceof Error ? e.message : tr('Import de miniature impossible', 'Could not import the thumbnail')) }
     finally { setBusy(false); if (input.current) input.current.value = '' }

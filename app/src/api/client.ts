@@ -311,6 +311,9 @@ export type WorkQuestion =
   | { kind: 'other_scene'; scene: string; latest: string | null }
   | { kind: 'newer_version'; loaded: string; latest: string }
 
+/** An asset (type, name) or a shot (seq, name) whose images are exported. */
+export interface ImageOwner { id: string; kind: 'asset' | 'shot'; name: string; type?: string; seq?: string }
+
 export const api = {
   // Settings
   getSettings: () =>
@@ -1391,6 +1394,9 @@ export const api = {
     apiCall<{ ok: boolean; version: string; file: string }>(
       'POST', `/production/${encodeURIComponent(project)}/ref/restore`, { rel_path: relPath, name }),
 
+  exportImages: (project: string, owners: ImageOwner[], destDir: string) =>
+    apiCall<{ folder: string; count: number }>(
+      'POST', `/production/${encodeURIComponent(project)}/images/export`, { owners, dest_dir: destDir }),
   exportRef: (project: string, relPath: string, name: string, destPath: string) =>
     apiCall<{ ok: boolean; dest: string }>(
       'POST', `/production/${encodeURIComponent(project)}/ref/export`,

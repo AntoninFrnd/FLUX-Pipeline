@@ -11,7 +11,7 @@ import textwrap
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from core import config
 from core.constants import JSON_MODIF_LOG
@@ -898,6 +898,19 @@ async def archive_token(project: str, payload: ArchiveTokenRequest) -> dict[str,
 # ── Reference media (/ref embed zone) ─────────────────────────────────────────
 
 
+class ImageOwnerIn(BaseModel):
+    id: str
+    kind: Literal["asset", "shot"]
+    name: str
+    type: str = ""
+    seq: str = ""
+
+
+class ImagesExport(BaseModel):
+    owners: list[ImageOwnerIn]
+    dest_dir: str  # absolute folder chosen via the OS dialog
+
+
 class RefExport(BaseModel):
     rel_path: str = ""
     name: str  # live.<ext> or vNNN.<ext>
@@ -1122,6 +1135,24 @@ async def restore_ref_version(project: str, payload: RefFileOp) -> dict[str, Any
         raise HTTPException(status_code=404, detail="Fichier introuvable") from exc
 
 
+@router.post("/{project}/images/export")
+async def export_images(project: str, payload: ImagesExport) -> dict[str, Any]:
+    """Copy the thumbnail and the references of assets and shots to a new folder of *dest_dir*."""
+    _ensure_project(project)
+    owners = [_image_owner(owner) for owner in payload.owners]
+    images = prod.image_export()
+    loop = asyncio.get_running_loop()
+    try:
+        result = await loop.run_in_executor(
+            None, lambda: images.export(get_project_path(project), owners, Path(payload.dest_dir))
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Dossier introuvable") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return {"folder": str(result.folder), "count": result.count}
+
+
 @router.post("/{project}/ref/export")
 async def export_ref(project: str, payload: RefExport) -> dict[str, Any]:
     """Copy a ref file to a user-chosen destination (download button)."""
@@ -1143,6 +1174,10 @@ async def export_ref(project: str, payload: RefExport) -> dict[str, Any]:
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
+
+
+def _image_owner(owner: ImageOwnerIn) -> prod.ImageOwner:
+    return prod.ImageOwner(**owner.model_dump())
 
 
 def _fingerprint(production: dict[str, Any]) -> tuple[Any, ...]:

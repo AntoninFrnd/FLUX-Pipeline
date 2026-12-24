@@ -64,6 +64,7 @@ from flux_production.infrastructure.entity_folders import (
 from flux_production.infrastructure.ffmpeg import find_ffmpeg
 from flux_production.services.disk_sync import DiskSync, row_steps
 from flux_production.services.entity_archive import EntityArchive
+from flux_production.services.image_export import ExportedImages, ImageExport, ImageOwner
 from flux_production.services.montage import export_montage
 from flux_production.services.plannings import COLLECTION, Plannings, StaleProductionError
 from flux_production.services.ref_media import RefMedia
@@ -82,6 +83,9 @@ __all__ = [
     "Document",
     "DocumentStore",
     "EntityArchive",
+    "ExportedImages",
+    "ImageExport",
+    "ImageOwner",
     "LockedError",
     "ModifLog",
     "Plannings",
