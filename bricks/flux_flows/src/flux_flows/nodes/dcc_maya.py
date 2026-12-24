@@ -290,12 +290,15 @@ def may_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         with contextlib.suppress(OSError):
             result_path.unlink()
     levels = {"ERROR": "error", "WARNING": "warn"}
+    warnings: list[str] = []
     for rec in logs:
-        ctx.log(f"[Maya] {rec.get('msg', '')}", levels.get(str(rec.get("level")).upper(), "info"))
+        level = levels.get(str(rec.get("level")).upper(), "info")
+        ctx.log(f"[Maya] {rec.get('msg', '')}", level)
+        if level == "warn":
+            warnings.append(str(rec.get("msg", "")))
     if not resp.get("ok") or not out.exists():
         reason = " | ".join(errors) or resp.get("error") or "fichier absent"
         raise NodeError(f"export Maya échoué : {reason}")
-    warnings = [str(rec.get("msg", "")) for rec in logs if str(rec.get("level")).upper() == "WARNING"]
     return {"files": [str(out)], "warnings": warnings}
 
 

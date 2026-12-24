@@ -54,7 +54,9 @@ FORMATS = {
 }
 
 # PythonModule of the HDA (runs inside Houdini).
-MODULE_FUNCTIONS: str = MODULE_BASE + '''
+MODULE_FUNCTIONS: str = (
+    MODULE_BASE
+    + '''
 import threading
 
 def _pval(node, name):
@@ -120,7 +122,8 @@ def menu_seq(node):
 def menu_shot(node):
     seq = _pval(node, "flux_seq")
     keys = (_tokens(node).get("shot") or {}).keys()
-    return _menu(sorted(k.split("/", 1)[1] for k in keys if "/" in k and k.split("/", 1)[0] == seq), "choisis un projet")
+    shots = sorted(k.split("/", 1)[1] for k in keys if "/" in k and k.split("/", 1)[0] == seq)
+    return _menu(shots, "choisis un projet")
 
 def menu_step(node):
     return _menu(list(_tokens(node).get("step_shot" if _is_shot(node) else "step") or []), "choisis un projet")
@@ -267,6 +270,7 @@ def on_loaded(node):
     flux_set_job(hou.hipFile.path())
     _prefetch(node)
 '''.replace("__FORMATS__", repr(FORMATS)).replace("__BACKEND__", repr(str(Path(__file__).resolve().parents[3])))
+)
 
 
 # Where the build container lives, per context.

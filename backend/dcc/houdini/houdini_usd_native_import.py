@@ -64,7 +64,7 @@ def import_usd(file: str, name: str) -> list[str]:
 def _scene_path(file: str) -> str:
     """*file* as the scene keeps it: "$JOB/..." inside the project, so it opens without FLUX."""
     project_root: dict[str, Any] = {}
-    exec(PROJECT_ROOT_CODE, project_root)  # noqa: S102 - the code the HDAs embed
+    exec(PROJECT_ROOT_CODE, project_root)  # the code the HDAs embed
     return project_root["flux_scene_path"](file)
 
 

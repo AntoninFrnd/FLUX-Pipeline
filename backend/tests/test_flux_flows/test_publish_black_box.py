@@ -64,7 +64,7 @@ class PublishBlackBox(unittest.TestCase):
 
         def runner(**kwargs):
             seen.update(kwargs, thread=threading.current_thread().name)
-            return live
+            return {"path": live, "warnings": []}
 
         cmds = FakeCmds()
         saved = install_fake_maya(cmds)
