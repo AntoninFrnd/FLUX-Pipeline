@@ -11,6 +11,7 @@ import { schemaForExt, defaultOptions } from '../lib/mayaExportOptions'
 import { houdiniSchemaForExt } from '../lib/houdiniExportOptions'
 import { ANIMATED_PRESETS, USD_PRESET_SCHEMAS, defaultPresetOptions, nativeDepartment, presetForStep, exportedAttrs } from '../lib/usdPresetOptions'
 import type { UsdPreset } from '../lib/usdPresetOptions'
+import { assetMessages } from '../lib/usdPublish'
 import { zbrushSchemaForExt, defaultZbrushOptions } from '../lib/zbrushExportOptions'
 import { nukeSchemaForExt, defaultNukeOptions } from '../lib/nukeExportOptions'
 import { photoshopSchemaForExt, defaultPhotoshopOptions } from '../lib/photoshopExportOptions'
@@ -1381,7 +1382,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         if (res.success) toast.success(publishedMessage(tr, filename, '.usd', res.version))
         else toast.warning(res.message)
         res.warnings.forEach(w => toast.warning(w))
-        res.component?.waiting.forEach(w => toast.warning(tr(`L'asset garde ses versions d'avant : ${w}`, `The asset keeps its previous versions: ${w}`)))
+        assetMessages(tr, res.component).forEach(message => toast.warning(message))
       } catch (e) {
         const refused = usdRefusal(e)
         if (!refused) throw e

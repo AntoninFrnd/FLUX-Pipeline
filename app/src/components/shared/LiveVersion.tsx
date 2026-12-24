@@ -38,7 +38,8 @@ export function LiveVersion({ entity, traits, label }: { entity: EntityRef; trai
   const unlock = async () => {
     setBusy(true)
     try {
-      await contracts.unlockLive(entity, traits)
+      const state = await contracts.unlockLive(entity, traits)
+      state.warnings.forEach(warning => toast.warning(warning))
       refresh()
     } catch (e) {
       toast.error((e as Error).message)
@@ -83,7 +84,8 @@ function LockForm({ entity, traits, current, onClose, onLocked }: {
   const send = async (acceptMissing: boolean): Promise<void> => {
     const lock = { version, reason: reason.trim(), accept_missing: acceptMissing }
     try {
-      await contracts.lockLive(entity, traits, lock)
+      const state = await contracts.lockLive(entity, traits, lock)
+      state.warnings.forEach(warning => toast.warning(warning))
       onLocked()
     } catch (e) {
       const missing = (e as { detail?: { missing_formats?: string[] } }).detail?.missing_formats
