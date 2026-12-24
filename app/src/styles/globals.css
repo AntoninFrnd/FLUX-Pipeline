@@ -259,6 +259,14 @@ input[type="checkbox"]:checked::before, input[type="radio"]:checked::before { tr
 input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
 input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cursor: default; }
 
+/* Native lists: one arrow, whatever colours the page gives them. */
+select {
+  appearance: none; padding-right: 26px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238f8c88' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 9px center !important;
+}
+select option { background: var(--paper-2); color: var(--ink); }
+
 /* A checkbox and its words, on one line. */
 .check-label { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-2); cursor: pointer; user-select: none; }
 .check-label:hover { color: var(--ink); }
@@ -550,6 +558,18 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .side-col { box-sizing: border-box; flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; background: var(--paper-2); border-right: 1px solid var(--rule-2); }
 .side-col.right { border-right: 0; border-left: 1px solid var(--rule-2); }
 
+/* A line to pick in a side column: name, state on the right, detail below. */
+.pick-row { display: flex; flex-direction: column; gap: 3px; width: 100%; box-sizing: border-box; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); font: 11.5px var(--sans); text-align: left; cursor: pointer; }
+.pick-row:hover { background: var(--rule); }
+.pick-row.active { background: var(--accent-soft); }
+.pick-row > span:first-child { display: flex; align-items: center; gap: 7px; width: 100%; }
+.pick-row b { flex: 1; min-width: 0; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-row.active b, .pick-row.active svg { color: var(--accent-hi); }
+.pick-row small { padding-left: 19px; font-size: 11px; color: var(--ink-4); }
+
+/* What a page says when it has nothing to show. */
+.page-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 20px; font-size: 12px; line-height: 1.5; text-align: center; color: var(--ink-3); }
+
 /* Title of a list inside a page. */
 .list-head { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 42px; padding: 6px 14px; flex-shrink: 0; border-bottom: 1px solid var(--rule); }
 
@@ -562,6 +582,10 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .page-tab:hover { color: var(--ink); }
 .page-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; }
 .page-tab[aria-selected="true"]::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); }
+.page-tab[draggable="true"] { flex: 0 1 180px; min-width: 80px; cursor: grab; }
+.page-tab[draggable="true"].drop { background: var(--accent-soft); }
+.page-tab > button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink-4); cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.page-tab > button:hover, .page-tab > button.on { color: var(--accent-hi); background: var(--rule); }
 .page-tab:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: -4px; }
 
 /* ── Task panel (2026-11-06): beside the current view, folded sections ── */

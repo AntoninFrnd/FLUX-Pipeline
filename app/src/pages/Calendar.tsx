@@ -87,9 +87,9 @@ const btn = (primary = false, danger = false): CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '5px 10px', fontSize: 11,
   borderRadius: 6, cursor: 'pointer', fontFamily: 'var(--sans)',
   border: `1px solid ${danger ? 'var(--err)' : primary ? 'var(--accent)' : 'var(--rule-2)'}`,
-  background: primary && !danger ? 'var(--accent)' : 'var(--paper-2)',
+  background: primary && !danger ? 'var(--accent)' : 'var(--paper)',
   fontWeight: primary && !danger ? 700 : undefined,
-  color: danger ? 'var(--err)' : primary ? 'var(--on-accent)' : 'var(--accent-hi)',
+  color: danger ? 'var(--err)' : primary ? 'var(--on-accent)' : 'var(--ink-2)',
 })
 const input: CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '5px 8px', fontSize: 11.5, borderRadius: 6,
@@ -1157,7 +1157,7 @@ export function Calendar() {
       </div>
 
       {/* side panel */}
-      <div style={{ width: 300, flexShrink: 0, borderLeft: '1px solid var(--rule)', background: 'var(--paper-2)', overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="side-col right" style={{ width: 280, overflowY: 'auto', padding: 14, gap: 16 }}>
         {creating && (
           <CreateForm key={`${project}:${shotScope ? sequence + shot : ''}`} project={project} me={me} users={users} range={creating} initialLink={shotScope ? `${sequence} ${shot}` : ''}
                       onCancel={() => setCreating(null)}

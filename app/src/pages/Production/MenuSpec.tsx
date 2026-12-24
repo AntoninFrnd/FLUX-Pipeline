@@ -350,18 +350,15 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
-      <div role="tablist" aria-label={tr('Onglets de production', 'Production tabs')} style={{
-        display: 'flex', alignItems: 'flex-end',
-        padding: '2px 6px 0',
-        borderBottom: '1px solid var(--rule)', background: 'var(--paper)',
-        overflowX: 'auto', flexShrink: 0,
-      }}>
-        {displayedTabs.map((tab, i) => (
+      {/* One tab alone says nothing: the bar shows from the second one. */}
+      {displayedTabs.length > 1 && <div className="page-toolbar" style={{ flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }}>
+      <div role="tablist" className="page-tabs" style={{ minWidth: 0, flex: 1 }} aria-label={tr('Onglets de production', 'Production tabs')}>
+        {displayedTabs.map(tab => (
           <TabChip
             key={tab.key}
             tab={tab}
             entityTable={Boolean(entityView)}
-            rootLabel={main ? 'Main' : undefined}
+            rootLabel={main ? tr('Tableau', 'Table') : undefined}
             state={state}
             selectedRes={selectedRes}
             active={tab.key === activeKey}
@@ -370,10 +367,10 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
             onClose={() => closeTab(tab.key)}
             onTogglePin={() => togglePin(tab)}
             onReorder={(fromKey, toKey) => reorderTab(fromKey, toKey)}
-            index={i}
           />
         ))}
       </div>
+      </div>}
 
       <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0 }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
@@ -465,7 +462,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 }
 
 // ── tab chip ────────────────────────────────────────────────────────────────
-function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, onTogglePin, onReorder, index, rootLabel, entityTable }: {
+function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, onTogglePin, onReorder, rootLabel, entityTable }: {
   entityTable?:   boolean
   rootLabel?:     string
   tab:            Tab
@@ -477,58 +474,56 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
   onClose:        () => void
   onTogglePin:    () => void
   onReorder:      (fromKey: string, toKey: string) => void
-  index:          number
 }) {
   const { tr } = useTr()
-  const { label, color, sub } = useMemo(() => {
-    if (tab.kind === 'settings') return { label: tr('Paramètres', 'Settings'), color: 'var(--accent)', sub: '' }
-    if (tab.kind === 'timeline') return { label: 'Timeline', color: 'var(--accent)', sub: '' }
+  const { label, sub } = useMemo(() => {
+    if (tab.kind === 'settings') return { label: tr('Paramètres', 'Settings'), sub: '' }
+    if (tab.kind === 'timeline') return { label: 'Timeline', sub: '' }
     if (tab.kind === 'root') {
-      if (rootLabel) return { label: rootLabel, color: 'var(--accent)', sub: '' }
-      if (!selectedRes) return { label: tr('Tâches', 'Tasks'), color: 'var(--accent)', sub: '' }
+      if (rootLabel) return { label: rootLabel, sub: '' }
+      if (!selectedRes) return { label: tr('Tâches', 'Tasks'), sub: '' }
       const shim = toAssetShim(selectedRes)
       return {
-        label: `${shim.type}${shim.type ? ' · ' : ''}${shim.name}`,
-        color: 'var(--accent)', sub: '',
+        label: `${shim.type}${shim.type ? ' · ' : ''}${shim.name}`, sub: '',
       }
     }
     if (tab.kind === 'assets') {
       const n = selectedRes && (selectedRes.kind === 'shot' || selectedRes.kind === 'seq')
         ? (selectedRes.entity.assets?.length ?? 0) : 0
-      return { label: tr(`ASSETS LIÉS · ${n}`, `LINKED ASSETS · ${n}`), color: 'var(--prod-shot)', sub: '' }
+      return { label: tr(`ASSETS LIÉS · ${n}`, `LINKED ASSETS · ${n}`), sub: '' }
     }
     if (tab.kind === 'entityRoot') {
       const res = resolveEntity(state, tab.entityId)
       const shim = res ? toAssetShim(res) : null
       return {
         label: shim ? `${shim.type}${shim.type ? ' · ' : ''}${shim.name}` : '—',
-        color: 'var(--accent)', sub: entityTable && res && res.kind !== 'seq' ? res.kind : 'tasks',
+        sub: entityTable && res && res.kind !== 'seq' ? res.kind : 'tasks',
       }
     }
-    return { label: '—', color: 'var(--accent)', sub: '' }
+    return { label: '—', sub: '' }
   }, [tab, state, selectedRes, rootLabel, entityTable])
 
-  const draggable = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && tab.kind !== 'settings'
-  const closable = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline'
-  const pinnable = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && tab.kind !== 'settings'
+  const ofEntity = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && tab.kind !== 'settings'
+  const closable = ofEntity || tab.kind === 'settings'
   const [dragOver, setDragOver] = useState(false)
 
   return (
     <div
       role="tab"
+      className={dragOver ? 'page-tab drop' : 'page-tab'}
       aria-selected={active}
       tabIndex={0}
       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect() } }}
       onClick={onSelect}
-      draggable={draggable}
+      draggable={ofEntity}
       onDragStart={e => {
-        if (!draggable) return
+        if (!ofEntity) return
         e.dataTransfer.effectAllowed = 'move'
         e.dataTransfer.setData('text/flux-tab-key', tab.key)
       }}
       onDragOver={e => {
         if (!e.dataTransfer.types.includes('text/flux-tab-key')) return
-        if (!draggable) return
+        if (!ofEntity) return
         e.preventDefault(); e.dataTransfer.dropEffect = 'move'
         setDragOver(true)
       }}
@@ -536,75 +531,29 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
       onDrop={e => {
         setDragOver(false)
         const from = e.dataTransfer.getData('text/flux-tab-key')
-        if (from && from !== tab.key && draggable) {
+        if (from && from !== tab.key && ofEntity) {
           e.preventDefault(); e.stopPropagation()
           onReorder(from, tab.key)
         }
       }}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: '6px 12px 5px',
-        marginRight: 2, marginBottom: -1,
-        borderTopLeftRadius: 8, borderTopRightRadius: 8,
-        borderTop: `3px solid ${active ? color : 'transparent'}`,
-        borderLeft: '1px solid var(--rule)',
-        borderRight: '1px solid var(--rule)',
-        borderBottom: active ? '1px solid var(--paper-2)' : '1px solid var(--rule)',
-        background: active
-          ? 'var(--paper-2)'
-          : dragOver ? 'color-mix(in oklch, var(--accent) 12%, transparent)' : 'var(--paper)',
-        color: active ? 'var(--ink)' : 'var(--ink-3)',
-        cursor: draggable ? 'grab' : 'pointer',
-        userSelect: 'none',
-        fontFamily: 'var(--sans)', fontSize: 11, fontWeight: active ? 600 : 500,
-        flex: (tab.kind === 'root' || tab.kind === 'assets' || tab.kind === 'timeline' || tab.kind === 'settings') ? '0 0 auto' : '1 1 100px',
-        minWidth: (tab.kind === 'root' || tab.kind === 'assets' || tab.kind === 'timeline' || tab.kind === 'settings') ? undefined : 70,
-        maxWidth: (tab.kind === 'root' || tab.kind === 'assets' || tab.kind === 'timeline' || tab.kind === 'settings') ? undefined : 200,
-        minHeight: 0, overflow: 'hidden',
-        position: 'relative', zIndex: active ? 2 : 1,
-      }}
       title={label + (sub ? ` · ${sub}` : '')}
     >
-      {tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && (
-        <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, flexShrink: 0 }} />
-      )}
-      <span style={{
-        fontFamily: 'var(--sans)', fontSize: 11, letterSpacing: '0.02em',
-        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        flex: '1 1 auto', minWidth: 0,
-      }}>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', flex: '1 1 auto', minWidth: 0 }}>
         {label}{sub ? ` · ${sub}` : ''}
       </span>
-      {pinnable && (
-        <button
+      {ofEntity && (
+        <button type="button" className={pinned ? 'on' : ''}
           onClick={e => { e.stopPropagation(); onTogglePin() }}
           title={pinned ? tr('Désépingler', 'Unpin') : tr('Épingler', 'Pin')}
-          style={{
-            width: 15, height: 15, borderRadius: 3, border: 'none',
-            background: 'transparent',
-            color: pinned ? 'var(--accent-hi)' : 'var(--ink-4)',
-            cursor: 'pointer', flexShrink: 0,
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          }}
         >
-          <Pin size={9} strokeWidth={2} fill={pinned ? 'var(--accent)' : 'none'} />
+          <Pin size={10} strokeWidth={2} fill={pinned ? 'currentColor' : 'none'} />
         </button>
       )}
       {closable && (
-        <button
-          onClick={e => { e.stopPropagation(); onClose() }}
-          title={tr('Fermer', 'Close')}
-          style={{
-            width: 15, height: 15, borderRadius: 3, border: 'none',
-            background: 'transparent', color: 'var(--ink-3)', cursor: 'pointer',
-            flexShrink: 0,
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          <X size={9} strokeWidth={2} />
+        <button type="button" onClick={e => { e.stopPropagation(); onClose() }} title={tr('Fermer', 'Close')}>
+          <X size={11} strokeWidth={2} />
         </button>
       )}
-      <span style={{ display: 'none' }}>{index}</span>
     </div>
   )
 }

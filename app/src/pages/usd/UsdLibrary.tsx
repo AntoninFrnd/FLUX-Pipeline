@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, Boxes, RefreshCw, Copy, AlertTriangle, Search, Pencil, Check, X, Trash2, FolderOpen, ClipboardList, Plus, CopyPlus, Upload } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Btn, SecTitle, Pill } from '../../components/shared/ui'
+import { Btn, SecTitle, PageTabs, Pill } from '../../components/shared/ui'
 import { api } from '../../api/client'
 import type {
   UsdAssemblyInfo, UsdAssemblyOp, UsdComponentInfo, UsdComposition, UsdLibrary as Library, UsdPrimNode,
@@ -131,21 +131,19 @@ export function UsdLibrary({ project, projects, onProject }: {
   return (
     <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
       {/* ── left: list ─────────────────────────────────────────────────────── */}
-      <div style={{ width: 320, flexShrink: 0, borderRight: '1px solid var(--rule)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <div style={{ padding: '12px 14px 8px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="side-col" style={{ width: 320 }}>
+        <div className="page-toolbar" style={{ padding: '8px 12px' }}>
+          <PageTabs value={tab} onChange={switchTab} tabs={[
+            { id: 'components', label: `${tr('usd.lib.components')} ${lib ? lib.components.length : ''}` },
+            { id: 'assemblies', label: `${tr('usd.lib.assemblies')} ${lib ? lib.assemblies.length : ''}` },
+          ]} />
+          <div style={{ flex: 1 }} />
+          <Btn sm ghost title={tr('usd.lib.refresh')} onClick={load}>
+            <RefreshCw size={12} strokeWidth={2} style={loading ? { animation: 'spin 1s linear infinite' } : undefined} />
+          </Btn>
+        </div>
+        <div style={{ padding: '12px 12px 8px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {projectPicker}
-          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <Pill active={tab === 'components'} onClick={() => switchTab('components')} style={{ cursor: 'pointer' }}>
-              {tr('usd.lib.components')} {lib ? lib.components.length : ''}
-            </Pill>
-            <Pill active={tab === 'assemblies'} onClick={() => switchTab('assemblies')} style={{ cursor: 'pointer' }}>
-              {tr('usd.lib.assemblies')} {lib ? lib.assemblies.length : ''}
-            </Pill>
-            <div style={{ flex: 1 }} />
-            <Btn sm ghost title={tr('usd.lib.refresh')} onClick={load}>
-              <RefreshCw size={11} strokeWidth={2} style={loading ? { animation: 'spin 1s linear infinite' } : undefined} />
-            </Btn>
-          </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <Search size={11} strokeWidth={2} color="var(--ink-4)" style={{ position: 'absolute', left: 8, top: 8 }} />
@@ -238,7 +236,7 @@ export function UsdLibrary({ project, projects, onProject }: {
           <AssemblyDetail project={project} asm={selAssembly} components={lib?.components ?? []}
             onOpenComponent={n => goTo('components', n)} onChanged={load} />
         ) : (
-          <div className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('usd.lib.pick')}</div>
+          <div className="page-empty" style={{ height: '100%', boxSizing: 'border-box' }}>{tr('usd.lib.pick')}</div>
         )}
       </div>
     </div>
@@ -257,18 +255,10 @@ function ListRow({ active, onClick, icon, title, meta, sub }: {
   active: boolean; onClick: () => void; icon: React.ReactNode; title: string; meta: React.ReactNode; sub: string
 }) {
   return (
-    <div onClick={onClick} className="row" style={{
-      padding: '6px 8px', borderRadius: 5, cursor: 'pointer',
-      background: active ? 'var(--accent-soft)' : undefined,
-      display: 'flex', flexDirection: 'column', gap: 2,
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: active ? 'var(--accent-hi)' : 'var(--ink-3)' }}>
-        {icon}
-        <span style={{ fontSize: 11.5, fontWeight: 500, color: active ? 'var(--accent-hi)' : 'var(--ink)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
-        {meta}
-      </div>
-      <span className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)', paddingLeft: 18 }}>{sub}</span>
-    </div>
+    <button type="button" onClick={onClick} className={active ? 'pick-row active' : 'pick-row'}>
+      <span>{icon}<b>{title}</b>{meta}</span>
+      <small>{sub}</small>
+    </button>
   )
 }
 
@@ -645,10 +635,8 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
 function DetailTabs({ tabs, tab, onTab }: { tabs: DetailTab[]; tab: DetailTab; onTab: (t: DetailTab) => void }) {
   const { t: tr } = useI18n()
   return (
-    <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--rule)', paddingBottom: 6 }}>
-      {tabs.map(t => (
-        <Pill key={t} active={tab === t} onClick={() => onTab(t)} style={{ cursor: 'pointer' }}>{tr(`usd.tab.${t}`)}</Pill>
-      ))}
+    <div style={{ borderBottom: '1px solid var(--rule-2)', paddingTop: 8 }}>
+      <PageTabs value={tab} onChange={onTab} tabs={tabs.map(t => ({ id: t, label: tr(`usd.tab.${t}`) }))} />
     </div>
   )
 }
