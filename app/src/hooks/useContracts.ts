@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { contracts } from '../api/contracts'
-import { refId, type Entity, type EntityKind, type EntityRef, type Task, type TraitsQuery, type Version } from '../lib/contracts'
+import { refId, type Entity, type EntityKind, type EntityRef, type LiveState, type Task, type TraitsQuery, type Version } from '../lib/contracts'
 
 export interface ContractError { message: string; status: number | null }
 
@@ -66,6 +66,12 @@ export function useTasks(ref: EntityRef | null): ContractQuery<Task[]> {
 /** Published versions of *ref* for *traits* (null = idle), oldest first. */
 export function useVersions(ref: EntityRef | null, traits: TraitsQuery | null): ContractQuery<Version[]> {
   const key = ref === null || traits === null ? null
-    : `versions|${ref.project}|${refId(ref)}|${traits.step}|${traits.task ?? ''}|${traits.format ?? ''}`
+    : `versions|${ref.project}|${refId(ref)}|${traits.step}|${traits.task ?? ''}|${traits.variant ?? ''}|${traits.format ?? ''}`
   return useContractQuery(key, () => contracts.listVersions(ref as EntityRef, traits as TraitsQuery).then(r => r.versions))
+}
+
+/** Live version of *ref* for *traits*. */
+export function useLive(ref: EntityRef, traits: TraitsQuery): ContractQuery<LiveState> {
+  const key = `live|${ref.project}|${refId(ref)}|${traits.step}|${traits.task ?? ''}|${traits.variant ?? ''}`
+  return useContractQuery(key, () => contracts.getLive(ref, traits))
 }

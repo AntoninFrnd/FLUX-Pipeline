@@ -8,7 +8,8 @@
 import { apiCall } from './client'
 import {
   entityPath, query,
-  type Entity, type EntityKind, type EntityList, type EntityRef, type Location, type PersonList,
+  type Entity, type EntityKind, type EntityList, type EntityRef, type LiveState, type Location, type LockRequest,
+  type PersonList,
   type ProjectTaskList,
   type TaskList,
   type TraitsQuery, type VersionList,
@@ -50,6 +51,23 @@ export const contracts = {
     const [path, qs] = splitQuery(entityPath(ref, { ...traits }))
     return apiCall<VersionList>('GET', `/locations/${p(ref.project)}${path}/versions${qs}`, undefined, TIMEOUT)
   },
+
+  /** Live version of a task, every format at once; 404 when nothing is published. */
+  getLive: (ref: EntityRef, traits: TraitsQuery) =>
+    apiCall<LiveState>('GET', liveUrl(ref, traits), undefined, TIMEOUT),
+
+  /** Keep live on a chosen version; 409 lists the formats that version lacks. */
+  lockLive: (ref: EntityRef, traits: TraitsQuery, lock: LockRequest) =>
+    apiCall<LiveState>('PUT', liveUrl(ref, traits), lock),
+
+  /** Live goes back to the newest version. */
+  unlockLive: (ref: EntityRef, traits: TraitsQuery) =>
+    apiCall<LiveState>('DELETE', liveUrl(ref, traits)),
+}
+
+function liveUrl(ref: EntityRef, traits: TraitsQuery): string {
+  const [path, qs] = splitQuery(entityPath(ref, { ...traits }))
+  return `/locations/${p(ref.project)}${path}/live${qs}`
 }
 
 function splitQuery(path: string): [string, string] {

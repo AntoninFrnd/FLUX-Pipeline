@@ -27,6 +27,8 @@ import type {
 import { expandFluxPath, taskColorFromName } from './util'
 import { notifyRefChange } from './previewSourceStore'
 import { publishLabel, publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
+import { LiveVersionsOfFiles } from '../../components/shared/LiveVersion'
+import { makeRef, type EntityRef } from '../../lib/contracts'
 import { OpenInMenu } from '../../components/shared/OpenInMenu'
 import { WorkFiles, workTask } from './WorkFiles'
 
@@ -77,6 +79,11 @@ export function TaskDetail({
 
   const sortedPublishes = sortPublishes(publishes)
   const latestPublish = sortedPublishes[0] ?? null
+  const publishedFiles = sortedPublishes.map(p => p.file)
+  // A sequence has no publish address; a shot shim carries its sequence in "type".
+  const entity: EntityRef | null = !project || entityKind === 'seq' ? null
+    : entityKind === 'asset' ? makeRef(project, 'asset', asset.name)
+    : makeRef(project, 'shot', asset.name, makeRef(project, 'sequence', asset.type))
   // Version picker: the publish whose note and comments are shown (newest by default).
   const [publishId, setPublishId] = useState(() => publishOfVersion(sortedPublishes, initialVersion)?.id ?? '')
   const selPublish = sortedPublishes.find(p => p.id === publishId) ?? latestPublish
@@ -349,6 +356,7 @@ export function TaskDetail({
 
         <Fold id="publishes" label={t('prod.recentPublishes')} count={sortedPublishes.length}>
           {!latestPublish && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{t('prod.noPublishes')}</div>}
+          {entity && <LiveVersionsOfFiles entity={entity} files={publishedFiles} />}
           {selPublish && (
             <PublishRow
               p={selPublish}
@@ -407,6 +415,7 @@ export function TaskDetail({
         <PublishListModal
           title={`${t('prod.recentPublishes')}${subtaskFilter ? ` · ${subtaskFilter}` : ` · ${task.name}`}`}
           publishes={sortedPublishes}
+          entity={entity}
           color={color}
           onClose={() => setPublishListOpen(false)}
           onOpen={openInFolderManager}
@@ -659,9 +668,10 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
 }
 
 // ── all-recent-publishes modal (newest first, by date) ───────────────────────
-function PublishListModal({ title, publishes, color, onClose, onOpen, onCopy, onExplorer }: {
+function PublishListModal({ title, publishes, entity, color, onClose, onOpen, onCopy, onExplorer }: {
   title:      string
   publishes:  ProductionPublish[]
+  entity:     EntityRef | null
   color:      string
   onClose:    () => void
   onOpen:     (p: ProductionPublish) => void
@@ -706,6 +716,7 @@ function PublishListModal({ title, publishes, color, onClose, onOpen, onCopy, on
           {publishes.length === 0 && (
             <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>—</div>
           )}
+          {entity && <LiveVersionsOfFiles entity={entity} files={publishes.map(p => p.file)} />}
           {publishes.map(p => (
             <PublishRow
               key={p.id}
