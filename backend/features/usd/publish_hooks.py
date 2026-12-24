@@ -5,7 +5,7 @@
 #   0. contract check of the version (USD strategy R3, warn only, modif_logs.json);
 #   1. purpose=proxy geometry beside the IMMUTABLE version (opt-in), so the asset can
 #      reference it instead of the raw render mesh;
-#   2. the asset's USD (component) is refreshed from its departments;
+#   2. the asset is assembled again from the live files of its departments;
 #   3. a shot department publish regenerates the shot stage (ADR 0020).
 # Never raises: a publish that reached disk must not fail afterwards.
 
@@ -13,8 +13,14 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from core.logger import get_logger
+from core.project_setup import is_project_root
+from flux_naming.naming import parse_filename
+
+if TYPE_CHECKING:
+    from flux_usd import BuildReport
 
 log = get_logger("usd.publish_hooks")
 
@@ -125,17 +131,25 @@ def check_publish(dest_folder: Path, base: str, version_path: Path | None,
     return [{"level": i.level, "msg": i.msg, "prim": i.prim} for i in issues]
 
 
-def after_usd_publish(dest_folder: Path, base: str, ext: str,
-                      version_path: Path | None, *, user: str = "") -> dict:
-    """Contract check + proxy + component / shot stage refresh for a freshly published
-    USD. {"issues", "proxy", "component", "shot"}."""
-    out: dict = {"issues": [], "proxy": None, "component": None, "shot": None}
+def after_usd_publish(
+    dest_folder: Path, base: str, ext: str, version_path: Path | None, *, user: str = ""
+) -> dict[str, Any]:
+    """Everything that follows a USD publish: {"issues", "proxy", "asset", "asset_problem", "component", "shot"}.
+
+    "asset" is the BuildReport of the assembled asset, None when there is none or when it failed: "asset_problem" then
+    says why.
+    """
+    out: dict[str, Any] = {
+        "issues": [], "proxy": None, "asset": None, "asset_problem": "", "component": None, "shot": None,
+    }
     if str(ext).lower() not in USD_EXTS:
         return out
     out["issues"] = check_publish(dest_folder, base, version_path, user=user)
     try:
         if _has_render_geometry(base):
             out["proxy"] = generate_proxy_layer(version_path)
+        out["asset"], out["asset_problem"] = refresh_asset(dest_folder, base)
+        # Decors, shots and the library still read the previous component.
         from features.usd_assembler.component_auto import refresh_from_publish_folder
 
         out["component"] = refresh_from_publish_folder(dest_folder, base, ext, user=user)
@@ -146,3 +160,33 @@ def after_usd_publish(dest_folder: Path, base: str, ext: str,
     except Exception as exc:    # noqa: BLE001 - defensive: both halves already guard
         log.warning("USD publish hook failed for %s: %s", base, exc)
     return out
+
+
+def refresh_asset(folder: Path, base: str) -> tuple[BuildReport | None, str]:
+    """Assemble again the asset whose department *base* is published in *folder*: its live version has moved.
+
+    The report, or None and why there is none; no reason when *base* is not a department of an asset. Never raises:
+    the change that asked for it already stands.
+    """
+    slots = parse_filename(base)
+    if slots is None or slots["is_shot"]:
+        return None, ""
+    project = next(filter(is_project_root, Path(folder).resolve().parents), None)
+    if project is None:
+        return None, f"no project above {folder}"
+
+    try:
+        # Heavy: they load pxr, which some machines do not have.
+        from features.usd.asset_component import assemble_asset
+        from features.usd.department_versions import STEPS
+        from flux_usd import UsdFileError
+    except ImportError as exc:
+        return None, f"USD is not available: {exc}"
+
+    if slots["step"] not in STEPS.values():
+        return None, ""
+    try:
+        return assemble_asset(project, slots["name"]), ""
+    except (UsdFileError, ValueError) as exc:
+        log.warning("%s not assembled: %s", slots["name"], exc)
+        return None, str(exc)

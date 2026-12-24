@@ -13,6 +13,7 @@ from typing import Any
 from core import config
 from core.publish_store import live_lock
 from features.roles import api as roles
+from features.usd import api as usd_api
 from flux_contracts import EntityRef, Task, Traits, assignee_matches, make_key, resolve_person
 from flux_naming.naming import parse_filename
 
@@ -44,6 +45,7 @@ def lock(ref: EntityRef, traits: Traits, version: str, reason: str, *, accept_mi
     """
     folder, base = _folder_to_change(ref, traits)
     live_lock.lock_live(folder, base, version, by=_active_user(), reason=reason, accept_missing=accept_missing)
+    usd_api.refresh_asset(folder, base)
     return _read(ref, folder, base, can_lock=True)
 
 
@@ -51,6 +53,7 @@ def unlock(ref: EntityRef, traits: Traits) -> LiveVersion:
     """Put live back on the newest version, as the active user. Raises NotPublishedError, RoleError, OSError."""
     folder, base = _folder_to_change(ref, traits)
     live_lock.unlock_live(folder, base, by=_active_user())
+    usd_api.refresh_asset(folder, base)
     return _read(ref, folder, base, can_lock=True)
 
 

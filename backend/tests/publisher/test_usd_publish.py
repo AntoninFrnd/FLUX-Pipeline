@@ -1,0 +1,159 @@
+"""A department published as USD: checked before it is stored, then the asset is assembled again."""
+
+from __future__ import annotations
+
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest import mock
+
+import providers  # noqa: F401  (flux_contracts on sys.path)
+from features.publisher.api import SceneExport, UsdPublishRefusedError, UsdPublishRequest, publish_usd_department
+from flux_contracts import EntityRef, Traits
+from flux_naming.naming import build_filename, get_base_name
+from flux_naming.tokens import default_task
+from providers import live_versions
+from pxr import Sdf, Usd, UsdGeom, UsdShade, UsdSkel
+
+from tests.usd._project import STEPS, UsdProjectTestCase, look, model, rig
+
+
+class UsdPublishTestCase(UsdProjectTestCase):
+    def setUp(self):
+        super().setUp()
+        journal = mock.patch("features.publisher.api.log_publish")
+        self.journal = journal.start()
+        self.addCleanup(journal.stop)
+
+    def request(self, department, **fields):
+        step = STEPS[department]
+        slots = {"project": "demo", "type": "char", "name": "hero", "step": step, "variant": "main"}
+        slots["task"] = default_task(self.tokens, step)
+        values = {"filename": get_base_name(build_filename(slots)), "department": department, "user": "tester"}
+        return UsdPublishRequest(self.project, "demo", **{**values, **fields})
+
+    def publish_text(self, department, text, loaded=(), **fields):
+        """Publish *text* as the software would have exported it, with the files *loaded* in its scene."""
+
+        def export(file):
+            file.write_text(text, encoding="utf-8")
+            return SceneExport([], [str(path) for path in loaded])
+
+        return publish_usd_department(self.request(department, **fields), export)
+
+    def component(self):
+        folder = self.project / "assets" / "char" / "hero" / "usd" / "component" / "main"
+        return folder / "demo_char_hero_component_main.usda"
+
+    def points(self):
+        stage = Usd.Stage.Open(str(self.component()))
+        for layer in stage.GetUsedLayers():
+            layer.Reload(force=True)
+        return len(UsdGeom.Mesh(stage.GetPrimAtPath("/hero/body")).GetPointsAttr().Get())
+
+
+def textured_look(texture, color_space=""):
+    inputs = f"asset inputs:file = @{texture}@\n{color_space}\ntoken outputs:surface\n"
+    return look().replace("token outputs:surface\n}", inputs + "}", 1)
+
+
+class PublishedDepartmentTests(UsdPublishTestCase):
+    def publish_hero(self):
+        body = self.publish_text("model", model())
+        skin = self.publish_text("rig", rig(), loaded=[body.file])
+        return body, skin, self.publish_text("look", look(), loaded=[body.file, skin.file])
+
+    def test_model_rig_and_look_are_in_the_asset(self):
+        *_, last = self.publish_hero()
+        self.assertEqual((last.version, last.problem, last.findings), ("v001", "", []))
+        self.assertEqual(last.asset.files[0], str(self.component()))
+        self.assertEqual((last.asset.waiting, last.asset.findings), ([], []))
+
+        stage = Usd.Stage.Open(str(self.component()))
+        body = stage.GetPrimAtPath("/hero/body")
+        self.assertEqual(len(UsdSkel.BindingAPI(body).GetJointWeightsAttr().Get()), 3)
+        material = UsdShade.MaterialBindingAPI(body).ComputeBoundMaterial()[0]
+        self.assertEqual(material.GetPath(), Sdf.Path("/hero/mtl/skin"))
+
+    def test_new_model_that_breaks_the_rig_leaves_the_asset_as_it_was(self):
+        self.publish_hero()
+        result = self.publish_text("model", model(points=4))
+        self.assertEqual((result.version, result.problem), ("v002", ""))
+        self.assertTrue(any(reason.startswith("topology") for reason in result.asset.waiting), result.asset.waiting)
+        self.assertEqual(self.points(), 3)
+
+    def test_asset_follows_the_lock_of_a_department(self):
+        self.publish_text("model", model())
+        self.publish_text("model", model(points=4))
+        self.assertEqual(self.points(), 4)
+
+        task = (EntityRef("demo", "entity:asset", "hero"), Traits({"step": "geo"}))
+        with (
+            mock.patch("core.paths.get_projects_dir", return_value=self.root),
+            mock.patch("providers.live_versions.roles.may_act", return_value=True),
+            mock.patch("providers.live_versions.roles.is_lead", return_value=True),
+        ):
+            live_versions.lock(*task, "v001", "the client chose it")
+            self.assertEqual(self.points(), 3)
+            live_versions.unlock(*task)
+            self.assertEqual(self.points(), 4)
+
+    def test_nothing_is_left_beside_the_version(self):
+        result = self.publish_text("model", model())
+        names = sorted(path.name for path in result.file.parent.parent.iterdir())
+        self.assertEqual(names, ["live", "modif_logs.json", "v001"])
+        self.journal.assert_called_once()
+
+    def test_department_made_on_unknown_files_does_not_invent_them(self):
+        self.publish_text("model", model())
+        result = self.publish_text("rig", rig(), loaded=[self.root / "elsewhere" / "v001" / "body.usd"])
+        self.assertEqual([finding.code for finding in result.asset.findings], ["notCompared"])
+
+    def test_two_loaded_versions_of_a_model_tell_nothing(self):
+        first = self.publish_text("model", model())
+        second = self.publish_text("model", model())
+        result = self.publish_text("rig", rig(), loaded=[first.file, second.file])
+        self.assertEqual([finding.code for finding in result.asset.findings], ["notCompared"])
+
+    def test_texture_path_starts_from_the_version(self):
+        texture = self.project / "assets" / "char" / "hero" / "skin.png"
+        texture.parent.mkdir(parents=True, exist_ok=True)
+        texture.write_bytes(b"png")
+        text = textured_look(texture.as_posix(), 'token inputs:sourceColorSpace = "sRGB"')
+        result = self.publish_text("look", text)
+        layer = Sdf.Layer.OpenAsAnonymous(str(result.file))
+        written = layer.GetAttributeAtPath("/hero/mtl/skin/preview.inputs:file").default.path
+        self.assertFalse(Path(written).is_absolute())
+        self.assertEqual((result.file.parent / written).resolve(), texture)
+
+
+class RefusedPublishTests(UsdPublishTestCase):
+    def test_warning_asks_for_a_reason_then_keeps_it_in_the_note(self):
+        with self.assertRaises(UsdPublishRefusedError) as refused:
+            self.publish_text("model", model(unit=0.01))
+        self.assertTrue(refused.exception.needs_reason)
+        self.assertEqual([finding.code for finding in refused.exception.findings], ["metersPerUnit"])
+        self.assertEqual(list(self.project.rglob("*.usd")), [])
+
+        result = self.publish_text("model", model(unit=0.01), description="first", override_reason="old scene")
+        note = (result.file.parent.parent / "modif_logs.json").read_text(encoding="utf-8")
+        self.assertIn("first (metersPerUnit accepté : old scene)", note)
+
+    def test_blocking_problem_never_passes(self):
+        with self.assertRaises(UsdPublishRefusedError) as refused:
+            self.publish_text("look", textured_look("skin.png"), override_reason="please")
+        self.assertFalse(refused.exception.needs_reason)
+
+    def test_name_must_be_the_one_of_the_department(self):
+        cases = {
+            "wrong step": replace(self.request("rig"), department="model"),
+            "unknown asset": self.request("model", filename="demo_char_nobody_geo_modeling_main"),
+            "no name": self.request("model", filename="hero"),
+        }
+        for case, request in cases.items():
+            with self.subTest(case), self.assertRaises(ValueError):
+                publish_usd_department(request, mock.Mock(side_effect=AssertionError("exported")))
+
+
+if __name__ == "__main__":
+    unittest.main()

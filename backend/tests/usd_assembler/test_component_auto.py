@@ -91,7 +91,7 @@ class ManualComponent(unittest.TestCase):
     def test_publish_never_creates_a_component(self) -> None:
         res = self._publish("geo", ["Root"])
         self.assertIsNone(res["component"])
-        self.assertFalse(self.usd_dir.exists() and any(self.usd_dir.iterdir()))
+        self.assertFalse(ca.exists(self.project, _NAME))
 
     def test_component_is_a_product_of_the_asset(self) -> None:
         res = ca.create_component(self.project, _NAME, ["geo"])

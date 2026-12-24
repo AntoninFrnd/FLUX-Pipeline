@@ -867,6 +867,9 @@ type = protected
 protected_modules =
     features.usd_assembler
     features.usd_export
+    features.usd.asset_component
+    features.usd.department_file
+    features.usd.department_versions
     features.usd.proxy
     features.usd.publish_hooks
     features.usd.source_check

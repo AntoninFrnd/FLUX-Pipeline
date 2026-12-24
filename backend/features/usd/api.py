@@ -15,6 +15,18 @@ import importlib
 
 # module -> names; a ("public", "real") pair when the real name is too vague outside its module.
 _PUBLIC: dict[str, tuple] = {
+    "features.usd.asset_component": (
+        "assemble_asset",
+        "component_state",
+    ),
+    "features.usd.department_file": (
+        "prepare_department",
+    ),
+    "features.usd.department_versions": (
+        "find_made_on",
+        "is_known_asset",
+        "write_made_on",
+    ),
     "features.usd.proxy": (
         "DEFAULT_MIN_TRIS",
         "DEFAULT_REDUCTION",
@@ -25,6 +37,7 @@ _PUBLIC: dict[str, tuple] = {
         "after_usd_publish",
         "generate_proxy_layer",
         "proxy_sibling",
+        "refresh_asset",
     ),
     "features.usd.source_check": (
         "usd_source_problem",
