@@ -109,8 +109,9 @@ def write_layer(path: Path, entity: str, render: dict[str, Any]) -> None:
             attr(var, "sourceName", Sdf.ValueTypeNames.String, source)
             attr(var, "sourceType", Sdf.ValueTypeNames.Token, source_type)
             if renderer == "karma":
-                # The channel in the image: husk refuses to render without it.
+                # Channel and pixels in the image: husk refuses to render without the first, Karma without the second.
                 attr(var, "driver:parameters:aov:husk:name", Sdf.ValueTypeNames.String, aov, uniform=False)
+                attr(var, "driver:parameters:aov:husk:format", Sdf.ValueTypeNames.Token, "color4h", uniform=False)
             var_paths.append(var.path)
 
         product = Sdf.CreatePrimInLayer(layer, f"{RENDER_ROOT}/Products/{renderer}")
