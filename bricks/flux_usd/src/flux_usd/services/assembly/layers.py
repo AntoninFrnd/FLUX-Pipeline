@@ -13,6 +13,7 @@ from pathlib import Path
 from pxr import Sdf, Usd
 
 from flux_usd.core.assembly_plan import AssemblyPlan, AssetCopy
+from flux_usd.core.departments import RETIRED_VARIANTS
 from flux_usd.core.reports import Finding, Level, UsdFileError
 from flux_usd.core.shot_plan import ShotPlan
 from flux_usd.infrastructure.usd_files import has_relative_path, open_copy
@@ -73,11 +74,19 @@ def open_unloaded(layer: Sdf.Layer) -> Usd.Stage:
 
 
 def lost_variants(stage: Usd.Stage, copies: Mapping[str, AssetCopy]) -> Iterator[Finding]:
-    """The choices that the assets do not offer. USD loads nothing for them, not the default. Keys are prim paths."""
+    """The choices that the assets no longer offer. Keys are prim paths.
+
+    A retired one still loads. For one that is gone USD loads nothing, not the default.
+    """
     for path, copy in copies.items():
-        variant_sets = stage.GetPrimAtPath(path).GetVariantSets()
+        asset = stage.GetPrimAtPath(path)
+        variant_sets = asset.GetVariantSets()
+        retired = asset.GetCustomDataByKey(RETIRED_VARIANTS) or {}
         for name, choice in copy.variants.items():
-            if choice not in variant_sets.GetVariantSet(name).GetVariantNames():
+            if choice in retired.get(name, ()):
+                message = f"{copy.file} has retired the variant {name}={choice}: it still loads, no longer maintained"
+                yield Finding(Level.WARNING, "retiredVariant", path, message)
+            elif choice not in variant_sets.GetVariantSet(name).GetVariantNames():
                 message = f"{copy.file} has no variant {name}={choice}: this part of the asset is empty"
                 yield Finding(Level.WARNING, "lostVariant", path, message)
 
