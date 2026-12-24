@@ -9,7 +9,7 @@ door are followed. The DCC plugins, the actions, the routes and the Flows nodes 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -69,7 +69,7 @@ _heard: ContextVar[list[str] | None] = ContextVar("publish_warnings", default=No
 
 
 @contextmanager
-def hearing_warnings() -> Iterator[list[str]]:
+def hearing_warnings() -> Generator[list[str], None, None]:
     """Why an asset or a shot did not follow the publishes made inside the block, on this thread.
 
     A block and not a return value: a publish may go through the action engine, which only hands a path back.

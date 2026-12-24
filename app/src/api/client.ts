@@ -1455,8 +1455,8 @@ export interface UsdAssetInfo {
   project: string; name: string; type: string | null
   component: null | UsdComponentInfo
   assembly: null | {
-    version: string; versions: string[]; file: string; broken: number
-    instances: { prim: string; component: string | null; broken: boolean }[]
+    file: string; broken: number
+    instances: { prim: string; component: string; broken: boolean }[]
   }
   used_by: string[]
 }

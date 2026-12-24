@@ -55,7 +55,9 @@ class LibraryTests(ShotProjectTestCase):
         self.assertEqual(library["components"][0]["used_by"], ["street"])
         self.assertEqual(library["token_keys"], ["type"])
 
-        self.assertEqual(asset_usd(self.project, "street")["assembly"]["name"], "street")
+        assembly = asset_usd(self.project, "street")["assembly"]
+        self.assertEqual(assembly["name"], "street")
+        self.assertNotIn("versions", assembly)    # a decor follows live
         self.assertIsNone(asset_usd(self.project, "street")["component"])
         self.assertEqual(asset_usd(self.project, "lamp")["used_by"], ["street"])
 

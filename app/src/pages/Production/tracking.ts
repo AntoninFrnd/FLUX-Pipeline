@@ -85,13 +85,7 @@ export function effectiveCasting(state: ProductionState, shot: ProductionShot): 
   const ids = new Set(own.map(l => l.id))
   const seq = state.sequences.find(s => s.id === shot.seq_id)
   const inherited = shot.inherit_assets ? (seq?.assets ?? []) : []
-  // Pinned version (ADR 0048): the shot's pin wins, a shot link without pin keeps the sequence's.
-  const withPin = own.map(l => {
-    if (l.version) return l
-    const pin = inherited.find(s => s.id === l.id)?.version
-    return pin ? { ...l, version: pin } : l
-  })
-  return [...withPin, ...inherited.filter(l => !ids.has(l.id))]
+  return [...own, ...inherited.filter(l => !ids.has(l.id))]
 }
 
 export function detailStatus(detail?: ProductionStepDetail): string {

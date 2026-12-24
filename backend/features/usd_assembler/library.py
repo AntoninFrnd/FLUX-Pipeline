@@ -12,7 +12,7 @@ from typing import Any
 
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.constants import DECOR_TYPE, LIVE_LABEL
+from flux_naming.constants import DECOR_TYPE
 from flux_naming.tokens import names_of_type, type_of_name
 
 from features.usd.asset_assembly import assembly_state, dressing_line
@@ -51,8 +51,7 @@ def asset_usd(project: Path, name: str) -> Entry:
         "name": name,
         "type": type_of_name(load_tokens(project), name),
         "component": component,
-        # The panels of Production ask for its versions: a decor has none, it follows live.
-        "assembly": {**decor, "version": LIVE_LABEL, "versions": []} if decor else None,
+        "assembly": decor,
         "used_by": used_by,
     }
 
