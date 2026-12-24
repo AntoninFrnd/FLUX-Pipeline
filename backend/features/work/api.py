@@ -15,11 +15,12 @@ from dataclasses import replace
 from pathlib import Path
 
 from core.tokens_store import load_tokens
+from flux_folders import fps_of
 from flux_naming import layout
 from flux_naming.constants import RESERVED_DIRS
 from flux_naming.naming import validate_token
 from flux_naming.tokens import ep_of_seq
-from flux_work import SOFTWARE_EXTS, Document, WorkRef
+from flux_work import SOFTWARE_EXTS, Document, SceneSetup, WorkRef
 from flux_work.infrastructure import autosave, work_store
 from flux_work.infrastructure.autosave import autosave_dir, autosave_root, next_slot_path
 from flux_work.infrastructure.autosave import interval_minutes as autosave_interval_minutes
@@ -41,9 +42,13 @@ from flux_work.infrastructure.work_store import (
 from flux_work.services import backup_cleaner
 from flux_work.services.backup_cleaner import apply as delete_backups
 from flux_work.services.backup_cleaner import keep_days as backup_keep_days
+from flux_work.services.open_scene import resume_scene, start_scene
 from flux_work.services.save_open_scene import save_open_scene
 
+from features.folder_manager import api as folders
+from features.production import api as production
 from features.system import api as system_api
+from features.work.launch_session import LaunchSession
 
 # Templates (w000 source) shipped with FLUX: <step>.hip, else default_sop / default_lop.hip by the step's network
 # (built by dcc/houdini/work_template_build.py).
@@ -52,6 +57,7 @@ BUNDLED_TEMPLATES = Path(__file__).resolve().parents[2] / "resources" / "scenes"
 __all__ = [
     "BUNDLED_TEMPLATES",
     "TASK_CATEGORY",
+    "LaunchSession",
     "WorkError",
     "WorkRef",
     "abort_version",
@@ -71,8 +77,11 @@ __all__ = [
     "recover_autosave",
     "release_lock",
     "reserve_version",
+    "resume_scene",
     "save_open_scene",
     "scan_backups",
+    "scene_setup",
+    "start_scene",
     "start_work",
     "take_lock",
     "task_status",
@@ -121,6 +130,20 @@ def template_hip(project_path: str | Path, task: str) -> tuple[Path | None, str]
     return work_store.template_hip(project_path, task, BUNDLED_TEMPLATES)
 
 
+def scene_setup(project_path: str | Path, ref: WorkRef) -> SceneSetup:
+    """How the first scene of a task starts: the frame rate of the project, the range of the shot in the planning,
+    and for Houdini the template of the step."""
+    project = Path(project_path)
+    template: Path | None = None
+    if ref.software == "houdini":
+        template, _origin = template_hip(project, ref.task)
+    return SceneSetup(
+        fps=fps_of(folders.read_project_config(project)),
+        frames=_shot_frames(project.name, ref) if ref.shot else None,
+        template=template.as_posix() if template else "",
+    )
+
+
 def start_work(
     folder: str | Path, project_path: str | Path, ref: WorkRef, *, author: str = "", host: str = ""
 ) -> Document:
@@ -148,6 +171,15 @@ def scan_backups(
 ) -> Document:
     """The old Houdini backups and autosaves the cleaner would delete; task folders from the pipeline index."""
     return backup_cleaner.scan(project_path, project_name, days=days, now=now, root=root, indexed_dirs=_indexed_dirs)
+
+
+def _shot_frames(project: str, ref: WorkRef) -> tuple[int, int] | None:
+    planning = production.load_production(project)
+    sequence = production.find_sequence(planning, ref.seq)
+    shot = production.find_shot(planning, sequence["id"], ref.shot) if sequence else None
+    if not shot or shot.get("frame_start") is None or shot.get("frame_end") is None:
+        return None
+    return int(shot["frame_start"]), int(shot["frame_end"])
 
 
 def _saved_at(version: Document) -> tuple[str, str]:

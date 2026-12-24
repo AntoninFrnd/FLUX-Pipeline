@@ -6,43 +6,15 @@ comes from somewhere else, a newer version) is returned as questions, and nothin
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 from flux_runtime.logs import get_logger
 
-from flux_work.core.ports import Document
+from flux_work.core.ports import Document, SceneState, Session, SessionError
 from flux_work.core.work_ref import WorkRef
 from flux_work.infrastructure import work_store
 
 log = get_logger(__name__)
-
-
-@dataclass(frozen=True)
-class SceneState:
-    """The scene open in the software. *path* is empty for a scene never saved."""
-
-    path: str
-    ext: str
-    software_version: str = ""
-    license: str = ""
-
-
-class SessionError(Exception):
-    """The software does not answer, or could not write its scene."""
-
-
-class Session(Protocol):
-    """One running Maya or Houdini."""
-
-    def state(self) -> SceneState:
-        """The open scene. Raises SessionError."""
-        ...
-
-    def save_as(self, path: str, ref: WorkRef, version: str) -> None:
-        """Write the open scene to *path*; the scene then carries that name. Raises SessionError."""
-        ...
 
 
 def save_open_scene(
@@ -55,7 +27,7 @@ def save_open_scene(
         raise work_store.WorkError(str(exc)) from exc
 
     status = work_store.task_status(folder, author=author, host=host)
-    questions = _questions(folder, status, state)
+    questions = lock_question(folder, author=author, host=host) + _questions(folder, status, state)
     if questions and not confirmed:
         return {"saved": False, "questions": questions}
 
@@ -84,16 +56,21 @@ def save_open_scene(
     return {"saved": True, **saved}
 
 
+def lock_question(folder: Path, *, author: str, host: str) -> list[Document]:
+    """The question to ask when someone else works on this task, none otherwise."""
+    lock = work_store.read_lock(folder)
+    if not lock or not work_store.task_status(folder, author=author, host=host)["read_only"]:
+        return []
+    return [{"kind": "locked", "author": lock.get("author"), "since": lock.get("since")}]
+
+
 def _questions(folder: Path, status: Document, state: SceneState) -> list[Document]:
     questions: list[Document] = []
-    lock = work_store.read_lock(folder)
-    if lock and status["read_only"]:
-        questions.append({"kind": "locked", "author": lock.get("author"), "since": lock.get("since")})
-
     loaded = _loaded_version(folder, state)
     latest = status["latest"]
     comes_from_a_work = work_store.identify(state.path) is not None
-    if not loaded and (latest or comes_from_a_work):
+    # A scene without a name is new, often with the last version imported in it: saving it surprises nobody.
+    if state.path and not loaded and (latest or comes_from_a_work):
         questions.append({"kind": "other_scene", "scene": Path(state.path).name, "latest": latest})
     elif loaded and latest and loaded != latest:
         questions.append({"kind": "newer_version", "loaded": loaded, "latest": latest})

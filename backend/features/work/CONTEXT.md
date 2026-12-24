@@ -12,6 +12,9 @@ FLUX Work : les versions de travail Maya et Houdini, un dossier par entite, logi
 * `services/save_open_scene.py` : FLUX demande au Maya ou au Houdini connecte (`dcc/work_sessions.py`) d'enregistrer SA
   scene ouverte sous le numero reserve. Verrou d'un autre, scene venue d'ailleurs, version plus recente : renvoyes en
   `questions`, rien n'est ecrit avant `confirmed`. Une sauvegarde ratee libere sa reservation.
+* `services/open_scene.py` : `POST /work/resume` ouvre une COPIE d'une version, nommee comme la suivante (jamais la sauvegarde
+  elle-meme) ; `POST /work/start-scene` fait une scene neuve (fps du projet, images du plan, template Houdini) sauvee en w001.
+  Questions avant d'ecrire : `locked`, `unsaved`. Logiciel ferme : `launch_session.py` le demarre sur la copie.
 * Versions `wNNN.json` + `wNNN.hip|.hiplc|.hipnc|.ma|.mb` (w000 = template ; extension Houdini selon la licence qui a sauve,
   `hip_ext_for_license`). `reserve_version` prend le numero par creation exclusive (`O_EXCL`, etat `writing`), jamais
   reutilise, et donne le chemin `scene` ; `commit_version` exige la scene sur disque (pas de hash : deux saves identiques

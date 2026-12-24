@@ -14,7 +14,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from features.work import api as ws
-from flux_work import SceneState
+from flux_work import SceneSetup, SceneState
 from routers import work as work_router
 
 
@@ -213,6 +213,52 @@ class Routes(unittest.TestCase):
         self.assertTrue((folder / "houdini/rig/w001.hip").is_file())
         listed = self.client.post("/work/versions", json=rig).json()["versions"]
         self.assertEqual({version["software"] for version in listed}, {"maya", "houdini"})
+
+    def test_a_shot_scene_starts_ready_then_is_resumed_as_a_copy(self) -> None:
+        shot = {"project": "PROJ", "task": "anim", "software": "maya", "seq": "010", "shot": "0020"}
+        setups: list[SceneSetup] = []
+
+        class Session:
+            def __init__(self, port: int) -> None: ...
+
+            def state(self) -> SceneState:
+                return SceneState(path="", ext=".ma")
+
+            def save_as(self, path: str, ref: ws.WorkRef, version: str) -> None:
+                Path(path).write_text("scene", encoding="utf-8")
+
+            def open(self, path: str) -> None: ...
+
+            def new(self, setup: SceneSetup) -> None:
+                setups.append(setup)
+
+        planning = {
+            "sequences": [{"id": "s1", "name": "010"}],
+            "shots": [{"id": "p1", "seq_id": "s1", "name": "0020", "frame_start": 1001, "frame_end": 1050}],
+        }
+        with (
+            mock.patch.object(work_router, "MayaSession", Session),
+            mock.patch.object(work_router, "maya_target", mock.AsyncMock(return_value=7001)),
+            mock.patch.object(ws.production, "load_production", return_value=planning),
+        ):
+            started = self.client.post("/work/start-scene", json=shot).json()
+            resumed = self.client.post("/work/resume", json={**shot, "version": "w001"}).json()
+
+        self.assertEqual((started["version"], resumed["version"], resumed["based_on"]), ("w001", "w002", "w001"))
+        self.assertEqual(setups[0].frames, (1001, 1050))
+
+    def test_resuming_starts_a_software_that_is_not_running(self) -> None:
+        folder = ws.work_dir(self.project, _shot("010", "0020", "fx"))
+        saved = ws.reserve_version(folder, _shot("010", "0020", "fx"), author="a", host="h")
+        Path(saved["scene"]).write_text("scene", encoding="utf-8")
+        ws.commit_version(folder, saved["version"])
+        request = {"project": "PROJ", "task": "fx", "seq": "010", "shot": "0020", "version": "w001", "launch": True}
+
+        with mock.patch("features.work.launch_session.launcher.launch_dcc", return_value=True) as launch:
+            resumed = self.client.post("/work/resume", json=request).json()
+
+        self.assertEqual(resumed["version"], "w002")
+        launch.assert_called_once_with("houdini", resumed["scene"])
 
     def test_two_saves_in_the_same_second_stay_newest_first(self) -> None:
         saved = {"state": "ok", "scene": "x.hip", "date": "2026-01-01T10:00:00+00:00"}

@@ -5,10 +5,9 @@ backups. Public names are re-exported here; the layers below are the
 brick's own business.
 """
 
-from flux_work.core.ports import Document, IndexedDirs
+from flux_work.core.ports import Document, IndexedDirs, SceneSetup, SceneState, Session, SessionError
 from flux_work.core.work_ref import WorkRef
 from flux_work.infrastructure.work_store import HIP_EXTS, SOFTWARE_EXTS, TASK_CATEGORY, WORK_DIR, WorkError
-from flux_work.services.save_open_scene import SceneState, Session, SessionError
 
 __all__ = [
     "HIP_EXTS",
@@ -17,6 +16,7 @@ __all__ = [
     "WORK_DIR",
     "Document",
     "IndexedDirs",
+    "SceneSetup",
     "SceneState",
     "Session",
     "SessionError",
