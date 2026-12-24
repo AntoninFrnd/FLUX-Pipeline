@@ -1093,8 +1093,6 @@ export const api = {
     apiCall<{ success: boolean; message: string }>('POST', '/shelf/tools/apply', { version, tool_ids }),
 
   // Contextual suggestions for the assembler comboboxes, scanned from disk.
-  getUsdSteps: (project: string, asset: string) =>
-    apiCall<{ project: string; asset: string; steps: string[] }>('GET', `/usd/steps?${new URLSearchParams({ project, asset })}`),
 
   // Assembled assets and assemblies of the project (assembler default view).
   getUsdLibrary: (project: string) => {

@@ -18,15 +18,11 @@ log = get_logger(__name__)
 
 # template/ holds the interchangeable Houdini lighting base scenes the seq / shot generators read.
 TEMPLATE_SUBDIR = "template"
+# Folders of a new project. A type folder appears with its first asset: an empty one tells the artist nothing.
+PROJECT_DIRS = (ASSETS_DIR, SHOTS_DIR, TEMPLATE_SUBDIR)
 # The pipeline seed copied into template/: the shot scene refines the seq lighting but starts from the same rig.
 SEED_NAME = "flux_template_sequence.hip"
 SEEDED_NAMES = ("flux_template_sequence.hip", "flux_template_shot.hip")
-
-
-def project_dirs() -> tuple[str, ...]:
-    """Folders created inside every new project: assets/{type} per default type, shots/, template/."""
-    types = [str(type_) for type_ in build_default_tokens()["type"]]
-    return (*(f"{ASSETS_DIR}/{type_}" for type_ in types), SHOTS_DIR, TEMPLATE_SUBDIR)
 
 
 def ensure_artist_folders(project_path: Path, artists: list[str]) -> None:
@@ -80,7 +76,7 @@ class Projects:
         if project_path.exists():
             raise FileExistsError(f"Project '{safe_name}' already exists at {project_path}")
 
-        for rel in project_dirs():
+        for rel in PROJECT_DIRS:
             (project_path / rel).mkdir(parents=True, exist_ok=True)
         self._seed_templates(project_path)
         if not self._tokens.save(project_path, build_default_tokens()):

@@ -38,12 +38,6 @@ class ReadRoutesBaseline(unittest.TestCase):
     def test_usd_asset(self) -> None:
         check_golden(self, "usd_asset_utah", self._get("/usd/asset", name="utah", project=PROJECT))
 
-    def test_usd_tasks(self) -> None:
-        check_golden(self, "usd_tasks_utah", self._get("/usd/tasks", asset="utah", project=PROJECT))
-
-    def test_usd_tasks_unknown_asset_is_empty(self) -> None:
-        self.assertEqual(self._get("/usd/tasks", asset="nope", project=PROJECT)["tasks"], [])
-
     def test_browse_root(self) -> None:
         check_golden(self, "browse_root", self._get(f"/files/projects/{PROJECT}/browse"))
 
