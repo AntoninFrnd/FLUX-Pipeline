@@ -82,7 +82,9 @@ def _line(project: Path, name: str, department: str, held: ComponentState | None
 
     newest = published.newest if published else None
     lock = published.lock if published else None
-    return Line(department, step, slots["task"], DEFAULT_VARIANT, version, live, newest, _state(version, live, lock), lock)
+    return Line(
+        department, step, slots["task"], DEFAULT_VARIANT, version, live, newest, _state(version, live, lock), lock
+    )
 
 
 def _component_files(project: Path, name: str) -> list[str]:
