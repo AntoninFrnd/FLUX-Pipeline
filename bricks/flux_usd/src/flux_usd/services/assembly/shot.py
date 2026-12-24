@@ -2,6 +2,7 @@
 
 `<file_stem>.usda` only stacks. The copies are in `<file_stem>_casting.usda`, and a department that works element by
 element has a small file with its name, which stacks the file of each element: two characters are published apart.
+An element in one file per image adds two more, see `sequences.py`.
 """
 
 # pxr ships no type stubs.
@@ -30,30 +31,45 @@ from flux_usd.services.assembly.layers import (
     other_drive_files,
     project_metadata,
 )
+from flux_usd.services.assembly.sequences import (
+    Sequence,
+    is_sequence,
+    open_sequence,
+    play_images,
+    sequence_warnings,
+)
 
 _Stages = dict[Element, Usd.Stage]
+_Sequences = dict[Element, Sequence]
 
 
 def build_shot(plan: ShotPlan, folder: Path) -> BuildReport:
     """Write in *folder* the shot of *plan*. Nothing is written when a file it needs is missing or broken."""
-    problems = [*copy_problems(plan.copies), *layer_problems(_department_files(plan))]
+    files = _department_files(plan)
+    sequences, broken_sequences = _open_sequences(plan, folder)
+    single_files = [file for file in files if not is_sequence(file)]
+    problems = [*copy_problems(plan.copies), *layer_problems(single_files), *broken_sequences]
     if problems:
         return BuildReport([], problems)
 
     # Kept open for the whole build: the prims read from a stage die with it.
-    stages = {element: compose(element.file) for element in _elements(plan)}
+    stages: _Stages = {}
+    for element in _elements(plan):
+        sequence = sequences.get(element)
+        stages[element] = Usd.Stage.Open(sequence.topology) if sequence else compose(element.file)
     problems = list(_misplaced_elements(stages))
     if problems:
         return BuildReport([], problems)
 
-    generated = _generated_layers(plan, stages)
-    files = [*(copy.file for copy in plan.copies), *_department_files(plan)]
+    generated = _generated_layers(plan, stages, sequences)
     warnings = [
         *_shot_warnings(plan, generated),
         *_unplaced_animations(plan, stages),
-        *other_drive_files(files, folder),
+        *other_drive_files([*(copy.file for copy in plan.copies), *files], folder),
     ]
-    return BuildReport(_write_shot(plan, generated, folder), warnings)
+    for element, sequence in sequences.items():
+        warnings += sequence_warnings(element.file, sequence, plan.frame_range)
+    return BuildReport(_write_shot(plan, generated, sequences, folder), warnings)
 
 
 def _department_files(plan: ShotPlan) -> list[Path]:
@@ -65,6 +81,34 @@ def _elements(plan: ShotPlan) -> list[Element]:
     return list(chain.from_iterable(plan.elements.values()))
 
 
+def _open_sequences(plan: ShotPlan, folder: Path) -> tuple[_Sequences, list[Finding]]:
+    sequences: _Sequences = {}
+    problems: list[Finding] = []
+    names: list[str] = []
+    for department, elements in plan.elements.items():
+        for element in elements:
+            if not is_sequence(element.file):
+                continue
+            # The department too: the cloth and the effect of one character are two sets of clips on the same prim.
+            name = _free_name(f"{department}_{Sdf.Path(element.prim).name}", names)
+            names.append(name)
+            sequence = open_sequence(element.file, name, folder / f"{plan.file_stem}_{name}")
+            if isinstance(sequence, Sequence):
+                sequences[element] = sequence
+            else:
+                problems.append(sequence)
+    return sequences, problems
+
+
+def _free_name(name: str, taken: list[str]) -> str:
+    candidate = name
+    number = 2
+    while candidate in taken:
+        candidate = f"{name}_{number}"
+        number += 1
+    return candidate
+
+
 def _misplaced_elements(stages: _Stages) -> Iterator[Finding]:
     for element, stage in stages.items():
         if not stage.GetPrimAtPath(element.prim):
@@ -72,11 +116,11 @@ def _misplaced_elements(stages: _Stages) -> Iterator[Finding]:
             yield Finding(Level.BLOCKING, "misplaced", str(element.file), message)
 
 
-def _generated_layers(plan: ShotPlan, stages: _Stages) -> dict[str, Sdf.Layer]:
+def _generated_layers(plan: ShotPlan, stages: _Stages, sequences: _Sequences) -> dict[str, Sdf.Layer]:
     """The layers made for this shot, by department."""
     layers = {"casting": _casting_layer(plan)}
     for department, elements in plan.elements.items():
-        layers[department] = _elements_layer(plan, elements, stages)
+        layers[department] = _elements_layer(plan, elements, stages, sequences)
     return layers
 
 
@@ -94,11 +138,14 @@ def _casting_layer(plan: ShotPlan) -> Sdf.Layer:
     return layer
 
 
-def _elements_layer(plan: ShotPlan, elements: tuple[Element, ...], stages: _Stages) -> Sdf.Layer:
+def _elements_layer(plan: ShotPlan, elements: tuple[Element, ...], stages: _Stages, sequences: _Sequences) -> Sdf.Layer:
     layer = new_layer(project_metadata(plan))
-    layer.subLayerPaths = [absolute(element.file) for element in elements]
-
     for element in elements:
+        sequence = sequences.get(element)
+        # The topology is not on disk yet: its path replaces it when the shot is written.
+        layer.subLayerPaths.append(sequence.topology.identifier if sequence else absolute(element.file))
+        if sequence:
+            play_images(Sdf.CreatePrimInLayer(layer, element.prim), sequence)
         if stages[element].GetPrimAtPath(element.prim).GetAllChildren():
             # A copy of a decor is shared, and what is written inside a shared copy is ignored.
             Sdf.CreatePrimInLayer(layer, element.prim).instanceable = False
@@ -119,16 +166,29 @@ def _entry_layer(plan: ShotPlan, generated: dict[str, str]) -> Sdf.Layer:
     return layer
 
 
-def _write_shot(plan: ShotPlan, generated: dict[str, Sdf.Layer], folder: Path) -> list[str]:
+def _write_shot(plan: ShotPlan, generated: dict[str, Sdf.Layer], sequences: _Sequences, folder: Path) -> list[str]:
     """Write every file of the shot; returns them, the one to open first."""
     entry_file = folder / f"{plan.file_stem}.usda"
     names = {department: f"{plan.file_stem}_{department}.usda" for department in generated}
+    sequence_files = _write_sequences(generated, sequences, folder)
     # The entry last: whoever opens it finds the others.
     for department, layer in generated.items():
         write_layer(layer, folder, folder / names[department])
     entry = _entry_layer(plan, {department: f"./{name}" for department, name in names.items()})
     write_layer(entry, folder, entry_file)
-    return [str(entry_file), *(str(folder / name) for name in names.values())]
+    return [str(entry_file), *(str(folder / name) for name in names.values()), *map(str, sequence_files)]
+
+
+def _write_sequences(generated: dict[str, Sdf.Layer], sequences: _Sequences, folder: Path) -> list[Path]:
+    """Write the small files of each sequence, and make the *generated* layers read them."""
+    files: list[Path] = []
+    for sequence in sequences.values():
+        for layer in generated.values():
+            layer.UpdateCompositionAssetDependency(sequence.topology.identifier, absolute(sequence.topology_file))
+        write_layer(sequence.topology, folder, sequence.topology_file)
+        write_layer(sequence.manifest, folder, sequence.manifest_file)
+        files += [sequence.topology_file, sequence.manifest_file]
+    return files
 
 
 def _shot_warnings(plan: ShotPlan, generated: dict[str, Sdf.Layer]) -> list[Finding]:
