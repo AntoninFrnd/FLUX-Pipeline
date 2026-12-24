@@ -94,7 +94,7 @@ export function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>)
 }
 
 export function SelectTrigger({
-  className, style, ...props
+  className, style, children, ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
   return (
     <SelectPrimitive.Trigger
@@ -102,6 +102,7 @@ export function SelectTrigger({
       style={style}
       {...props}
     >
+      {children}
       <SelectPrimitive.Value />
       <SelectPrimitive.Icon style={{ position: 'absolute', right: 7, pointerEvents: 'none', display: 'flex' }}>
         <ChevronDown size={11} strokeWidth={2} color="var(--ink-3)" />

@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Ban, ChevronDown, ChevronRight, Play, Snowflake } from 'lucide-react'
+import { Ban, ChevronDown, ChevronRight, FileText, Play, Snowflake } from 'lucide-react'
 import { api } from '../../api/client'
 import type {
   RenderFarm, RenderFreezeWhen, RenderLastForm, RenderSettings, RenderShareBase, RenderShot, RenderSubmitResult,
@@ -13,6 +13,7 @@ import type {
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../../components/shared/ui'
 import { DenoiseForm } from './DenoiseForm'
 import { MachinePicker } from './MachinePicker'
+import { PublishRenderForm } from './PublishRenderForm'
 import {
   Check, Row, Toggle, btn, card, disabledIf, errMsg, hint, input, lbl, openFolder, sel, useTr, warnText,
 } from './renderUi'
@@ -186,7 +187,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
 
   const targetEmpty = targetMode === 'pick' && pickedCount === 0
   const canSubmit = !submitting && !targetEmpty && !!renderer && (source === 'shot' ? !!shotKey : !!usdPath.trim())
-  const submit = async () => {
+  const submit = async (prepareOnly = false) => {
     if (!canSubmit) return
     const body: Parameters<typeof api.renderSubmit>[0] = { project, renderer: renderer as 'karma' | 'renderman', freeze, priority }
     if (denoise && renderer === 'renderman') { body.denoise = true; body.denoise_crossframe = denoiseCross }
@@ -197,11 +198,16 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
     if (startAt) { body.start_at = startAt; body.freeze_when = freezeWhen }
     body.share_percent = 0   // never a FLUX cap per job: the engine's Shares share the farm
     if (targetMode === 'pick') { body.hosts = hosts; body.groups = groups }
+    if (prepareOnly) body.prepare_only = true
     setSubmitting(true)
     try {
       const r = await api.renderSubmit(body)
       setResult(r)
-      if (r.dry_run) {
+      if (prepareOnly) {
+        toast.success(tr('Job écrit : envoie-le depuis Tractor', 'Job written: send it from Tractor'), {
+          action: { label: tr('Ouvrir le dossier', 'Open folder'), onClick: () => openFolder(r.files.alf) },
+        })
+      } else if (r.dry_run) {
         toast.success(tr("Simulation : job écrit, rien n'est envoyé à la farm", 'Simulation: job written, nothing sent to the farm'), {
           action: { label: tr('Ouvrir le dossier', 'Open folder'), onClick: () => openFolder(r.files.alf) },
         })
@@ -373,6 +379,10 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
         <button type="button" style={{ ...btn(true), ...disabledIf(!canSubmit) }} onClick={() => void submit()}>
           <Play size={11} strokeWidth={2} />{submitting ? tr('Envoi...', 'Sending...') : tr('Lancer', 'Launch')}
         </button>
+        <button type="button" style={{ ...btn(), ...disabledIf(!canSubmit) }} onClick={() => void submit(true)}
+          title={tr("Écrit le job sans l'envoyer : tu l'envoies toi-même avec Tractor", 'Writes the job without sending it: you send it yourself with Tractor')}>
+          <FileText size={11} />{tr('Préparer pour Tractor', 'Prepare for Tractor')}
+        </button>
         {targetEmpty && <span style={warnText}>{tr('Aucune machine choisie', 'No machine picked')}</span>}
       </div>
 
@@ -383,12 +393,14 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
             {result.maxactive ? tr(`${result.maxactive} morceaux en parallèle max`, `${result.maxactive} chunks at once max`) : tr('Sans limite', 'No limit')}
             {result.service ? ` ; service : ${result.service}` : ''}
           </div>
+          {result.jid == null && <div style={{ ...hint, userSelect: 'text' }}>tractor-spool "{result.files.alf}"</div>}
           {result.denoise && <div style={hint}>{tr(`Denoise après le rendu : ${result.denoise}`, `Denoise after the render: ${result.denoise}`)}</div>}
           {result.warnings.map((w, i) => <div key={i} style={warnText}>{w}</div>)}
           {result.priority_warning && <div style={warnText}>{result.priority_warning}</div>}
         </div>
       )}
 
+      <PublishRenderForm project={project} shots={shots} />
       <DenoiseForm project={project} settings={settings} onSubmitted={onSubmitted} />
     </div>
   )

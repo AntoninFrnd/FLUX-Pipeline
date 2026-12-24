@@ -1207,7 +1207,12 @@ export const api = {
     share_percent?: number; share_of?: RenderShareBase   // omitted = team default (job_share)
     priority?: number   // this job only, omitted = team default
     denoise?: boolean; denoise_crossframe?: boolean   // RenderMan denoise_batch after the render (same job)
+    prepare_only?: boolean   // write the job, the artist sends it from Tractor
   }) => apiCall<RenderSubmitResult>('POST', '/render/submit', body, 120000),   // freezing can be slow
+  // Images rendered by any Tractor job become a version of the shot. Without seq / shot: the one whose folder holds them.
+  renderPublish: (body: { project: string; path: string; seq?: string; shot?: string; note?: string }) =>
+    apiCall<{ version: string; seq: string; shot: string; output: string; frames: [number, number]; warnings: string[] }>(
+      'POST', '/render/publish', body, 600000),   // copying the images can be slow
   // Denoise of an already rendered sequence (RenderMan denoise_batch on the farm, into <folder>/denoised).
   renderDenoise: (body: {
     project: string; path: string; frame_start?: number; frame_end?: number; crossframe?: boolean; priority?: number

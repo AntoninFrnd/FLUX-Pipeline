@@ -103,6 +103,21 @@ class RenderRouter(unittest.TestCase):
         self.assertTrue(list(job_dir.glob("*.alf")))
         self.assertTrue(list(job_dir.glob("*.json")))
 
+    def test_a_prepared_job_is_written_and_never_sent(self):
+        self.render_json.write_text('{"dry_run": false}', encoding="utf-8")
+        usd = self._usda()
+        body = {"project": "P", "usd_path": str(usd), "frame_start": 1, "frame_end": 5, "prepare_only": True}
+        bridge = render.render_api.tractor_bridge
+        with (
+            mock.patch.object(bridge, "spool") as spool,
+            mock.patch.object(render.render_api, "to_farm_path", side_effect=lambda path: "//srv/" + Path(path).name),
+        ):
+            r = self.client.post("/render/submit", json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIsNone(r.json()["jid"])
+        self.assertTrue(Path(r.json()["files"]["alf"]).is_file())
+        spool.assert_not_called()
+
     def test_submit_usd_without_frames_is_400(self):
         r = self.client.post("/render/submit", json={"project": "P", "usd_path": str(self._usda())})
         self.assertEqual(r.status_code, 400)
