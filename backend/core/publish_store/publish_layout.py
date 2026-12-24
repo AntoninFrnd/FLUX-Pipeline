@@ -276,7 +276,11 @@ def _discard_layered_version(folder: Path, ext: str) -> None:
 
 
 def _files_of(folder: Path, ext: str) -> list[Path]:
-    return sorted(path for path in folder.rglob("*") if path.name.lower().endswith(ext.lower()))
+    found: list[Path] = []
+    for path in folder.rglob("*"):
+        if path.name.lower().endswith(ext.lower()):
+            found.append(path)
+    return sorted(found)
 
 
 def rendered_problem(dest_folder: Path, base: str, ext: str, ver: int, *, is_sequence: bool = False) -> str:
