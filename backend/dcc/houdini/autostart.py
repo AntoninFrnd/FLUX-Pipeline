@@ -19,6 +19,8 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys
 from core.paths import get_flux_root
 from flux_runtime.logs import get_logger
 
+from dcc.houdini.project_root import PROJECT_ROOT_CODE, WATCH_CODE
+
 log = get_logger(__name__)
 
 # Startup scripts that carry the FLUX block. 123.py runs only when Houdini starts WITHOUT a
@@ -49,6 +51,10 @@ _ENV_END = "# <<< FLUX env"
 # saved as "$FLUX/DOSSIER_PROJETS/..." stays portable across machines with different
 # roots. A plain FLUX variable is inert and cannot cause the user-site USD clash.
 _PACKAGE_FILENAME = "flux.json"
+
+# Scripts FLUX installs in <prefs>/scripts/, imported by the autostart block.
+_SERVER_FILENAME = "flux_houdini_server.py"
+_PROJECT_ROOT_FILENAME = "flux_project_root.py"
 
 
 # ---------------------------------------------------------------------------
@@ -204,15 +210,17 @@ def get_startup_file(houdini_exe_path: str | None = None) -> Path | None:
 # ---------------------------------------------------------------------------
 
 
-def _deploy_server(scripts_dir: Path) -> None:
+def _deploy_scripts(scripts_dir: Path) -> None:
     """
-    Copy flux_houdini_server.py into Houdini's scripts/ directory (next to 123.py).
+    Copy flux_houdini_server.py into Houdini's scripts/ directory (next to 123.py),
+    with the script that gives every scene its $JOB.
     Any user sharing that prefs directory gets the server automatically — no
     per-user path hardcoding needed.
     """
     src = Path(__file__).parent / "flux_houdini_server.py"
     scripts_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, scripts_dir / "flux_houdini_server.py")
+    shutil.copy2(src, scripts_dir / _SERVER_FILENAME)
+    (scripts_dir / _PROJECT_ROOT_FILENAME).write_text(PROJECT_ROOT_CODE + WATCH_CODE, encoding="utf-8")
 
 
 def _remove_env_block(prefs_dir: Path) -> None:
@@ -359,6 +367,7 @@ _NEW_BLOCK = (
     f"            pass  # Keep the installed package value when FLUX is offline.\n"
     f"        _flux_sys.path.insert(0, _flux_os.path.join(_flux_hou.homeHoudiniDirectory(), 'scripts'))\n"
     f"        import flux_houdini_server\n"
+    f"        import flux_project_root  # the scenes opened or saved in a project get its folder as $JOB\n"
     f"except Exception as _flux_exc:\n"
     f"    print(f'[FLUX] Autostart error (Houdini continues normally): {{_flux_exc}}')\n"
     f"{_BLOCK_END}"
@@ -453,7 +462,7 @@ def _install_to(prefs_dir: Path, houdini_exe_path: str | None = None) -> dict[st
     """Deploy the server + write/upgrade the FLUX block in prefs_dir/scripts/123.py."""
     scripts = prefs_dir / "scripts"
     try:
-        _deploy_server(scripts)
+        _deploy_scripts(scripts)
     except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
         return {"success": False, "message": f"Failed to deploy server: {exc}", "path": None}
 
@@ -581,7 +590,6 @@ def uninstall(houdini_exe_path: str | None = None) -> dict[str, Any]:
 # Full uninstall (FLUX uninstaller): every Houdini version, every prefs root
 # ---------------------------------------------------------------------------
 
-_SERVER_FILENAME = "flux_houdini_server.py"
 _SHELF_FILENAME = "Flux.shelf"
 
 
@@ -610,6 +618,7 @@ def _flux_files_in(prefs_dir: Path) -> list[Path]:
     """Files FLUX owns entirely inside one prefs dir (deleted as a whole)."""
     files = [
         prefs_dir / "scripts" / _SERVER_FILENAME,
+        prefs_dir / "scripts" / _PROJECT_ROOT_FILENAME,
         prefs_dir / "packages" / _PACKAGE_FILENAME,
         prefs_dir / "toolbar" / _SHELF_FILENAME,
     ]
