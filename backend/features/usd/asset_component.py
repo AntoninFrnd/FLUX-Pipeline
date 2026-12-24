@@ -12,22 +12,18 @@ contradict it.
 
 from __future__ import annotations
 
-import os
-import shutil
-import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from core.publish_store import publish_layout
-from core.publish_store.live_pointer import TMP_PREFIX
 from flux_naming import layout
 from flux_naming.constants import LIVE_LABEL
 from flux_naming.naming import FileTokens
-from flux_runtime.files import retry_refused
 from flux_runtime.logs import get_logger
-from flux_usd import BuildReport, ComponentPlan, Finding, Level, UsdFileError, build_component
+from flux_usd import BuildReport, ComponentPlan, Finding, Level, build_component
 from pxr import Sdf, Tf, Vt
 
+from features.usd import _assembling as assembling
 from features.usd.component_file import asset_tokens
 from features.usd.department_versions import (
     STEPS,
@@ -172,39 +168,21 @@ def _plan(
 
 def _write_component(plan: ComponentPlan, component: Path, state: ComponentState) -> BuildReport:
     """Build *plan* with its *state* written in, then put it in place: nobody reads a component without its state."""
-    # Beside the final folder, at the same depth: the relative paths are already right. Not a folder of `tempfile`,
-    # whose files stay closed to the other artists of a shared drive once moved.
-    staging = component.parent.with_name(f"{TMP_PREFIX}{uuid.uuid4().hex}")
-    try:
-        staging.mkdir(parents=True)
+    with assembling.staging_folder(component) as staging:
         report = build_component(plan, staging)
         if not report.files:
             return report
-
-        _write_state(staging / component.name, state)
-        component.parent.mkdir(exist_ok=True)
-        # The component last: it must never load a payload that is not there yet.
-        payload = _move(staging / Path(report.files[1]).name, component.parent)
-        return BuildReport([_move(staging / component.name, component.parent), payload], report.findings)
-    except (Tf.ErrorException, OSError) as exc:
-        raise UsdFileError(f"{component} cannot be written: {exc}") from exc
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
-
-
-def _move(file: Path, folder: Path) -> str:
-    target = folder / file.name
-    retry_refused(lambda: os.replace(file, target))
-    return str(target)
+        _write_state(Path(report.files[0]), state)
+        # Whether the departments have moved since is looked at by `assemble_asset`, once the files are there.
+        files = assembling.put_in_place(report.files, component, lambda: True)
+    return BuildReport(files or [], report.findings)
 
 
 # ── State ──────────────────────────────────────────────────────────────────────
 
 
 def _write_state(component: Path, state: ComponentState) -> None:
-    layer = Sdf.Layer.OpenAsAnonymous(str(component))
-    layer.customLayerData = {"flux": {"versions": state.versions, "waiting": Vt.StringArray(state.waiting)}}
-    layer.Export(str(component))
+    assembling.write_notes(component, {"versions": state.versions, "waiting": Vt.StringArray(state.waiting)})
 
 
 def _read_state(component: Path) -> ComponentState | None:

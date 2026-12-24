@@ -99,13 +99,13 @@ class PlayTests(SequenceTestCase):
 
     def test_two_small_files_beside_the_shot_and_relative_paths(self):
         report = self.build(elements={"fx": (self.publish_images(),)})
-        names = ["", "_casting", "_fx", "_fx_smoke01_topology", "_fx_smoke01_manifest"]
-        self.assertEqual(report.files, [str(self.built / f"proj_sh0020{name}.usda") for name in names])
-        layer = Sdf.Layer.OpenAsAnonymous(str(self.built / "proj_sh0020_fx.usda"))
-        self.assertEqual(list(layer.subLayerPaths), ["./proj_sh0020_fx_smoke01_topology.usda"])
+        names = ["proj_sh0020", "casting", "fx", "fx_smoke01_topology", "fx_smoke01_manifest"]
+        self.assertEqual(report.files, [str(self.built / f"{name}.usda") for name in names])
+        layer = Sdf.Layer.OpenAsAnonymous(str(self.built / "fx.usda"))
+        self.assertEqual(list(layer.subLayerPaths), ["./fx_smoke01_topology.usda"])
         clips = layer.GetPrimAtPath(SMOKE).GetInfo("clips")["fx_smoke01"]
         self.assertEqual(clips["assetPaths"][0].path, "../fx/smoke01/v001/frames/smoke01.0001.usd")
-        self.assertEqual(clips["manifestAssetPath"].path, "./proj_sh0020_fx_smoke01_manifest.usda")
+        self.assertEqual(clips["manifestAssetPath"].path, "./fx_smoke01_manifest.usda")
         self.assertLess(sum(path.stat().st_size for path in self.built.iterdir()), 10_000)
 
     def test_simulation_in_images_wins_over_the_animation(self):

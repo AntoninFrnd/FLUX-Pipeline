@@ -1,8 +1,9 @@
 """Build the component: one small file that every decor and shot reads instead of the files of the departments.
 
-`<file_stem>.usda` is what the others reference. It loads `<file_stem>_payload.usda`, which stacks the department files.
-Two files so that a heavy shot opens without its geometry: what must be known before loading (kind, size, variant names)
-is in the first one. Both only hold paths, so new work behind a `live/` pointer shows up without building again.
+`<file_stem>.usda` is what the others reference. It loads `payload.usda`, so that a heavy shot opens without its
+geometry: what must be known before loading (kind, size, variant names) is in the first file. The payload stacks one
+small file per department, `mtl.usda` or `geo.usda`, named like those of the Component Output of Houdini. They only hold
+paths, so new work behind a `live/` pointer shows up without building again.
 """
 
 # pxr ships no type stubs.
@@ -13,15 +14,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pxr import Kind, Sdf, Usd, UsdGeom, Vt
+from pxr import Kind, Sdf, Usd, Vt
 
 from flux_usd.core.component_plan import ComponentPlan
 from flux_usd.core.departments import RETIRED_VARIANTS
 from flux_usd.core.reports import BuildReport, Finding, Level, UsdFileError
 from flux_usd.infrastructure.usd_files import compose, write_layer
 from flux_usd.services.assembly.fitting import check_fit
-from flux_usd.services.assembly.layers import absolute, new_layer, other_drive_files, unreadable_file
+from flux_usd.services.assembly.layers import (
+    PAYLOAD_FILE,
+    absolute,
+    add_size,
+    new_layer,
+    other_drive_files,
+    unreadable_file,
+)
 from flux_usd.services.assembly.variants import retired_variants, variant_menus, variant_selections
+
+_DEPARTMENT_FILES = {"look": "mtl.usda", "groom": "groom.usda", "rig": "rig.usda", "geometry": "geo.usda"}
 
 # USD reads these on the opened file only, never through the files it loads.
 _ROOT_METADATA = ("upAxis", "metersPerUnit", "timeCodesPerSecond", "framesPerSecond")
@@ -51,13 +61,8 @@ def build_component(plan: ComponentPlan, folder: Path) -> BuildReport:
         return BuildReport([], findings)
 
     findings += other_drive_files(plan.departments.values(), folder)
-    component = folder / f"{plan.file_stem}.usda"
-    payload = folder / f"{plan.file_stem}_payload.usda"
-    # The payload first: the component must never load a file that is not there yet.
-    write_layer(_payload_layer(plan, departments["geometry"]), folder, payload)
     entry = _component_layer(plan, departments["geometry"], variant_menus(selections), retired)
-    write_layer(entry, folder, component)
-    return BuildReport([str(component), str(payload)], findings)
+    return BuildReport(_write_component(plan, entry, departments["geometry"], folder), findings)
 
 
 def _open_departments(plan: ComponentPlan) -> tuple[dict[str, Usd.Stage], list[Finding]]:
@@ -86,11 +91,23 @@ def _stack(plan: ComponentPlan, departments: dict[str, Usd.Stage]) -> Usd.Stage:
     return Usd.Stage.Open(layer)
 
 
-def _payload_layer(plan: ComponentPlan, geometry: Usd.Stage) -> Sdf.Layer:
-    layer = new_layer(_metadata(geometry), plan.name)
-    for file in plan.departments.values():
-        layer.subLayerPaths.append(absolute(file))
-    return layer
+def _write_component(plan: ComponentPlan, entry: Sdf.Layer, geometry: Usd.Stage, folder: Path) -> list[str]:
+    """Write every file of the component; returns them, the one to open first, then the payload."""
+    payload = new_layer(_metadata(geometry), plan.name)
+    department_files: list[Path] = []
+    for department, published in plan.departments.items():
+        file = folder / _DEPARTMENT_FILES[department]
+        layer = new_layer(_metadata(geometry), plan.name)
+        layer.subLayerPaths.append(absolute(published))
+        write_layer(layer, folder, file)
+        payload.subLayerPaths.append(f"./{file.name}")
+        department_files.append(file)
+
+    # The component last: it must never load a file that is not there yet.
+    write_layer(payload, folder, folder / PAYLOAD_FILE)
+    component = folder / f"{plan.file_stem}.usda"
+    write_layer(entry, folder, component)
+    return [str(component), str(folder / PAYLOAD_FILE), *map(str, department_files)]
 
 
 def _component_layer(
@@ -101,11 +118,12 @@ def _component_layer(
     root = Sdf.PrimSpec(layer, plan.name, Sdf.SpecifierDef)
     root.kind = Kind.Tokens.component
     root.assetInfo = {"name": plan.name, "identifier": Sdf.AssetPath(f"./{plan.file_stem}.usda")}
-    root.payloadList.Prepend(Sdf.Payload(f"./{plan.file_stem}_payload.usda"))
+    root.payloadList.Prepend(Sdf.Payload(f"./{PAYLOAD_FILE}"))
 
     _add_class(root)
     _add_menus(root, menus, retired)
-    _add_size(root, geometry)
+    # Not measured with the rig: USD then gives the size of the skeleton.
+    add_size(root, geometry)
     return layer
 
 
@@ -141,14 +159,3 @@ def _add_menus(root: Sdf.PrimSpec, menus: dict[str, list[str]], retired: dict[st
             marks[set_name] = Vt.StringArray(sorted(names))
     if marks:
         root.customData = {RETIRED_VARIANTS: marks}
-
-
-def _add_size(root: Sdf.PrimSpec, geometry: Usd.Stage) -> None:
-    """The box drawn while the payload is not loaded: the geometry at rest, with its default variants."""
-    # Not measured with the rig: USD then gives the size of the skeleton.
-    asset = UsdGeom.ModelAPI(geometry.GetPrimAtPath(root.path))
-    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), UsdGeom.Imageable.GetOrderedPurposeTokens())
-
-    root.SetInfo("apiSchemas", Sdf.TokenListOp.Create(prependedItems=["GeomModelAPI"]))
-    extents = Sdf.AttributeSpec(root, UsdGeom.Tokens.extentsHint, Sdf.ValueTypeNames.Float3Array)
-    extents.default = asset.ComputeExtentsHint(cache)

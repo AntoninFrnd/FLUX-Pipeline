@@ -9,6 +9,7 @@ from unittest import mock
 
 from flux_usd.core.assembly_plan import AssemblyPlan, AssetCopy, read_assembly_plan
 from flux_usd.services.assembly.assembly import build_assembly
+from flux_usd.services.assembly.layers import open_unloaded
 from pxr import Sdf, Usd, UsdGeom
 from usd_scenes import UsdSceneTestCase
 
@@ -187,10 +188,12 @@ class AssemblyTests(AssemblyTestCase):
     def test_paths_are_relative_and_follow_live(self):
         self.publish("lamp")
         report = self.build(self.lamp())
-        self.assertEqual([Path(file).name for file in report.files], ["proj_street.usda", "proj_street_contents.usda"])
+        self.assertEqual(
+            [Path(file).name for file in report.files], ["proj_street.usda", "payload.usda", "contents.usda"]
+        )
 
         paths = [Sdf.Layer.OpenAsAnonymous(file).GetExternalReferences() for file in report.files]
-        expected = [["./proj_street_contents.usda"], ["../../assets/lamp/live/lamp.usda"]]
+        expected = [["./payload.usda"], ["./contents.usda"], ["../../assets/lamp/live/lamp.usda"]]
         self.assertEqual([list(found) for found in paths], expected)
 
     def test_republished_asset_shows_up_without_building(self):
@@ -230,6 +233,46 @@ class AssemblyTests(AssemblyTestCase):
         self.assertFalse(stage.GetPrimAtPath("/street/set/house01").IsInstance())
         self.assertTrue(stage.GetPrimAtPath("/street/set/house01/prop/lamp01").IsInstance())
 
+    def test_decor_inside_a_decor_is_opened_without_the_geometry(self):
+        self.publish("lamp")
+        inner = AssemblyPlan("house", "proj_house", 25, (self.lamp(),))
+        house = Path(build_assembly(inner, self.folder / "house").files[0])
+        self.build(AssetCopy("house01", "set", house, is_decor=True))
+        entry = Sdf.Layer.OpenAsAnonymous(str(self.built / "proj_street.usda"))
+        entry.GetPrimAtPath("/street").payloadList.explicitItems = [Sdf.Payload(str(self.built / "payload.usda"))]
+        stage = open_unloaded(entry)
+        lamp = stage.GetPrimAtPath("/street/set/house01/prop/lamp01")
+        self.assertTrue(lamp)
+        self.assertFalse(lamp.IsLoaded())
+
+    def test_size_known_before_loading_counts_the_scattered_stones(self):
+        self.publish("lamp")
+        payload = self.folder / "assets/lamp/v001/payload.usda"
+        text = payload.read_text(encoding="utf-8")
+        stone = 'def Cube "stone"\n{\n}\n'
+        payload.write_text(text.replace('def Xform "geo"', f'{stone}def Xform "geo"', 1), encoding="utf-8")
+        pebbles = """
+over "street"
+{
+    def PointInstancer "pebbles"
+    {
+        rel prototypes = </street/pebbles/stone>
+        int[] protoIndices = [0, 0]
+        point3f[] positions = [(0, 0, 0), (15, 0, 0)]
+
+        def "stone" (
+            prepend references = @../assets/lamp/live/lamp.usda@
+        )
+        {
+        }
+    }
+}
+"""
+        file = self.build(self.lamp(), layers=(self.layer("dressing/street.usda", pebbles),)).files[0]
+        stage = Usd.Stage.Open(file, Usd.Stage.LoadNone)
+        size = UsdGeom.ModelAPI(stage.GetDefaultPrim()).GetExtentsHintAttr().Get()
+        self.assertEqual((tuple(size[0]), tuple(size[1])), ((-1, -1, -1), (16, 1, 1)))
+
     def test_type_of_a_character_stays(self):
         file = self.publish("hero", root_type="SkelRoot")
         stage = self.open(AssetCopy("hero01", "char", file))
@@ -240,7 +283,7 @@ class AssemblyTests(AssemblyTestCase):
         report = self.build(self.lamp(variants={"model": "snowy"}), self.lamp("lamp02", variants={"lod": "low"}))
         self.assertEqual(self.codes_of(report), [("warning", "lostVariant")])
         self.assertEqual(report.findings[0].where, "/street/prop/lamp01")
-        self.assertEqual(len(report.files), 2)
+        self.assertEqual(len(report.files), 3)
 
     def test_variant_the_asset_retired(self):
         self.publish("lamp")
@@ -256,7 +299,7 @@ class AssemblyTests(AssemblyTestCase):
         with mock.patch("os.path.relpath", side_effect=ValueError):
             report = self.build(self.lamp())
         self.assertEqual(self.codes_of(report), [("warning", "absolutePath")])
-        self.assertEqual(len(report.files), 2)
+        self.assertEqual(len(report.files), 3)
 
     def test_waits_for_a_missing_asset(self):
         self.assert_waits(self.build(self.lamp()), "missingFile", self.built)

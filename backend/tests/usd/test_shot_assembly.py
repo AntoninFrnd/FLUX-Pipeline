@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 from unittest import mock
 
@@ -58,9 +59,9 @@ class ShotTestCase(ShotProjectTestCase):
     def x(self, path=HERO):
         return x_of(self.prim(path))
 
-    def layers(self, name=""):
+    def layers(self, name=STEM):
         """The files that a layer of the shot stacks, the strongest first."""
-        stack = Sdf.Layer.OpenAsAnonymous(str(self.folder / f"{STEM}{name}.usda"))
+        stack = Sdf.Layer.OpenAsAnonymous(str(self.folder / f"{name}.usda"))
         return list(stack.subLayerPaths)
 
 
@@ -89,16 +90,33 @@ class WholeShotTests(ShotTestCase):
         self.assertEqual(
             self.layers(),
             [
-                f"./{STEM}_animation.usda",
+                "./animation.usda",
                 "../layout/camera/main/live/demo_sq010_sh0020_layout_camera_main_live.usd",
                 "../layout/layout/main/live/demo_sq010_sh0020_layout_layout_main_live.usd",
-                f"./{STEM}_casting.usda",
+                "./casting.usda",
             ],
         )
         blocking = "../anim/blocking/main/live/demo_sq010_sh0020_anim_blocking_main_live"
-        self.assertEqual(self.layers("_animation"), [f"{blocking}_hero01.usd", f"{blocking}_lamp01.usd"])
+        self.assertEqual(self.layers("animation"), [f"{blocking}_hero01.usd", f"{blocking}_lamp01.usd"])
         for file in self.folder.glob("*.usda"):
             self.assertNotIn(self.root.as_posix(), file.read_text(encoding="utf-8"))
+
+    def test_casting_folder_holds_one_file_per_asset(self):
+        set_assembly_copies(self.project, "street", (DecorCopy("lamp01", "lamp"),))
+        self.set_planning(shot_assets=[("char/hero", 3), "props/lamp", "set/street"])
+        self.assemble()
+        casting = self.folder / "casting"
+        self.assertEqual(sorted(os.listdir(casting)), ["asset_hero.usda", "asset_lamp.usda", "set_street.usda"])
+        hero = Sdf.Layer.OpenAsAnonymous(str(casting / "asset_hero.usda"))
+        self.assertEqual(
+            list(hero.GetExternalReferences()), ["../../../../../assets/char/hero/usd/asset_hero.usda"]
+        )
+        for number in (1, 2, 3):
+            self.assertEqual(point_count(self.prim(f"/assets/char/hero0{number}")), 3)
+
+        self.set_planning(shot_assets=["char/hero"])
+        self.assemble()
+        self.assertEqual(os.listdir(casting), ["asset_hero.usda"])
 
     def test_shot_says_what_it_loads(self):
         self.publish_everything()
@@ -175,8 +193,8 @@ class ChoiceTests(ShotTestCase):
         self.assertEqual(self.x(), 10)
         self.assertEqual(self.assemble(), [])
         self.assertEqual((self.x(), self.x(LAMP)), (10, 20))
-        self.assertIn("/v001/", self.layers("_animation")[0])
-        self.assertIn("/live/", self.layers("_animation")[1])
+        self.assertIn("/v001/", self.layers("animation")[0])
+        self.assertIn("/live/", self.layers("animation")[1])
 
     def test_shot_remembers_who_chose_and_why(self):
         self.choose(BLOCKING, "v001")

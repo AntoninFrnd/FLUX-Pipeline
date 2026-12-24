@@ -287,11 +287,12 @@ class WholeShotTests(ShotTestCase):
         self.assertEqual(self.stage.GetTimeCodesPerSecond(), 25)
 
     def test_every_path_is_relative(self):
-        files = sorted(self.built.iterdir())
-        self.assertEqual(
-            [file.name for file in files],
-            ["proj_sh0020.usda", "proj_sh0020_animation.usda", "proj_sh0020_casting.usda"],
-        )
+        files = list(self.built.rglob("*.usda"))
+        names: set[str] = set()
+        for file in files:
+            names.add(file.relative_to(self.built).as_posix())
+        cast = {f"casting/{name}.usda" for name in ("component", "crate", "hero")}
+        self.assertEqual(names, {"proj_sh0020.usda", "animation.usda", "casting.usda", *cast})
         for file in files:
             for path in Sdf.Layer.OpenAsAnonymous(str(file)).GetExternalReferences():
                 self.assertTrue(path.startswith(("./", "../")), path)

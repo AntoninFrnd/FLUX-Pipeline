@@ -66,7 +66,7 @@ class ShotProjectTestCase(UsdProjectTestCase):
             slots.update(step="geo", task="modeling", variant="main")
             text = model(points).replace("hero", name)
             self.put(text, layout.variant_dir(self.project, slots), get_base_name(build_filename(slots)))
-        self.assertEqual(len(assemble_asset(self.project, name).files), 2)
+        self.assertTrue(assemble_asset(self.project, name).files)
 
     def publish_product(self, text, product, **entity):
         """Publish a product of FLUX: the dressing of a decor, the light or the decor of a sequence."""

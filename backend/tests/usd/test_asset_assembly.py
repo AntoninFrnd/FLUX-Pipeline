@@ -37,7 +37,7 @@ class DecorTestCase(ShotProjectTestCase):
         return self.open(self.entry).GetPrimAtPath(f"/street/props/{name}")
 
     def dressing_path(self):
-        stack = Sdf.Layer.OpenAsAnonymous(str(self.entry))
+        stack = Sdf.Layer.OpenAsAnonymous(str(self.folder / "payload.usda"))
         return stack.subLayerPaths[0]
 
 
@@ -45,7 +45,7 @@ class ContentTests(DecorTestCase):
     def test_copies_are_placed_by_the_dressing(self):
         self.dress(5)
         report = set_assembly_copies(self.project, "street", LAMPS)
-        self.assertEqual(report.files, [str(self.entry), str(self.folder / f"{STEM}_contents.usda")])
+        self.assertEqual(report.files, [str(self.entry), str(self.folder / "payload.usda"), str(self.folder / "contents.usda")])
         self.assertEqual(self.codes(report), [])
 
         self.assertEqual(x_of(self.lamp()), 5)
