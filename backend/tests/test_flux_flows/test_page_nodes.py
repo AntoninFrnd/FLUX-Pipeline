@@ -7,9 +7,10 @@ import time
 import unittest
 from unittest import mock
 
-from flux_flows.core import pages
+from flux_flows.core import page_checks, pages
 from flux_flows.infrastructure import locations, page_store
 from flux_flows.services import page_data
+
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows import _sched_helpers as s
 
@@ -122,7 +123,7 @@ class PageNodes(unittest.TestCase):
         self.assertEqual(ids, ["annonces", "board", "controle_usd", "daily_render", "livraison_plan"])   # + T1 examples (ADR 0069); team: built-in page (ADR 0080)
         for tid in ids:
             got = page_store.read_page(roots, "shipped", tid)
-            self.assertEqual([i.code for i in pages.validate_page(got["page"]) if i.level == "error"], [], tid)
+            self.assertEqual([i.code for i in page_checks.validate_page(got["page"]) if i.level == "error"], [], tid)
 
     def test_global_event_only_on_the_holder(self) -> None:
         flow = s.record_flow("on_message", "event.page_data", {"page": "team", "collection": "messages"})

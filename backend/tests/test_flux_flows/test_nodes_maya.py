@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from flux_flows.bridges import primitives
+
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._fake_bridges import FakeCommandPort
 from tests.test_flux_flows._fake_dcc import FakeCmds, install_fake_maya, maya_command_port_handler, restore_modules
@@ -126,13 +127,13 @@ class MayaNodes(unittest.TestCase):
         self.assertIsInstance(MayaLiveSession(1), MayaLiveSession)
 
     def test_playblast_is_live_only(self) -> None:
-        from flux_flows.services import validate
+        from flux_flows.services import check_net, validate
 
         movie = (self.tmp / "a.mov").as_posix()
         flow = h.flow({"ev": "event.manual", "inst": ("session.may_instance", {"mode": "headless"}),
                        "pb": ("dcc.may_playblast", {"path": movie})},
                       ["ev.then->inst.exec", "inst.then->pb.exec", "inst.session->pb.session"])
-        codes = {(i.code, i.node) for i in validate.validate(flow, validate.Env())}
+        codes = {(i.code, i.node) for i in validate.validate(flow, check_net.Env())}
         self.assertIn(("E_LIVE_ONLY", "pb"), codes)
         with mock.patch("flux_flows.nodes.dcc_maya.maya_module_call",
                         return_value={"ok": True, "file": movie}) as call:

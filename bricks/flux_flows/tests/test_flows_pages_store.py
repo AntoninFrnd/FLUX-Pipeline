@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from flux_flows.core import pages
+from flux_flows.core import page_text, pages
 from flux_flows.infrastructure import page_store
 from flux_flows.infrastructure.store import FlowStoreError
 
@@ -87,7 +87,7 @@ class Store(unittest.TestCase):
         self.assertEqual(listed, {("project", False), ("team", True)})
 
     def test_templates_are_read_only_and_apart(self) -> None:
-        (self.roots["shipped"] / "daily_render.yml").write_text(pages.dump_page(_page()), encoding="utf-8")
+        (self.roots["shipped"] / "daily_render.yml").write_text(page_text.dump_page(_page()), encoding="utf-8")
         self.assertEqual(page_store.list_pages(self.roots), [])
         self.assertEqual([t["id"] for t in page_store.list_templates(self.roots)], ["daily_render"])
         with self.assertRaises(FlowStoreError) as ro:

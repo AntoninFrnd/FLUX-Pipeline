@@ -156,9 +156,12 @@ def precheck(
     """(start event id, blocking issues): the validation of 01 §8 (P4). A type mismatch
     does not block a dry run; warnings never block."""
     # Loaded at the call: the validation reads the scheduler, which starts runs of this engine.
-    from flux_flows.services import validate  # noqa: PLC0415
+    from flux_flows.services import (
+        check_net,  # noqa: PLC0415
+        validate,  # noqa: PLC0415
+    )
 
-    found = validate.validate(flow, validate.Env(project=project))
+    found = validate.validate(flow, check_net.Env(project=project))
     issues: list[dict[str, Any]] = [
         i.to_dict() for i in validate.errors(found, dry_run=mode == "dry") if i.code != "E_NO_EVENT"
     ]

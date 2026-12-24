@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import unittest
 
+from flux_flows.core.model import load_flow_text
 from flux_flows.infrastructure import locations
-from flux_flows.core.model import load_flow_text, parse_flow
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.services.validate import Env, errors, unconfirmed_destructive, validate, validate_document
+from flux_flows.services.check_net import Env
+from flux_flows.services.validate import errors, unconfirmed_destructive, validate, validate_document
+
 from tests.test_flux_flows import _flow_helpers as helpers
 from tests.test_flux_flows._flow_helpers import flow
 

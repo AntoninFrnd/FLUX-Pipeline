@@ -313,13 +313,13 @@ class SdCook(unittest.TestCase):
                                                                           "dest": str(tmp / "out" / "rock.sbsar")}),
                            "rec": "action.t_record"},
                           ["ev.then->cook.exec", "cook.then->rec.exec", "cook.path->rec.value"])
-            with mock.patch("flux_flows.nodes.dcc_softs.find_sbscooker", return_value=cooker):
+            with mock.patch("flux_flows.nodes.dcc_substance.find_sbscooker", return_value=cooker):
                 rec = h.run_flow(flow)
                 self.assertEqual(rec["status"], "ok", rec.get("error"))
                 self.assertTrue((tmp / "out" / "rock.sbsar").is_file())
                 again = h.run_flow(flow)
             self.assertIn("existe deja", again["nodes"]["cook"]["error"])
-            with mock.patch("flux_flows.nodes.dcc_softs.find_sbscooker", return_value=None):
+            with mock.patch("flux_flows.nodes.dcc_substance.find_sbscooker", return_value=None):
                 (tmp / "out" / "rock.sbsar").unlink()
                 rec = h.run_flow(flow)
             self.assertIn("sbscooker introuvable", rec["nodes"]["cook"]["error"])

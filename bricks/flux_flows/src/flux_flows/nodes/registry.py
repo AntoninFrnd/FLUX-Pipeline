@@ -60,6 +60,11 @@ BUILTIN_MODULES: tuple[str, ...] = (
     "flux_flows.nodes.dcc_maya",
     "flux_flows.nodes.headless",
     "flux_flows.nodes.dcc_softs",
+    "flux_flows.nodes.dcc_nuke",
+    "flux_flows.nodes.dcc_substance",
+    "flux_flows.nodes.dcc_marvelous",
+    "flux_flows.nodes.dcc_zbrush",
+    "flux_flows.nodes.dcc_mari",
     "flux_flows.nodes.page_nodes",
     "flux_flows.nodes.dcc_extension",
 )

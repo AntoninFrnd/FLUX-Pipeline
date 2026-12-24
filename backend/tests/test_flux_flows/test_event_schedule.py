@@ -6,6 +6,7 @@ import unittest
 from datetime import datetime
 
 from flux_flows.services import scheduler
+
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows import _sched_helpers as s
 
@@ -31,10 +32,10 @@ class Slots(unittest.TestCase):
         self.assertIsNotNone(scheduler.schedule_param_error("missed", "always"))
 
     def test_validation_reports_a_bad_time(self) -> None:
-        from flux_flows.services import validate
+        from flux_flows.services import check_net, validate
 
         flow = s.record_flow("sched_bad", "event.schedule", {"time": "8h"})
-        codes = [(i.code, i.port) for i in validate.validate(flow, validate.Env())]
+        codes = [(i.code, i.port) for i in validate.validate(flow, check_net.Env())]
         self.assertIn(("E_PARAM_INVALID", "time"), codes)
 
 

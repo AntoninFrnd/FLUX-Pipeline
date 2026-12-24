@@ -7,12 +7,19 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from flux_flows.bridges import primitives, session as sess
+from flux_flows.bridges import primitives
+from flux_flows.bridges import session as sess
 from flux_flows.bridges.primitives import BridgeError
+
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._fake_bridges import FakeCommandPort, FakeHttp
-from tests.test_flux_flows._fake_dcc import (FakeCmds, FakeHou, install_fake_maya, maya_command_port_handler,
-                                             restore_modules)
+from tests.test_flux_flows._fake_dcc import (
+    FakeCmds,
+    FakeHou,
+    install_fake_maya,
+    maya_command_port_handler,
+    restore_modules,
+)
 
 setUpModule = h.setUpModule        # noqa: N816
 tearDownModule = h.tearDownModule  # noqa: N816
@@ -136,12 +143,12 @@ class InstanceNode(unittest.TestCase):
         self.assertIn("aucune instance", rec["nodes"]["inst"]["error"])
 
     def test_validation_flags(self) -> None:
-        from flux_flows.services import validate
+        from flux_flows.services import check_net, validate
 
         flow = h.flow({"ev": "event.manual", "inst": ("session.hou_instance", {"mode": "headless"}),
                        "sel": "dcc.hou_selected", "orphan": "dcc.hou_get_parm"},
                       ["ev.then->inst.exec", "inst.session->sel.session"])
-        codes = {(i.code, i.node) for i in validate.validate(flow, validate.Env())}
+        codes = {(i.code, i.node) for i in validate.validate(flow, check_net.Env())}
         self.assertIn(("W_LICENCE", "inst"), codes)
         self.assertIn(("E_LIVE_ONLY", "sel"), codes)
         self.assertIn(("E_NO_SESSION", "orphan"), codes)

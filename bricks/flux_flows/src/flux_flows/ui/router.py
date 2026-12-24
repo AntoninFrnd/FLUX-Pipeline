@@ -46,7 +46,7 @@ from flux_runtime.logs import get_logger
 from pydantic import BaseModel, Field
 
 from flux_flows.bridges import extension, flow_templates, installer
-from flux_flows.core import pages, patterns, resolver
+from flux_flows.core import page_checks, page_text, pages, patterns, publish_page, resolver
 from flux_flows.core.model import Flow, FlowSchemaError, parse_flow, to_document, v1_limit_issues
 from flux_flows.core.ports import Audience, PortsNotPluggedError, ProjectSetupError, plugged_ports
 from flux_flows.infrastructure import events, locations, page_store, runs, store
@@ -56,6 +56,7 @@ from flux_flows.nodes.contract import NodeError
 from flux_flows.services import (
     board_mentions,
     board_templates,
+    check_net,
     dcc_nodes,
     engine,
     page_data,
@@ -254,7 +255,7 @@ async def post_event(kind: str, body: EventBody) -> dict[str, Any]:
 # -- validation (static, before /{name}) ------------------------------------------
 
 
-def _validation_env(roots: Roots, scope: str, name: str, project: str | None) -> validate.Env:
+def _validation_env(roots: Roots, scope: str, name: str, project: str | None) -> check_net.Env:
     """Env of a flow of *scope*: its project, FlowCall loader, dry-run result, shipped copy."""
 
     def loader(other: str) -> Flow | None:
@@ -270,7 +271,7 @@ def _validation_env(roots: Roots, scope: str, name: str, project: str | None) ->
         state = store.read_state(Path(root), name)
     done = cast("dict[str, Any]", state.get("dry_run_ok") or {})
     tested = done.get("nodes_simulated") if done.get("version") == state.get("current") else None
-    return validate.default_env(
+    return check_net.default_env(
         project if scope == "project" else None,
         flow_loader=loader,
         tested=tested,
@@ -288,11 +289,11 @@ def _links_to(name: str, project: str | None) -> list[dict[str, Any]]:
         return []
 
 
-def _issues(roots: Roots, scope: str, flow: Flow, project: str | None) -> list[validate.Issue]:
+def _issues(roots: Roots, scope: str, flow: Flow, project: str | None) -> list[check_net.Issue]:
     return validate.validate(flow, _validation_env(roots, scope, flow.name, project))
 
 
-def _dicts(issues: list[validate.Issue]) -> list[dict[str, Any]]:
+def _dicts(issues: list[check_net.Issue]) -> list[dict[str, Any]]:
     return [i.to_dict() for i in issues]
 
 
@@ -308,7 +309,7 @@ async def post_validate(body: ValidateBody) -> dict[str, Any]:
     current = await asyncio.to_thread(rights.current_rights)
     roots = _roots(current["user"], body.project)
 
-    def work() -> list[validate.Issue]:
+    def work() -> list[check_net.Issue]:
         try:
             flow = parse_flow(body.flow)
         except FlowSchemaError:
@@ -470,7 +471,7 @@ def _parse_page(doc: dict[str, Any], page_id: str | None = None) -> pages.Page:
 
 def _page_issues(page: pages.Page, scope: str | None, user: str | None, project: str | None) -> list[dict[str, Any]]:
     lookup = page_store.flow_lookup(_roots(user, project))
-    found = pages.validate_page(page, pages.PageEnv(scope=scope, flow_lookup=lookup))
+    found = page_checks.validate_page(page, page_checks.PageEnv(scope=scope, flow_lookup=lookup))
     return [i.to_dict() for i in found]
 
 
@@ -772,12 +773,14 @@ async def get_publish_panel(soft: str, project: str | None = None) -> dict[str, 
         if ext is None or ext.manifest is None:
             raise FlowStoreError(f"logiciel d'extension {soft} inconnu", 404)
         lookup = page_store.flow_lookup(_roots(current["user"], project))
-        page, issues = pages.generated_publish_page(soft, ext.manifest.label, lookup(pages.publish_flow_name(soft)))
+        page, issues = publish_page.generated_publish_page(
+            soft, ext.manifest.label, lookup(publish_page.publish_flow_name(soft))
+        )
         return {
             "soft": soft,
-            "flow": pages.publish_flow_name(soft),
-            "page": pages.to_document(page),
-            "target": {"flow": pages.publish_flow_name(soft), "event": pages.PUBLISH_BUTTON},
+            "flow": publish_page.publish_flow_name(soft),
+            "page": page_text.to_document(page),
+            "target": {"flow": publish_page.publish_flow_name(soft), "event": publish_page.PUBLISH_BUTTON},
             "issues": [i.to_dict() for i in issues],
         }
 
@@ -804,7 +807,7 @@ async def get_page(page_id: str, scope: str | None = None, project: str | None =
         "id": page_id,
         "scope": scope,
         "rev": got["rev"],
-        "page": pages.to_document(got["page"]),
+        "page": page_text.to_document(got["page"]),
         "issues": issues,
         "can_edit": scope in pages.SCOPES and rights.allowed(current, rights.ADMIN, scope),
     }
@@ -1166,7 +1169,7 @@ async def get_versions(name: str, scope: str, project: str | None = None) -> dic
     return await _call(store.list_versions, _roots(current["user"], project), scope, name)
 
 
-def _check_confirmed(roots: Roots, scope: str, flow: Flow, confirmed: list[str]) -> list[validate.Issue]:
+def _check_confirmed(roots: Roots, scope: str, flow: Flow, confirmed: list[str]) -> list[check_net.Issue]:
     """E_DESTRUCTIVE_UNCONFIRMED against the working file of *scope* (none = a new file)."""
     try:
         previous = store.read_flow(roots, scope, flow.name)["flow"]
@@ -1177,7 +1180,7 @@ def _check_confirmed(roots: Roots, scope: str, flow: Flow, confirmed: list[str])
 
 async def _gate_save(
     roots: Roots, scope: str, flow: Flow, confirmed: list[str], project: str | None
-) -> list[validate.Issue]:
+) -> list[check_net.Issue]:
     """409 when a `!` node was added without the slider; else the issues of *flow*."""
     refused = await asyncio.to_thread(_check_confirmed, roots, scope, flow, confirmed)
     if refused:

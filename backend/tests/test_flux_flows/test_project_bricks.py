@@ -11,15 +11,14 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import flux_cli
 import yaml
+from brick_table import BRICK_NAMES, REQUIRED_BRICKS
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-import flux_cli
-from brick_table import BRICK_NAMES, REQUIRED_BRICKS
-from flux_flows.infrastructure import store
-from flux_flows.services import engine, validate
 from flux_flows.core.model import parse_flow
+from flux_flows.infrastructure import store
+from flux_flows.services import check_net, engine, validate
 from flux_flows.ui.router import router
 from node_packs import plug_node_packs
 
@@ -62,7 +61,7 @@ class ProjectBricks(unittest.TestCase):
         return {node["type"] for node in answer.json()["nodes"]}
 
     def _refusals(self, flow, project: str | None = "DEMO") -> list[str]:
-        issues = validate.validate(flow, validate.Env(project=project))
+        issues = validate.validate(flow, check_net.Env(project=project))
         return [issue.message_en for issue in issues if issue.code == "E_UNKNOWN_NODE"]
 
     def test_catalog_leaves_out_the_nodes_of_an_inactive_brick(self) -> None:

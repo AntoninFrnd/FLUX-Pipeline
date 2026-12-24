@@ -66,8 +66,8 @@ PROJECT_SCHEMA: JsonObject = {
             },
         },
         # Publish path of the project (read by flux_flows/infrastructure/switch.py): absent = v1. Temporary,
-        # removed once v2 (publish by the shipped flows) is validated. No default written in default_project_config(): existing
-        # project.json files are not rewritten for it.
+        # removed once v2 (publish by the shipped flows) is validated. No default written in
+        # default_project_config(): existing project.json files are not rewritten for it.
         "publish_engine": {
             "enum": ["v1", "v2"],
             "default": "v1",

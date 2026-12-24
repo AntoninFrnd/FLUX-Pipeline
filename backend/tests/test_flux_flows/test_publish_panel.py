@@ -13,13 +13,12 @@ from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from flux_flows.core import pages
+from flux_flows.bridges import extension
+from flux_flows.core import page_checks, pages, publish_page
+from flux_flows.core.model import parse_flow
+from flux_flows.core.page_checks import FlowInfo
 from flux_flows.infrastructure import locations, runs, store
 from flux_flows.services import rights, scheduler
-from flux_flows.bridges import extension
-from flux_flows.core.model import parse_flow
-from flux_flows.core.pages import FlowInfo
 from flux_flows.ui import router as flows_router
 
 
@@ -34,16 +33,16 @@ def _flow(event: str = "event.publish_request"):
 
 class Generated(unittest.TestCase):
     def test_fields_from_the_interface(self) -> None:
-        page, issues = pages.generated_publish_page("max3d", "3ds Max", FlowInfo("team", _flow(), active=True, valid=True))
+        page, issues = publish_page.generated_publish_page("max3d", "3ds Max", FlowInfo("team", _flow(), active=True, valid=True))
         widgets = list(pages.iter_widgets(page))
         self.assertEqual([(w.id, w.kind) for w in widgets],
                          [("name", "text"), ("format", "select"), ("frames", "int"), ("publish_request", "button")])
         self.assertEqual([o.value for o in widgets[1].options], ["max", "fbx"])
         self.assertEqual(issues, [])
-        self.assertEqual([i.code for i in pages.validate_page(page) if i.level == "error"], [])
+        self.assertEqual([i.code for i in page_checks.validate_page(page) if i.level == "error"], [])
 
     def test_issues(self) -> None:
-        codes = lambda info: [i.code for i in pages.generated_publish_page("max3d", "3ds Max", info)[1]]
+        codes = lambda info: [i.code for i in publish_page.generated_publish_page("max3d", "3ds Max", info)[1]]
         self.assertEqual(codes(None), ["P_FLOW_NOT_FOUND"])
         self.assertEqual(codes(FlowInfo("team", _flow(), active=False)), ["P_FLOW_INACTIVE"])
         self.assertEqual(codes(FlowInfo("team", _flow(), active=True, valid=False)), ["P_FLOW_INVALID"])

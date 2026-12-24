@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import unittest
 
-from flux_flows.core import pages
+from flux_flows.core import page_checks, page_text, pages
 from flux_flows.core.model import parse_flow
-from flux_flows.core.pages import FlowInfo, PageEnv, PageSchemaError
+from flux_flows.core.page_checks import FlowInfo, PageEnv
+from flux_flows.core.pages import PageSchemaError
 
 
 def _daily(**extra) -> dict:
@@ -41,19 +42,19 @@ def _flow(inputs=None, button="render", outputs=None) -> FlowInfo:
 
 
 def _codes(doc: dict, env: PageEnv = None) -> list:
-    return [i.code for i in pages.validate_page(pages.parse_page(doc), env)]
+    return [i.code for i in page_checks.validate_page(pages.parse_page(doc), env)]
 
 
 class Format(unittest.TestCase):
     def test_round_trip_is_stable(self) -> None:
         for doc in (_daily(), _team()):
             page = pages.parse_page(doc)
-            text = pages.dump_page(page)
+            text = page_text.dump_page(page)
             self.assertEqual(pages.load_page_text(text), page)
-            self.assertEqual(pages.dump_page(pages.load_page_text(text)), text)
+            self.assertEqual(page_text.dump_page(pages.load_page_text(text)), text)
 
     def test_scope_is_written_and_ignored(self) -> None:
-        text = pages.dump_page(pages.parse_page(_daily()), scope="team")
+        text = page_text.dump_page(pages.parse_page(_daily()), scope="team")
         self.assertIn("scope: team", text)
         self.assertIsNone(pages.load_page_text(text).scope)
 
@@ -92,7 +93,7 @@ class Format(unittest.TestCase):
         page = pages.parse_page(_team())
         who = next(w for w in pages.iter_widgets(page) if w.id == "who")
         self.assertEqual(who.source.builtin, "users")
-        self.assertNotIn("source", pages.widget_doc(who))
+        self.assertNotIn("source", page_text.widget_doc(who))
 
     def test_suggest_id(self) -> None:
         self.assertEqual(pages.suggest_id("Dossier de destination"), "dossier_de_destination")
@@ -112,7 +113,7 @@ class Validation(unittest.TestCase):
         doc = _daily()
         doc["layout"][0]["children"][0]["row"][0]["id"] = "Mon Dossier"
         doc["layout"][0]["children"][1]["row"].append({"id": "render", "kind": "label", "text": "x"})
-        issues = pages.validate_page(pages.parse_page(doc))
+        issues = page_checks.validate_page(pages.parse_page(doc))
         bad = next(i for i in issues if i.code == "P_ID_INVALID")
         self.assertEqual(bad.fix["args"]["to"], "mon_dossier")
         self.assertIn("P_ID_DUPLICATE", [i.code for i in issues])
@@ -128,7 +129,7 @@ class Validation(unittest.TestCase):
     def test_old_flow_links_are_dropped(self) -> None:
         # ADR 0068: on_click and bind of older files are read then dropped; no link check left.
         page = pages.parse_page(_daily())
-        text = pages.dump_page(page)
+        text = page_text.dump_page(page)
         self.assertNotIn("on_click", text)
         self.assertNotIn("bind", text)
         self.assertEqual(_codes(_daily(), PageEnv("team", lambda n: None)), [])
@@ -149,7 +150,7 @@ class Validation(unittest.TestCase):
     def test_sources(self) -> None:
         doc = _team()
         doc["layout"][0]["row"][0]["source"] = {"data": "mesages"}
-        issues = pages.validate_page(pages.parse_page(doc))
+        issues = page_checks.validate_page(pages.parse_page(doc))
         miss = next(i for i in issues if i.code == "P_SOURCE_NOT_FOUND")
         self.assertEqual(miss.fix["args"]["data"], "messages")
         doc = _team()
