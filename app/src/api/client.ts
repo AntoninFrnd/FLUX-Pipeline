@@ -248,7 +248,7 @@ export interface RenderEnvState {
 // Last launch form of the artist (backend <project>/_flux_setup/render_last/<user>.json).
 export interface RenderLastForm {
   source: 'shot' | 'usd'; seq: string; shot: string; usd_path: string; renderer: 'karma' | 'renderman'
-  freeze: boolean; limit_job: boolean; share_percent: number; share_of: RenderShareBase
+  freeze: boolean
   target: 'any' | 'pick'; hosts: string[]; groups: string[]; freeze_when?: RenderFreezeWhen
   denoise?: boolean; denoise_crossframe?: boolean
 }

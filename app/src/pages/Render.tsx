@@ -18,6 +18,7 @@ import { AdvancedTab } from './render/AdvancedTab'
 import { FarmTab } from './render/FarmTab'
 import { ImageTab } from './render/ImageTab'
 import { JobsTab } from './render/JobsTab'
+import { DenoiseForm } from './render/DenoiseForm'
 import { LaunchTab } from './render/LaunchTab'
 import { PageTabs } from '../components/shared/ui'
 import { Banner, errMsg, hint, openDir, useTr } from './render/renderUi'
@@ -134,8 +135,11 @@ export function Render() {
             )}
             {tab === 'farm' && <FarmTab farm={farm} project={project} shares={farmShares} />}
             {tab === 'advanced' && (
-              <AdvancedTab project={project} settings={settings} warning={warning} farm={farm} farmTeams={farmTeams}
-                onSaved={r => { applySettings(r); void loadFarm() }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <DenoiseForm project={project} settings={settings} onSubmitted={() => { void loadJobs() }} />
+                <AdvancedTab project={project} settings={settings} warning={warning} farm={farm} farmTeams={farmTeams}
+                  onSaved={r => { applySettings(r); void loadFarm() }} />
+              </div>
             )}
           </>
         )}

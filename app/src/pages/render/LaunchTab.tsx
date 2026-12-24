@@ -1,6 +1,6 @@
 // LaunchTab.tsx: submit a shot or a published USD to Tractor.
-// Default view = what / frames / renderer / Launch. "Where" (machines) and "When" are folded with a
-// one-line summary; team-wide settings live in the Advanced tab. How much of the farm a team gets is
+// The page asks what, which frames and which renderer; machines, hour, priority and denoise are in one
+// folded "Advanced options" with a one-line summary; team-wide settings live in the Advanced tab. How much of the farm a team gets is
 // the engine's Shares (limits.config), not a FLUX setting.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -8,10 +8,9 @@ import { toast } from 'sonner'
 import { Ban, ChevronDown, ChevronRight, FileText, Play, Snowflake } from 'lucide-react'
 import { api } from '../../api/client'
 import type {
-  RenderFarm, RenderFreezeWhen, RenderLastForm, RenderSettings, RenderShareBase, RenderShot, RenderSubmitResult,
+  RenderFarm, RenderFreezeWhen, RenderLastForm, RenderSettings, RenderShot, RenderSubmitResult,
 } from '../../api/client'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../../components/shared/ui'
-import { DenoiseForm } from './DenoiseForm'
 import { MachinePicker } from './MachinePicker'
 import { PublishRenderForm } from './PublishRenderForm'
 import {
@@ -56,12 +55,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
   const [result, setResult] = useState<RenderSubmitResult | null>(null)
 
   // where and how much
-  const [whereOpen, setWhereOpen] = useState(false)
-  const [whenOpen, setWhenOpen] = useState(false)
-  const [denoiseOpen, setDenoiseOpen] = useState(false)
-  const [limitJob, setLimitJob] = useState(false)   // off = the team cap manages it (2026-10-23)
-  const [sharePct, setSharePct] = useState(25)
-  const [shareOf, setShareOf] = useState<RenderShareBase>('free')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [targetMode, setTargetMode] = useState<'any' | 'pick'>('any')
   const [hosts, setHosts] = useState<string[]>([])
   const [groups, setGroups] = useState<string[]>([])
@@ -136,7 +130,11 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
   const setWhen = (day: string, hour: string, min: string) => setStartAt(day ? `${day}T${hour || '20'}:${min || '00'}` : '')
   const freezeAtStart = freeze && !!startAt && freezeWhen === 'start'
   const freezeSummary = !freeze ? 'live' : freezeAtStart ? tr('gelé au démarrage', 'frozen at start') : tr('gelé', 'frozen')
-  const whenSummary = `${startAt ? startAt.replace('T', ' ') : tr('Maintenant', 'Now')}  ·  ${freezeSummary}`
+  const advancedSummary = [
+    whereSummary, startAt ? startAt.replace('T', ' ') : tr('maintenant', 'now'), freezeSummary,
+    ...(priority > 1 ? [tr(`priorité ${priority}`, `priority ${priority}`)] : []),
+    ...(denoise && renderer === 'renderman' ? ['denoise'] : []),
+  ].join(' · ')
 
   // ── last form of this artist: restored once shots are known, saved (debounced) on change ──
   const restored = useRef(false)
@@ -157,11 +155,8 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
     if (l.renderer) setRenderer(l.renderer)
     if (typeof l.freeze === 'boolean') setFreeze(l.freeze)
     if (l.freeze_when === 'start' || l.freeze_when === 'submit') setFreezeWhen(l.freeze_when)
-    if (typeof l.limit_job === 'boolean') setLimitJob(l.limit_job)
     if (typeof l.denoise === 'boolean') setDenoise(l.denoise)
     if (typeof l.denoise_crossframe === 'boolean') setDenoiseCross(l.denoise_crossframe)
-    if (typeof l.share_percent === 'number' && l.share_percent > 0) setSharePct(l.share_percent)
-    if (l.share_of) setShareOf(l.share_of)
     if (l.target) setTargetMode(l.target)
     if (Array.isArray(l.hosts)) setHosts(l.hosts)
     if (Array.isArray(l.groups)) setGroups(l.groups.filter(g => g in (settings?.host_groups ?? {})))
@@ -176,13 +171,13 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
     if (!restored.current) return
     const [, shot] = shotKey.split('/')
     const form: RenderLastForm = {
-      source, seq, shot: shot ?? '', usd_path: usdPath, renderer: renderer as 'karma' | 'renderman', freeze, limit_job: limitJob,
-      share_percent: sharePct, share_of: shareOf, target: targetMode, hosts, groups, freeze_when: freezeWhen,
+      source, seq, shot: shot ?? '', usd_path: usdPath, renderer: renderer as 'karma' | 'renderman', freeze,
+      target: targetMode, hosts, groups, freeze_when: freezeWhen,
       denoise, denoise_crossframe: denoiseCross,
     }
     const t = window.setTimeout(() => { api.renderSaveLast(project, form).catch(() => { /* not critical */ }) }, 800)
     return () => window.clearTimeout(t)
-  }, [project, source, seq, shotKey, usdPath, renderer, freeze, freezeWhen, limitJob, sharePct, shareOf, targetMode, hosts, groups,
+  }, [project, source, seq, shotKey, usdPath, renderer, freeze, freezeWhen, targetMode, hosts, groups,
     denoise, denoiseCross])
 
   const targetEmpty = targetMode === 'pick' && pickedCount === 0
@@ -221,13 +216,13 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
   }
 
   return (
-    <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 760 }}>
       <Toggle value={source} onChange={id => pickSource(id as Source)}
-        options={[{ id: 'shot', label: 'Shot' }, { id: 'usd', label: tr('USD publié', 'Published USD') }]} />
+        options={[{ id: 'shot', label: 'Shot' }, { id: 'usd', label: tr('Fichier USD', 'USD file') }]} />
 
       {source === 'shot' ? (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <Row label={tr('Sequence', 'Sequence')}>
+          <Row label={tr('Séquence', 'Sequence')}>
             <Select value={seq} onValueChange={pickSeq}>
               <SelectTrigger style={sel}>{!seq && <span style={{ color: 'var(--ink-3)' }}>{tr('Choisir', 'Pick')}</span>}</SelectTrigger>
               <SelectContent>
@@ -252,10 +247,11 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
         <Row label={tr('Fichier USD', 'USD file')}>
           {libItems.length > 0 && (
             <div style={{ marginBottom: 6 }}>
-              <div style={{ ...hint, marginBottom: 3 }}>{tr('Bibliothèque USD du projet, ou parcourir plus bas', 'Project USD library, or browse below')}</div>
               <Select value={libItems.some(i => i.path === usdPath) ? usdPath : undefined}
                 onValueChange={p => { setUsdPath(p); void detectUsdRange(p) }}>
-                <SelectTrigger style={sel} title={tr('Bibliothèque USD du projet', 'Project USD library')} />
+                <SelectTrigger style={sel} title={tr('Bibliothèque USD du projet', 'Project USD library')}>
+                  {!libItems.some(i => i.path === usdPath) && <span style={{ color: 'var(--ink-3)' }}>{tr('Choisir dans le projet', 'Pick in the project')}</span>}
+                </SelectTrigger>
                 <SelectContent>
                   {libItems.map(i => <SelectItem key={i.path} value={i.path}>{i.label}</SelectItem>)}
                 </SelectContent>
@@ -286,15 +282,10 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
             </SelectContent>
           </Select>
         </Row>
-        <Row label={tr('Priorité', 'Priority')}
-          help={tr('Défaut 1, >1 = prend une part de la farm aux autres groupes', 'Default 1, >1 = takes farm share from other groups')}>
-          <input type="number" min={1} max={10000} style={input} value={priority}
-            onChange={e => setPriority(Math.max(1, Math.min(10000, Math.round(Number(e.target.value) || 1))))} />
-        </Row>
       </div>
 
-      {/* How much of the farm: the engine's Shares (limits.config) decide, not FLUX (2026-10-23). */}
-      <Fold title={tr('Ou', 'Where')} summary={whereSummary} open={whereOpen} onToggle={() => setWhereOpen(o => !o)}>
+      {/* How much of the farm: the engine's Shares (limits.config) decide, not FLUX. */}
+      <Fold title={tr('Options avancées', 'Advanced options')} summary={advancedSummary} open={advancedOpen} onToggle={() => setAdvancedOpen(o => !o)}>
         <Row label={tr('Machines', 'Machines')}>
           <Toggle value={targetMode} onChange={id => setTargetMode(id as 'any' | 'pick')}
             options={[{ id: 'any', label: tr('Toute la farm', 'Whole farm') }, { id: 'pick', label: tr('Choisir les PC', 'Pick PCs') }]} />
@@ -317,10 +308,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
             </div>
           )}
         </Row>
-      </Fold>
-
-      <Fold title={tr('Quand', 'When')} summary={whenSummary} open={whenOpen} onToggle={() => setWhenOpen(o => !o)}>
-        <Row label={tr('Lancer a', 'Start at')}>
+        <Row label={tr('Départ', 'Start')}>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 6 }}>
             <Select value={atDay || 'now'} onValueChange={v => setWhen(v === 'now' ? '' : v, atHour, atMin)}>
               <SelectTrigger style={sel} />
@@ -360,11 +348,12 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
             </span>
           )}
         </div>
-      </Fold>
-
-      {renderer === 'renderman' && (
-        <Fold title="Denoise" summary={denoise ? tr(`Après le rendu${denoiseCross ? ' · crossframe' : ''}`, `After the render${denoiseCross ? ' · crossframe' : ''}`) : tr('Non', 'No')}
-          open={denoiseOpen} onToggle={() => setDenoiseOpen(o => !o)}>
+        <Row label={tr('Priorité', 'Priority')}
+          help={tr('Défaut 1, >1 = prend une part de la farm aux autres groupes', 'Default 1, >1 = takes farm share from other groups')}>
+          <input type="number" min={1} max={10000} style={input} value={priority}
+            onChange={e => setPriority(Math.max(1, Math.min(10000, Math.round(Number(e.target.value) || 1))))} />
+        </Row>
+        {renderer === 'renderman' && (
           <Row label={tr('Après ce rendu', 'After this render')}
             help={tr('Vers vNNN/denoised, AOV de denoise requis', 'Into vNNN/denoised, denoise AOVs required')}>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -372,8 +361,8 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
               {denoise && <Check label={tr('Entre images (crossframe)', 'Crossframe')} checked={denoiseCross} onChange={setDenoiseCross} />}
             </div>
           </Row>
-        </Fold>
-      )}
+        )}
+      </Fold>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <button type="button" style={{ ...btn(true), ...disabledIf(!canSubmit) }} onClick={() => void submit()}>
@@ -401,7 +390,6 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
       )}
 
       <PublishRenderForm project={project} shots={shots} />
-      <DenoiseForm project={project} settings={settings} onSubmitted={onSubmitted} />
     </div>
   )
 }
