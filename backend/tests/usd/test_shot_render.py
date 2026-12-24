@@ -115,11 +115,18 @@ class ShotRenderTests(ShotProjectTestCase):
                 call()
         self.assertEqual(file.read_text(encoding="utf-8"), "not usd")
 
-    def test_the_file_is_beside_the_shot_and_leaves_nothing_else(self):
-        entry = Path(assemble_render(self.project, *SHOT).files[0])
+    def test_the_file_has_its_folder_and_leaves_the_shot_alone(self):
+        self.publish_asset("hero")
+        self.set_planning(shot_assets=["char/hero"])
+        self.assertTrue(assemble_shot(self.project, *SHOT).files)
         usd = layout.shot_root(self.project, *SHOT) / "usd"
+        before = {file: file.read_bytes() for file in usd.rglob("*.usda")}
+        self.assertTrue(list((usd / "casting").iterdir()))
+
+        entry = Path(assemble_render(self.project, *SHOT).files[0])
         self.assertEqual(entry, usd / "render" / "demo_sq010_sh0020_render.usda")
-        self.assertEqual(sorted(path.name for path in usd.iterdir()), ["render", "stage"])
+        after = {file: file.read_bytes() for file in usd.rglob("*") if file.is_file()}
+        self.assertEqual(after, {**before, entry: entry.read_bytes()})
         # No path in it: the file stays right when the project moves.
         self.assertEqual(list(Sdf.Layer.FindOrOpen(str(entry)).GetCompositionAssetDependencies()), [])
         self.assertIsNotNone(Usd.Stage.Open(str(entry)))

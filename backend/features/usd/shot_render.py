@@ -18,7 +18,7 @@ from core.publish_store.live_pointer import utc_now
 from core.publish_store.publish_layout import version_dirs
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.constants import PRODUCT_STAGE
+from flux_naming.constants import DEFAULT_VARIANT
 from flux_naming.naming import (
     FileTokens,
     build_filename,
@@ -40,7 +40,6 @@ from flux_usd import (
 
 from features.folder_manager import api as folder_manager
 from features.usd import _assembling as assembling
-from features.usd._assembling import MAIN
 from features.usd._shot_lines import shot_tokens
 
 PRODUCT_RENDER = "render"
@@ -128,14 +127,9 @@ def _level_files(project: Path, entity: FileTokens) -> list[Path]:
 
 
 def _render_file(project: Path, entity: FileTokens) -> Path:
+    """`<shot>/usd/render/..._render.usda`. Not beside the shot: `put_in_place` would clear its casting."""
     base = get_base_name(build_product_filename(entity, PRODUCT_RENDER))
     return layout.product_dir(project, entity, PRODUCT_RENDER) / f"{base}.usda"
-
-
-def _shot_file(project: Path, shot: FileTokens) -> Path:
-    """The assembled shot, as `shot_assembly` writes it."""
-    base = get_base_name(build_product_filename(shot, PRODUCT_STAGE))
-    return layout.product_dir(project, shot, PRODUCT_STAGE) / f"{base}.usda"
 
 
 def _entity_tokens(project: Path, sequence: str, shot: str) -> FileTokens:
@@ -153,7 +147,7 @@ def _entity_tokens(project: Path, sequence: str, shot: str) -> FileTokens:
 def _output(project: Path, shot: FileTokens) -> str:
     """Where the images go, from the root of the project: `$JOB/shots/010/0020/render/.../v003/....$F4.exr`."""
     task = default_task(load_tokens(project), _RENDER_STEP, is_shot=True)
-    slots = {**shot, "is_shot": True, "step": _RENDER_STEP, "task": task, "variant": MAIN}
+    slots = {**shot, "is_shot": True, "step": _RENDER_STEP, "task": task, "variant": DEFAULT_VARIANT}
     versions = version_dirs(layout.variant_dir(project, slots))
     slots["version"] = format_version(versions[-1][0] + 1 if versions else 1)
     folder = layout.version_dir(project, slots)
@@ -213,7 +207,7 @@ def _assemble(project: Path, shot: FileTokens, choose: Callable[[_Changes], _Cha
     def build(levels: list[_Changes], staging: Path) -> BuildReport:
         plan = RenderPlan(
             file_stem=files[-1].stem,
-            shot=_shot_file(project, shot),
+            shot=layout.usd_entry_file(project, shot),
             output=_output(project, shot),
             levels=_brick_levels(project, levels),
         )
