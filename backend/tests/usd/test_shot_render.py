@@ -54,6 +54,18 @@ class ShotRenderTests(ShotProjectTestCase):
         self.choose("resolution", [1024, 429])
         self.assertEqual(self.choices().settings.resolution, (1024, 429))
 
+    def test_shot_stacks_its_render_settings(self):
+        render = Path(assemble_render(self.project, *SHOT).files[0])
+        entry = Path(assemble_shot(self.project, *SHOT).files[0])
+        stack = Sdf.Layer.OpenAsAnonymous(str(entry))
+        self.assertEqual(stack.subLayerPaths[0], f"./render/{render.name}")
+        self.assertTrue(self.open(entry).GetPrimAtPath(RENDER_SETTINGS))
+
+        render.write_text('#usda 1.0\ndef "Render" {', encoding="utf-8")
+        report = assemble_shot(self.project, *SHOT)
+        self.assertEqual([finding.where for finding in report.findings if finding.code == "unreadable"], [str(render)])
+        self.assertFalse(self.open(entry).GetPrimAtPath(RENDER_SETTINGS))
+
     def test_an_aov_added_to_the_project_reaches_a_shot_with_its_own_choices(self):
         self.choose("aov/cryptoObject", False, sequence=SEQUENCE, shot=SHOT_NAME)
         self.choose("samples", 16, sequence=SEQUENCE)

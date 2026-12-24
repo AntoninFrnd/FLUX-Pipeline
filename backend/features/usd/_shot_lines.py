@@ -44,6 +44,9 @@ ELEMENT_DEPARTMENTS = frozenset({"fx", "simulation", "animation"})
 # The camera has a task of its own in the layout step: fixing it does not publish the layout again.
 _CAMERA = "camera"
 
+# The render settings of a shot, written by FLUX: no department publishes them.
+PRODUCT_RENDER = "render"
+
 
 @dataclass(frozen=True)
 class ShotLine:
@@ -118,6 +121,24 @@ def find_unread(project: Path, shot: FileTokens) -> list[Finding]:
     return unread
 
 
+def render_file(project: Path, entity: FileTokens) -> Path:
+    """`<shot>/usd/render/..._render.usda`. Not beside the shot: `put_in_place` would clear its casting."""
+    base = get_base_name(build_product_filename(entity, PRODUCT_RENDER))
+    return layout.product_dir(project, entity, PRODUCT_RENDER) / f"{base}.usda"
+
+
+def find_render(project: Path, shot: FileTokens) -> tuple[tuple[Path, ...], list[Finding]]:
+    """The render settings to stack on the shot, none before its first render or when they cannot be read."""
+    file = render_file(project, shot)
+    if not file.is_file():
+        return (), []
+    try:
+        _open_layer(file)
+    except UsdFileError as exc:
+        return (), [Finding(Level.WARNING, "unreadable", str(file), f"the render settings are left out: {exc}")]
+    return (file,), []
+
+
 def _shared_lines(project: Path, shot: FileTokens, department: str) -> Iterator[tuple[str, ShotLine]]:
     folder, base = sequence_line(project, shot, department)
     for element in _elements(folder, base, department):
@@ -176,14 +197,8 @@ def element_paths(file: Path, element: str) -> list[str]:
 
     The name is never cut to guess the asset: the file itself tells, `/assets/char/hero01`.
     """
-    try:
-        layer = Sdf.Layer.OpenAsAnonymous(str(file))
-    except Tf.ErrorException as exc:
-        raise UsdFileError(f"{file} is not a readable USD file: {exc}") from exc
-    if layer is None:
-        raise UsdFileError(f"{file} is not a readable USD file")
-
     found: list[str] = []
+    layer = _open_layer(file)  # Its prims expire with it.
     pending = list(layer.rootPrims)
     while pending:
         prim = pending.pop(0)
@@ -193,6 +208,16 @@ def element_paths(file: Path, element: str) -> list[str]:
             pending.extend(prim.nameChildren)
     # Two prims with one name: the highest one is the element.
     return found[:1] if element else found
+
+
+def _open_layer(file: Path) -> Sdf.Layer:
+    try:
+        layer = Sdf.Layer.OpenAsAnonymous(str(file))
+    except Tf.ErrorException as exc:
+        raise UsdFileError(f"{file} is not a readable USD file: {exc}") from exc
+    if layer is None:
+        raise UsdFileError(f"{file} is not a readable USD file")
+    return layer
 
 
 # `/sets/street/prop/lamp01`

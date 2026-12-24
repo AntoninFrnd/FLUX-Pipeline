@@ -28,6 +28,7 @@ from features.usd._shot_lines import (
     ShotLine,
     element_paths,
     find_lines,
+    find_render,
     find_shot_file,
     find_unread,
     shot_tokens,
@@ -74,6 +75,8 @@ class _Situation:
     casting: Casting
     lines: dict[str, ShotLine]
     live: dict[str, Published | None]
+    render: tuple[Path, ...]
+    """The render settings of the shot, once it has some."""
     unread: list[Finding]
 
 
@@ -129,12 +132,14 @@ def shot_state(project: Path, sequence: str, shot: str) -> ShotState | None:
 
 def _look_around(project: Path, shot: FileTokens) -> _Situation:
     lines = find_lines(project, shot)
+    render, unreadable = find_render(project, shot)
     return _Situation(
         state=_read_state(layout.usd_entry_file(project, shot)),
         casting=read_casting(project, shot["seq"], shot["shot"], SEQUENCE_DECOR in lines),
         lines=lines,
         live={key: line.publishes.live() for key, line in lines.items()},
-        unread=find_unread(project, shot),
+        render=render,
+        unread=[*find_unread(project, shot), *unreadable],
     )
 
 
@@ -222,7 +227,7 @@ def _build(project: Path, stem: str, situation: _Situation, chosen: _Choices, st
             file_stem=stem,
             frame_range=frame_range,
             copies=situation.casting.copies,
-            layers=_layers(situation.lines, used),
+            layers={"render": situation.render, **_layers(situation.lines, used)},
             elements=elements,
             **settings,
         )
