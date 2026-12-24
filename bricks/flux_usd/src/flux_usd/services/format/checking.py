@@ -182,6 +182,17 @@ def _check_hidden_prims(context: _Context) -> Iterator[Finding]:
             yield _warning("hidden", visibility.owner, "hidden in the scene and still published: a leftover to delete?")
 
 
+def _check_curves(context: _Context) -> Iterator[Finding]:
+    for counts in _attributes(context.layer, "curveVertexCounts"):
+        curves = counts.owner
+        points = curves.attributes.get("points")
+        if points is None or not points.default or not counts.default:
+            yield _warning("emptyCurves", curves, "curves without points: nothing grows there")
+        elif sum(counts.default) != len(points.default):
+            message = f"{sum(counts.default)} points in the curves, {len(points.default)} written: they are not drawn"
+            yield _warning("curvePoints", curves, message)
+
+
 def _check_materials(context: _Context) -> Iterator[Finding]:
     for material in _prims_of_type(context, "Material"):
         if not any(_is_surface_output(output) for output in material.attributes):
@@ -259,6 +270,7 @@ _COMMON_CHECKS: tuple[_RunCheck, ...] = (
 )
 _DEPARTMENT_CHECKS: dict[Check, _RunCheck] = {
     Check.HIDDEN_PRIMS: _check_hidden_prims,
+    Check.CURVES: _check_curves,
     Check.MATERIALS: _check_materials,
     Check.SKIN: _check_skin,
     Check.ANIMATION: _check_animation,

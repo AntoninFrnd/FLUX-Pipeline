@@ -1,0 +1,103 @@
+"""What the assembled USD of an asset or a shot loads today, element by element, and how each compares to live.
+
+Read only: nothing is assembled or changed here. The Assembly tab of Production shows it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+from core.publish_store import live_lock, live_pointer, publish_layout
+from core.tokens_store import load_tokens
+from flux_naming.constants import DEFAULT_VARIANT
+from flux_naming.naming import FileTokens
+from flux_naming.tokens import default_task
+
+from features.usd.asset_component import ComponentState, component_state
+from features.usd.component_file import asset_tokens, component_file
+from features.usd.department_versions import STEPS, USD_FORMAT, department_line
+
+SHOT_NOT_ASSEMBLED = "notAssembled: the shot is not assembled yet"
+
+State = Literal["current", "outdated", "pinned", "missing"]
+
+
+@dataclass(frozen=True)
+class Line:
+    """One department of the assembled file."""
+
+    department: str
+    step: str
+    task: str
+    variant: str
+    version: str | None
+    """What the assembled file holds, None when it holds nothing of this department."""
+    live: str | None
+    newest: str | None
+    state: State
+    lock: live_pointer.LiveLock | None
+
+
+@dataclass(frozen=True)
+class AssemblyView:
+    files: list[str] = field(default_factory=list[str])
+    waiting: list[str] = field(default_factory=list[str])
+    lines: list[Line] = field(default_factory=list[Line])
+
+
+def view_asset(project: Path, name: str) -> AssemblyView:
+    """The departments that have published or are loaded. ValueError when the project does not know the asset."""
+    asset = asset_tokens(project, name)
+    held = component_state(project, name)
+    lines: list[Line] = []
+    for department in STEPS:
+        line = _line(project, asset, department, held)
+        if line is not None:
+            lines.append(line)
+    files = _component_files(project, asset)
+    return AssemblyView(files, held.waiting if held else [], lines)
+
+
+def view_shot() -> AssemblyView:
+    """A shot has no assembled file yet."""
+    return AssemblyView(waiting=[SHOT_NOT_ASSEMBLED])
+
+
+def _line(project: Path, asset: FileTokens, department: str, held: ComponentState | None) -> Line | None:
+    step = STEPS[department]
+    task = default_task(load_tokens(project), step)
+    folder, base = department_line(project, asset, department)
+
+    published = live_lock.read_state(folder, base)
+    live = publish_layout.live_version_label(folder, base, USD_FORMAT) if published else None
+    version = _loaded_version(department, held, live)
+    if live is None and version is None:
+        return None
+
+    newest = published.newest if published else None
+    lock = published.lock if published else None
+    return Line(
+        department, step, task, DEFAULT_VARIANT, version, live, newest, _state(version, live, lock), lock
+    )
+
+
+def _component_files(project: Path, asset: FileTokens) -> list[str]:
+    folder = component_file(project, asset).parent
+    return sorted(str(file) for file in folder.glob("*.usda"))
+
+
+def _loaded_version(department: str, held: ComponentState | None, live: str | None) -> str | None:
+    if held is None or department not in held.versions:
+        return None
+    # A component that waits points at its recorded versions; otherwise it loads `live/`, wherever that is now.
+    return held.versions[department] if held.waiting else live
+
+
+def _state(version: str | None, live: str | None, lock: live_pointer.LiveLock | None) -> State:
+    if version is None:
+        return "missing"
+    if version != live:
+        return "outdated"
+    return "pinned" if lock else "current"

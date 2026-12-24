@@ -66,7 +66,13 @@ BRICKS: tuple[Brick, ...] = (
     Brick("accounts", "flux_accounts", (_route("accounts", "Accounts", "/settings"),), required=True),
     Brick("folders", "flux_folders", (_route("folder_manager", "FolderManager", "/folder"),), required=True),
     Brick("shelves", "flux_shelves", (_route("shelf", "Shelf"),)),
-    Brick("usd_assembler", routers=(_route("usd_assembler", "UsdAssembler", "/usd"),)),
+    Brick(
+        "usd_assembler",
+        routers=(
+            _route("usd_assembler", "UsdAssembler", "/usd"),
+            _route("usd_assembly", "UsdAssembly", "/usd-assembly"),
+        ),
+    ),
     Brick("logs", routers=(_route("logs", "Logs"),)),
     Brick("project", routers=(_route("project", "Project"),)),
     Brick(

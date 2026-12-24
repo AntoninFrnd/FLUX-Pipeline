@@ -78,8 +78,8 @@ class _Survey:
     """What the asset shows, all its variants together."""
 
     prims: set[Sdf.Path] = field(default_factory=set[Sdf.Path])
-    misfits: list[str] = field(default_factory=list[str])
-    """The skinned parts whose weights are not made for their points."""
+    misfits: dict[str, str] = field(default_factory=dict[str, str])
+    """The parts whose weights are not made for their points, by prim path, with the first variant where they show."""
     unskinned: dict[str, str] = field(default_factory=dict[str, str])
     """The parts without weights, by prim path, with the first variant where they show."""
 
@@ -102,7 +102,8 @@ def check_fit(
         *_check_units(plan, departments, level),
         *_check_parts(plan, departments, survey, level),
         *_check_signatures(plan, departments, made_on, retired, level),
-        *_check_skin(plan, survey, _new_parts(departments, made_on), level),
+        *_check_weights(plan, departments, survey, level),
+        *_check_unskinned(plan, departments, survey, _new_parts(departments, made_on), level),
         *_check_default_variants(plan, departments, stage, selections),
     ]
 
@@ -118,7 +119,7 @@ def _survey(stage: Usd.Stage, selections: list[Selection], retired: dict[str, se
                 if not _is_skinned(prim):
                     survey.unskinned.setdefault(str(prim.GetPath()), _label(prim, selection))
                 elif not _weights_fit(prim):
-                    survey.misfits.append(_label(prim, selection))
+                    survey.misfits.setdefault(str(prim.GetPath()), _label(prim, selection))
     return survey
 
 
@@ -200,10 +201,20 @@ def _new_parts(departments: dict[str, Usd.Stage], made_on: _MadeOn) -> set[str]:
     return set(map(prim_of, now.topology)) - set(map(prim_of, before.topology))
 
 
-def _check_skin(plan: ComponentPlan, survey: _Survey, new_parts: set[str], level: Level) -> Iterator[Finding]:
-    if survey.misfits:
-        message = f"the skin weights do not match the points of {_first_of(survey.misfits)}"
-        yield Finding(level, "skinPoints", str(plan.rig), message)
+def _check_weights(
+    plan: ComponentPlan, departments: dict[str, Usd.Stage], survey: _Survey, level: Level
+) -> Iterator[Finding]:
+    hair = {path for path in survey.misfits if _is_hair(departments, path)}
+    for file, is_groom in ((plan.rig, False), (plan.groom, True)):
+        labels = [label for path, label in survey.misfits.items() if (path in hair) is is_groom]
+        if labels:
+            message = f"the skin weights do not match the points of {_first_of(labels)}"
+            yield Finding(level, "skinPoints", str(file), message)
+
+
+def _check_unskinned(
+    plan: ComponentPlan, departments: dict[str, Usd.Stage], survey: _Survey, new_parts: set[str], level: Level
+) -> Iterator[Finding]:
     if not plan.rig:
         return
 
@@ -212,7 +223,9 @@ def _check_skin(plan: ComponentPlan, survey: _Survey, new_parts: set[str], level
         message = f"new part without skin weights: {_first_of(unseen)}, it would stay still when the body moves"
         yield Finding(level, "newPart", str(plan.rig), message)
     # The rigger saw the others: a part published as points has no weights on purpose.
-    seen = [label for path, label in survey.unskinned.items() if path not in new_parts]
+    others = [path for path in survey.unskinned if path not in new_parts]
+    # Hair without weights is the usual case: each shot has its own cache of it.
+    seen = [survey.unskinned[path] for path in others if not _is_hair(departments, path)]
     if seen:
         message = f"no skin weights on {_first_of(seen)}: still when the body moves"
         yield Finding(Level.WARNING, "noSkin", str(plan.rig), message)
@@ -248,6 +261,14 @@ def _opinion_paths(stage: Usd.Stage) -> set[Sdf.Path]:
 
         layer.Traverse(Sdf.Path.absoluteRootPath, collect)
     return paths
+
+
+def _is_hair(departments: dict[str, Usd.Stage], path: str) -> bool:
+    """True when the prim is made by the groom, which also writes its weights."""
+    if "groom" not in departments:
+        return False
+    prim = departments["groom"].GetPrimAtPath(path)
+    return bool(prim) and prim.IsDefined()
 
 
 def _is_retired_place(place: str, retired: dict[str, set[str]]) -> bool:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from flux_usd import DEPARTMENTS
-from usd_scenes import CAMERA, CHARACTER, HEADER, UsdSceneTestCase
+from usd_scenes import CAMERA, CHARACTER, GROOM, HEADER, UsdSceneTestCase
 
 BLOCKING = "blocking"
 WARNING = "warning"
@@ -18,7 +18,8 @@ class CheckTests(UsdSceneTestCase):
 
     def cleaned(self, department, name="hero"):
         """The text of a good file of *department*."""
-        _, layer = self.clean(CAMERA if department == "camera" else CHARACTER, department, name)
+        export = {"camera": CAMERA, "groom": GROOM}.get(department, CHARACTER)
+        _, layer = self.clean(export, department, name)
         return layer.ExportToString().replace("@../textures", "@./textures")
 
     def broken(self, department, old, new, **expected):

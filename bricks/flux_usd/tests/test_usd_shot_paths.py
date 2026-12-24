@@ -100,7 +100,9 @@ class ShotPathTestCase(ShotTestCase):
         source = self.write(body if body.startswith("#usda") else HEADER.format(root="any") + body)
         result = self.folder / "publish" / f"{prim.rpartition('/')[2]}_{department}.usda"
         result.parent.mkdir(exist_ok=True)
-        self.report = clean_file(source, result, DEPARTMENTS[department], prim, 25)
+        # The characters have LODs, an effect has none.
+        lod = "" if department == "fx" else "high"
+        self.report = clean_file(source, result, DEPARTMENTS[department], prim, 25, lod)
         return Element(prim, result)
 
     def layer_of(self, element):

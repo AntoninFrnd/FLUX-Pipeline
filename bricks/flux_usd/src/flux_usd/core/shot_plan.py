@@ -54,6 +54,7 @@ class Element:
     prim: str
     """Its path in the shot: `/assets/char/hero01`."""
     file: Path
+    """One file, or one per image when its name holds the image number as `####`: `frames/smoke01.####.usd`."""
 
 
 @dataclass(frozen=True)
