@@ -309,15 +309,23 @@ def _lost_by_format(ext: str, selection_only: bool) -> bool:
 
     meshes = cmds.ls(exported, dag=True, type="mesh", noIntermediate=True, long=True)
     if ext == ".fbx" and meshes:
-        lost = [
-            f"{node} ({cmds.nodeType(node)})"
-            for node in cmds.listHistory(meshes, pruneDagObjects=True) or []
-            if "geometryFilter" in cmds.nodeType(node, inherited=True) and cmds.nodeType(node) not in _FBX_DEFORMERS
-        ]
+        lost = _deformers_lost_by_fbx(meshes)
         if lost:
-            names = ", ".join(sorted(set(lost)))
+            names = ", ".join(lost)
             log.warning("Un FBX n'emporte pas ces déformeurs, le mesh sort figé : %s. Choisis abc.", names)
     return True
+
+
+def _deformers_lost_by_fbx(meshes: list[str]) -> list[str]:
+    """The deformers of *meshes* that an FBX file does not carry, each with its type."""
+    lost: set[str] = set()
+    for node in cmds.listHistory(meshes, pruneDagObjects=True) or []:
+        if "geometryFilter" not in cmds.nodeType(node, inherited=True):
+            continue
+        node_type = cmds.nodeType(node)
+        if node_type not in _FBX_DEFORMERS:
+            lost.add(f"{node} ({node_type})")
+    return sorted(lost)
 
 
 def _export_fbx(
