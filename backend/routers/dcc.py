@@ -1076,6 +1076,25 @@ async def _publish_usd(req: UsdPublishBody, software: str, ask: _AskSoftware) ->
     return await asyncio.to_thread(_usd_reply, published)
 
 
+@router.get("/publish-usd/guess")
+async def guess_usd_publish(scene: str = "") -> JsonDict:
+    """What the open scene is named after, to fill the publish buttons of Maya and Houdini; "" where unknown."""
+    slots = naming.parse_filename(Path(scene).name) or {}
+    if slots.get("is_shot"):
+        slots = {}
+    entity = {key: slots.get(key, "") for key in ("type", "name", "step", "task", "variant")}
+    return {"project": _project_of(scene), **entity, "steps": publisher_api.usd_steps()}
+
+
+def _project_of(scene: str) -> str:
+    """The project folder that holds *scene*, or the one FLUX last showed."""
+    projects = paths.get_projects_dir().resolve()
+    file = Path(scene).resolve()
+    if scene and file.is_relative_to(projects):
+        return file.relative_to(projects).parts[0]
+    return config.get_last_project() or ""
+
+
 def _usd_reply(published: publisher_api.UsdPublished) -> JsonDict:
     live_lock = publisher_api.live_lock_of([published.file])
     return {
@@ -2761,6 +2780,7 @@ def _exporter_base(q: HoudiniExporterEntity) -> str:
     return importer_api.entity_base(_existing_project(q.project), q.model_dump(include=set(importer_api.ENTITY_KEYS)))
 
 
+@router.get("/publish-usd/filename")
 @router.get("/houdini/exporter/filename")
 async def houdini_exporter_filename(q: Annotated[HoudiniExporterEntity, Depends()]) -> JsonDict:
     """Base name the FLUX Export HDA will publish (its preview); errors as {"error"}."""

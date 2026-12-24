@@ -1,144 +1,138 @@
-"""Full publish workflow triggered from Maya shelf.
-Runs inside Maya (Python 3.10): export scene → publish_core.publish_file().
+"""The "Publier" button of the FLUX shelf: publish the model, look or rig of an asset as USD through FLUX.
+
+The window only gathers the entity and shows the answer: FLUX exports from this Maya, checks, stores and assembles.
 """
 
+# maya.cmds ships no type stubs.
 # pyright: reportMissingImports=false, reportUnknownMemberType=false
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from __future__ import annotations
 
-import shutil
-import tempfile
-from pathlib import Path
+import threading
+from collections.abc import Callable
 from typing import Any, cast
 
-import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
-from flux_runtime.logs import get_logger
+from core.constants import DCC_PORT_RANGES
 
-log = get_logger(__name__)
+from dcc import flux_client
 
 try:
     import maya.cmds as cmds
+    import maya.utils as maya_utils
 except ImportError:
     cmds = cast("Any", None)
+    maya_utils = cast("Any", None)
 
-_IN_MAYA = cmds is not None
+_WINDOW = "fluxPublishUsd"
+_TITLE = "FLUX · Publier en USD"
+_FIELDS = (("project", "Projet"), ("type", "Type"), ("name", "Nom"), ("task", "Tâche"), ("variant", "Variante"))
+_NO_PORT = "Le bridge FLUX de cette session n'est pas ouvert : clique sur Connect puis réessaie."
 
-
-def get_scene_publish_name() -> str | None:
-    """Return the stem of the current Maya scene filename, or None if untitled."""
-    if not _IN_MAYA:
-        return None
-    scene = cmds.file(q=True, sceneName=True)
-    return Path(scene).stem if scene else None
+Show = Callable[[flux_client.Answer], None]
 
 
-def publish(
-    project_path: Path | str | None = None,
-    description: str = "",
-    user: str = "",
-    extension: str = ".mb",
-) -> Path | None:
-    """Publish the current Maya scene to the Flux pipeline.
+def open_window() -> None:
+    """Show the publish window, filled from the name of the open scene."""
+    try:
+        scene = flux_client.guess_scene(cmds.file(query=True, sceneName=True))
+    except flux_client.FluxError as exc:
+        _show_lines([str(exc)])
+        return
 
-    Workflow:
-      1. Resolve project path from prefs when not provided
-      2. Get scene stem as publish filename candidate
-      3. Validate naming convention
-      4. Export scene to temp directory
-      5. Call publish_core.publish_file()
-      6. Clean up temp directory
-    Returns the destination LIVE path on success, None on failure.
+    if cmds.window(_WINDOW, exists=True):
+        cmds.deleteUI(_WINDOW)
+    cmds.window(_WINDOW, title=_TITLE, sizeable=False)
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=4, columnOffset=("both", 8))
+    fields = {key: cmds.textFieldGrp(label=label, text=scene.get(key, "")) for key, label in _FIELDS}
+
+    steps: dict[str, str] = scene["steps"]
+    menu = cmds.optionMenuGrp(label="Département")
+    for department in steps:
+        cmds.menuItem(label=department)
+    for department, step in steps.items():
+        if step == scene["step"]:
+            cmds.optionMenuGrp(menu, edit=True, value=department)
+
+    cmds.text(label="Publie la sélection.", align="left")
+
+    def on_publish(*_: object) -> None:
+        entity = {key: cmds.textFieldGrp(field, query=True, text=True).strip() for key, field in fields.items()}
+        department = cmds.optionMenuGrp(menu, query=True, value=True)
+        entity["step"] = steps[department]
+        cmds.deleteUI(_WINDOW)
+        publish(entity, department, _show_answer(entity, department))
+
+    cmds.button(label="Publier", command=on_publish)
+    cmds.showWindow(_WINDOW)
+
+
+def publish(entity: dict[str, str], department: str, show: Show, reason: str = "") -> None:
+    """Ask FLUX to publish the selection as *department* of *entity*, then call *show* with what happened.
+
+    FLUX exports from this Maya while it answers: the request leaves from a thread, so the main thread stays free.
     """
-    if not _IN_MAYA:
-        log.error("publish: not running inside Maya")
-        return None
+    port = _own_port()
+    if port is None:
+        show(flux_client.Answer(False, [_NO_PORT]))
+        return
+    try:
+        filename = flux_client.publish_name(entity)
+    except flux_client.FluxError as exc:
+        show(flux_client.Answer(False, [str(exc)]))
+        return
+    body = {
+        "project_name": entity["project"],
+        "filename": filename,
+        "department": department,
+        "override_reason": reason,
+        "port": port,
+    }
 
-    # 1. Resolve project path
-    if project_path is None:
-        try:
-            from core import config, paths  # noqa: PLC0415 - loaded when used
+    def ask() -> None:
+        answer = flux_client.publish_usd("maya", body)
+        # A Maya with no window never runs deferred calls.
+        if cmds.about(batch=True):
+            show(answer)
+        else:
+            maya_utils.executeDeferred(show, answer)
 
-            last = config.get_last_project()
-            if not last:
-                _show_error("No active project found. Open the Flux Hub and select a project first.")
-                return None
-            project_path = paths.get_project_path(last)
-        except Exception as exc:  # noqa: BLE001 - shelf button: any failure ends in a dialog
-            _show_error(f"Cannot resolve project path:\n{exc}")
-            return None
+    threading.Thread(target=ask, daemon=True).start()
 
-    project_path = Path(project_path)
 
-    # Resolve user from prefs
-    if not user:
-        try:
-            from core import config  # noqa: PLC0415 - loaded when used
+def _own_port() -> int | None:
+    """The commandPort of this Maya: several can be open, FLUX must export from this one."""
+    first, count = DCC_PORT_RANGES["Maya"]
+    for name in cmds.commandPort(query=True, listPorts=True) or []:
+        port = name.rpartition(":")[2]
+        if port.isdigit() and first <= int(port) < first + count:
+            return int(port)
+    return None
 
-            user = config.get_current_user() or "unknown"
-        except Exception:  # noqa: BLE001 - shelf button: any failure ends in a dialog
-            user = "unknown"
 
-    # 2. Get scene stem
-    scene_stem = get_scene_publish_name()
-    if not scene_stem:
-        _show_error(
-            "Scene is untitled. Save it with a valid Flux filename first.\n"
-            "Format: {project}_{type}_{name}_{step}_{task}_{variant}_vNNN.mb (asset) "
-            "or {project}_sq{seq}_sh{shot}_{step}_{task}_{variant}_vNNN.mb (shot)"
+def _show_answer(entity: dict[str, str], department: str) -> Show:
+    def show(answer: flux_client.Answer) -> None:
+        if not answer.needs_reason:
+            _show_lines(answer.lines)
+            return
+        choice = cmds.promptDialog(
+            title=_TITLE,
+            message=_lines_text([*answer.lines, "", "Pour publier quand même, écris pourquoi :"]),
+            button=["Publier", "Annuler"],
+            defaultButton="Publier",
+            cancelButton="Annuler",
+            dismissString="Annuler",
         )
-        return None
+        reason = cmds.promptDialog(query=True, text=True).strip()
+        if choice == "Publier" and reason:
+            publish(entity, department, show, reason)
 
-    ext = extension if extension.startswith(".") else f".{extension}"
-    filename = f"{scene_stem}{ext}"
-
-    # 3. Validate naming
-    try:
-        from flux_naming.naming import validate_filename  # noqa: PLC0415 - loaded when used
-
-        err = validate_filename(filename)
-        if err:
-            _show_error(f"Invalid filename: {filename}\n\n{err}")
-            return None
-    except Exception as exc:  # noqa: BLE001 - shelf button: any failure ends in a dialog
-        log.warning("Naming validation skipped: %s", exc)
-
-    # 4. Export to temp directory
-    tmp_dir = Path(tempfile.mkdtemp(prefix="flux_pub_"))
-    try:
-        from dcc.maya.maya_export import export_scene  # noqa: PLC0415 - only inside Maya
-
-        exported = export_scene(tmp_dir / filename, ext)
-        if exported is None:
-            _show_error("Scene export failed. Check the Maya Script Editor for details.")
-            return None
-
-        # 5. Publish via publish_core
-        from features.publisher.api import publish_file  # noqa: PLC0415 - loaded when used
-
-        dest = publish_file(exported, project_path, description, user, project_path.name, soft="maya")
-        if dest is None:
-            _show_error("Publish failed. Check the Flux log for details.")
-            return None
-
-        log.info("Published → %s", dest)
-        _show_info(f"Published successfully:\n{dest.name}")
-        return dest
-
-    except Exception as exc:  # noqa: BLE001 - shelf button: any failure ends in a dialog
-        _show_error(f"Publish error:\n{exc}")
-        return None
-    finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return show
 
 
-def _show_error(message: str) -> None:
-    """Show an error dialog inside Maya (or just log it when outside Maya)."""
-    log.error(message)
-    if _IN_MAYA:
-        cmds.confirmDialog(title="Flux · Publish Error", message=message, button=["OK"])
+def _show_lines(lines: list[str]) -> None:
+    cmds.confirmDialog(title=_TITLE, message=_lines_text(lines), button=["OK"])
 
 
-def _show_info(message: str) -> None:
-    if _IN_MAYA:
-        cmds.confirmDialog(title="Flux · Published", message=message, button=["OK"])
+def _lines_text(lines: list[str]) -> str:
+    return "\n".join(lines)

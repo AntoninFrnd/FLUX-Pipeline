@@ -11,4 +11,12 @@ global proc shelf_FluxPipeline() {
         -sourceType   "python"
         -command      "from dcc.maya import maya_update; maya_update.update_imports()"
     ;
+    shelfButton
+        -label        "Publier"
+        -annotation   "FLUX : publier en USD le modeling, le look ou le rig de l'asset selectionne"
+        -image1       "commandButton.png"
+        -imageOverlayLabel "PUB"
+        -sourceType   "python"
+        -command      "from dcc.maya import maya_publish; maya_publish.open_window()"
+    ;
 }
