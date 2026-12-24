@@ -123,6 +123,11 @@ class HoudiniNodes(unittest.TestCase):
         args, kwargs = export.call_args
         self.assertEqual((args[0], args[1], args[3]), ("/obj/geo1/OUT", ".bgeo.sc", (1001, 1010, 1)))
         self.assertEqual(kwargs["client"].port, self.srv.port)
+        partial = {"ok": True, "result": {"warnings": ["attribut vide"]}}
+        with mock.patch("dcc.houdini.houdini_export.export_via_node", return_value=partial):
+            rec, value = self.run_node("dcc.hou_export", inputs={"path": str(self.tmp / "a.abc"), "node": "/obj/n"},
+                                       out="warnings")
+        self.assertEqual(value, ["attribut vide"])
         with mock.patch("dcc.houdini.houdini_import.import_into_lop",
                         return_value={"ok": True, "result": {"node_path": "/stage/ref1"}}) as imp:
             rec, value = self.run_node("dcc.hou_import", {"mode": "reference"}, {"path": (self.tmp / "a.usd").as_posix()}, "nodes")

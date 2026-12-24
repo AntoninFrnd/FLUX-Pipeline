@@ -237,7 +237,12 @@ dc.run_script_node(SOFT, "may", "Maya", _S, 194)
             required=True,
         ),
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers écrits", "Written files")],
+    outputs=[
+        dc.THEN,
+        dc.ERR,
+        port("files", "list[path]", "Fichiers écrits", "Written files"),
+        port("warnings", "list[str]", "Ce que le fichier ne contient pas", "What the file does not hold"),
+    ],
     params=[
         port(
             "scope",
@@ -258,7 +263,7 @@ dc.run_script_node(SOFT, "may", "Maya", _S, 194)
     destructive=dc.IF_OVERWRITE,
     simulate=dc.sim(
         lambda i, p: f"exporterait {p.get('scope') or 'selection'} vers {i.get('path')}",
-        lambda i, p: {"files": [str(i.get("path"))] if i.get("path") else []},
+        lambda i, p: {"files": [str(i.get("path"))] if i.get("path") else [], "warnings": []},
         "path",
     ),
     shelf=195,
@@ -284,12 +289,14 @@ def may_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     finally:
         with contextlib.suppress(OSError):
             result_path.unlink()
+    levels = {"ERROR": "error", "WARNING": "warn"}
     for rec in logs:
-        ctx.log(f"[Maya] {rec.get('msg', '')}", "error" if str(rec.get("level")).upper() == "ERROR" else "info")
+        ctx.log(f"[Maya] {rec.get('msg', '')}", levels.get(str(rec.get("level")).upper(), "info"))
     if not resp.get("ok") or not out.exists():
         reason = " | ".join(errors) or resp.get("error") or "fichier absent"
         raise NodeError(f"export Maya échoué : {reason}")
-    return {"files": [str(out)]}
+    warnings = [str(rec.get("msg", "")) for rec in logs if str(rec.get("level")).upper() == "WARNING"]
+    return {"files": [str(out)], "warnings": warnings}
 
 
 def _project_of(path: Path) -> tuple[str, str]:

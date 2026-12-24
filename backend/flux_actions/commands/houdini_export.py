@@ -153,4 +153,5 @@ class HoudiniExport(CommandBase):
             "version_str": resp.get("version_str"),
             "rop_node": resp.get("rop_node"),
             "is_sequence": resp.get("is_sequence", is_sequence),
+            "warnings": resp.get("warnings") or [],
         }

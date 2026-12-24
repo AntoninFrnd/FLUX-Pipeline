@@ -138,13 +138,13 @@ def run_maya_publish_action(
     options: dict[str, Any] | None = None,
     logger: logging.Logger | None = None,
     on_diff: DiffCallback | None = None,
-) -> Path | None:
-    """Publish the open Maya scene via the action engine; return the dest path.
+) -> dict[str, Any] | None:
+    """Publish the open Maya scene via the action engine.
 
     Runs publish_maya.yml (select -> resolve -> export -> copy). The scene is
     exported to a temp file by the export step and copied by the same copy step
     the local publish uses. The temp export dir is always removed afterwards.
-    Returns the LIVE path on success, else None.
+    Returns ``{"path": <LIVE path>, "warnings": [...]}`` on success, else None.
     """
     context = {
         "project_path": str(project_path),
@@ -171,7 +171,10 @@ def run_maya_publish_action(
         if status is not Status.COMPLETED:
             return None
         dest = query.buffer.steps["publish"].commands["publish"].outputs.get("dest_path")
-        return Path(dest) if dest is not None else None
+        if dest is None:
+            return None
+        exported = query.buffer.steps["export"].commands["export"].outputs
+        return {"path": Path(dest), "warnings": exported["warnings"]}
     finally:
         # The export step created a temp dir; remove it once the copy has read it.
         export_cmd = query.buffer.steps.get("export")
@@ -206,7 +209,7 @@ def run_houdini_publish_action(
 
     Returns the same shape the legacy endpoint sends the front, so the endpoint
     can hand it back unchanged: ``{"ok", "path", "version", "version_str",
-    "rop_node", "is_sequence"}``. Returns None when the graph does not complete.
+    "rop_node", "is_sequence", "warnings"}``. Returns None when the graph does not complete.
     """
     context = {
         "project_path": str(project_path),
@@ -248,6 +251,7 @@ def run_houdini_publish_action(
         "version_str": outputs.get("version_str"),
         "rop_node": outputs.get("rop_node"),
         "is_sequence": outputs.get("is_sequence", is_sequence),
+        "warnings": outputs["warnings"],
     }
 
 
