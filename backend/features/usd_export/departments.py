@@ -13,7 +13,7 @@ from .contract import LightAsset
 # (AYON defaults). look (shading) and groom come from their own exporters.
 ASSET_DEPARTMENTS: dict[str, str] = {"geo": "model", "groom": "groom", "shading": "look", "rig": "rig"}
 DEPARTMENT_ORDER: dict[str, int] = {"model": 100, "groom": 175, "look": 200, "rig": 300}
-# Asset step published as a standalone skeleton animation (crowd clip, A6), not in the asset.
+# Asset step published as a standalone skeleton animation (a clip), not in the asset.
 CLIP_STEPS = frozenset({"anim"})
 # What FLUX extracts from the scene when it writes the USD of that step itself, and
 # how to say it in the Publisher. ONE table for backend and UI (GET /usd/departments).

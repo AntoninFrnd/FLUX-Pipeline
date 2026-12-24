@@ -218,10 +218,10 @@ def _source_stage(node):
         return None
 
 def _asset_prims(stage):
-    """Casting of the shot: the models under /assets, /sets, /crowd (not inside them)."""
+    """Casting of the shot: the models under /assets, /sets (not inside them)."""
     from pxr import Usd
     out = []
-    for root in ("/assets", "/sets", "/crowd"):
+    for root in ("/assets", "/sets"):
         top = stage.GetPrimAtPath(root)
         if not top:
             continue
@@ -308,7 +308,7 @@ node = hou.pwd()
 top = node.parent()
 stage = node.editableStage()
 # Contenu: one import per backdrop, ENV = decors, CHAR = characters. The other top-level prims are deactivated.
-_keep = {{1: ("/sets",), 2: ("/assets", "/crowd")}}.get(int(top.evalParm("content") or 0))
+_keep = {{1: ("/sets",), 2: ("/assets",)}}.get(int(top.evalParm("content") or 0))
 if _keep:
     for _root in stage.GetPseudoRoot().GetAllChildren():
         _path = str(_root.GetPath())
@@ -369,7 +369,7 @@ _ptg.append(_menu("project", "Projet", "", "menu_project", "FLUX project"))
 _ptg.append(_menu("seq", "Sequence", "", "menu_seq", "Sequence of the scene"))
 _ptg.append(_menu("shot", "Shot", "", "menu_shot", "Shot loaded in the scene"))
 _ptg.append(hou.MenuParmTemplate("content", "Contenu", ("all", "sets", "assets"),
-                                 menu_labels=("Tout le shot", "Decors (/sets)", "Persos (/assets, /crowd)"),
+                                 menu_labels=("Tout le shot", "Decors (/sets)", "Persos (/assets)"),
                                  default_value=0,
                                  help="Tout, or only the decors / only the characters of the shot stage"))
 _ptg.append(hou.MenuParmTemplate("geo_display", "Geometrie", ("proxy", "render"),
@@ -450,12 +450,12 @@ _apply.setInput(0, _subl)
 _apply.parm("python").set({APPLY_VARIANTS!r})
 _full = _sub.createNode("configureprimitive", "show_render_geo")
 _full.setInput(0, _apply)
-_full.parm("primpattern").set("/assets/**/geo/render/** /sets/**/geo/render/** /crowd/**/geo/render/**")
+_full.parm("primpattern").set("/assets/**/geo/render/** /sets/**/geo/render/**")
 _full.parm("setpurpose").set(1)
 _full.parm("purpose").set("default")
 _hide = _sub.createNode("configureprimitive", "hide_proxy")
 _hide.setInput(0, _full)
-_hide.parm("primpattern").set("/assets/**/geo/proxy /sets/**/geo/proxy /crowd/**/geo/proxy")
+_hide.parm("primpattern").set("/assets/**/geo/proxy /sets/**/geo/proxy")
 # Grooms (ADR 0026): "Geo complete" shows the full curves, hides the thinned "*_proxy".
 _gfull = _sub.createNode("configureprimitive", "show_full_groom")
 _gfull.setInput(0, _hide)

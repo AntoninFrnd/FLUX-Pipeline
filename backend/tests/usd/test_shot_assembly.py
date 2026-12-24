@@ -280,10 +280,9 @@ class CastingTests(ShotTestCase):
         self.publish_product(moved(LAMP, 2), "anim", "lamp01", **sequence)
         smoke = layer('def Scope "fx" {\ndef Sphere "smoke01" {}\n}', "fx")
         self.publish_product(smoke, "fx", "smoke01", **sequence)
-        self.publish_product(layer('def Scope "crowd" {}', "crowd"), "crowd", **sequence)
         self.assertEqual(self.assemble(), [])
         self.assertEqual((self.x(), self.x(LAMP)), (1, 2))
-        self.assertTrue(self.prim("/fx/smoke01") and self.prim("/crowd"))
+        self.assertTrue(self.prim("/fx/smoke01"))
 
         # The shot wins over its sequence, by its animation and even by its layout.
         self.animate(10)
