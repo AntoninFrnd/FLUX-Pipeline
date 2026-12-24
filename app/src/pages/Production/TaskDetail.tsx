@@ -1,4 +1,5 @@
-// TaskDetail: the task panel, under the row of the task, in tabs. Task: its image, what an artist does (resume the scene,
+// TaskDetail: what an open task shows, in tabs. In the table the row of the task grows into it and stays its header:
+// name, statuses and arrow to close. Task: its image, what an artist does (resume the scene,
 // publish, import) and the comments. Versions, USD, then Advanced: the note, progress, subtasks and path.
 //
 // Also used for the Subtask view; when `subtaskFilter` is set, the Subtasks
@@ -48,8 +49,8 @@ interface Props {
   publishes:     ProductionPublish[]
   subtaskFilter: string | null
   detailKey:     string                         // step_details key : "<task>" or "<task>|<subtask>"
-  title:         string
-  status:        React.ReactNode               // the status badge, clickable
+  taskLabel:     string                         // what the board calls it: the department, then the subtask
+  header:        React.ReactNode                // its status, clickable; null in the table, where the row is the header
   fallbackImage: string                         // shown while the task has no image of its own ('' = none)
   initialVersion?: string                       // version picked from the entity context menu
   onClose:       () => void
@@ -62,7 +63,7 @@ const nid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2,
 
 export function TaskDetail({
   asset, task, entityKind, publishes, subtaskFilter, detailKey,
-  initialVersion, title, status, fallbackImage, onClose,
+  initialVersion, taskLabel, header, fallbackImage, onClose,
   onPatchTask, onPatchDetail, onRetake,
 }: Props) {
   const { tr } = useTr()
@@ -95,9 +96,10 @@ export function TaskDetail({
   const work = project ? workTask(project, task.name, entityKind, asset.type, asset.name) : null
   const usdState = usdReadiness(usd.assembly, tr)
   const usdTab: { key: TaskTab; label: string } = { key: 'usd', label: usdState ? `USD · ${usdState}` : 'USD' }
+  const title = `${asset.name} · ${taskLabel}`
   const messages = detail.comments?.length ?? 0
   const tabs: { key: TaskTab; label: string }[] = [
-    { key: 'task', label: tr('Tâche', 'Task') },
+    { key: 'task', label: taskLabel },
     { key: 'retakes', label: messages ? `Retakes · ${messages}` : 'Retakes' },
     { key: 'versions', label: 'Versions' },
     ...(entity ? [usdTab] : []),
@@ -229,19 +231,21 @@ export function TaskDetail({
       onDragOver={e => { if (carriesFiles(e)) { e.preventDefault(); setDropping(true) } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false) }}
       onDrop={e => { setDropping(false); if (carriesFiles(e)) { e.preventDefault(); void takeDrop(e) } }}>
-      <header className="task-head">
+      {header && <header className="task-head">
         <h3 title={title}>{title}</h3>
-        {status}
+        {header}
         <span className="flex-1" />
-        <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />
         <button className="task-icon" onClick={onClose} title={tr('Fermer', 'Close')} aria-label={tr('Fermer la tâche', 'Close the task')}>
           <X size={14} strokeWidth={1.75} />
         </button>
-      </header>
-      <div role="tablist" className="task-tabs">
-        {tabs.map(({ key, label }) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
-        ))}
+      </header>}
+      <div className="task-bar">
+        <div role="tablist" className="task-tabs">
+          {tabs.map(({ key, label }) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+          ))}
+        </div>
+        <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />
       </div>
 
       <div className="task-body" hidden={tab !== 'task'}>

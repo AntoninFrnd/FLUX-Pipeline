@@ -166,8 +166,8 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   const isOpen = (entity: TrackingEntity, task: ProductionStep, subtask = '') =>
     openTask?.entityId === entity.id && openTask.taskName === task.name && openTask.subtask === subtask
   /** A click opens the task under its row, a second click closes it. */
-  const toggleTask = (entity: TrackingEntity, task: ProductionStep, subtask?: string) => {
-    if (openTask && isOpen(entity, task, subtask)) { openTask.close(); return }
+  // The status of the open task keeps its own click: it changes the status. The arrow of the row closes.
+  const showTask = (entity: TrackingEntity, task: ProductionStep, subtask?: string) => {
     setState(prev => ensureTrackingTask(prev, entity.id, task))
     onOpenDetail(selectEntity(entity), task, subtask)
   }
@@ -232,12 +232,12 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           const entryTask = taskToOpen(entity)
           const openSubtask = expanded && subRows.find(row => isOpen(entity, row.task, row.subtask))
           const panelRow = expanded && <TaskPanelRow key="panel" columns={columnCount} zoom={zoom}>{openTask.panel}</TaskPanelRow>
-          return <Fragment key={entity.id}><tr data-selected={isSelected || undefined}>
+          return <Fragment key={entity.id}><tr data-selected={isSelected || undefined} data-open={(expanded && !openSubtask) || undefined}>
             <td className="tracking-identity"><div className="tracking-name-cell">
               <button className="tracking-row-expand" disabled={!expanded && !entryTask} aria-expanded={expanded}
                 aria-label={`${expanded ? t('prod.table.collapse') : t('prod.table.expand')} ${entity.name}`}
                 title={expanded ? tr('Refermer', 'Close') : entryTask ? tr('Ouvrir', 'Open') : tr('Pas encore de tâche', 'No task yet')}
-                onClick={() => { if (expanded) openTask?.close(); else if (entryTask) toggleTask(entity, entryTask) }}>
+                onClick={() => { if (expanded) openTask?.close(); else if (entryTask) showTask(entity, entryTask) }}>
                 {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
               <Thumbnail key={`${project}:${entity.id}`} project={project} entity={entity} locked={trackingLocked(state, entity)} onChange={thumbnail => patchThumbnail(entity.id, thumbnail)}
                 previewMenu={isShot ? { sources: previewSources(previewCandidates(state, entity)), current: previewSource, onPick: setPreviewSource, title: t('prod.preview.source'), hint: t('prod.preview.sourceHint') } : undefined} />
@@ -279,7 +279,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                     else setTaskSelection(emptyTaskSelection())
                   } }}
                   onContextTask={() => { if (!taskSelected) setTaskSelection({ keys: [taskKey], anchor: taskKey }) }}
-                  onClick={editable ? () => toggleTask(entity, task) : undefined} />
+                  onClick={editable && !isOpen(entity, task) ? () => showTask(entity, task) : undefined} />
                   <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette tâche t’est assignée', 'This task is assigned to you')} />}{version && <span title={tr('Dernière version publiée', 'Last published version')}>{version}</span>}</div>
                 </div>
               })}</div></td>
@@ -288,14 +288,14 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           {!openSubtask && panelRow}
           {expanded && subRows.map(row => {
             const editable = !trackingLocked(state, entity) || entity.steps.some(own => own.name === row.task.name)
-            return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr className="tracking-subtask-row">
+            return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr className="tracking-subtask-row" data-open={row === openSubtask || undefined}>
               <td className="tracking-identity"><div className="tracking-subtask-name"><span className="tracking-muted">{row.task.name}</span><span>{row.subtask}</span></div></td>
               {otherColumns > 0 && <td colSpan={otherColumns} />}
               {departments.map(dep => <td key={dep.id} className="tracking-status-cell">{dep.id === row.departmentId &&
                 <div className="tracking-task-badges"><div className="tracking-task-slot" data-open={isOpen(entity, row.task, row.subtask) || undefined}>
                   <TaskStatusBadge project={project} state={state} setState={setState} entity={entity} task={row.task} subtask={row.subtask}
                     statuses={dep.statuses} tooltipScale={0.9 * zoom}
-                    onClick={editable ? () => toggleTask(entity, row.task, row.subtask) : undefined} />
+                    onClick={editable && row !== openSubtask ? () => showTask(entity, row.task, row.subtask) : undefined} />
                   <div className="tracking-task-artist">{assigneeIncludes(entity.step_details?.[`${row.task.name}|${row.subtask}`]?.assignee, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette sous-tâche t’est assignée', 'This subtask is assigned to you')} />}</div>
                 </div></div>}</td>)}
             </tr>{row === openSubtask && panelRow}</Fragment>
@@ -319,11 +319,13 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   </div>
 }
 
-/** The panel of the open task, as wide as the view whatever the scroll and the zoom of the table. */
+/** What the row of the open task grows into, as wide as the view whatever the scroll and the zoom of the table. */
 function TaskPanelRow({ columns, zoom, children }: { columns: number; zoom: number; children: React.ReactNode }) {
   const row = useRef<HTMLTableRowElement>(null)
-  useEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }) }, [])
-  return <tr ref={row} className="tracking-panel-row"><td colSpan={columns}><div style={{ zoom: 1 / zoom }}>{children}</div></td></tr>
+  const reveal = () => { row.current?.scrollIntoView({ block: 'nearest' }) }
+  useEffect(reveal, [])
+  // Its full height is only known once it has grown.
+  return <tr ref={row} className="tracking-panel-row" onAnimationEnd={reveal}><td colSpan={columns}><div style={{ zoom: 1 / zoom }}>{children}</div></td></tr>
 }
 
 /** What an empty page says, [fr, en], by the thing to create first. */

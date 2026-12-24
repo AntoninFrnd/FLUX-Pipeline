@@ -362,13 +362,15 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
     const department = trackingDepartments(state, res.kind === 'asset' ? 'asset' : 'shot').find(d => taskMatchesDepartment(task, d))
     const thumbnail = res.kind === 'seq' ? undefined : res.entity.thumbnail
     const close = () => setTaskPanel(null)
+    // The tables have no row for a sequence: its panel stays under the view.
+    const inTable = Boolean(main) && res.kind !== 'seq'
     const panel = (
       <TaskDetail
         key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
         asset={shim} task={task}
         entityKind={res.kind}
-        title={[shim.name, department?.name ?? task.name, subtask].filter(Boolean).join(' · ')}
-        status={<TaskStatusBadge project={project || ''} state={state} setState={setState} entity={res.entity} task={task} subtask={subtask}
+        taskLabel={[department?.name ?? task.name, subtask].filter(Boolean).join(' · ')}
+        header={inTable ? null : <TaskStatusBadge project={project || ''} state={state} setState={setState} entity={res.entity} task={task} subtask={subtask}
           statuses={department?.statuses} status={panelStatus(shim, task, department, subtask)} />}
         fallbackImage={thumbnail && project ? api.refFileUrl(project, thumbnail.rel_path, thumbnail.file) : ''}
         subtaskFilter={taskPanel.subtask}
@@ -381,8 +383,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         onRetake={() => setState(prev => sendToRetake(prev, res.entity, task, subtask, department?.statuses))}
       />
     )
-    // The tables have no row for a sequence: its panel stays under the view.
-    return { entityId: res.entity.id, taskName: task.name, subtask, panel, close, inTable: Boolean(main) && res.kind !== 'seq' }
+    return { entityId: res.entity.id, taskName: task.name, subtask, panel, close, inTable }
   }
   const opened = openTask()
 

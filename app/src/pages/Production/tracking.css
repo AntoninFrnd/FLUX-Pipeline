@@ -31,6 +31,16 @@
 .production-tracking .tracking-row-expand:disabled { opacity:.3; cursor:default; }
 .tracking-table .tracking-panel-row { scroll-margin-top:60px; }
 .tracking-table .tracking-panel-row > td { padding:0; background:var(--paper-2); }
+/* The row of the open task grows: same surface, no line between them, its thumbnail becomes the image below. */
+.tracking-table tr[data-open] > td { border-bottom-color:transparent; border-right-color:transparent; background:var(--paper-2); }
+.tracking-table tr[data-open] .tracking-thumbnail { display:none; }
+.tracking-table tr[data-open] .tracking-name strong { font:600 15px/20px var(--sans); }
+@media (prefers-reduced-motion:no-preference) {
+  .tracking-panel-row .task-panel { overflow:hidden; animation:task-grow .18s ease-out; }
+  .tracking-panel-row .task-media { transform-origin:0 0; animation:task-image-grow .18s ease-out; }
+}
+@keyframes task-grow { from { height:0; } }
+@keyframes task-image-grow { from { transform:translateY(-40px) scale(.15); } }
 .tracking-panel-row > td > div { position:sticky; left:0; width:calc(100cqw - 10px); }
 .tracking-task-slot[data-open] .tracking-status { outline:2px solid var(--accent); outline-offset:2px; }
 .tracking-table .tracking-subtask-row td { padding-top:5px; padding-bottom:5px; background:var(--paper-2); }
