@@ -35,11 +35,15 @@ class SceneState:
 
 @dataclass(frozen=True)
 class SceneSetup:
-    """How a new scene starts. *template* is the scene to start from, *frames* the range of the shot, if known."""
+    """How a new scene starts. *template* is the scene to start from, *frames* the range of the shot, if known.
+
+    *subject* is the USD to look at: the scene shows it, framed and lit.
+    """
 
     fps: float
     frames: tuple[int, int] | None = None
     template: str = ""
+    subject: str = ""
 
 
 class SessionError(Exception):

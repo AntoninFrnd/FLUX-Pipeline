@@ -139,6 +139,23 @@ class Routes(unittest.TestCase):
             nope = self.client.post("/work/start", json={**self.ref, "task": "light"})
             self.assertEqual(nope.status_code, 409)
 
+    def test_a_look_test_starts_on_the_assembled_usd(self) -> None:
+        hero = ws.WorkRef(project="PROJ", task="lookdev", type="char", name="hero")
+        with self.assertRaisesRegex(ws.WorkError, "pas encore d'USD"):
+            ws.scene_setup(self.project, hero)
+
+        usd = self.project / "assets/char/hero/usd/asset_hero.usda"
+        usd.parent.mkdir(parents=True)
+        usd.write_text("#usda 1.0", encoding="utf-8")
+        setup = ws.scene_setup(self.project, hero)
+        self.assertEqual((setup.subject, setup.template), (usd.as_posix(), ""))
+
+        own = self.project / "template/houdini_work/lookdev.hip"
+        own.parent.mkdir(parents=True)
+        own.write_bytes(b"mine")
+        setup = ws.scene_setup(self.project, hero)
+        self.assertEqual((setup.subject, setup.template), ("", own.as_posix()))
+
     def test_served_module_and_production_shots(self) -> None:
         code = self.client.get("/work/module").json()["code"]
         compile(code, "<flux_work module>", "exec")

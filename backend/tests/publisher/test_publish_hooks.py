@@ -53,11 +53,11 @@ class PublishHooks(unittest.TestCase):
         self.assertEqual(plain, self._publish("b"))
 
     def test_what_did_not_follow_is_heard_by_the_caller(self) -> None:
-        hooked = {"asset": None, "asset_problem": "010/0010: file held open"}
+        hooked = {"proxy_problem": "no mesh left", "asset": None, "asset_problem": "010/0010: file held open"}
         with mock.patch("features.usd.publish_hooks.after_usd_publish", return_value=hooked):
             with publisher.hearing_warnings() as warnings:
                 self._publish("heard")
-        self.assertEqual(warnings, ["010/0010: file held open"])
+        self.assertEqual(warnings, ["proxy USD non fait : no mesh left", "010/0010: file held open"])
 
     def test_listener_gets_the_publish(self) -> None:
         got = []

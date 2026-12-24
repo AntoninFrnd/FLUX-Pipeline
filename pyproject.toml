@@ -68,6 +68,7 @@ paths = [
     "backend/dcc/houdini/object_import.py",
     "backend/dcc/houdini/scene_import.py",
     "backend/dcc/houdini/client.py",
+    "backend/dcc/houdini/lookdev_scene.py",
     "backend/dcc/houdini/project_root.py",
     "backend/dcc/houdini/usd_resolver.py",
     "backend/dcc/houdini/usd_versions.py",

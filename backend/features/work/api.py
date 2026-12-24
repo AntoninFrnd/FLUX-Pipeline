@@ -18,7 +18,7 @@ from core.tokens_store import load_tokens
 from flux_folders import fps_of
 from flux_naming import layout
 from flux_naming.constants import RESERVED_DIRS
-from flux_naming.naming import validate_token
+from flux_naming.naming import FileTokens, validate_token
 from flux_naming.tokens import ep_of_seq
 from flux_work import SOFTWARE_EXTS, Document, SceneSetup, WorkRef, software_of
 from flux_work.infrastructure import autosave, work_store
@@ -53,6 +53,9 @@ from features.work.launch_session import LaunchSession
 
 # Templates (w000 source) shipped with FLUX: <step>.hip, else default_sop / default_lop.hip by the step's network
 # (built by dcc/houdini/work_template_build.py).
+# The step that tries a look: its first scene shows the assembled USD, and nothing it holds is ever published.
+LOOKDEV_STEP = "lookdev"
+
 BUNDLED_TEMPLATES = Path(__file__).resolve().parents[2] / "resources" / "scenes" / "houdini" / "work"
 
 __all__ = [
@@ -135,15 +138,19 @@ def template_hip(project_path: str | Path, task: str) -> tuple[Path | None, str]
 
 def scene_setup(project_path: str | Path, ref: WorkRef) -> SceneSetup:
     """How the first scene of a task starts: the frame rate of the project, the range of the shot in the planning,
-    and for Houdini the template of the step."""
+    and for Houdini the template of the step. A look test without a template of the project starts on the USD."""
     project = Path(project_path)
     template: Path | None = None
+    subject: Path | None = None
     if ref.software == "houdini":
-        template, _origin = template_hip(project, ref.task)
+        template, origin = template_hip(project, ref.task)
+        if ref.task == LOOKDEV_STEP and origin != "project":
+            template, subject = None, _assembled_usd(project, ref)
     return SceneSetup(
         fps=fps_of(folders.read_project_config(project)),
         frames=_shot_frames(project.name, ref) if ref.shot else None,
         template=template.as_posix() if template else "",
+        subject=subject.as_posix() if subject else "",
     )
 
 
@@ -174,6 +181,18 @@ def scan_backups(
 ) -> Document:
     """The old Houdini backups and autosaves the cleaner would delete; task folders from the pipeline index."""
     return backup_cleaner.scan(project_path, project_name, days=days, now=now, root=root, indexed_dirs=_indexed_dirs)
+
+
+def _assembled_usd(project: Path, ref: WorkRef) -> Path:
+    """The USD of the asset or the shot. Raises WorkError when there is nothing to look at yet."""
+    tokens: FileTokens = {"type": ref.type, "name": ref.name}
+    if ref.shot:
+        tokens = {"seq": ref.seq, "shot": ref.shot, "ep": ep_of_seq(load_tokens(project) or {}, ref.seq) or ""}
+
+    file = layout.usd_entry_file(project, tokens) if ref.name or ref.shot else None
+    if file is None or not file.is_file():
+        raise WorkError(f"{ref.name or ref.shot or ref.seq} n'a pas encore d'USD : publie d'abord son modele")
+    return file
 
 
 def _shot_frames(project: str, ref: WorkRef) -> tuple[int, int] | None:
