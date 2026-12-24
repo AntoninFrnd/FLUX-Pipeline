@@ -1,7 +1,7 @@
 """Write how a shot is rendered: one layer of standard USD render prims, which `husk` and Solaris read alone.
 
-`/Render/karma` holds the settings, `/Render/Products/karma` the image file, `/Render/Vars/<aov>` each AOV. The shot
-stacks this layer above its departments.
+`/Render/karma` holds the settings, `/Render/Products/karma` the image file, `/Render/Vars/<aov>` each AOV. The same for
+`/Render/renderman`, with the beauty alone. The shot stacks this layer above its departments.
 """
 
 # pxr ships no type stubs.
@@ -20,9 +20,14 @@ from flux_usd.infrastructure.usd_files import open_anchored, write_layer
 from flux_usd.services.assembly.layers import layer_problems, new_layer, open_unloaded
 
 RENDER_SETTINGS = "/Render/karma"
-_PRODUCT = "/Render/Products/karma"
+RENDERMAN_SETTINGS = "/Render/renderman"
+_PRODUCTS = "/Render/Products"
 _VARS = "/Render/Vars"
 _CAMERAS = "/cameras"
+
+# The Hydra delegate of RenderMan, and its beauty: it does not name the AOVs like Karma.
+_RENDERMAN = "HdPrmanLoaderRendererPlugin"
+_RENDERMAN_BEAUTY = {"Ci": "color3f", "a": "float"}
 
 # What Karma adds to the standard USD of a render var.
 _AOV_PREFIX = "driver:parameters:aov"
@@ -44,20 +49,30 @@ def build_render(plan: RenderPlan, folder: Path) -> BuildReport:
     # No frame rate nor units: nothing in this layer moves or has a size.
     layer = new_layer({})
     stage = Usd.Stage.Open(layer)
-    for scope in ("/Render", "/Render/Products", _VARS):
+    for scope in ("/Render", _PRODUCTS, _VARS):
         stage.DefinePrim(scope, "Scope")
-    product = _define_product(stage, plan.output)
-    product.CreateOrderedVarsRel().SetTargets([_define_aov(stage, name, aov) for name, aov in choices.aovs.items()])
-    _define_settings(stage, choices.settings, camera, product)
+    images = [_define_aov(stage, name, aov) for name, aov in choices.aovs.items()]
+    karma = _define_settings(stage, RENDER_SETTINGS, choices.settings, camera, plan.output, images)
+    _set(karma, "husk:default_delegate", Sdf.ValueTypeNames.String, ENGINES[choices.settings.engine])
+    _set(karma, "karma:global:pathtracedsamples", Sdf.ValueTypeNames.Int, choices.settings.samples)
+
+    beauty = [_define_raw(stage, name, data_type) for name, data_type in _RENDERMAN_BEAUTY.items()]
+    renderman = _define_settings(stage, RENDERMAN_SETTINGS, choices.settings, camera, plan.output, beauty)
+    _set(renderman, "husk:default_delegate", Sdf.ValueTypeNames.String, _RENDERMAN)
 
     file = folder / f"{plan.file_stem}.usda"
     write_layer(layer, folder, file)
     return BuildReport([str(file)], findings)
 
 
+def find_cameras(shot: Path) -> list[str]:
+    """The cameras that can render the *shot*, none when it has no file. Raises UsdFileError."""
+    return _cameras(open_unloaded(open_anchored(shot))) if shot.is_file() else []
+
+
 def _choose_camera(shot: Path, chosen: str) -> tuple[str, list[Finding]]:
     """The camera that renders, empty when there is none, and what to know about this choice."""
-    cameras = _cameras(open_unloaded(open_anchored(shot)))
+    cameras = find_cameras(shot)
     if chosen:
         if chosen in cameras:
             return chosen, []
@@ -84,25 +99,32 @@ def _cameras(shot: Usd.Stage) -> list[str]:
     return cameras
 
 
-def _define_settings(stage: Usd.Stage, settings: RenderSettings, camera: str, product: UsdRender.Product) -> None:
-    render = UsdRender.Settings.Define(stage, RENDER_SETTINGS)
+def _define_settings(
+    stage: Usd.Stage, path: str, settings: RenderSettings, camera: str, output: str, images: list[Sdf.Path]
+) -> Usd.Prim:
+    """The settings at *path*, and their product, which writes the *images* in the file *output*."""
+    product = UsdRender.Product.Define(stage, f"{_PRODUCTS}/{Sdf.Path(path).name}")
+    product.CreateProductTypeAttr("raster")
+    product.CreateProductNameAttr(output)
+    product.CreateOrderedVarsRel().SetTargets(images)
+
+    render = UsdRender.Settings.Define(stage, path)
     render.CreateResolutionAttr(Gf.Vec2i(*settings.resolution))
     render.CreateCameraRel().SetTargets([camera])
     render.CreateProductsRel().SetTargets([product.GetPath()])
     # Without it USD leaves out the geometry made for the render.
     render.CreateIncludedPurposesAttr(["default", "render"])
     render.CreateDisableMotionBlurAttr(not settings.motion_blur)
-
-    prim = render.GetPrim()
-    _set(prim, "husk:default_delegate", Sdf.ValueTypeNames.String, ENGINES[settings.engine])
-    _set(prim, "karma:global:pathtracedsamples", Sdf.ValueTypeNames.Int, settings.samples)
+    return render.GetPrim()
 
 
-def _define_product(stage: Usd.Stage, output: str) -> UsdRender.Product:
-    product = UsdRender.Product.Define(stage, _PRODUCT)
-    product.CreateProductTypeAttr("raster")
-    product.CreateProductNameAttr(output)
-    return product
+def _define_raw(stage: Usd.Stage, name: str, data_type: str) -> Sdf.Path:
+    # An AOV of the project may be called `a` too.
+    var = UsdRender.Var.Define(stage, f"{_VARS}/renderman_{name}")
+    var.CreateSourceNameAttr(name)
+    var.CreateSourceTypeAttr("raw")
+    var.CreateDataTypeAttr(data_type)
+    return var.GetPath()
 
 
 def _define_aov(stage: Usd.Stage, name: str, aov: Aov) -> Sdf.Path:

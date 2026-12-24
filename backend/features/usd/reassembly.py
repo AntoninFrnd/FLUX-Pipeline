@@ -25,7 +25,8 @@ from features.usd.asset_assembly import assemble_assembly, assembly_state, dress
 from features.usd.asset_component import assemble_asset
 from features.usd.component_file import asset_tokens
 from features.usd.department_versions import base_in_asset
-from features.usd.shot_assembly import assemble_shot, shot_state
+from features.usd.shot_assembly import shot_state
+from features.usd.shot_render import assemble_shot_to_render
 
 log = get_logger(__name__)
 
@@ -117,7 +118,12 @@ def _sequence_folders(project: Path, entity: dict[str, str]) -> Iterator[Path]:
 
 
 def _shot_reader(project: Path, sequence: str, shot: str) -> _Reader:
-    return _Reader(f"{sequence}/{shot}", lambda: assemble_shot(project, sequence, shot))
+    def assemble() -> BuildReport:
+        # A shot still waiting for its camera is no news for who publishes its animation: only its own report is given.
+        report, _ = assemble_shot_to_render(project, sequence, shot)
+        return report
+
+    return _Reader(f"{sequence}/{shot}", assemble)
 
 
 def _asset_reader(project: Path, name: str) -> _Reader:

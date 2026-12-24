@@ -231,6 +231,7 @@ paths = [
     "backend/routers/work.py",
     "backend/routers/locations.py",
     "backend/routers/usd_assembly.py",
+    "backend/routers/usd_render.py",
     "backend/routers/logs.py",
     "backend/routers/notify.py",
     "backend/routers/pipe.py",

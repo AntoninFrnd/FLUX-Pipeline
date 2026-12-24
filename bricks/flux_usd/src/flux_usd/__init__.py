@@ -8,6 +8,7 @@ from flux_usd.core.component_plan import ComponentPlan
 from flux_usd.core.departments import DEPARTMENTS, Department
 from flux_usd.core.render_plan import (
     AOVS,
+    ENGINES,
     Aov,
     RenderChanges,
     RenderChoices,
@@ -29,7 +30,7 @@ from flux_usd.core.reports import (
 from flux_usd.core.shot_plan import SHOT_ORDER, Element, ShotPlan, shot_prim_of
 from flux_usd.services.assembly.assembly import build_assembly
 from flux_usd.services.assembly.component import build_component
-from flux_usd.services.assembly.render import RENDER_SETTINGS, build_render
+from flux_usd.services.assembly.render import RENDER_SETTINGS, RENDERMAN_SETTINGS, build_render, find_cameras
 from flux_usd.services.assembly.shot import CASTING_FOLDER, build_shot
 from flux_usd.services.format.checking import Expected, check_file
 from flux_usd.services.format.cleaning import clean_file
@@ -39,6 +40,8 @@ __all__ = [
     "AOVS",
     "CASTING_FOLDER",
     "DEPARTMENTS",
+    "ENGINES",
+    "RENDERMAN_SETTINGS",
     "RENDER_SETTINGS",
     "SHOT_ORDER",
     "Aov",
@@ -67,6 +70,7 @@ __all__ = [
     "build_shot",
     "check_file",
     "clean_file",
+    "find_cameras",
     "inspect_file",
     "merge_levels",
     "read_render_changes",

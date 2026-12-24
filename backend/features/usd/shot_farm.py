@@ -2,8 +2,7 @@
 
 The files of a shot read `live/`, which moves at each publish: a render that lasts would mix two versions. The copy
 holds every file that FLUX assembles, the shot, its casting and its assets, side by side, and reads the published
-versions themselves. It also carries render settings with the camera of the shot, for the renderers that the shot has
-no settings for.
+versions themselves. Its render settings are those of the shot, with what the project and the sequence say now.
 """
 
 # pxr ships no type stubs.
@@ -22,24 +21,25 @@ from core.publish_store.usd_pointer import read_layer_flux
 from flux_naming import layout
 from flux_naming.constants import LIVE_LABEL, PRODUCT_STAGE
 from flux_naming.naming import build_product_filename, format_version, get_base_name, is_version_label
-from flux_usd import UsdFileError
-from pxr import Sdf, Tf, UsdUtils
+from flux_usd import RENDER_SETTINGS, RENDERMAN_SETTINGS, UsdFileError
+from pxr import Sdf, Tf, Usd, UsdUtils
 
 from features.usd._shot_lines import find_shot_file, shot_tokens
-from features.usd.shot_assembly import assemble_shot
-from features.usd_assembler import shot_render
+from features.usd.shot_render import assemble_shot_to_render
 
 _LAYER_EXTENSIONS = (".usd", ".usda", ".usdc")
+_SETTINGS = {"karma": RENDER_SETTINGS, "renderman": RENDERMAN_SETTINGS}
 
 
 def write_farm_copy(project: Path, sequence: str, shot: str, *, user: str = "", frozen: bool = True) -> dict[str, Any]:
     """Assemble the shot, then copy it: `{"entry", "version", "warnings"}`, no entry when the shot has no file.
 
     Without *frozen* the copy still reads `live/`: a job planned for later freezes it when it starts. Raises like
-    `assemble_shot`, and UsdFileError when the copy cannot be written.
+    `assemble_shot_to_render`, and UsdFileError when the copy cannot be written.
     """
-    report = assemble_shot(project, sequence, shot)
-    warnings = [f"{finding.where}: {finding.message}".removeprefix(": ") for finding in report.findings]
+    built, render = assemble_shot_to_render(project, sequence, shot)
+    findings = [*built.findings, *render.findings]
+    warnings = [f"{finding.where}: {finding.message}".removeprefix(": ") for finding in findings]
     source = find_shot_file(project, sequence, shot)
     if not source.is_file():
         return {"entry": None, "version": None, "warnings": warnings}
@@ -52,7 +52,6 @@ def write_farm_copy(project: Path, sequence: str, shot: str, *, user: str = "", 
     entry = layout.product_file(project, entity, PRODUCT_STAGE, version)
     try:
         _Copy(entry.parent, frozen).write(source, entry.name)
-        _add_render_settings(project, source, entry, sequence, shot, warnings)
     except (Tf.ErrorException, OSError) as exc:
         shutil.rmtree(entry.parent, ignore_errors=True)
         raise UsdFileError(f"{entry} cannot be written: {exc}") from exc
@@ -67,10 +66,10 @@ def render_name(project: Path, sequence: str, shot: str) -> str:
 
 
 def farm_settings(file: Path, renderer: str) -> str:
-    """The path of the render settings of *renderer* in the copy of a shot."""
-    path = shot_render.settings_path(renderer)
-    layer = Sdf.Layer.FindOrOpen(str(_render_file(file)))
-    return path if layer is not None and layer.GetPrimAtPath(path) else ""
+    """The path of the render settings of *renderer* in the copy of a shot, empty when it has none."""
+    path = _SETTINGS.get(renderer, "")
+    stage = Usd.Stage.Open(str(file), Usd.Stage.LoadNone)
+    return path if path and stage.GetPrimAtPath(path) else ""
 
 
 # ── Copy ───────────────────────────────────────────────────────────────────────
@@ -135,23 +134,3 @@ def _relative(file: Path, folder: Path) -> str:
         return Path(os.path.relpath(file, folder)).as_posix()
     except ValueError:  # Another drive.
         return file.as_posix()
-
-
-# ── Render settings ────────────────────────────────────────────────────────────
-
-
-def _render_file(entry: Path) -> Path:
-    return entry.with_name(f"{entry.stem}_render.usda")
-
-
-def _add_render_settings(
-    project: Path, source: Path, entry: Path, sequence: str, shot: str, warnings: list[str]
-) -> None:
-    """Stack default settings below everything: those that the shot already has win."""
-    render = shot_render.plan(project, sequence, shot, [source], warnings)
-    shot_render.write_layer(_render_file(entry), render_name(project, sequence, shot), render)
-
-    layer = Sdf.Layer.FindOrOpen(str(entry))
-    layer.subLayerPaths.append(f"./{_render_file(entry).name}")
-    layer.pseudoRoot.SetInfo("renderSettingsPrimPath", shot_render.settings_path(shot_render.DEFAULT_SETTINGS))
-    layer.Save()

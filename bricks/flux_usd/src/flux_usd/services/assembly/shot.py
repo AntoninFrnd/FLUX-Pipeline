@@ -32,6 +32,7 @@ from flux_usd.services.assembly.layers import (
     other_drive_files,
     project_metadata,
 )
+from flux_usd.services.assembly.render import RENDER_SETTINGS
 from flux_usd.services.assembly.sequences import (
     Sequence,
     is_sequence,
@@ -187,6 +188,9 @@ def _entry_layer(plan: ShotPlan, generated: dict[str, str]) -> Sdf.Layer:
     layer = new_layer(project_metadata(plan))
     layer.startTimeCode, layer.endTimeCode = plan.frame_range
     layer.subLayerPaths = paths
+    if plan.layers.get("render"):
+        # What Solaris and usdview render with when nothing else is asked.
+        layer.pseudoRoot.SetInfo("renderSettingsPrimPath", RENDER_SETTINGS)
     return layer
 
 
