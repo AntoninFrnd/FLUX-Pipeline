@@ -38,8 +38,8 @@ export interface Task {
 }
 
 export interface Version {
-  number: number | null   // null = last (the moving pointer)
-  label: string           // "v003" | "last"
+  number: number | null   // null = live (the moving pointer)
+  label: string           // "v003" | "live"
 }
 
 export interface Location {

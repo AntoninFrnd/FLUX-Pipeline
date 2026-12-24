@@ -2,22 +2,22 @@
 
 // ── Icônes SVG ────────────────────────────────────────────────────────────────
 
-// Version badge colours: last is the active publish (green), a locked version is
+// Version badge colours: live is the active publish (green), a locked version is
 // a frozen snapshot (orange). Drawn on the file/folder icon itself.
-const VER_LAST_BG = '#1F9E6A'
+const VER_LIVE_BG = '#1F9E6A'
 const VER_NUM_BG  = '#E8912A'
 
-// Version badge of a published name (ADR 0097: ..._{variant}_{last|vNNN}.{ext}), format
-// badge from its extension: oldTree_rig_main_main_last.usd -> { version: 'LAST', format: 'USD' },
+// Version badge of a published name (ADR 0097: ..._{variant}_{live|vNNN}.{ext}), format
+// badge from its extension: oldTree_rig_main_main_live.usd -> { version: 'LIVE', format: 'USD' },
 // ..._v003.abc -> { version: 'V003', format: 'ABC' }. {} when the name is not a versioned
-// publish, so no badge is drawn. Multi-dot names keep their badge (X_last.bgeo.sc.link).
+// publish, so no badge is drawn. Multi-dot names keep their badge (X_live.bgeo.sc.link).
 export function parseVersionMeta(name: string): { version?: string; format?: string } {
   const us = name.lastIndexOf('_')
   if (us <= 0) return {}
   const tail = name.slice(us + 1)
   const dot = tail.indexOf('.')
   const ver = dot < 0 ? tail : tail.slice(0, dot)
-  if (!/^(last|v\d+)$/i.test(ver)) return {}
+  if (!/^(live|v\d+)$/i.test(ver)) return {}
   const ext = dot < 0 ? '' : tail.slice(dot + 1).split('.')[0]
   return { version: ver.toUpperCase(), format: /^[A-Za-z]{2,5}$/.test(ext) ? ext.toUpperCase() : undefined }
 }
@@ -34,7 +34,7 @@ function IconBadges({ version, format, w, versionY, formatY }: {
     <>
       {version && (
         <>
-          <rect x={x} y={versionY} width={bw} height="10" rx="2" fill={version === 'LAST' ? VER_LAST_BG : VER_NUM_BG} />
+          <rect x={x} y={versionY} width={bw} height="10" rx="2" fill={version === 'LIVE' ? VER_LIVE_BG : VER_NUM_BG} />
           <text x={cx} y={versionY + 7.5} textAnchor="middle" fontSize="6.5" fontWeight="700" fontFamily="monospace" fill="#fff" letterSpacing="0.2">{version}</text>
         </>
       )}
@@ -89,8 +89,8 @@ const EXT_BADGE_DEFAULT = { bg: '#4A4A4A', fg: '#fff' }
 // Chip text for extensions too long for the 26px chip.
 const EXT_LABEL: Record<string, string> = { 'bgeo.sc': 'BGEO', 'bgeo.gz': 'BGEO', hiplc: 'HIPLC', hipnc: 'HIPNC' }
 
-// Format of a publish entry: a LAST .link / .flux.json reports its target's format and
-// compound extensions stay whole (X_LAST.bgeo.sc.link -> 'bgeo.sc', ADR 0017).
+// Format of a publish entry: a LIVE .link / .flux.json reports its target's format and
+// compound extensions stay whole (X_LIVE.bgeo.sc.link -> 'bgeo.sc', ADR 0017).
 export function getExt(filename: string): string {
   let name = filename.toLowerCase()
   if (name.endsWith('.flux.json')) name = name.slice(0, -'.flux.json'.length)

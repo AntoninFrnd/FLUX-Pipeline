@@ -41,11 +41,11 @@ export const contracts = {
   listPersons: (project: string) =>
     apiCall<PersonList>('GET', `/entities/${p(project)}/persons`, undefined, TIMEOUT),
 
-  /** Published path of a version (default last); 404 when nothing is published. */
-  resolveLocation: (ref: EntityRef, traits: TraitsQuery, version: string = 'last') =>
+  /** Published path of a version (default live); 404 when nothing is published. */
+  resolveLocation: (ref: EntityRef, traits: TraitsQuery, version: string = 'live') =>
     apiCall<Location>('GET', `/locations/${p(ref.project)}${entityPath(ref, { ...traits, version })}`, undefined, TIMEOUT),
 
-  /** Published versions, oldest first (never "last"). */
+  /** Published versions, oldest first (never "live"). */
   listVersions: (ref: EntityRef, traits: TraitsQuery) => {
     const [path, qs] = splitQuery(entityPath(ref, { ...traits }))
     return apiCall<VersionList>('GET', `/locations/${p(ref.project)}${path}/versions${qs}`, undefined, TIMEOUT)

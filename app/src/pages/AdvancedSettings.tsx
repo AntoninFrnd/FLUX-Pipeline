@@ -4,7 +4,7 @@
 // Retake 06: one form, two places in the Settings page.
 //   part="project"  -> Settings > Projet : everyday project values (fps, resolution).
 //   part="advanced" -> Settings > Avance (after typing "Understand", N8): USD units, OCIO,
-//                      env, LAST storage, actions graph, publish switches of this machine.
+//                      env, LIVE storage, actions graph, publish switches of this machine.
 // Both parts load and save the whole project.json, so neither drops the other's values.
 
 import { useEffect, useState } from 'react'
@@ -115,8 +115,8 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
     setMpu(String(v.usd.meters_per_unit ?? '')); setUpAxis(v.usd.up_axis || 'Y')
     setOcio(v.ocio_config || '')
     setEnvText(linesOf(v.env || {}))
-    setThreshold(String(v.storage.last_link_threshold_gb ?? ''))
-    setModesText(linesOf(v.storage.last_mode || {}))
+    setThreshold(String(v.storage.live_link_threshold_gb ?? ''))
+    setModesText(linesOf(v.storage.live_mode || {}))
   }
 
   useEffect(load, [activeProject])
@@ -130,7 +130,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
       usd: { meters_per_unit: Number(mpu), up_axis: upAxis },
       ocio_config: ocio,
       env: parseLines(envText),
-      storage: { last_link_threshold_gb: Number(threshold), last_mode: parseLines(modesText) },
+      storage: { live_link_threshold_gb: Number(threshold), live_mode: parseLines(modesText) },
     }
     api.putAdvancedProject(proj.name, values)
       .then(r => { setProj(r); fill(r); setSaved('project.json enregistre') })
@@ -182,13 +182,13 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
           <input style={inputStyle} value={ocio} onChange={e => setOcio(e.target.value)} placeholder={tr('vide = celle du logiciel', 'empty = the software one')} />
           <span className="cap">{tr('Variables d\'env (CLÉ=valeur)', 'Env variables (KEY=value)')}</span>
           <textarea style={{ ...inputStyle, minHeight: 54, resize: 'vertical' }} value={envText} onChange={e => setEnvText(e.target.value)} />
-          <span className="cap">{tr('LAST : lien au-dela de (Go)', 'LAST: link above (GB)')}</span>
+          <span className="cap">{tr('LIVE : lien au-dela de (Go)', 'LIVE: link above (GB)')}</span>
           <input style={{ ...inputStyle, width: 90 }} value={threshold} onChange={e => setThreshold(e.target.value)} />
-          <span className="cap">{tr('LAST : mode par extension', 'LAST: mode per extension')}</span>
+          <span className="cap">{tr('LIVE : mode par extension', 'LIVE: mode per extension')}</span>
           <textarea
             style={{ ...inputStyle, minHeight: 54, resize: 'vertical' }} value={modesText}
             onChange={e => setModesText(e.target.value)}
-            placeholder={tr(`.abc=link   (modes : ${proj.last_modes.join(', ')})`, `.abc=link (modes: ${proj.last_modes.join(', ')})`)}
+            placeholder={tr(`.abc=link   (modes : ${proj.live_modes.join(', ')})`, `.abc=link (modes: ${proj.live_modes.join(', ')})`)}
           />
           </>}
           <span />

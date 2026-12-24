@@ -1243,7 +1243,7 @@ function AssetsPicker({ state, setState, entityKind, entity, title, project }: {
   // Number of instances in the shot stage (ADR 0020): DINGO_01, DINGO_02...
   const setCount = (id: string, delta: number) => editLinks(arr => arr.map(x => x.id === id
     ? { ...x, count: Math.max(1, (x.count ?? 1) + delta) } : x))
-  // Pinned USD version (ADR 0048): "" = follows LAST, the key is dropped.
+  // Pinned USD version (ADR 0048): "" = follows LIVE, the key is dropped.
   const setVersion = (id: string, version: string) => editLinks(arr => arr.map(x => {
     if (x.id !== id) return x
     const { version: _old, ...rest } = x
@@ -1321,7 +1321,7 @@ export function assetUsdVersions(project: string, name: string): Promise<string[
   return hit
 }
 
-// Version selector of a casting link (ADR 0048): LAST or one published vNNN.
+// Version selector of a casting link (ADR 0048): LIVE or one published vNNN.
 function VersionPin({ project, name, value, onChange }: {
   project: string; name: string; value: string; onChange: (v: string) => void
 }) {
@@ -1337,7 +1337,7 @@ function VersionPin({ project, name, value, onChange }: {
   return (
     <select value={value} onMouseDown={load} onFocus={load}
             onChange={e => onChange(e.target.value)}
-            title={value ? t('prod.versionPinned').replace('{v}', value) : t('prod.versionLast')}
+            title={value ? t('prod.versionPinned').replace('{v}', value) : t('prod.versionLive')}
             onClick={e => e.stopPropagation()}
             style={{
               fontSize: 10.5, fontWeight: 600, fontFamily: 'var(--sans)', cursor: 'pointer',
@@ -1345,7 +1345,7 @@ function VersionPin({ project, name, value, onChange }: {
               background: value ? 'var(--paper)' : 'transparent',
               color: value ? 'var(--ink)' : 'var(--paper)',
             }}>
-      <option value="">LAST</option>
+      <option value="">LIVE</option>
       {options.map(v => <option key={v} value={v}>{t('prod.versionPinned').replace('{v}', v)}</option>)}
     </select>
   )

@@ -730,13 +730,13 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
                     const newer = !!(pin && last && parseInt(last.slice(1), 10) > parseInt(pin.slice(1), 10))
                     return (
                       <span title={pin ? (newer ? t('prod.versionNewer').replace('{v}', last) : t('prod.versionPinned').replace('{v}', pin))
-                                       : t('prod.versionLast')}
+                                       : t('prod.versionLive')}
                             style={{
                               fontSize: 10, padding: '1px 5px', borderRadius: 3, letterSpacing: '0.05em',
                               background: pin ? 'var(--paper)' : 'rgba(0,0,0,0.25)',
                               color: pin ? 'var(--ink)' : 'var(--paper)',
                             }}>
-                        {pin ? t('prod.versionPinned').replace('{v}', pin) : 'last'}
+                        {pin ? t('prod.versionPinned').replace('{v}', pin) : 'live'}
                         {newer && <span style={{ marginLeft: 4, fontWeight: 700 }}>↑ {last}</span>}
                       </span>
                     )
@@ -939,8 +939,8 @@ function UsdAssembledNode({ name }: { name: string }) {
             </div>
           )}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {project && (comp?.last || asm?.file) && (
-              <OpenInMenu project={project} relPath={projectRelPath(project, (comp?.last || asm?.file) as string)} />
+            {project && (comp?.live || asm?.file) && (
+              <OpenInMenu project={project} relPath={projectRelPath(project, (comp?.live || asm?.file) as string)} />
             )}
             <button onClick={() => navigate('/usd', { state: { openUsd: name } })} style={_miniBtn}>{tr('Ouvrir la page USD', 'Open the USD page')}</button>
             <button onClick={() => { void load() }} disabled={busy} style={{ ..._miniBtn, display: 'inline-flex', alignItems: 'center', gap: 4 }}>

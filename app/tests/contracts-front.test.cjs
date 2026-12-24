@@ -34,6 +34,6 @@ test('refs compare on the whole chain; SQ010 in EP01 != SQ010 in EP02', () => {
 })
 test('entity paths match the routes', () => {
   assert.equal(entityPath(sh), '/shot/SH010?parent=EP01%2FSQ010')
-  assert.equal(entityPath(asset, { step: 'GEO', instance: '', version: 'last' }), '/asset/UTAH?step=GEO&version=last')
+  assert.equal(entityPath(asset, { step: 'GEO', instance: '', version: 'live' }), '/asset/UTAH?step=GEO&version=live')
   assert.equal(query({ a: '', b: null, c: undefined }), '')
 })
