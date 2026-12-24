@@ -27,8 +27,8 @@ log = get_logger(__name__)
 # Maya session started before the autostart was installed.
 _BACKEND_ROOT = str(Path(__file__).resolve().parent.parent.parent)
 
-# Formats exported as ONE animated file over a frame range (time samples).
-ANIM_EXTS: frozenset[str] = frozenset({".abc", ".usd", ".usda", ".usdc"})
+# Formats exported as ONE animated file over a frame range (time samples, baked curves for FBX).
+ANIM_EXTS: frozenset[str] = frozenset({".abc", ".fbx", ".usd", ".usda", ".usdc"})
 
 # Animated exports over many frames can be slow; everything else is quick.
 _DEFAULT_TIMEOUT = 120.0
