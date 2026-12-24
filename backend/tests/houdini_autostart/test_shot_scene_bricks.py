@@ -94,7 +94,6 @@ class ShotSceneBricks(unittest.TestCase):
 
     def test_the_build_script_compiles(self) -> None:
         compile(flux_shot_switch_hda._build_code("x.hda"), "build", "exec")
-        compile(flux_shot_switch_hda.BOOTSTRAP, "boot", "exec")
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@ FLUX - Houdini Importer HDA for Solaris (/stage).
 
 Same node as the /obj importer (2026-09-18: "dans le stage, un HDA flux importer
 comme dans obj"): same name ``flux_importer`` but in the LOP category, same menus
-(project, tokens / USD library / free path) and the same PythonModule served by the
-backend (flux_importer_hda.PYTHON_MODULE bootstrap -> GET /dcc/houdini/importer/module).
+(project, tokens / USD library / free path) and the same PythonModule
+(flux_importer_hda._MODULE_FUNCTIONS).
 
 Inside: one Reference LOP wired after the node's input, so importers chain like any
 LOP. The file lands on ``prim_path`` (/assets/<NAME> for an asset, /sets/<NAME> for a
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
-from dcc.houdini.hda.flux_importer_hda import PYTHON_MODULE
+from dcc.houdini.hda.flux_importer_hda import _MODULE_FUNCTIONS
 
 log = get_logger(__name__)
 
@@ -33,7 +33,7 @@ LABEL = "FLUX Import"
 _SOP_ONLY = ("usd_character", "btn_move_local", "geo_display")
 
 
-def _build_code(hda_path: str, python_module: str) -> str:
+def _build_code(hda_path: str) -> str:
     from dcc.houdini.hda.preserve_instances import RESTORE, snapshot
 
     _snapshot = snapshot('hou.lopNodeTypeCategory()', NODE_NAME).replace("{{", "{").replace("}}", "}")
@@ -48,7 +48,7 @@ _HDA_PATH = {hda_path!r}
 _ICON_PATH = {icon_path!r}
 _NAME = {NODE_NAME!r}
 _PY = hou.scriptLanguage.Python
-_PM_CODE = {python_module!r}
+_PM_CODE = {_MODULE_FUNCTIONS!r}
 
 _sop_type = hou.nodeType(hou.sopNodeTypeCategory(), _NAME)
 if _sop_type is None or _sop_type.definition() is None:
@@ -160,7 +160,7 @@ result = {{"ok": True, "path": _HDA_PATH, "node_type": "Lop/" + _NAME}}
 def build_hda(hda_path: str) -> dict:
     """Build the /stage FLUX Import HDA in the running Houdini (needs the SOP importer)."""
     log.info("Building FLUX Import LOP HDA -> %s", hda_path)
-    resp = houdini_client.run(_build_code(hda_path, PYTHON_MODULE))
+    resp = houdini_client.run(_build_code(hda_path))
     if resp.get("ok"):
         log.info("LOP importer HDA built: %s", hda_path)
     else:

@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import sys
+import types
 import unittest
+from unittest import mock
 
 from dcc.houdini.hda import flux_shot_switch_hda
 from tests.houdini_autostart.test_importer_offline import _Node
@@ -30,6 +33,10 @@ class ShotModule(unittest.TestCase):
     def setUp(self) -> None:
         self.ns: dict = {}
         exec(flux_shot_switch_hda.MODULE_FUNCTIONS, self.ns)
+        self.ns["flux_set_job"] = lambda path: None         # $JOB: test_project_root
+        self.ns["flux_scene_path"] = lambda path: path
+        hou = types.SimpleNamespace(hipFile=types.SimpleNamespace(path=lambda: "/p/untitled.hip"))
+        self.enterContext(mock.patch.dict(sys.modules, {"hou": hou}))
         self.answer = {"ok": True, "shots": [SHOT]}
         self.ns["_get"] = lambda path, **kw: self.answer
         self.ns["_reload"] = lambda node: None

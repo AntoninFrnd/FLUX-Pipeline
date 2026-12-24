@@ -20,10 +20,9 @@ class HdaIcons(unittest.TestCase):
         self.assertIn("<path", text)
 
     def test_every_builder_embeds_the_svg_icon(self) -> None:
-        pm = flux_importer_hda.PYTHON_MODULE
         codes = {
-            "importer": flux_importer_hda._build_code("x.hda", pm),
-            "importer_lop": flux_importer_lop_hda._build_code("x.hda", pm),
+            "importer": flux_importer_hda._build_code("x.hda"),
+            "importer_lop": flux_importer_lop_hda._build_code("x.hda"),
             "exporter": flux_exporter_hda._build_code("x.hda", "Sop"),
             "exporter_lop": flux_exporter_hda._build_code("x.hda", "Lop"),
             "exporter_obj": flux_exporter_hda._build_code("x.hda", "Object"),

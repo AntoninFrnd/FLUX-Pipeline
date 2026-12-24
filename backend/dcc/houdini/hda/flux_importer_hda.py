@@ -2,22 +2,19 @@
 FLUX — Houdini Importer HDA.
 
 Two responsibilities:
-  1. PYTHON_MODULE  — Python code embedded verbatim inside the HDA's PythonModule
-                      section. Runs inside Houdini. Only uses stdlib + hou.
-                      All logic is delegated to the FLUX FastAPI backend via HTTP.
+  1. _MODULE_FUNCTIONS: the Python code of the HDA (its PythonModule section), run
+                      inside Houdini, only stdlib + hou. FLUX resolves the paths and
+                      lists the menus over HTTP; the loaded file needs no FLUX.
 
   2. build_hda()    — Creates the HDA programmatically in a running Houdini instance
                       via houdini_client.run(). Saves it to an .hda file.
-
-Port discovery (no hardcoded paths):
-    The HDA Python code reads FLUX_PORT env var first, then falls back to reading
-    %APPDATA%/FLUX/backend_port written by the FLUX backend at startup.
 """
 
 from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
+from dcc.houdini.hda.hda_common import MODULE_BASE
 
 log = get_logger(__name__)
 
@@ -26,112 +23,14 @@ log = get_logger(__name__)
 # Python module embedded in the HDA  (runs inside Houdini — stdlib only)
 # ─────────────────────────────────────────────────────────────────────────────
 
-# ── Bootstrap baked into the HDA  (15 lines, never needs to change) ──────────
-# Fetches the real implementation from the FLUX backend at load time.
-# → Update the backend code = update the HDA behaviour. Zero re-injection needed.
-
-PYTHON_MODULE: str = '''
-import json, os, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-try:
-    _url = f"http://127.0.0.1:{_flux_port()}/dcc/houdini/importer/module"
-    with urllib.request.urlopen(_url, timeout=3) as _r:
-        exec(json.loads(_r.read())["code"], globals())
-except Exception as _offline_err:
-    # Safe stubs so the HDA never hard-errors when FLUX is not running.
-    # Every button tries to reach FLUX again, then says it is offline.
-    def _try_reconnect():
-        try:
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{_flux_port()}/dcc/houdini/importer/module", timeout=3
-            ) as _r:
-                exec(json.loads(_r.read())["code"], globals())
-            return True
-        except Exception:
-            return False
-    def _dead_menu(*a, **kw): return ["", "FLUX offline"]
-    def _noop(*a, **kw): pass
-    for _n in ("menu_project","menu_type","menu_name","menu_ep","menu_seq","menu_shot",
-               "menu_step","menu_task","menu_variant","menu_version",
-               "menu_lib_item","menu_lib_version","menu_lib_type","menu_lib_seq"):
-        globals()[_n] = _dead_menu
-    def _offline(node, name):
-        if _try_reconnect():
-            globals()[name](node)
-            return
-        node.parm("status_msg").set("FLUX offline : démarre le backend puis clique ↺ Resolve")
-    def resolve_path(node): _offline(node, "resolve_path")
-    def move_to_local(node): _offline(node, "move_to_local")
-    def use_hub(node): _offline(node, "use_hub")
-    on_created = on_loaded = on_lib_filter = on_kind_change = _noop
-'''
-
-
-# ── Full implementation served by GET /dcc/houdini/importer/module ────────────
-# Lives here, version-controlled with the backend.
-# exec()'d by the bootstrap above — functions land directly in hou.phm() globals.
-
-_MODULE_FUNCTIONS: str = '''
-import json, os, threading, time, urllib.parse, urllib.request
-
-
-# ── port & HTTP ───────────────────────────────────────────────────────────────
-
-_PORT = None  # cached once per Houdini session
-
-def _flux_port():
-    global _PORT
-    if _PORT:
-        return _PORT
-    try:
-        _PORT = int(os.environ.get("FLUX_PORT") or
-                    open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        _PORT = 8765
-    return _PORT
-
-_API_BASE = None  # cached alongside port
-
-def _api():
-    global _API_BASE
-    if not _API_BASE:
-        _API_BASE = f"http://127.0.0.1:{_flux_port()}"
-    return _API_BASE
-
-def _get(path, _timeout=1.5, **params):
-    url = _api() + path
-    if params:
-        # Encode: library keys carry ":" and free paths spaces / accents.
-        url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v})
-    try:
-        with urllib.request.urlopen(url, timeout=_timeout) as r:
-            return json.loads(r.read())
-    except Exception as exc:
-        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
+_MODULE_FUNCTIONS: str = MODULE_BASE + '''
+import threading
 
 # Resolve opens the USD in the backend (skeleton probe, component): the first pxr import
 # of the sidecar alone can exceed the menus' 1.5 s, and a timeout emptied the path
 # (live 2026-09-26: a token import resolved to nothing).
 _RESOLVE_TIMEOUT = 20.0
-
-def _post(path, payload, _timeout=_RESOLVE_TIMEOUT):
-    data = json.dumps(payload).encode()
-    req = urllib.request.Request(
-        _api() + path, data=data,
-        headers={"Content-Type": "application/json"}, method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=_timeout) as r:
-            return json.loads(r.read())
-    except Exception as exc:
-        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
+_MENU_TIMEOUT = 1.5
 
 def _set_status(node, msg):
     p = node.parm("status_msg")
@@ -143,42 +42,30 @@ def _set_status(node, msg):
 #   return hou.phm().menu_xxx(kwargs["node"])
 # Houdini expects a flat list: [value1, label1, value2, label2, ...]
 
-def _flat(items):
-    result = []
-    for item in items: result += [item, item]
-    return result
-
 def _pval(node, name):
     """Safe parm read — returns '' if the parm doesn't exist."""
     p = node.parm(name)
     return p.eval() if p is not None else ""
 
-# ── cache ─────────────────────────────────────────────────────────────────────
-# Responses cached for _TTL seconds so menu opens never block the UI thread.
-_TTL: float = 60.0
-_cache: dict = {}
+def _listed(field, empty, path, **params):
+    """fetch of _cached: one *field* of a FLUX answer, *empty* without answer."""
+    def _fetch():
+        r = _get(path, _timeout=_MENU_TIMEOUT, **params)
+        return r.get(field, empty), not r.get("_offline")
+    return _fetch
 
-def _cached(key, fetch_fn):
-    now = time.monotonic()
-    if key in _cache:
-        exp, data = _cache[key]
-        if now < exp:
-            return data
-    data = fetch_fn()
-    _cache[key] = (now + _TTL, data)
-    return data
+def _projects():
+    return _cached("projects", _listed("projects", [], "/dcc/houdini/importer/tokens"))
+
+def _project_tokens(project):
+    if not project: return {}
+    return _cached("tokens:" + project, _listed("tokens", {}, "/dcc/houdini/importer/tokens", project=project))
 
 def _tokens(node):
-    project = _pval(node, "project")
-    if not project: return {}
-    return _cached(
-        f"tokens:{project}",
-        lambda: _get("/dcc/houdini/importer/tokens", project=project).get("tokens", {}),
-    )
+    return _project_tokens(_pval(node, "project"))
 
 def menu_project(node):
-    projects = _cached("projects", lambda: _get("/dcc/houdini/importer/tokens").get("projects", []))
-    return _flat(projects) if projects else ["", "no projects"]
+    return _menu(_projects(), "no projects")
 
 # ADR 0097 entity: kind asset (type + name) or shot ([ep] + seq + shot), then
 # step / task / variant (folders on disk) / version (live or vNNN on disk).
@@ -196,16 +83,13 @@ def _entity(node):
 def _entity_key(node):
     return ":".join([_pval(node, "project")] + list(_entity(node).values()))
 
-def _or_empty(keys, empty="no project"):
-    return _flat(keys) if keys else ["", empty]
-
 def menu_type(node):
-    return _or_empty(list(_tokens(node).get("type") or []))
+    return _menu(list(_tokens(node).get("type") or []), "no project")
 
 def menu_name(node):
     names = _tokens(node).get("name") or {}
     typ = _pval(node, "flux_type")
-    return _or_empty(sorted(n for n, t in names.items() if not typ or t == typ))
+    return _menu(sorted(n for n, t in names.items() if not typ or t == typ), "no project")
 
 def menu_ep(node):
     return ["", "(aucun)"] + _flat(list(_tokens(node).get("ep") or []))
@@ -213,35 +97,35 @@ def menu_ep(node):
 def menu_seq(node):
     seqs = _tokens(node).get("seq") or {}
     ep = _pval(node, "flux_ep")
-    return _or_empty(sorted(s for s, e in seqs.items() if not ep or (e or "") == ep))
+    return _menu(sorted(s for s, e in seqs.items() if not ep or (e or "") == ep), "no project")
 
 def menu_shot(node):
     seq = _pval(node, "flux_seq")
     keys = (_tokens(node).get("shot") or {}).keys()
-    return _or_empty(sorted(k.split("/", 1)[1] for k in keys if "/" in k and k.split("/", 1)[0] == seq))
+    return _menu(sorted(k.split("/", 1)[1] for k in keys if "/" in k and k.split("/", 1)[0] == seq), "no project")
 
 def menu_step(node):
-    return _or_empty(list(_tokens(node).get("step_shot" if _is_shot(node) else "step") or []))
+    return _menu(list(_tokens(node).get("step_shot" if _is_shot(node) else "step") or []), "no project")
 
 def menu_task(node):
     tasks = (_tokens(node).get("tasks") or {}).get("shot" if _is_shot(node) else "asset") or {}
-    return _or_empty(tasks.get(_pval(node, "flux_step")) or [], "choisis un step")
+    return _menu(tasks.get(_pval(node, "flux_step")) or [], "choisis un step")
 
 def menu_variant(node):
     project = _pval(node, "project")
     if not project:
         return _flat(["main"])
-    r = _cached("variants:" + _entity_key(node), lambda: _get(
-        "/dcc/houdini/importer/variants", project=project, **_entity(node)))
-    return _flat(r.get("variants") or ["main"])
+    variants = _cached("variants:" + _entity_key(node), _listed(
+        "variants", [], "/dcc/houdini/importer/variants", project=project, **_entity(node)))
+    return _menu(variants or ([] if _is_offline() else ["main"]), "main")
 
 def menu_version(node):
     project = _pval(node, "project")
     if not project:
         return _flat(["live"])
-    r = _cached("versions:" + _entity_key(node), lambda: _get(
-        "/dcc/houdini/importer/versions", project=project, **_entity(node)))
-    return _flat(r.get("versions") or ["live"])
+    versions = _cached("versions:" + _entity_key(node), _listed(
+        "versions", [], "/dcc/houdini/importer/versions", project=project, **_entity(node)))
+    return _menu(versions or ([] if _is_offline() else ["live"]), "live")
 
 def _sync_kind(node):
     """A node created with a seq (Open in, path_to_tokens) shows the shot fields."""
@@ -254,6 +138,8 @@ def on_kind_change(node):
     for name, menu in (("flux_step", menu_step), ("flux_task", menu_task)):
         p = node.parm(name)
         offered = menu(node)[::2]
+        if _is_offline():                    # nothing listed: keep the choice of the artist
+            break
         if p is not None and p.eval() not in offered:
             p.set(offered[0] if offered else "")
     resolve_path(node)
@@ -265,9 +151,10 @@ def _library(node):
 def _project_library(project):
     if not project:
         return []
-    return _cached(f"library:{project}",
-                   lambda: _get("/dcc/houdini/importer/library", _timeout=_RESOLVE_TIMEOUT,
-                                project=project).get("items", []))
+    def _fetch():
+        r = _get("/dcc/houdini/importer/library", _timeout=_RESOLVE_TIMEOUT, project=project)
+        return r.get("items", []), not r.get("_offline")
+    return _cached("library:" + project, _fetch)
 
 # Type (asset / decor / shot) -> Classe (assets) or Sequence (shots) -> Element
 # (2026-09-19: one menu mixing everything was unreadable with many assets).
@@ -300,7 +187,7 @@ def menu_lib_seq(node):
 def menu_lib_item(node):
     items = _lib_filtered(node)
     if not items:
-        return ["", "rien dans ce filtre" if _library(node) else "bibliotheque vide"]
+        return _menu([], "rien dans ce filtre" if _library(node) else "bibliotheque vide")
     # Nothing picked by default (2026-09-26): the artist chooses the element.
     out = ["", "(choisir un element)"]
     for it in sorted(items, key=lambda i: (i.get("seq", ""), i.get("name") or i["key"])):
@@ -312,14 +199,14 @@ def on_lib_filter(node):
     none (never pick one for the artist)."""
     items = _lib_filtered(node)
     p = node.parm("lib_item")
-    if p is not None and p.eval() not in [i["key"] for i in items]:
+    if p is not None and p.eval() not in [i["key"] for i in items] and not _is_offline():
         p.set("")
     resolve_path(node)
 
 def menu_lib_version(node):
     key = _pval(node, "lib_item")
     it = next((i for i in _library(node) if i["key"] == key), None)
-    return _flat(it["versions"] if it else ["live"])
+    return _menu(it["versions"] if it else [] if _is_offline() else ["live"], "live")
 
 def _sync_lib_filters(node):
     """Kind / Type / Sequence follow the element (set by "Open in" or an old node).
@@ -394,7 +281,7 @@ def _apply(node, r):
         return
     p = node.parm("resolved_path")
     if r.get("ok") and r.get("path"):
-        if p: p.set(r["path"])
+        if p: p.set(flux_scene_path(r["path"]))
         if _is_lop(node):
             _apply_lop(node, r)
             return
@@ -407,7 +294,10 @@ def _apply(node, r):
         _set_character(node, False)
         _set_status(node, r.get("error", "File not found"))
 
-def resolve_path(node):
+def resolve_path(node, opening=False):
+    """Ask FLUX for the file of the choices. *opening* (scene load): a closed FLUX is not asked by every node."""
+    if not opening:
+        _ask_again()
     project = _pval(node, "project")
     _sm = node.parm("source_mode")
     mode = _sm.evalAsString() if _sm is not None else "tokens"
@@ -440,7 +330,7 @@ def move_to_local(node):
     path = _pval(node, "resolved_path")
     if not path:
         _set_status(node, "Resolve a path first"); return
-    r = _post("/dcc/houdini/import/move_to_local", {"file_path": path})
+    r = _post("/dcc/houdini/import/move_to_local", {"file_path": path}, _timeout=_RESOLVE_TIMEOUT)
     if r.get("ok"):
         p = node.parm("resolved_path")
         if p: p.set(r["local_path"])
@@ -452,6 +342,7 @@ def move_to_local(node):
 # ── use hub ───────────────────────────────────────────────────────────────────
 
 def use_hub(node):
+    _ask_again()
     r = _get("/dcc/houdini/importer/open_hub")
     _set_status(node, r["error"] if r.get("_offline") else "Opening FLUX Hub…")
 
@@ -462,10 +353,9 @@ def _prefetch(node):
     """Warm the cache in a background thread so menus are instant on first open."""
     project = _pval(node, "project")
     def _work():
-        _cached("projects", lambda: _get("/dcc/houdini/importer/tokens").get("projects", []))
+        _projects()
         if project:
-            _cached(f"tokens:{project}",
-                    lambda: _get("/dcc/houdini/importer/tokens", project=project).get("tokens", {}))
+            _project_tokens(project)
             _project_library(project)        # never the node: it can be deleted meanwhile
     threading.Thread(target=_work, daemon=True).start()
 
@@ -473,8 +363,10 @@ def on_created(node):
     _prefetch(node)
 
 def on_loaded(node):
+    import hou
+    flux_set_job(hou.hipFile.path())
+    resolve_path(node, opening=True)
     _prefetch(node)
-    resolve_path(node)
 '''
 
 
@@ -482,11 +374,8 @@ def on_loaded(node):
 # HDA build script  (string executed inside Houdini via houdini_client.run())
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _build_code(hda_path: str, python_module: str) -> str:
+def _build_code(hda_path: str) -> str:
     """Return the Python code string that creates the HDA inside Houdini."""
-
-    # Escape the python_module so it can be embedded safely in a triple-quoted string
-    pm_escaped = python_module.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
 
     # FLUX logo used as the HDA node icon (embedded as a section → portable).
     from pathlib import Path as _P
@@ -598,7 +487,7 @@ _fp = hou.StringParmTemplate(
     string_type=hou.stringParmType.FileReference,
     script_callback="hou.phm().resolve_path(kwargs[\\'node\\'])",
     script_callback_language=_PY,
-    help="Any file ($FLUX/... recommended)",
+    help="Any file ($JOB/... recommended)",
 )
 _ptg.append(_only(_fp, "file"))
 
@@ -758,7 +647,7 @@ _asset = _sub.createDigitalAsset(
 
 # ── 6. Inject PythonModule into the HDA definition ───────────────────────────
 _hda_def = hou.hdaDefinition(_CATEGORY, _NODE_NAME, _HDA_PATH)
-_pm_code = """{{python_module}}"""
+_pm_code = {_MODULE_FUNCTIONS!r}
 if "PythonModule" in _hda_def.sections():
     _hda_def.sections()["PythonModule"].setContents(_pm_code)
 else:
@@ -811,94 +700,22 @@ hou.hda.installFile(_HDA_PATH, "Scanned Asset Library Directories", change_oplib
 _geo.destroy()
 {RESTORE}
 result = {{"ok": True, "path": _HDA_PATH, "node_type": _NODE_NAME}}
-'''.replace("{python_module}", pm_escaped)
+'''
 
 
 def build_hda(hda_path: str) -> dict:
     """Build the FLUX Importer HDA in the running Houdini instance.
 
-    Creates all parameters, internal nodes, switch logic, and injects the
+    Creates all parameters, internal nodes, switch logic, and embeds the
     Python module. Saves the result to *hda_path* (absolute path, .hda).
 
     Returns {"ok": True, "path": hda_path} or {"ok": False, "error": "..."}.
     """
-    code = _build_code(hda_path, PYTHON_MODULE)
+    code = _build_code(hda_path)
     log.info("Building FLUX Importer HDA → %s", hda_path)
     resp = houdini_client.run(code)
     if resp.get("ok"):
         log.info("HDA built successfully: %s", hda_path)
     else:
         log.error("HDA build failed: %s", resp.get("error"))
-    return resp
-
-
-def inject_module(hda_name: str = "flux_importer") -> dict:
-    """Inject PYTHON_MODULE into an already-loaded HDA definition in Houdini.
-
-    Use this when the HDA was created manually and its PythonModule section is
-    empty. Works on any Houdini instance with the HDA already installed/loaded.
-
-    Updates all existing node instances in the scene so they pick up the new code.
-
-    Returns {"ok": True, "instances_updated": N} or {"ok": False, "error": "..."}.
-    """
-    # Embed the module code as a raw string inside the Houdini-side exec.
-    # We use repr() to produce a safe Python string literal that survives
-    # any quotes or backslashes in PYTHON_MODULE.
-    pm_repr = repr(PYTHON_MODULE)
-
-    code = f"""
-import hou
-
-_NAME    = {hda_name!r}
-_PM_CODE = {pm_repr}
-
-# Locate the HDA definition via its node type (compatible with all Houdini versions)
-_node_type = hou.nodeType(hou.sopNodeTypeCategory(), _NAME)
-if not _node_type:
-    raise RuntimeError(
-        f"Node type '{{_NAME}}' not found. "
-        "Make sure the HDA is installed and a node exists in the scene."
-    )
-
-_hda_def = _node_type.definition()
-if not _hda_def:
-    raise RuntimeError(
-        f"Node type '{{_NAME}}' has no HDA definition, it may be a built-in node."
-    )
-
-# Write PythonModule section
-if "PythonModule" in _hda_def.sections():
-    _hda_def.sections()["PythonModule"].setContents(_PM_CODE)
-else:
-    _hda_def.addSection("PythonModule", _PM_CODE)
-
-# Mark the sections as Python (OnCreated / OnLoaded run as HScript otherwise)
-for _sec in ("PythonModule", "OnCreated", "OnLoaded"):
-    if _sec in _hda_def.sections():
-        _hda_def.setExtraFileOption(_sec + "/IsPython", True)
-        _hda_def.setExtraFileOption(_sec + "/IsScript", True)
-
-# Reload all scene instances so they pick up the new code immediately
-_instances = _node_type.instances() if _node_type else []
-for _n in _instances:
-    _n.matchCurrentDefinition()
-
-result = {{
-    "ok":               True,
-    "node_type":        _NAME,
-    "instances_updated": len(_instances),
-    "hda_file":         str(_hda_def.libraryFilePath()),
-}}
-"""
-
-    log.info("Injecting PythonModule into HDA '%s'", hda_name)
-    resp = houdini_client.run(code)
-    if resp.get("ok"):
-        log.info(
-            "PythonModule injected — %d instance(s) updated",
-            resp.get("result", {}).get("instances_updated", 0),
-        )
-    else:
-        log.error("inject_module failed: %s", resp.get("error"))
     return resp

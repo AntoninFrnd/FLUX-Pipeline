@@ -4,7 +4,8 @@ Builds hou.* code strings and dispatches them to a running Houdini instance
 via HoudiniClient.run().  No hou import required on this side.
 
 Token path resolution stays in flux_naming.tokens + core.tokens_store — callers
-are responsible for passing an already-resolved absolute file path.
+are responsible for passing an already-resolved absolute file path. The node stores
+it from $JOB, the project of the scene (project_root.py): the scene opens without FLUX.
 
 Supported import extensions:
     .abc                    → Alembic SOP
@@ -34,6 +35,7 @@ from flux_runtime.logs import get_logger
 
 from dcc.houdini.client import HoudiniClient, houdini_client
 from dcc.houdini.object_import import import_as_objects
+from dcc.houdini.project_root import PROJECT_ROOT_CODE
 
 
 def _node_name_from(file_path: str | Path) -> str:
@@ -83,9 +85,31 @@ if _made is not None:
 """
 
 
-def _run_import(code: str, client: HoudiniClient | None) -> dict[str, Any]:
+def _run_import(code: str, file_path: str | Path, client: HoudiniClient | None) -> dict[str, Any]:
     """Run an import in Houdini; an answer is ok only when the node it made or changed cooks without error."""
-    return (client or houdini_client).run(code + _CHECK_CODE)
+    return (client or houdini_client).run(code + _store_code(file_path) + _CHECK_CODE)
+
+
+def _store_code(file_path: str | Path) -> str:
+    """Script that makes the node of ``result`` name *file_path* from $JOB, the project of the scene."""
+    file_text = str(file_path).replace("\\", "/")
+    if not file_text:
+        return ""
+    return f"""{PROJECT_ROOT_CODE}
+_stored = hou.node(result.get("node_path") or "")
+if _stored is not None:
+    flux_store_file(_stored, {file_text!r})
+"""
+
+
+def _import_objects(file_path: str | Path, node_name: str, client: HoudiniClient | None) -> dict[str, Any] | None:
+    """import_as_objects, with the file named from $JOB; None when a geometry node is enough."""
+    answer = import_as_objects(file_path, node_name, client=client)
+    if answer is None or not answer.get("ok"):
+        return answer
+    result = f"result = {answer['result']!r}\n"
+    stored = (client or houdini_client).run(result + _store_code(file_path))
+    return answer if stored.get("ok") else stored
 
 
 def use_workspace(root: Path, *, client: HoudiniClient | None = None) -> dict[str, Any]:
@@ -125,7 +149,7 @@ def create_import_node(
     if entry is None:
         return {"ok": False, "error": f"Unsupported import extension: {ext}"}
     node_name = f"flux_import_{_node_name_from(file_path)}"
-    objects = import_as_objects(file_path, node_name, client=client)
+    objects = _import_objects(file_path, node_name, client)
     if objects is not None:
         return objects
     if ext == ".fbx":
@@ -152,7 +176,7 @@ def create_import_node(
         result = {{"ok": True, "node_path": _node.path(), "node_type": {node_type!r}, "file_set": _set}}
     """)
 
-    resp = _run_import(code, client)
+    resp = _run_import(code, file_path, client)
     if resp.get("ok"):
         if (resp.get("result") or {}).get("file_set") is False:
             log.warning("create_import_node: no file parm found on %s for %s", node_type, Path(file_path).name)
@@ -235,7 +259,7 @@ def create_character_import_node(
                    "file_set": _set, "has_bonecapture": _has_bc, "point_count": _npt}}
     """)
 
-    resp = _run_import(code, client)
+    resp = _run_import(code, file_path, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         if not r.get("file_set"):
@@ -382,7 +406,7 @@ def create_flux_importer_node(
             _mode = "native"
         result = {{"ok": True, "node_path": _node.path(), "resolved_path": _resolved, "mode": _mode}}
     """)
-    resp = _run_import(code, client)
+    resp = _run_import(code, resolved_path, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         if not r.get("resolved_path"):
@@ -426,7 +450,7 @@ def set_import_path(node_path: str, file_path: str | Path, *, client: HoudiniCli
         result = {{"ok": True, "node_path": {node_path!r}}}
     """)
 
-    resp = _run_import(code, client)
+    resp = _run_import(code, file_path, client)
     if resp.get("ok"):
         log.info("Updated import path on %s → %s", node_path, Path(file_path).name)
     else:
@@ -516,7 +540,7 @@ def set_path_on_selected_if_match(resolved_path: str | Path, *, client: HoudiniC
                                "node_type": _core, "mode": "replaced"}}
     """)
 
-    resp = _run_import(code, client)
+    resp = _run_import(code, resolved_path, client)
     if not resp.get("ok"):
         log.error("set_path_on_selected_if_match failed: %s", resp.get("error"))
         return resp
@@ -600,7 +624,7 @@ def create_native_import_in_context(file_path: str | Path, *, client: HoudiniCli
     node_type, parm_name = entry
     file_str = str(file_path).replace("\\", "/")
     node_name = f"flux_import_{_node_name_from(file_path)}"
-    objects = import_as_objects(file_path, node_name, client=client)
+    objects = _import_objects(file_path, node_name, client)
     if objects is not None:
         return objects
     candidates = repr([parm_name, *list(_FALLBACK_FILE_PARMS)])
@@ -657,7 +681,7 @@ def create_native_import_in_context(file_path: str | Path, *, client: HoudiniCli
         result = {{"node_path": _node.path(), "mode": "native_" + {node_type!r},
                    "resolved_path": {file_str!r}, "file_set": _set}}
     """)
-    resp = _run_import(code, client)
+    resp = _run_import(code, file_path, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         log.info("Native import %s -> %s (%s)", Path(file_str).name, r.get("node_path"), r.get("mode"))
@@ -800,7 +824,7 @@ def create_usd_context_import(
         _node.setSelected(True, clear_all_selected=True)
         result = {{"node_path": _node.path(), "mode": _mode, "resolved_path": {file_str!r}}}
     """)
-    resp = _run_import(code, client)
+    resp = _run_import(code, file_path, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         log.info("USD context import %s -> %s (%s)", Path(file_str).name, r.get("node_path"), r.get("mode"))
@@ -962,7 +986,7 @@ def import_into_lop(
             else:
                 result = {{"handled": False, "reason": "USD without Reference/Sublayer selected"}}
     """)
-    resp = _run_import(code, client)
+    resp = _run_import(code, file_path, client)
     if resp.get("ok"):
         r = resp.get("result") or {}
         if r.get("handled"):

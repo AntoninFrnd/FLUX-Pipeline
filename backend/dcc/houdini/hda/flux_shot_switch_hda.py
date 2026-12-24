@@ -23,8 +23,7 @@ keep their nodes). Section "Assets et variantes": every asset of the shot (on / 
 ``apply_variants`` Python LOP authors the choices (self-contained), above the Layer Break (never in the
 shot light publish).
 
-Bootstrap: the HDA holds a few lines that fetch the real
-module from GET /dcc/houdini/shot_switch/module, so a fix needs no HDA rebuild.
+The HDA holds its whole module: the loaded stage cooks without FLUX, a fix needs the HDA reinstalled.
 """
 
 from __future__ import annotations
@@ -32,6 +31,7 @@ from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
+from dcc.houdini.hda.hda_common import MODULE_BASE
 
 log = get_logger(__name__)
 
@@ -42,89 +42,9 @@ MAX_VARIANT_ROWS = 96
 # Pseudo variant set of a row that switches the asset itself on / off.
 ACTIVE_ROW = "__active__"
 
-BOOTSTRAP: str = '''
-import json, os, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _load():
-    with urllib.request.urlopen(f"http://127.0.0.1:{_flux_port()}/dcc/houdini/shot_switch/module", timeout=3) as _r:
-        exec(json.loads(_r.read())["code"], globals())
-
-try:
-    _load()
-except Exception:
-    def _dead_menu(*a, **kw): return ["", "FLUX offline"]
-    for _n in ("menu_project", "menu_seq", "menu_shot", "menu_version", "menu_camera", "menu_variant"):
-        globals()[_n] = _dead_menu
-    def _offline(node, name):
-        try:
-            _load()
-            globals()[name](node)
-        except Exception:
-            node.parm("status_msg").set("FLUX offline : demarre FLUX puis clique Resolve")
-    def resolve_path(node): _offline(node, "resolve_path")
-    def apply_frame_range(node): _offline(node, "apply_frame_range")
-    def publish_light(node): _offline(node, "publish_light")
-    def scan_variants(node): _offline(node, "scan_variants")
-    def on_created(node): pass
-    def on_loaded(node): pass
-'''
-
-# Served by GET /dcc/houdini/shot_switch/module, exec()'d by the bootstrap (runs inside Houdini).
+# PythonModule of the HDA (runs inside Houdini).
 MODULE_FUNCTIONS: str = '''
-import json, os, tempfile, time, urllib.parse, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _get(path, **params):
-    url = f"http://127.0.0.1:{_flux_port()}" + path
-    if params:
-        url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v})
-    try:
-        with urllib.request.urlopen(url, timeout=5) as r:
-            return json.loads(r.read())
-    except Exception as exc:
-        # "_offline": FLUX not reachable: never cached, never read as "no stage".
-        return {"ok": False, "error": str(exc), "_offline": True}
-
-def _post(path, payload):
-    req = urllib.request.Request(f"http://127.0.0.1:{_flux_port()}" + path,
-                                 data=json.dumps(payload).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as exc:
-        try:
-            return {"ok": False, "error": json.loads(exc.read()).get("detail", str(exc))}
-        except Exception:
-            return {"ok": False, "error": str(exc)}
-    except Exception as exc:
-        return {"ok": False, "error": "FLUX injoignable (%s)" % exc}
-
-_TTL = 30.0
-_cache = {}
-
-def _cached(key, fetch):
-    """fetch() -> (data, ok). Only good answers are cached: an error is retried."""
-    now = time.monotonic()
-    if key in _cache and now < _cache[key][0]:
-        return _cache[key][1]
-    data, ok = fetch()
-    if ok:
-        _cache[key] = (now + _TTL, data)
-    return data
+import tempfile
 
 def _fetch_shots(project):
     r = _get("/dcc/houdini/shot_switch/shots", project=project)
@@ -141,12 +61,6 @@ def _set(node, name, value):
 
 def _status(node, msg):
     _set(node, "status_msg", msg)
-
-def _flat(values):
-    out = []
-    for v in values:
-        out += [v, v]
-    return out
 
 def _shots(node, fresh=False):
     project = _pval(node, "project")
@@ -171,14 +85,14 @@ def menu_project(node):
         r = _get("/dcc/houdini/importer/tokens")
         return r.get("projects", []), not r.get("_offline")
     projects = _cached("projects", _fetch)
-    return _flat(projects) if projects else ["", "FLUX injoignable ou aucun projet"]
+    return _menu(projects, "aucun projet")
 
 def menu_seq(node):
-    return _flat(sorted({s["seq"] for s in _shots(node)})) or ["", "aucun shot genere"]
+    return _menu(sorted({s["seq"] for s in _shots(node)}), "aucun shot genere")
 
 def menu_shot(node):
     seq = _pval(node, "seq")
-    return _flat(sorted(s["shot"] for s in _shots(node) if s["seq"] == seq)) or ["", "-"]
+    return _menu(sorted(s["shot"] for s in _shots(node) if s["seq"] == seq), "-")
 
 def menu_version(node):
     item = _current(node)
@@ -225,6 +139,8 @@ def apply_frame_range(node):
 def resolve_path(node, opening=False):
     """Load the shot stage. *opening* (scene load): no timeline / fps / camera change and
     no forced cook: with several FLUX Shot the last one would silently win."""
+    if not opening:
+        _ask_again()
     if not _pval(node, "project"):
         _status(node, "Choisis un projet"); return
     project = _pval(node, "project")
@@ -244,7 +160,7 @@ def resolve_path(node, opening=False):
     if not path:
         _set(node, "resolved_path", "")
         _status(node, "Version introuvable : " + version); return
-    _set(node, "resolved_path", path.replace(chr(92), "/"))
+    _set(node, "resolved_path", flux_scene_path(path))
     rng = item.get("range") or [1, 0]
     node.parmTuple("frame_range").set((int(rng[0]), int(rng[1])))
     _set(node, "fps", float(item.get("fps") or 24))
@@ -298,7 +214,7 @@ def refresh_from_flux(node, project, changed):
     item = _current(node)
     if item is None or not item.get("live"):
         return "missing"
-    _set(node, "resolved_path", item["live"].replace(chr(92), "/"))
+    _set(node, "resolved_path", flux_scene_path(item["live"]))
     rng = item.get("range") or [1, 0]
     node.parmTuple("frame_range").set((int(rng[0]), int(rng[1])))
     _set(node, "fps", float(item.get("fps") or 24))
@@ -350,7 +266,8 @@ def publish_light(node):
         rop.destroy()
     if not os.path.isfile(out):
         _status(node, "Export des lumieres echoue"); return
-    r = _post("/dcc/houdini/shot-light/publish", {"project": project, "seq": seq, "shot": shot, "file": out})
+    r = _post("/dcc/houdini/shot-light/publish", {"project": project, "seq": seq, "shot": shot, "file": out},
+              _timeout=120)
     try:
         import shutil
         shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -462,11 +379,14 @@ def on_created(node):
     pass
 
 def on_loaded(node):
+    import hou
+    flux_set_job(hou.hipFile.path())
     resolve_path(node, opening=True)
 '''
 
-# The served module reads the same constants as the parm interface.
-MODULE_FUNCTIONS = f"ACTIVE_ROW = {ACTIVE_ROW!r}\nMAX_VARIANT_ROWS = {MAX_VARIANT_ROWS}\n" + MODULE_FUNCTIONS
+# The module reads the same constants as the parm interface.
+_CONSTANTS = f"ACTIVE_ROW = {ACTIVE_ROW!r}\nMAX_VARIANT_ROWS = {MAX_VARIANT_ROWS}\n"
+MODULE_FUNCTIONS = _CONSTANTS + MODULE_BASE + MODULE_FUNCTIONS
 
 # Body of the inner apply_variants Python LOP: the choices of "Assets et variantes",
 # authored on the active layer (above the Layer Break: never in the shot light publish).
@@ -518,7 +438,7 @@ _HDA_PATH = {hda_path!r}
 _ICON_PATH = {icon_path!r}
 _NAME = {NODE_NAME!r}
 _PY = hou.scriptLanguage.Python
-_PM_CODE = {BOOTSTRAP!r}
+_PM_CODE = {MODULE_FUNCTIONS!r}
 _CB = "hou.phm().resolve_path(kwargs['node'])"
 
 def _menu(name, label, default, fn, help_txt, cb=_CB):

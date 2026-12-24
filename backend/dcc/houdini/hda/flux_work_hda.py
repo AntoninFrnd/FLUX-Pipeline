@@ -6,9 +6,8 @@ and any Maya work, is saved from FLUX (``POST /work/save``), which also saves a 
 
 A locked controller, one per scene. The artist's content is the whole scene, saved as
 ``wNNN.hip`` (extension from the license) through the backend routes
-``/work/*`` (features/work). The HDA holds a tiny bootstrap; the
-controller code is served by ``GET /work/module`` (MODULE_FUNCTIONS), so a
-fix needs no HDA rebuild.
+``/work/*`` (features/work). The HDA holds the controller code
+(MODULE_FUNCTIONS): a scene opens and cooks without FLUX, the buttons need it.
 
 Rules (ADR 0051 / 0090):
 * The scene knows its task from its own file: ``wNNN.hip`` + ``wNNN.json`` (manifest with
@@ -24,7 +23,7 @@ Rules (ADR 0051 / 0090):
 * A second FLUX Work in the scene is refused.
 
 Scene variables: the project / seq / shot / task / asset menus set ``$PROD`` ``$SEQ``
-``$SHOT`` ``$TASK`` ``$ASSET`` (hscript ``set -g``, saved in the .hip).
+``$SHOT`` ``$TASK`` ``$ASSET`` (hscript ``set -g``, saved in the .hip). ``$JOB`` is the project folder.
 """
 
 # hou and pxr ship no type stubs
@@ -41,6 +40,7 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys
 from flux_runtime.logs import get_logger
 
 from dcc.houdini.client import houdini_client
+from dcc.houdini.hda.hda_common import MODULE_BASE
 
 log = get_logger(__name__)
 
@@ -48,108 +48,17 @@ NODE_NAME = "flux_work"
 LABEL = "FLUX Work"
 API = "/work"
 
-BOOTSTRAP: str = """
-import json, os, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _load():
-    with urllib.request.urlopen(f"http://127.0.0.1:{_flux_port()}/work/module", timeout=3) as _r:
-        exec(json.loads(_r.read())["code"], globals())
-
-try:
-    _load()
-except Exception:
-    def _dead_menu(*a, **kw): return ["", "FLUX offline"]
-    for _n in ("menu_project", "menu_seq", "menu_shot", "menu_task", "menu_version", "menu_asset"):
-        globals()[_n] = _dead_menu
-    def set_scene_vars(node):
-        # Offline too: the scene variables only need the menus.
-        import hou
-        for _v, _p in (("PROD", "project"), ("SEQ", "seq"), ("SHOT", "shot"), ("TASK", "task"), ("ASSET", "asset")):
-            _val = "".join(c for c in (node.parm(_p).evalAsString() if node.parm(_p) else "") if c not in "\\\\\\"';")
-            hou.hscript('set -g %s = "%s"' % (_v, _val))
-        hou.hscript("varchange")
-    def on_parm_changed(node): set_scene_vars(node)
-    def _offline(node, name):
-        try:
-            _load()
-            globals()[name](node)
-        except Exception:
-            node.parm("status_msg").set("FLUX offline : demarre FLUX puis reessaie")
-    def load(node): _offline(node, "load")
-    def save(node): _offline(node, "save")
-    def take_over(node): _offline(node, "take_over")
-    def release(node): _offline(node, "release")
-    def refresh(node): _offline(node, "refresh")
-    def on_created(node): pass
-    def on_loaded(node): pass
-"""
-
 # Controller, runs inside Houdini (globals of the HDA's PythonModule).
-MODULE_FUNCTIONS: str = '''
-import json, os, socket, time, urllib.error, urllib.parse, urllib.request
+MODULE_FUNCTIONS: str = (
+    MODULE_BASE
+    + '''
+import socket
 
 _API = "/work"
 NODE_TYPE = "flux_work"
 # Scene variable -> menu it comes from (Copy Path Relative of the Folder Manager uses them).
 SCENE_VARS = (("PROD", "project"), ("SEQ", "seq"), ("SHOT", "shot"), ("TASK", "task"), ("ASSET", "asset"))
 CONTEXT = ("project", "seq", "shot", "task")
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _get(path, /, **params):
-    url = f"http://127.0.0.1:{_flux_port()}" + path
-    if params:
-        url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v})
-    try:
-        with urllib.request.urlopen(url, timeout=10) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as exc:
-        try:
-            return {"ok": False, "error": json.loads(exc.read()).get("detail", str(exc))}
-        except Exception:
-            return {"ok": False, "error": str(exc)}
-    except Exception as exc:
-        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
-
-def _post(path, payload):
-    req = urllib.request.Request(f"http://127.0.0.1:{_flux_port()}" + path,
-                                 data=json.dumps(payload).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as exc:
-        try:
-            return {"ok": False, "error": json.loads(exc.read()).get("detail", str(exc))}
-        except Exception:
-            return {"ok": False, "error": str(exc)}
-    except Exception as exc:
-        return {"ok": False, "error": "FLUX injoignable (%s)" % exc, "_offline": True}
-
-_TTL = 30.0
-_cache = {}
-
-def _cached(key, fetch):
-    """fetch() -> (data, ok). Only good answers are cached."""
-    now = time.monotonic()
-    if key in _cache and now < _cache[key][0]:
-        return _cache[key][1]
-    data, ok = fetch()
-    if ok:
-        _cache[key] = (now + _TTL, data)
-    return data
 
 def _pval(node, name):
     p = node.parm(name)
@@ -175,12 +84,6 @@ def _say(msg):
         hou.ui.displayMessage(msg, title="FLUX Work")
     else:
         print("[FLUX Work] " + msg)
-
-def _flat(values):
-    out = []
-    for v in values:
-        out += [v, v]
-    return out
 
 def _ro(node):
     p = node.parm("read_only")
@@ -237,7 +140,7 @@ def menu_project(node):
         r = _get("/dcc/houdini/importer/tokens")
         return r.get("projects", []), not r.get("_offline")
     projects = _cached("projects", _fetch)
-    return _flat(projects) if projects else ["", "FLUX injoignable ou aucun projet"]
+    return _menu(projects, "aucun projet")
 
 def _sequences(node):
     project = _pval(node, "project")
@@ -249,7 +152,7 @@ def _sequences(node):
     return _cached("shots:" + project, _fetch)
 
 def menu_seq(node):
-    return _flat([s["seq"] for s in _sequences(node)]) or ["", "aucune sequence (Production)"]
+    return _menu([s["seq"] for s in _sequences(node)], "aucune sequence (Production)")
 
 def menu_shot(node):
     seq = _pval(node, "seq")
@@ -264,7 +167,7 @@ def menu_task(node):
         r = _get(_API + "/tasks", project=project, category=category)
         return r.get("tasks", []), "tasks" in r
     category = node.type().category().name()        # Sop: cfx / fx, Lop: light / render
-    return _flat(_cached("tasks:%s:%s" % (project, category), _fetch)) or ["", "aucune tache"]
+    return _menu(_cached("tasks:%s:%s" % (project, category), _fetch), "aucune tache")
 
 def _mine(node, versions):
     """Committed versions this Work can open: same network type (a SOP work never
@@ -315,6 +218,7 @@ def bind(node):
     import hou
     if hou.node(node.path()) is None:
         return
+    flux_set_job(hou.hipFile.path())
     w = _get(_API + "/identify", path=hou.hipFile.path())
     if "work" not in w:
         _status(node, w.get("error", "FLUX injoignable")); return
@@ -469,6 +373,7 @@ def load(node):
     """Open the chosen version of the task (Ouvrir): the latest (the template copied
     first when the task has none) or an older wNNN. Asks before dropping changes."""
     import hou
+    _ask_again()
     ref = _ref(node)
     if not (ref["project"] and ref["seq"] and ref["task"]):
         _status(node, "Choisis projet, sequence et tache"); return False
@@ -515,6 +420,7 @@ def save(node, comment=None):
     """New version of the scene (Sauver). The scene takes its name; never an overwrite.
     A free scene (no task yet) becomes the next version of the task of the menus."""
     import hou
+    _ask_again()
     adopt = not _bound(node)
     ref = _ref(node) if adopt else _ref(node, loaded=True)
     if not (ref["project"] and ref["seq"] and ref["task"]):
@@ -561,6 +467,7 @@ def save(node, comment=None):
     _set(node, "loaded_version", r["version"])
     _set(node, "comment", "")
     _status(node, "Sauve : %s %s" % (_label(ref), r["version"]))
+    flux_set_job(r["scene"])
     try:
         hou.hipFile.save(r["scene"])
     except Exception as exc:
@@ -601,6 +508,7 @@ def release(node):
 
 def refresh(node):
     """Loaded version, newest one, lock, unsaved changes (popup: the scene stays as is)."""
+    _ask_again()
     ref = _ref(node, loaded=True)
     if not ref["task"]:
         _say("Scene libre : choisis la tache puis Sauver pour la versionner."); return
@@ -653,10 +561,11 @@ def on_created(node):
 def on_loaded(node):
     _defer(lambda: bind(node))
 '''
+)
 
 
 def module_code() -> str:
-    """Served PythonModule of the FLUX Work HDA."""
+    """PythonModule of the FLUX Work HDA."""
     return MODULE_FUNCTIONS
 
 
@@ -711,7 +620,7 @@ _HDA_PATH = {hda_path!r}
 _ICON_PATH = {icon_path!r}
 _NAME = {NODE_NAME!r}
 _PY = hou.scriptLanguage.Python
-_PM_CODE = {BOOTSTRAP!r}
+_PM_CODE = {MODULE_FUNCTIONS!r}
 
 def _menu(name, label, default, fn, help_txt, scene_var=False, context=False):
     t = hou.StringParmTemplate(name, label, 1, default_value=(default,), help=help_txt,

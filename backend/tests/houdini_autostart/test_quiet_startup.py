@@ -17,7 +17,7 @@ class QuietStartup(unittest.TestCase):
         original_import = builtins.__import__
 
         def import_bridge(name, *args, **kwargs):
-            if name == "flux_houdini_server":
+            if name in ("flux_houdini_server", "flux_project_root"):
                 return types.ModuleType(name)
             return original_import(name, *args, **kwargs)
 
