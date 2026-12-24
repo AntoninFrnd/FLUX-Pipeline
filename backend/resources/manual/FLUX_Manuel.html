@@ -788,11 +788,11 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <h3>Modules backend</h3>
 <table>
 <tr><th>Package</th><th>Contenu clé</th></tr>
-<tr><td><code>bricks/flux_folders</code> (porte <code>features/folder_manager/api.py</code>)</td><td><code>projects</code>, <code>assets</code>, <code>sequences</code>, <code>preset_library</code>, <code>locks</code>, <code>project_config</code>, <code>render_scenes</code></td></tr>
+<tr><td><code>bricks/flux_folders</code> (porte <code>features/folder_manager/api.py</code>)</td><td><code>projects</code>, <code>assets</code>, <code>sequences</code>, <code>preset_library</code>, <code>locks</code>, <code>project_config</code></td></tr>
 <tr><td><code>bricks/flux_publisher</code> (porte <code>features/publisher/api.py</code>)</td><td><code>publisher</code>, <code>destination</code>, <code>notes</code>, <code>texture_tx</code> ; dans <code>core/publish_store</code> : <code>publish_layout</code>, <code>resolve_publish_path</code>, <code>live_pointer</code> ; dans <code>features/usd</code> : <code>proxy</code>, <code>publish_hooks</code></td></tr>
 <tr><td><code>features/importer</code></td><td>navigation des publishs, <code>load_target</code>, <code>usd_probe</code></td></tr>
 <tr><td><code>bricks/flux_production</code> (porte <code>features/production/api.py</code>)</td><td><code>disk_sync</code>, <code>reconcile</code>, <code>disk_scan</code>, archive, <code>locks</code></td></tr>
-<tr><td><code>features/usd_assembler</code></td><td><code>component_auto</code>, <code>assembly_v2</code>, <code>shot_stage</code>, <code>crowd</code>, <code>library</code>, <code>inspect</code>, <code>validate/publish_check</code>, <code>composer</code></td></tr>
+<tr><td><code>features/usd_assembler</code></td><td><code>component_auto</code>, <code>assembly_v2</code>, <code>shot_stage</code>, <code>library</code>, <code>inspect</code>, <code>validate/publish_check</code></td></tr>
 <tr><td><code>features/usd_export</code></td><td>export léger par département, <code>look_export</code></td></tr>
 <tr><td><code>features/activity</code>, <code>calendar</code></td><td>logs JSONL, chat, mentions, calendrier</td></tr>
 <tr><td><code>features/launcher</code>, <code>shelf_manager</code></td><td>lancement DCC, shelves / HDA</td></tr>
@@ -923,7 +923,7 @@ live/&lt;base&gt;_live.usda            pointeur</pre>
 <h3>Décor</h3>
 <p><code>/&lt;set&gt;</code> kind=assembly → <code>/&lt;set&gt;/&lt;type&gt;</code> kind=group → <code>&lt;instance&gt;</code> kind=component, instanceable, référence le component.</p>
 <h3>Shot stage (<code>shot_stage.py</code>)</h3>
-<p>Entrée avec fps, plage, unités, sublayers de la plus forte à la plus faible : lighting 600 &gt; fx 500 &gt; simulation 400 &gt; crowd &gt; animation 300 &gt; layout 200 &gt; _casting &gt; sequence. <code>_casting.usda</code> : <code>/assets/&lt;type&gt;/&lt;name&gt;_NN</code> (reference du component live), <code>/sets/&lt;set&gt;</code> ; kinds <code>group</code> sur <code>/assets</code>, <code>/assets/&lt;type&gt;</code>, <code>/sets</code>. <code>_animation.usda</code> : <code>over</code> de chaque instance → reference de l'anim.</p>
+<p>Entrée avec fps, plage, unités, sublayers de la plus forte à la plus faible : lighting 600 &gt; fx 500 &gt; simulation 400 &gt; animation 300 &gt; layout 200 &gt; _casting &gt; sequence. <code>_casting.usda</code> : <code>/assets/&lt;type&gt;/&lt;name&gt;_NN</code> (reference du component live), <code>/sets/&lt;set&gt;</code> ; kinds <code>group</code> sur <code>/assets</code>, <code>/assets/&lt;type&gt;</code>, <code>/sets</code>. <code>_animation.usda</code> : <code>over</code> de chaque instance → reference de l'anim.</p>
 <h3>Chemins et résolution (ADR 0025)</h3>
 <ol>
 <li>Chemins relatifs partout dans les layers FLUX (repli absolu seulement si autre lecteur, avec warning).</li>
@@ -1036,12 +1036,10 @@ live/&lt;base&gt;_live.usda            pointeur</pre>
 <tr><td>0019</td><td>Contributions USD par département</td></tr>
 <tr><td>0020</td><td>Shot stage</td></tr>
 <tr><td>0021 / 0036 / 0037 / 0038</td><td>Scène Houdini de séquence et de rendu</td></tr>
-<tr><td>0022</td><td>Crowd</td></tr>
 <tr><td>0026</td><td>Proxy groom auto</td></tr>
 <tr><td>0027</td><td>Fenêtres détachées</td></tr>
 <tr><td>0028 / 0031 / 0032</td><td>Règles de l'importer (shader par géo, anim par rig, arc par département)</td></tr>
 <tr><td>0029</td><td>ROP de shot en live avec save</td></tr>
-<tr><td>0030</td><td>Light rig de séquence FLUX Lighting</td></tr>
 <tr><td>0033</td><td>Nettoyage selon la logique actuelle</td></tr>
 <tr><td>0034</td><td>Presets USD (géo pure, poids du rig)</td></tr>
 <tr><td>0035</td><td>Variantes d'assign du look</td></tr>
@@ -1080,7 +1078,7 @@ live/&lt;base&gt;_live.usda            pointeur</pre>
 <tr><td>Casting</td><td>Liste des assets présents dans un shot.</td></tr>
 <tr><td>Component</td><td>Asset USD prêt à charger (kind=component).</td></tr>
 <tr><td>DCC</td><td>Logiciel de création (Maya, Houdini...).</td></tr>
-<tr><td>HDA</td><td>Node Houdini empaqueté (FLUX Import, Anim...).</td></tr>
+<tr><td>HDA</td><td>Node Houdini empaqueté (FLUX Import, FLUX Shot...).</td></tr>
 <tr><td>live</td><td>Pointeur vers la dernière version publiée.</td></tr>
 <tr><td>Layer / sublayer</td><td>Fichier USD ; empilement de fichiers, le plus haut gagne.</td></tr>
 <tr><td>Payload</td><td>Référence USD chargeable à la demande.</td></tr>
