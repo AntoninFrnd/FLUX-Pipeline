@@ -68,6 +68,7 @@ class ShotFarmTests(ShotProjectTestCase):
             path = farm_settings(file, renderer)
             settings = UsdRender.Settings(stage.GetPrimAtPath(path))
             self.assertEqual(settings.GetCameraRel().GetTargets(), [Sdf.Path("/cameras/main")])
+        self.assertTrue(stage.GetPrimAtPath("/Render/Vars/karma_C").HasAttribute("driver:parameters:aov:husk:name"))
         self.assertEqual(farm_settings(file, "arnold"), "")
         self.assertEqual(render_name(self.project, *SHOT), "demo_sq010_sh0020")
 

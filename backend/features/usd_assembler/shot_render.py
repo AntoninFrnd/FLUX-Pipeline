@@ -20,10 +20,10 @@ RENDER_ROOT = "/Render"
 CAMERAS_ROOT = "/cameras"
 DEFAULT_RESOLUTION = (1920, 1080)
 DEFAULT_SETTINGS = "karma"           # renderSettingsPrimPath of the entry (usdview / Solaris)
-# Beauty render vars per renderer: (name, sourceName, dataType). Delegate names, see ADR 0060.
-RENDERERS: dict[str, tuple[tuple[str, str, str], ...]] = {
-    "karma": (("C", "C", "color4f"),),
-    "renderman": (("Ci", "Ci", "color3f"), ("a", "a", "float")),
+# Beauty render vars per renderer: (name, sourceName, sourceType, dataType), the names of each delegate.
+RENDERERS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
+    "karma": (("C", "C.*[LO]", "lpe", "color4f"),),
+    "renderman": (("Ci", "Ci", "raw", "color3f"), ("a", "a", "raw", "float")),
 }
 
 
@@ -101,13 +101,16 @@ def write_layer(path: Path, entity: str, render: dict[str, Any]) -> None:
     width, height = render["resolution"]
     for renderer in render["renderers"]:
         var_paths = []
-        for aov, source, dtype in RENDERERS[renderer]:
+        for aov, source, source_type, dtype in RENDERERS[renderer]:
             var = Sdf.CreatePrimInLayer(layer, f"{RENDER_ROOT}/Vars/{renderer}_{aov}")
             var.specifier = Sdf.SpecifierDef
             var.typeName = "RenderVar"
             attr(var, "dataType", Sdf.ValueTypeNames.Token, dtype)
             attr(var, "sourceName", Sdf.ValueTypeNames.String, source)
-            attr(var, "sourceType", Sdf.ValueTypeNames.Token, "raw")
+            attr(var, "sourceType", Sdf.ValueTypeNames.Token, source_type)
+            if renderer == "karma":
+                # The channel in the image: husk refuses to render without it.
+                attr(var, "driver:parameters:aov:husk:name", Sdf.ValueTypeNames.String, aov, uniform=False)
             var_paths.append(var.path)
 
         product = Sdf.CreatePrimInLayer(layer, f"{RENDER_ROOT}/Products/{renderer}")
