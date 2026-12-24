@@ -885,7 +885,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
   // Maya-specific
   const [mayaConnected, setMayaConnected]           = useState(false)
-  const [mayaScope, setMayaScope]                   = useSessionState<'scene' | 'selection'>(PUB + 'mayaScope', 'selection')
+  const [mayaScope, setMayaScope]                   = useSessionState<'scene' | 'selection'>(PUB + 'mayaScope', 'scene')
   // Several Maya / Houdini open (2026-09-26): each one's scene and selection, the
   // artist picks which one publishes (and, in Houdini, which selected node).
   const [openInstances, setOpenInstances] = useState<{ port: number; pid?: number | null; label: string; scene: string | null; selection?: string[] }[]>([])

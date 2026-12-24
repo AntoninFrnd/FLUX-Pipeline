@@ -664,3 +664,8 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 [data-sonner-toast] [data-icon] svg { width: 13px; height: 13px; }
 [data-sonner-toaster] { --width: 320px; }
 [data-sonner-toast] { cursor: pointer; }
+
+/* A FLUX module did not start: one strip under the title bar, whatever the page. */
+.broken-modules { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 11px; color: var(--ink); background: var(--paper-2); border-bottom: 1px solid var(--rule-2); border-left: 2px solid var(--err); }
+.broken-modules span { flex: 1; }
+.broken-modules button { display: inline-flex; color: var(--ink-3); background: none; border: 0; cursor: pointer; }

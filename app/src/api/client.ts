@@ -315,6 +315,8 @@ export type WorkQuestion =
 export interface ImageOwner { id: string; kind: 'asset' | 'shot'; name: string; type?: string; seq?: string }
 
 export const api = {
+  getHealth: () =>
+    apiCall<{ bricks: Record<string, { state: 'up' | 'down'; error: string | null }> }>('GET', '/health'),
   // Settings
   getSettings: () =>
     apiCall<Settings>('GET', '/settings', undefined, 10000),   // fail fast on a wedged backend

@@ -11,6 +11,7 @@ import { TitleBar }  from './components/shared/TitleBar'
 import { Sidebar }   from './components/shared/Sidebar'
 import { StatusBar } from './components/shared/StatusBar'
 import { BackendBanner } from './components/shared/BackendBanner'
+import { BrokenModulesBanner } from './components/shared/BrokenModulesBanner'
 import { useBackendStatus } from './hooks/useBackendStatus'
 import { useDccStatus }  from './hooks/useDccStatus'
 import { useActivity }   from './hooks/useActivity'
@@ -155,6 +156,7 @@ function AppShell({ settings }: { settings: Settings }) {
         />
 
         <BackendBanner />
+        <BrokenModulesBanner />
         {!DETACHED && settings?.sup_entry && <SupEntryBanner entry={settings.sup_entry} />}
 
         <div className="flex flex-1 min-h-0">
