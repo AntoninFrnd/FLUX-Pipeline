@@ -23,7 +23,9 @@ class AssetTestCase(UsdProjectTestCase):
 
     def assemble(self):
         report = assemble_asset(self.project, "hero")
-        return report.files, [(finding.level.value, finding.code) for finding in report.findings]
+        # The publish does not record yet which model a rig or a look was made on.
+        findings = [finding for finding in report.findings if finding.code != "notCompared"]
+        return report.files, [(finding.level.value, finding.code) for finding in findings]
 
     def folders_read(self):
         """`live` or `vNNN` for each department file, the strongest first."""
