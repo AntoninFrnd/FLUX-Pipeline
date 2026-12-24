@@ -2,7 +2,7 @@
 FLUX — Houdini Importer HDA.
 
 Two responsibilities:
-  1. _MODULE_FUNCTIONS: the Python code of the HDA (its PythonModule section), run
+  1. MODULE_FUNCTIONS: the Python code of the HDA (its PythonModule section), run
                       inside Houdini. It reads the folders of the project: neither the
                       menus nor the loading need FLUX.
 
@@ -24,7 +24,7 @@ log = get_logger(__name__)
 # Python module embedded in the HDA  (runs inside Houdini — stdlib only)
 # ─────────────────────────────────────────────────────────────────────────────
 
-_MODULE_FUNCTIONS: str = PROJECT_ROOT_CODE + READER_CODE + '''
+MODULE_FUNCTIONS: str = PROJECT_ROOT_CODE + READER_CODE + '''
 import shutil
 
 _ENTITY = {"asset": ("type", "name"), "shot": ("ep", "seq", "shot")}
@@ -492,7 +492,7 @@ _asset = _sub.createDigitalAsset(
 
 # ── 6. Inject PythonModule into the HDA definition ───────────────────────────
 _hda_def = hou.hdaDefinition(_CATEGORY, _NODE_NAME, _HDA_PATH)
-_pm_code = {_MODULE_FUNCTIONS!r}
+_pm_code = {MODULE_FUNCTIONS!r}
 if "PythonModule" in _hda_def.sections():
     _hda_def.sections()["PythonModule"].setContents(_pm_code)
 else:

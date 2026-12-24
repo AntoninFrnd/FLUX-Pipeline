@@ -4,7 +4,7 @@ FLUX - Houdini Importer HDA for Solaris (/stage).
 Same node as the /obj importer (2026-09-18: "dans le stage, un HDA flux importer
 comme dans obj"): same name ``flux_importer`` but in the LOP category, same menus
 (project, tokens / USD library / free path) and the same PythonModule
-(flux_importer_hda._MODULE_FUNCTIONS).
+(flux_importer_hda.MODULE_FUNCTIONS).
 
 Inside: one Reference LOP wired after the node's input, so importers chain like any
 LOP. The file lands on ``prim_path`` (/assets/<NAME> for an asset, /sets/<NAME> for a
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
-from dcc.houdini.hda.flux_importer_hda import _MODULE_FUNCTIONS
+from dcc.houdini.hda.flux_importer_hda import MODULE_FUNCTIONS
 
 log = get_logger(__name__)
 
@@ -50,7 +50,7 @@ _HDA_PATH = {hda_path!r}
 _ICON_PATH = {icon_path!r}
 _NAME = {NODE_NAME!r}
 _PY = hou.scriptLanguage.Python
-_PM_CODE = {_MODULE_FUNCTIONS!r}
+_PM_CODE = {MODULE_FUNCTIONS!r}
 
 _sop_type = hou.nodeType(hou.sopNodeTypeCategory(), _NAME)
 if _sop_type is None or _sop_type.definition() is None:

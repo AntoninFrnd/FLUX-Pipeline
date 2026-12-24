@@ -18,7 +18,7 @@ ANIM = "shots/010/0020/anim/animation/main"
 class ImporterNodeTestCase(NodeTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.served = self.module(flux_importer_hda._MODULE_FUNCTIONS)
+        self.served = self.module(flux_importer_hda.MODULE_FUNCTIONS)
         self.served["usd_content"] = lambda file: (False, "/assets/dingo")       # test_project_reader
 
     def menu(self, name: str, node: Node) -> list[str]:
@@ -144,11 +144,11 @@ class BuildTests(ImporterNodeTestCase):
     def test_every_menu_and_button_of_the_node_exists_in_its_code(self) -> None:
         code = flux_importer_hda._build_code("x.hda")
         compile(code, "build", "exec")
-        interface = code.replace(repr(flux_importer_hda._MODULE_FUNCTIONS), "")
+        interface = code.replace(repr(flux_importer_hda.MODULE_FUNCTIONS), "")
         called = set(re.findall(r'"(menu_[a-z_]+)"', interface))
         called |= set(re.findall(r"hou\.phm\(\)\.([a-z_]+)\(", interface))
         self.assertIn("menu_lib_item", called)
         self.assertEqual(called - set(self.served), set())
 
     def test_the_node_never_calls_flux(self) -> None:
-        self.assertNotIn("urllib", flux_importer_hda._MODULE_FUNCTIONS)
+        self.assertNotIn("urllib", flux_importer_hda.MODULE_FUNCTIONS)
