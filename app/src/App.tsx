@@ -28,6 +28,7 @@ import { PageBuilder }   from './pages/tool_pages/PageBuilder'
 import { Projects }      from './pages/Projects'
 import { ShelfManager }  from './pages/ShelfManager'
 import { UsdPage }       from './pages/usd/UsdPage'
+import { AssemblyPage }  from './pages/usd/AssemblyTab'
 import { Production }    from './pages/Production/Production'
 import { Calendar }      from './pages/Calendar'
 import { Render }        from './pages/Render'
@@ -174,6 +175,7 @@ function AppShell({ settings }: { settings: Settings }) {
               <Route path="/projects"  element={<Projects />} />
               <Route path="/shelf"     element={<ShelfManager />} />
               <Route path="/usd"       element={<UsdPage />} />
+              <Route path="/usd-assembly" element={<AssemblyPage />} />
               {/* Template Editor and Disk live in Settings > Avance (retake 06); old links redirect. */}
               <Route path="/templates" element={<Navigate to="/settings?tab=advanced&sub=templates" replace />} />
               <Route path="/production" element={<Production />} />
