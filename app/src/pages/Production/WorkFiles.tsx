@@ -132,7 +132,9 @@ export function WorkFiles({ work }: { work: WorkTask }) {
         </button>
       ))}
       {!!versions?.length && (
-        <div style={{ maxHeight: 190, overflowY: versions.length > 6 ? 'auto' : 'visible' }}>
+        <details className="task-panel-versions">
+          <summary>{tr('Toutes les versions', 'All versions')} ({versions.length})</summary>
+          <div style={{ maxHeight: 190, overflowY: 'auto' }}>
           {versions.map(v => (
             <div key={`${v.software}-${v.version}`} title={v.comment || v.scene} style={_row}>
               <strong style={{ fontFamily: 'var(--mono)' }}>{v.version}</strong>
@@ -144,7 +146,8 @@ export function WorkFiles({ work }: { work: WorkTask }) {
               <OpenInMenu compact project={work.project} relPath={projectRelPath(work.project, v.scene)} label={tr('Importer', 'Import')} />
             </div>
           ))}
-        </div>
+          </div>
+        </details>
       )}
 
       {connected.length === 0

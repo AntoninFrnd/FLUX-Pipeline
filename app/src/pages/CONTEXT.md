@@ -92,7 +92,7 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   libelles Chara/Enviro/Props, FXRIG affiche sous Chara et plus cree depuis Production, tokens disque inchanges,
   2026-11-06), groupes repliables. Chevron d'une ligne asset = une ligne
   par sous-tache (known_subtasks + cles `TASK|SUB` de task_details) sous la colonne de sa
-  tache, badge editable (TaskStatusBadge avec `subtask`). Bouton "Deadline + Me concerne"
+  tache, badge editable (TaskStatusBadge avec `subtask`). "Mes taches en premier" du menu Afficher
   (localStorage `flux.production.sort.deadlineMine`) : lignes avec une tache assignee
   d'abord, puis deadline Calendar la plus proche (`entityDeadline`). Clic droit sur la
   miniature d'un shot : source de l'apercu (Auto, Tout, etapes), partagee avec la Timeline

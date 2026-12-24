@@ -35,7 +35,6 @@ import { TaskDetail } from './TaskDetail'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
-import { PageTabs } from '../../components/shared/ui'
 import { taskColorFromName } from './util'
 import type { Selection } from './Production'
 
@@ -1075,20 +1074,17 @@ function TaskHead({ task, entityName, department, activeSub, onOpenTask, onOpenS
   onOpenSubtask: (sub: string) => void
 }) {
   const { tr } = useTr()
-  const parts = [{ id: '', label: tr('Tout', 'All') }, ...task.known_tasks.map(sub => ({ id: sub, label: sub }))]
   return (
-    <>
-      <div className="task-panel-head">
-        <strong title={entityName}>{entityName}</strong>
-        <span>{department}</span>
-        {actions}
-      </div>
-      {task.known_tasks.length > 0 && (
-        <div className="task-panel-parts">
-          <PageTabs value={activeSub ?? ''} tabs={parts} onChange={sub => sub ? onOpenSubtask(sub) : onOpenTask()} />
-        </div>
+    <div className="task-panel-head">
+      <strong title={entityName}>{entityName}</strong>
+      {task.known_tasks.length === 0 ? <span>{department}</span> : (
+        <select value={activeSub ?? ''} aria-label={tr('Sous-tâche', 'Subtask')} onChange={e => e.target.value ? onOpenSubtask(e.target.value) : onOpenTask()}>
+          <option value="">{department}</option>
+          {task.known_tasks.map(sub => <option key={sub} value={sub}>{department} · {sub}</option>)}
+        </select>
       )}
-    </>
+      {actions}
+    </div>
   )
 }
 

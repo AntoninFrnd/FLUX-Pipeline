@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { CreateMenu, type CreateKind } from './CreateMenu'
 import { ProjectPicker } from '../../components/shared/ProjectPicker'
-import { CalendarClock, Check, ChevronDown, ChevronRight, Columns3, ImagePlus, Plus, Search, Settings2, UserRound, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, ImagePlus, Plus, Search, Settings2, UserRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import { useSettings } from '../../hooks/useSettings'
@@ -25,7 +25,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { ProductionShowMenu, ProductionRelatedMenu } from './ProductionTableMenus'
 import { useProductionShow } from './useProductionShow'
 import { useWorkProfile } from '../../WorkProfileContext'
-import { showAllDepartments, visibleDepartments } from '../../lib/workProfiles'
+import { visibleDepartments } from '../../lib/workProfiles'
 import { emptyTaskSelection, pruneTaskSelection, selectProductionTask, taskSelectionKey, trackingCellTasks, type TaskActionTarget } from './taskSelection'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/shared/ui'
 import { lastVersion } from './taskPublishes'
@@ -169,15 +169,10 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
     {!onlyEntityId && <div className="tracking-toolbar">
       <ProjectPicker width={170} />
       <label className="tracking-search"><Search size={14} /><input aria-label={tr('Rechercher dans la production', 'Search the production')} placeholder={mode === 'shot' ? tr('Rechercher un shot, un asset...', 'Search a shot, an asset...') : tr('Rechercher un asset...', 'Search an asset...')} value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <span className="tracking-count">{entities.length} / {mode === 'shot' ? state.shots.length : state.assets.length}</span>
       <div className="tracking-spacer" />
-      <button className="tracking-sort-toggle" aria-pressed={deadlineMine} title={t('prod.sort.deadlineMineHint')} onClick={() => setDeadlineMine(!deadlineMine)}><CalendarClock size={13} /> {t('prod.sort.deadlineMine')}</button>
-      {departments.length < allDepartments.length && <button title={tr('Afficher toutes les colonnes', 'Show every column')} onClick={() => setWorkPref('productionDepartments', showAllDepartments(allDepartments, workPrefs.productionDepartments))}>
-        <Columns3 size={13} /> {tr(`${allDepartments.length - departments.length} colonnes masquées`, `${allDepartments.length - departments.length} hidden columns`)}
-      </button>}
       <ProductionShowMenu filter={filter} onChange={setFilter} sequences={state.sequences}
-        departments={allDepartments} departmentPref={workPrefs.productionDepartments} onDepartmentPref={v => setWorkPref('productionDepartments', v)} />
-      <button onClick={onSettings}><Settings2 size={13} /> {tr('Paramètres', 'Settings')}</button>
+        departments={allDepartments} departmentPref={workPrefs.productionDepartments} onDepartmentPref={v => setWorkPref('productionDepartments', v)} mineFirst={deadlineMine} onMineFirst={setDeadlineMine} />
+      <button className="tracking-icon-button" onClick={onSettings} title={tr('Paramètres de la production', 'Production settings')} aria-label={tr('Paramètres de la production', 'Production settings')}><Settings2 size={14} /></button>
       <CreateMenu mode={mode} hasSequences={state.sequences.length > 0} onCreate={beginCreate} />
     </div>}
     <div ref={scrollRef} className="tracking-scroll" tabIndex={0} aria-label={tr('Tableau de suivi de production', 'Production tracking table')} onKeyDown={e => {
@@ -296,7 +291,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           </>}
       </div>}
     </div>
-    <div className="tracking-footer"><span>{tr('Ctrl + molette pour zoomer · Ctrl / Shift + clic sur un badge pour sélectionner', 'Ctrl + wheel to zoom · Ctrl / Shift + click a badge to select')}</span><span>{selectedTargets.length ? tr('Clic droit pour les actions · Clic dans le vide ou Échap pour effacer', 'Right-click for actions · Click an empty area or press Esc to clear') : tr('Clic droit sur un statut ou un shot pour les actions', 'Right-click a status or a shot for actions')}</span></div>
+    {selectedTargets.length > 0 && <div className="tracking-footer">{tr(`${selectedTargets.length} sélectionnée(s) · clic droit pour agir, Échap pour effacer`, `${selectedTargets.length} selected · right-click to act, Esc to clear`)}</div>}
   </div>
 }
 

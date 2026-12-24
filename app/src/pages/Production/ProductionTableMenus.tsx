@@ -11,15 +11,16 @@ export type ShowFilter = { kind: 'all' } | { kind: 'mine' } | { kind: 'seq'; id:
 
 // Departments: columns preset by the work profile (ADR 0043), ticked by hand here.
 // `departmentPref` is the comma separated names of every mode; empty = all columns.
-export function ProductionShowMenu({ filter, onChange, sequences, departments, departmentPref, onDepartmentPref }: {
+export function ProductionShowMenu({ filter, onChange, sequences, departments, departmentPref, onDepartmentPref, mineFirst, onMineFirst }: {
   filter: ShowFilter; onChange: (filter: ShowFilter) => void; sequences: ProductionSequence[]
   departments: ProductionDepartment[]; departmentPref: string; onDepartmentPref: (pref: string) => void
+  mineFirst: boolean; onMineFirst: (on: boolean) => void
 }) {
   const { tr } = useTr()
   const label = filter.kind === 'seq' ? sequences.find(s => s.id === filter.id)?.name ?? 'Seq' : filter.kind === 'mine' ? tr('Moi', 'Mine') : tr('Tout', 'All')
   const shown = visibleDepartments(departments, departmentPref)
   const partial = shown.length < departments.length
-  return <Menu.Root><MenuTrigger className="tracking-show"><Filter size={13} />{tr('Afficher', 'Show')} · {label}<ChevronDown size={12} /></MenuTrigger><Menu.Portal><Menu.Content className="production-context-menu" align="end" collisionPadding={10}>
+  return <Menu.Root><MenuTrigger className="tracking-show"><Filter size={13} />{tr('Afficher', 'Show')} · {label}{partial && <span className="tracking-show-count">{shown.length}/{departments.length}</span>}<ChevronDown size={12} /></MenuTrigger><Menu.Portal><Menu.Content className="production-context-menu" align="end" collisionPadding={10}>
     <Menu.Label className="production-menu-artist">{tr('Lignes', 'Rows')}</Menu.Label>
     <Menu.Item className="production-menu-item" onSelect={() => onChange({ kind: 'all' })}>{tr('Tout', 'All')}{filter.kind === 'all' && <Check size={13} />}</Menu.Item>
     <Menu.Sub><Menu.SubTrigger className="production-menu-item">Seq<ChevronRight size={13} /></Menu.SubTrigger><Menu.Portal><Menu.SubContent className="production-context-menu" sideOffset={5} collisionPadding={10}>
@@ -27,6 +28,10 @@ export function ProductionShowMenu({ filter, onChange, sequences, departments, d
       {!sequences.length && <Menu.Label className="production-menu-artist">{tr('Aucune séquence', 'No sequence')}</Menu.Label>}
     </Menu.SubContent></Menu.Portal></Menu.Sub>
     <Menu.Item className="production-menu-item" onSelect={() => onChange({ kind: 'mine' })}>{tr('Moi', 'Mine')}{filter.kind === 'mine' && <Check size={13} />}</Menu.Item>
+    <Menu.Separator className="production-menu-separator" />
+    <Menu.CheckboxItem className="production-menu-item" checked={mineFirst} onCheckedChange={onMineFirst} title={tr('Puis la deadline la plus proche', 'Then the nearest deadline')}>
+      {tr('Mes tâches en premier', 'My tasks first')}{mineFirst && <Check size={13} />}
+    </Menu.CheckboxItem>
     {departments.length > 0 && <>
       <Menu.Sub><Menu.SubTrigger className="production-menu-item">{tr('Départements', 'Departments')}{partial && <span className="tracking-show-count">{shown.length}/{departments.length}</span>}<ChevronRight size={13} /></Menu.SubTrigger><Menu.Portal><Menu.SubContent className="production-context-menu" sideOffset={5} collisionPadding={10}>
         <Menu.Item className="production-menu-item" onSelect={e => { e.preventDefault(); onDepartmentPref(showAllDepartments(departments, departmentPref)) }}>{tr('Tous', 'All')}{!partial && <Check size={13} />}</Menu.Item>
