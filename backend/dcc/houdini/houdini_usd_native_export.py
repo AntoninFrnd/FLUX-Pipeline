@@ -59,13 +59,18 @@ class NativeExport:
 
 
 def export_department(
-    department: str, nodes: list[str], file: str, frame_range: tuple[float, float] | None = None
+    department: str,
+    nodes: list[str],
+    file: str,
+    frame_range: tuple[float, float] | None = None,
+    meters_per_unit: float = 1.0,
 ) -> NativeExport:
     """Write in *file* what *nodes* hold for *department*.
 
     *nodes* are LOP nodes, SOP geometry, or one KineFX character (for anim, optionally followed by the SOP of its
     animated pose). A character picked for the model keeps the prim paths of its rig.
     *frame_range* is only read by the animated departments; without it the current frame is written.
+    *meters_per_unit* is the unit of the project: Houdini works in any, the file has to say which.
     Raises NativeUsdError.
     """
     settings = _SETTINGS.get(department)
@@ -76,7 +81,7 @@ def export_department(
         chosen = _find_nodes(nodes)
         with _scene_kept(), _temporary_network("lopnet") as lops, _temporary_network("geo") as sops:
             source = _bring_into_lops(department, settings, chosen, lops, sops)
-            stage_node = _set_stage_metrics(source)
+            stage_node = _set_stage_metrics(source, meters_per_unit)
             warnings = _selection_warnings(settings, chosen)
             if department != "camera":
                 warnings += _root_warnings(stage_node)
@@ -227,7 +232,7 @@ def _copy_output(node: _Node, output: int, sops: _Node) -> _Node:
     return copy
 
 
-def _set_stage_metrics(source: _Node) -> _Node:
+def _set_stage_metrics(source: _Node, meters_per_unit: float) -> _Node:
     layer = source.parent().createNode("configurelayer")
     layer.setInput(0, source)
     _set_parms(
@@ -235,7 +240,7 @@ def _set_stage_metrics(source: _Node) -> _Node:
         setupaxis=True,
         upaxis="y",
         setmetersperunit=True,
-        metersperunit=1.0,
+        metersperunit=meters_per_unit,
         settimepersecond=True,
         timepersecond=hou.fps(),
         setframespersecond=True,

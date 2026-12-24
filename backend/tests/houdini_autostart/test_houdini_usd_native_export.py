@@ -100,8 +100,9 @@ class NativeExportTest(unittest.TestCase):
     def test_lop_nodes_are_fetched(self):
         self.scene = {"/stage/a": _node("Lop"), "/stage/b": _node("Lop")}
 
-        self.module.export_department("look", list(self.scene), "C:/x/look.usd")
+        self.module.export_department("look", list(self.scene), "C:/x/look.usd", meters_per_unit=0.01)
 
+        self.assertEqual(self._value("configurelayer", "metersperunit"), 0.01)
         self.assertEqual(self._types(), ["fetch", "fetch", "merge", "configurelayer", "usd_rop"])
 
     def test_refused_selections_say_why(self):

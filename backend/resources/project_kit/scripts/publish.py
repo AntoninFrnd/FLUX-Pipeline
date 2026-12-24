@@ -60,6 +60,7 @@ class Request:
     department: str
     prim: str
     fps: float
+    meters_per_unit: float
     accept_warnings: bool
 
 
@@ -105,7 +106,8 @@ def _write_department_file(request: Request, prepared: Path) -> None:
     department = DEPARTMENTS[request.department]
     clean_file(request.file, prepared, department, request.prim, request.fps)
 
-    findings = check_file(prepared, department, Expected(request.prim, request.fps))
+    expected = Expected(request.prim, request.fps, meters_per_unit=request.meters_per_unit)
+    findings = check_file(prepared, department, expected)
     refusing: list[Finding] = []
     for finding in findings:
         if finding.level is Level.BLOCKING or not request.accept_warnings:
@@ -205,6 +207,7 @@ def _read_request(argv: list[str] | None) -> Request:
     parser.add_argument("--prim", default="", help="hero, or in a shot /assets/char/hero01")
     parser.add_argument("--element", default="", help="in a shot, the copy that the file is about: hero01")
     parser.add_argument("--fps", type=float, default=0.0, help="frame rate of the project")
+    parser.add_argument("--meters-per-unit", type=float, default=1.0, help="0.01 for a project in centimetres")
     parser.add_argument("--accept-warnings", action="store_true")
     given = parser.parse_args(argv)
 

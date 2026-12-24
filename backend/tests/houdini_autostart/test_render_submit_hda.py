@@ -121,8 +121,14 @@ class WriteInputStage(unittest.TestCase):
     def _assert_nothing_written(self, node: _Node, reason: str) -> None:
         self.assertIsNone(node.rop)
         self.assertEqual(self.posted, [])
-        self.assertEqual([p for p in self.root.rglob("*") if p.name in ("drive", "render", "shot")], [])
+        self.assertEqual([p for p in self.root.rglob("*") if p.name in ("drive", "render", "shots")], [])
         self.assertIn(reason, node.parms["status_msg"].value)
+
+    def test_the_stage_goes_in_the_folder_of_the_assembled_shot(self) -> None:
+        folder = f"{self.project}/shots/e01/sq010/sh0010"
+        self._submit(shot_file=f"{folder}/usd/shot_sq010_sh0010.usda")
+        written = self.posted[0]["usd_path"].replace("\\", "/")
+        self.assertTrue(written.startswith(f"{folder}/render/_stages/"), written)
 
     def test_the_folder_is_in_the_project_of_the_scene(self) -> None:
         node = self._submit()

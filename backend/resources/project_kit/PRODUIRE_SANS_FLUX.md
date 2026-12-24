@@ -38,6 +38,7 @@ python publish.py C:/export/hero.usd <projet>/assets/char/hero/geo/modeling/main
 
 - Le fichier est nettoyé et contrôlé comme dans FLUX. Un problème bloquant : rien n'est publié.
 - Un avertissement : corrige, ou ajoute `--accept-warnings`.
+- Projet en centimètres (l'unité de Maya) : ajoute `--meters-per-unit 0.01`.
 - Première version d'une tâche : ajoute `--name`, par exemple `--name demo_char_hero_geo_modeling_main`.
 - Animation d'un personnage dans un plan : `--department anim --prim /assets/char/hero01 --element hero01`.
 - Autre fichier (`.abc`, `.ma`, `.hip`) : `python publish.py FICHIER DOSSIER`, il est copié tel quel.

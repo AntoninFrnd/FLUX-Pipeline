@@ -69,6 +69,7 @@ from features.launcher.api import (
 )
 from features.publisher import api as publisher_api
 from features.shelf_manager import api as shelf_api
+from features.usd import api as usd_api
 from flux_flows import publish_runner
 from flux_flows import switch as flows_switch
 from flux_flows.bridges import installer
@@ -1037,10 +1038,13 @@ async def maya_publish_usd(req: UsdPublishBody) -> JsonDict:
 @router.post("/houdini/publish-usd")
 async def houdini_publish_usd(req: UsdPublishBody) -> JsonDict:
     """Publish a department of an asset or an animated element of a shot from Houdini, checked then assembled."""
+    unit = usd_api.project_settings(_existing_project(req.project_name, status=400))["meters_per_unit"]
     return await _publish_usd(
         req,
         "houdini",
-        lambda file: usd_publish.export_from_houdini(req.department, req.nodes, _exported_frames(req), file, req.port),
+        lambda file: usd_publish.export_from_houdini(
+            req.department, req.nodes, _exported_frames(req), file, req.port, unit
+        ),
     )
 
 
