@@ -1,5 +1,5 @@
-// TaskDetail: the task panel. The "Task" tab holds what an artist needs (artist, publish, work scene, comments,
-// references); the "Advanced" tab holds the note, progress, subtasks, publishes, USD and path.
+// TaskDetail: the task panel, under the row of the task, in tabs. Task: its image, what an artist does (resume the scene,
+// publish, import) and the comments. Versions, USD, then Advanced: the note, progress, subtasks and path.
 //
 // Also used for the Subtask view; when `subtaskFilter` is set, the Subtasks
 // section is hidden and detail state (notes/completion/comments) writes into
@@ -10,16 +10,15 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
-  ChevronDown, ChevronRight, Clapperboard, Copy, Download, Film, FolderOpen, FolderTree, Heart, History,
-  Image as ImageIcon, List, MoreHorizontal, RotateCcw, Trash2, UploadCloud, X,
+  Clapperboard, Copy, Download, Film, FolderOpen, FolderTree, Heart, History,
+  Image as ImageIcon, MoreHorizontal, RotateCcw, Trash2, UploadCloud, X,
 } from 'lucide-react'
-import { api, tasksOfStep, type FluxTokens, type RefVersion, type UsdAssetInfo } from '../../api/client'
-import { assembleShot, readAssembly, type Assembly } from '../../api/usdAssembly'
-import { readSession, writeSession } from '../../hooks/useSessionState'
+import { api, tasksOfStep, type FluxTokens, type RefVersion } from '../../api/client'
+import { readSession, useSessionState, writeSession } from '../../hooks/useSessionState'
 import { openInKeyframe } from '../../lib/keyframe'
 import { useI18n, useTr } from '../../i18n'
 import { useProject } from '../../ProjectContext'
-import { CommentBox, CommentList } from './TaskComments'
+import { CommentBox, TaskComments } from './TaskComments'
 import { useSettings } from '../../hooks/useSettings'
 import type {
   ProductionAsset as Asset,
@@ -28,11 +27,14 @@ import type {
 } from '../../types'
 import { expandFluxPath, taskColorFromName } from './util'
 import { notifyRefChange } from './previewSourceStore'
-import { publishLabel, publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
+import { publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
 import { LiveVersionsOfFiles } from '../../components/shared/LiveVersion'
 import { makeRef, type EntityRef } from '../../lib/contracts'
-import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
+import { OpenInMenu } from '../../components/shared/OpenInMenu'
 import { WorkFiles, workTask } from './WorkFiles'
+import { TaskUsd, usdReadiness, useUsd } from './TaskUsd'
+
+type TaskTab = 'task' | 'versions' | 'usd' | 'advanced'
 
 interface Props {
   asset:         Asset
@@ -42,7 +44,8 @@ interface Props {
   subtaskFilter: string | null
   detailKey:     string                         // step_details key : "<task>" or "<task>|<subtask>"
   title:         string
-  nav:           React.ReactNode               // the other tasks of the entity
+  status:        React.ReactNode               // the status badge, clickable
+  fallbackImage: string                         // shown while the task has no image of its own ('' = none)
   initialVersion?: string                       // version picked from the entity context menu
   onClose:       () => void
   onPatchTask:   (patch: Partial<ProductionStep>) => void
@@ -54,7 +57,7 @@ const nid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2,
 
 export function TaskDetail({
   asset, task, entityKind, publishes, subtaskFilter, detailKey,
-  initialVersion, title, nav, onClose,
+  initialVersion, title, status, fallbackImage, onClose,
   onPatchTask, onPatchDetail, onRetake,
 }: Props) {
   const { tr } = useTr()
@@ -71,8 +74,8 @@ export function TaskDetail({
   // embed folder lives under it. Empty until tokens resolve; refError says why.
   const [refBasePath, setRefBasePath] = useState('')
   const [refError, setRefError] = useState('')
-  const [publishListOpen, setPublishListOpen] = useState(false)
-  const [advanced, setAdvanced] = useState(false)
+  // Kept from one task to the next: looking at the USD of a shot, then clicking another, shows its USD.
+  const [chosenTab, setTab] = useSessionState<TaskTab>('production.taskTab', 'task')
   // Current STEP/TASK selection mirrored up from PathBrowser — feeds "Publish here".
   const [sel, setSel] = useState<{ task: string; instance: string }>({ task: '', instance: '' })
 
@@ -83,9 +86,19 @@ export function TaskDetail({
   const entity: EntityRef | null = !project || entityKind === 'seq' ? null
     : entityKind === 'asset' ? makeRef(project, 'asset', asset.name)
     : makeRef(project, 'shot', asset.name, makeRef(project, 'sequence', asset.type))
-  // Version picker: the publish whose note and comments are shown (newest by default).
-  const [publishId, setPublishId] = useState(() => publishOfVersion(sortedPublishes, initialVersion)?.id ?? '')
-  const selPublish = sortedPublishes.find(p => p.id === publishId) ?? latestPublish
+  const usd = useUsd(entity)
+  const work = project ? workTask(project, task.name, entityKind, asset.type, asset.name) : null
+  const usdState = usdReadiness(usd.assembly, tr)
+  const usdTab: { key: TaskTab; label: string } = { key: 'usd', label: usdState ? `USD · ${usdState}` : 'USD' }
+  const tabs: { key: TaskTab; label: string }[] = [
+    { key: 'task', label: tr('Tâche', 'Task') },
+    { key: 'versions', label: 'Versions' },
+    ...(entity ? [usdTab] : []),
+    { key: 'advanced', label: tr('Avancé', 'Advanced') },
+  ]
+  const tab = chosenTab === 'usd' && !entity ? 'task' : chosenTab
+  // The publish to import: the version asked from the context menu, else the newest.
+  const selPublish = publishOfVersion(sortedPublishes, initialVersion) ?? latestPublish
   const selVersion = selPublish ? publishVersion(selPublish.file) : ''
 
   const addSubtask = () => {
@@ -182,62 +195,73 @@ export function TaskDetail({
     if (me) onPatchDetail({ assignee: me })
     else toast.error(tr('Écris ton nom dans les paramètres.', 'Enter your name in the settings.'))
   }
-  const comments = (detail.comments || []).filter(c => !c.version || !selVersion || c.version === selVersion)
 
   return (
-    <aside className="task-panel" aria-label={tr(`Tâche ${task.name}`, `Task ${task.name}`)}>
-      {nav}
-      <div className="task-main">
+    <section className="task-panel" aria-label={title}>
       <header className="task-head">
-        <h3>{title}</h3>
-        {artist ? <span>{artist}</span>
-          : <button type="button" className="task-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}
-        <div role="tablist" className="page-tabs" aria-label={tr('Onglets de la tâche', 'Task tabs')}>
-          <button role="tab" className="page-tab" aria-selected={!advanced} onClick={() => setAdvanced(false)}>{tr('Tâche', 'Task')}</button>
-          <button role="tab" className="page-tab" aria-selected={advanced} onClick={() => setAdvanced(true)}>{tr('Avancé', 'Advanced')}</button>
+        <h3 title={title}>{title}</h3>
+        {status}
+        <div role="tablist" className="task-tabs">
+          {tabs.map(({ key, label }) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+          ))}
         </div>
         <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />
-        <button className="task-icon" onClick={onClose} title={tr('Fermer', 'Close')} aria-label={tr('Fermer le panneau de tâche', 'Close the task panel')}>
+        <button className="task-icon" onClick={onClose} title={tr('Fermer', 'Close')} aria-label={tr('Fermer la tâche', 'Close the task')}>
           <X size={14} strokeWidth={1.75} />
         </button>
       </header>
 
-      <div className="task-body" hidden={advanced}>
-        <section>
-          <h4>{tr('Ma scène', 'My scene')}</h4>
-          {detail.notes?.trim() && <p className="task-note">{detail.notes}</p>}
-          {project && <WorkFiles work={workTask(project, task.name, entityKind, asset.type, asset.name)} />}
-        </section>
+      <div className="task-body" hidden={tab !== 'task'}>
+        <MediaEmbed project={project || ''} relPath={refBasePath} unresolved={refError} color={color} fallbackImage={fallbackImage}
+          context={`${entityKind === 'shot' ? `${asset.type} ${asset.name}` : asset.name} · ${task.name}${subtaskFilter ? ` · ${subtaskFilter}` : ''}`} />
 
-        <section>
-          <h4>{tr('Publié pour l’équipe', 'Published for the team')}</h4>
-          {sortedPublishes.length === 0 && <p className="task-empty">{tr('Rien pour l’instant', 'Nothing yet')}</p>}
-          {sortedPublishes.length === 1 && <strong title={sortedPublishes[0].file}>{publishLabel(sortedPublishes[0])}</strong>}
-          {sortedPublishes.length > 1 && (
-            <select value={selPublish?.id ?? ''} onChange={e => setPublishId(e.target.value)} title={t('prod.pickVersion')} aria-label={t('prod.pickVersion')}>
-              {sortedPublishes.map(p => <option key={p.id} value={p.id}>{publishLabel(p)}</option>)}
-            </select>
-          )}
+        <div className="task-act">
+          {artist ? <span className="task-artist">{artist}</span>
+            : <button type="button" className="task-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}
+          {work && <WorkFiles work={work} />}
           <div className="task-actions">
             <button onClick={goPublishHere} className="task-btn"><UploadCloud size={13} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
-            {selPublish && <OpenInMenu project={project || ''} relPath={selPublish.path ?? ''} label={tr('Importer', 'Import')} />}
+            {selPublish && <OpenInMenu project={project || ''} relPath={selPublish.path ?? ''} label={`${tr('Importer', 'Import')} ${selVersion}`.trim()} />}
           </div>
-        <Fold id="media" label={tr('Références', 'References')}>
-          <MediaEmbed project={project || ''} relPath={refBasePath} unresolved={refError} color={color}
-            context={`${entityKind === 'shot' ? `${asset.type} ${asset.name}` : asset.name} · ${task.name}${subtaskFilter ? ` · ${subtaskFilter}` : ''}`} />
-        </Fold>
-        </section>
+          {detail.notes?.trim() && <p className="task-note" title={detail.notes}>{detail.notes}</p>}
+        </div>
 
-        <section>
-          <h4>{tr('Commentaires', 'Comments')}</h4>
+        <div className="task-talk">
           <CommentBox onSend={postComment} />
-          <CommentList comments={comments} onRemove={removeComment} />
-        </section>
+          <TaskComments comments={detail.comments || []} onRemove={removeComment} />
+        </div>
       </div>
 
-      {/* Stays mounted when hidden: the path below resolves the folder of the menu and of the references. */}
-      <div className="task-advanced" hidden={!advanced}>
-        <Fold id="notes" label={t('prod.notes')} defaultOpen>
+      {tab === 'versions' && (
+        <div className="task-body task-halves">
+          <div className="task-list">
+            <h4>{tr('Publiées', 'Published')}</h4>
+            {!latestPublish && <p className="task-empty">{t('prod.noPublishes')}</p>}
+            {entity && <LiveVersionsOfFiles entity={entity} files={publishedFiles} />}
+            {sortedPublishes.map(publish => (
+              <PublishRow
+                key={publish.id}
+                p={publish}
+                onOpen={() => openInFolderManager(publish)}
+                onCopy={() => copyPath(publish)}
+                onExplorer={() => openInExplorer(publish)}
+              />
+            ))}
+          </div>
+          <div className="task-list">
+            <h4>{tr('Scènes de travail', 'Work scenes')}</h4>
+            {work && <WorkFiles work={work} history />}
+          </div>
+        </div>
+      )}
+
+      {tab === 'usd' && entity && <TaskUsd entity={entity} usd={usd} publishes={sortedPublishes} />}
+
+      {/* Stays mounted when hidden: the path resolves the folder of the menu and of the references. */}
+      <div className="task-body" hidden={tab !== 'advanced'}>
+        <div className="task-list">
+          <h4>{t('prod.notes')}</h4>
           {/* Global task note (step_details[key].notes), always editable, saved on change. */}
           <textarea
             value={detail.notes || ''}
@@ -246,21 +270,22 @@ export function TaskDetail({
             rows={3}
             style={_textarea}
           />
-          <div style={{ ..._lbl, marginTop: 8 }}>{t('prod.progress')}</div>
+          <h4>{t('prod.progress')}</h4>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input
               type="range" min={0} max={100} step={5}
               value={detail.completion ?? 0}
               onChange={e => onPatchDetail({ completion: Number(e.target.value) })}
-              style={{ flex: 1, accentColor: color }}
+              style={{ flex: 1, accentColor: 'var(--accent)' }}
               aria-label={t('prod.progress')}
             />
             <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)', minWidth: 34, textAlign: 'right' }}>{detail.completion ?? 0}%</span>
           </div>
-        </Fold>
+        </div>
 
-        {!subtaskFilter && (
-          <Fold id="subtasks" label={t('prod.subtasks')} count={task.known_tasks.length}>
+        <div className="task-list">
+          {!subtaskFilter && <>
+            <h4>{t('prod.subtasks')}</h4>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
               {task.known_tasks.map(s => <span key={s} style={_tag} title={s}>{s}</span>)}
               {task.known_tasks.length === 0 && <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>—</span>}
@@ -272,48 +297,11 @@ export function TaskDetail({
               placeholder={t('prod.addSubtask')}
               style={{ ..._input, width: '100%', boxSizing: 'border-box' }}
             />
-          </Fold>
-        )}
+          </>}
+        </div>
 
-        <Fold id="publishes" label={t('prod.recentPublishes')} count={sortedPublishes.length}>
-          {!latestPublish && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{t('prod.noPublishes')}</div>}
-          {entity && <LiveVersionsOfFiles entity={entity} files={publishedFiles} />}
-          {selPublish && (
-            <PublishRow
-              p={selPublish}
-              onOpen={() => openInFolderManager(selPublish)}
-              onCopy={() => copyPath(selPublish)}
-              onExplorer={() => openInExplorer(selPublish)}
-            />
-          )}
-          {/* Note the author left when publishing the selected version. */}
-          {selPublish && (
-            <div style={{ marginTop: 10 }}>
-              <div style={{ ..._lbl, marginBottom: 6 }}>{t('prod.publishNote')}</div>
-              <div style={{ ..._textarea, minHeight: 40, cursor: 'default', whiteSpace: 'pre-wrap', boxSizing: 'border-box' }}>
-                <div style={{ fontSize: 10, color: 'var(--ink-4)', fontFamily: 'var(--mono)', marginBottom: 3 }}>
-                  {selVersion || selPublish.file} · {selPublish.user} · {selPublish.date} {selPublish.time}
-                </div>
-                {(selPublish.description || '').trim()
-                  ? selPublish.description
-                  : <span style={{ color: 'var(--ink-4)' }}>{t('prod.noPublishNote')}</span>}
-              </div>
-            </div>
-          )}
-          {sortedPublishes.length > 1 && (
-            <button onClick={() => setPublishListOpen(true)} className="task-btn" style={{ marginTop: 8 }}>
-              <List size={11} strokeWidth={1.9} />{tr('Voir tous les publishs', 'See all publishes')}
-            </button>
-          )}
-        </Fold>
-
-        <Fold id="usd" label="USD">
-          <TaskUsd project={project || ''} asset={asset} entityKind={entityKind}
-            publishes={sortedPublishes} />
-        </Fold>
-
-        {/* Stays mounted when folded: it resolves the folder of the task menu and of the references. */}
-        <Fold id="path" label={tr('Chemin', 'Path')} keepMounted>
+        <div className="task-list">
+          <h4>{tr('Chemin', 'Path')}</h4>
           <PathBrowser
             project={project || ''}
             asset={asset}
@@ -324,179 +312,13 @@ export function TaskDetail({
             onResolvedPath={(p, err) => { setRefBasePath(p); setRefError(err || '') }}
             onSelChange={(task, instance) => setSel({ task, instance })}
           />
-        </Fold>
+        </div>
       </div>
-      </div>
-
-      {publishListOpen && (
-        <PublishListModal
-          title={`${t('prod.recentPublishes')}${subtaskFilter ? ` · ${subtaskFilter}` : ` · ${task.name}`}`}
-          publishes={sortedPublishes}
-          entity={entity}
-          color={color}
-          onClose={() => setPublishListOpen(false)}
-          onOpen={openInFolderManager}
-          onCopy={copyPath}
-          onExplorer={openInExplorer}
-        />
-      )}
-    </aside>
-  )
-}
-
-// Folded sections of the panel (2026-11-06): light by default, nothing lost. The state
-// is kept per section on this machine. Content mounts on first opening unless keepMounted.
-function Fold({ id, label, count, defaultOpen = false, keepMounted = false, children }: {
-  id: string; label: string; count?: number; defaultOpen?: boolean; keepMounted?: boolean; children: React.ReactNode
-}) {
-  const lsKey = `flux.production.taskPanel.${id}`
-  const [open, setOpen] = useState<boolean>(() => {
-    try {
-      const v = localStorage.getItem(lsKey)
-      if (v === 'open') return true
-      if (v === 'closed') return false
-    } catch { /* blocked storage */ }
-    return defaultOpen
-  })
-  const toggle = () => setOpen(prev => {
-    const next = !prev
-    try { localStorage.setItem(lsKey, next ? 'open' : 'closed') } catch { /* blocked storage */ }
-    return next
-  })
-  return (
-    <section className="task-fold">
-      <button type="button" className="task-fold-head" aria-expanded={open} onClick={toggle}>
-        {open ? <ChevronDown size={12} strokeWidth={2} /> : <ChevronRight size={12} strokeWidth={2} />}
-        <span>{label}</span>
-        {!!count && <span className="task-count">{count}</span>}
-      </button>
-      {keepMounted
-        ? <div hidden={!open} className="task-fold-body">{children}</div>
-        : open && <div className="task-fold-body">{children}</div>}
     </section>
   )
 }
 
-// ── USD of the task (2026-10-23) ─────────────────────────────────────────
-// USD is not a task: every task shows its own department layer (newest USD publish)
-// and the assembled USD that composes it: the component / assembly of an asset
-// (-> USD page) or the assembled shot (its versions are in the Assembly tab).
-const USD_FILE = /\.usd[ac]?$/i
-function TaskUsd({ project, asset, entityKind, publishes }: {
-  project: string; asset: Asset; entityKind: 'asset' | 'shot' | 'seq'
-  publishes: ProductionPublish[]
-}) {
-  const { tr } = useTr()
-  const navigate = useNavigate()
-  const layer = publishes.find(p => USD_FILE.test(p.file)) ?? null
-  const shotRef = useMemo(() => makeRef(project, 'shot', asset.name, makeRef(project, 'sequence', asset.type)),
-    [project, asset.name, asset.type])
-  const [assetInfo, setAssetInfo] = useState<UsdAssetInfo | null>(null)
-  const [shot, setShot] = useState<Assembly | null>(null)
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const load = useCallback(async () => {
-    if (!project || entityKind === 'seq') return
-    try {
-      if (entityKind === 'asset') setAssetInfo(await api.getUsdAsset(project, asset.name))
-      else setShot(await readAssembly(shotRef))
-      setErr('')
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
-    }
-  }, [project, entityKind, asset.name, shotRef])
-  useEffect(() => { void load() }, [load])
-  useEffect(() => {
-    const h = () => { void load() }
-    window.addEventListener('flux:refresh', h)
-    return () => window.removeEventListener('flux:refresh', h)
-  }, [load])
-
-  const assemble = async () => {
-    setBusy(true)
-    try {
-      setShot(await assembleShot(shotRef))
-      toast.success(tr('Plan assemblé', 'Shot assembled'))
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const comp = assetInfo?.component ?? null
-  const asm = assetInfo?.assembly ?? null
-  const line: React.CSSProperties = {
-    display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
-    fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)', lineHeight: '20px',
-  }
-  const cut: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 }
-  const btn: React.CSSProperties = {
-    height: 22, padding: '0 8px', borderRadius: 4, border: '1px solid var(--rule-2)',
-    background: 'var(--paper)', color: 'var(--ink-2)', fontSize: 10.5, cursor: 'pointer',
-  }
-
-  return (
-    <div>
-      <div style={{ border: '1px solid var(--rule-2)', borderRadius: 6, background: 'var(--paper-2)', padding: '8px 10px',
-                    display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {/* This task's own department layer. */}
-        <div style={line}>
-          <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Couche', 'Layer')}</span>
-          {layer
-            ? <span style={cut} title={layer.file}>{layer.file}</span>
-            : <span style={{ ...cut, color: 'var(--ink-4)' }}>{tr('aucun publish USD pour cette tâche', 'no USD publish for this task')}</span>}
-          {layer && project && (
-            <OpenInMenu project={project} relPath={layer.path ?? ''} compact />
-          )}
-        </div>
-
-        {err && <div style={{ fontSize: 11, color: 'var(--err)' }}>{err}</div>}
-
-        {/* Asset: component / assembly that composes the department layers. */}
-        {entityKind === 'asset' && (
-          <div style={line}>
-            <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{asm && !comp ? 'Assembly' : 'Component'}</span>
-            <span style={{ ...cut, color: 'var(--ink-4)' }}>
-              {comp ? (comp.state === 'waiting' ? tr('un département attend', 'a department is waiting') : tr('à jour', 'up to date'))
-                : asm ? `${asm.instances.length} instance(s)` : assetInfo ? tr('pas encore créé', 'not created yet') : '…'}
-            </span>
-            <button style={btn} onClick={() => navigate('/usd', { state: { openUsd: asset.name } })}>
-              {tr('Ouvrir dans l\'USD Assembler', 'Open in the USD Assembler')}
-            </button>
-          </div>
-        )}
-
-        {/* Shot: the assembled file that stacks every department of the shot. */}
-        {entityKind === 'shot' && (<>
-          <div style={line}>
-            <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Plan assemblé', 'Assembled shot')}</span>
-            <span style={{ ...cut, color: shot?.waiting.length ? 'var(--warn)' : 'var(--ink-4)' }}>
-              {!shot ? '…' : !shot.files.length ? tr('pas encore assemblé', 'not assembled yet')
-                : shot.waiting.length ? tr('quelque chose attend', 'something is waiting') : tr('à jour', 'up to date')}
-            </span>
-            {shot && shot.files.length > 0 && <OpenInMenu project={project} relPath={projectRelPath(project, shot.files[0])} compact />}
-          </div>
-          {shot && shot.lines.length > 0 && (
-            <div style={{ ...line, paddingLeft: 10, flexWrap: 'wrap', gap: 4 }}>
-              {shot.lines.filter(l => l.version).map(l => (
-                <span key={l.key} style={_tag} title={l.key}>{l.department}{l.element && ` ${l.element}`} {l.version}</span>
-              ))}
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button style={btn} disabled={busy} onClick={() => { void assemble() }}>
-              {busy ? tr('Assemblage…', 'Assembling…') : tr('Réassembler le plan', 'Assemble the shot again')}
-            </button>
-          </div>
-        </>)}
-      </div>
-    </div>
-  )
-}
-
-// ── one recent-publish row (inline latest + modal list) ──────────────────────
+// ── one row of the published versions ──────────────────────
 function PublishRow({ p, onOpen, onCopy, onExplorer }: {
   p:          ProductionPublish
   onOpen:     () => void
@@ -559,71 +381,6 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
       <button style={_miniIconBtn} title={tr('Explorateur', 'Explorer')} onClick={e => { e.stopPropagation(); onExplorer() }}>
         <FolderOpen size={9} strokeWidth={1.75} />
       </button>
-    </div>
-  )
-}
-
-// ── all-recent-publishes modal (newest first, by date) ───────────────────────
-function PublishListModal({ title, publishes, entity, color, onClose, onOpen, onCopy, onExplorer }: {
-  title:      string
-  publishes:  ProductionPublish[]
-  entity:     EntityRef | null
-  color:      string
-  onClose:    () => void
-  onOpen:     (p: ProductionPublish) => void
-  onCopy:     (p: ProductionPublish) => void
-  onExplorer: (p: ProductionPublish) => void
-}) {
-  const { tr } = useTr()
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', h)
-    return () => document.removeEventListener('keydown', h)
-  }, [onClose])
-
-  return (
-    <div
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,0.55)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
-      }}
-    >
-      <div style={{
-        width: 720, maxWidth: '92vw', maxHeight: '82vh',
-        background: 'var(--paper)', border: '1px solid var(--rule-2)', borderRadius: 12,
-        boxShadow: 'var(--shadow)', display: 'flex', flexDirection: 'column',
-      }}>
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 10,
-          padding: '14px 18px', borderBottom: '1px solid var(--rule)',
-        }}>
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, flexShrink: 0 }} />
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{title}</div>
-          <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>· {publishes.length}</span>
-          <span style={{ flex: 1 }} />
-          <button onClick={onClose} title={tr('Fermer', 'Close')} style={{
-            width: 26, height: 22, borderRadius: 4, border: '1px solid var(--rule-2)',
-            background: 'var(--paper-2)', color: 'var(--ink-2)', cursor: 'pointer',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          }}><X size={12} strokeWidth={1.75} /></button>
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '12px 18px' }}>
-          {publishes.length === 0 && (
-            <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>—</div>
-          )}
-          {entity && <LiveVersionsOfFiles entity={entity} files={publishes.map(p => p.file)} />}
-          {publishes.map(p => (
-            <PublishRow
-              key={p.id}
-              p={p}
-              onOpen={() => onOpen(p)}
-              onCopy={() => onCopy(p)}
-              onExplorer={() => onExplorer(p)}
-            />
-          ))}
-        </div>
-      </div>
     </div>
   )
 }
@@ -841,9 +598,10 @@ function isAcceptedMedia(file: File): boolean {
 
 const viewKey = (project: string, relPath: string) => `ref.view:${project}:${relPath}`
 
-function MediaEmbed({ project, relPath, unresolved, color, context }: {
+function MediaEmbed({ project, relPath, unresolved, color, context, fallbackImage }: {
   project: string
   relPath: string
+  fallbackImage: string    // the thumbnail of the shot or asset, while nothing was dropped here
   unresolved: string       // why relPath is empty ('' while resolving or when resolved)
   color:   string
   context: string          // "SEQ010 SHOT020 · ANIM": the Keyframe source names
@@ -985,12 +743,8 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
 
   return (
     <>
-      <div style={{ ..._lbl, marginTop: 14, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span>{tr('Références', 'References')}</span>
-        {uploading && <span style={{ fontSize: 10, color: 'var(--ink-4)', textTransform: 'none' }}>{tr('envoi…', 'sending…')}</span>}
-      </div>
-
       <div
+        className="task-media"
         onDragEnter={onDragOver}
         onDragOver={onDragOver}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false) }}
@@ -1003,9 +757,7 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
             border: `1px ${shown ? 'solid' : 'dashed'} ${dragOver ? color : shown?.old ? 'var(--warn)' : 'var(--rule-2)'}`,
             background: dragOver ? `color-mix(in oklch, ${color} 12%, var(--paper))` : 'var(--paper)',
             overflow: 'hidden',
-            minHeight: shown ? undefined : 90,
-            aspectRatio: shown ? '16 / 9' : undefined,
-            maxHeight: 320,
+            flex: 1, minHeight: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             cursor: shown && !unreadable ? 'pointer' : 'default',
           }}
@@ -1038,6 +790,8 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
                 <Clapperboard size={11} strokeWidth={1.75} /> {tr('Ouvrir dans Keyframe Pro', 'Open in Keyframe Pro')}
               </button>
             </div>
+          ) : fallbackImage ? (
+            <img src={fallbackImage} alt="" />
           ) : (
             <div style={_placeholder}>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -1045,10 +799,11 @@ function MediaEmbed({ project, relPath, unresolved, color, context }: {
                 <Film size={16} strokeWidth={1.5} />
               </div>
               {canUse
-                ? <span><UploadCloud size={11} style={{ verticalAlign: '-2px' }} strokeWidth={1.75} /> {tr('Glisse une image ou une vidéo', 'Drop an image or a video')}</span>
+                ? <span>{tr('Glisse une image ou une vidéo', 'Drop an image or a video')}</span>
                 : <span style={{ color: 'var(--warn)', textAlign: 'center' }}>{blockedReason}</span>}
             </div>
           )}
+          {uploading && <div style={_dropHint}>{tr('Envoi…', 'Sending…')}</div>}
           {dragOver && <div style={_dropHint}>{!canUse ? blockedReason : shown ? tr(`Déposer : nouvelle version ${nextVersion}`, `Drop: new version ${nextVersion}`) : tr('Déposer pour créer v001', 'Drop to create v001')}</div>}
         </div>
 
@@ -1296,10 +1051,6 @@ const _dropHint: React.CSSProperties = {
 }
 
 // ── local atoms ──────────────────────────────────────────────────────────────
-const _lbl: React.CSSProperties = {
-  fontFamily: 'var(--mono)', fontSize: 10.5, letterSpacing: '0.08em',
-  color: 'var(--ink-3)', textTransform: 'uppercase', marginBottom: 4,
-}
 const _textarea: React.CSSProperties = {
   width: '100%', background: 'var(--paper)', color: 'var(--ink)',
   border: '1px solid var(--rule-2)', borderRadius: 5,

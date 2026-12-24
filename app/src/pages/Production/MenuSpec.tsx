@@ -32,7 +32,7 @@ import type {
   ProductionShot, ProductionState, ProductionStep, ProductionStepDetail,
 } from '../../types'
 import { TaskDetail } from './TaskDetail'
-import { TaskNav } from './TaskNav'
+import { OpenTaskContext, type OpenTask } from './openTask'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
@@ -349,6 +349,43 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 
   const active = displayedTabs.find(x => x.key === activeKey) ?? ROOT_TAB
 
+  const openTask = (): (OpenTask & { inTable: boolean }) | null => {
+    // An entity or a task removed meanwhile simply closes the panel.
+    const res = taskPanel && resolveEntity(state, taskPanel.entityId)
+    const task = res?.entity.steps.find(step => step.id === taskPanel?.taskId)
+    if (!taskPanel || !res || !task) return null
+
+    const shim = toAssetShim(res)
+    const subtask = taskPanel.subtask ?? ''
+    const detailKey = subtask ? `${task.name}|${subtask}` : task.name
+    const bucket = publishesByTask[`${res.entity.id}|${task.id}`] || []
+    const department = trackingDepartments(state, res.kind === 'asset' ? 'asset' : 'shot').find(d => taskMatchesDepartment(task, d))
+    const thumbnail = res.kind === 'seq' ? undefined : res.entity.thumbnail
+    const close = () => setTaskPanel(null)
+    const panel = (
+      <TaskDetail
+        key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
+        asset={shim} task={task}
+        entityKind={res.kind}
+        title={[shim.name, department?.name ?? task.name, subtask].filter(Boolean).join(' · ')}
+        status={<TaskStatusBadge project={project || ''} state={state} setState={setState} entity={res.entity} task={task} subtask={subtask}
+          statuses={department?.statuses} status={panelStatus(shim, task, department, subtask)} />}
+        fallbackImage={thumbnail && project ? api.refFileUrl(project, thumbnail.rel_path, thumbnail.file) : ''}
+        subtaskFilter={taskPanel.subtask}
+        detailKey={detailKey}
+        publishes={subtask ? bucket.filter(p => publishMatchesSubtask(p, subtask)) : bucket}
+        initialVersion={taskPanel.version}
+        onClose={close}
+        onPatchTask={patch => patchEntityTask(setState, res, task.id, patch)}
+        onPatchDetail={patch => patchEntityDetail(setState, res, detailKey, patch)}
+        onRetake={() => setState(prev => sendToRetake(prev, res.entity, task, subtask, department?.statuses))}
+      />
+    )
+    // The tables have no row for a sequence: its panel stays under the view.
+    return { entityId: res.entity.id, taskName: task.name, subtask, panel, close, inTable: Boolean(main) && res.kind !== 'seq' }
+  }
+  const opened = openTask()
+
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
       {/* One tab alone says nothing: the bar shows from the second one. */}
@@ -374,7 +411,9 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
       </div>}
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
-      {main && <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{main}</div>}
+      {main && <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>
+        <OpenTaskContext.Provider value={active.kind === 'root' ? opened : null}>{main}</OpenTaskContext.Provider>
+      </div>}
       {timeline && <div style={{ display: active.kind === 'timeline' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{timeline}</div>}
       {active.kind === 'root' && !main && (
         selectedRes
@@ -402,7 +441,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         const res = resolveEntity(state, active.entityId)
         if (!res) return <div style={_hint}>{tr('Entité introuvable', 'Entity not found')}</div>
         const view = entityView?.(active.entityId)
-        if (view) return view
+        if (view) return <OpenTaskContext.Provider value={opened}>{view}</OpenTaskContext.Provider>
         return (
           <TasksLanding
             res={res}
@@ -415,40 +454,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         )
       })()}
       </div>
-      {taskPanel && (() => {
-        // An entity or a task removed meanwhile simply closes the panel.
-        const res = resolveEntity(state, taskPanel.entityId)
-        const task = res?.entity.steps.find(x => x.id === taskPanel.taskId)
-        if (!res || !task) return null
-        const shim = toAssetShim(res)
-        const bucket = publishesByTask[`${res.entity.id}|${task.id}`] || []
-        const departments = trackingDepartments(state, res.kind === 'asset' ? 'asset' : 'shot')
-        const departmentOf = (step: ProductionStep) => departments.find(d => taskMatchesDepartment(step, d))
-        const department = departmentOf(task)
-        const subtask = taskPanel.subtask ?? ''
-        const statusBadge = (step: ProductionStep, sub: string) => <TaskStatusBadge project={project || ''} state={state} setState={setState}
-          entity={res.entity} task={step} subtask={sub} statuses={departmentOf(step)?.statuses} status={panelStatus(shim, step, departmentOf(step), sub)} />
-        const detailKey = subtask ? `${task.name}|${subtask}` : task.name
-        return (
-          <TaskDetail
-            key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
-            asset={shim} task={task}
-            entityKind={res.kind}
-            title={[department?.name ?? task.name, subtask].filter(Boolean).join(' · ')}
-            nav={<TaskNav entityName={res.kind === 'shot' ? `${shim.type} / ${shim.name}` : shim.name} steps={res.entity.steps} departmentOf={departmentOf}
-              taskId={task.id} subtask={subtask} statusBadge={statusBadge}
-              onOpen={(taskId, sub) => sub ? openSubtaskTab(res.entity.id, taskId, sub) : openTaskTab(res.entity.id, taskId)} />}
-            subtaskFilter={taskPanel.subtask}
-            detailKey={detailKey}
-            publishes={subtask ? bucket.filter(p => publishMatchesSubtask(p, subtask)) : bucket}
-            initialVersion={taskPanel.version}
-            onClose={() => setTaskPanel(null)}
-            onPatchTask={patch => patchEntityTask(setState, res, task.id, patch)}
-            onPatchDetail={patch => patchEntityDetail(setState, res, detailKey, patch)}
-            onRetake={() => setState(prev => sendToRetake(prev, res.entity, task, subtask, department?.statuses))}
-          />
-        )
-      })()}
+      {opened && !opened.inTable && opened.panel}
     </div>
   )
 }

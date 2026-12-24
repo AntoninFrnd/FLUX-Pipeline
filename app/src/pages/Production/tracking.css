@@ -1,10 +1,11 @@
 .production-tracking { display:flex; flex-direction:column; height:100%; min-height:0; color:var(--ink); font-size:12px; background:var(--paper); }
-.production-tracking button, .production-tracking input, .production-tracking select { font:inherit; color:var(--ink); }
-.production-tracking button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:6px 9px; border:1px solid var(--rule-2); border-radius:4px; background:var(--paper-2); cursor:pointer; box-shadow:none; }
-.production-tracking button:hover { background:var(--rule); }
+/* The task panel lies inside the table and keeps its own controls. */
+.production-tracking :is(button, input, select):where(:not(.task-panel *)) { font:inherit; color:var(--ink); }
+.production-tracking button:where(:not(.task-panel *)) { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:6px 9px; border:1px solid var(--rule-2); border-radius:4px; background:var(--paper-2); cursor:pointer; box-shadow:none; }
+.production-tracking button:hover:where(:not(.task-panel *)) { background:var(--rule); }
 .production-tracking button:disabled { cursor:default; opacity:.55; }
 .production-tracking :focus-visible { outline:2px solid var(--rule-3); outline-offset:2px; }
-.production-tracking input, .production-tracking select { background:var(--paper); border:1px solid var(--rule-2); border-radius:4px; padding:6px 8px; min-width:0; }
+.production-tracking :is(input, select):where(:not(.task-panel *)) { background:var(--paper); border:1px solid var(--rule-2); border-radius:4px; padding:6px 8px; min-width:0; }
 .tracking-toolbar { display:flex; align-items:center; gap:8px; box-sizing:border-box; min-height:var(--bar-h); padding:8px 16px; flex-shrink:0; background:var(--paper-2); border-bottom:1px solid var(--rule-2); }
 .tracking-search { display:flex; align-items:center; gap:8px; color:var(--ink-2); flex:0 1 260px; min-width:90px; }
 .tracking-search input { width:100%; }
@@ -12,7 +13,7 @@
 .tracking-spacer { flex:1; }
 .tracking-muted { color:var(--ink-2); font-size:11px; }
 .tracking-zoom { display:flex; gap:3px; }
-.tracking-scroll { flex:1; min-height:160px; overflow:auto; }
+.tracking-scroll { flex:1; min-height:160px; overflow:auto; container-type:inline-size; }
 /* The table is focusable for keyboard shortcuts (Esc, arrows): no focus ring around the whole grid. */
 .tracking-scroll:focus, .tracking-scroll:focus-visible { outline: none; }
 .tracking-scroll::-webkit-scrollbar { width:10px; height:10px; }
@@ -28,7 +29,13 @@
 .tracking-asset-class { font-size:12px; color:var(--ink); }
 .production-tracking .tracking-row-expand { padding:2px; margin-right:-6px; border:0; background:transparent; color:var(--ink-2); flex-shrink:0; }
 .production-tracking .tracking-row-expand:disabled { opacity:.3; cursor:default; }
+.tracking-table .tracking-panel-row { scroll-margin-top:60px; }
+.tracking-table .tracking-panel-row > td { padding:0; background:var(--paper-2); }
+.tracking-panel-row > td > div { position:sticky; left:0; width:100cqw; }
+.tracking-task-slot[data-open] .tracking-status { outline:2px solid var(--accent); outline-offset:2px; }
 .tracking-table .tracking-subtask-row td { padding-top:5px; padding-bottom:5px; background:var(--paper-2); }
+.tracking-subtask-row .tracking-task-badges > .tracking-task-slot { grid-template-rows:25px auto; }
+.tracking-subtask-row .tracking-task-artist:empty { display:none; }
 .tracking-subtask-name { display:flex; align-items:center; gap:8px; padding-left:28px; font-size:11px; }
 .tracking-preview-check { display:inline-flex; width:12px; flex-shrink:0; color:var(--accent); }
 .tracking-thumbnail { width:64px; height:40px; flex-shrink:0; }

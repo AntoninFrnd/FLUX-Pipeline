@@ -1,4 +1,4 @@
-// TaskComments: what the team says on a task, as in a chat. The box to write comes first, then the newest comment.
+// TaskComments: the comments of a task, newest first, under the box to write one.
 
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
@@ -36,37 +36,38 @@ export function CommentBox({ onSend }: { onSend: (text: string, asRetake: boolea
   )
 }
 
-export function CommentList({ comments, onRemove }: { comments: ProductionComment[]; onRemove: (id: string) => void }) {
+export function TaskComments({ comments, onRemove }: { comments: ProductionComment[]; onRemove: (id: string) => void }) {
+  const { tr } = useTr()
+  if (!comments.length) return <p className="task-empty">{tr('Rien pour l’instant', 'Nothing yet')}</p>
+
+  const newestFirst = [...comments].sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`))
+  return <ul className="task-feed">{newestFirst.map(comment => <CommentRow key={comment.id} comment={comment} onRemove={onRemove} />)}</ul>
+}
+
+function CommentRow({ comment, onRemove }: { comment: ProductionComment; onRemove: (id: string) => void }) {
   const { tr } = useTr()
   const readState = useCommentReadState()
-  const newestFirst = comments.slice().reverse()
+  const read = readState.isRead(comment.id)
+  const readLabel = read ? tr('Marquer non lu', 'Mark unread') : tr('Marquer lu', 'Mark read')
 
-  const remove = (id: string) => {
-    void readState.setRead(id, false)
-    onRemove(id)
+  const remove = () => {
+    void readState.setRead(comment.id, false)
+    onRemove(comment.id)
   }
   return (
-    <ul className="task-comments">
-      {newestFirst.map(comment => {
-        const read = readState.isRead(comment.id)
-        const readLabel = read ? tr('Marquer non lu', 'Mark unread') : tr('Marquer lu', 'Mark read')
-        return (
-          <li key={comment.id} data-unread={!read || undefined}>
-            <header>
-              <strong>{comment.author}</strong>
-              <span>{[comment.date, comment.time, comment.version].filter(Boolean).join(' ')}</span>
-              {comment.kind === 'retake' && <em>RETAKE</em>}
-              <button type="button" aria-pressed={read} title={readLabel} aria-label={readLabel} onClick={() => void readState.setRead(comment.id, !read)}>
-                <Check size={12} strokeWidth={2} />
-              </button>
-              <button type="button" title={tr('Supprimer', 'Delete')} aria-label={tr('Supprimer', 'Delete')} onClick={() => remove(comment.id)}>
-                <X size={12} strokeWidth={2} />
-              </button>
-            </header>
-            <p>{comment.text}</p>
-          </li>
-        )
-      })}
-    </ul>
+    <li data-unread={!read || undefined}>
+      <header>
+        <strong>{comment.author}</strong>
+        <span>{[comment.date, comment.time, comment.version].filter(Boolean).join(' ')}</span>
+        {comment.kind === 'retake' && <em>RETAKE</em>}
+        <button type="button" aria-pressed={read} title={readLabel} aria-label={readLabel} onClick={() => void readState.setRead(comment.id, !read)}>
+          <Check size={12} strokeWidth={2} />
+        </button>
+        <button type="button" title={tr('Supprimer', 'Delete')} aria-label={tr('Supprimer', 'Delete')} onClick={remove}>
+          <X size={12} strokeWidth={2} />
+        </button>
+      </header>
+      <p>{comment.text}</p>
+    </li>
   )
 }
