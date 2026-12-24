@@ -57,27 +57,13 @@ class MayaExportCommandRange(unittest.TestCase):
 
 
 class HoudiniExportViaNode(unittest.TestCase):
-    def _code(self, ext, fr):
+    def test_sends_the_range_to_the_module_inside_houdini(self):
         with mock.patch.object(houdini_export.houdini_client, "run", return_value={"ok": True}) as run:
-            houdini_export.export_via_node("/obj/geo1/xf", ext, Path("C:/tmp/out" + ext), fr)
-        return run.call_args[0][0]
-
-    def test_usd_uses_sop_usd_rop(self):
-        code = self._code(".usd", (1, 24, 1))
-        self.assertIn("'usdexport'", code)
-        self.assertIn("_fr = (1, 24, 1)", code)
-        self.assertIn("pressButton()", code)
-
-    def test_abc_keeps_alembic_rop(self):
-        self.assertIn("'rop_alembic'", self._code(".abc", (1, 24, 1)))
-
-    def test_chosen_node_is_wired_to_its_rop(self):
-        """A ROP left without input writes the whole scene (abc) or the displayed node (fbx)."""
-        for ext, rop_type in ((".abc", "rop_alembic"), (".fbx", "rop_fbx"), (".obj", "rop_geometry")):
-            with self.subTest(ext=ext):
-                after_creation = self._code(ext, None).split(f"createNode('{rop_type}'")[1]
-                own_branch = after_creation.split("elif")[0].split("try:")[0]
-                self.assertIn("_rop.setFirstInput(_tail)", own_branch)
+            houdini_export.export_via_node("/obj/geo1/xf", "usd", Path("C:/tmp/out.usd"), (1, 24, 1))
+        code = run.call_args[0][0]
+        self.assertIn("from dcc.houdini.houdini_node_export import export_node", code)
+        self.assertIn("'/obj/geo1/xf', '.usd', 'C:/tmp/out.usd'", code)
+        self.assertIn("(1, 24, 1)", code)
 
 
 if __name__ == "__main__":

@@ -118,6 +118,26 @@ class HoudiniRop(unittest.TestCase):
             self.assertEqual(live_version_label(dest, _BASE, ".abc"), "v002")
             self.assertFalse((dest / "v003").exists())
 
+    def test_the_vertex_cache_of_an_fbx_follows_live(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = _project(tmp)
+            dest = resolve_publish_path(proj, f"{_BASE}_live.fbx")
+
+            def cook(_node, _ext, output_path, *_args, **_kwargs):
+                out = Path(output_path)
+                out.write_text("fbx")
+                out.with_suffix(".fpc").mkdir()
+                (out.with_suffix(".fpc") / "body.mc").write_text("cache")
+                return {"ok": True, "result": {"rop": None, "warnings": ["said"]}}
+
+            with mock.patch.object(hx, "export_via_node", side_effect=cook), \
+                    mock.patch("features.activity.api.log_publish"):
+                res = hx.publish_houdini_rop(proj, _BASE, ".fbx", rop_node_path="/obj/geo1")
+
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["warnings"], ["said"])
+            self.assertTrue((dest / "live" / f"{_BASE}_v001.fpc" / "body.mc").is_file())
+
     def test_bgeo_sc_sequence_gets_link(self):
         with tempfile.TemporaryDirectory() as tmp:
             proj = _project(tmp)
