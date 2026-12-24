@@ -76,6 +76,25 @@ class MayaExportTest(unittest.TestCase):
         self.assertNotIn("skin1", logs.output[0])
         self.assertIn("abc", logs.output[0])
 
+    def test_the_deformers_of_a_nurbs_surface_are_named_too(self):
+        self.held = {"nurbsSurface": ["|ball|ballShape"]}
+        self.types = {"bend1": "nonLinear"}
+        self.cmds.listHistory.return_value = ["bend1"]
+
+        with self.assertLogs("flux", level="WARNING") as logs:
+            self._export(".fbx")
+
+        self.assertIn("bend1 (nonLinear)", logs.output[0])
+
+    def test_a_step_that_fbx_cannot_take_is_said(self):
+        self.cmds.listHistory.return_value = []
+
+        with self.assertLogs("flux", level="WARNING") as logs:
+            self._export(".fbx", frame_start=1, frame_end=10, frame_step=0.5)
+
+        self.assertIn("0.5", logs.output[0])
+        self.assertIn("FBXExportBakeComplexStep -v 1", self._mel_commands())
+
     def test_particles_in_fbx_are_said(self):
         self.held["particle"] = ["|dust|dustShape"]
         self.cmds.listHistory.return_value = []

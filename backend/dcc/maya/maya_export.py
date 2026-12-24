@@ -307,25 +307,34 @@ def _lost_by_format(ext: str, selection_only: bool) -> bool:
     if ext != ".abc" and cmds.ls(exported, dag=True, type=("particle", "fluidShape")):
         log.warning("Un %s ne garde ni particules ni fluides : choisis abc ou usd, ou publie un cache.", ext)
 
-    meshes = cmds.ls(exported, dag=True, type="mesh", noIntermediate=True, long=True)
-    if ext == ".fbx" and meshes:
-        lost = _deformers_lost_by_fbx(meshes)
+    surfaces = cmds.ls(exported, dag=True, type=("mesh", "nurbsSurface"), noIntermediate=True, long=True)
+    if ext == ".fbx" and surfaces:
+        lost = _deformers_lost_by_fbx(surfaces)
         if lost:
             names = ", ".join(lost)
             log.warning("Un FBX n'emporte pas ces déformeurs, le mesh sort figé : %s. Choisis abc.", names)
     return True
 
 
-def _deformers_lost_by_fbx(meshes: list[str]) -> list[str]:
-    """The deformers of *meshes* that an FBX file does not carry, each with its type."""
+def _deformers_lost_by_fbx(surfaces: list[str]) -> list[str]:
+    """The deformers of *surfaces* that an FBX file does not carry, each with its type."""
     lost: set[str] = set()
-    for node in cmds.listHistory(meshes, pruneDagObjects=True) or []:
+    for node in cmds.listHistory(surfaces, pruneDagObjects=True) or []:
         if "geometryFilter" not in cmds.nodeType(node, inherited=True):
             continue
         node_type = cmds.nodeType(node)
         if node_type not in _FBX_DEFORMERS:
             lost.add(f"{node} ({node_type})")
     return sorted(lost)
+
+
+def _bake_step(frame_step: float | None) -> int:
+    """The FBX bake only takes whole frames."""
+    asked = float(frame_step or 1)
+    step = max(1, int(asked))
+    if step != asked:
+        log.warning("Un FBX se calcule par images entières : pas de %g demandé, %d utilisé.", asked, step)
+    return step
 
 
 def _export_fbx(
@@ -385,7 +394,7 @@ def _export_fbx(
     if bake:
         start = frame_start if ranged else _i(o, "bake_start", 1)
         end = frame_end if ranged else _i(o, "bake_end", 100)
-        step = max(1, int(frame_step or 1)) if ranged else _i(o, "bake_step", 1)
+        step = _bake_step(frame_step) if ranged else _i(o, "bake_step", 1)
         _safe(f"FBXExportBakeComplexStart -v {start}")
         _safe(f"FBXExportBakeComplexEnd -v {end}")
         _safe(f"FBXExportBakeComplexStep -v {step}")
