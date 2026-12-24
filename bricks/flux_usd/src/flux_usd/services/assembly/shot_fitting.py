@@ -96,7 +96,8 @@ def _skeletons(stage: Usd.Stage, path: Sdf.Path) -> list[Usd.Prim]:
 def _has_mesh(entry: Sdf.Layer, paths: list[Sdf.Path]) -> bool:
     """False for a groom cache, which fits every LOD: only the meshes have some."""
     loaded = _load(entry, paths)
-    return any(loaded.GetPrimAtPath(path).IsA(UsdGeom.Mesh) for path in paths)
+    prims = map(loaded.GetPrimAtPath, paths)
+    return any(prim.IsA(UsdGeom.Mesh) for prim in prims)
 
 
 def _load(entry: Sdf.Layer, paths: list[Sdf.Path]) -> Usd.Stage:

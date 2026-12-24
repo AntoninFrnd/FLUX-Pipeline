@@ -69,7 +69,7 @@ def open_sequence(file: Path, name: str, stem: Path) -> Sequence | Finding:
         except UsdFileError as exc:
             return unreadable_file(images[number], exc)
 
-    prims = [set(prim_types(layer)) for layer in samples]
+    prims = [set(types) for types in map(prim_types, samples)]
     topology, manifest = _split_values(samples)
     return Sequence(
         name=name,
