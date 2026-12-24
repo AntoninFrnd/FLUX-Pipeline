@@ -118,28 +118,3 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
     log.info("Shot light %s %s -> %s (stage %s)", base, version, folder, stage or "not assembled")
     return {"base": base, "version": version, "folder": folder, "root": root, "live": live,
             "stage": stage, "warnings": warnings}
-
-
-def list_stage_shots(project_path: str | Path) -> list[dict]:
-    """Shots that are assembled, for the FLUX Shot node menus.
-
-    [{"seq", "shot", "live", "versions", "files", "range", "fps"}]: an assembled shot has no version, the node
-    offers `live` alone."""
-    from core.publish_store.usd_pointer import read_usd_root_info
-    from core.tokens_store import shot_keys
-    from flux_naming import layout
-
-    project = Path(project_path)
-    out = []
-    for seq, shot in shot_keys(project):
-        file = layout.usd_entry_file(project, shot_tokens(project, seq, shot))
-        if not file.is_file():
-            continue
-        info = read_usd_root_info(file)
-        rng = ([int(info["startTimeCode"]), int(info["endTimeCode"])]
-               if "startTimeCode" in info and "endTimeCode" in info else None)
-        out.append({
-            "seq": seq, "shot": shot, "live": str(file), "versions": [], "files": {}, "range": rng,
-            "fps": float(info.get("framesPerSecond") or info.get("timeCodesPerSecond") or 24),
-        })
-    return out

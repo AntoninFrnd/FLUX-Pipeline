@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import unittest
 
+from dcc.houdini.hda.project_reader import assembled_files, shot_timing
 from features.usd.reassembly import refresh_shot
-from features.usd_assembler.shot_light import list_stage_shots, publish_shot_light
+from features.usd_assembler.shot_light import publish_shot_light
 
 from tests.usd._shot_project import SHOT, ShotProjectTestCase, camera, layer
 
@@ -32,9 +33,10 @@ class ShotLightTests(ShotProjectTestCase):
         self.assertIn("1 sublayer(s) retire(s)", published["warnings"][0])
         self.assertNotIn("subLayers", published["root"].read_text(encoding="utf-8"))
 
-        listed = list_stage_shots(self.project)
-        self.assertEqual([(shot["seq"], shot["shot"], shot["range"]) for shot in listed], [(*SHOT, [1001, 1050])])
-        self.assertTrue(self.open(listed[0]["live"]).GetPrimAtPath("/lights/key"))
+        [shot] = assembled_files(self.project)
+        self.assertEqual(shot["key"], "shot:%s/%s" % SHOT)
+        self.assertEqual(shot_timing(shot["path"])[0], (1001, 1050))
+        self.assertTrue(self.open(shot["path"]).GetPrimAtPath("/lights/key"))
 
     def test_a_rig_that_only_edits_older_lights_is_refused(self):
         for text in (layer(EDIT, "lights"), "#usda 1.0\n"):

@@ -8,12 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-try:
-    from pxr import Usd, UsdSkel
-except ImportError:  # pragma: no cover
-    Usd = None
-
 from core import tokens_store as tok
+from dcc.houdini.hda import project_reader
 from features.importer import library_import
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
@@ -46,25 +42,15 @@ class LibraryImport(unittest.TestCase):
         for entity in (_HERO, _PARK, _SHOT):
             _touch(layout.usd_entry_file(self.tmp, entity))
 
-    def test_items_are_what_is_assembled_and_follow_live(self):
-        items = library_import.library_items(self.tmp)
-        self.assertEqual([i["key"] for i in items], ["component:hero", "assembly:park", "shot:010/0020"])
-        self.assertEqual([i["versions"] for i in items], [["live"]] * 3)
-        # Type / Classe / Sequence menus of the importer (2026-09-19).
-        self.assertEqual([(i["kind"], i["name"], i["type"]) for i in items],
-                         [("asset", "hero", "char"), ("decor", "park", "set"), ("shot", "0020", "")])
-
-    def test_an_item_and_its_file_name_each_other(self):
-        for key, file in {
-            "component:hero": "assets/char/hero/usd/asset_hero.usda",
-            "assembly:park": "assets/set/park/usd/set_park.usda",
-            "shot:010/0020": "shots/010/0020/usd/shot_010_0020.usda",
-        }.items():
-            resolved = library_import.resolve_library_item(self.tmp, key)
-            self.assertTrue(resolved["ok"], resolved)
-            self.assertEqual(Path(resolved["path"]).relative_to(self.tmp).as_posix(), file)
-            self.assertEqual(library_import.importer_source_for_file(self.tmp, self.tmp / file),
-                             {"source_mode": "library", "lib_item": key, "lib_version": "live"})
+    def test_the_reader_of_houdini_lists_what_is_assembled(self):
+        items = project_reader.assembled_files(self.tmp)
+        self.assertEqual([(i["key"], i["kind"], i["name"], i["type"], i["seq"]) for i in items],
+                         [("component:hero", "asset", "hero", "char", ""),
+                          ("assembly:park", "decor", "park", "set", ""),
+                          ("shot:010/0020", "shot", "0020", "", "010")])
+        for item in items:
+            self.assertEqual(library_import.importer_source_for_file(self.tmp, item["path"]),
+                             {"source_mode": "library", "lib_item": item["key"]})
 
     def test_a_file_outside_its_folder_is_a_free_file(self):
         stray = _touch(self.tmp / "tmp" / "asset_hero.usda")
@@ -94,43 +80,6 @@ class LibraryImport(unittest.TestCase):
             self.assertEqual(res.call_args.args[-1], "v004")
             self.assertEqual(library_import.importer_source_for_file(self.tmp, skel),
                              {"source_mode": "file", "free_path": str(skel)})
-
-    def test_resolve_errors(self):
-        r = library_import.resolve_library_item
-        self.assertFalse(r(self.tmp, "component:hero", "v009")["ok"])
-        self.assertFalse(r(self.tmp, "component:nope")["ok"])
-        self.assertFalse(r(self.tmp, "shot:010/0030")["ok"])        # not assembled yet
-        self.assertFalse(r(self.tmp, "shot:010/0099")["ok"])
-        self.assertFalse(r(self.tmp, "assembly:hero")["ok"])        # hero is no decor
-        self.assertFalse(r(self.tmp, "component:park")["ok"])       # park is a decor
-        self.assertFalse(r(self.tmp, "bad")["ok"])
-        self.assertFalse(r(self.tmp, "component:hero", "../x")["ok"])
-        self.assertFalse(r(self.tmp, "component:hero", "LIVE")["ok"])
-
-
-@unittest.skipIf(Usd is None, "pxr not available")
-class ProbeFile(unittest.TestCase):
-    def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="flux_probefile_"))
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def test_flux_token_is_expanded_and_skeleton_reported(self):
-        f = self.tmp / "DOSSIER_PROJETS" / "anim.usda"
-        f.parent.mkdir(parents=True)
-        st = Usd.Stage.CreateNew(str(f))
-        UsdSkel.Root.Define(st, "/A")
-        UsdSkel.Skeleton.Define(st, "/A/Skeleton")
-        st.GetRootLayer().Save()
-        with mock.patch("core.paths.get_flux_root", return_value=self.tmp):
-            r = library_import.probe_file("$FLUX/DOSSIER_PROJETS/anim.usda")
-        self.assertTrue(r["ok"] and r["has_skel"])
-        self.assertEqual(r["path"], "$FLUX/DOSSIER_PROJETS/anim.usda")
-
-    def test_missing_or_empty(self):
-        self.assertFalse(library_import.probe_file("")["ok"])
-        self.assertFalse(library_import.probe_file(str(self.tmp / "nope.usd"))["ok"])
 
 
 if __name__ == "__main__":

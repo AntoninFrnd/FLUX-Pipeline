@@ -4,7 +4,7 @@ FLUX - Houdini "FLUX Shot" HDA for Solaris (A5, 2026-09-18).
 The shot selector of the sequence scene: one node that loads the stage of the chosen
 shot (ADR 0020: casting, animation per character, layout, sequence light rig...) and
 drives the scene from it:
-  * menus: project, sequence, shot, version (live / vNNN);
+  * menus: project, sequence, shot, read in the folders of the project (FLUX is not needed);
   * the shot stage is sublayered; "Geometrie" shows the proxy or the render meshes;
   * frame range + fps of the shot applied to the timeline when the shot changes
     ("Suivre la plage du shot"), camera found in the stage (menu, auto = first one);
@@ -23,7 +23,7 @@ keep their nodes). Section "Assets et variantes": every asset of the shot (on / 
 ``apply_variants`` Python LOP authors the choices (self-contained), above the Layer Break (never in the
 shot light publish).
 
-The HDA holds its whole module: the loaded stage cooks without FLUX, a fix needs the HDA reinstalled.
+The HDA holds its whole module: only "Publier le light rig du shot" needs FLUX, a fix needs the HDA reinstalled.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
-from dcc.houdini.hda.hda_common import MODULE_BASE
+from dcc.houdini.hda.hda_common import MODULE_BASE, READER_CODE
 
 log = get_logger(__name__)
 
@@ -46,57 +46,20 @@ ACTIVE_ROW = "__active__"
 MODULE_FUNCTIONS: str = '''
 import tempfile
 
-def _fetch_shots(project):
-    r = _get("/dcc/houdini/shot_switch/shots", project=project)
-    return r.get("shots", []), not r.get("_offline")
-
-def _pval(node, name):
-    p = node.parm(name)
-    return p.evalAsString() if p is not None else ""
-
-def _set(node, name, value):
-    p = node.parm(name)
-    if p is not None:
-        p.set(value)
-
-def _status(node, msg):
-    _set(node, "status_msg", msg)
-
 def _shots(node, fresh=False):
-    project = _pval(node, "project")
-    if not project:
-        return []
-    key = "shots:" + project
-    if fresh:
-        _cache.pop(key, None)
-    # An empty list is never cached (2026-09-28: a sequence re-created a moment
-    # before left the Shot menu on "-" while its shots existed): asked again next time.
-    def _fetch():
-        shots, ok = _fetch_shots(project)
-        return shots, ok and bool(shots)
-    return _cached(key, _fetch)
+    """The shots of the project that have an assembled file."""
+    return [item for item in _assembled(node, fresh) if item["kind"] == "shot"]
 
-def _current(node):
-    seq, shot = _pval(node, "seq"), _pval(node, "shot")
-    return next((s for s in _shots(node) if s["seq"] == seq and s["shot"] == shot), None)
-
-def menu_project(node):
-    def _fetch():
-        r = _get("/dcc/houdini/importer/tokens")
-        return r.get("projects", []), not r.get("_offline")
-    projects = _cached("projects", _fetch)
-    return _menu(projects, "aucun projet")
+def _current(node, fresh=False):
+    key = "shot:%s/%s" % (_pval(node, "seq"), _pval(node, "shot"))
+    return next((item for item in _shots(node, fresh) if item["key"] == key), None)
 
 def menu_seq(node):
-    return _menu(sorted({s["seq"] for s in _shots(node)}), "aucun shot genere")
+    return _items(sorted({item["seq"] for item in _shots(node)}), "aucun shot assemble")
 
 def menu_shot(node):
     seq = _pval(node, "seq")
-    return _menu(sorted(s["shot"] for s in _shots(node) if s["seq"] == seq), "-")
-
-def menu_version(node):
-    item = _current(node)
-    return _flat(["live"] + list(reversed((item or {}).get("versions", []))))
+    return _items([item["name"] for item in _shots(node) if item["seq"] == seq], "choisis une sequence")
 
 def _stage_cameras(node):
     try:
@@ -107,18 +70,7 @@ def _stage_cameras(node):
         return []
 
 def menu_camera(node):
-    cams = _stage_cameras(node)
-    return _flat(cams) if cams else ["", "pas de camera (layout non publie)"]
-
-def _reload(node):
-    for inner in ("sublayer",):
-        n = node.node(inner)
-        btn = n.parm("reload") if n is not None else None
-        if btn is not None:
-            try:
-                btn.pressButton()
-            except Exception:
-                pass
+    return _items(_stage_cameras(node), "pas de camera (layout non publie)")
 
 def apply_frame_range(node):
     """Timeline and fps of the scene = the shot's (frame range written on its stage)."""
@@ -136,98 +88,62 @@ def apply_frame_range(node):
     hou.playbar.setPlaybackRange(start, end)
     hou.setFrame(start)
 
+def _load_shot(node, item):
+    """Load the assembled file of the shot with its range and fps. Returns the text of the range."""
+    frames, fps = shot_timing(item["path"])
+    _set(node, "resolved_path", flux_scene_path(item["path"]))
+    node.parmTuple("frame_range").set(frames or (1, 0))
+    _set(node, "fps", fps)
+    _reload(node, ("sublayer",))
+    return "  images %d-%d" % frames if frames else ""
+
+def _is_on(node, name):
+    p = node.parm(name)
+    return p is None or bool(p.eval())
+
 def resolve_path(node, opening=False):
-    """Load the shot stage. *opening* (scene load): no timeline / fps / camera change and
-    no forced cook: with several FLUX Shot the last one would silently win."""
-    if not opening:
-        _ask_again()
-    if not _pval(node, "project"):
-        _status(node, "Choisis un projet"); return
-    project = _pval(node, "project")
-    shots, ok = _fetch_shots(project)
-    if not ok:
-        _status(node, "FLUX injoignable : stage actuel garde. Demarre FLUX puis clique Resolve"); return
-    _cache["shots:" + project] = (time.monotonic() + _TTL, shots)
-    item = _current(node)
+    """Load the shot. *opening* (scene load): no timeline / fps / camera change and no
+    forced cook: with several FLUX Shot the last one would silently win."""
+    if project_dir(node) is None:
+        _status(node, "Projet introuvable sur cette machine : shot garde"); return
+    item = _current(node, fresh=True)
     if item is None:
         _set(node, "resolved_path", "")
-        _status(node, "Shot sans stage : genere-le depuis la page USD de FLUX"); return
-    version = _pval(node, "version") or "live"
-    if version != "live" and version not in (item.get("files") or {}):
-        version = "live"                  # another shot picked: follow its live
-        _set(node, "version", "live")
-    path = item["live"] if version == "live" else item.get("files", {}).get(version, "")
-    if not path:
-        _set(node, "resolved_path", "")
-        _status(node, "Version introuvable : " + version); return
-    _set(node, "resolved_path", flux_scene_path(path))
-    rng = item.get("range") or [1, 0]
-    node.parmTuple("frame_range").set((int(rng[0]), int(rng[1])))
-    _set(node, "fps", float(item.get("fps") or 24))
-    _reload(node)
+        _status(node, "Shot pas encore assemble : publie-le, ou assemble-le depuis la page USD de FLUX"); return
+    images = _load_shot(node, item)
     if opening:
-        _status(node, "Charge : %s %s %s" % (item["seq"], item["shot"], version)); return
+        _status(node, "Charge : %s %s" % (item["seq"], item["name"])); return
     try:
         node.cook(force=True)
     except Exception:
         pass
-    cams = _stage_cameras(node)
-    auto = node.parm("camera_auto")
-    if auto is None or auto.eval():
-        _set(node, "camera", cams[0] if cams else "")
-    follow = node.parm("follow_range")
-    if follow is None or follow.eval():
+    if _is_on(node, "camera_auto"):
+        _set(node, "camera", next(iter(_stage_cameras(node)), ""))
+    if _is_on(node, "follow_range"):
         apply_frame_range(node)
-    try:
-        scan_variants(node, quiet=True)
-    except Exception:
-        pass
-    msg = "OK  %s %s %s" % (item["seq"], item["shot"], version)
-    if item.get("range"):
-        msg += "  images %d-%d" % (int(rng[0]), int(rng[1]))
-    msg += "  camera " + (_pval(node, "camera") or "aucune")
-    _status(node, msg)
+    scan_variants(node, quiet=True)
+    camera = _pval(node, "camera") or "aucune"
+    _status(node, "OK  %s %s%s  camera %s" % (item["seq"], item["name"], images, camera))
 
 def refresh_from_flux(node, project, changed):
-    """FLUX regenerated the stage of the *changed* [seq, shot] pairs (Production edit): follow
-    it in the open scene. A pinned version is left alone, the camera never moves, and the
-    timeline only follows when it still showed this node's old range (several FLUX Shot:
-    no "last one wins"). Returns a short report or None when this node is not concerned."""
+    """FLUX assembled the *changed* [seq, shot] pairs again (Production edit): follow it in the
+    open scene. The camera never moves, and the timeline only follows when it still showed this
+    node's old range (several FLUX Shot: no "last one wins"). Returns a short report, or None
+    when this node is not concerned."""
     import hou
-    if _pval(node, "project") != project:
+    pair = [_pval(node, "seq"), _pval(node, "shot")]
+    if _pval(node, "project") != project or pair not in [[str(s), str(h)] for s, h in changed]:
         return None
-    key = [_pval(node, "seq"), _pval(node, "shot")]
-    if key not in [[str(s), str(h)] for s, h in changed]:
-        return None
-    _cache.pop("shots:" + project, None)
-    if (_pval(node, "version") or "live") != "live":
-        _status(node, "Stage regenere par FLUX : version epinglee gardee")
-        return "pinned"
-    try:
-        old = (int(node.evalParm("frame_rangex")), int(node.evalParm("frame_rangey")))
-    except Exception:
-        old = None
-    shots, ok = _fetch_shots(project)
-    if not ok:
-        _status(node, "FLUX injoignable : stage actuel garde"); return "offline"
-    _cache["shots:" + project] = (time.monotonic() + _TTL, shots)
-    item = _current(node)
-    if item is None or not item.get("live"):
+    item = _current(node, fresh=True)
+    if item is None:
         return "missing"
-    _set(node, "resolved_path", flux_scene_path(item["live"]))
-    rng = item.get("range") or [1, 0]
-    node.parmTuple("frame_range").set((int(rng[0]), int(rng[1])))
-    _set(node, "fps", float(item.get("fps") or 24))
-    _reload(node)
+    old = (int(node.evalParm("frame_rangex")), int(node.evalParm("frame_rangey")))
     shown = tuple(int(round(v)) for v in hou.playbar.frameRange())
-    follow = node.parm("follow_range")
-    moved = bool(old) and shown == old and (follow is None or bool(follow.eval()))
+    images = _load_shot(node, item)
+    moved = shown == old and _is_on(node, "follow_range")
     if moved:
         apply_frame_range(node)
-    msg = "Mis a jour par FLUX : %s %s" % (item["seq"], item["shot"])
-    if item.get("range"):
-        msg += "  images %d-%d" % (int(rng[0]), int(rng[1]))
-    _status(node, msg)
+    _status(node, "Mis a jour par FLUX : %s %s%s" % (item["seq"], item["name"], images))
     return "timeline" if moved else "updated"
 
 def _branch_end(node):
@@ -278,8 +194,7 @@ def publish_light(node):
     msg = "Light rig publie : %s %s (stage %s)" % (r.get("base", ""), r.get("version", ""),
                                                   r.get("stage") or "inchange")
     if r.get("stage"):
-        # The stage now sublayers the new light rig: reload it (version live).
-        _cache.pop("shots:" + project, None)
+        # The stage now sublayers the new light rig: reload it.
         resolve_path(node, opening=True)
     warns = r.get("warnings") or []
     _status(node, msg + ("  |  " + " ; ".join(warns) if warns else ""))
@@ -375,9 +290,6 @@ def menu_variant(node, parm=None):
         out += [name, name]
     return out
 
-def on_created(node):
-    pass
-
 def on_loaded(node):
     import hou
     flux_set_job(hou.hipFile.path())
@@ -386,7 +298,7 @@ def on_loaded(node):
 
 # The module reads the same constants as the parm interface.
 _CONSTANTS = f"ACTIVE_ROW = {ACTIVE_ROW!r}\nMAX_VARIANT_ROWS = {MAX_VARIANT_ROWS}\n"
-MODULE_FUNCTIONS = _CONSTANTS + MODULE_BASE + MODULE_FUNCTIONS
+MODULE_FUNCTIONS = _CONSTANTS + MODULE_BASE + READER_CODE + MODULE_FUNCTIONS
 
 # Body of the inner apply_variants Python LOP: the choices of "Assets et variantes",
 # authored on the active layer (above the Layer Break: never in the shot light publish).
@@ -454,7 +366,6 @@ _ptg = hou.ParmTemplateGroup()
 _ptg.append(_menu("project", "Projet", "", "menu_project", "FLUX project"))
 _ptg.append(_menu("seq", "Sequence", "", "menu_seq", "Sequence of the scene"))
 _ptg.append(_menu("shot", "Shot", "", "menu_shot", "Shot loaded in the scene"))
-_ptg.append(_menu("version", "Version", "live", "menu_version", "live follows new publishes, vNNN is frozen"))
 _ptg.append(hou.MenuParmTemplate("content", "Contenu", ("all", "sets", "assets"),
                                  menu_labels=("Tout le shot", "Decors (/sets)", "Persos (/assets, /crowd)"),
                                  default_value=0,

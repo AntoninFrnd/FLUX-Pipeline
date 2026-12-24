@@ -81,6 +81,7 @@ paths = [
     "backend/dcc/houdini/hda/flux_exporter_hda.py",
     "backend/dcc/houdini/hda/flux_render_submit_hda.py",
     "backend/dcc/houdini/hda/hda_common.py",
+    "backend/dcc/houdini/hda/project_reader.py",
     "backend/dcc/houdini/hda/preserve_instances.py",
     "backend/dcc/maya/__init__.py",
     "backend/dcc/maya/autostart.py",

@@ -3,8 +3,8 @@ FLUX — Houdini Importer HDA.
 
 Two responsibilities:
   1. _MODULE_FUNCTIONS: the Python code of the HDA (its PythonModule section), run
-                      inside Houdini, only stdlib + hou. FLUX resolves the paths and
-                      lists the menus over HTTP; the loaded file needs no FLUX.
+                      inside Houdini. It reads the folders of the project: neither the
+                      menus nor the loading need FLUX.
 
   2. build_hda()    — Creates the HDA programmatically in a running Houdini instance
                       via houdini_client.run(). Saves it to an .hda file.
@@ -14,7 +14,8 @@ from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
-from dcc.houdini.hda.hda_common import MODULE_BASE
+from dcc.houdini.hda.hda_common import READER_CODE
+from dcc.houdini.project_root import PROJECT_ROOT_CODE
 
 log = get_logger(__name__)
 
@@ -23,350 +24,206 @@ log = get_logger(__name__)
 # Python module embedded in the HDA  (runs inside Houdini — stdlib only)
 # ─────────────────────────────────────────────────────────────────────────────
 
-_MODULE_FUNCTIONS: str = MODULE_BASE + '''
-import threading
+_MODULE_FUNCTIONS: str = PROJECT_ROOT_CODE + READER_CODE + '''
+import shutil
 
-# Resolve opens the USD in the backend (skeleton probe, component): the first pxr import
-# of the sidecar alone can exceed the menus' 1.5 s, and a timeout emptied the path
-# (live 2026-09-26: a token import resolved to nothing).
-_RESOLVE_TIMEOUT = 20.0
-_MENU_TIMEOUT = 1.5
-
-def _set_status(node, msg):
-    p = node.parm("status_msg")
-    if p is not None: p.set(msg)
+_ENTITY = {"asset": ("type", "name"), "shot": ("ep", "seq", "shot")}
+_PUBLISH = ("step", "task", "variant")
 
 
-# ── menu helpers ──────────────────────────────────────────────────────────────
-# Called by each parameter\'s Item Generator Script:
-#   return hou.phm().menu_xxx(kwargs["node"])
-# Houdini expects a flat list: [value1, label1, value2, label2, ...]
-
-def _pval(node, name):
-    """Safe parm read — returns '' if the parm doesn't exist."""
-    p = node.parm(name)
-    return p.eval() if p is not None else ""
-
-def _listed(field, empty, path, **params):
-    """fetch of _cached: one *field* of a FLUX answer, *empty* without answer."""
-    def _fetch():
-        r = _get(path, _timeout=_MENU_TIMEOUT, **params)
-        return r.get(field, empty), not r.get("_offline")
-    return _fetch
-
-def _projects():
-    return _cached("projects", _listed("projects", [], "/dcc/houdini/importer/tokens"))
-
-def _project_tokens(project):
-    if not project: return {}
-    return _cached("tokens:" + project, _listed("tokens", {}, "/dcc/houdini/importer/tokens", project=project))
-
-def _tokens(node):
-    return _project_tokens(_pval(node, "project"))
-
-def menu_project(node):
-    return _menu(_projects(), "no projects")
-
-# ADR 0097 entity: kind asset (type + name) or shot ([ep] + seq + shot), then
-# step / task / variant (folders on disk) / version (live or vNNN on disk).
-ENTITY_PARMS = ("type", "name", "ep", "seq", "shot", "step", "task", "variant")
-
-def _is_shot(node):
-    p = node.parm("flux_kind")
-    return p is not None and p.evalAsString() == "shot"
+# -- menus of a publish: each one lists the folders under the choices above it --
 
 def _entity(node):
-    """flux_<key> values of the kind shown; the other kind's slots are sent empty."""
-    hidden = ("type", "name") if _is_shot(node) else ("ep", "seq", "shot")
-    return {k: ("" if k in hidden else _pval(node, "flux_" + k)) for k in ENTITY_PARMS}
+    """The choices of the kind shown: {"kind", "type", "name", "step"...}."""
+    kind = _pval(node, "flux_kind") or "asset"
+    entity = {"kind": kind}
+    for key in _ENTITY[kind] + _PUBLISH:
+        entity[key] = _pval(node, "flux_" + key)
+    return entity
 
-def _entity_key(node):
-    return ":".join([_pval(node, "project")] + list(_entity(node).values()))
+def _choices(node, level, empty="rien de publie"):
+    project = project_dir(node)
+    if project is None:
+        return _items([], "projet introuvable")
+    return _items(choices(project, _entity(node), level), empty)
 
 def menu_type(node):
-    return _menu(list(_tokens(node).get("type") or []), "no project")
+    return _choices(node, "type")
 
 def menu_name(node):
-    names = _tokens(node).get("name") or {}
-    typ = _pval(node, "flux_type")
-    return _menu(sorted(n for n, t in names.items() if not typ or t == typ), "no project")
+    return _choices(node, "name", "choisis un type")
 
 def menu_ep(node):
-    return ["", "(aucun)"] + _flat(list(_tokens(node).get("ep") or []))
+    project = project_dir(node)
+    episodes = choices(project, _entity(node), "ep") if project is not None else []
+    return ["", "(aucun)"] + (_items(episodes, "") if episodes else [])
 
 def menu_seq(node):
-    seqs = _tokens(node).get("seq") or {}
-    ep = _pval(node, "flux_ep")
-    return _menu(sorted(s for s, e in seqs.items() if not ep or (e or "") == ep), "no project")
+    return _choices(node, "seq")
 
 def menu_shot(node):
-    seq = _pval(node, "flux_seq")
-    keys = (_tokens(node).get("shot") or {}).keys()
-    return _menu(sorted(k.split("/", 1)[1] for k in keys if "/" in k and k.split("/", 1)[0] == seq), "no project")
+    return _choices(node, "shot", "choisis une sequence")
 
 def menu_step(node):
-    return _menu(list(_tokens(node).get("step_shot" if _is_shot(node) else "step") or []), "no project")
+    return _choices(node, "step")
 
 def menu_task(node):
-    tasks = (_tokens(node).get("tasks") or {}).get("shot" if _is_shot(node) else "asset") or {}
-    return _menu(tasks.get(_pval(node, "flux_step")) or [], "choisis un step")
+    return _choices(node, "task", "choisis un step")
 
 def menu_variant(node):
-    project = _pval(node, "project")
-    if not project:
-        return _flat(["main"])
-    variants = _cached("variants:" + _entity_key(node), _listed(
-        "variants", [], "/dcc/houdini/importer/variants", project=project, **_entity(node)))
-    return _menu(variants or ([] if _is_offline() else ["main"]), "main")
+    return _choices(node, "variant", "choisis une task")
 
 def menu_version(node):
-    project = _pval(node, "project")
-    if not project:
-        return _flat(["live"])
-    versions = _cached("versions:" + _entity_key(node), _listed(
-        "versions", [], "/dcc/houdini/importer/versions", project=project, **_entity(node)))
-    return _menu(versions or ([] if _is_offline() else ["live"]), "live")
+    project = project_dir(node)
+    return _items(versions(project, _entity(node)) if project is not None else [], LIVE)
 
 def _sync_kind(node):
-    """A node created with a seq (Open in, path_to_tokens) shows the shot fields."""
-    p = node.parm("flux_kind")
-    if p is not None and _pval(node, "flux_seq") and p.evalAsString() != "shot":
-        p.set("shot")
+    """A node created with a sequence ("Open in") shows the fields of a shot."""
+    if _pval(node, "flux_seq") and not _pval(node, "flux_name"):
+        _set(node, "flux_kind", "shot")
 
 def on_kind_change(node):
-    """Asset <-> shot: steps differ, so step / task fall back to the first offered."""
-    for name, menu in (("flux_step", menu_step), ("flux_task", menu_task)):
-        p = node.parm(name)
-        offered = menu(node)[::2]
-        if _is_offline():                    # nothing listed: keep the choice of the artist
-            break
-        if p is not None and p.eval() not in offered:
-            p.set(offered[0] if offered else "")
+    """Asset <-> shot: the steps differ, so step and task go back to the first ones offered."""
+    if project_dir(node) is not None:
+        for level in ("step", "task"):
+            _set(node, "flux_" + level, _choices(node, level)[0])
     resolve_path(node)
 
 
-def _library(node):
-    return _project_library(_pval(node, "project"))
+# -- menus of the assembled files: Type, then Classe (assets) or Sequence (shots), then the element --
 
-def _project_library(project):
-    if not project:
-        return []
-    def _fetch():
-        r = _get("/dcc/houdini/importer/library", _timeout=_RESOLVE_TIMEOUT, project=project)
-        return r.get("items", []), not r.get("_offline")
-    return _cached("library:" + project, _fetch)
+def _shown_files(node):
+    """The assembled files that match the filters."""
+    kind = _pval(node, "lib_kind")
+    wanted_type = _pval(node, "lib_type") if kind == "asset" else ""
+    wanted_seq = _pval(node, "lib_seq") if kind == "shot" else ""
+    shown = []
+    for item in _assembled(node):
+        if item["kind"] == kind and wanted_type in ("", item["type"]) and wanted_seq in ("", item["seq"]):
+            shown.append(item)
+    return shown
 
-# Type (asset / decor / shot) -> Classe (assets) or Sequence (shots) -> Element
-# (2026-09-19: one menu mixing everything was unreadable with many assets).
-# lib_item keeps its "component:X" / "assembly:X" / "shot:SEQ/SHOT" key.
-
-def _lib_kind(node):
-    p = node.parm("lib_kind")
-    return p.evalAsString() if p is not None else ""
-
-def _lib_filtered(node):
-    items = _library(node)
-    kind = _lib_kind(node)
-    if not kind:
-        return items
-    items = [i for i in items if i.get("kind") == kind]
-    if kind == "asset" and _pval(node, "lib_type"):
-        items = [i for i in items if i.get("type") == _pval(node, "lib_type")]
-    if kind == "shot" and _pval(node, "lib_seq"):
-        items = [i for i in items if i.get("seq") == _pval(node, "lib_seq")]
-    return items
+def _element(node):
+    """The assembled file picked in the menu, None when there is none."""
+    key = _pval(node, "lib_item")
+    return next((item for item in _assembled(node) if item["key"] == key), None)
 
 def menu_lib_type(node):
-    types = sorted({i.get("type") for i in _library(node) if i.get("kind") == "asset" and i.get("type")})
-    return ["", "Tous"] + _flat(types)
+    types = sorted({item["type"] for item in _assembled(node) if item["kind"] == "asset"})
+    return ["", "Tous"] + (_items(types, "") if types else [])
 
 def menu_lib_seq(node):
-    seqs = sorted({i.get("seq") for i in _library(node) if i.get("kind") == "shot" and i.get("seq")})
-    return ["", "Toutes"] + _flat(seqs)
+    seqs = sorted({item["seq"] for item in _assembled(node) if item["kind"] == "shot"})
+    return ["", "Toutes"] + (_items(seqs, "") if seqs else [])
 
 def menu_lib_item(node):
-    items = _lib_filtered(node)
-    if not items:
-        return _menu([], "rien dans ce filtre" if _library(node) else "bibliotheque vide")
-    # Nothing picked by default (2026-09-26): the artist chooses the element.
+    # Nothing is picked for the artist: the first line is empty.
     out = ["", "(choisir un element)"]
-    for it in sorted(items, key=lambda i: (i.get("seq", ""), i.get("name") or i["key"])):
-        out += [it["key"], it.get("name") or it["label"]]
-    return out
+    for item in _shown_files(node):
+        out += [item["key"], item["name"]]
+    return out if len(out) > 2 else ["", "rien d'assemble ici"]
 
 def on_lib_filter(node):
-    """Type / Classe / Sequence changed: keep the element if it still matches, else
-    none (never pick one for the artist)."""
-    items = _lib_filtered(node)
-    p = node.parm("lib_item")
-    if p is not None and p.eval() not in [i["key"] for i in items] and not _is_offline():
-        p.set("")
+    """A filter changed: the element stays when it still matches, else none is picked."""
+    keys = [item["key"] for item in _shown_files(node)]
+    if project_dir(node) is not None and _pval(node, "lib_item") not in keys:
+        _set(node, "lib_item", "")
     resolve_path(node)
 
-def menu_lib_version(node):
-    key = _pval(node, "lib_item")
-    it = next((i for i in _library(node) if i["key"] == key), None)
-    return _menu(it["versions"] if it else [] if _is_offline() else ["live"], "live")
-
-def _sync_lib_filters(node):
-    """Kind / Type / Sequence follow the element (set by "Open in" or an old node).
-    An empty Type / Sequence ("Tous") already shows the element: left as is."""
-    key = _pval(node, "lib_item")
-    it = next((i for i in _library(node) if i["key"] == key), None)
-    if it is None:
-        return
-    p = node.parm("lib_kind")
-    if p is not None and it.get("kind") and p.evalAsString() != it["kind"]:
-        p.set(it["kind"])
-    for name, field in (("lib_type", "type"), ("lib_seq", "seq")):
-        p = node.parm(name)
-        if p is not None and p.eval() and p.eval() != it.get(field, ""):
-            p.set(it.get(field, ""))
+def _show_filters_of(node, item):
+    """The filters follow an element set by "Open in"; an empty filter already shows it."""
+    _set(node, "lib_kind", item["kind"])
+    for name, value in (("lib_type", item["type"]), ("lib_seq", item["seq"])):
+        if _pval(node, name) not in ("", value):
+            _set(node, name, value)
 
 
-# ── resolve ───────────────────────────────────────────────────────────────────
+# -- loading --
 
-def _set_character(node, flag):
-    p = node.parm("usd_character")
-    if p is not None:
-        p.set(1 if flag else 0)
-
-def _is_lop(node):
-    import hou
-    try:
-        return node.type().category() == hou.lopNodeTypeCategory()
-    except Exception:
-        return False
-
-def _reload_lop(node):
-    """Houdini keeps a USD file it already read: after a republish the stage would
-    still show the old version. Reload the inner Reference LOP on every resolve."""
-    for inner in ("reference", "sublayer"):
-        ref = node.node(inner)
-        btn = ref.parm("reload") if ref is not None else None
-        if btn is not None:
-            try:
-                btn.pressButton()
-            except Exception:
-                pass
-
-def _apply_lop(node, r):
-    sub = node.parm("as_sublayer")
-    if sub is not None:
-        sub.set(1 if r.get("kind") == "shot" else 0)
-    auto = node.parm("prim_auto")
-    if r.get("prim_path") and (auto is None or auto.eval()):
-        pp = node.parm("prim_path")
-        if pp is not None:
-            pp.set(r["prim_path"])
-    _reload_lop(node)
-    shot = r.get("kind") == "shot"
-    _set_status(node, "OK  shot (sublayer)" if shot else "OK  " + _pval(node, "prim_path"))
-
-def _reload_sop(node):
-    """Same as the LOP: the import SOPs keep a file they already read, so a scene
-    reopened after a republish would show the old LIVE (X4, ADR 0017)."""
-    for inner in ("usd_import", "abc_import", "file_import", "char_import"):
-        sop = node.node(inner)
-        btn = sop.parm("reload") if sop is not None else None
-        if btn is not None:
-            try:
-                btn.pressButton()
-            except Exception:
-                pass
-
-def _apply(node, r):
-    if r.get("_offline"):                    # never empty an import that works
-        _set_status(node, "Import actuel garde : " + r["error"])
-        return
-    p = node.parm("resolved_path")
-    if r.get("ok") and r.get("path"):
-        if p: p.set(flux_scene_path(r["path"]))
-        if _is_lop(node):
-            _apply_lop(node, r)
-            return
-        _set_character(node, r.get("has_skel"))
-        _reload_sop(node)
-        ext = os.path.splitext(r["path"])[1]
-        _set_status(node, f"OK  [{ext}]" + ("  character (skeleton)" if r.get("has_skel") else ""))
+def resolve_path(node):
+    """Find the file of the choices and load it. A project out of reach leaves the import as it is."""
+    source = _pval(node, "source_mode") or "tokens"
+    if source == "file":
+        _load_free_path(node)
+    elif project_dir(node) is None:
+        _status(node, "Projet introuvable sur cette machine : import garde")
+    elif source == "library":
+        _load_assembled(node)
     else:
-        if p: p.set("")
-        _set_character(node, False)
-        _set_status(node, r.get("error", "File not found"))
+        _load_publish(node)
 
-def resolve_path(node, opening=False):
-    """Ask FLUX for the file of the choices. *opening* (scene load): a closed FLUX is not asked by every node."""
-    if not opening:
-        _ask_again()
-    project = _pval(node, "project")
-    _sm = node.parm("source_mode")
-    mode = _sm.evalAsString() if _sm is not None else "tokens"
-    if mode == "file":
-        _apply(node, _get("/dcc/houdini/importer/probe", _timeout=_RESOLVE_TIMEOUT,
-                          file=_pval(node, "free_path")))
+def _load_free_path(node):
+    path = _pval(node, "free_path")
+    if path and os.path.isfile(_flux_full_path(path)):
+        _load(node, path)
+    else:
+        _unload(node, "Fichier introuvable : " + path)
+
+def _load_assembled(node):
+    item = _element(node)
+    if item is None:
+        _unload(node, "Choisis un element")
         return
-    if not project:
-        _set_status(node, "No project selected"); return
-    if mode == "library":
-        if not _pval(node, "lib_item"):
-            p = node.parm("resolved_path")
-            if p: p.set("")
-            _set_status(node, "Choisis un element de la bibliotheque")
-            return
-        _sync_lib_filters(node)
-        _apply(node, _get("/dcc/houdini/importer/library_resolve", _timeout=_RESOLVE_TIMEOUT,
-                          project=project,
-                          key=_pval(node, "lib_item"), version=_pval(node, "lib_version") or "live"))
-        return
+    _show_filters_of(node, item)
+    _load(node, item["path"], is_shot=item["kind"] == "shot")
+
+def _load_publish(node):
     _sync_kind(node)
-    _apply(node, _get(
-        "/dcc/houdini/importer/resolve", _timeout=_RESOLVE_TIMEOUT,
-        project=project, version=_pval(node, "flux_version") or "live", **_entity(node)))
-
-
-# ── move to local ─────────────────────────────────────────────────────────────
-
-def move_to_local(node):
-    path = _pval(node, "resolved_path")
-    if not path:
-        _set_status(node, "Resolve a path first"); return
-    r = _post("/dcc/houdini/import/move_to_local", {"file_path": path}, _timeout=_RESOLVE_TIMEOUT)
-    if r.get("ok"):
-        p = node.parm("resolved_path")
-        if p: p.set(r["local_path"])
-        _set_status(node, "Moved → " + r["local_path"])
+    version = _pval(node, "flux_version") or LIVE
+    file = published_file(project_dir(node), _entity(node), version)
+    if file is None:
+        _unload(node, "Rien de publie pour ces choix (%s)" % version)
     else:
-        _set_status(node, "Move failed: " + r.get("error", "unknown"))
+        _load(node, file.as_posix())
 
+def _unload(node, reason):
+    _set(node, "resolved_path", "")
+    _set(node, "usd_character", 0)
+    _status(node, reason)
 
-# ── use hub ───────────────────────────────────────────────────────────────────
+def _load(node, path, is_shot=False):
+    full_path = _flux_full_path(path)
+    is_character, prim_path = (False, "") if is_shot else usd_content(full_path)
+    _set(node, "resolved_path", flux_scene_path(path))
+    _set(node, "usd_character", int(is_character))
+    # A shot is a whole scene: a stage puts it under its own layers, not under a prim.
+    _set(node, "as_sublayer", int(is_shot))
+    if prim_path and _pval(node, "prim_auto") != "0":
+        _set(node, "prim_path", prim_path)
+    _reload(node, ("reference", "sublayer", "usd_import", "abc_import", "file_import", "char_import"))
+    _status(node, "OK  %s%s" % (os.path.basename(full_path), "  personnage" if is_character else ""))
 
-def use_hub(node):
-    _ask_again()
-    r = _get("/dcc/houdini/importer/open_hub")
-    _set_status(node, r["error"] if r.get("_offline") else "Opening FLUX Hub…")
+def _free_name(folder, name):
+    """*name*, or name_1, name_2... : a file already there is never replaced."""
+    stem, dot, extension = name.partition(".")
+    free, number = name, 0
+    while os.path.exists(os.path.join(folder, free)):
+        number += 1
+        free = "%s_%d%s%s" % (stem, number, dot, extension)
+    return free
 
-
-# ── lifecycle ─────────────────────────────────────────────────────────────────
-
-def _prefetch(node):
-    """Warm the cache in a background thread so menus are instant on first open."""
-    project = _pval(node, "project")
-    def _work():
-        _projects()
-        if project:
-            _project_tokens(project)
-            _project_library(project)        # never the node: it can be deleted meanwhile
-    threading.Thread(target=_work, daemon=True).start()
-
-def on_created(node):
-    _prefetch(node)
+def copy_to_scene(node):
+    """Copy the file beside the scene, for a scene that must open without the project."""
+    import hou
+    source = _flux_full_path(_pval(node, "resolved_path"))
+    if not os.path.isfile(source):
+        _status(node, "Aucun fichier charge")
+    elif os.path.splitext(source)[1].lower() in USD_FORMATS:
+        _status(node, "Un USD reste dans le projet : il lit d'autres fichiers a cote de lui")
+    else:
+        folder = os.path.join(hou.text.expandString("$HIP"), "sourceimages")
+        os.makedirs(folder, exist_ok=True)
+        name = _free_name(folder, os.path.basename(source))
+        shutil.copy2(source, os.path.join(folder, name))
+        _set(node, "resolved_path", "$HIP/sourceimages/" + name)
+        _status(node, "Copie dans sourceimages, a cote de la scene")
 
 def on_loaded(node):
     import hou
     flux_set_job(hou.hipFile.path())
-    resolve_path(node, opening=True)
-    _prefetch(node)
+    # A file copied beside the scene stays the one that is read.
+    if "$HIP" not in node.parm("resolved_path").unexpandedString():
+        resolve_path(node)
 '''
 
 
@@ -480,7 +337,6 @@ _seq.setScriptCallback(_lib_cb)
 _seq.setConditional(hou.parmCondType.HideWhen, "{{ source_mode != library }} {{ lib_kind != shot }}")
 _ptg.append(_seq)
 _ptg.append(_only(_menu_str("lib_item",    "Element",   "",     "menu_lib_item",    "Asset, decor or shot of the USD library"), "library"))
-_ptg.append(_only(_menu_str("lib_version", "Version",   "live", "menu_lib_version", "live follows new publishes, vNNN is frozen"), "library"))
 
 _fp = hou.StringParmTemplate(
     "free_path", "Fichier", 1, default_value=("",),
@@ -513,7 +369,7 @@ _rp = hou.StringParmTemplate(
 )
 _ptg.append(_rp)
 
-# Resolve button — explicit re-resolve (useful after backend restart)
+# Resolve button — explicit re-resolve (after a new publish)
 _btn_resolve = hou.ButtonParmTemplate(
     "btn_resolve", "↺  Resolve",
     script_callback="hou.phm().resolve_path(kwargs[\\'node\\'])",
@@ -524,20 +380,11 @@ _ptg.append(_btn_resolve)
 
 _ptg.append(hou.SeparatorParmTemplate("sep_options"))
 
-# Move to local button
 _ptg.append(hou.ButtonParmTemplate(
-    "btn_move_local", "Move to Local  ($HIP/sourceimages/)",
-    script_callback="hou.phm().move_to_local(kwargs[\\'node\\'])",
+    "btn_move_local", "Copier a cote de la scene",
+    script_callback="hou.phm().copy_to_scene(kwargs[\\'node\\'])",
     script_callback_language=_PY,
-    help="Copy the resolved file into the current Houdini project folder",
-))
-
-# Use Hub button
-_ptg.append(hou.ButtonParmTemplate(
-    "btn_use_hub", "Use the Hub",
-    script_callback="hou.phm().use_hub(kwargs[\\'node\\'])",
-    script_callback_language=hou.scriptLanguage.Python,
-    help="Open or bring the FLUX Hub to the foreground",
+    help="Copies the file in $HIP/sourceimages, for a scene that must open without the project",
 ))
 
 _ptg.append(hou.SeparatorParmTemplate("sep_status"))

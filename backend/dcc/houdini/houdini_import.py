@@ -25,7 +25,6 @@ KineFX character via create_character_import_node(): the imported mesh carries t
 from __future__ import annotations
 
 import re
-import shutil
 import textwrap
 from pathlib import Path
 from typing import Any
@@ -552,60 +551,6 @@ def set_path_on_selected_if_match(resolved_path: str | Path, *, client: HoudiniC
     return r
 
 
-def move_to_local(
-    file_path: str | Path, dest_folder: str | Path | None = None, *, client: HoudiniClient | None = None
-) -> dict[str, Any]:
-    """Copy *file_path* into a local folder, conflict-safe.
-
-    *dest_folder* : an explicit local directory. When omitted, the copy lands in
-    the current Houdini project's ``$HIP/sourceimages/`` (created if needed).
-    On a name clash the copy is suffixed ``_1``, ``_2``… (never overwrites).
-
-    Returns {"ok": True, "local_path": "...", "abs_path": "..."} or {"ok": False, "error": "..."}.
-    """
-    # A caller may hand us a portable "$FLUX/..." token (F2). Resolve it back to a
-    # local absolute for the disk copy. from_flux_token is a no-op on plain paths.
-    from core.paths import from_flux_token  # noqa: PLC0415 - loaded when used
-
-    src = Path(from_flux_token(file_path))
-    if not src.is_file():
-        return {"ok": False, "error": f"Fichier introuvable : {src}"}
-
-    rel_prefix: str | None = None
-    if dest_folder:
-        dest_dir = Path(dest_folder)
-    else:
-        hip_resp = (client or houdini_client).run("result = hou.hipFile.path()")
-        if not hip_resp.get("ok"):
-            return {"ok": False, "error": "Impossible de lire $HIP : " + hip_resp.get("error", "inconnu")}
-        dest_dir = Path(hip_resp["result"]).parent / "sourceimages"
-        rel_prefix = "$HIP/sourceimages"
-
-    try:
-        dest_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        return {"ok": False, "error": f"Dossier local invalide : {exc}"}
-
-    dest = dest_dir / src.name
-    if dest.exists():
-        stem = src.name.split(".")[0]
-        suffix = src.name[len(stem) :]  # keeps compound extensions (.bgeo.sc)
-        n = 1
-        while (dest_dir / f"{stem}_{n}{suffix}").exists():
-            n += 1
-        dest = dest_dir / f"{stem}_{n}{suffix}"
-
-    try:
-        shutil.copy2(src, dest)
-    except OSError as exc:
-        log.error("move_to_local copy failed: %s", exc)
-        return {"ok": False, "error": str(exc)}
-
-    local_path = f"{rel_prefix}/{dest.name}" if rel_prefix else str(dest)
-    log.info("Copied %s → %s", src.name, local_path)
-    return {"ok": True, "local_path": local_path, "abs_path": str(dest)}
-
-
 def create_native_import_in_context(file_path: str | Path, *, client: HoudiniClient | None = None) -> dict[str, Any]:
     """Import *file_path* natively (no flux_importer HDA) in the active pane.
 
@@ -707,7 +652,6 @@ IMPORTER_PARM_ORDER = (
     "flux_variant",
     "flux_version",
     "lib_item",
-    "lib_version",
     "free_path",
 )
 
