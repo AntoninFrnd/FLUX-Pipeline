@@ -4,6 +4,7 @@
 # Inside one publish folder <dest> (the {variant} folder):
 #   vNNN/<base>_vNNN<ext>         the version, written once, never overwritten;
 #                                 a frame sequence is the frames of its pattern inside vNNN/
+#   vNNN/~flux_tmp_writing<ext>   a software is writing this version in place: it is not a version yet
 #   live/<base>_live<ext>         LIVE, one per extension, in one of three forms:
 #     layer  (.usd .usda .usdc)   ~1 KB USD layer that sublayers the version (usd_pointer.py)
 #     copy   (other single files) full copy of the version + sidecar <base>_live<ext>.flux.json
@@ -61,6 +62,8 @@ LINK_SUFFIX = ".link"
 META_SUFFIX = ".flux.json"
 TMP_PREFIX = "~flux_tmp_"  # hidden from every listing
 LOCK_NAME = f"{TMP_PREFIX}live"  # append_lock adds ".lock"
+WRITING_NAME = f"{TMP_PREFIX}writing"
+LAYERED = "_layered"  # stands for the extension of a USD in several layers, which is not known when it is reserved
 
 DEFAULT_LINK_THRESHOLD_GB = 2.0
 MAX_VERSION_TRIES = 10000
@@ -105,6 +108,41 @@ class _PreparedLive:
     ext: str
     mode: str
     notes: dict[str, str]
+
+
+# ── A version written in place ─────────────────────────────────────────────────
+
+
+def start_version(folder: Path, ext: str) -> bool:
+    """Mark the version of *ext* in this vNNN/ as not finished; False when another writer already has it.
+
+    The mark is a file, so every machine reads it. `write_live` removes it once the version is whole. A writer that
+    crashed leaves it: its half version is never taken, and the next ones get the numbers after it.
+    """
+    try:
+        with open(_writing_mark(folder, ext), "x", encoding="utf-8") as mark:
+            mark.write(utc_now())
+    except FileExistsError:
+        return False
+    return True
+
+
+def is_unfinished(folder: Path, ext: str) -> bool:
+    """True while the version of *ext* in this vNNN/ is being written, or when its writer crashed."""
+    if ext.lower() in LAYER_EXTS and _writing_mark(folder, LAYERED).exists():
+        return True
+    return _writing_mark(folder, ext).exists()
+
+
+def finish_version(folder: Path, ext: str) -> None:
+    """The version of *ext* in this vNNN/ is whole, or gone."""
+    _writing_mark(folder, ext).unlink(missing_ok=True)
+    if ext.lower() in LAYER_EXTS:
+        _writing_mark(folder, LAYERED).unlink(missing_ok=True)
+
+
+def _writing_mark(folder: Path, ext: str) -> Path:
+    return folder / f"{WRITING_NAME}{ext.lower()}"
 
 
 # ── Writing ────────────────────────────────────────────────────────────────────
@@ -157,6 +195,7 @@ def write_live(
     try:
         if not version_file.exists():
             raise FileNotFoundError(f"missing version {version_file}")
+        finish_version(version_dir(dest, ver, padding), ext)
         folder.mkdir(parents=True, exist_ok=True)
 
         # The slow part, copying, stays outside the lock.
@@ -377,7 +416,7 @@ def rel_from_live(dest: Path, target: Path) -> str:
 def _claim_version(copy: Path, dest: Path, base: str, ext: str, ver: int, padding: int) -> tuple[Path, int]:
     for number in range(ver, ver + MAX_VERSION_TRIES):
         target = version_file(dest, base, number, ext, padding)
-        if target.exists():
+        if target.exists() or is_unfinished(target.parent, ext):
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         try:

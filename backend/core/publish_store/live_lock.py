@@ -72,7 +72,7 @@ def lock_live(dest: Path, base: str, version: str, *, by: str, reason: str, acce
     number = parse_version(version.strip().lower()) or 0
     holding = [ext for ext, versions in published.items() if number in versions]
     if not holding:
-        raise ValueError(f"Version inconnue : {version}")
+        raise ValueError(_why_not_there(dest, number, version))
     missing = {ext: versions for ext, versions in published.items() if number not in versions}
     label = published[holding[0]][number].version
     if missing and not accept_missing:
@@ -102,14 +102,30 @@ def lock_over(published: Path) -> lp.LiveLock | None:
 
 
 def _published(dest: Path, base: str) -> Published:
-    """Every version of every extension, by reading the names in the vNNN/ folders."""
+    """Every finished version of every extension, by reading the names in the vNNN/ folders."""
     found: Published = {}
     for number, folder in version_dirs(dest):
-        for path in folder.iterdir():
-            version = _version_file(path, base)
-            if version is not None:
-                found.setdefault(version.ext, {})[number] = version
+        for ext, version in _version_files(folder, base).items():
+            if not lp.is_unfinished(folder, ext):
+                found.setdefault(ext, {})[number] = version
     return found
+
+
+def _version_files(folder: Path, base: str) -> dict[str, lp.VersionFile]:
+    """The file of each extension in one vNNN/ folder, finished or not."""
+    files: dict[str, lp.VersionFile] = {}
+    for path in folder.iterdir():
+        version = _version_file(path, base)
+        if version is not None:
+            files[version.ext] = version
+    return files
+
+
+def _why_not_there(dest: Path, number: int, asked: str) -> str:
+    for candidate, folder in version_dirs(dest):
+        if candidate == number and any(folder.glob(f"{lp.WRITING_NAME}*")):
+            return f"{folder.name} n'est pas terminée : un logiciel l'écrit, ou s'est arrêté avant la fin"
+    return f"Version inconnue : {asked}"
 
 
 def _version_file(path: Path, base: str) -> lp.VersionFile | None:

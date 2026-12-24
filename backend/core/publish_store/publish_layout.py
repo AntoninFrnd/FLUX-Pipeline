@@ -110,13 +110,16 @@ def highest_version_any(folder: Path, base: str) -> int:
 
 
 def _has_ext(folder: Path, ext: str) -> bool:
-    """True when vNNN/ holds a file of *ext*, in-flight temp files aside."""
-    for path in folder.iterdir():
-        if not path.is_file() or lp.is_temp_name(path.name):
-            continue
+    """True when vNNN/ holds a file of *ext*, or is reserved for one."""
+    for path in _written_files(folder):
         if path.name.lower().endswith(ext.lower()):
             return True
-    return False
+    return lp.is_unfinished(folder, ext)
+
+
+def _written_files(folder: Path) -> list[Path]:
+    """The files of a vNNN/, in-flight temp files aside."""
+    return [path for path in folder.iterdir() if path.is_file() and not lp.is_temp_name(path.name)]
 
 
 # ── writers ─────────────────────────────────────────────────────────────────────
@@ -157,20 +160,18 @@ def reserve_version(dest_folder: Path, base: str, ext: str, *, padding: int = DE
     """Version number for a writer that renders straight to disk (ROP, script save).
 
     Returns the first N whose vNNN/<base>_vNNN.ext and vNNN/ frames of *ext* are both free,
-    and creates vNNN/. The writer targets that folder, then calls finalize_rendered_version.
+    and creates vNNN/. The writer targets that folder, then calls finalize_rendered_version, or
+    discard_rendered_version: until then nobody takes the version for a finished one.
     """
     ensure_dir(dest_folder)
     highest_flat = highest_flat_version(dest_folder, base, ext)
     highest_sequence = highest_sequence_version(dest_folder, base, ext)
     ver = max(highest_flat, highest_sequence) + 1
     while True:
-        folder = sequence_folder(dest_folder, base, ver, padding)
-        file_taken = flat_version_path(dest_folder, base, ver, ext, padding).exists()
-        if not file_taken and not (folder.is_dir() and _has_ext(folder, ext)):
-            break
+        folder = ensure_dir(sequence_folder(dest_folder, base, ver, padding))
+        if not _has_ext(folder, ext) and lp.start_version(folder, ext):
+            return ver
         ver += 1
-    ensure_dir(sequence_folder(dest_folder, base, ver, padding))
-    return ver
 
 
 def reserve_layered_version(dest_folder: Path, base: str, *, padding: int = DEFAULT_PADDING) -> int:
@@ -182,7 +183,8 @@ def reserve_layered_version(dest_folder: Path, base: str, *, padding: int = DEFA
     """
     ensure_dir(dest_folder)
     ver = highest_sequence_version(dest_folder, base) + 1
-    ensure_dir(sequence_folder(dest_folder, base, ver, padding))
+    while not lp.start_version(ensure_dir(sequence_folder(dest_folder, base, ver, padding)), lp.LAYERED):
+        ver += 1
     return ver
 
 
@@ -207,7 +209,7 @@ def finalize_rendered_version(
         version_path = sequence_folder(dest_folder, base, ver, padding)
     else:
         version_path = flat_version_path(dest_folder, base, ver, ext, padding)
-    if not version_path.exists() or (is_sequence and not any(version_path.iterdir())):
+    if not version_path.exists() or (is_sequence and not _written_files(version_path)):
         log.warning("Rendered version missing, LIVE not updated: %s", version_path)
         return None
 
@@ -222,14 +224,20 @@ def finalize_rendered_version(
 def discard_rendered_version(
     dest_folder: Path, base: str, ext: str, ver: int, *, is_sequence: bool = False, padding: int = DEFAULT_PADDING
 ) -> None:
-    """Remove the partial output of a failed writer for a reserved version."""
+    """Remove the partial output of a failed writer for a reserved version.
+
+    What a software still holds stays on disk, and stays marked as not finished.
+    """
     folder = sequence_folder(dest_folder, base, ver, padding)
     target = folder if is_sequence else flat_version_path(dest_folder, base, ver, ext, padding)
     try:
-        if target.is_dir():
+        if is_sequence:
             shutil.rmtree(target, ignore_errors=True)
-        elif target.exists():
-            target.unlink()
+            if target.exists():
+                lp.start_version(target, ext)
+        else:
+            target.unlink(missing_ok=True)
+            lp.finish_version(folder, ext)
     except OSError as exc:
         log.warning("Could not remove failed output %s: %s", target, exc)
 
@@ -247,10 +255,13 @@ def rendered_problem(dest_folder: Path, base: str, ext: str, ver: int, *, is_seq
     A software can answer "done" after writing nothing, or an empty file: that version is removed here.
     """
     version_path = flat_version_path(dest_folder, base, ver, ext)
-    rendered = list(version_path.parent.glob("*" if is_sequence else version_path.name))
+    folder = version_path.parent
+    rendered = _written_files(folder) if folder.is_dir() else []
+    if not is_sequence:
+        rendered = [path for path in rendered if path == version_path]
     problem = "" if rendered else "Le logiciel n'a écrit aucun fichier : rien n'est publié."
     for path in rendered:
-        if path.is_file() and path.stat().st_size == 0:
+        if path.stat().st_size == 0:
             problem = f"Le logiciel a écrit un fichier vide ({path.name}) : rien n'est publié."
 
     if problem:

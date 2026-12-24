@@ -7,6 +7,14 @@ from pathlib import Path
 from unittest import mock
 
 from core.publish_store import live_lock
+from core.publish_store import live_pointer as lp
+from core.publish_store.publish_layout import (
+    discard_rendered_version,
+    finalize_rendered_version,
+    rendered_problem,
+    reserve_layered_version,
+    reserve_version,
+)
 from dcc.nuke import nuke_publish
 from features.publisher.api import live_lock_of
 
@@ -59,6 +67,86 @@ class NukeSequence(_Task):
             reply = nuke_publish.publish_from_nuke("proj", BASE, ".exr", is_sequence=True)
         self.assertFalse(reply["ok"])
         self.assertFalse((self.dest / "v001").exists())
+
+
+class BeingWritten(_Task):
+    def start(self, ext: str, text: str = "partial") -> int:
+        number = reserve_version(self.dest, BASE, ext)
+        self.write_version(f"v{number:03d}/{BASE}_v{number:03d}{ext}", text)
+        return number
+
+    def test_neither_newest_nor_lock_nor_unlock_takes_it(self) -> None:
+        self.publish(".abc")
+        self.lock("v001")
+        number = self.start(".abc")
+        self.assertEqual(live_lock.read_state(self.dest, BASE).newest, "v001")
+        with self.assertRaisesRegex(ValueError, "v002 n'est pas terminée"):
+            self.lock("v002")
+
+        live_lock.unlock_live(self.dest, BASE, by="EVE")
+        self.assertEqual(self.live(".abc"), "v001")
+
+        finalize_rendered_version(self.dest, BASE, ".abc", number)
+        self.assertEqual((self.live(".abc"), live_lock.read_state(self.dest, BASE).newest), ("v002", "v002"))
+        self.assertEqual(list(self.dest.rglob(f"{lp.TMP_PREFIX}*")), [])
+
+    def test_a_finished_version_waits_for_the_unlock(self) -> None:
+        self.publish(".abc")
+        self.lock("v001")
+        finalize_rendered_version(self.dest, BASE, ".abc", self.start(".abc"))
+        self.assertEqual((self.live(".abc"), live_lock.read_state(self.dest, BASE).newest), ("v001", "v002"))
+
+    def test_the_other_formats_of_the_version_count(self) -> None:
+        self.start(".exr")
+        self.publish(".mov")
+        self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["mov"])
+
+    def test_a_crash_leaves_a_version_that_blocks_nobody(self) -> None:
+        """The writer is gone, its half file stays: never taken, and the next publishes go past it."""
+        self.publish(".abc")
+        self.start(".abc")
+        self.assertEqual(self.publish(".abc")[1], 3)
+        self.assertEqual(reserve_version(self.dest, BASE, ".abc"), 4)
+        self.lock("v003")
+        live_lock.unlock_live(self.dest, BASE, by="EVE")
+        self.assertEqual(self.live(".abc"), "v003")
+
+    def test_a_layered_usd(self) -> None:
+        self.publish(".abc")
+        number = reserve_layered_version(self.dest, BASE)
+        root = self.write_version(f"v{number:03d}/{BASE}.usda")
+        self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["abc"])
+        lp.write_live(self.dest, BASE, ".usda", root.parent, number, lp.MODE_LAYER, layer_target=f"v002/{root.name}")
+        self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["abc", "usda"])
+
+    def test_two_writers_never_share_a_number(self) -> None:
+        self.assertEqual([reserve_version(self.dest, BASE, ".exr") for _ in range(3)], [1, 2, 3])
+        self.assertEqual(self.publish(".exr")[1], 4)
+
+        self.dest = self.root / "same_moment"
+        with mock.patch("core.publish_store.publish_layout.highest_sequence_version", return_value=0):
+            self.assertEqual([reserve_layered_version(self.dest, BASE) for _ in range(2)], [1, 2])
+
+    def test_a_writer_that_wrote_nothing(self) -> None:
+        for is_sequence in (False, True):
+            with self.subTest(is_sequence=is_sequence):
+                number = reserve_version(self.dest, BASE, ".exr")
+                self.assertIsNone(finalize_rendered_version(self.dest, BASE, ".exr", number, is_sequence=is_sequence))
+                self.assertIn("aucun fichier", rendered_problem(self.dest, BASE, ".exr", number, is_sequence=is_sequence))
+                self.assertFalse(self.dest.exists())
+
+    def test_a_failed_file_still_held_stays_unfinished(self) -> None:
+        self.publish(".abc")
+        number = self.start(".abc")
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError("held by the software")):
+            discard_rendered_version(self.dest, BASE, ".abc", number)
+        self.assertEqual(live_lock.read_state(self.dest, BASE).newest, "v001")
+
+        frames = reserve_version(self.dest, BASE, ".exr")
+        self.write_version(f"v{frames:03d}/{BASE}_v{frames:03d}.1001.exr")
+        with mock.patch("core.publish_store.publish_layout.shutil.rmtree"):
+            discard_rendered_version(self.dest, BASE, ".exr", frames, is_sequence=True)
+        self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["abc"])
 
 
 if __name__ == "__main__":
