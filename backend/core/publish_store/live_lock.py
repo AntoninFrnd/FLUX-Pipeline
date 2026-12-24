@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from flux_naming.naming import is_version_label, parse_version
@@ -90,12 +90,43 @@ def unlock_live(dest: Path, base: str, *, by: str) -> None:
 
 
 def lock_over(published: Path) -> lp.LiveLock | None:
-    """The lock that kept LIVE away from the version just *published* (its file or folder), None when LIVE moved."""
+    """The lock that kept LIVE away from the version just *published*, None when LIVE moved.
+
+    *published* is what a publish answers: the LIVE it moved, else the version (a file, a frame pattern, a folder of
+    tiles). The version of the answer is the one LIVE stays on for this format: each format has its own number.
+    """
     for folder in (published, published.parent):
         if is_version_label(folder.name) and folder.name != LIVE_LABEL:
-            lock = lp.read_lock(folder.parent)
-            return lock if lock is not None and lock.version != folder.name else None
+            return _lock_over_version(published, folder)
     return None
+
+
+def _lock_over_version(published: Path, folder: Path) -> lp.LiveLock | None:
+    dest = folder.parent
+    lock = lp.read_lock(dest)
+    if lock is None:
+        return None
+
+    name = published.name
+    if published == folder:
+        name = min((path.name for path in folder.iterdir()), default="")
+    base, ext = _split_name(name, folder.name)
+    live = lp.read_live(dest, base, ext)
+    kept_on = live["version"] if live else None
+    if kept_on == folder.name:
+        return None
+    return replace(lock, version=kept_on or lock.version)
+
+
+def _split_name(name: str, label: str) -> tuple[str, str]:
+    """(base, extension) of a file or frame pattern of the version *label*; the element goes with the extension."""
+    base, version, after = name.partition(f"_{label}")
+    if not version:  # the root of a layered USD
+        return Path(name).stem, Path(name).suffix
+    known = _AFTER_VERSION.fullmatch(after)
+    if known is None:
+        return base, lp.full_ext(after)
+    return base, (known["element"] or "") + known["ext"]
 
 
 # ── Versions on disk ───────────────────────────────────────────────────────────

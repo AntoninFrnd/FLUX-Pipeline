@@ -149,5 +149,52 @@ class BeingWritten(_Task):
         self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["abc"])
 
 
+class KeptBehind(_Task):
+    def test_each_format_answers_for_itself(self) -> None:
+        for ext, count in ((".usda", 3), (".abc", 2)):
+            for _ in range(count):
+                self.publish(ext)
+        self.lock("v003", accept_missing=True)
+        path, number = self.publish(".abc")
+        self.assertEqual((number, self.live(".abc")), (3, "v002"))
+        self.assertEqual(live_lock_of([path]), {"version": "v002", "by": "EVE", "reason": "v002 is broken"})
+
+    def test_a_format_already_on_the_locked_version_is_not_behind(self) -> None:
+        path = self.publish(".usda")[0]
+        self.lock("v001")
+        self.assertIsNone(live_lock_of([path, self.dest / "v001" / f"{BASE}_v001.usda"]))
+
+    def test_names_that_are_not_a_file(self) -> None:
+        """What the writers answer for a sequence: a frame pattern, or the folder of the tiles."""
+        for number in (1, 2):
+            label = f"v{number:03d}"
+            self.write_version(f"{label}/{BASE}_{label}.1001.exr", "tile")
+            finalize_rendered_version(
+                self.dest, BASE, ".exr", number, is_sequence=True, pattern=f"{BASE}_{label}.<UDIM>.exr"
+            )
+            if number == 1:
+                self.lock("v001")
+        for token in ("%04d", "$F4", "<UDIM>", "####"):
+            self.assertIsNotNone(live_lock_of([self.dest / "v002" / f"{BASE}_v002.{token}.exr"]), token)
+            self.assertIsNone(live_lock_of([self.dest / "v001" / f"{BASE}_v001.{token}.exr"]), token)
+        self.assertIsNotNone(live_lock_of([self.dest / "v002"]))
+        self.assertIsNone(live_lock_of([self.dest / "v001"]))
+
+    def test_an_element_and_a_layered_usd(self) -> None:
+        for number in (1, 2):
+            label = f"v{number:03d}"
+            element = self.write_version(f"{label}/{BASE}_{label}_hero01.usda")
+            root = self.write_version(f"{label}/{BASE}.usd")
+            lp.write_live(self.dest, BASE, "_hero01.usda", element, number, lp.MODE_LAYER)
+            lp.write_live(
+                self.dest, BASE, ".usd", root.parent, number, lp.MODE_LAYER, layer_target=f"{label}/{root.name}"
+            )
+            if number == 1:
+                self.assertIsNone(live_lock_of([element, root]))
+                self.lock("v001")
+        self.assertEqual(live_lock_of([element])["version"], "v001")
+        self.assertEqual(live_lock_of([root])["version"], "v001")
+
+
 if __name__ == "__main__":
     unittest.main()
