@@ -4,6 +4,21 @@
   <!-- This file IS the source; shelf install copies it to houdiniX.Y/toolbar.  -->
   <!-- Edit here, then reinstall the Houdini shelf from the FLUX Shelf Manager. -->
 
+  <tool name="flux_tool_window" label="FLUX" icon="BUTTONS_list">
+    <helpText><![CDATA[Import an asset or a shot, publish the selected node: USD and classic formats.]]></helpText>
+    <script scriptType="python"><![CDATA[
+import sys
+
+# Written by the shelf install: the FLUX of this machine.
+BACKEND = r"__BACKEND__"
+if BACKEND not in sys.path:
+    sys.path.append(BACKEND)
+from dcc.flux_window import houdini_host
+
+houdini_host.open_window()
+]]></script>
+  </tool>
+
   <tool name="flux_tool_import" label="FLUX Import" icon="opdef:/Lop/flux_importer?IconSVG">
     <helpText><![CDATA[Import a FLUX publish (asset, component, set). LOP in /stage, SOP in a geo network.]]></helpText>
     <script scriptType="python"><![CDATA[
@@ -217,6 +232,7 @@ if choice < len(actions):
   </tool>
 
   <toolshelf name="flux" label="FLUX">
+    <memberTool name="flux_tool_window"/>
     <memberTool name="flux_tool_import"/>
     <memberTool name="flux_tool_export"/>
     <memberTool name="flux_tool_shot"/>

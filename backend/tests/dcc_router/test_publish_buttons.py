@@ -46,10 +46,14 @@ class PublishButtonTests(routes.UsdPublishRouteCase):
         self.assertEqual({key: scene[key] for key in ENTITY}, ENTITY)
         self.assertEqual(scene["steps"], {"model": "geo", "look": "shading", "rig": "rig"})
 
-        for unknown in ("", str(self.root.parent / "untitled.hip"), "demo_sq010_sh0010_anim_blocking_main.ma"):
+        for unknown in ("", str(self.root.parent / "untitled.hip")):
             with self.subTest(unknown):
                 scene = flux_client.guess_scene(unknown)
                 self.assertEqual((scene["project"], scene["name"], scene["step"]), ("last", "", ""))
+
+    def test_a_shot_scene_fills_the_shot(self):
+        scene = flux_client.guess_scene("demo_sq010_sh0020_anim_blocking_main.ma")
+        self.assertEqual((scene["name"], scene["seq"], scene["shot"], scene["step"]), ("", "010", "0020", "anim"))
 
     def test_the_publish_name_comes_from_flux(self):
         self.assertEqual(flux_client.publish_name(ENTITY), routes.NAME)

@@ -45,7 +45,7 @@ def _route(name: str, tag: str, prefix: str = "", module: str = "") -> Router:
 # folders (where the files go, and the project settings file), production (the assets and shots everything is
 # attached to), settings (the options of the team and of the workstation), system (logs, updates, cleanup).
 BRICKS: tuple[Brick, ...] = (
-    Brick("dcc", routers=(_route("dcc", "DCC"),)),
+    Brick("dcc", routers=(_route("dcc", "DCC"), _route("dcc_window", "DccWindow", "/dcc-window"))),
     Brick("work", "flux_work", (_route("work", "Work"),)),
     Brick("publisher", "flux_publisher", (_route("publish", "Publisher"),), ("flux_actions.flow_nodes.dcc_publish",)),
     Brick(

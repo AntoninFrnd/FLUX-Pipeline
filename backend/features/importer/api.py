@@ -30,6 +30,7 @@ from flux_importer import (
 from flux_importer import summary as import_update_summary
 from flux_naming.constants import LIVE_LABEL
 
+from features.importer.entity_files import find_entity_files
 from features.importer.library_import import (
     importer_source_for_file,
     library_items,
@@ -43,6 +44,7 @@ __all__ = [
     "ENTITY_KEYS",
     "USD_EXTS",
     "entity_base",
+    "find_entity_files",
     "get_available_variants",
     "get_available_versions",
     "get_file_info",

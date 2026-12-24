@@ -580,6 +580,7 @@ async def houdini_import_move_to_local(req: HoudiniMoveToLocalRequest) -> JsonDi
 
 class HoudiniFluxImporterCreateRequest(BaseModel):
     project: str = ""
+    houdini_port: int | None = None  # the Houdini that asked (several can run)
     # Entity, with the path_to_tokens keys: type/name for an asset, [ep/]seq/shot for a shot.
     type: str = ""
     name: str = ""
@@ -686,6 +687,9 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
     Resolves the concrete file backend-side so the node can fall back to a native
     importer when the flux_importer HDA is not registered in the running Houdini.
     """
+
+    if req.houdini_port:
+        dcc_instances.set_active_port("Houdini", req.houdini_port)
 
     # Backend-side entity → absolute path (fallback for when the HDA is absent).
     entity = _entity_of(req)
@@ -1082,9 +1086,7 @@ async def _publish_usd(req: UsdPublishBody, software: str, ask: _AskSoftware) ->
 async def guess_usd_publish(scene: str = "") -> JsonDict:
     """What the open scene is named after, to fill the publish buttons of Maya and Houdini; "" where unknown."""
     slots = naming.parse_filename(Path(scene).name) or {}
-    if slots.get("is_shot"):
-        slots = {}
-    entity = {key: slots.get(key, "") for key in ("type", "name", "step", "task", "variant")}
+    entity = {key: slots.get(key, "") for key in ("type", "name", "ep", "seq", "shot", "step", "task", "variant")}
     return {"project": _project_of(scene), **entity, "steps": publisher_api.usd_steps()}
 
 
