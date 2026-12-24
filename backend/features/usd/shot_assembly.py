@@ -159,7 +159,11 @@ def _sources(situation: _Situation, chosen: _Choices) -> tuple[dict[str, Publish
 def _loaded_lines(situation: _Situation, chosen: _Choices) -> Iterator[str]:
     """The lines to load, those of one department in the order of their strength."""
     lines = situation.lines
-    animated = {lines[key].publishes.element for key in chosen if key in lines and lines[key].replaces_others}
+    animated: set[str] = set()
+    for key in chosen:
+        if key in lines and lines[key].replaces_others:
+            animated.add(lines[key].publishes.element)
+
     for key, line in lines.items():
         if key == SEQUENCE_DECOR and not situation.casting.uses_sequence:
             continue

@@ -195,6 +195,8 @@ def _read_state(entry: Path) -> AssemblyState | None:
     notes = assembling.read_notes(entry)
     if notes is None:
         return None
-    copies = [DecorCopy(name, copy["asset"], dict(copy["variants"])) for name, copy in notes["copies"].items()]
-    copies.sort(key=lambda copy: copy.name)
+
+    copies: list[DecorCopy] = []
+    for name, copy in sorted(notes["copies"].items()):
+        copies.append(DecorCopy(name, copy["asset"], dict(copy["variants"])))
     return AssemblyState(tuple(copies), dict(notes["versions"]), dict(notes["waiting"]))

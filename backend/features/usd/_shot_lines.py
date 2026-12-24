@@ -112,7 +112,12 @@ def _published_tasks(project: Path, step: FileTokens) -> list[str]:
 def _folders(parent: Path) -> list[str]:
     if not parent.is_dir():
         return []
-    return [folder.name for folder in parent.iterdir() if folder.is_dir() and folder.name not in RESERVED_DIRS]
+
+    names: list[str] = []
+    for folder in parent.iterdir():
+        if folder.is_dir() and folder.name not in RESERVED_DIRS:
+            names.append(folder.name)
+    return names
 
 
 def _elements(folder: Path, base: str) -> list[str]:

@@ -196,12 +196,12 @@ def put_in_place(files: list[str], entry: Path, is_current: Callable[[], bool]) 
         if not is_current():
             return None
         # The one to open last: it must never load a file that is not there yet.
-        others = [_move(Path(file), entry.parent) for file in files[1:]]
-        return [_move(Path(files[0]), entry.parent), *others]
+        others = [_move(file, entry.parent) for file in files[1:]]
+        return [_move(files[0], entry.parent), *others]
 
 
-def _move(file: Path, folder: Path) -> str:
-    target = folder / file.name
+def _move(file: str, folder: Path) -> str:
+    target = folder / Path(file).name
     retry_refused(lambda: os.replace(file, target))
     return str(target)
 
