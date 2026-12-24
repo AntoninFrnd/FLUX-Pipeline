@@ -45,15 +45,27 @@ from flux_runtime.files import replace_text
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel, Field
 
-from flux_flows.core import pages, patterns, resolver
-from flux_flows.infrastructure import events, locations, page_store, runs, store
-from flux_flows.services import board_mentions, board_templates, dcc_nodes, engine, page_data, page_inputs, page_links, rights, scheduler, team_commands, validate
 from flux_flows.bridges import extension, flow_templates, installer
+from flux_flows.core import pages, patterns, resolver
 from flux_flows.core.model import Flow, FlowSchemaError, parse_flow, to_document, v1_limit_issues
+from flux_flows.core.ports import Audience, PortsNotPluggedError, ProjectSetupError, plugged_ports
+from flux_flows.infrastructure import events, locations, page_store, runs, store
+from flux_flows.infrastructure.store import FlowStoreError
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
-from flux_flows.core.ports import Audience, PortsNotPluggedError, ProjectSetupError, plugged_ports
-from flux_flows.infrastructure.store import FlowStoreError
+from flux_flows.services import (
+    board_mentions,
+    board_templates,
+    dcc_nodes,
+    engine,
+    page_data,
+    page_inputs,
+    page_links,
+    rights,
+    scheduler,
+    team_commands,
+    validate,
+)
 
 log = get_logger("flows.router")
 

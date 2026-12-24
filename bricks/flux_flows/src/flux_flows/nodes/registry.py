@@ -31,8 +31,8 @@ from typing import Any, cast
 from flux_runtime.logs import get_logger
 
 from flux_flows.core.model import NODE_TYPE_RE
-from flux_flows.nodes.contract import Value, Values
 from flux_flows.core.types import catalog_types, is_valid_type
+from flux_flows.nodes.contract import Value, Values
 
 FAMILIES: tuple[str, ...] = (
     "event",

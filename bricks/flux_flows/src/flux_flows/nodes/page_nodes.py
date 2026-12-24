@@ -10,12 +10,12 @@ import asyncio
 from pathlib import Path
 from typing import cast
 
-from flux_flows.services import page_data, page_inputs
 from flux_flows.core.model import Node
+from flux_flows.infrastructure.store import FlowStoreError
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import EXEC_KEY, NodeContext, NodeError, Values
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.infrastructure.store import FlowStoreError
+from flux_flows.services import page_data, page_inputs
 
 _PAGE = port("page", "str", "Id de la page TOOL", "TOOL page id", "team", required=True)
 _COLL = port(

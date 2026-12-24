@@ -20,8 +20,8 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
-from flux_flows.nodes.contract import NodeError
 from flux_flows.core.ports import plugged_ports
+from flux_flows.nodes.contract import NodeError
 
 UNKNOWN_TOKEN = "E_UNKNOWN_TOKEN"
 PARAM_INVALID = "E_PARAM_INVALID"

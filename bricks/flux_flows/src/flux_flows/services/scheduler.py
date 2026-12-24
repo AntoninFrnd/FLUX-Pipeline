@@ -45,10 +45,10 @@ from typing import Any, cast
 from dcc import api as dcc_api
 from flux_runtime.files import read_shared_text, replace_text
 
-from flux_flows.infrastructure import events, hosts, runs
-from flux_flows.services.engine import Run
 from flux_flows.core.model import Flow
 from flux_flows.core.ports import plugged_ports
+from flux_flows.infrastructure import events, hosts, runs
+from flux_flows.services.engine import Run
 
 log = logging.getLogger("flux.flows.scheduler")
 
@@ -878,8 +878,8 @@ def page_data_folders(page: str, collection: str, project: str | None) -> list[t
     A project flow: its project. A team / perso flow: the team page; a collection `per:
     project` of it is watched in every project that has the page data folder."""
     from flux_flows.infrastructure import locations, page_store  # noqa: PLC0415
-    from flux_flows.services import page_data  # noqa: PLC0415
     from flux_flows.infrastructure.store import FlowStoreError  # noqa: PLC0415
+    from flux_flows.services import page_data  # noqa: PLC0415
 
     if project:
         folder, _, _ = page_data.locate(page, collection, project)

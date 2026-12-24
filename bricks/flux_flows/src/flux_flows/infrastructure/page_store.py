@@ -29,9 +29,9 @@ from typing import Any, TypedDict
 from flux_runtime.files import read_shared_text, replace_text
 from flux_runtime.json_files import append_jsonl, append_lock, read_jsonl
 
-from flux_flows.infrastructure import store
 from flux_flows.core.model import NAME_RE
 from flux_flows.core.pages import SCOPES, FlowInfo, Page, PageSchemaError, dump_page, load_page_text
+from flux_flows.infrastructure import store
 from flux_flows.infrastructure.store import FlowStoreError, free_stamp
 
 SUFFIX = ".yml"

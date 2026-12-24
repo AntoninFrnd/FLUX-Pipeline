@@ -14,11 +14,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from flux_flows.infrastructure import locations, runs, store
-from flux_flows.services import engine, rights
 from flux_flows.core.model import Flow, InterfaceInput
+from flux_flows.infrastructure import locations, runs, store
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.data import cast_literal
+from flux_flows.services import engine, rights
 
 LIST_SEPARATOR = ","
 

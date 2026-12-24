@@ -12,10 +12,10 @@ from typing import cast
 
 from flux_runtime.files import path_exists_safe
 
+from flux_flows.core.patterns import PatternError, matches
 from flux_flows.nodes.common import as_path
 from flux_flows.nodes.contract import EXEC_KEY, NodeContext, NodeError, Value, Values
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.core.patterns import PatternError, matches
 
 MAX_CASES = 8
 

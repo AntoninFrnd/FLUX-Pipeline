@@ -17,10 +17,10 @@ from typing import Any, cast
 from dcc import api as dcc_api
 
 from flux_flows.bridges.session import RUN_SOFTS, Session
+from flux_flows.core.ports import plugged_ports
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeContext, NodeError, Value, Values
 from flux_flows.nodes.registry import Port, flow_node, port
-from flux_flows.core.ports import plugged_ports
 
 
 def client_for(session: object, soft: str) -> Any:  # noqa: ANN401  <six client classes, no shared base>

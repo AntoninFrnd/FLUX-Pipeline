@@ -16,11 +16,11 @@ from datetime import datetime, timedelta
 from pathlib import Path, PurePath
 from typing import cast
 
+from flux_flows.core.patterns import PatternError, mask
+from flux_flows.core.ports import plugged_ports
 from flux_flows.nodes.common import as_bool, as_list, as_path
 from flux_flows.nodes.contract import NodeContext, NodeError, Value, Values
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.core.patterns import PatternError, mask
-from flux_flows.core.ports import plugged_ports
 
 FOREACH_BEGIN = "operator.foreach_begin"
 FOREACH_END = "operator.foreach_end"

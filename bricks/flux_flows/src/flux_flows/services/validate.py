@@ -29,12 +29,21 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any, cast
 
 from flux_flows.core import patterns, resolver
-from flux_flows.core.model import SUBNET_TYPE, Flow, FlowSchemaError, Link, Node, iter_nodes, parse_flow, v1_limit_issues
+from flux_flows.core.model import (
+    SUBNET_TYPE,
+    Flow,
+    FlowSchemaError,
+    Link,
+    Node,
+    iter_nodes,
+    parse_flow,
+    v1_limit_issues,
+)
+from flux_flows.core.ports import ProjectSetupError, plugged_ports
+from flux_flows.core.types import can_connect
 from flux_flows.nodes import registry
 from flux_flows.nodes.data import VALUE_TYPES, cast_literal
 from flux_flows.nodes.registry import NodeSpec, Port, flag_on
-from flux_flows.core.ports import ProjectSetupError, plugged_ports
-from flux_flows.core.types import can_connect
 
 ERROR, WARNING = "error", "warning"
 MIN_EVERY_S = 5  # hard minimum of a scan (01 §8, E_PARAM_INVALID below)

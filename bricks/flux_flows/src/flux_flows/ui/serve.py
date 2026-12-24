@@ -18,8 +18,8 @@ from pathlib import Path
 import uvicorn
 from fastapi import FastAPI
 
-from flux_flows.services import scheduler
 from flux_flows.core.ports import ApiGuard, PortsNotPluggedError, plugged_ports
+from flux_flows.services import scheduler
 from flux_flows.ui.router import router
 
 HOST = "127.0.0.1"

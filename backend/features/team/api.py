@@ -22,9 +22,9 @@ from typing import Any
 
 from core import paths
 from core.project_setup import setup_path
-from flux_flows.services import page_data
 from flux_flows.core.pages import Access, DataSpec, page_for
 from flux_flows.infrastructure.store import FlowStoreError
+from flux_flows.services import page_data
 from flux_team import (
     FIELDS,
     GENERAL,

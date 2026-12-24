@@ -30,8 +30,8 @@ from typing import Any
 import yaml
 from flux_core import CommandBase, OutputRef, get_command, load_action
 from flux_core.buffers import ActionBuffer, CommandBuffer, ParameterBuffer
-from flux_flows.infrastructure import store
 from flux_flows.core.model import LABEL_MAX, NAME_RE, RESERVED_NAMES, Flow, dump_flow, parse_flow
+from flux_flows.infrastructure import store
 
 # Layout: one column per step (320 px, node width 240). Inside a column, each command then its
 # data.flow_input feeders, stacked with the editor's node height (v1_adapter.ts).

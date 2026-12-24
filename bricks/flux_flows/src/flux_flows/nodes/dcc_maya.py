@@ -22,10 +22,10 @@ from typing import Any, cast
 from dcc import api as dcc_api
 
 from flux_flows.bridges.session import Session
+from flux_flows.core.ports import plugged_ports
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeContext, NodeError, Value, Values
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.core.ports import plugged_ports
 
 SOFT = "maya"
 _S = dc.session_port(SOFT, "Maya")

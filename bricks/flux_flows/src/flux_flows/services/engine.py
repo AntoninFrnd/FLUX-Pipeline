@@ -48,9 +48,9 @@ from pathlib import Path
 from typing import Any, cast
 
 from flux_flows.core import resolver
-from flux_flows.infrastructure import events, runs
-from flux_flows.services import page_inputs
 from flux_flows.core.model import SUBNET_TYPE, Flow, Node
+from flux_flows.core.ports import FlowJob, JobRefusedError, plugged_ports
+from flux_flows.infrastructure import events, runs
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import EXEC_KEY, NodeContext, NodeError
 from flux_flows.nodes.data import cast_literal
@@ -67,8 +67,8 @@ from flux_flows.nodes.operator import (
 )
 from flux_flows.nodes.registry import NodeSpec
 from flux_flows.nodes.subflow import FLOW_CALL, FLOW_OUTPUT
+from flux_flows.services import page_inputs
 from flux_flows.services.page_inputs import PAGE_NODE
-from flux_flows.core.ports import FlowJob, JobRefusedError, plugged_ports
 
 log = logging.getLogger("flux.flows.engine")
 

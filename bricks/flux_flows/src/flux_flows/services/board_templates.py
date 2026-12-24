@@ -22,10 +22,10 @@ from typing import Any, cast
 
 import yaml
 
-from flux_flows.infrastructure import locations
-from flux_flows.services.page_data import check_fields
 from flux_flows.core.pages import DataSpec
+from flux_flows.infrastructure import locations
 from flux_flows.infrastructure.store import FlowStoreError
+from flux_flows.services.page_data import check_fields
 
 _SPEC = DataSpec(id="board", kind="board")
 _META = ("key", "text_en", "label_en")
