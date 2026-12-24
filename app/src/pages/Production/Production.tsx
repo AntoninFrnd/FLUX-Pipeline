@@ -17,6 +17,8 @@ import type { CreateKind } from './CreateMenu'
 import { usePipe } from '../../hooks/usePipe'
 import { ProductionContracts } from './ProductionContracts'
 import { useTr } from '../../i18n'
+import { makeRef } from '../../lib/contracts'
+import { EntityTabs } from '../usd/EntityTabs'
 
 export type Selection = { kind: 'none' } | { kind: 'asset' | 'group' | 'seq' | 'shot'; id: string }
 // What to open in Production (favorite, home lists, USD page). A shot is given as
@@ -90,9 +92,12 @@ function ProductionNative() {
         const asset = prod.state.assets.find(a => a.id === id)
         const shot = prod.state.shots.find(a => a.id === id)
         if (!asset && !shot) return null
-        return <ProductionTracking key={`${project}:entity:${id}`} project={project} mode={asset ? 'asset' : 'shot'} onlyEntityId={id} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} loading={prod.loading} publishesByTask={prod.publishesByTask}
+        const sequence = prod.state.sequences.find(s => s.id === shot?.seq_id)
+        const entity = asset ? makeRef(project, 'asset', asset.name)
+          : makeRef(project, 'shot', shot!.name, sequence ? makeRef(project, 'sequence', sequence.name) : null)
+        return <EntityTabs key={id} entity={entity} tasks={<ProductionTracking key={`${project}:entity:${id}`} project={project} mode={asset ? 'asset' : 'shot'} onlyEntityId={id} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} loading={prod.loading} publishesByTask={prod.publishesByTask}
           onEdit={() => setDialog('edit')} onNew={openCreate} onSettings={() => setPendingSpec({ step: 'SETTINGS' })} onOpenEntity={openEntity}
-          onOpenDetail={(sel, task, subtask, version) => { setSelection(sel); setPendingSpec({ step: task.name, task: subtask, version }) }} />
+          onOpenDetail={(sel, task, subtask, version) => { setSelection(sel); setPendingSpec({ step: task.name, task: subtask, version }) }} />} />
       }}
       timeline={mode === 'shot' ? <div style={{ flex: 1, overflow: 'auto' }}><ProductionShot state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} onEntityClicked={() => setDialog('edit')} onCreate={openCreate} /></div> : undefined} />
     {dialog === 'new' && <NewProductionDialog key={`${project}:${mode}:${createKind ?? ''}`} initialKind={createKind} project={project} mode={mode} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} onClose={() => setDialog(null)} />}
