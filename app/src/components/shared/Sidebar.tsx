@@ -137,6 +137,8 @@ export function Sidebar({ dccStatus }: Props) {
   }, [pathname, search, productionPinned])
   const productionMode = new URLSearchParams(search).get('mode') ?? localStorage.getItem('flux.production.mode') ?? 'shot'
   const { unreadMentions } = useMentions()
+  // Home carries the mention badge but no mention: with unread ones the activity panel opens over it.
+  const goHome = () => navigate('/', { state: { openActivity: unreadMentions > 0 } })
   const { t } = useI18n()
   const { tr } = useTr()
   const { isVisible: isDccEnabled } = useVisibleDccs()
@@ -885,7 +887,7 @@ export function Sidebar({ dccStatus }: Props) {
     })
     const onProduction = pathname === '/production'
     const sections: RailItem[][] = [
-      [item('home', Home, t('nav.home'), '', '/', { notif: unreadMentions })],
+      [item('home', Home, t('nav.home'), '', '/', { notif: unreadMentions, onClick: goHome })],
       [
         item('production', ClipboardList, t('nav.production'), 'Production', '/production', { active: onProduction }),
         // Assets / Shots only exist in the wide bar otherwise: shown here while on Production.
@@ -920,7 +922,7 @@ export function Sidebar({ dccStatus }: Props) {
       flexShrink: 0,
     }}>
       <div style={{ padding: '10px 0 0' }}>
-        <NavItem icon={Home} label={t('nav.home')} active={pathname === '/'} notif={unreadMentions} notifRed route="/" onClick={() => navigate('/')} />
+        <NavItem icon={Home} label={t('nav.home')} active={pathname === '/'} notif={unreadMentions} notifRed route="/" onClick={goHome} />
       </div>
 
       {/* Three profiles of the pipe (2026-11-06): Production, Team, Fichiers. */}
