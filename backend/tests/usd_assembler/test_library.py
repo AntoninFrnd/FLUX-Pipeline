@@ -41,7 +41,7 @@ class Library(unittest.TestCase):
         self.assertEqual((comp["state"], comp["waiting"]), ("ok", []))
         self.assertEqual(comp["departments"], [{"department": "geometry", "version": "v001"}])
         self.assertEqual((comp["type"], comp["tokens"]), ("char", {"type": "char"}))  # deep link to Production
-        self.assertTrue(comp["live"].endswith("proj_char_utah_component_main.usda"))
+        self.assertTrue(comp["live"].endswith("asset_utah.usda"))
 
     def test_missing_component_folder(self) -> None:
         shutil.rmtree(self.project / "assets" / "char" / "utah" / "usd")

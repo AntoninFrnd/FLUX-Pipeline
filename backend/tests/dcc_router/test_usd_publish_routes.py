@@ -66,7 +66,7 @@ class UsdPublishRouteTests(UsdProjectTestCase):
                 self.assertEqual((reply["success"], reply["version"], reply["live_lock"]), (True, version, None))
                 self.assertEqual((reply["message"], reply["warnings"]), ("Publish réussi", ["one sentence"]))
                 self.assertTrue(Path(reply["dest_path"]).is_file())
-                self.assertEqual(len(reply["component"]["files"]), 2)
+                self.assertEqual(len(reply["component"]["files"]), 3)
                 self.assertEqual(reply["component"]["waiting"], [])
 
     def test_warning_needs_a_reason(self):

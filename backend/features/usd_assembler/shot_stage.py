@@ -22,7 +22,7 @@ from pathlib import Path
 from core.constants import JSON_PRODUCTION
 from core.logger import get_logger
 from core.project_setup import is_project_root, setup_path
-from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_COMPONENT, PRODUCT_STAGE
+from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_STAGE
 from flux_naming.naming import project_token
 
 from features.usd.component_file import find_component
@@ -346,7 +346,7 @@ def _asset_target(project: Path, name: str, version: str = "",
         warnings.append(f"{name} : version epinglee {version} introuvable, suit live")
     if found is None:
         component = find_component(project, name)
-        return (PRODUCT_COMPONENT, component, "") if component is not None else None
+        return ("component", component, "") if component is not None else None
     live = lp.live_path(*found, STAGE_EXT)
     return (PRODUCT_ASSEMBLY, live, "") if live.is_file() else None
 
@@ -554,7 +554,7 @@ def _author(folder: Path, project: Path, seq: str, shot: str, version: str, plan
                 parent.kind = "group"
         # Typeless: the component's root type (SkelRoot for a character) comes through.
         prim = Sdf.PrimSpec(parent, parts[-1], Sdf.SpecifierDef)
-        prim.kind = "component" if c["kind"] == PRODUCT_COMPONENT else "assembly"
+        prim.kind = "component" if c["kind"] == "component" else "assembly"
         prim.referenceList.prependedItems = [Sdf.Reference(rel(c["path"]))]
         if c.get("version"):
             # Readable trace of the pin (ADR 0048); the reference path is what composes.

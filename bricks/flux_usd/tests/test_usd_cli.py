@@ -37,7 +37,7 @@ class CliTests(UsdSceneTestCase):
         )
 
         code, report = self.run_cli("build-component", plan, self.folder / "component")
-        self.assertEqual((code, len(report["files"]), report["findings"]), (0, 2, []))
+        self.assertEqual((code, len(report["files"]), report["findings"]), (0, 3, []))
         geometry.unlink()
         code, report = self.run_cli("build-component", plan, self.folder / "component")
         self.assertEqual((code, report["files"], report["findings"][0]["code"]), (1, [], "unreadable"))
@@ -54,7 +54,7 @@ class CliTests(UsdSceneTestCase):
             with self.subTest(command):
                 plan = self.write(json.dumps(document), "plan.json")
                 code, report = self.run_cli(command, plan, self.folder / command)
-                self.assertEqual((code, len(report["files"]), report["findings"]), (0, 2, []))
+                self.assertEqual((code, len(report["files"]), report["findings"]), (0, 3, []))
                 missing = self.write(
                     json.dumps({**document, "copies": [{**copies[0], "file": "no.usda"}]}), "plan.json"
                 )

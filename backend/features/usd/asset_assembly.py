@@ -13,13 +13,13 @@ from typing import Any
 
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.constants import PRODUCT_LAYOUT
+from flux_naming.constants import DECOR_TYPE, PRODUCT_LAYOUT
 from flux_naming.naming import build_product_filename, get_base_name, project_token
 from flux_naming.tokens import type_of_name
 from flux_usd import AssemblyPlan, AssetCopy, BuildReport, Finding, Level, build_assembly
 
 from features.usd import _assembling as assembling
-from features.usd._assembling import DECOR_TYPE, Published, PublishLine, SoundBuild
+from features.usd._assembling import Published, PublishLine, SoundBuild
 
 _DRESSING = "dressing"
 
@@ -86,7 +86,7 @@ def _asset_type(project: Path, name: str) -> str:
 def _assembly_file(project: Path, name: str) -> Path:
     if _asset_type(project, name) != DECOR_TYPE:
         raise ValueError(f"not a decor: {name}")
-    return assembling.asset_file(project, DECOR_TYPE, name)
+    return layout.usd_entry_file(project, {"type": DECOR_TYPE, "name": name})
 
 
 def _dressing_line(project: Path, name: str) -> PublishLine:
@@ -172,7 +172,7 @@ def _asset_copies(project: Path, copies: tuple[DecorCopy, ...]) -> tuple[tuple[A
     missing: list[Finding] = []
     for copy in copies:
         asset_type = _asset_type(project, copy.asset)
-        file = assembling.asset_file(project, asset_type, copy.asset)
+        file = layout.usd_entry_file(project, {"type": asset_type, "name": copy.asset})
         if file.is_file():
             cast.append(AssetCopy(copy.name, asset_type, file, copy.variants, asset_type == DECOR_TYPE))
         else:

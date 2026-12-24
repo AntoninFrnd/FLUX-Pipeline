@@ -10,13 +10,16 @@ import os
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
-from pxr import Sdf, Usd
+from pxr import Kind, Sdf, Usd, UsdGeom
 
 from flux_usd.core.assembly_plan import AssemblyPlan, AssetCopy
 from flux_usd.core.departments import RETIRED_VARIANTS
 from flux_usd.core.reports import Finding, Level, UsdFileError
 from flux_usd.core.shot_plan import ShotPlan
 from flux_usd.infrastructure.usd_files import has_relative_path, open_copy
+
+# What an asset or a decor loads on demand, under its file to open.
+PAYLOAD_FILE = "payload.usda"
 
 
 def copy_problems(copies: Iterable[AssetCopy]) -> Iterator[Finding]:
@@ -66,11 +69,25 @@ def other_drive_files(files: Iterable[Path], folder: Path) -> Iterator[Finding]:
 
 
 def open_unloaded(layer: Sdf.Layer) -> Usd.Stage:
-    """The stage of *layer* before it is written, without the geometry.
+    """The stage of *layer* before it is written: the copies inside its decors, but the geometry of no asset.
 
     Opening the written file could answer with an older one that the program has open.
     """
-    return Usd.Stage.Open(layer, Usd.Stage.LoadNone)
+    stage = Usd.Stage.Open(layer, Usd.Stage.LoadNone)
+    # A decor may hold others, only known once it is loaded.
+    while decors := _unloaded_decors(stage):
+        for decor in decors:
+            stage.Load(decor, Usd.LoadWithoutDescendants)
+    return stage
+
+
+def _unloaded_decors(stage: Usd.Stage) -> list[Sdf.Path]:
+    decors: list[Sdf.Path] = []
+    for prim in stage.TraverseAll():
+        # One that the shot turns off cannot be loaded.
+        if prim.IsActive() and not prim.IsLoaded() and Usd.ModelAPI(prim).GetKind() == Kind.Tokens.assembly:
+            decors.append(prim.GetPath())
+    return decors
 
 
 def lost_variants(stage: Usd.Stage, copies: Mapping[str, AssetCopy]) -> Iterator[Finding]:
@@ -111,16 +128,27 @@ def new_layer(metadata: Mapping[str, object], default_prim: str = "") -> Sdf.Lay
     return layer
 
 
-def define_copy(layer: Sdf.Layer, path: str, copy: AssetCopy) -> Sdf.PrimSpec:
-    """The prim that references the asset of *copy*."""
+def define_copy(layer: Sdf.Layer, path: str, file: str, variants: Mapping[str, str]) -> Sdf.PrimSpec:
+    """The prim that references the asset of *file*, a path as a layer writes it."""
     prim = Sdf.CreatePrimInLayer(layer, path)
     # No type: it would hide the one of the asset, and a character that is no longer a SkelRoot does not deform.
     prim.specifier = Sdf.SpecifierDef
     # Explicit, not added to a list: the same decor cast by the sequence would be merged with this one.
-    prim.referenceList.explicitItems = [Sdf.Reference(absolute(copy.file))]
-    for name, choice in copy.variants.items():
+    prim.referenceList.explicitItems = [Sdf.Reference(file)]
+    for name, choice in variants.items():
         prim.variantSelections[name] = choice
     return prim
+
+
+def add_size(root: Sdf.PrimSpec, content: Usd.Stage) -> None:
+    """The box drawn while the payload of *root* is not loaded: *content* at rest, with its default variants."""
+    model = UsdGeom.ModelAPI(content.GetPrimAtPath(root.path))
+    # An asset that is not loaded in *content* gives its own box.
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), UsdGeom.Imageable.GetOrderedPurposeTokens(), useExtentsHint=True)
+
+    root.SetInfo("apiSchemas", Sdf.TokenListOp.Create(prependedItems=["GeomModelAPI"]))
+    extents = Sdf.AttributeSpec(root, UsdGeom.Tokens.extentsHint, Sdf.ValueTypeNames.Float3Array)
+    extents.default = model.ComputeExtentsHint(cache)
 
 
 def absolute(file: Path) -> str:

@@ -134,6 +134,17 @@ class TestUsdProducts(unittest.TestCase):
             layout.product_dir(self.root, self.seq_ep, "light").as_posix(), "/proj/bricks/shots/001/010/usd/light"
         )
 
+    def test_assembled_file_is_named_after_its_entity(self):
+        hero = {"project": "bricks", "type": "char", "name": "hero"}
+        shot_ep = {**self.shot, "ep": "001"}
+        for entity, expected in (
+            (hero, "assets/char/hero/usd/asset_hero.usda"),
+            (self.asset, "assets/set/forest/usd/set_forest.usda"),
+            (self.shot, "shots/010/0010/usd/shot_010_0010.usda"),
+            (shot_ep, "shots/001/010/0010/usd/shot_001_010_0010.usda"),
+        ):
+            self.assertEqual(layout.usd_entry_file(self.root, entity).relative_to(self.root).as_posix(), expected)
+
     def test_parse_round_trip(self):
         for toks in (self.asset, self.shot, self.seq_ep):
             name = naming.build_product_filename(toks, "stage", "v003")

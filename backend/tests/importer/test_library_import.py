@@ -15,7 +15,6 @@ except ImportError:  # pragma: no cover
 
 from core import tokens_store as tok
 from features.importer import library_import
-from features.usd.component_file import component_file
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
 
@@ -31,11 +30,11 @@ def _touch(path: Path) -> Path:
 
 def _lib(project: Path) -> dict:
     """Product files on disk (ADR 0097) + what build_library reports for them."""
-    _touch(component_file(project, _HERO))
+    _touch(layout.usd_entry_file(project, _HERO))
     for ver in ("v003", "live"):
         _touch(layout.product_file(project, _PARK, "assembly", ver))
     return {
-        "components": [{"name": "hero", "type": "char", "live": str(component_file(project, _HERO))}],
+        "components": [{"name": "hero", "type": "char", "live": str(layout.usd_entry_file(project, _HERO))}],
         "assemblies": [{"name": "park", "type": "set", "instances": [], "versions": ["v001", "v003"]}],
     }
 
@@ -67,26 +66,26 @@ class LibraryImport(unittest.TestCase):
         live = library_import.resolve_library_item(self.tmp, "component:hero")
         self.assertTrue(live["ok"], live)
         self.assertEqual(Path(live["path"]).relative_to(self.tmp).as_posix(),
-                         "assets/char/hero/usd/component/main/proj_char_hero_component_main.usda")
+                         "assets/char/hero/usd/asset_hero.usda")
         park = library_import.resolve_library_item(self.tmp, "assembly:park", "v003")
         self.assertEqual((park["ok"], park["kind"]), (True, "assembly"))
         self.assertEqual(Path(park["path"]), layout.product_file(self.tmp, _PARK, "assembly", "v003"))
 
     def test_importer_source_library_entries(self):
         src = library_import.importer_source_for_file
-        self.assertEqual(src(self.tmp, component_file(self.tmp, _HERO)),
+        self.assertEqual(src(self.tmp, layout.usd_entry_file(self.tmp, _HERO)),
                          {"source_mode": "library", "lib_item": "component:hero", "lib_version": "live"})
         self.assertEqual(src(self.tmp, layout.product_file(self.tmp, _PARK, "assembly", "v003")),
                          {"source_mode": "library", "lib_item": "assembly:park", "lib_version": "v003"})
         # A product name outside its product folder is a free file.
-        stray = _touch(self.tmp / "tmp" / "proj_char_hero_component_main.usda")
+        stray = _touch(self.tmp / "tmp" / "asset_hero.usda")
         self.assertEqual(src(self.tmp, stray)["source_mode"], "file")
 
     def test_component_folder_is_not_a_step(self):
         # assets/{type}/{name}/usd holds the generated asset (ADR 0018/0097): never a step.
         from features.importer.api import path_to_tokens
 
-        rel = ["assets", "char", "hero", "usd", "component", "main", "proj_char_hero_component_main.usda"]
+        rel = ["assets", "char", "hero", "usd", "asset_hero.usda"]
         tok = path_to_tokens(self.tmp, rel)
         self.assertEqual((tok["type"], tok["name"], tok["step"]), ("char", "hero", ""))
         tok = path_to_tokens(self.tmp, ["assets", "char", "hero", "rig", "rig", "main", "v004", "x.usd"])

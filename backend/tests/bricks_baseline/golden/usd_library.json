@@ -8,8 +8,8 @@
           "version": "v001"
         }
       ],
-      "dir": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component/main",
-      "live": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component/main/bricks_char_utah_component_main.usda",
+      "dir": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd",
+      "live": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/asset_utah.usda",
       "name": "utah",
       "state": "ok",
       "tokens": {

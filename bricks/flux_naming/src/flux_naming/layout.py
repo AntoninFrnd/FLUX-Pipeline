@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .constants import ASSETS_DIR, DEFAULT_VARIANT, LIVE_LABEL, SHOTS_DIR, USD_DIR
-from .naming import FileTokens, build_filename, build_product_filename
+from .constants import ASSETS_DIR, DECOR_TYPE, DEFAULT_VARIANT, LIVE_LABEL, SHOTS_DIR, USD_DIR
+from .naming import FileTokens, build_filename, build_product_filename, format_token
 
 
 def asset_root(root: Path, type_: str, name: str) -> Path:
@@ -81,6 +81,19 @@ def entity_usd_dir(root: Path, tokens: FileTokens) -> Path:
     if tokens.get("shot"):
         return shot_root(root, tokens["seq"], tokens["shot"], ep) / USD_DIR
     return seq_root(root, tokens["seq"], ep) / USD_DIR
+
+
+def usd_entry_file(root: Path, tokens: FileTokens) -> Path:
+    """The assembled USD to open: `usd/asset_hero.usda`, `usd/set_forest.usda` or `usd/shot_010_0020.usda`.
+
+    It has no version of its own, so its path never changes.
+    """
+    if tokens.get("seq"):
+        slots = ["shot", tokens.get("ep"), tokens["seq"], tokens["shot"]]
+    else:
+        slots = ["set" if tokens["type"] == DECOR_TYPE else "asset", tokens["name"]]
+    stem = "_".join(format_token(slot) for slot in slots if slot)
+    return entity_usd_dir(root, tokens) / f"{stem}.usda"
 
 
 def product_dir(root: Path, tokens: FileTokens, product: str) -> Path:

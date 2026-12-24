@@ -1,7 +1,8 @@
 """Build a shot: its casting, and the layers of the departments stacked in the order of `SHOT_ORDER`.
 
-`<file_stem>.usda` only stacks. The copies are in `<file_stem>_casting.usda`, and a department that works element by
-element has a small file with its name, which stacks the file of each element: two characters are published apart.
+`<file_stem>.usda` only stacks. The copies are in `casting.usda`, which reads one small file per asset in `casting/`:
+that folder tells which assets the shot uses. A department that works element by element has a small file with its name,
+which stacks the file of each element: two characters are published apart.
 An element in one file per image adds two more, see `sequences.py`.
 """
 
@@ -19,7 +20,7 @@ from pxr import Sdf, Usd
 
 from flux_usd.core.reports import BuildReport, Finding, Level
 from flux_usd.core.shot_plan import SHOT_ORDER, Content, Element, ShotPlan
-from flux_usd.infrastructure.usd_files import compose, define_group, write_layer
+from flux_usd.infrastructure.usd_files import compose, define_group, open_copy, write_layer
 from flux_usd.services.assembly.layers import (
     absolute,
     copy_problems,
@@ -40,8 +41,12 @@ from flux_usd.services.assembly.sequences import (
 )
 from flux_usd.services.assembly.shot_fitting import check_cached_lods, check_joints
 
+# The files of the cast assets, beside the shot.
+CASTING_FOLDER = "casting"
+
 _Stages = dict[Element, Usd.Stage]
 _Sequences = dict[Element, Sequence]
+_CastAssets = dict[Path, Sdf.Layer]
 
 
 def build_shot(plan: ShotPlan, folder: Path) -> BuildReport:
@@ -62,7 +67,8 @@ def build_shot(plan: ShotPlan, folder: Path) -> BuildReport:
     if problems:
         return BuildReport([], problems)
 
-    generated = _generated_layers(plan, stages, sequences)
+    assets = _cast_asset_layers(plan)
+    generated = _generated_layers(plan, assets, stages, sequences)
     warnings = [
         *_shot_warnings(plan, generated, stages),
         *_unplaced_animations(plan, stages),
@@ -70,7 +76,7 @@ def build_shot(plan: ShotPlan, folder: Path) -> BuildReport:
     ]
     for element, sequence in sequences.items():
         warnings += sequence_warnings(element.file, sequence, plan.frame_range)
-    return BuildReport(_write_shot(plan, generated, sequences, folder), warnings)
+    return BuildReport(_write_shot(plan, generated, assets, sequences, folder), warnings)
 
 
 def _department_files(plan: ShotPlan) -> list[Path]:
@@ -93,7 +99,7 @@ def _open_sequences(plan: ShotPlan, folder: Path) -> tuple[_Sequences, list[Find
             # The department too: the cloth and the effect of one character are two sets of clips on the same prim.
             name = _free_name(f"{department}_{Sdf.Path(element.prim).name}", names)
             names.append(name)
-            sequence = open_sequence(element.file, name, folder / f"{plan.file_stem}_{name}")
+            sequence = open_sequence(element.file, name, folder / name)
             if isinstance(sequence, Sequence):
                 sequences[element] = sequence
             else:
@@ -117,22 +123,37 @@ def _misplaced_elements(stages: _Stages) -> Iterator[Finding]:
             yield Finding(Level.BLOCKING, "misplaced", str(element.file), message)
 
 
-def _generated_layers(plan: ShotPlan, stages: _Stages, sequences: _Sequences) -> dict[str, Sdf.Layer]:
+def _generated_layers(
+    plan: ShotPlan, assets: _CastAssets, stages: _Stages, sequences: _Sequences
+) -> dict[str, Sdf.Layer]:
     """The layers made for this shot, by department."""
-    layers = {"casting": _casting_layer(plan)}
+    layers = {"casting": _casting_layer(plan, assets)}
     for department, elements in plan.elements.items():
         layers[department] = _elements_layer(plan, elements, stages, sequences)
     return layers
 
 
-def _casting_layer(plan: ShotPlan) -> Sdf.Layer:
+def _cast_asset_layers(plan: ShotPlan) -> _CastAssets:
+    """For each asset of the casting, a file that only references it."""
+    assets: _CastAssets = {}
+    for copy in plan.copies:
+        if copy.file not in assets:
+            root = open_copy(copy.file).defaultPrim
+            layer = new_layer(project_metadata(plan), root)
+            define_copy(layer, f"/{root}", absolute(copy.file), {})
+            assets[copy.file] = layer
+    return assets
+
+
+def _casting_layer(plan: ShotPlan, assets: _CastAssets) -> Sdf.Layer:
     layer = new_layer(project_metadata(plan))
     for copy in plan.copies:
         path = plan.prim_of(copy)
         for group in Sdf.Path(path).GetParentPath().GetPrefixes():
             define_group(layer, group)
         # Not shared like in a decor: the departments of the shot write inside the assets.
-        define_copy(layer, path, copy)
+        # The file of the asset is not on disk yet: its path replaces it when the shot is written.
+        define_copy(layer, path, assets[copy.file].identifier, copy.variants)
 
     for removed in plan.removed:
         Sdf.CreatePrimInLayer(layer, removed).active = False
@@ -167,17 +188,37 @@ def _entry_layer(plan: ShotPlan, generated: dict[str, str]) -> Sdf.Layer:
     return layer
 
 
-def _write_shot(plan: ShotPlan, generated: dict[str, Sdf.Layer], sequences: _Sequences, folder: Path) -> list[str]:
+def _write_shot(
+    plan: ShotPlan, generated: dict[str, Sdf.Layer], assets: _CastAssets, sequences: _Sequences, folder: Path
+) -> list[str]:
     """Write every file of the shot; returns them, the one to open first."""
     entry_file = folder / f"{plan.file_stem}.usda"
-    names = {department: f"{plan.file_stem}_{department}.usda" for department in generated}
-    sequence_files = _write_sequences(generated, sequences, folder)
+    names = {department: f"{department}.usda" for department in generated}
+    small_files = [
+        *_write_cast_assets(generated["casting"], assets, folder),
+        *_write_sequences(generated, sequences, folder),
+    ]
     # The entry last: whoever opens it finds the others.
     for department, layer in generated.items():
         write_layer(layer, folder, folder / names[department])
     entry = _entry_layer(plan, {department: f"./{name}" for department, name in names.items()})
     write_layer(entry, folder, entry_file)
-    return [str(entry_file), *(str(folder / name) for name in names.values()), *map(str, sequence_files)]
+    return [str(entry_file), *(str(folder / name) for name in names.values()), *map(str, small_files)]
+
+
+def _write_cast_assets(casting: Sdf.Layer, assets: _CastAssets, folder: Path) -> list[Path]:
+    """Write the file of each cast asset, named like the file of the asset, and make *casting* read them."""
+    files: list[Path] = []
+    names: list[str] = []
+    for asset, layer in assets.items():
+        name = _free_name(asset.stem, names)
+        names.append(name)
+        file = folder / CASTING_FOLDER / f"{name}.usda"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        casting.UpdateCompositionAssetDependency(layer.identifier, absolute(file))
+        write_layer(layer, folder, file)
+        files.append(file)
+    return files
 
 
 def _write_sequences(generated: dict[str, Sdf.Layer], sequences: _Sequences, folder: Path) -> list[Path]:

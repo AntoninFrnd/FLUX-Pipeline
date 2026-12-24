@@ -95,7 +95,7 @@ GROOM = root('def BasisCurves "hair" {\nint[] curveVertexCounts = [2]\npoint3f[]
 class ComponentTestCase(UsdSceneTestCase):
     def setUp(self):
         super().setUp()
-        self.component = self.folder / "asset" / "usd" / "component" / "main"
+        self.component = self.folder / "asset" / "usd"
 
     def publish(self, department, export, version=1, line="main"):
         """Clean *export* into a version, and put the `live` pointer of the line on it."""
@@ -171,9 +171,12 @@ class CompositionTests(ComponentTestCase):
         self.assertEqual(findings, [])
         self.assertEqual(
             report.files,
-            [str(self.component / name) for name in ("hero_component.usda", "hero_component_payload.usda")],
+            [
+                str(self.component / name)
+                for name in ("hero_component.usda", "payload.usda", "mtl.usda", "rig.usda", "geo.usda")
+            ],
         )
-        self.assertEqual(sorted(map(str, self.component.iterdir())), report.files)
+        self.assertEqual(sorted(map(str, self.component.iterdir())), sorted(report.files))
 
         asset = self.open()
         self.assertEqual((asset.GetTypeName(), Usd.ModelAPI(asset).GetKind()), ("SkelRoot", "component"))
@@ -213,20 +216,20 @@ class CompositionTests(ComponentTestCase):
 
     def test_files_are_relative_and_keep_the_units(self):
         self.build(self.publish_hero())
-        payload = Sdf.Layer.OpenAsAnonymous(str(self.component / "hero_component_payload.usda"))
-        self.assertEqual(
-            list(payload.subLayerPaths),
-            [f"../../../{department}/main/live/hero_live.usda" for department in ("look", "rig", "model")],
-        )
+        payload = Sdf.Layer.OpenAsAnonymous(str(self.component / "payload.usda"))
+        self.assertEqual(list(payload.subLayerPaths), ["./mtl.usda", "./rig.usda", "./geo.usda"])
+        departments: list[Sdf.Layer] = []
+        for name, department in (("mtl", "look"), ("rig", "rig"), ("geo", "model")):
+            layer = Sdf.Layer.OpenAsAnonymous(str(self.component / f"{name}.usda"))
+            self.assertEqual(list(layer.subLayerPaths), [f"../{department}/main/live/hero_live.usda"])
+            departments.append(layer)
         entry = Sdf.Layer.OpenAsAnonymous(str(self.component / "hero_component.usda"))
-        for layer in (entry, payload):
+        for layer in (entry, payload, *departments):
             info = layer.pseudoRoot
             self.assertEqual(
                 (info.GetInfo("metersPerUnit"), layer.timeCodesPerSecond, layer.defaultPrim), (1, 25, "hero")
             )
-        self.assertEqual(
-            entry.GetPrimAtPath("/hero").payloadList.prependedItems[0].assetPath, "./hero_component_payload.usda"
-        )
+        self.assertEqual(entry.GetPrimAtPath("/hero").payloadList.prependedItems[0].assetPath, "./payload.usda")
 
     def test_model_alone_is_enough(self):
         _, findings = self.build(ComponentPlan("hero", "hero_component", self.publish("model", model_export())))
@@ -318,13 +321,13 @@ class WaitingTests(WaitingTestCase):
         made_on = {"look": {"geometry": self.version("model")}}
         plan = ComponentPlan("hero", "hero_component", geometry, look=look, made_on=made_on, use_now=True)
         report, findings = self.build(plan)
-        self.assertEqual((len(report.files), findings), (2, [("warning", "missingPart")]))
+        self.assertEqual((len(report.files), findings), (4, [("warning", "missingPart")]))
 
     def test_warns_about_a_file_on_another_drive(self):
         plan = ComponentPlan("hero", "hero_component", self.publish("model", model_export()))
         with mock.patch("os.path.relpath", side_effect=ValueError):
             report, findings = self.build(plan)
-        self.assertEqual((len(report.files), findings), (2, [("warning", "absolutePath")]))
+        self.assertEqual((len(report.files), findings), (3, [("warning", "absolutePath")]))
         self.assertEqual(report.findings[0].where, str(plan.geometry))
 
     def test_new_part_without_weights_waits_for_the_rig(self):

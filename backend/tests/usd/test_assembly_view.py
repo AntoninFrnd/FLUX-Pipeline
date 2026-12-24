@@ -57,7 +57,7 @@ class AssemblyRouteTests(UsdProjectTestCase):
         self.publish("look", look())
         self.assertEqual(self.lines()["geometry"], ("v001", "v001", "current"))
         self.assertEqual(self.lines()["look"], ("v002", "v002", "current"))
-        self.assertEqual(len(self.read()["files"]), 2)
+        self.assertEqual(len(self.read()["files"]), 5)
 
     def test_held_asset_is_outdated_and_says_why(self):
         self.publish_hero()

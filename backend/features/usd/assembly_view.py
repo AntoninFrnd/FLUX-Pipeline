@@ -11,12 +11,13 @@ from typing import Literal
 
 from core.publish_store import live_lock, live_pointer, publish_layout
 from core.tokens_store import load_tokens
+from flux_naming import layout
 from flux_naming.constants import DEFAULT_VARIANT
 from flux_naming.naming import FileTokens
 from flux_naming.tokens import default_task
 
 from features.usd.asset_component import ComponentState, component_state
-from features.usd.component_file import asset_tokens, component_file
+from features.usd.component_file import asset_tokens
 from features.usd.department_versions import STEPS, USD_FORMAT, department_line
 
 SHOT_NOT_ASSEMBLED = "notAssembled: the shot is not assembled yet"
@@ -82,7 +83,7 @@ def _line(project: Path, asset: FileTokens, department: str, held: ComponentStat
 
 
 def _component_files(project: Path, asset: FileTokens) -> list[str]:
-    folder = component_file(project, asset).parent
+    folder = layout.usd_entry_file(project, asset).parent
     return sorted(str(file) for file in folder.glob("*.usda"))
 
 

@@ -19,7 +19,7 @@ from pxr import Sdf
 
 from tests.usd._shot_project import ShotProjectTestCase, moved, point_count, x_of
 
-STEM = "demo_set_street_assembly_main"
+STEM = "set_street"
 LAMPS = (DecorCopy("lamp01", "lamp"), DecorCopy("lamp02", "lamp"))
 
 
@@ -27,7 +27,7 @@ class DecorTestCase(ShotProjectTestCase):
     def setUp(self):
         super().setUp()
         self.publish_asset("lamp")
-        self.folder = self.project / "assets" / "set" / "street" / "usd" / "assembly" / "main"
+        self.folder = self.project / "assets" / "set" / "street" / "usd"
         self.entry = self.folder / f"{STEM}.usda"
 
     def dress(self, x):
@@ -37,7 +37,7 @@ class DecorTestCase(ShotProjectTestCase):
         return self.open(self.entry).GetPrimAtPath(f"/street/props/{name}")
 
     def dressing_path(self):
-        stack = Sdf.Layer.OpenAsAnonymous(str(self.entry))
+        stack = Sdf.Layer.OpenAsAnonymous(str(self.folder / "payload.usda"))
         return stack.subLayerPaths[0]
 
 
@@ -45,12 +45,12 @@ class ContentTests(DecorTestCase):
     def test_copies_are_placed_by_the_dressing(self):
         self.dress(5)
         report = set_assembly_copies(self.project, "street", LAMPS)
-        self.assertEqual(report.files, [str(self.entry), str(self.folder / f"{STEM}_contents.usda")])
+        self.assertEqual(report.files, [str(self.entry), str(self.folder / "payload.usda"), str(self.folder / "contents.usda")])
         self.assertEqual(self.codes(report), [])
 
         self.assertEqual(x_of(self.lamp()), 5)
         self.assertEqual(point_count(self.lamp("lamp02")), 3)
-        self.assertEqual(self.dressing_path(), "../../layout/live/demo_set_street_layout_live.usda")
+        self.assertEqual(self.dressing_path(), "./layout/live/demo_set_street_layout_live.usda")
         state = assembly_state(self.project, "street")
         self.assertEqual(state, AssemblyState(LAMPS, {"dressing": "v001"}))
 
@@ -108,7 +108,7 @@ class ProblemTests(DecorTestCase):
         self.dress(5)
         set_assembly_copies(self.project, "street", LAMPS)
         self.dress(8)
-        next(self.folder.parents[1].glob("layout/v002/*")).unlink()
+        next(self.folder.glob("layout/v002/*")).unlink()
 
         self.assertIn(("blocking", "missingFile"), self.codes(assemble_assembly(self.project, "street")))
         self.assertIn("/v001/", self.dressing_path())
@@ -137,7 +137,7 @@ class ProblemTests(DecorTestCase):
         ):
             assemble_assembly(self.project, "street")
         self.assertEqual(self.entry.read_bytes(), before)
-        self.assertEqual(os.listdir(self.folder.parent), ["main"])
+        self.assertEqual(os.listdir(self.folder.parent), ["usd"])
 
     def test_copies_changed_during_a_build_are_not_lost(self):
         set_assembly_copies(self.project, "street", LAMPS)

@@ -45,7 +45,7 @@ class Composition(unittest.TestCase):
         geo = next(c for c in tree["children"] if c["name"] == "geo")
         self.assertEqual([c["name"] for c in geo["children"]], ["render"])
         self.assertTrue(comp["layers"][0]["root"])
-        self.assertTrue(any(entry["path"].endswith("proj_char_utah_component_main_payload.usda") for entry in comp["layers"]))
+        self.assertTrue(any(entry["path"] == "payload.usda" for entry in comp["layers"]))
 
     def test_assembly_stops_at_instances(self) -> None:
         av.create_assembly(self.project, "town")
@@ -59,7 +59,7 @@ class Composition(unittest.TestCase):
         self.assertTrue(inst["truncated"])
         self.assertEqual(inst["arcs"][0]["arc"], "reference")
         # R4: the instanced component's payload is not loaded, its geometry is never read.
-        self.assertFalse(any(entry["path"].endswith("proj_char_utah_component_main_payload.usda") for entry in comp["layers"]))
+        self.assertFalse(any(entry["path"] == "payload.usda" for entry in comp["layers"]))
 
     def test_missing_file(self) -> None:
         with self.assertRaises(ValueError):
