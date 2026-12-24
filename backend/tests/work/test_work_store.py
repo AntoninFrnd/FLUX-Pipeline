@@ -150,7 +150,6 @@ class Routes(unittest.TestCase):
         for gone in ("cpio", "baseline_hash", "work_path", "WORK_"):
             self.assertNotIn(gone, code)
         from dcc.houdini.hda import flux_work_hda
-        compile(flux_work_hda.BOOTSTRAP, "<flux_work bootstrap>", "exec")
         for category in ("Sop", "Lop"):
             build = flux_work_hda._build_code("x.hda", category)
             compile(build, "<flux_work build>", "exec")

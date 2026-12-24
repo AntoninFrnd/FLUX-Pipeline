@@ -214,7 +214,6 @@ class ShelfAndHda(_TmpProject):
         self.assertIn('createNode("usd_rop", "live_rop")', code)
         compile(code, "build", "exec")
         compile(hda.MODULE_FUNCTIONS, "module", "exec")
-        compile(hda.BOOTSTRAP, "bootstrap", "exec")
         self.assertIn("/dcc/unreal/live", hda.MODULE_FUNCTIONS)
         self.assertIn(("flux_unreal_live_hda:build_hda", "flux_unreal_live.hda",
                        "hou.lopNodeTypeCategory()", "flux_unreal_live"), HDA_BUILDS)

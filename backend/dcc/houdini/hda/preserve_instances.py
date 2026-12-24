@@ -23,7 +23,9 @@ for _flux_node in (_flux_type.instances() if _flux_type is not None else ()):
                 continue                      # expression: comes back with the definition
             except hou.OperationFailed:
                 pass
-            _vals[_flux_p.name()] = _flux_p.eval()
+            # As written: "$JOB/..." must not come back as the path of this machine.
+            _is_text = _flux_p.parmTemplate().dataType() == hou.parmData.String
+            _vals[_flux_p.name()] = _flux_p.unexpandedString() if _is_text else _flux_p.eval()
         except Exception:
             pass
     _flux_keep[_flux_node.path()] = _vals

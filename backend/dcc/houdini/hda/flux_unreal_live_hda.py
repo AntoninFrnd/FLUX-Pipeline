@@ -15,48 +15,19 @@ Unreal (both softs open, a change in Houdini shows in Unreal without saving the 
     push runs ``delay`` seconds after the last cook (event loop, never inside the cook);
     mode Manuel: only the Push button. Push works in both modes (the maintainer's choice).
 
-Bootstrap: the HDA fetches its module from
-GET /dcc/houdini/flux_unreal_live/module, so a fix needs no HDA rebuild.
+The HDA holds its whole module: without FLUX the input passes through, only the push needs FLUX.
 """
 
 from __future__ import annotations
 
 from core.logger import get_logger
 from dcc.houdini.client import houdini_client
+from dcc.houdini.hda.hda_common import MODULE_BASE
 
 log = get_logger(__name__)
 
 NODE_NAME = "flux_unreal_live"
 LABEL = "FLUX Unreal Live"
-
-BOOTSTRAP: str = '''
-import json, os, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _load():
-    with urllib.request.urlopen(f"http://127.0.0.1:{_flux_port()}/dcc/houdini/flux_unreal_live/module", timeout=3) as _r:
-        exec(json.loads(_r.read())["code"], globals())
-
-try:
-    _load()
-except Exception:
-    def _offline(node, name):
-        try:
-            _load()
-            globals()[name](node)
-        except Exception:
-            node.parm("status_msg").set("FLUX offline : demarre FLUX puis reessaie")
-    def push(node): _offline(node, "push")
-    def on_cook(node): pass
-    def on_created(node): pass
-    def on_loaded(node): pass
-'''
 
 # Inner Python LOP: tells the HDA its input cooked. Never edits the stage (pass-through).
 WATCH_CODE: str = '''
@@ -67,22 +38,15 @@ except Exception:
     pass
 '''
 
-# Served by GET /dcc/houdini/flux_unreal_live/module, exec()'d by the bootstrap (inside Houdini).
-MODULE_FUNCTIONS: str = '''
-import json, os, threading, time, urllib.error, urllib.request
+# PythonModule of the HDA (runs inside Houdini).
+MODULE_FUNCTIONS: str = MODULE_BASE + '''
+import threading
 import hou
 
 # Shared across module re-executions (the bootstrap may load the module again).
 _STATE = hou.session.__dict__.setdefault("_flux_unreal_live", {})
 for _k, _v in (("pending", {}), ("results", {}), ("pushing", set()), ("inflight", set()), ("cb", None)):
     _STATE.setdefault(_k, _v)
-
-def _port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA", ""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
 
 def _status(node, msg):
     p = node.parm("status_msg")
@@ -175,25 +139,14 @@ def push(node):
 
 def _send(path, out, written):
     """Background thread: no hou call here, the result is shown by _tick."""
-    try:
-        req = urllib.request.Request("http://127.0.0.1:%d/dcc/unreal/live" % _port(),
-                                     data=json.dumps({"path": out}).encode("utf-8"),
-                                     headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=600) as r:
-            res = json.loads(r.read())
-        if res.get("paused"):
-            msg = "Unreal : live en pause (menu FLUX d'Unreal)"
-        else:
-            msg = "Unreal a jour a %s (ecrit %.2f s, Unreal %.2f s)" % (
-                time.strftime("%H:%M:%S"), written, float(res.get("seconds") or 0))
-    except urllib.error.HTTPError as exc:
-        try:
-            detail = json.loads(exc.read()).get("detail")
-        except Exception:
-            detail = str(exc)
-        msg = "Unreal : %s" % detail
-    except Exception as exc:
-        msg = "FLUX injoignable : %s" % exc
+    res = _post("/dcc/unreal/live", {"path": out}, _timeout=600)
+    if res.get("_offline"):
+        msg = "Unreal : %s" % res["error"]
+    elif res.get("paused"):
+        msg = "Unreal : live en pause (menu FLUX d'Unreal)"
+    else:
+        msg = "Unreal a jour a %s (ecrit %.2f s, Unreal %.2f s)" % (
+            time.strftime("%H:%M:%S"), written, float(res.get("seconds") or 0))
     _STATE["results"][path] = msg
     _STATE["inflight"].discard(path)
 '''
@@ -212,7 +165,7 @@ _HDA_PATH = {hda_path!r}
 _ICON_PATH = {icon_path!r}
 _NAME = {NODE_NAME!r}
 _PY = hou.scriptLanguage.Python
-_PM_CODE = {BOOTSTRAP!r}
+_PM_CODE = {MODULE_FUNCTIONS!r}
 
 _ptg = hou.ParmTemplateGroup()
 _ptg.append(hou.StringParmTemplate("mode", "Mode", 1, default_value=("auto",),

@@ -10,7 +10,6 @@ class RenderSubmitHdaTests(unittest.TestCase):
     def test_code_compiles(self) -> None:
         compile(hda._build_code("x.hda"), "build", "exec")
         compile(hda.MODULE_FUNCTIONS, "module", "exec")
-        compile(hda.BOOTSTRAP, "bootstrap", "exec")
 
     def test_parms_and_icon(self) -> None:
         code = hda._build_code("x.hda")

@@ -71,6 +71,7 @@ class RefreshFromFlux(unittest.TestCase):
     def setUp(self) -> None:
         self.ns: dict = {}
         exec(flux_shot_switch_hda.MODULE_FUNCTIONS, self.ns)
+        self.ns["flux_scene_path"] = lambda path: path.replace("\\", "/")       # $JOB: test_project_root
         self.reloaded: list = []
         self.ns["_get"] = lambda path, **kw: {"shots": [SHOT]}
         self.ns["_reload"] = lambda node: self.reloaded.append(node)

@@ -10,8 +10,7 @@ Tractor page of the launcher (freeze LIVE -> vNNN, Tractor job, team settings).
   * Source "Entree LOP": the input stage is written with a USD ROP to
     <shot>/render/_stages/<SEQ>_<SHOT>_<date>.usd (never overwritten), then rendered.
 
-Bootstrap: the real module is fetched from
-GET /dcc/houdini/flux_render_submit/module, so a fix needs no HDA rebuild.
+The HDA holds its whole module: without FLUX the input passes through, only the buttons need FLUX.
 """
 
 # hou and pxr ship no type stubs
@@ -28,70 +27,21 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys
 from flux_runtime.logs import get_logger
 
 from dcc.houdini.client import houdini_client
+from dcc.houdini.hda.hda_common import MODULE_BASE
 
 log = get_logger(__name__)
 
 NODE_NAME = "flux_render_submit"
 LABEL = "FLUX Render Submit"
 
-BOOTSTRAP: str = """
-import json, os, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _load():
-    with urllib.request.urlopen(f"http://127.0.0.1:{_flux_port()}/dcc/houdini/flux_render_submit/module", timeout=3) as _r:
-        exec(json.loads(_r.read())["code"], globals())
-
-try:
-    _load()
-except Exception:
-    def _offline(node, name):
-        try:
-            _load()
-            globals()[name](node)
-        except Exception:
-            node.parm("status_msg").set("FLUX offline : demarre FLUX puis reessaie")
-    def sync_shot(node): _offline(node, "sync_shot")
-    def submit(node): _offline(node, "submit")
-    def on_created(node): pass
-    def on_loaded(node): pass
-"""
-
-# Served by GET /dcc/houdini/flux_render_submit/module, exec()'d by the bootstrap (inside Houdini).
-MODULE_FUNCTIONS: str = '''
-import datetime, json, os, urllib.error, urllib.request
+# PythonModule of the HDA (runs inside Houdini).
+MODULE_FUNCTIONS: str = (
+    MODULE_BASE
+    + '''
+import datetime
 import hou
 
 SHOT_TYPE = "flux_shot"
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _post(path, payload, timeout=300):
-    req = urllib.request.Request("http://127.0.0.1:%d%s" % (_flux_port(), path),
-                                 data=json.dumps(payload).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as exc:
-        try:
-            detail = json.loads(exc.read()).get("detail", str(exc))
-        except Exception:
-            detail = str(exc)
-        return {"ok": False, "error": detail}
-    except Exception as exc:
-        return {"ok": False, "error": "FLUX injoignable (%s)" % exc}
 
 def _pval(node, name):
     p = node.parm(name)
@@ -190,7 +140,7 @@ def submit(node):
             _status(node, "Ecriture du stage echouee : %s" % exc)
             return
     _status(node, "Envoi a la farm...")
-    resp = _post("/render/submit", body)
+    resp = _post("/render/submit", body, _timeout=300)
     if resp.get("ok") is False:
         _status(node, "Envoi echoue : %s" % resp.get("error"))
         return
@@ -209,6 +159,7 @@ def on_created(node):
 def on_loaded(node):
     pass
 '''
+)
 
 
 def _build_code(hda_path: str) -> str:
@@ -225,7 +176,7 @@ _HDA_PATH = {hda_path!r}
 _ICON_PATH = {icon_path!r}
 _NAME = {NODE_NAME!r}
 _PY = hou.scriptLanguage.Python
-_PM_CODE = {BOOTSTRAP!r}
+_PM_CODE = {MODULE_FUNCTIONS!r}
 
 def _btn(name, label, fn, help_txt=""):
     return hou.ButtonParmTemplate(name, label, script_callback="hou.phm().%s(kwargs['node'])" % fn,

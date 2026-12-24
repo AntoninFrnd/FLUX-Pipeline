@@ -28,7 +28,9 @@ class WorkModule(unittest.TestCase):
     def setUp(self) -> None:
         self.ns: dict = {}
         exec(flux_work_hda.MODULE_FUNCTIONS, self.ns)
+        self.addCleanup(self.ns["_ask_again"])          # a closed FLUX is remembered by the session
         self.ns["set_scene_vars"] = lambda node: None
+        self.ns["flux_set_job"] = lambda path: None
         self.urls: list[str] = []
         hou = types.SimpleNamespace(
             node=lambda path: path,

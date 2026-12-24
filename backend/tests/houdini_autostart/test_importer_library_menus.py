@@ -113,20 +113,19 @@ class LibraryMenus(unittest.TestCase):
         import re
 
         ns = _module()
-        code = flux_importer_hda._build_code("x.hda", flux_importer_hda.PYTHON_MODULE)
+        code = flux_importer_hda._build_code("x.hda").replace(repr(flux_importer_hda._MODULE_FUNCTIONS), "")
         called = set(re.findall(r'"(menu_[a-z_]+)"', code)) | set(re.findall(r"hou\.phm\(\)\.([a-z_]+)\(", code))
         self.assertIn("menu_lib_version", called)
         self.assertEqual(sorted(n for n in called if n not in ns), [])
         self.assertEqual(ns["menu_lib_version"](_node(lib_item="component:dingo")), ["live", "live"])
 
     def test_the_build_adds_the_filter_menus(self) -> None:
-        code = flux_importer_hda._build_code("x.hda", flux_importer_hda.PYTHON_MODULE)
+        code = flux_importer_hda._build_code("x.hda")
         compile(code, "build", "exec")
         for parm in ('"lib_kind"', '"lib_type"', '"lib_seq"', '"lib_item"'):
             self.assertIn(parm, code)
         self.assertLess(code.index('"lib_kind"'), code.index('"lib_item"'))
-        compile(flux_importer_hda.PYTHON_MODULE, "bootstrap", "exec")
-        self.assertIn("on_lib_filter", flux_importer_hda.PYTHON_MODULE)
+        self.assertIn("on_lib_filter", flux_importer_hda._MODULE_FUNCTIONS)
 
 
 
