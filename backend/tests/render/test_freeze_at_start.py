@@ -76,6 +76,18 @@ class BladeScript(unittest.TestCase):
         source = Sdf.Layer.FindOrOpen(str(self.stage / "sh.usda"))
         self.assertTrue(source.subLayerPaths[0].endswith("live/anim_live.usda"))
 
+    def test_the_live_of_one_element_is_frozen(self):
+        version = lp.version_file(self.dept_dir, "cloth", 1, "_hero01.usda")
+        version.write_text(_LEAF, encoding="utf-8")
+        lp.write_live(self.dept_dir, "cloth", "_hero01.usda", version, 1, lp.MODE_LAYER, user="t")
+        entry = Sdf.Layer.FindOrOpen(str(self.stage / "sh.usda"))
+        entry.subLayerPaths.append("../../anim/live/cloth_live_hero01.usda")
+        entry.Save()
+        result = blade.freeze(str(self.stage / "sh.usda"), str(self.out))
+        self.assertEqual(result["warnings"], [])
+        frozen = Sdf.Layer.FindOrOpen(str(self.out))
+        self.assertTrue(frozen.subLayerPaths[2].endswith("anim/v001/cloth_v001_hero01.usda"), list(frozen.subLayerPaths))
+
     def test_drive_letter_case_does_not_matter(self):
         # Houdini's pxr 0.24 computes "c:/..." paths: the casting must still be copied and frozen.
         src = str(self.stage / "sh.usda")

@@ -42,6 +42,14 @@ class FreezeTests(unittest.TestCase):
         self.assertFalse(is_live_pointer(self.root / "v001" / "asset_live.usda"))
         self.assertFalse(is_live_pointer(self.root / "live" / "asset_v001.usda"))
 
+    def test_the_live_of_one_element_is_a_pointer(self):
+        version = lp.version_file(self.root, "cloth", 1, "_hero01.usda")
+        version.parent.mkdir(exist_ok=True)
+        version.write_text(_LEAF, encoding="utf-8")
+        live = lp.write_live(self.root, "cloth", "_hero01.usda", version, 1, lp.MODE_LAYER, user="t")
+        self.assertEqual(live, self.root / "live" / "cloth_live_hero01.usda")
+        self.assertEqual(Path(freeze.freeze_usd(live)["usd"]).resolve(), version.resolve())
+
     def test_freeze_usd_picks_version(self):
         out = freeze.freeze_usd(self.live)
         self.assertTrue(out["frozen"])
