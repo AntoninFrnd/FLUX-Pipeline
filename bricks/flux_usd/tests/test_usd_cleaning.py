@@ -242,6 +242,18 @@ class VariantTests(UsdSceneTestCase):
         self.assertEqual(layer.GetAttributeAtPath("/hero{size=small}body.points").default[0], (1, 1, 1))
         self.assertIsNone(layer.GetRelationshipAtPath("/hero{look=blue}body.material:binding"))
 
+    def test_a_shot_layer_does_not_choose_the_variants_of_the_asset(self):
+        menu = 'kind = "assembly"\n    variants = { string model = "damaged" }'
+        chosen = CHARACTER.replace('kind = "assembly"', menu, 1)
+        self.assertNotEqual(chosen, CHARACTER)
+        report, layer = self.clean(chosen, "anim")
+        self.assertEqual(dict(layer.GetPrimAtPath("/hero").variantSelections), {})
+        self.assertIn("choice of the variant model", {removal.what for removal in report.removed})
+
+    def test_look_keeps_the_choice_of_its_own_menu(self):
+        _, layer = self.clean(VARIANTS, "look")
+        self.assertEqual(dict(layer.GetPrimAtPath("/hero").variantSelections), {"look": "red"})
+
 
 class FileTests(UsdSceneTestCase):
     def test_source_is_never_modified(self):

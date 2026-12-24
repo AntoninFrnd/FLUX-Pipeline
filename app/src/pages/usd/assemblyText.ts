@@ -39,6 +39,13 @@ export function problemText(tr: Tr, { code, message, where }: AssemblyProblem): 
     notAssembled: where ? tr('laissé de côté, son asset n’a pas encore d’USD', 'left out, its asset has no USD yet') : tr('Pas encore assemblé.', 'Not assembled yet.'),
     alembicOnly: tr('publié en alembic seulement : publie-le aussi en USD', 'published in alembic only: publish it in USD too'),
     versionGone: tr('la version choisie n’existe plus, la live est montrée', 'the chosen version is gone, live is shown'),
+    skinPoints: tr('les points du modèle ont changé : le rig doit être refait dessus', 'the points of the model changed: the rig must be redone on it'),
+    topology: tr('les points ou les faces du modèle ont changé : le rig ou le groom doit être refait dessus', 'the points or faces of the model changed: the rig or the groom must be redone on it'),
+    uvSets: tr('des UV du modèle ont disparu : le look doit être refait dessus', 'UV sets of the model are gone: the look must be redone on it'),
+    joints: tr('des joints du rig ont disparu : ce qui les utilise doit être refait', 'joints of the rig are gone: what uses them must be redone'),
+    missingPart: tr('une partie du modèle a disparu, un autre métier s’en sert encore', 'a part of the model is gone, another department still uses it'),
+    newPart: tr('une nouvelle partie du modèle n’a pas de poids de peau : elle ne suivrait pas le corps', 'a new part of the model has no skin weights: it would not follow the body'),
+    units: tr('les fichiers ne sont pas dans la même unité', 'the files are not in the same unit'),
   }
   const text = known[code] ?? message
   return where ? `${where} : ${text}` : text

@@ -13,7 +13,7 @@ from enum import IntEnum
 
 from pxr import Sdf
 
-from flux_usd.core.departments import GEOMETRY, GROUPS, RETIRED_VARIANTS, Department, belongs
+from flux_usd.core.departments import GEOMETRY, GROUPS, LOD_SET, RETIRED_VARIANTS, Department, belongs
 from flux_usd.core.reports import Removal
 
 # Applied schemas that only make sense with their properties: they leave with them.
@@ -147,6 +147,7 @@ class _ContentCleaning:
                 prim.ClearInfo(key)
         if retired:
             prim.customData = {RETIRED_VARIANTS: retired}
+        self._drop_foreign_choices(prim)
         if not is_parent:
             prim.specifier = Sdf.SpecifierOver
         # A group above a kept prim keeps its type, without it USD would ignore its transform.
@@ -157,6 +158,18 @@ class _ContentCleaning:
         self._detach_cached_points(prim)
         _drop_orphan_schemas(prim, keeps_others=False)
         return content
+
+    def _drop_foreign_choices(self, prim: Sdf.PrimSpec) -> None:
+        """Drop the variants chosen in a menu of another file: they would win over the asset, or the shot casting.
+
+        The LOD stays: a point cache only fits the one it was made on.
+        """
+        plain_prim = self._layer.GetPrimAtPath(prim.path.StripAllVariantSelections())
+        own_sets = {LOD_SET} | set(prim.variantSets.keys()) | set(plain_prim.variantSets.keys() if plain_prim else ())
+        for set_name in list(prim.variantSelections.keys()):
+            if set_name not in own_sets:
+                del prim.variantSelections[set_name]
+                self.removed.append(Removal(str(prim.path), f"choice of the variant {set_name}"))
 
     def _written_properties(self, prim: Sdf.PrimSpec) -> set[str]:
         department = self._department

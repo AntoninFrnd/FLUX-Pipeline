@@ -81,6 +81,11 @@ def open_unloaded(layer: Sdf.Layer) -> Usd.Stage:
     return stage
 
 
+def open_masked(entry: Sdf.Layer, paths: list[Sdf.Path]) -> Usd.Stage:
+    """The shot of *entry* with these prims alone: the rest of each character stays unread."""
+    return Usd.Stage.OpenMasked(entry, Usd.StagePopulationMask(paths))
+
+
 def _unloaded_decors(stage: Usd.Stage) -> list[Sdf.Path]:
     decors: list[Sdf.Path] = []
     for prim in stage.TraverseAll():

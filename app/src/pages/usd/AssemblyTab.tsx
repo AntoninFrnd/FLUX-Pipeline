@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
-import { chooseVersion, readAssembly, releaseVersion, type AssemblyLine } from '../../api/usdAssembly'
+import { chooseVersion, readAssembly, releaseVersion, loadLiveVersions, type AssemblyLine } from '../../api/usdAssembly'
 import { LiveVersion } from '../../components/shared/LiveVersion'
 import { Btn } from '../../components/shared/ui'
 import { useContractQuery } from '../../hooks/useContracts'
@@ -34,14 +34,42 @@ export function AssemblyTab({ entity }: { entity: EntityRef }) {
   if (!assembly.data) return <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Chargement…', 'Loading…')}</div>
   const { lines, waiting, assets } = assembly.data
   const held = assetsText(assets)
+  // Without a place, it is the asset itself that waits: its departments do not go together.
+  const isHeld = bareKind(entity.kind) === 'asset' && waiting.some(problem => !problem.where)
 
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 900, fontSize: 12 }}>
     {held && <div style={{ color: 'var(--ink-2)' }}>{tr('Contient', 'Holds')} : {held}</div>}
-    {waiting.map(problem => <div key={`${problem.where}|${problem.code}`} style={{ color: 'var(--warn)' }}>{problemText(tr, problem)}</div>)}
+    {waiting.map(problem => <div key={`${problem.where}|${problem.code}`} title={problem.message} style={{ color: 'var(--warn)' }}>{problemText(tr, problem)}</div>)}
+    {isHeld && <HeldAsset asset={entity} />}
     {!lines.length && !waiting.length && <div style={{ color: 'var(--ink-3)' }}>{tr('Rien de publié pour l’instant.', 'Nothing published yet.')}</div>}
     {lines.length > 0 && <div style={{ border: '1px solid var(--rule)', borderRadius: 6, overflow: 'hidden' }}>
       {lines.map(line => <Line key={line.key} entity={entity} line={line} />)}
     </div>}
+  </div>
+}
+
+/** Why the asset shows older versions, and the way to show the live ones without waiting. */
+function HeldAsset({ asset }: { asset: EntityRef }) {
+  const { tr } = useTr()
+  const [busy, setBusy] = useState(false)
+
+  const show = async () => {
+    setBusy(true)
+    try {
+      await loadLiveVersions(asset)
+      window.dispatchEvent(new Event('flux:refresh'))
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <span style={{ color: 'var(--ink-3)' }}>
+      {tr('En attendant, l’asset garde les dernières versions qui vont ensemble.', 'Meanwhile, the asset keeps the last versions that go together.')}
+    </span>
+    <Btn sm ghost disabled={busy} onClick={show}>{tr('Utiliser maintenant', 'Use now')}</Btn>
   </div>
 }
 

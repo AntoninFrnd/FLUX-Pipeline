@@ -30,7 +30,8 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 | `services/assembly/sequences.py` | an element in one file per image, read as USD value clips |
 | `services/assembly/layers.py` | what the three builders share: files that cannot be read, new layers, copies of an asset |
 | `services/assembly/fitting.py` | do the departments fit together: removed, changed and new parts, skin weights, UV sets, joints, units, default variants |
-| `services/assembly/shot_fitting.py` | do the caches and the animations of a shot go with its assets: LOD, joints |
+| `services/assembly/shot_fitting.py` | do the caches of a shot go with its assets: LOD |
+| `services/assembly/shot_skeletons.py` | bind the skeleton of the rig to its animation, whatever its path, and check the joints |
 | `services/assembly/variants.py` | the variants of an asset, nested sets and retired names included |
 | `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component`, `build-assembly`, `build-shot`, `build-render` |
 

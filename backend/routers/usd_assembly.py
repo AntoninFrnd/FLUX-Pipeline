@@ -2,11 +2,12 @@
 
 GET    /usd-assembly/{project}/{kind}/{name}?parent=
 GET    /usd-assembly/{project}/shot/{name}/elements?parent=       -> [{"name", "asset", "prim"}] to publish one by one
+POST   /usd-assembly/{project}/asset/{name}/use-live              the live versions, although they do not go together
 POST   /usd-assembly/{project}/shot/{name}/assemble?parent=
 POST   /usd-assembly/{project}/shot/{name}/choice?parent=         {"line", "version", "reason"}
 DELETE /usd-assembly/{project}/shot/{name}/choice?parent=&line=
     -> {"files", "waiting": [{code, message, where}], "lines", "assets"}, as it is after the change.
-404 for an unknown entity, 403 without the right to edit the shot, 409 when the shot cannot be assembled this way.
+404 for an unknown entity, 403 without the right to edit it, 409 when it cannot be assembled this way.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from pydantic import BaseModel
 
 # isort: split
 from features.roles import api as roles
-from features.usd import assembly_view, shot_assembly, shot_elements
+from features.usd import assembly_view, asset_component, shot_assembly, shot_elements
 from features.usd.assembly_view import AssemblyView
 from features.usd.reassembly import not_followed
 from flux_contracts import Entities
@@ -59,6 +60,14 @@ def read_assembly(
         return _answer(assembly_view.view_asset(get_project_path(project), name))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{project}/asset/{name}/use-live")
+def use_live_versions(project: str, name: str) -> dict[str, Any]:
+    _require_project(project)
+    folder = get_project_path(project)
+    _write(project, lambda: asset_component.use_live_versions(folder, name))
+    return _answer(assembly_view.view_asset(folder, name))
 
 
 @router.get("/{project}/shot/{name}/elements")
@@ -134,19 +143,25 @@ def _view_shot(folder: Path, sequence: str, shot: str) -> AssemblyView:
 
 
 def _change_shot(shot: tuple[Path, str, str], change: Callable[[Path, str, str], BuildReport]) -> dict[str, Any]:
-    # The same right as its casting: both say what the shot shows to everybody.
-    project = shot[0].name
+    _write(shot[0].name, lambda: change(*shot))
+    return _answer(_view_shot(*shot))
+
+
+# ── Write ──────────────────────────────────────────────────────────────────────
+
+
+def _write(project: str, change: Callable[[], BuildReport]) -> None:
+    # The same right as the casting: both say what everybody sees.
     if not roles.may_act(project) or not roles.can(project, "edit_entity"):
-        raise HTTPException(status_code=403, detail=f"Ton rôle dans {project} ne permet pas de changer ce plan")
+        raise HTTPException(status_code=403, detail=f"Ton rôle dans {project} ne permet pas de changer cet assemblage")
     try:
-        report = change(*shot)
+        report = change()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except UsdFileError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not report.files:
         raise HTTPException(status_code=409, detail=" ; ".join(not_followed(report, "")))
-    return _answer(_view_shot(*shot))
 
 
 # ── Answer ─────────────────────────────────────────────────────────────────────

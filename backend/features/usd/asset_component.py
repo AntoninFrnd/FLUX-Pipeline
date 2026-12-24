@@ -62,10 +62,19 @@ def assemble_asset(project: Path, name: str) -> BuildReport:
     asset = asset_tokens(project, name)
     while True:
         live = _live_departments(project, asset)
-        report = _assemble(project, asset, live)
+        report = _assemble(project, asset, live, use_now=False)
         # Two departments may publish at the same time: the last to write must have seen the work of the other.
         if _live_departments(project, asset) == live:
             return report
+
+
+def use_live_versions(project: Path, name: str) -> BuildReport:
+    """Write the component with the live versions although some do not go together: somebody has decided it.
+
+    The next publish is checked as usual. Raises like `assemble_asset`.
+    """
+    asset = asset_tokens(project, name)
+    return _assemble(project, asset, _live_departments(project, asset), use_now=True)
 
 
 def component_state(project: Path, name: str) -> ComponentState | None:
@@ -92,7 +101,7 @@ def _live_departments(project: Path, asset: FileTokens) -> dict[str, _Published]
 # ── Build ──────────────────────────────────────────────────────────────────────
 
 
-def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> BuildReport:
+def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published], *, use_now: bool) -> BuildReport:
     if "geometry" not in live:
         message = "no model is published yet: there is nothing to assemble"
         return BuildReport([], [Finding(Level.WARNING, "noGeometry", asset["name"], message)])
@@ -100,7 +109,7 @@ def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> 
     component = layout.usd_entry_file(project, asset)
     files = {department: published.file for department, published in live.items()}
     versions = {department: published.version for department, published in live.items()}
-    plan = _plan(asset, component, files, _made_on(project, asset, versions))
+    plan = _plan(asset, component, files, _made_on(project, asset, versions), use_now=use_now)
     report = _write_component(plan, component, ComponentState(versions))
     if report.files:
         return report
@@ -152,7 +161,7 @@ def _plan(
     files: dict[str, Path],
     made_on: dict[str, dict[str, Path]],
     *,
-    use_now: bool = False,
+    use_now: bool,
 ) -> ComponentPlan:
     return ComponentPlan(
         name=asset["name"],

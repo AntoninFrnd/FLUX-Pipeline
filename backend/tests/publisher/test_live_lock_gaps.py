@@ -146,9 +146,22 @@ class BeingWritten(_Task):
 
         frames = reserve_version(self.dest, BASE, ".exr")
         self.write_version(f"v{frames:03d}/{BASE}_v{frames:03d}.1001.exr")
-        with mock.patch("core.publish_store.publish_layout.shutil.rmtree"):
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError("held by the software")):
             discard_rendered_version(self.dest, BASE, ".exr", frames, is_sequence=True)
         self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["abc"])
+
+
+    def test_a_failed_sequence_leaves_the_other_formats(self) -> None:
+        self.publish(".abc")
+        self.publish(".exr")
+        folder = self.dest / "v002"
+        number = reserve_version(self.dest, BASE, ".exr")
+        self.assertEqual(number, 2)
+        self.write_version(f"v002/{BASE}_v002.1001.exr")
+        self.write_version(f"v002/{BASE}_v002.abc")
+
+        discard_rendered_version(self.dest, BASE, ".exr", number, is_sequence=True)
+        self.assertEqual([path.name for path in folder.iterdir()], [f"{BASE}_v002.abc"])
 
 
 class KeptBehind(_Task):

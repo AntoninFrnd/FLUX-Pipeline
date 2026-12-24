@@ -203,12 +203,20 @@ class JointTests(ShotOfAHeroTestCase):
         animation = self.animate("root/head", "root", names="")
         self.assertEqual(self.shoot(animation=(animation,))[0], [("joints", str(animation.file))])
 
-    def test_skeleton_at_another_path(self):
-        animation = self.animate("root", "root/head")
+    def test_skeleton_at_another_path_is_found_by_its_joints(self):
+        problems, stage = self.shoot(animation=(self.renamed(self.animate("root", "root/head")),))
+        self.assertEqual(problems, [])
+        self.assertEqual(self.joints(stage), [[(0, 0, 0), (0, 0, 0)], [(5, 0, 0), (0, 5, 0)]])
+
+    def test_skeleton_at_another_path_with_other_joints(self):
+        moved = self.renamed(self.animate("root", "root/neck"))
+        self.assertEqual(self.shoot(animation=(moved,))[0], [("joints", str(moved.file))])
+
+    def renamed(self, animation):
+        """The same animation, from a program that names the skeleton its own way."""
         layer = Sdf.Layer.OpenAsAnonymous(str(animation.file))
         text = layer.ExportToString().replace('"skel"', '"armature"').replace("/skel", "/armature")
-        moved = Element(HERO, self.write(text, "moved.usda"))
-        self.assertEqual(self.shoot(animation=(moved,))[0], [("joints", str(moved.file))])
+        return Element(HERO, self.write(text, "moved.usda"))
 
 
 if __name__ == "__main__":
