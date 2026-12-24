@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from dcc.maya.maya_export_client import run_maya_export  # pyright: ignore[reportUnknownVariableType]
+from dcc.maya.maya_export_client import export_warnings, run_maya_export  # pyright: ignore[reportUnknownVariableType]
 from flux_core import ActionQuery, CommandBase, register
 
 
@@ -108,4 +108,5 @@ class MayaExport(CommandBase):
             "source_path": exported,
             "export_dir": export_dir,
             "export_logs": export_logs,
+            "warnings": export_warnings(export_logs),
         }

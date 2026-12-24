@@ -64,7 +64,7 @@ class PublishRunner(unittest.TestCase):
     def _publish(self, result=None, instances=True, values=None):
         def runner(**kwargs):
             self.seen.update(kwargs)
-            return None if result is FAILED else self.live
+            return None if result is FAILED else {"path": self.live, "warnings": []}
 
         cmds = FakeCmds()
         saved = install_fake_maya(cmds)

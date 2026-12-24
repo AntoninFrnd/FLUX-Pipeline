@@ -15,6 +15,7 @@ from unittest import mock
 
 from dcc.houdini import autostart
 from dcc.houdini.hda import (
+    flux_exporter_hda,
     flux_importer_hda,
     flux_importer_lop_hda,
     flux_render_submit_hda,
@@ -182,6 +183,7 @@ class SelfContainedHdas(unittest.TestCase):
         builds = {
             "importer": flux_importer_hda._build_code("x.hda"),
             "importer_lop": flux_importer_lop_hda._build_code("x.hda"),
+            "exporter": flux_exporter_hda._build_code("x.hda", "Sop"),
             "shot": flux_shot_switch_hda._build_code("x.hda"),
             "work": flux_work_hda._build_code("x.hda"),
             "render_submit": flux_render_submit_hda._build_code("x.hda"),

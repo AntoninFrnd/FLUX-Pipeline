@@ -87,7 +87,7 @@ class MayaPublishActionEndToEndTests(unittest.TestCase):
             out_path = Path(out_path)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_bytes(b"maya-scene-bytes")
-            return out_path, []
+            return out_path, [{"level": "INFO", "msg": "exporting"}, {"level": "WARNING", "msg": "frozen mesh"}]
 
         with mock.patch(
             "flux_actions.commands.maya_export.run_maya_export",
@@ -95,7 +95,7 @@ class MayaPublishActionEndToEndTests(unittest.TestCase):
         ), mock.patch(
             "features.publisher.api.log_publish", return_value=True
         ):
-            dest = run_maya_publish_action(
+            published = run_maya_publish_action(
                 base_name="testproj_char_hero_rig_rigging_main",
                 extension=".mb",
                 scope="scene",
@@ -105,7 +105,9 @@ class MayaPublishActionEndToEndTests(unittest.TestCase):
                 project_name="testproj",
             )
 
-        self.assertIsNotNone(dest)
+        self.assertIsNotNone(published)
+        self.assertEqual(published["warnings"], ["frozen mesh"])
+        dest = published["path"]
         self.assertTrue(dest.exists())
         expected_folder = project / "assets/char/hero/rig/rigging/main" / "live"
         self.assertEqual(dest.parent, expected_folder)

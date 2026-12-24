@@ -79,6 +79,19 @@ class MayaNodes(unittest.TestCase):
                                                                  "args": {"k": 10}}, out="result")
         self.assertEqual(value, 14)
 
+    def test_export_gives_what_maya_warned_about(self) -> None:
+        out = self.tmp / "a.abc"
+        logs = [{"level": "INFO", "msg": "export"}, {"level": "WARNING", "msg": "mesh fige"}]
+
+        def envelope(_result_path: Path) -> tuple[list[dict[str, str]], list[str]]:
+            out.write_bytes(b"x")
+            return logs, []
+
+        with mock.patch("dcc.api.maya_export_envelope", side_effect=envelope), \
+                mock.patch("dcc.api.maya_export_command", return_value="pass"):
+            rec, value = self.run_node("dcc.may_export", inputs={"path": str(out)}, out="warnings")
+        self.assertEqual(value, ["mesh fige"])
+
     def test_import_reference_and_tagged_import(self) -> None:
         src = self.tmp / "chair_model_LIVE.ma"
         src.write_text("x")

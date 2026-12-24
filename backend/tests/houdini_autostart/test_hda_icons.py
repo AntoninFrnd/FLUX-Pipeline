@@ -60,7 +60,6 @@ class ExporterHda(unittest.TestCase):
     the exporter routes), and the node always landed in /obj."""
 
     def test_the_exporter_builds_in_sop_lop_and_obj(self) -> None:
-        compile(flux_exporter_hda.BOOTSTRAP, "bootstrap", "exec")
         compile(flux_exporter_hda.MODULE_FUNCTIONS, "module", "exec")
         for context, category in (("Sop", "sopNodeTypeCategory"), ("Lop", "lopNodeTypeCategory"),
                                   ("Object", "objNodeTypeCategory")):
@@ -69,17 +68,16 @@ class ExporterHda(unittest.TestCase):
                 compile(code, "build", "exec")
                 self.assertIn(category, code)
                 self.assertIn("_NAME = 'flux_exporter'", code)
-        self.assertIn('"source_obj"', flux_exporter_hda._build_code("x.hda", "Object"))
-        self.assertNotIn('"source_obj"', flux_exporter_hda._build_code("x.hda", "Lop"))
+        self.assertIn('StringParmTemplate("source_obj"', flux_exporter_hda._build_code("x.hda", "Object"))
+        self.assertNotIn('StringParmTemplate("source_obj"', flux_exporter_hda._build_code("x.hda", "Lop"))
 
     def test_the_backend_serves_every_route_the_exporter_calls(self) -> None:
         from routers.dcc import router
         paths = {r.path for r in router.routes}
-        for route in ("/houdini/exporter/module", "/houdini/exporter/tokens", "/houdini/exporter/export"):
+        for route in ("/houdini/exporter/tokens", "/houdini/exporter/export"):
             self.assertIn(route, paths)
-        for route in ("/dcc/houdini/exporter/module", "/dcc/houdini/exporter/tokens",
-                      "/dcc/houdini/exporter/export"):
-            self.assertIn(route, flux_exporter_hda.BOOTSTRAP + flux_exporter_hda.MODULE_FUNCTIONS)
+        for route in ("/dcc/houdini/exporter/tokens", "/dcc/houdini/exporter/export"):
+            self.assertIn(route, flux_exporter_hda.MODULE_FUNCTIONS)
 
     def test_publish_runs_off_the_main_thread(self) -> None:
         # FLUX cooks through the Houdini bridge on the main thread: a blocking callback

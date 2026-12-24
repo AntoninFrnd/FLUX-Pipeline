@@ -22,9 +22,8 @@ The publish target is an ADR 0097 entity, the same menus as FLUX Import: kind as
 (type + name) or shot ([ep] + seq + shot), then step / task / variant. FLUX builds the
 file name (GET /dcc/houdini/exporter/filename), the HDA never assembles one.
 
-The HDA holds a small bootstrap that fetches the real module from
-GET /dcc/houdini/exporter/module, so a fix to MODULE_FUNCTIONS needs no HDA rebuild
-(a parm change does).
+The HDA holds all its code: a node is created and cooks without FLUX, only the menus and
+"Publier" need it. A change of MODULE_FUNCTIONS needs a rebuild of the HDA.
 """
 
 # hou and pxr ship no type stubs
@@ -40,6 +39,7 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys
 from flux_runtime.logs import get_logger
 
 from dcc.houdini.client import houdini_client
+from dcc.houdini.hda.hda_common import MODULE_BASE
 
 log = get_logger(__name__)
 
@@ -53,89 +53,11 @@ FORMATS = {
     "Lop": ("usd", "usda", "usdc"),
 }
 
-BOOTSTRAP: str = """
-import json, os, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _load():
-    with urllib.request.urlopen(f"http://127.0.0.1:{_flux_port()}/dcc/houdini/exporter/module", timeout=3) as _r:
-        exec(json.loads(_r.read())["code"], globals())
-
-try:
-    _load()
-except Exception:
-    def _dead_menu(*a, **kw): return ["", "FLUX injoignable"]
-    for _n in ("menu_project", "menu_type", "menu_name", "menu_ep", "menu_seq", "menu_shot",
-               "menu_step", "menu_task", "menu_variant", "menu_format"):
-        globals()[_n] = _dead_menu
-    def export_geo(node):
-        try:
-            _load()
-            globals()["export_geo"](node)
-        except Exception:
-            p = node.parm("status_msg")
-            if p is not None:
-                p.set("FLUX injoignable : demarre FLUX puis reessaie")
-    def on_created(node): pass
-    def on_loaded(node): pass
-    def on_change(node): pass
-    def on_kind_change(node): pass
-"""
-
-# Served by GET /dcc/houdini/exporter/module, exec()'d by the bootstrap (runs inside Houdini).
-MODULE_FUNCTIONS: str = '''
-import json, os, threading, time, urllib.error, urllib.parse, urllib.request
-
-def _flux_port():
-    try:
-        return int(os.environ.get("FLUX_PORT") or
-                   open(os.path.join(os.environ.get("APPDATA",""), "FLUX", "backend_port")).read())
-    except Exception:
-        return 8765
-
-def _get(path, **params):
-    url = f"http://127.0.0.1:{_flux_port()}" + path
-    if params:
-        url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v})
-    try:
-        with urllib.request.urlopen(url, timeout=5) as r:
-            return json.loads(r.read())
-    except Exception as exc:
-        return {"ok": False, "error": str(exc), "_offline": True}
-
-def _post(path, payload, timeout=900):
-    req = urllib.request.Request(f"http://127.0.0.1:{_flux_port()}" + path,
-                                 data=json.dumps(payload).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as exc:
-        try:
-            return {"ok": False, "error": json.loads(exc.read()).get("detail", str(exc))}
-        except Exception:
-            return {"ok": False, "error": str(exc)}
-    except Exception as exc:
-        return {"ok": False, "error": "FLUX injoignable (%s)" % exc}
-
-_TTL = 30.0
-_cache = {}
-
-def _cached(key, fetch):
-    """fetch() -> (data, ok). Only good answers are cached: an error is retried."""
-    now = time.monotonic()
-    if key in _cache and now < _cache[key][0]:
-        return _cache[key][1]
-    data, ok = fetch()
-    if ok:
-        _cache[key] = (now + _TTL, data)
-    return data
+# PythonModule of the HDA (runs inside Houdini).
+MODULE_FUNCTIONS: str = (
+    MODULE_BASE
+    + '''
+import threading
 
 def _pval(node, name):
     p = node.parm(name)
@@ -145,12 +67,6 @@ def _status(node, msg):
     p = node.parm("status_msg")
     if p is not None:
         p.set(msg)
-
-def _flat(items):
-    out = []
-    for i in items:
-        out += [i, i]
-    return out
 
 def _context(node):
     return node.type().category().name()
@@ -173,8 +89,7 @@ def _project_tokens(project):
     return _cached("tokens:" + project, fetch)
 
 def menu_project(node):
-    p = _projects()
-    return _flat(p) if p else ["", "FLUX injoignable ou aucun projet"]
+    return _menu(_projects(), "aucun projet")
 
 # ADR 0097 entity, same menus as FLUX Import.
 ENTITY_PARMS = ("type", "name", "ep", "seq", "shot", "step", "task", "variant")
@@ -188,16 +103,13 @@ def _entity(node):
     hidden = ("type", "name") if _is_shot(node) else ("ep", "seq", "shot")
     return {k: ("" if k in hidden else _pval(node, "flux_" + k)) for k in ENTITY_PARMS}
 
-def _or_empty(keys, empty="choisis un projet"):
-    return _flat(keys) if keys else ["", empty]
-
 def menu_type(node):
-    return _or_empty(list(_tokens(node).get("type") or []))
+    return _menu(list(_tokens(node).get("type") or []), "choisis un projet")
 
 def menu_name(node):
     names = _tokens(node).get("name") or {}
     typ = _pval(node, "flux_type")
-    return _or_empty(sorted(n for n, t in names.items() if not typ or t == typ))
+    return _menu(sorted(n for n, t in names.items() if not typ or t == typ), "choisis un projet")
 
 def menu_ep(node):
     return ["", "(aucun)"] + _flat(list(_tokens(node).get("ep") or []))
@@ -205,19 +117,20 @@ def menu_ep(node):
 def menu_seq(node):
     seqs = _tokens(node).get("seq") or {}
     ep = _pval(node, "flux_ep")
-    return _or_empty(sorted(q for q, e in seqs.items() if not ep or (e or "") == ep))
+    return _menu(sorted(q for q, e in seqs.items() if not ep or (e or "") == ep), "choisis un projet")
 
 def menu_shot(node):
     seq = _pval(node, "flux_seq")
     keys = (_tokens(node).get("shot") or {}).keys()
-    return _or_empty(sorted(k.split("/", 1)[1] for k in keys if "/" in k and k.split("/", 1)[0] == seq))
+    shots = sorted(k.split("/", 1)[1] for k in keys if "/" in k and k.split("/", 1)[0] == seq)
+    return _menu(shots, "choisis un projet")
 
 def menu_step(node):
-    return _or_empty(list(_tokens(node).get("step_shot" if _is_shot(node) else "step") or []))
+    return _menu(list(_tokens(node).get("step_shot" if _is_shot(node) else "step") or []), "choisis un projet")
 
 def menu_task(node):
     tasks = (_tokens(node).get("tasks") or {}).get("shot" if _is_shot(node) else "asset") or {}
-    return _or_empty(tasks.get(_pval(node, "flux_step")) or [], "choisis un step")
+    return _menu(tasks.get(_pval(node, "flux_step")) or [], "choisis un step")
 
 def menu_variant(node):
     """main first, then the variants already published (a new one can be typed)."""
@@ -282,6 +195,7 @@ def _usd():
         return None
 
 def export_geo(node):
+    _ask_again()
     usd = _usd()
     if usd is None:
         _status(node, "Il faut FLUX sur ce poste pour publier."); return
@@ -316,7 +230,7 @@ def export_geo(node):
     path = node.path()
 
     def _work():
-        r = _post("/dcc/houdini/exporter/export", payload)
+        r = _post("/dcc/houdini/exporter/export", payload, _timeout=900)
         if r.get("ok"):
             msg = "Publie %s -> %s" % (r.get("version_str") or "", r.get("path") or "")
         else:
@@ -353,8 +267,10 @@ def on_created(node):
     _prefetch(node)
 
 def on_loaded(node):
+    flux_set_job(hou.hipFile.path())
     _prefetch(node)
 '''.replace("__FORMATS__", repr(FORMATS)).replace("__BACKEND__", repr(str(Path(__file__).resolve().parents[3])))
+)
 
 
 # Where the build container lives, per context.
@@ -434,7 +350,7 @@ _HDA_PATH = {hda_path!r}
 _ICON_PATH = {icon_path!r}
 _NAME = {NODE_NAME!r}
 _PY = hou.scriptLanguage.Python
-_PM_CODE = {BOOTSTRAP!r}
+_PM_CODE = {MODULE_FUNCTIONS!r}
 _CB = "hou.phm().on_change(kwargs['node'])"
 
 def _menu(name, label, default, fn, help_txt):

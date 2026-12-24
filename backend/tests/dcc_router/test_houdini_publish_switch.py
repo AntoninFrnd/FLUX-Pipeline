@@ -76,6 +76,12 @@ class HoudiniPublishSwitch(unittest.TestCase):
                                                        "rop_node": "/out/smoke"})
         self.assertEqual(self._post(True).json()["warnings"], ["P manquant"])
 
+    def test_fallback_warning_keeps_the_export_ones(self) -> None:
+        self.v1.return_value = {**self.v1_result, "warnings": ["attribut vide"]}
+        self.assertEqual(self._post(False).json()["warnings"], ["attribut vide"])
+        self.run_publish.return_value = Outcome("fallback", message="aucune instance Houdini ouverte")
+        self.assertEqual(self._post(True).json()["warnings"][1:], ["attribut vide"])
+
     def test_failure_before_the_core_falls_back_to_v1(self) -> None:
         self.run_publish.return_value = Outcome("fallback", message="aucune instance Houdini ouverte")
         r = self._post(True)

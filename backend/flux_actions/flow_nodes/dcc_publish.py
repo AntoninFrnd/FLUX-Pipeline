@@ -252,7 +252,7 @@ def may_publish(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     target = int(params.get("port") or 0) or int(session.port)
     _folder, planned = next_version(project_path, name, ext)
     core_starting(ctx)
-    dest = run_maya_publish_action(
+    got = run_maya_publish_action(
         base_name=name,
         extension=ext,
         scope=str(params.get("scope") or "scene"),
@@ -265,9 +265,9 @@ def may_publish(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         options=params.get("options") or None,
         logger=cast("logging.Logger", NodeLogger(ctx)),
     )
-    if dest is None:
+    if got is None:
         raise NodeError("publish Maya echoue (voir le journal FLUX)")
-    return _result(Path(dest), ext, user, planned)
+    return {**_result(got["path"], ext, user, planned), "warnings": got["warnings"]}
 
 
 def maya_frame_range(value: object) -> list[float] | None:

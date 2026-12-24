@@ -75,6 +75,11 @@ def run_maya_export(
     return out_path, logs
 
 
+def export_warnings(logs: list[dict[str, Any]]) -> list[str]:
+    """What Maya said the exported file does not hold, for the artist to read."""
+    return [record["msg"] for record in logs if record["level"] == "WARNING"]
+
+
 def _build_command(
     out_path: Path,
     result_path: Path,
