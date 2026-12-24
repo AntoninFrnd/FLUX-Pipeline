@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from core.logger import get_logger
 
@@ -68,11 +69,11 @@ def pick_camera(cameras: list[str], shot: str) -> str:
     return next((c for c in cameras if c.rsplit("/", 1)[-1] == "shotCam"), cameras[0])
 
 
-def plan(project: Path, seq: str, shot: str, layout_files: list[Path], warnings: list[str]) -> dict:
+def plan(project: Path, seq: str, shot: str, layout_files: list[Path], warnings: list[str]) -> dict[str, Any]:
     """{"camera", "cameras", "resolution", "renderers"}; adds readable warnings."""
     cameras = layout_cameras(layout_files)
     camera = pick_camera(cameras, shot)
-    if not camera and layout_files:         # no layout at all: shot_stage already says so
+    if not camera:
         warnings.append("render : aucune camera publiee dans le layout, rendu sans camera choisie")
     elif len(cameras) > 1:
         warnings.append(f"render : {len(cameras)} cameras dans le layout, {camera} choisie")
@@ -80,7 +81,7 @@ def plan(project: Path, seq: str, shot: str, layout_files: list[Path], warnings:
             "renderers": sorted(RENDERERS)}
 
 
-def write_layer(path: Path, entity: str, render: dict) -> None:
+def write_layer(path: Path, entity: str, render: dict[str, Any]) -> None:
     """Author the render layer (Sdf: no composition needed, the camera is a path)."""
     from pxr import Gf, Sdf, Vt
 
@@ -129,23 +130,3 @@ def write_layer(path: Path, entity: str, render: dict) -> None:
             cam = Sdf.RelationshipSpec(settings, "camera", custom=False)
             cam.targetPathList.explicitItems = [Sdf.Path(render["camera"])]
     layer.Save()
-
-
-def stage_settings(usd_path: Path, renderer: str) -> str:
-    """``/Render/<renderer>`` when the shot stage at *usd_path* (entry or live/) sublayers
-    its render layer (``<base>_render.usda`` next to the entry), else ""."""
-    from pxr import Sdf
-
-    from flux_naming.constants import LIVE_LABEL
-
-    from .shot_stage import _frozen
-
-    entry = _frozen(Path(usd_path))
-    if entry.parent.name == LIVE_LABEL:       # pointer without readable target
-        return ""
-    layer = Sdf.Layer.FindOrOpen(str(entry))
-    if layer is None:
-        return ""
-    has_render = any(Path(p).name.endswith("_render.usda") and (entry.parent / p).is_file()
-                     for p in layer.subLayerPaths)
-    return settings_path(renderer) if has_render and renderer in RENDERERS else ""

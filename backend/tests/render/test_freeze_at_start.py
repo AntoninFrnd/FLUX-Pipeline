@@ -226,8 +226,6 @@ class RouterWiring(unittest.TestCase):
         self.stage = self.tmp / "stage" / "SQ01_SH010.usda"
         self.stage.parent.mkdir()
         self.stage.write_text(_LEAF, encoding="utf-8")
-        from features.usd_assembler import shot_stage
-
         patches = [
             mock.patch.object(render.project_utils, "project_exists", return_value=True),
             mock.patch.object(render.project_utils, "get_project_path", return_value=str(self.tmp)),
@@ -238,8 +236,8 @@ class RouterWiring(unittest.TestCase):
             mock.patch.object(render.render_api, "environment_file", return_value=write_env(self.tmp)),
             mock.patch.object(render.roles_api, "require"),
             mock.patch.dict("os.environ", {"TRACTOR_ENGINE": ""}),
-            mock.patch.object(shot_stage, "load_project_production", return_value=({}, False)),
-            mock.patch.object(shot_stage, "read_frame_range", return_value=(1, 10)),
+            mock.patch("features.usd._shot_casting.read_frame_ranges", return_value={("010", "0010"): (1, 10)}),
+            mock.patch("features.usd.shot_farm.render_name", return_value="demo_sq010_sh0010"),
         ]
         for p in patches:
             p.start()

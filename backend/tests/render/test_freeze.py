@@ -67,7 +67,7 @@ class FreezeTests(unittest.TestCase):
         entry.parent.mkdir()
         entry.write_text(_layer(["../v001/asset_v001.usda"]), encoding="utf-8")
         with mock.patch(
-            "features.usd_assembler.shot_stage.write_stage",
+            "features.usd.shot_farm.write_farm_copy",
             return_value={"entry": entry, "version": "v002", "warnings": []},
         ) as ws:
             out = freeze.freeze_shot(self.root, "010", "0010", user="t")

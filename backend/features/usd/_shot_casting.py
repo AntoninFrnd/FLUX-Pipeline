@@ -78,6 +78,18 @@ def find_changed_shots(project: Path, before: dict[str, Any], after: dict[str, A
     return changed
 
 
+def read_frame_ranges(project: Path) -> dict[tuple[str, str], tuple[int, int] | None]:
+    """First and last frame of each shot of the planning, by sequence and name; None when nobody gave them."""
+    planning = production.load_production(project.name)
+    sequences = {sequence["id"]: sequence["name"] for sequence in planning["sequences"]}
+    ranges: dict[tuple[str, str], tuple[int, int] | None] = {}
+    for entry in planning["shots"]:
+        if entry.get("seq_id") in sequences:
+            frames = _frame_range(entry)
+            ranges[sequences[entry["seq_id"]], entry["name"]] = (int(frames[0]), int(frames[1])) if frames else None
+    return dict(sorted(ranges.items()))
+
+
 def _read_breakdown(planning: dict[str, Any], sequence: str, shot: str, with_decors: bool = True) -> _Breakdown:
     """What the shot asks for. Without *with_decors*, those of the sequence are left out."""
     sequence_entry = production.find_sequence(planning, sequence)

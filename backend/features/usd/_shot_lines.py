@@ -19,12 +19,13 @@ from core.publish_store.live_pointer import live_dir
 from core.tokens_store import load_tokens
 from flux_naming import layout
 from flux_naming.constants import DEFAULT_VARIANT, LIVE_LABEL, RESERVED_DIRS
-from flux_naming.naming import FileTokens, build_filename, build_product_filename, get_base_name, project_token
-from flux_naming.tokens import ep_of_seq, shot_key, tasks_of
+from flux_naming.naming import FileTokens, build_filename, build_product_filename, get_base_name
+from flux_naming.tokens import tasks_of
 from flux_usd import Finding, Level, UsdFileError
 from pxr import Sdf, Tf
 
 from features.usd._assembling import Published, PublishLine
+from features.usd.component_file import shot_tokens
 
 SEQUENCE_LIGHT = "sequence/light"
 SEQUENCE_DECOR = "sequence/layout"
@@ -75,14 +76,6 @@ class ShotLine:
     def load(self, version: str) -> Published | None:
         """The file of *version*, `live` included."""
         return self.publishes.live() if version == LIVE_LABEL else self.publishes.at(version)
-
-
-def shot_tokens(project: Path, sequence: str, shot: str) -> FileTokens:
-    """The name slots of the shot. Raises ValueError when the project does not know it."""
-    tokens = load_tokens(project)
-    if shot_key(sequence, shot) not in tokens["shot"]:
-        raise ValueError(f"unknown shot in {project.name}: {sequence}/{shot}")
-    return {"project": project_token(project), "ep": ep_of_seq(tokens, sequence), "seq": sequence, "shot": shot}
 
 
 def find_shot_file(project: Path, sequence: str, shot: str) -> Path:
