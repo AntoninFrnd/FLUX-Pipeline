@@ -18,7 +18,9 @@ import { readSession, useSessionState, writeSession } from '../../hooks/useSessi
 import { openInKeyframe } from '../../lib/keyframe'
 import { useI18n, useTr } from '../../i18n'
 import { useProject } from '../../ProjectContext'
-import { CommentBox, TaskComments } from './TaskComments'
+import { RetakeBox, TaskThread, useRoles } from './TaskThread'
+import { taskThread } from './threadParts'
+import { assigneeIncludes } from './tracking'
 import { useSettings } from '../../hooks/useSettings'
 import type {
   ProductionAsset as Asset,
@@ -34,7 +36,7 @@ import { OpenInMenu } from '../../components/shared/OpenInMenu'
 import { WorkFiles, workTask } from './WorkFiles'
 import { TaskUsd, usdReadiness, useUsd } from './TaskUsd'
 
-type TaskTab = 'task' | 'versions' | 'usd' | 'advanced'
+type TaskTab = 'task' | 'retakes' | 'versions' | 'usd' | 'advanced'
 
 interface Props {
   asset:         Asset
@@ -50,7 +52,7 @@ interface Props {
   onClose:       () => void
   onPatchTask:   (patch: Partial<ProductionStep>) => void
   onPatchDetail: (patch: Partial<ProductionStepDetail>) => void
-  onRetake:      () => void                      // a comment was sent as a retake
+  onRetake:      () => void                      // someone asked for a retake
 }
 
 const nid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 12)}`
@@ -90,8 +92,10 @@ export function TaskDetail({
   const work = project ? workTask(project, task.name, entityKind, asset.type, asset.name) : null
   const usdState = usdReadiness(usd.assembly, tr)
   const usdTab: { key: TaskTab; label: string } = { key: 'usd', label: usdState ? `USD · ${usdState}` : 'USD' }
+  const messages = detail.comments?.length ?? 0
   const tabs: { key: TaskTab; label: string }[] = [
     { key: 'task', label: tr('Tâche', 'Task') },
+    { key: 'retakes', label: messages ? `Retakes · ${messages}` : 'Retakes' },
     { key: 'versions', label: 'Versions' },
     ...(entity ? [usdTab] : []),
     { key: 'advanced', label: tr('Avancé', 'Advanced') },
@@ -109,15 +113,20 @@ export function TaskDetail({
     }
     setSubtaskInput('')
   }
-  // A retake is stored with kind 'retake': the home page lists it under "Tes retakes".
-  const postComment = (txt: string, asRetake: boolean) => {
+  const roles = useRoles(project)
+  const thread = taskThread(sortedPublishes, detail.comments ?? [])
+  const username = (settings?.username || 'unknown').toUpperCase()
+  // What the artist of the task writes is an answer. Any other message is a retake, listed on the home page of the artist.
+  const answering = assigneeIncludes(detail.assignee, username)
+  const postMessage = (txt: string) => {
+    const asRetake = !answering
     const now = new Date()
     const comment: ProductionComment = {
       id: nid('c'), text: txt,
-      author: (settings?.username || 'unknown').toUpperCase(),
-      date: now.toISOString().slice(0, 10),
+      author: username,
+      date: now.toLocaleDateString('sv-SE'),   // YYYY-MM-DD of this PC, like the time
       time: now.toTimeString().slice(0, 5),
-      ...(asRetake ? { kind: 'retake' as const } : {}),   // absent = note
+      ...(asRetake ? { kind: 'retake' as const } : {}),   // absent = answer
       ...(selVersion ? { version: selVersion } : {}),
     }
     onPatchDetail({ comments: [...(detail.comments || []), comment] })
@@ -228,10 +237,17 @@ export function TaskDetail({
         </div>
 
         <div className="task-talk">
-          <CommentBox onSend={postComment} />
-          <TaskComments comments={detail.comments || []} onRemove={removeComment} />
+          <div className="task-latest"><TaskThread parts={thread.slice(-1)} roles={roles} onRemove={removeComment} /></div>
+          <RetakeBox answering={answering} onSend={postMessage} />
         </div>
       </div>
+
+      {tab === 'retakes' && (
+        <div className="task-body task-halves">
+          <div className="task-list"><TaskThread parts={thread} roles={roles} onRemove={removeComment} /></div>
+          <RetakeBox answering={answering} onSend={postMessage} />
+        </div>
+      )}
 
       {tab === 'versions' && (
         <div className="task-body task-halves">

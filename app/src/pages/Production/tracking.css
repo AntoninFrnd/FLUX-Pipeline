@@ -80,7 +80,7 @@
 .tracking-dependency-editor { margin:0; border-left:0; border-right:0; border-bottom:0; }
 @media (max-width:900px) { .tracking-toolbar { gap:6px; } }
 
-.tracking-status, .production-tracking .tracking-status { display:inline-flex; align-items:center; justify-content:center; min-width:68px; padding:5px 8px; border:0; border-radius:4px; font:600 11px var(--mono); color:#fff; background:#626b78; cursor:pointer; box-shadow:none; }
+.tracking-status, .production-tracking .tracking-status { display:inline-flex; align-items:center; justify-content:center; min-width:min(68px, 100%); max-width:100%; box-sizing:border-box; padding:5px 4px; overflow:hidden; border:0; border-radius:4px; font:600 11px var(--mono); color:#fff; background:#626b78; cursor:pointer; box-shadow:none; }
 .tracking-status[data-status="WIP"], .production-tracking .tracking-status[data-status="WIP"] { color:#fff; background:#3573aa; border:0; }
 .tracking-status[data-status="WFA"], .production-tracking .tracking-status[data-status="WFA"] { color:#fff; background:#a67720; border:0; }
 .tracking-status[data-status="RTK"], .production-tracking .tracking-status[data-status="RTK"] { color:#fff; background:#b34e59; border:0; }

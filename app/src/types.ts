@@ -232,7 +232,7 @@ export interface ProductionComment {
   author: string
   date:   string                  // ISO YYYY-MM-DD
   time:   string                  // HH:MM
-  kind?:  'note' | 'retake'       // absent = note (old comments); 'retake' feeds the home "Tes retakes"
+  kind?:  'note' | 'retake'       // absent = answer of the artist; 'retake' feeds the home "Tes retakes"
   version?: string                // vNNN the comment is about (absent = whole task, old comments)
 }
 

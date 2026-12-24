@@ -11,6 +11,7 @@ import type { ProductionDependency, ProductionPublish, ProductionState, Producti
 import type { Selection } from './Production'
 import { blockers, dependencyLabel, effectiveCasting, effectiveTasks, ensureTrackingTask, firstToCreate, assigneeIncludes, taskAssignedTo, trackingTaskStatus, trackingDepartments, trackingLocked } from './tracking'
 import type { TrackingEntity } from './tracking'
+import { CASTING_WIDTH, IDENTITY_WIDTH, TIMING_WIDTH, tableColumns } from './trackingColumns'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { OpenTaskContext } from './openTask'
 import { EntityContextMenu } from './EntityContextMenu'
@@ -50,7 +51,6 @@ interface Props {
 }
 
 const LS_SORT_DEADLINE_MINE = 'flux.production.sort.deadlineMine'
-const IDENTITY_WIDTH = 190, TIMING_WIDTH = 86, CASTING_WIDTH = 120, DEPARTMENT_MIN_WIDTH = 78
 
 export function ProductionTracking({ project, mode, state, setState, selection, setSelection, onOpenDetail, publishesByTask, onEdit, onNew, onSettings, onOpenEntity, onlyEntityId, loading }: Props) {
   const [query, setQuery] = useState('')
@@ -82,6 +82,13 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   // New 100% baseline is 90% of the original interface. Old saved zoom is retired.
   const [zoom, setZoom] = useState(1)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [tableRoom, setTableRoom] = useState<number | null>(null)
+  useEffect(() => {
+    if (!scrollRef.current) return
+    const observer = new ResizeObserver(([entry]) => setTableRoom(entry.contentRect.width))
+    observer.observe(scrollRef.current)
+    return () => observer.disconnect()
+  }, [])
   const { settings } = useSettings()
   const username = settings?.username ?? ''
   const calendar = useShotCalendar(project, mode === 'shot' || deadlineMine)
@@ -152,7 +159,9 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   useEffect(() => { setTaskSelection(prev => pruneTaskSelection(prev, visibleKeys)) }, [visibleSignature])
   const selectedKeys = new Set(taskSelection.keys)
   const selectedTargets = [...new Map(visibleTargets.filter(target => selectedKeys.has(taskSelectionKey(target))).map(target => [taskSelectionKey(target), target])).values()]
-  const columnCount = departments.length + (mode === 'shot' ? 3 : 2)
+  const { timing, casting, minWidth } = tableColumns(tableRoom && tableRoom / zoom, departments.length, mode === 'shot')
+  const otherColumns = Number(timing) + Number(casting)
+  const columnCount = 1 + otherColumns + departments.length
   const selectEntity = (entity: TrackingEntity): Selection => ({ kind: 'seq_id' in entity ? 'shot' : 'asset', id: entity.id })
   const isOpen = (entity: TrackingEntity, task: ProductionStep, subtask = '') =>
     openTask?.entityId === entity.id && openTask.taskName === task.name && openTask.subtask === subtask
@@ -191,10 +200,10 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
       if (e.target !== e.currentTarget || (!e.ctrlKey && !e.metaKey)) return
       if (['+', '=', '-', '0'].includes(e.key)) { e.preventDefault(); changeZoom(e.key === '0' ? 1 : zoom + (e.key === '-' ? -0.1 : 0.1)) }
     }}>
-      <table className="tracking-table" style={{ zoom, minWidth: IDENTITY_WIDTH + (mode === 'shot' ? TIMING_WIDTH : 0) + CASTING_WIDTH + departments.length * DEPARTMENT_MIN_WIDTH }}>
-        {/* Fixed layout: Shot / Timing / Casting keep their width, hidden departments widen the department columns. */}
-        <colgroup><col style={{ width: IDENTITY_WIDTH }} />{mode === 'shot' && <col style={{ width: TIMING_WIDTH }} />}<col style={{ width: CASTING_WIDTH }} />{departments.map(d => <col key={d.id} />)}</colgroup>
-        <thead><tr><th className="tracking-identity">{mode === 'shot' ? 'Shot' : 'Asset'}</th>{mode === 'shot' && <th>Timing</th>}<th>{mode === 'shot' ? 'Casting' : tr('Shots liés', 'Linked shots')}</th>{departments.map(d => <th key={d.id} className="tracking-department-column"><DepartmentSortMenu department={d} sort={sort} onSort={setSort} setState={setState} state={state} /></th>)}</tr></thead>
+      <table className="tracking-table" style={{ zoom, minWidth }}>
+        {/* Fixed layout: Shot / Timing / Casting keep their width, the departments share the rest. */}
+        <colgroup><col style={{ width: IDENTITY_WIDTH }} />{timing && <col style={{ width: TIMING_WIDTH }} />}{casting && <col style={{ width: CASTING_WIDTH }} />}{departments.map(d => <col key={d.id} />)}</colgroup>
+        <thead><tr><th className="tracking-identity">{mode === 'shot' ? 'Shot' : 'Asset'}</th>{timing && <th>Timing</th>}{casting && <th>{mode === 'shot' ? 'Casting' : tr('Shots liés', 'Linked shots')}</th>}{departments.map(d => <th key={d.id} className="tracking-department-column"><DepartmentSortMenu department={d} sort={sort} onSort={setSort} setState={setState} state={state} /></th>)}</tr></thead>
         {groups.map((group, index) => <tbody key={group.id} className="tracking-sequence-block">
           {mode === 'asset' && <>
             {index > 0 && <tr className="tracking-sequence-gap" aria-hidden><td colSpan={columnCount} /></tr>}
@@ -238,8 +247,8 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                 {isShot && <div className="tracking-label-row">{entity.label && <span className="tracking-label" title={entity.label}>{entity.label}</span>}<ShotDeadlineBadge state={state} shot={entity} calendar={calendar} /></div>}
               </div>
             </div></td>
-            {mode === 'shot' && <td className="tracking-timing">{isShot && entity.frame_start != null && entity.frame_end != null ? <><span>{entity.frame_start}–{entity.frame_end}</span><small>{entity.frame_end - entity.frame_start + 1} f</small></> : <span className="tracking-muted">—</span>}</td>}
-            <td className="tracking-relations"><ProductionRelatedMenu items={relatedItems} onOpen={onOpenEntity} /></td>
+            {timing && <td className="tracking-timing">{isShot && entity.frame_start != null && entity.frame_end != null ? <><span>{entity.frame_start}–{entity.frame_end}</span><small>{entity.frame_end - entity.frame_start + 1} f</small></> : <span className="tracking-muted">—</span>}</td>}
+            {casting && <td className="tracking-relations"><ProductionRelatedMenu items={relatedItems} onOpen={onOpenEntity} /></td>}
             {departments.map(dep => {
               const visible = trackingCellTasks(state, entity, dep, filter.kind === 'mine', username)
               const blocked = blockers(state, entity, dep, allDepartments)
@@ -281,7 +290,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             const editable = !trackingLocked(state, entity) || entity.steps.some(own => own.name === row.task.name)
             return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr className="tracking-subtask-row">
               <td className="tracking-identity"><div className="tracking-subtask-name"><span className="tracking-muted">{row.task.name}</span><span>{row.subtask}</span></div></td>
-              <td className="tracking-relations" />
+              {otherColumns > 0 && <td colSpan={otherColumns} />}
               {departments.map(dep => <td key={dep.id} className="tracking-status-cell">{dep.id === row.departmentId &&
                 <div className="tracking-task-badges"><div className="tracking-task-slot" data-open={isOpen(entity, row.task, row.subtask) || undefined}>
                   <TaskStatusBadge project={project} state={state} setState={setState} entity={entity} task={row.task} subtask={row.subtask}

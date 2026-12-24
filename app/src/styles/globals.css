@@ -650,20 +650,21 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .task-actions > div > button { width: 100%; }
 .task-btn:hover:not(:disabled) { border-color: var(--rule-3); }
 .task-btn:disabled { color: var(--ink-4); cursor: default; }
-.task-write textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--paper); color: var(--ink); font: 12px/1.45 var(--sans); resize: none; }
-.task-write > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-.task-write label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); cursor: pointer; }
-.task-write input { margin: 0; }
-.task-feed { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.task-feed > li { padding: 8px 10px; border-radius: 6px; background: var(--paper); }
-.task-feed > li[data-unread] { box-shadow: inset 2px 0 0 var(--accent); }
-.task-feed header { display: flex; align-items: center; gap: 6px; }
-.task-feed header > span { flex: 1; min-width: 0; font-size: 11px; color: var(--ink-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-feed header > em { font: 600 10.5px var(--sans); color: var(--err); }
-.task-feed header > button { display: inline-flex; padding: 3px; border: 0; border-radius: 4px; background: transparent; color: var(--ink-4); cursor: pointer; }
-.task-feed header > button:hover { background: var(--rule); color: var(--ink); }
-.task-feed header > button[aria-pressed="true"] { color: var(--ok); }
-.task-feed p { margin: 4px 0 0; line-height: 1.5; white-space: pre-wrap; }
+.task-write textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--paper); color: var(--ink); font: 12px/1.45 var(--sans); resize: none; }
+.task-write { display: flex; align-items: flex-end; gap: 8px; }
+.task-halves > .task-write { align-self: start; }
+/* Reversed: the list opens on its last message, the box to write stays in sight under it. */
+.task-talk > .task-latest { display: flex; flex-direction: column-reverse; flex: 0 1 auto; min-height: 0; overflow: hidden auto; }
+.task-thread { display: flex; flex-direction: column; gap: 8px; }
+.task-thread span { font-size: 11px; color: var(--ink-3); }
+.task-thread p { margin: 4px 0 0; line-height: 1.5; white-space: pre-wrap; }
+.task-thread > ul { display: flex; flex-direction: column; gap: 6px; margin: 0 0 0 10px; padding: 0; list-style: none; }
+.task-thread li { padding: 6px 10px; border-left: 3px solid; border-radius: 0 6px 6px 0; background: var(--paper); }
+.task-thread li > div { display: flex; align-items: center; gap: 6px; }
+.task-thread li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-thread button { display: inline-flex; padding: 3px; border: 0; border-radius: 4px; background: transparent; color: var(--ink-4); cursor: pointer; }
+.task-thread button:hover { background: var(--rule); color: var(--ink); }
+.task-thread button[aria-pressed="true"] { color: var(--ok); }
 
 
 /* ── Thin navigation bar (mockup A, 2026-11-06): icons in secondary color, flat fills ── */

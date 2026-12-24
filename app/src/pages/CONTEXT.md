@@ -31,8 +31,12 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   vient de `POST /folder/task-folder` (`preview`), jamais recompose ici.
 * `WorkFiles.tsx` (dans `TaskDetail`) : versions du step, tous logiciels (`POST /work/versions`), import dans la scene ouverte,
   bouton de sauvegarde (`POST /work/save`) qui montre les questions du backend avant de confirmer.
-  Un seul bouton principal : `Reprendre w012` si la tache a une version (`/work/resume`, demarre le logiciel s'il est ferme),
-  sinon `Demarrer dans Maya / Houdini` (`/work/start-scene`).
+  Un seul bouton principal : `Reprendre ma scene` si la tache a une version (`/work/resume`), sinon `Ouvrir <logiciel>`, qui demarre le
+  logiciel s'il est ferme puis cree la scene (`/work/start-scene`). Le logiciel vient des fichiers de la tache, sinon du step
+  (`lib/taskSoftware.ts`) ; les autres logiciels sont sous « … ».
+* `TaskThread.tsx` + `threadParts.ts` : un seul fil. Le mot de l'artiste au publish, puis les retakes et les reponses sous leur version.
+  Ce qu'ecrit l'artiste assigne est une reponse, tout le reste est un retake (`kind: 'retake'`) ; la couleur est le role de l'auteur.
+* `trackingColumns.ts` : colonnes du tableau. Les departements d'abord ; Casting puis Timing disparaissent quand la place manque.
 * Production est a 90% par defaut ; boutons de zoom retires, Ctrl+molette reste disponible.
 * `NewProductionDialog.tsx` : creation asset/groupe ou sequence/shots, choix de sequence,
   creation multiple validee avant sauvegarde. Assets/Shots sont sous Production dans la sidebar.
@@ -129,7 +133,7 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   Un badge fixe efface ne suffit pas a faire passer le shot en Done.
 * Tache (ADR 0088) : `MenuSpec.taskPanel` ouvre `TaskDetail` sous la ligne du shot ou de l'asset, plus d'onglet de tache. La fleche de la ligne ouvre (ma tache, sinon la premiere) et referme ; elle montre aussi les sous-taches.
   Le panneau passe a `ProductionTracking` par `OpenTaskContext` ; une vue sans tableau (et une sequence) le garde en bas.
-  Onglets Tache (image, actions, `TaskComments.tsx`), Versions (publishs, scenes de travail), USD (`TaskUsd.tsx`), Avance.
+  Onglets Tache (image, actions, retakes de la derniere version), Retakes (`TaskThread.tsx`), Versions (publishs, scenes de travail), USD (`TaskUsd.tsx`), Avance.
   L'onglet choisi reste d'une tache a l'autre (`production.taskTab`). `PathBrowser` reste monte cache : il resout le dossier.
   Clic droit d'une entite : "Ouvrir une version" (`initialOpen.version`).
 * Retakes : `TaskDetail.renderHeader` insere le statut et les actions dans le seul bandeau
