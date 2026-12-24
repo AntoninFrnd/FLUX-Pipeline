@@ -32,6 +32,10 @@ class TestExporterModule(unittest.TestCase):
         self.assertTrue(callbacks)
         self.assertEqual(sorted(set(menus + callbacks) - set(_defs(exporter.MODULE_FUNCTIONS))), [])
 
+    def test_a_loaded_scene_gets_its_project_back_as_job(self):
+        source = exporter.MODULE_FUNCTIONS
+        self.assertIn("flux_set_job(hou.hipFile.path())", source[source.index("def on_loaded(node)"):])
+
     def test_no_pre_0097_menu(self):
         served = set(_defs(exporter.MODULE_FUNCTIONS))
         self.assertFalse({"menu_class", "menu_instance", "_filename"} & served)

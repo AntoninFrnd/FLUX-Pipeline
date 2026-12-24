@@ -264,6 +264,7 @@ def on_created(node):
     _prefetch(node)
 
 def on_loaded(node):
+    flux_set_job(hou.hipFile.path())
     _prefetch(node)
 '''.replace("__FORMATS__", repr(FORMATS)).replace("__BACKEND__", repr(str(Path(__file__).resolve().parents[3])))
 
