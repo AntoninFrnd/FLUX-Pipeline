@@ -1,4 +1,4 @@
-"""The running Maya and Houdini, as flux_work asks for them to save their open scene (ADR 0103)."""
+"""The running Maya and Houdini, as flux_work asks for them to save, open or start a scene (ADR 0103)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
-from flux_work import SceneState, SessionError, WorkRef
+from flux_work import SceneSetup, SceneState, SessionError, WorkRef
 
 from dcc.houdini.client import HoudiniClient, houdini_client
 from dcc.maya.import_prep import call_maya_update
@@ -16,8 +16,32 @@ SAVE_TIMEOUT_S = 600.0
 
 _HOUDINI_STATE = """
 path = "" if hou.hipFile.isNewFile() else hou.hipFile.path()
+# A new scene counts as modified as soon as its frame range is set: only its nodes tell there is work to lose.
+nodes = [node for network in ("/obj", "/stage", "/out", "/mat") for node in hou.node(network).children()]
+modified = hou.hipFile.hasUnsavedChanges() and bool(path or nodes)
 result = {"path": path, "software_version": hou.applicationVersionString(),
-          "license": str(hou.licenseCategory()).split(".")[-1]}
+          "license": str(hou.licenseCategory()).split(".")[-1], "modified": modified}
+"""
+
+# After the line that sets PATH. A node type missing on this machine is a warning, not a refusal; the FLUX Work of the
+# scene reads its task from the file by itself.
+_HOUDINI_OPEN = """
+hou.hipFile.load(PATH, suppress_save_prompt=True, ignore_load_warnings=True)
+result = True
+"""
+
+# After the lines that set TEMPLATE, FPS and FRAMES.
+_HOUDINI_NEW = """
+if TEMPLATE:
+    hou.hipFile.load(TEMPLATE, suppress_save_prompt=True, ignore_load_warnings=True)
+else:
+    hou.hipFile.clear(suppress_save_prompt=True)
+hou.setFps(FPS)
+if FRAMES:
+    hou.playbar.setFrameRange(*FRAMES)
+    hou.playbar.setPlaybackRange(*FRAMES)
+    hou.setFrame(FRAMES[0])
+result = True
 """
 
 # After the lines that set PATH, VERSION and REF. The FLUX Work of the scene must know its new version before the
@@ -66,11 +90,25 @@ class MayaSession:
     def state(self) -> SceneState:
         """The open scene."""
         answer = self._call("scene_state")
-        return SceneState(path=answer["path"], ext=answer["ext"], software_version=answer["software_version"])
+        return SceneState(
+            path=answer["path"],
+            ext=answer["ext"],
+            software_version=answer["software_version"],
+            modified=answer["modified"],
+        )
 
     def save_as(self, path: str, ref: WorkRef, version: str) -> None:
         """Write the open scene to *path*."""
         self._call("save_scene_as", path)
+
+    def open(self, path: str) -> None:
+        """Replace the open scene by *path*."""
+        self._call("open_scene", path)
+
+    def new(self, setup: SceneSetup) -> None:
+        """Replace the open scene by an empty one; FLUX has no template for Maya."""
+        first, last = setup.frames or ("", "")
+        self._call("new_scene", str(setup.fps), str(first), str(last))
 
     def _call(self, function: str, *args: str) -> dict[str, Any]:
         answer = call_maya_update(self.port, function, *args, timeout=SAVE_TIMEOUT_S, module="work_save")
@@ -95,6 +133,14 @@ class HoudiniSession:
     def save_as(self, path: str, ref: WorkRef, version: str) -> None:
         """Write the open scene to *path*."""
         self._run(f"PATH = {path!r}\nVERSION = {version!r}\nREF = {asdict(ref)!r}\n" + _HOUDINI_SAVE)
+
+    def open(self, path: str) -> None:
+        """Replace the open scene by *path*."""
+        self._run(f"PATH = {path!r}\n" + _HOUDINI_OPEN)
+
+    def new(self, setup: SceneSetup) -> None:
+        """Replace the open scene by the template of the step, or an empty one."""
+        self._run(f"TEMPLATE = {setup.template!r}\nFPS = {setup.fps!r}\nFRAMES = {setup.frames!r}\n" + _HOUDINI_NEW)
 
     def _run(self, code: str) -> Any:  # noqa: ANN401 - what the code put in `result`
         answer = self.client.run(code, timeout=SAVE_TIMEOUT_S)

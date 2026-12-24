@@ -82,6 +82,18 @@ class SaveRequest(TaskRef):
     confirmed: bool = False  # the artist answered the questions of a first call
 
 
+class ResumeRequest(TaskRef):
+    version: str
+    launch: bool = False
+    port: int | None = None
+    confirmed: bool = False
+
+
+class StartSceneRequest(TaskRef):
+    port: int | None = None
+    confirmed: bool = False
+
+
 class VersionRequest(TaskRef):
     version: str
 
@@ -104,6 +116,12 @@ def _folder(ref: TaskRef) -> Path:
         return work_api.work_dir(_project_path(ref.project), ref.work_ref())
     except work_api.WorkError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+async def _session(software: str, port: int | None) -> Session:
+    if software == "maya":
+        return MayaSession(await maya_target(port))
+    return HoudiniSession()
 
 
 def _author(author: str) -> str:
@@ -208,9 +226,7 @@ async def work_save(req: SaveRequest) -> dict[str, Any]:
     then call again with *confirmed*."""
     folder = _folder(req)
     author = _author("")
-    session: Session = HoudiniSession()
-    if req.software == "maya":
-        session = MayaSession(await maya_target(req.port))
+    session = await _session(req.software, req.port)
 
     saved = await _run(
         lambda: work_api.save_open_scene(
@@ -226,6 +242,48 @@ async def work_save(req: SaveRequest) -> dict[str, Any]:
     if saved["saved"]:
         await _run(lambda: _ensure_artist(req.project, author))
     return saved
+
+
+@router.post("/resume")
+async def work_resume(req: ResumeRequest) -> dict[str, Any]:
+    """Open a copy of a saved version, named as the next one, in the running software. {"opened": False, "questions"}
+    = ask the artist, then call again with *confirmed*. *launch*: the software is not running, FLUX starts it."""
+    folder = _folder(req)
+    if req.launch:
+        session: Session = work_api.LaunchSession(req.software)
+    else:
+        session = await _session(req.software, req.port)
+
+    return await _run(
+        lambda: work_api.resume_scene(
+            folder,
+            req.work_ref(),
+            session,
+            version=req.version,
+            author=_author(""),
+            host=socket.gethostname(),
+            confirmed=req.confirmed,
+        )
+    )
+
+
+@router.post("/start-scene")
+async def work_start_scene(req: StartSceneRequest) -> dict[str, Any]:
+    """Save the first version of a task from a new scene of the running software. Same answers as /resume."""
+    folder = _folder(req)
+    author = _author("")
+    session = await _session(req.software, req.port)
+
+    def _start() -> dict[str, Any]:
+        setup = work_api.scene_setup(_project_path(req.project), req.work_ref())
+        return work_api.start_scene(
+            folder, req.work_ref(), session, setup, author=author, host=socket.gethostname(), confirmed=req.confirmed
+        )
+
+    started = await _run(_start)
+    if started["opened"]:
+        await _run(lambda: _ensure_artist(req.project, author))
+    return started
 
 
 @router.post("/reserve")

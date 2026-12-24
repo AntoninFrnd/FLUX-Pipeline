@@ -14,6 +14,7 @@ Imports only `flux_runtime` from FLUX (import-linter contract `flux-work-imports
 | `infrastructure/work_store.py` | versions, reservation, commit, abort, templates, `start_work`, `identify`, lock, status |
 | `infrastructure/autosave.py` | interval setting, local root, rotating slots, the copy to propose, `recover` |
 | `services/save_open_scene.py` | the scene open in Maya or Houdini becomes the next version, after the questions |
+| `services/open_scene.py` | go on from a saved version (a copy, named as the next one) or start a task on a new scene |
 | `services/backup_cleaner.py` | `scan` (index or walk) and `apply` (walk, journal) of the old backups and autosaves |
 | `ui/cli.py` | `flux-work status FOLDER`, `identify SCENE`, `autosave`, `backups PROJECT_DIR NAME` |
 

@@ -62,6 +62,11 @@ class SaveOpenScene(unittest.TestCase):
         self.assertEqual(len(work_store.list_versions(self.folder)), 1)
         self.assertEqual(self.save(maya=stranger, confirmed=True)["version"], "w002")
 
+    def test_a_scene_without_a_name_is_saved_as_the_next_version(self):
+        self.save()
+
+        self.assertEqual(self.save(maya=FakeMaya())["version"], "w002")
+
     def test_the_scene_of_another_work_is_asked_about_even_for_a_first_version(self):
         self.save()
 
