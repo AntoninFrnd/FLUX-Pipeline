@@ -27,7 +27,12 @@ class ProjectKit(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.project = Path(temporary.name) / "demo"
         self.asset = self.project / "assets" / "char" / "hero"
-        self.scripts = write_project_kit(self.project) / "scripts"
+        self.built_nodes = self.project.parent / "built_nodes"
+        self.built_nodes.mkdir()
+        (self.built_nodes / "flux_shot.hda").write_bytes(b"shot node")
+        (self.built_nodes / "flux_work.hda").write_bytes(b"asks FLUX")
+        self.kit = write_project_kit(self.project, self.built_nodes)
+        self.scripts = self.kit / "scripts"
 
     def run_kit(self, *arguments: object) -> subprocess.CompletedProcess[str]:
         """A script of the kit, in a Python that knows nothing of FLUX."""
@@ -112,11 +117,16 @@ class ProjectKit(unittest.TestCase):
         self.assertEqual((folder / "live" / f"{MODEL_NAME}_live.abc").read_bytes(), b"points")
         self.assertEqual(live_pointer.read_live(folder, MODEL_NAME, ".abc")["version"], "v001")
 
+    def test_only_the_nodes_that_work_without_flux_are_in_the_kit(self) -> None:
+        nodes = [file.name for file in (self.kit / "houdini" / "otls").iterdir()]
+
+        self.assertEqual(nodes, ["flux_shot.hda"])
+
     def test_writing_the_kit_again_keeps_what_somebody_added(self) -> None:
         mine = self.scripts / "mine.py"
         mine.write_text("", encoding="utf-8")
 
-        write_project_kit(self.project)
+        write_project_kit(self.project, self.built_nodes)
 
         self.assertTrue(mine.is_file())
 
