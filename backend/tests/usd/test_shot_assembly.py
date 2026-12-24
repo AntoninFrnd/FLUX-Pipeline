@@ -273,6 +273,45 @@ class CastingTests(ShotTestCase):
         self.assertFalse(self.prim("/sets/street"))
         self.assertTrue(self.prim("/lights"))
 
+    def test_every_department_of_the_sequence_reaches_the_shot(self):
+        self.set_planning(["props/lamp"], ["char/hero"])
+        sequence = {"ep": None, "seq": "010"}
+        self.publish_product(moved(HERO, 1), "anim", "hero01", **sequence)
+        self.publish_product(moved(LAMP, 2), "anim", "lamp01", **sequence)
+        smoke = layer('def Scope "fx" {\ndef Sphere "smoke01" {}\n}', "fx")
+        self.publish_product(smoke, "fx", "smoke01", **sequence)
+        self.publish_product(layer('def Scope "crowd" {}', "crowd"), "crowd", **sequence)
+        self.assertEqual(self.assemble(), [])
+        self.assertEqual((self.x(), self.x(LAMP)), (1, 2))
+        self.assertTrue(self.prim("/fx/smoke01") and self.prim("/crowd"))
+
+        # The shot wins over its sequence, by its animation and even by its layout.
+        self.animate(10)
+        self.publish_shot(moved(LAMP, 20), "layout", "layout")
+        self.assertEqual(self.assemble(), [])
+        self.assertEqual((self.x(), self.x(LAMP)), (10, 20))
+        self.assertNotIn("sequence/anim/hero01", self.state().versions)
+
+        self.set_planning(["props/lamp"], ["char/hero"], inherit_assets=False)
+        self.assemble()
+        self.assertFalse(self.prim("/fx/smoke01"))
+
+    def test_one_file_may_hold_every_element(self):
+        self.publish_shot(moved(LAMP, 5), "anim", "blocking")
+        self.assertEqual(self.assemble(), [])
+        self.assertEqual(self.x(LAMP), 5)
+        self.animate(20, "polish", LAMP)
+        self.assertEqual(self.assemble(), [])
+        self.assertEqual(self.x(LAMP), 20)
+
+    def test_alembic_alone_is_said(self):
+        folder = self.project / "shots/010/0020/anim/blocking/main/live"
+        folder.mkdir(parents=True)
+        (folder / "demo_sq010_sh0020_anim_blocking_main_live.abc").write_bytes(b"abc")
+        self.assertEqual(self.assemble(), [("warning", "alembicOnly")])
+        self.animate(10)
+        self.assertEqual(self.assemble(), [])
+
     def test_asset_without_usd_is_left_out(self):
         self.set_planning(shot_assets=["char/hero", "set/town"])
         self.assertEqual(self.assemble(), [("warning", "notAssembled")])
