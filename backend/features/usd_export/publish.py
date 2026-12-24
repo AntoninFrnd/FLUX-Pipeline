@@ -188,10 +188,12 @@ def publish_light_asset(
     log.info("Published light asset %s (%s) -> %s", base, version_str, folder)
     log_usd_publish(user, project_path, parent, base, version_str, ext, description)
 
-    # The stage of the shot follows. Never fails.
+    # The asset or the shot follows. Never fails.
     from features.usd.publish_hooks import after_usd_publish
+    from features.usd.reassembly import not_followed
 
-    after_usd_publish(parent, base, ext, root, user=user)
+    hooked = after_usd_publish(parent, base, ext, root, user=user)
+    warnings += not_followed(hooked["asset"], hooked["asset_problem"])
 
     for w in warnings:
         log.warning("Light asset %s: %s", base, w)

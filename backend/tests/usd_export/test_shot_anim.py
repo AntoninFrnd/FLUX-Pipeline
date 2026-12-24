@@ -87,6 +87,11 @@ class ShotAnimPublish(unittest.TestCase):
         # No proxy for a motion (no render mesh): no stub file either.
         self.assertEqual(list(res["folder"].glob("*.proxy.usda")), [])
 
+    def test_a_shot_that_did_not_follow_is_in_the_warnings(self) -> None:
+        hooked = {"asset": None, "asset_problem": "file held open"}
+        with mock.patch("features.usd.publish_hooks.after_usd_publish", return_value=hooked):
+            self.assertIn("file held open", self._publish()["warnings"])
+
     def test_a_second_character_of_the_same_asset_is_numbered(self) -> None:
         dest = self.dest.parent.parent / "dingo2" / "main"
         res = publish_light_asset(_rig(_anim()), self.project, fmt="usda", dest_dir=dest,

@@ -9,7 +9,9 @@ door are followed. The DCC plugins, the actions, the routes and the Flows nodes 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from core.publish_store import live_lock, modif_log, publish_layout, resolve
@@ -62,6 +64,22 @@ __all__ = [
 ]
 
 log = get_logger(__name__)
+
+_heard: ContextVar[list[str] | None] = ContextVar("publish_warnings", default=None)
+
+
+@contextmanager
+def hearing_warnings() -> Iterator[list[str]]:
+    """Why an asset or a shot did not follow the publishes made inside the block, on this thread.
+
+    A block and not a return value: a publish may go through the action engine, which only hands a path back.
+    """
+    warnings: list[str] = []
+    token = _heard.set(warnings)
+    try:
+        yield warnings
+    finally:
+        _heard.reset(token)
 
 
 def publish_file(
@@ -173,7 +191,13 @@ def _journal(user: str, filename: str, project: str, dest_folder: Path, soft: st
 def _after_usd_publish(dest_folder: Path, base: str, ext: str, version_file: Path, user: str) -> object:
     """Proxy layer, then asset component and shot stage refresh, on the immutable version, never on LIVE."""
     # usd_api resolves its names on access: pxr loads on the first publish, never when the backend starts.
-    return usd_api.after_usd_publish(dest_folder, base, ext, version_file, user=user)
+    hooked = usd_api.after_usd_publish(dest_folder, base, ext, version_file, user=user)
+
+    warnings = _heard.get()
+    did_assemble = hooked["asset"] is not None or bool(hooked["asset_problem"])
+    if warnings is not None and did_assemble:
+        warnings.extend(usd_api.not_followed(hooked["asset"], hooked["asset_problem"]))
+    return hooked
 
 
 class _FluxPublishStore:

@@ -165,7 +165,8 @@ function saveProduction(project: string, production: ProductionState) {
     const sent = JSON.stringify(production)
     try {
       const result = await apiCall<{ success: boolean; production_version?: string
-                                     synced?: Record<string, number>; locked_kept?: string[] }>(
+                                     synced?: Record<string, number>; locked_kept?: string[]
+                                     shots_assembled?: { seq: string; shot: string; warnings: string[] }[] }>(
         'PUT', `/production/${encodeURIComponent(project)}`, { production, base_version: revision?.version })
       if (revision && result.production_version) {
         revision.version = result.production_version

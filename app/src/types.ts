@@ -143,6 +143,7 @@ export interface PublishResult {
   message: string
   tx_paths?: string[] | null      // .tx written by the texture conform (switch on)
   proxy_path?: string | null      // purpose=proxy USD written at publish (switch on)
+  warnings?: string[]             // why an asset or a shot did not take the publish in
 }
 
 // ── Action engine (declarative YAML actions) ───────────────────────────────

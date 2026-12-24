@@ -1708,6 +1708,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           const r = await api.publish({ source_path: f, project_name: project,
                    description: description || undefined, user: settings?.username ?? undefined,
                    target_name: target, tx_only: txOnly && isTextureFile(f) })
+          r.warnings?.forEach(w => toast.warning(w))
           return { ok: r.success, tx: r.tx_paths?.length ?? 0, proxy: !!r.proxy_path, message: r.message }
         }
         let okCount = 0, txCount = 0, proxyCount = 0
