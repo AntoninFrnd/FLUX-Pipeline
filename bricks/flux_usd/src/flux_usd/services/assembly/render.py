@@ -77,12 +77,14 @@ def _cameras(shot: Usd.Stage) -> list[str]:
     root = shot.GetPrimAtPath(_CAMERAS)
     if not root:
         return []
-    return [str(prim.GetPath()) for prim in Usd.PrimRange(root) if prim.IsA(UsdGeom.Camera)]
+    cameras: list[str] = []
+    for prim in Usd.PrimRange(root):
+        if prim.IsA(UsdGeom.Camera):
+            cameras.append(str(prim.GetPath()))
+    return cameras
 
 
-def _define_settings(
-    stage: Usd.Stage, settings: RenderSettings, camera: str, product: UsdRender.Product
-) -> UsdRender.Settings:
+def _define_settings(stage: Usd.Stage, settings: RenderSettings, camera: str, product: UsdRender.Product) -> None:
     render = UsdRender.Settings.Define(stage, RENDER_SETTINGS)
     render.CreateResolutionAttr(Gf.Vec2i(*settings.resolution))
     render.CreateCameraRel().SetTargets([camera])
@@ -94,7 +96,6 @@ def _define_settings(
     prim = render.GetPrim()
     _set(prim, "husk:default_delegate", Sdf.ValueTypeNames.String, ENGINES[settings.engine])
     _set(prim, "karma:global:pathtracedsamples", Sdf.ValueTypeNames.Int, settings.samples)
-    return render
 
 
 def _define_product(stage: Usd.Stage, output: str) -> UsdRender.Product:

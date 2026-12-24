@@ -156,7 +156,9 @@ def read_render_changes(document: Mapping[str, Any]) -> RenderChanges:
     if isinstance(settings.get("resolution"), list):
         # JSON has no tuple.
         settings["resolution"] = tuple(settings["resolution"])
-    aovs = {name: _read_aov(name, value) for name, value in document.get("aovs", {}).items()}
+    aovs: dict[str, Aov | None] = {}
+    for name, value in document.get("aovs", {}).items():
+        aovs[name] = _read_aov(name, value)
     return RenderChanges(settings, aovs)
 
 
