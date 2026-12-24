@@ -19,6 +19,12 @@ export function sortPublishes(publishes: ProductionPublish[]): ProductionPublish
   return [...publishes].sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`))
 }
 
+/** Version of the last publish of a task ('' when nothing is published). */
+export function lastVersion(publishes: ProductionPublish[] | undefined): string {
+  const versions = sortPublishes(publishes ?? []).map(p => publishVersion(p.file))
+  return versions.find(Boolean) ?? ''
+}
+
 /** The publish of a version, newest match first; null when absent or no version is asked. */
 export function publishOfVersion(sorted: ProductionPublish[], version: string | undefined): ProductionPublish | null {
   if (!version) return null

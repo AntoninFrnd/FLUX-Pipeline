@@ -27,6 +27,7 @@ import { useWorkProfile } from '../../WorkProfileContext'
 import { visibleDepartments } from '../../lib/workProfiles'
 import { emptyTaskSelection, pruneTaskSelection, selectProductionTask, taskSelectionKey, trackingCellTasks, type TaskActionTarget } from './taskSelection'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/shared/ui'
+import { lastVersion } from './taskPublishes'
 import './tracking.css'
 
 interface Props {
@@ -184,9 +185,9 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
         {/* Fixed layout: Shot / Timing / Casting keep their width, hidden departments widen the department columns. */}
         <colgroup><col style={{ width: IDENTITY_WIDTH }} />{mode === 'shot' && <col style={{ width: TIMING_WIDTH }} />}<col style={{ width: CASTING_WIDTH }} />{departments.map(d => <col key={d.id} />)}</colgroup>
         <thead><tr><th className="tracking-identity">{mode === 'shot' ? 'Shot' : 'Asset'}</th>{mode === 'shot' && <th>Timing</th>}<th>{mode === 'shot' ? 'Casting' : tr('Shots liés', 'Linked shots')}</th>{departments.map(d => <th key={d.id} className="tracking-department-column"><DepartmentSortMenu department={d} sort={sort} onSort={setSort} setState={setState} state={state} /></th>)}</tr></thead>
-        {groups.map(group => <tbody key={group.id} className="tracking-sequence-block">
+        {groups.map((group, index) => <tbody key={group.id} className="tracking-sequence-block">
           {mode === 'asset' && <>
-            <tr className="tracking-sequence-gap" aria-hidden><td colSpan={columnCount} /></tr>
+            {index > 0 && <tr className="tracking-sequence-gap" aria-hidden><td colSpan={columnCount} /></tr>}
             <tr className="tracking-sequence-heading"><td colSpan={columnCount}><div className="tracking-sequence-bar">
               <button aria-label={`${collapsed.has(group.id) ? t('prod.table.expand') : t('prod.table.collapse')} ${assetGroupLabel(group.assetType ?? '')}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
               <strong className="tracking-asset-class">{assetGroupLabel(group.assetType ?? '')}</strong>
@@ -194,7 +195,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             </div></td></tr>
           </>}
           {mode === 'shot' && <>
-            <tr className="tracking-sequence-gap" aria-hidden><td colSpan={columnCount} /></tr>
+            {index > 0 && <tr className="tracking-sequence-gap" aria-hidden><td colSpan={columnCount} /></tr>}
             <tr className="tracking-sequence-heading"><td colSpan={columnCount}><div className="tracking-sequence-bar">
               <button aria-label={`${collapsed.has(group.id) ? t('prod.table.expand') : t('prod.table.collapse')} ${group.sequence?.name ?? tr('Séquence manquante', 'Missing sequence')}`} aria-expanded={!collapsed.has(group.id)} onClick={() => toggleGroup(group.id)}>{collapsed.has(group.id) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
               {group.sequence ? <SequenceEditMenu sequence={group.sequence} onEdit={() => { setSelection({ kind: 'seq', id: group.sequence!.id }); onEdit() }} /> : <span>{tr('Séquence manquante', 'Missing sequence')}</span>}
@@ -237,6 +238,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
               }}><div className="tracking-task-badges">{visible.map(task => {
                 const status = trackingTaskStatus(entity, task, dep)
                 const editable = !trackingLocked(state, entity) || entity.steps.some(own => own.name === task.name)
+                const version = lastVersion(publishesByTask[`${entity.id}|${task.id}`])
                 const taskKey = taskSelectionKey({ entity, task })
                 const taskSelected = selectedKeys.has(taskKey)
                 return <div key={task.name} className="tracking-task-slot" data-task-selected={taskSelected || undefined}
@@ -256,7 +258,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                   } }}
                   onContextTask={() => { if (!taskSelected) setTaskSelection({ keys: [taskKey], anchor: taskKey }) }}
                   onClick={editable ? () => openCell(entity, task) : undefined} />
-                  <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette tâche vous est assignée', 'This task is assigned to you')} />}</div>
+                  <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette tâche vous est assignée', 'This task is assigned to you')} />}{version && <span title={tr('Dernière version publiée', 'Last published version')}>{version}</span>}</div>
                 </div>
               })}</div></td>
             })}
@@ -286,7 +288,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             <button onClick={() => beginCreate(first)}><Plus size={13} /> {tr(...FIRST_STEP[first].button)}</button>
           </> : <>
             <strong>{tr('Aucun résultat', 'No result')}</strong>
-            <span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Show.', 'Change the search or the Show filter.')}</span>
+            <span>{filter.kind === 'mine' ? tr('Aucun job assigné à votre artiste.', 'No job assigned to your artist.') : tr('Modifiez la recherche ou le filtre Afficher.', 'Change the search or the Show filter.')}</span>
           </>}
       </div>}
     </div>

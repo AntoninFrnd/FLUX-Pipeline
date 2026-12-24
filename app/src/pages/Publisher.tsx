@@ -1322,7 +1322,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
     const filename = buildFilename()
     if (!filename) {
-      toast.error(mode === 'asset' ? tr('Complète Type, Name et Step', 'Fill in Type, Name and Step') : tr('Complète Sequence, Shot et Step', 'Fill in Sequence, Shot and Step'))
+      toast.error(mode === 'asset' ? tr('Complète Type, Name et Step', 'Fill in Type, Name and Step') : tr('Complète Séquence, Shot et Step', 'Fill in Sequence, Shot and Step'))
       return
     }
 

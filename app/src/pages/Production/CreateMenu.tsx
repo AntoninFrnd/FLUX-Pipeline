@@ -10,7 +10,6 @@ import { ChevronDown, Plus, X } from 'lucide-react'
 import { api } from '../../api/client'
 import { useProject } from '../../ProjectContext'
 import { MenuTrigger } from './MenuTrigger'
-import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import './tracking.css'
 import { useTr } from '../../i18n'   // dialog styles, also needed when opened from the Folder Manager
 
@@ -33,7 +32,7 @@ export function CreateMenu({ mode, hasSequences, onCreate }: {
         <Plus size={13} /> {tr('Créer', 'Create')} <ChevronDown size={12} />
       </MenuTrigger>
       <Menu.Portal>
-        <Menu.Content className="production-context-menu" align="start" sideOffset={4} collisionPadding={10}>
+        <Menu.Content className="production-context-menu" align="end" sideOffset={4} collisionPadding={10}>
           {kinds.map(kind => {
             const blocked = kind === 'shot' && !hasSequences
             return (
@@ -52,16 +51,14 @@ export function CreateMenu({ mode, hasSequences, onCreate }: {
   </>)
 }
 
-// A new project (it creates the project folders on disk), then its advanced settings,
-// then switches to it (switching unmounts the Production menu). Also used by the root
-// of the Folder Manager; onDone runs once the project is created.
+// A new project: creates its folders on disk, then switches to it (switching unmounts the
+// Production menu). Also used by the root of the Folder Manager; onDone runs once it is created.
 export function NewProjectDialog({ onClose, onDone }: { onClose: () => void; onDone?: () => void }) {
   const { tr } = useTr()
   const { setProject, refreshProjects } = useProject()
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [created, setCreated] = useState('')
   const create = async () => {
     const clean = name.trim()
     if (!clean) return
@@ -69,10 +66,11 @@ export function NewProjectDialog({ onClose, onDone }: { onClose: () => void; onD
     try {
       const r = await api.createProject(clean)
       await refreshProjects()
-      setCreated(r.name)
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+      onClose()
+      setProject(r.name)
+      onDone?.()
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false) }
   }
-  if (created) return <ProjectSettingsDialog project={created} creating onClose={() => { onClose(); setProject(created); onDone?.() }} />
   return (
     <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose() }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog">
       <div className="production-dialog-heading"><Dialog.Title>{tr('Nouveau projet', 'New project')}</Dialog.Title><Dialog.Close disabled={busy} aria-label={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { CalendarItem, ProductionShot, ProductionState } from '../../types'
-import { shotDeadline } from './shotCalendar'
+import { shotDeadline, type ShotDeadline } from './shotCalendar'
 import { useTr } from '../../i18n'
 
 export function useShotCalendar(project: string, enabled: boolean) {
@@ -23,8 +23,17 @@ export function useShotCalendar(project: string, enabled: boolean) {
   return calendar.project === project ? calendar : { items: [], now: new Date(), ready: false }
 }
 
+const DEADLINE_LABEL: Record<Exclude<ShotDeadline, 'None'>, [string, string]> = {
+  'In time': ['À temps', 'On time'],
+  'Late': ['Bientôt', 'Soon'],
+  'Extra-late': ['En retard', 'Late'],
+  'Done': ['Fini', 'Done'],
+}
+
+/** The calendar deadline of a shot; nothing when the calendar has none for it. */
 export function ShotDeadlineBadge({ state, shot, calendar }: { state: ProductionState; shot: ProductionShot; calendar: ReturnType<typeof useShotCalendar> }) {
   const { tr } = useTr()
-  const status = calendar.ready ? shotDeadline(state, shot, calendar.items, calendar.now) : null
-  return <span className="tracking-deadline" data-deadline={status ?? 'None'} title={status ? tr('Échéance du calendrier · ', 'Calendar deadline · ') + status : tr('Calendrier en cours de chargement ou indisponible', 'Calendar loading or unavailable')}>{status ?? '…'}</span>
+  const status = calendar.ready ? shotDeadline(state, shot, calendar.items, calendar.now) : 'None'
+  if (status === 'None') return null
+  return <span className="tracking-deadline" data-deadline={status} title={tr('Échéance du calendrier', 'Calendar deadline')}>{tr(...DEADLINE_LABEL[status])}</span>
 }

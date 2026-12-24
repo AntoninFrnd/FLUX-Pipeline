@@ -243,7 +243,7 @@ function Still({ media, at, onDrop }: { media: ReturnType<typeof mediaOf>; at: n
                   display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <canvas ref={canvas} style={{ width: '100%', height: '100%', objectFit: 'contain', display: state === 'ok' ? 'block' : 'none' }} />
       {state !== 'ok' && <span style={{ fontSize: 10.5, opacity: 0.6, padding: 6, textAlign: 'center', wordBreak: 'break-all' }}>
-        {state === 'none' ? tr('Aucun media pour ce shot', 'No media for this shot')
+        {state === 'none' ? tr('Aucun média pour ce shot', 'No media for this shot')
           : state === 'wait' ? '...' : `${tr('Illisible ici', 'Not readable here')} (${media?.m.file ?? ''})`}</span>}
       {onDrop && <button type="button" title={tr('Retirer cette image', 'Remove this still')} onPointerDown={e => e.stopPropagation()} onClick={onDrop}
                          style={{ ...iconBtn, position: 'absolute', right: 2, top: 2, background: 'oklch(98% 0 0 / 0.85)', borderRadius: 3 }}><X size={11} /></button>}

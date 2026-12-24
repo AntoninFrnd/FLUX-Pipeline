@@ -133,7 +133,7 @@
 .production-tracking .tracking-selection-summary button { border:0; padding:3px; background:transparent; color: var(--accent-hi); }
 .tracking-task-meta { display:flex; align-items:center; justify-content:center; gap:5px; height:14px; white-space:nowrap; max-width:100%; min-width:0; }
 .tracking-task-meta .tracking-muted { font-size:10.5px; }
-.tracking-task-artist { display:flex; align-items:center; justify-content:center; height:14px; }
+.tracking-task-artist { display:flex; align-items:center; justify-content:center; gap:4px; height:14px; font-size:10.5px; color:var(--ink-3); }
 .production-tracking button.tracking-need { display:inline-flex; gap:3px; min-width:0; max-width:96px; padding:0; border:0; background:transparent; color:#ec666f; font:600 10.5px var(--mono); line-height:14px; cursor:help; }
 .tracking-need-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .production-tracking button.tracking-need:hover { color:#ff8992; background:transparent; }
