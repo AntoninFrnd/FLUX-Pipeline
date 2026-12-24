@@ -13,22 +13,9 @@ from pxr import Sdf, Usd, UsdGeom
 
 from core import tokens_store as tok
 from features.usd_assembler import assembly_v2 as av
-from features.usd_assembler.component_auto import add_proposed, component_live
 from features.usd_assembler.extents import compute_extents_hint
-from features.usd_export import LightAsset, MeshData, SkeletonData, publish_light_asset
-from flux_naming import layout
 from flux_naming import tokens as naming_tokens
-
-_ID = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
-
-
-def _asset() -> LightAsset:
-    return LightAsset(
-        asset="tmp",
-        skeleton=SkeletonData(joints=["Root"], bind_transforms=[_ID], rest_transforms=[_ID]),
-        meshes=[MeshData(name="body", points=[(0, 0, 0), (2, 0, 0), (2, 3, 0)],
-                         face_vertex_counts=[3], face_vertex_indices=[0, 1, 2])],
-    )
+from tests.usd_assembler._assets import component_of, model_text, publish_asset
 
 
 def _hint(entry: Path):
@@ -50,19 +37,15 @@ class ExtentsHint(unittest.TestCase):
         tokens = naming_tokens.build_default_tokens()
         tokens["name"]["utah"] = "char"
         tok.save_tokens(self.project, tokens)
-        toks = {"project": "proj", "type": "char", "name": "utah", "step": "geo", "task": "modeling",
-                "variant": "main"}
-        publish_light_asset(_asset(), self.project, fmt="usda", dest_dir=layout.variant_dir(self.project, toks),
-                            base_name="proj_char_utah_geo_modeling_main")
-        add_proposed(self.project, "utah", ["geo"])
-        self.component = component_live(self.project, "utah")
+        publish_asset(self.project, "utah", "geo", model_text("utah", ((0, 0, 0), (2, 0, 0), (2, 3, 0))))
+        self.component = component_of(self.project, "utah")
 
     def _entry(self, live: Path) -> Path:
         layer = Sdf.Layer.FindOrOpen(str(live))
         return (live.parent / layer.subLayerPaths[0]).resolve()
 
     def test_component_entry_carries_the_geometry_bound(self) -> None:
-        hint = _hint(self._entry(self.component))
+        hint = _hint(self.component)
         self.assertIsNotNone(hint)
         # default purpose: the mesh spans (0,0,0) .. (2,3,0)
         self.assertEqual(tuple(hint[0]), (0.0, 0.0, 0.0))

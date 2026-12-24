@@ -101,7 +101,7 @@ export function LaunchTab({ project, settings, shots, farm, onSubmitted }: {
     api.getUsdLibrary(project).then(lib => {
       if (!live) return
       const sets = lib.assemblies.map(a => ({ label: `${tr('Set', 'Set')} · ${a.name}`, path: a.file }))
-      const comps = lib.components.filter(c => c.live).map(c => ({ label: `${tr('Asset', 'Asset')} · ${c.name}`, path: c.live! }))
+      const comps = lib.components.map(c => ({ label: `${tr('Asset', 'Asset')} · ${c.name}`, path: c.live }))
       setLibItems([...sets, ...comps].sort((a, b) => a.label.localeCompare(b.label)))
     }).catch(() => { /* no library: browse only */ })
     return () => { live = false }

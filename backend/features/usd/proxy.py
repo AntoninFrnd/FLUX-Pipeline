@@ -50,7 +50,7 @@ _TOOL_KEY = "flux_proxy_tool"
 # source did not change (2: the skin binding follows the proxy, 2026-09-18;
 # 3: flux:srcPoint for the RIG department's weights, ADR 0034).
 _TOOL_TAG = "flux-usd-proxy/3"
-# Per proxy point, the index of the render point it stands for (read by rig_skin).
+# Per proxy point, the index of the render point it stands for.
 PROXY_SOURCE_PRIMVAR = "flux:srcPoint"
 
 

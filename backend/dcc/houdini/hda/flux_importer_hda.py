@@ -70,8 +70,7 @@ except Exception as _offline_err:
     def resolve_path(node): _offline(node, "resolve_path")
     def move_to_local(node): _offline(node, "move_to_local")
     def use_hub(node): _offline(node, "use_hub")
-    on_created = on_loaded = on_lib_filter = on_component_toggle = _noop
-    on_dept_change = on_kind_change = _noop
+    on_created = on_loaded = on_lib_filter = on_kind_change = _noop
 '''
 
 
@@ -364,284 +363,6 @@ def _reload_lop(node):
             except Exception:
                 pass
 
-# ── component content (ADR 0023, /stage importer) ──────────────────────────────
-# One toggle per file of the component, grouped by kind (GEO, GROOM, LOOKDEV, ANIM,
-# other); the proxies of the component (whatever their kind) in their own section on
-# top (2026-09-26). The toggles live on this node only (comp_memory keeps them per
-# component, so going back to an element restores them): the component never changes.
-# comp_state = {variant set: "on" / "off"} applied by the inner apply_component LOP.
-_COMP_FOLDERS = (("proxy_files", "proxy", ()),
-                 ("geo_files", "geo", ("geometry",)), ("groom_files", "groom", ("groom",)),
-                 ("look_files", "look", ("shader",)), ("rig_files", "rig", ("rig",)),
-                 ("anim_files", "anim", ("animation",)), ("other_files", "other", ("other",)))
-
-def _sval(node, name):
-    p = node.parm(name)
-    return p.evalAsString() if p is not None else ""
-
-def _folder_of(kind):
-    for multi, prefix, kinds in _COMP_FOLDERS:
-        if kind in kinds:
-            return multi, prefix
-    return "other_files", "other"
-
-def _is_proxy(f):
-    return bool(f.get("proxy") or f.get("proxy_of"))
-
-def _folder_of_file(node, f):
-    """Section of a file: the proxy section when the HDA has it, else its kind's."""
-    if _is_proxy(f) and node.parm("proxy_files") is not None:
-        return "proxy_files", "proxy"
-    return _folder_of(f.get("kind"))
-
-def _json_parm(node, name, default):
-    try:
-        return json.loads(_sval(node, name) or "null") or default
-    except Exception:
-        return default
-
-def _set_parm(node, name, value):
-    p = node.parm(name)
-    if p is not None:
-        p.set(value)
-
-def _toggles(node):
-    """{file id: toggle} as set on this node."""
-    out = {}
-    for multi, prefix, _kinds in _COMP_FOLDERS:
-        p = node.parm(multi)
-        if p is None:
-            continue
-        for i in range(1, p.eval() + 1):
-            fid = _sval(node, "%s_id%d" % (prefix, i))
-            if fid:
-                out[fid] = bool(node.evalParm("%s_on%d" % (prefix, i)))
-    return out
-
-def _component_key(node):
-    if _sval(node, "source_mode") != "library":
-        return ""
-    key = _sval(node, "lib_item")
-    return key if key.startswith("component:") else ""
-
-def _check(node, key, active, previous=None):
-    # previous = toggles before the click: the file just checked wins its geometry /
-    # rig (one shader per geometry, one animation per rig), the backend decides.
-    return _post("/usd/component/check", {
-        "project": _pval(node, "project"), "name": key.split(":", 1)[1],
-        "version": _pval(node, "lib_version") or "live", "active": active,
-        "previous": previous})
-
-def _write_toggles(node, active):
-    """Put the backend's corrected toggles back on the node (parm.set never fires the
-    callback, so no loop)."""
-    for multi, prefix, _kinds in _COMP_FOLDERS:
-        p = node.parm(multi)
-        if p is None:
-            continue
-        for i in range(1, p.eval() + 1):
-            fid = _sval(node, "%s_id%d" % (prefix, i))
-            if fid in active:
-                _set_parm(node, "%s_on%d" % (prefix, i), 1 if active[fid] else 0)
-
-def _groom_full(node):
-    """Grooms whose "Proxy" box is off: shown complete in the viewport."""
-    out = []
-    p = node.parm("groom_files")
-    if p is None:
-        return out
-    for i in range(1, p.eval() + 1):
-        fid = _sval(node, "groom_id%d" % i)
-        box = node.parm("groom_proxy%d" % i)
-        if fid and box is not None and not box.eval():
-            out.append(fid)
-    return out
-
-def _file_label(f, labels=None):
-    txt = "%s  .%s" % (f.get("label", f["id"]), f.get("format", ""))
-    if _is_proxy(f):
-        names = [(labels or {}).get(t, t) for t in f.get("proxy_of") or []]
-        txt += "  (proxy de %s)" % ", ".join(names) if names else "  (proxy)"
-    if f.get("variant"):
-        txt += "  [%s = %s]" % (f.get("block", ""), f["variant"])
-    if f.get("arc") == "sublayer":
-        txt += "  (sublayer, toujours actif)"
-    elif not f.get("variant_set"):
-        txt += "  (ancien component : a reenregistrer dans FLUX)"
-    return txt
-
-_MAX_ROWS = 32   # fixed rows per section on the /stage node (no + / -)
-
-def _clear_rows(node, prefix, start):
-    """Empty the rows from *start* on: an empty id hides the row."""
-    for i in range(start, _MAX_ROWS + 1):
-        _set_parm(node, "%s_id%d" % (prefix, i), "")
-        _set_label(node, "%s_label%d" % (prefix, i), "")
-
-def _set_label(node, name, text):
-    _set_parm(node, name, text)
-
-# ── composition per department (ADR 0032, /stage importer) ─────────────────────
-# "Par departement": FLUX Import composes each department layer of the component itself,
-# with the arc picked per row (reference / payload under prim_path, sublayer, off).
-_MAX_DEPTS = 8
-_ARCS = ("reference", "payload", "sublayer", "off")
-
-def _dept_rows(node, layers):
-    """Fill the rows from the component's department layers; restore this node's arcs."""
-    if node.parm("dept_count") is None:
-        return                       # HDA built before ADR 0032
-    key = _sval(node, "comp_key")
-    memory = _json_parm(node, "dept_memory", {})
-    mem = memory.get(key, {})
-    layers = list(layers or [])[:_MAX_DEPTS]
-    _set_parm(node, "dept_count", len(layers))
-    for i in range(1, _MAX_DEPTS + 1):
-        lay = layers[i - 1] if i <= len(layers) else None
-        _set_parm(node, "dept_id%d" % i, lay["id"] if lay else "")
-        _set_parm(node, "dept_file%d" % i, lay["path"].replace(chr(92), "/") if lay else "")
-        _set_parm(node, "dept_label%d" % i, lay["label"] if lay else "")
-        arc = mem.get(lay["id"], "sublayer" if lay and lay.get("link") else "reference") if lay else "reference"
-        _set_parm(node, "dept_arc%d" % i, _ARCS.index(arc) if arc in _ARCS else 0)
-    on_dept_change(node)
-
-def _arc_of(node, i):
-    v = _sval(node, "dept_arc%d" % i)
-    if v.isdigit():                  # menu set by index
-        v = _ARCS[int(v)] if int(v) < len(_ARCS) else "reference"
-    return v if v in _ARCS else "reference"
-
-def on_dept_change(node):
-    """An arc (or the mode) changed: route each department file to its LOP entry."""
-    if node.parm("dept_count") is None:
-        return
-    key = _sval(node, "comp_key")
-    memory = _json_parm(node, "dept_memory", {})
-    arcs = {}
-    for i in range(1, _MAX_DEPTS + 1):
-        did = _sval(node, "dept_id%d" % i)
-        path = _sval(node, "dept_file%d" % i)
-        arc = _arc_of(node, i) if did else "off"
-        if did:
-            arcs[did] = arc
-        _set_parm(node, "dept_ref%d" % i, path if arc in ("reference", "payload") else "")
-        _set_parm(node, "dept_rtype%d" % i, "payload" if arc == "payload" else "file")
-        _set_parm(node, "dept_sub%d" % i, path if arc == "sublayer" else "")
-    if key:
-        memory[key] = arcs
-        _set_parm(node, "dept_memory", json.dumps(memory, sort_keys=True))
-
-def _clear_component(node):
-    for multi, prefix, _kinds in _COMP_FOLDERS:
-        _set_parm(node, multi, 0)
-        _clear_rows(node, prefix, 1)
-    _dept_rows(node, [])
-    _set_parm(node, "comp_key", "")
-    _set_parm(node, "comp_state", "{}")
-    _set_parm(node, "comp_warnings", "")
-    _set_parm(node, "comp_has_warn", 0)
-
-def _fill_component(node):
-    """List the files of the component being imported; restore this node's toggles."""
-    if node.parm("comp_state") is None:
-        return                       # /obj importer: no per-file content
-    key = _component_key(node)
-    if not key:
-        _clear_component(node)
-        return
-    memory = _json_parm(node, "comp_memory", {})
-    current = _sval(node, "comp_key")
-    if current:
-        memory[current] = dict(memory.get(current, {}), **_toggles(node))
-    mem = memory.get(key, {})
-    r = _check(node, key, mem)
-    if "files" not in r:
-        _clear_component(node)
-        _set_status(node, "Component illisible : " + str(r.get("error") or r.get("detail") or "?"))
-        return
-    groups = {}
-    labels = dict((f["id"], f.get("label", f["id"])) for f in r["files"])
-    for f in r["files"]:
-        groups.setdefault(_folder_of_file(node, f), []).append(f)
-    for multi, prefix, _kinds in _COMP_FOLDERS:
-        rows = groups.get((multi, prefix), [])[:_MAX_ROWS]
-        _set_parm(node, multi, len(rows))
-        _clear_rows(node, prefix, len(rows) + 1)
-        for i, f in enumerate(rows, 1):
-            # Proxies are on by default; anims (preview) off; the rest follows the component.
-            if _is_proxy(f):
-                default = True
-            elif f.get("kind") == "animation":
-                default = False
-            else:
-                default = bool(f.get("active"))
-            _set_parm(node, "%s_id%d" % (prefix, i), f["id"])
-            _set_label(node, "%s_label%d" % (prefix, i), _file_label(f, labels))
-            _set_parm(node, "%s_on%d" % (prefix, i), 1 if mem.get(f["id"], default) else 0)
-    _set_parm(node, "comp_key", key)
-    memory[key] = _toggles(node)
-    _set_parm(node, "comp_memory", json.dumps(memory, sort_keys=True))
-    _dept_rows(node, r.get("layers"))
-    on_component_toggle(node)
-
-def on_component_toggle(node):
-    """A toggle changed: grey the files without an active target, show the warnings
-    (yellow badge + text) and hand the variant selections to apply_component."""
-    key = _sval(node, "comp_key")
-    if not key:
-        return
-    active = _toggles(node)
-    memory = _json_parm(node, "comp_memory", {})
-    previous = memory.get(key)
-    r = _check(node, key, active, previous)
-    if "files" not in r:
-        _set_status(node, "Component illisible : " + str(r.get("error") or r.get("detail") or "?"))
-        return
-    if isinstance(r.get("active"), dict):
-        # One shader per geometry, one animation per rig: the losers are unchecked.
-        active = dict(active, **dict((k, v) for k, v in r["active"].items() if k in active))
-        _write_toggles(node, active)
-    memory[key] = active
-    _set_parm(node, "comp_memory", json.dumps(memory, sort_keys=True))
-    _set_parm(node, "comp_groom_full", json.dumps(_groom_full(node)))
-    grey = set(f["id"] for f in r["files"] if f.get("greyed"))
-    sets = dict((f["id"], f.get("variant_set")) for f in r["files"])
-    choices = dict((f["id"], f["variant"]) for f in r["files"] if f.get("variant"))
-    state = {}
-    for multi, prefix, _kinds in _COMP_FOLDERS:
-        p = node.parm(multi)
-        if p is None:
-            continue
-        for i in range(1, p.eval() + 1):
-            fid = _sval(node, "%s_id%d" % (prefix, i))
-            if not fid:
-                continue
-            # Greyed: the toggle keeps its value (memorized), the file is simply not applied.
-            _set_parm(node, "%s_ok%d" % (prefix, i), 0 if fid in grey else 1)
-            if not sets.get(fid):
-                continue
-            if fid in choices:
-                # A variant choice of its block (ADR 0024): the checked one is selected.
-                if active.get(fid) and fid not in grey:
-                    state[sets[fid]] = choices[fid]
-            else:
-                state[sets[fid]] = "on" if active.get(fid) and fid not in grey else "off"
-    # A block with variants and none of them checked: select a variant that does not
-    # exist, so the block composes nothing (else the component's default variant, e.g.
-    # the first animation, would still play).
-    for fid, vset in sets.items():
-        if vset and fid in choices and vset not in state:
-            state[vset] = "off"
-    # The component has rig files and none is checked: its skinned GEO still carries a
-    # skeleton (skel/Skeleton, for the skin weights); apply_component deactivates it.
-    rigs = [f["id"] for f in r["files"] if f.get("kind") == "rig"]
-    if rigs and not any(active.get(fid) and fid not in grey for fid in rigs):
-        state["__no_rig__"] = True
-    _set_parm(node, "comp_state", json.dumps(state, sort_keys=True))
-    warns = r.get("warnings") or []
-    _set_parm(node, "comp_warnings", "\\n".join(warns))
-    _set_parm(node, "comp_has_warn", 1 if warns else 0)
-
 def _apply_lop(node, r):
     sub = node.parm("as_sublayer")
     if sub is not None:
@@ -652,12 +373,8 @@ def _apply_lop(node, r):
         if pp is not None:
             pp.set(r["prim_path"])
     _reload_lop(node)
-    if r.get("kind") == "shot":
-        _clear_component(node)
-        _set_status(node, "OK  shot (sublayer)")
-        return
-    _set_status(node, "OK  " + _pval(node, "prim_path"))
-    _fill_component(node)
+    shot = r.get("kind") == "shot"
+    _set_status(node, "OK  shot (sublayer)" if shot else "OK  " + _pval(node, "prim_path"))
 
 def _reload_sop(node):
     """Same as the LOP: the import SOPs keep a file they already read, so a scene
@@ -688,8 +405,6 @@ def _apply(node, r):
     else:
         if p: p.set("")
         _set_character(node, False)
-        if _is_lop(node):
-            _clear_component(node)
         _set_status(node, r.get("error", "File not found"))
 
 def resolve_path(node):
@@ -706,7 +421,6 @@ def resolve_path(node):
         if not _pval(node, "lib_item"):
             p = node.parm("resolved_path")
             if p: p.set("")
-            _clear_component(node)          # no-op on the /obj importer
             _set_status(node, "Choisis un element de la bibliotheque")
             return
         _sync_lib_filters(node)
@@ -762,73 +476,6 @@ def on_loaded(node):
     _prefetch(node)
     resolve_path(node)
 '''
-
-
-# Inner apply_component Python LOP of the /stage importer (ADR 0023 / 0026 / 0032). Part
-# of the served module (hou.phm().apply_component) and copied into the HDA as a fallback.
-APPLY_FUNC: str = '''
-def apply_component(node):
-    """Body of the inner apply_component Python LOP (*node*): variant selections from
-    comp_state, rig off = no skeleton, grooms without proxy. Served by FLUX so a fix
-    needs no HDA rebuild; the HDA keeps a copy for FLUX offline."""
-    import json
-    hda = node.parent()
-    stage = node.editableStage()
-    try:
-        state = json.loads(hda.evalParm("comp_state") or "{}")
-    except Exception:
-        state = {}
-    no_rig = bool(state.pop("__no_rig__", False))
-    prim = stage.GetPrimAtPath(hda.evalParm("prim_path")) if state or no_rig else None
-    # A department composed as a sublayer (ADR 0032) keeps its own root /<NAME>.
-    roots = [p for p in (prim, stage.GetPrimAtPath("/" + hda.evalParm("prim_path").rstrip("/").rsplit("/", 1)[-1]))
-             if p is not None and p.IsValid()]
-    for root in roots:
-        if not root.IsDefined():
-            # Department layers only hold "over /<NAME>": sublayered alone, nothing under
-            # the root would be defined (the component's payload is what defines it).
-            stage.DefinePrim(root.GetPath())
-        sets = root.GetVariantSets()
-        for name, selection in sorted(state.items()):
-            if sets.HasVariantSet(name):
-                sets.GetVariantSet(name).SetVariantSelection(selection)
-    # Every rig file unchecked: the skeleton a skinned GEO publish carries (skel/Skeleton,
-    # needed by its skin weights) is deactivated too, so no bone is left in the viewport
-    # or the scene graph (2026-09-25, OGRE).
-    if no_rig:
-        from pxr import Usd, UsdSkel
-        for root in roots:
-            for p in list(Usd.PrimRange(root)):
-                if p.IsA(UsdSkel.Skeleton) or p.IsA(UsdSkel.Animation):
-                    p.SetActive(False)
-    # Grooms with their "Proxy" box off: complete curves in the viewport, proxy hidden
-    # (ADR 0026 thinned "<curves>_proxy" siblings, purpose=proxy).
-    try:
-        groom_full = json.loads(hda.evalParm("comp_groom_full") or "[]")
-    except Exception:
-        groom_full = []
-    if prim is not None and prim.IsValid() and groom_full:
-        from pxr import Usd, UsdGeom
-        for gid in groom_full:
-            root = stage.GetPrimAtPath(prim.GetPath().AppendPath("groom/" + gid))
-            if not root:
-                continue
-            for p in Usd.PrimRange(root):
-                if not p.IsA(UsdGeom.BasisCurves):
-                    continue
-                img = UsdGeom.Imageable(p)
-                if img.GetPurposeAttr().Get() == UsdGeom.Tokens.proxy:
-                    img.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
-                else:
-                    img.CreatePurposeAttr().Set(UsdGeom.Tokens.default_)
-    warnings = hda.evalParm("comp_warnings")
-    if warnings:
-        try:
-            node.addWarning(warnings)
-        except Exception:
-            pass
-'''
-_MODULE_FUNCTIONS += APPLY_FUNC
 
 
 # ─────────────────────────────────────────────────────────────────────────────

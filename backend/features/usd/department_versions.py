@@ -16,11 +16,13 @@ from pathlib import Path
 from core.publish_store import publish_layout
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.naming import FileTokens, build_filename, get_base_name, parse_version, project_token
+from flux_naming.naming import FileTokens, build_filename, get_base_name, parse_version
 from flux_naming.tokens import default_task, type_of_name
 from flux_runtime.logs import get_logger
 from flux_usd import UsdFileError
 from pxr import Sdf, Tf
+
+from features.usd.component_file import asset_tokens
 
 log = get_logger(__name__)
 
@@ -38,14 +40,6 @@ _MADE_ON = "flux_made_on"
 
 def is_known_asset(project: Path, name: str) -> bool:
     return type_of_name(load_tokens(project), name) is not None
-
-
-def asset_tokens(project: Path, name: str) -> FileTokens:
-    """The name slots of the asset *name*. Raises ValueError when the project does not know it."""
-    asset_type = type_of_name(load_tokens(project), name)
-    if asset_type is None:
-        raise ValueError(f"unknown asset in {project.name}: {name}")
-    return {"project": project_token(project), "type": asset_type, "name": name}
 
 
 def department_line(project: Path, asset: FileTokens, department: str) -> tuple[Path, str]:

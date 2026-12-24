@@ -22,34 +22,19 @@ def _rel(project: Path, path: Path) -> str:
     return path.resolve().relative_to(project.resolve()).as_posix()
 
 
-def _publish_base(path: Path) -> tuple[str, str | None]:
-    """(publish base, vNNN or None) of a published file of a ``{variant}/{vNNN|live}/`` folder:
-    ``live/<base>_live.usda`` -> (base, None), ``v003/<base>_v003.usda``, ``v003/<base>.usda``
-    or the layer ``v003/<base>_model.usda`` -> (base, v003). ("", None) for any other name."""
+def _publish_base(path: Path) -> str:
+    """The publish base of a published file of a ``{variant}/{vNNN|live}/`` folder:
+    ``live/<base>_live.usda``, ``v003/<base>_v003.usda``, ``v003/<base>.usda`` or the layer
+    ``v003/<base>_model.usda``. "" for any other name."""
     from core.publish_store.live_pointer import parse_published_name
-    from flux_naming.naming import get_base_name, parse_filename, parse_version
+    from flux_naming.naming import get_base_name, parse_filename
 
     stem, _ext, _role = parse_published_name(path.name)
     base = get_base_name(stem.removesuffix(".proxy"))
-    if not parse_filename(base):
-        base = base.rpartition("_")[0]          # a layer of a layered publish: <base>_<layer>
-        if not parse_filename(base):
-            return "", None
-    return base, path.parent.name if parse_version(path.parent.name) is not None else None
-
-
-def _component_version_for(project: Path, name: str, base: str, version: str) -> str | None:
-    """Most recent component version of *name* that composes publish *base* at *version*."""
-    from features.usd_assembler import component_auto as ca
-
-    parent, cbase = ca.component_dir(project, name), ca.component_base(project, name)
-    for cver in reversed(ca.component_versions(parent, cbase)):
-        signature = ca._json_field(ca._entry_flux(ca._version_entry(parent, cbase, cver)), "signature")
-        recipe = {f["id"]: f for f in (signature.get("recipe") or {}).get("files", [])}
-        if any((recipe.get(fid) or {}).get("base") == base and f.get("version") == version
-               for fid, f in (signature.get("files") or {}).items()):
-            return cver
-    return None
+    if parse_filename(base):
+        return base
+    base = base.rpartition("_")[0]          # a layer of a layered publish: <base>_<layer>
+    return base if parse_filename(base) else ""
 
 
 def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
@@ -60,8 +45,8 @@ def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
     publish gets the entity it belongs to first, then itself ("Couche seule").
     """
     from features.importer.library_import import product_of_file
-    from features.usd_assembler import component_auto as ca
     from features.usd_assembler import shot_stage as ss
+    from features.usd.component_file import find_component
     from features.usd_export.departments import contribution
     from flux_naming.naming import parse_filename
 
@@ -81,20 +66,15 @@ def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
         label = f"Shot {product['seq']} {product['shot']}" if what == "shot" else path.name
         return {"what": what, "targets": [{**self_target, "label": label, "primary": True, "what": what}]}
 
-    base, version = _publish_base(path)
+    base = _publish_base(path)
     contrib = contribution(base) if base else None
     target = None
-    # 2. an asset step publish -> the asset (the component version that uses it, when it is a vNNN).
+    # 2. an asset step publish -> the assembled asset.
     if contrib and contrib["kind"] == "asset":
         name = contrib["name"]
-        live = ca.component_live(project, name)
-        if live is not None:
-            target = {"label": f"Asset {name} (live)", "rel_path": _rel(project, live), "what": "asset"}
-            cver = _component_version_for(project, name, base, version) if version else None
-            if cver:
-                entry = ca._version_entry(ca.component_dir(project, name), ca.component_base(project, name), cver)
-                target.update(label=f"Asset {name} {cver} (avec {contrib['step']} {version})",
-                              rel_path=_rel(project, entry))
+        component = find_component(project, name)
+        if component is not None:
+            target = {"label": f"Asset {name} (live)", "rel_path": _rel(project, component), "what": "asset"}
     # 3. a shot step publish -> the shot stage.
     elif contrib and contrib["kind"] == "shot":
         parsed = parse_filename(base)

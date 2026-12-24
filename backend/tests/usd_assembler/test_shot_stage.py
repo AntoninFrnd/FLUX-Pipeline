@@ -12,12 +12,13 @@ from unittest import mock
 
 from pxr import Sdf, Usd, UsdGeom, UsdSkel
 
-from features.usd_assembler.component_auto import add_proposed
 from core import tokens_store as tok
+from features.usd_assembler import assembly_v2 as av
 from features.usd_assembler import shot_stage as ss
 from features.usd_export import AnimData, LightAsset, MeshData, SkeletonData, publish_light_asset
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
+from tests.usd_assembler._assets import model_text, publish_asset, rig_text
 
 _ID = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 _BASE = "proj_sq010_sh0010_stage"
@@ -68,16 +69,8 @@ class ShotStage(unittest.TestCase):
         tokens["seq"]["010"] = None
         tokens["shot"]["010/0010"] = {}
         tok.save_tokens(self.project, tokens)
-        self._publish_asset("geo", "modeling")
-        add_proposed(self.project, "dingo", ["geo", "rig"])  # components are created by hand (ADR 0023)
-        # ADR 0034: the skeleton comes from the rig publish.
-        self._publish_asset("rig", "rigging")
-        add_proposed(self.project, "dingo")
-
-    def _publish_asset(self, step: str, task: str) -> dict:
-        toks = {"project": "proj", "type": "char", "name": "dingo", "step": step, "task": task, "variant": "main"}
-        return publish_light_asset(_rig(), self.project, fmt="usda", dest_dir=layout.variant_dir(self.project, toks),
-                                   base_name=f"proj_char_dingo_{step}_{task}_main", user="adam")
+        publish_asset(self.project, "dingo", "geo", model_text("dingo"))
+        publish_asset(self.project, "dingo", "rig", rig_text("dingo"))
 
     def _publish_shot(self, asset: LightAsset, step: str, task: str, variant: str = "main") -> dict:
         toks = {**_SHOT, "step": step, "task": task, "variant": variant}
@@ -239,9 +232,6 @@ class ShotStage(unittest.TestCase):
         anim = Sdf.Layer.FindOrOpen(str(res["entry"].parent / f"{_BASE}_animation.usda"))
         ref = anim.GetPrimAtPath("/assets/char/dingo_01").referenceList.prependedItems[0]
         self.assertIn("/v001/", ref.assetPath)
-        casting = Sdf.Layer.FindOrOpen(str(res["entry"].parent / f"{_BASE}_casting.usda"))
-        cref = casting.GetPrimAtPath("/assets/char/dingo_01").referenceList.prependedItems[0]
-        self.assertNotIn("/live/", cref.assetPath)
 
     def test_summary_for_the_usd_page(self) -> None:
         prod = _production([{"id": "asset_dingo", "ref": "char/dingo"}])
@@ -349,52 +339,55 @@ _LINK = {"id": "asset_dingo", "ref": "char/dingo"}
 
 
 class CastingVersionPin(unittest.TestCase):
-    """ADR 0048: a casting link may pin the asset's USD to a vNNN."""
+    """ADR 0048: a casting link may pin a decor to a vNNN. An asset has no version of its own: it follows live."""
 
     setUp = ShotStage.setUp
     _write = ShotStage._write
-    _publish_asset = ShotStage._publish_asset
 
     def _casting_ref(self, res: dict, prim: str = "/assets/char/dingo_01") -> str:
         layer = Sdf.Layer.FindOrOpen(str(res["entry"].parent / f"{_BASE}_casting.usda"))
         return layer.GetPrimAtPath(prim).referenceList.prependedItems[0].assetPath
 
-    def test_setup_has_three_component_versions(self) -> None:
-        self.assertEqual(ss.asset_versions(self.project, "dingo"), ["v001", "v002", "v003"])
-
     def test_old_links_without_the_field_follow_live(self) -> None:
         res = self._write(_production([dict(_LINK)]))
-        self.assertIn("live/proj_char_dingo_component_live.usda", self._casting_ref(res))
+        self.assertIn("component/main/proj_char_dingo_component_main.usda", self._casting_ref(res))
         self.assertEqual(ss.read_casting(_production([dict(_LINK)]), "010", "0010")[0]["version"], "")
 
-    def test_a_sequence_pin_reaches_every_instance(self) -> None:
-        res = self._write(_production([{**_LINK, "count": 2, "version": "v003"}]))
-        for n in ("01", "02"):
-            ref = self._casting_ref(res, f"/assets/char/dingo_{n}")
-            self.assertTrue(ref.endswith("v003/proj_char_dingo_component_v003.usda"), ref)
-            self.assertFalse(os.path.isabs(ref))
-            self.assertNotIn("\\", ref)
+    def _town(self) -> dict:
+        """A decor with two versions, and the casting link to it."""
+        av.create_assembly(self.project, "town")
+        av.edit_assembly(self.project, "town", [{"op": "add", "component": "dingo"}])
+        return {"id": "asset_town", "ref": "set/town"}
+
+    def _town_production(self, link: dict, shot_links=None) -> dict:
+        production = _production([link], shot_links)
+        production["assets"].append({"id": "asset_town", "type": "set", "name": "town", "tasks": []})
+        return production
+
+    def test_a_pinned_decor_stays_on_its_version(self) -> None:
+        link = self._town()
+        res = self._write(self._town_production({**link, "version": "v001"}))
+        self.assertTrue(self._casting_ref(res, "/sets/town").endswith("v001/proj_set_town_assembly_v001.usda"))
         stage = Usd.Stage.Open(str(res["live"]))
-        prim = stage.GetPrimAtPath("/assets/char/dingo_02")
-        self.assertTrue(prim.IsA(UsdSkel.Root))
-        self.assertTrue(Usd.ModelAPI(prim).IsModel())
-        self.assertEqual(prim.GetCustomDataByKey("flux:pinned_version"), "v003")
+        prim = stage.GetPrimAtPath("/sets/town")
+        self.assertEqual(prim.GetCustomDataByKey("flux:pinned_version"), "v001")
 
     def test_the_shot_pin_wins_over_the_sequence_pin(self) -> None:
-        prod = _production([{**_LINK, "version": "v001"}], [{**_LINK, "version": "v002"}])
+        link = self._town()
+        prod = self._town_production({**link, "version": "v001"}, [{**link, "version": "v002"}])
         self.assertEqual(ss.read_casting(prod, "010", "0010")[0]["version"], "v002")
-        self.assertIn("/v002/", self._casting_ref(self._write(prod)))
+        self.assertIn("/v002/", self._casting_ref(self._write(prod), "/sets/town"))
         # A shot link without pin (auto-cast) keeps the sequence's.
         prod = _production([{**_LINK, "version": "v001"}], [{**_LINK, "count": 2, "origin": "auto"}])
         self.assertEqual(ss.read_casting(prod, "010", "0010")[0]["version"], "v001")
 
-    def test_a_missing_pin_falls_back_on_live_with_a_warning(self) -> None:
+    def test_the_pin_of_an_asset_falls_back_on_live_with_a_warning(self) -> None:
         res = self._write(_production([{**_LINK, "version": "v009"}]))
-        self.assertIn("live/proj_char_dingo_component_live.usda", self._casting_ref(res))
+        self.assertIn("component/main/proj_char_dingo_component_main.usda", self._casting_ref(res))
         self.assertTrue(any("v009" in w and "live" in w for w in res["warnings"]), res["warnings"])
 
     def test_changing_the_pin_writes_a_new_stage_version(self) -> None:
-        prod = _production([{**_LINK, "version": "v001"}])
+        prod = self._town_production({**self._town(), "version": "v001"})
         self.assertEqual(self._write(prod)["version"], "v001")
         self.assertIsNone(self._write(prod)["version"])            # nothing changed
         prod["sequences"][0]["assets"][0]["version"] = "v002"
@@ -402,20 +395,14 @@ class CastingVersionPin(unittest.TestCase):
         prod["sequences"][0]["assets"][0]["version"] = ""           # back to LIVE
         self.assertEqual(self._write(prod)["version"], "v003")
 
-    def test_a_new_asset_publish_does_not_move_a_pinned_actor(self) -> None:
-        prod = _production([{**_LINK, "version": "v001"}])
+    def test_a_new_decor_version_does_not_move_a_pinned_one(self) -> None:
+        prod = self._town_production({**self._town(), "version": "v001"})
         self.assertEqual(self._write(prod)["version"], "v001")
-        self._publish_asset("geo", "modeling")                        # a new geo publish
-        add_proposed(self.project, "dingo")                        # component v004, live/ moves
-        self.assertEqual(ss.asset_versions(self.project, "dingo")[-1], "v004")
+        av.edit_assembly(self.project, "town", [{"op": "add", "component": "dingo"}])
         self.assertIsNone(self._write(prod)["version"])
         summary = ss.shot_summary(self.project, "010", "0010", prod)
         self.assertEqual((summary["casting"][0]["version"], summary["casting"][0]["latest_version"]),
-                         ("v001", "v004"))
-
-    def test_frozen_stage_keeps_the_pin(self) -> None:
-        res = self._write(_production([{**_LINK, "version": "v001"}]), frozen=True)
-        self.assertIn("v001/proj_char_dingo_component_v001.usda", self._casting_ref(res))
+                         ("v001", "v003"))
 
     def test_production_edit_of_a_pin_alone_changes_the_shot_keys(self) -> None:
         from routers.production import _shot_keys

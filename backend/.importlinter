@@ -868,6 +868,7 @@ protected_modules =
     features.usd_assembler
     features.usd_export
     features.usd.asset_component
+    features.usd.component_file
     features.usd.department_file
     features.usd.department_versions
     features.usd.proxy
@@ -957,8 +958,6 @@ forbidden_modules =
     dcc.work_sessions
     dcc.user_dirs
     dcc.zbrush
-ignore_imports =
-    features.usd_assembler.component_auto -> dcc.texture_publish
 allow_indirect_imports = true
 
 # flux_flows target (bricks step 7, P0.5 point 4): it imports only flux_contracts, flux_naming, flux_runtime and

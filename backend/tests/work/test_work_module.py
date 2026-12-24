@@ -12,7 +12,7 @@ from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
 from dcc.houdini.hda import flux_work_hda
-from tests.houdini_autostart.test_importer_component import _Node
+from tests.houdini_autostart.test_importer_offline import _Node
 
 SCENE = "C:/proj/shots/001/0010/work/houdini/fx/w002.hip"
 WORK = {"project": "proj", "seq": "001", "shot": "0010", "task": "fx", "version": "w002"}

@@ -553,7 +553,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
           <div style={line}>
             <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{asm && !comp ? 'Assembly' : 'Component'}</span>
             <span style={{ ...cut, color: 'var(--ink-4)' }}>
-              {comp ? `${comp.version} · ${comp.state === 'stale' ? tr('à régénérer', 'to regenerate') : comp.state === 'empty' ? tr('vide', 'empty') : tr('à jour', 'up to date')}`
+              {comp ? (comp.state === 'waiting' ? tr('un département attend', 'a department is waiting') : tr('à jour', 'up to date'))
                 : asm ? `${asm.version} · ${asm.instances.length} instance(s)` : assetInfo ? tr('pas encore créé', 'not created yet') : '…'}
             </span>
             <button style={btn} onClick={() => navigate('/usd', { state: { openUsd: asset.name } })}>

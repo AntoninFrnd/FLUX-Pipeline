@@ -13,30 +13,12 @@ from pxr import Sdf, Usd, UsdGeom
 
 from core import tokens_store as tok
 from features.usd_assembler import assembly_v2 as av
-from features.usd_assembler.component_auto import add_proposed
 from features.usd_assembler.library import build_library
-from features.usd_export import LightAsset, MeshData, SkeletonData, publish_light_asset
-from flux_naming import layout
 from flux_naming import tokens as naming_tokens
+from tests.usd_assembler._assets import component_of, model_text, publish_asset
 
 _ID = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 _BASE = "proj_set_town_assembly"
-
-
-def _asset() -> LightAsset:
-    return LightAsset(
-        asset="tmp",
-        skeleton=SkeletonData(joints=["Root"], bind_transforms=[_ID], rest_transforms=[_ID]),
-        meshes=[MeshData(name="body", points=[(0, 0, 0), (1, 0, 0), (1, 1, 0)],
-                         face_vertex_counts=[3], face_vertex_indices=[0, 1, 2])],
-    )
-
-
-def publish_geo(project: Path, type_: str, name: str, variant: str = "main") -> None:
-    toks = {"project": "proj", "type": type_, "name": name, "step": "geo", "task": "modeling",
-            "variant": variant}
-    publish_light_asset(_asset(), project, fmt="usd", dest_dir=layout.variant_dir(project, toks),
-                        base_name=f"proj_{type_}_{name}_geo_modeling_{variant}")
 
 
 def new_project(root: Path) -> Path:
@@ -45,9 +27,8 @@ def new_project(root: Path) -> Path:
     tokens = naming_tokens.build_default_tokens()
     tokens["name"].update({"utah": "char", "barrel": "props"})
     tok.save_tokens(project, tokens)
-    for name, type_ in (("utah", "char"), ("barrel", "props")):
-        publish_geo(project, type_, name)
-        add_proposed(project, name, ["geo"])      # components are created by hand (ADR 0023)
+    publish_asset(project, "utah", "geo", model_text("utah", variant_set="outfit"))
+    publish_asset(project, "barrel", "geo", model_text("barrel"))
     return project
 
 
@@ -74,9 +55,8 @@ class AssemblyV2(unittest.TestCase):
         ])
         self.assertEqual(res["version"], "v002")
         self.assertEqual(res["entry"], av.assembly_dir(self.project, "town") / "v002" / f"{_BASE}_v002.usda")
-        names = [(i["type"], i["name"], i["version"]) for i in av.read_instances(self.project, "town")]
-        self.assertEqual(names, [("char", "utah_01", "live"), ("char", "utah_02", "live"),
-                                 ("props", "barrel_01", "live")])
+        names = [(i["type"], i["name"]) for i in av.read_instances(self.project, "town")]
+        self.assertEqual(names, [("char", "utah_01"), ("char", "utah_02"), ("props", "barrel_01")])
 
         stage = self._stage()
         root = stage.GetDefaultPrim()
@@ -86,7 +66,7 @@ class AssemblyV2(unittest.TestCase):
         inst = stage.GetPrimAtPath("/town/char/utah_01")
         self.assertTrue(inst.IsInstance())
         self.assertEqual(Usd.ModelAPI(inst).GetKind(), "component")
-        comp_live = self.project / "assets/char/utah/usd/component/live/proj_char_utah_component_live.usda"
+        comp_live = component_of(self.project, "utah")
         comp_stage = Usd.Stage.Open(str(comp_live))
         self.assertEqual(inst.GetTypeName(), comp_stage.GetDefaultPrim().GetTypeName())   # SkelRoot kept
         meshes = [p for p in Usd.PrimRange(inst, Usd.TraverseInstanceProxies()) if p.IsA(UsdGeom.Mesh)]
@@ -97,7 +77,7 @@ class AssemblyV2(unittest.TestCase):
         ref = contents.GetPrimAtPath("/town/char/utah_01").referenceList.prependedItems[0]
         # from assets/set/town/usd/assembly/v002/ up to assets/, then down to the component
         self.assertEqual(ref.assetPath,
-                         "../../../../../char/utah/usd/component/live/proj_char_utah_component_live.usda")
+                         "../../../../../char/utah/usd/component/main/proj_char_utah_component_main.usda")
 
         lib = build_library(self.project)
         town = next(a for a in lib["assemblies"] if a["name"] == "town")
@@ -106,53 +86,47 @@ class AssemblyV2(unittest.TestCase):
         utah = next(c for c in lib["components"] if c["name"] == "utah")
         self.assertEqual(utah["used_by"], ["town"])
 
-    def test_duplicate_rename_remove_relink_versions(self) -> None:
+    def test_duplicate_rename_remove_relink(self) -> None:
         av.create_assembly(self.project, "town")
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])
         res = av.edit_assembly(self.project, "town", [
             {"op": "duplicate", "name": "utah_01"},
             {"op": "rename", "name": "utah_02", "new_name": "hero"},
             {"op": "relink", "name": "hero", "component": "barrel"},
-            {"op": "set_version", "all": True, "version": "v001"},
         ])
         self.assertTrue(any("hero" in w for w in res["warnings"]))
         insts = av.read_instances(self.project, "town")
-        self.assertEqual([(i["name"], i["type"], i["component"], i["version"]) for i in insts],
-                         [("utah_01", "char", "utah", "v001"), ("hero", "props", "barrel", "v001")])
+        self.assertEqual([(i["name"], i["type"], i["component"]) for i in insts],
+                         [("utah_01", "char", "utah"), ("hero", "props", "barrel")])
         av.edit_assembly(self.project, "town", [{"op": "remove", "name": "hero"}])
         self.assertEqual([i["name"] for i in av.read_instances(self.project, "town")], ["utah_01"])
 
     def test_instance_picks_a_component_choice(self) -> None:
-        # Each file of a component is a variantSet on / off (ADR 0023); each assembly
-        # instance can pick what it shows.
-        publish_geo(self.project, "char", "utah", variant="b")
-        add_proposed(self.project, "utah")
+        # Each instance can pick another choice of the menus of its asset.
         av.create_assembly(self.project, "town")
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah", "count": 2}])
         res = av.edit_assembly(self.project, "town", [
-            {"op": "set_choice", "name": "utah_02", "set": "geo_b", "choice": "off"}])
+            {"op": "set_choice", "name": "utah_02", "set": "outfit", "choice": "b"}])
         self.assertEqual(res["warnings"], [])
         stage = self._stage()
-        self.assertEqual(stage.GetPrimAtPath("/town/char/utah_01").GetVariantSet("geo_b").GetVariantSelection(), "on")
-        self.assertEqual(stage.GetPrimAtPath("/town/char/utah_02").GetVariantSet("geo_b").GetVariantSelection(), "off")
+        self.assertEqual(stage.GetPrimAtPath("/town/char/utah_01").GetVariantSet("outfit").GetVariantSelection(), "a")
+        self.assertEqual(stage.GetPrimAtPath("/town/char/utah_02").GetVariantSet("outfit").GetVariantSelection(), "b")
         inst = next(i for i in av.read_instances(self.project, "town") if i["name"] == "utah_02")
-        self.assertEqual(inst["choices"], {"geo_b": "off"})
+        self.assertEqual(inst["choices"], {"outfit": "b"})
         # back to the component default, and an unknown choice is refused
         av.edit_assembly(self.project, "town", [
-            {"op": "set_choice", "name": "utah_02", "set": "geo_b", "choice": ""}])
+            {"op": "set_choice", "name": "utah_02", "set": "outfit", "choice": ""}])
         self.assertEqual(av.read_instances(self.project, "town")[1].get("choices", {}), {})
         with self.assertRaises(ValueError):
             av.edit_assembly(self.project, "town", [
-                {"op": "set_choice", "name": "utah_01", "set": "geo_b", "choice": "nope"}])
+                {"op": "set_choice", "name": "utah_01", "set": "outfit", "choice": "nope"}])
 
     def test_noop_edit_and_errors(self) -> None:
         av.create_assembly(self.project, "town")
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])
-        res = av.edit_assembly(self.project, "town", [{"op": "set_version", "all": True, "version": "live"}])
+        res = av.edit_assembly(self.project, "town", [{"op": "set_choice", "name": "utah_01", "set": "outfit", "choice": ""}])
         self.assertTrue(res["unchanged"])
-        for ops in ([{"op": "add", "component": "utah", "version": "v009"}],
-                    [{"op": "add", "component": "utah", "version": "LIVE"}],
-                    [{"op": "add", "component": "ghost"}],
+        for ops in ([{"op": "add", "component": "ghost"}],
                     [{"op": "remove", "name": "nope"}]):
             with self.assertRaises(ValueError):
                 av.edit_assembly(self.project, "town", ops)

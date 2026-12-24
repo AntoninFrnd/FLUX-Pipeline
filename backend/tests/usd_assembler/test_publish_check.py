@@ -15,20 +15,10 @@ from core import tokens_store as tok
 from features.folder_manager.api import ensure_project_config
 from features.usd.publish_hooks import after_usd_publish
 from features.usd_assembler.validate.publish_check import check_published_usd
-from features.usd_export import LightAsset, MeshData, SkeletonData, publish_light_asset
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
+from tests.usd_assembler._assets import model_text, publish_asset
 
-_ID = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
-
-
-def _asset() -> LightAsset:
-    return LightAsset(
-        asset="tmp",
-        skeleton=SkeletonData(joints=["Root"], bind_transforms=[_ID], rest_transforms=[_ID]),
-        meshes=[MeshData(name="body", points=[(0, 0, 0), (1, 0, 0), (1, 1, 0)],
-                         face_vertex_counts=[3], face_vertex_indices=[0, 1, 2])],
-    )
 
 
 class PublishCheck(unittest.TestCase):
@@ -55,10 +45,10 @@ class PublishCheck(unittest.TestCase):
         layer.Save()
         return path
 
-    def test_the_light_export_passes_clean(self) -> None:
-        res = publish_light_asset(_asset(), self.project, fmt="usda",
-                                  dest_dir=self.folder, base_name="proj_char_utah_geo_modeling_main")
-        self.assertEqual(check_published_usd(res["version_root"], "proj_char_utah_geo_modeling_main"), [])
+    def test_a_published_model_passes_clean(self) -> None:
+        live = publish_asset(self.project, "utah", "geo", model_text("utah"))
+        version = next((live.parents[1] / "v001").glob("*.usd"))
+        self.assertEqual(check_published_usd(version, "proj_char_utah_geo_modeling_main"), [])
 
     def test_non_portable_paths_are_reported(self) -> None:
         def build(layer):

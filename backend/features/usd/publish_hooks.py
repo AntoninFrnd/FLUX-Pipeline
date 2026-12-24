@@ -134,13 +134,13 @@ def check_publish(dest_folder: Path, base: str, version_path: Path | None,
 def after_usd_publish(
     dest_folder: Path, base: str, ext: str, version_path: Path | None, *, user: str = ""
 ) -> dict[str, Any]:
-    """Everything that follows a USD publish: {"issues", "proxy", "asset", "asset_problem", "component", "shot"}.
+    """Everything that follows a USD publish: {"issues", "proxy", "asset", "asset_problem", "shot"}.
 
     "asset" is the BuildReport of the assembled asset, None when there is none or when it failed: "asset_problem" then
     says why.
     """
     out: dict[str, Any] = {
-        "issues": [], "proxy": None, "asset": None, "asset_problem": "", "component": None, "shot": None,
+        "issues": [], "proxy": None, "asset": None, "asset_problem": "", "shot": None,
     }
     if str(ext).lower() not in USD_EXTS:
         return out
@@ -149,10 +149,6 @@ def after_usd_publish(
         if _has_render_geometry(base):
             out["proxy"] = generate_proxy_layer(version_path)
         out["asset"], out["asset_problem"] = refresh_asset(dest_folder, base)
-        # Decors, shots and the library still read the previous component.
-        from features.usd_assembler.component_auto import refresh_from_publish_folder
-
-        out["component"] = refresh_from_publish_folder(dest_folder, base, ext, user=user)
         # A shot department (LAYOUT, ANIM, CFX, FX, LIGHT) regenerates the shot stage (ADR 0020).
         from features.usd_assembler.shot_stage import refresh_from_publish_folder as refresh_shot
 

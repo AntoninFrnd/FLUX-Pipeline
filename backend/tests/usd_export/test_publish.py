@@ -19,15 +19,14 @@ _ID = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 
 
 def _asset() -> LightAsset:
+    """What a DCC sends for a clip: the motion, and the geometry it was read on."""
     return LightAsset(
         asset="tmp",
         skeleton=SkeletonData(joints=["Root"], bind_transforms=[_ID], rest_transforms=[_ID]),
-        meshes=[MeshData(
-            name="body",
-            points=[(0, 0, 0), (1, 0, 0), (1, 1, 0)],
-            face_vertex_counts=[3],
-            face_vertex_indices=[0, 1, 2],
-        )],
+        meshes=[MeshData(name="body", points=[(0, 0, 0), (1, 0, 0), (1, 1, 0)],
+                         face_vertex_counts=[3], face_vertex_indices=[0, 1, 2])],
+        anim=AnimData(joints=["Root"], times=[1.0, 2.0], translations=[[(0, 0, 0)], [(1, 0, 0)]],
+                      rotations=[[(0, 0, 0, 1)], [(0, 0, 0, 1)]], scales=[[(1, 1, 1)], [(1, 1, 1)]]),
     )
 
 
@@ -47,14 +46,12 @@ class PublishLightAsset(unittest.TestCase):
         return layout.variant_dir(self.project, toks), f"proj_char_david_{step}_{task}_main"
 
     def test_first_publish_creates_version_folder_and_live_layer(self):
-        dest, base = self._dest("geo", "modeling")
+        dest, base = self._dest("anim", "animation")
         res = publish_light_asset(_asset(), self.project, fmt="usd", dest_dir=dest, base_name=base, user="adam")
         folder = dest / "v001"
         self.assertEqual((res["version"], res["folder"]), ("v001", folder))
         self.assertTrue((folder / f"{base}.usd").exists())
-        self.assertTrue((folder / f"{base}_model.usd").exists())
-        # ADR 0034: a geo publish is geometry only, the skeleton is the rig's.
-        self.assertFalse((folder / f"{base}_skel.usd").exists())
+        self.assertTrue((folder / f"{base}_anim.usd").exists())
         live = dest / "live" / f"{base}_live.usd"
         self.assertEqual(res["root"], live)
         flux = usd_pointer.read_layer_flux(live)
@@ -63,52 +60,27 @@ class PublishLightAsset(unittest.TestCase):
         stage = Usd.Stage.Open(str(live))
         # live/ repeats the root defaultPrim (name token, ADR 0019) and composes the version
         self.assertEqual(stage.GetDefaultPrim().GetName(), "david")
-        self.assertTrue(stage.GetPrimAtPath("/david/geo/render/body").IsValid())
-        self.assertFalse(stage.GetPrimAtPath("/david/skel/Skeleton").IsValid())
-        self.assertEqual(stage.GetPrimAtPath("/david").GetTypeName(), "Xform")
-        self.assertTrue(any("squelette" in w for w in res["warnings"]))
+        self.assertTrue(stage.GetPrimAtPath("/david/skel/Anim").IsValid())
+        self.assertFalse(stage.GetPrimAtPath("/david/geo").IsValid())
+        self.assertTrue(any("geometrie" in w for w in res["warnings"]))
         del stage  # Windows: a crate .usd stays memory-mapped while its stage lives, blocking cleanup
 
     def test_second_publish_keeps_versions_and_moves_live(self):
-        dest, base = self._dest("geo", "modeling")
+        dest, base = self._dest("anim", "animation")
         publish_light_asset(_asset(), self.project, fmt="usd", dest_dir=dest, base_name=base)
         res2 = publish_light_asset(_asset(), self.project, fmt="usd", dest_dir=dest, base_name=base)
         self.assertEqual(res2["version"], "v002")
         self.assertTrue((dest / "v001" / f"{base}.usd").exists())
         self.assertEqual(usd_pointer.read_layer_flux(dest / "live" / f"{base}_live.usd")["version"], "v002")
         stage = Usd.Stage.Open(str(dest / "v001" / f"{base}.usd"))
-        self.assertTrue(stage.GetPrimAtPath("/david/geo/render/body").IsValid())
+        self.assertTrue(stage.GetPrimAtPath("/david/skel/Anim").IsValid())
         del stage  # release the memory-mapped crate before cleanup (Windows)
 
-    def test_department_keeps_only_its_data(self):
-        anim = AnimData(joints=["Root"], times=[1.0, 2.0], translations=[[(0, 0, 0)], [(1, 0, 0)]],
-                        rotations=[[(0, 0, 0, 1)], [(0, 0, 0, 1)]], scales=[[(1, 1, 1)], [(1, 1, 1)]])
-        full = LightAsset(**{**_asset().__dict__, "anim": anim})
+    def test_a_department_of_an_asset_is_refused(self):
         dest, base = self._dest("geo", "modeling")
-        geo = publish_light_asset(full, self.project, fmt="usda", dest_dir=dest, base_name=base)
-        self.assertNotIn("anim", geo["layers"])
-        self.assertIn("anim", geo["warnings"][0])
-        dest, base = self._dest("rig", "rigging")
-        rig = publish_light_asset(full, self.project, fmt="usda", dest_dir=dest, base_name=base)
-        stage = Usd.Stage.Open(str(rig["version_root"]))
-        self.assertTrue(stage.GetPrimAtPath("/david/skel/Skeleton").IsValid())
-        self.assertFalse(stage.GetPrimAtPath("/david/geo/render/body").IsValid())
-        self.assertEqual(len(rig["warnings"]), 2)
-        dest, base = self._dest("anim", "animation")
-        clip = publish_light_asset(full, self.project, fmt="usda", dest_dir=dest, base_name=base)
-        self.assertIn("anim", clip["layers"])
-        dest, base = self._dest("fx", "fx")
         with self.assertRaisesRegex(ValueError, "non publiable"):
-            publish_light_asset(full, self.project, fmt="usda", dest_dir=dest, base_name=base)
+            publish_light_asset(_asset(), self.project, fmt="usda", dest_dir=dest, base_name=base)
         self.assertFalse(dest.exists() and any(dest.iterdir()))
-
-    def test_new_geo_while_a_rig_is_published_asks_for_a_rig_republish(self):
-        dest, base = self._dest("rig", "rigging")
-        publish_light_asset(_asset(), self.project, fmt="usda", dest_dir=dest, base_name=base)
-        dest, base = self._dest("geo", "modeling")
-        res = publish_light_asset(_asset(), self.project, fmt="usda", dest_dir=dest, base_name=base)
-        self.assertTrue(any("proj_char_david_rig_rigging_main est deja publie" in w for w in res["warnings"]),
-                        res["warnings"])
 
     def test_name_outside_the_convention_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nom de publish invalide"):

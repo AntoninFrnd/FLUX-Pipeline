@@ -25,7 +25,9 @@ from core.project_setup import is_project_root, setup_path
 from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_COMPONENT, PRODUCT_STAGE
 from flux_naming.naming import project_token
 
-from .component_auto import SET_TYPE, _rel
+from features.usd.component_file import find_component
+
+from .assembly_v2 import SET_TYPE, relative_path
 from .structure.naming import sanitize_token
 
 log = get_logger("usd_assembler.shot_stage")
@@ -299,29 +301,28 @@ def _project_units(project: Path) -> dict:
 
 # ── plan ─────────────────────────────────────────────────────────────────────
 
-def _asset_product(project: Path, name: str) -> tuple[str, Path, str] | None:
-    """(product, product folder, base) of an asset's USD: assembly for a set, else component."""
+def _set_product(project: Path, name: str) -> tuple[Path, str] | None:
+    """(folder, base) of the assembly of a decor, None for any other asset: only a decor has versions of its own."""
     from core.tokens_store import load_tokens
     from flux_naming import layout
     from flux_naming.naming import build_product_filename, get_base_name
     from flux_naming.tokens import type_of_name
 
-    type_ = type_of_name(load_tokens(project) or {}, name)
-    if not type_:
+    if type_of_name(load_tokens(project) or {}, name) != SET_TYPE:
         return None
-    product = PRODUCT_ASSEMBLY if type_ == SET_TYPE else PRODUCT_COMPONENT
-    toks = {"project": project_token(project), "type": type_, "name": name}
-    return product, layout.product_dir(project, toks, product), get_base_name(build_product_filename(toks, product))
+    toks = {"project": project_token(project), "type": SET_TYPE, "name": name}
+    return (layout.product_dir(project, toks, PRODUCT_ASSEMBLY),
+            get_base_name(build_product_filename(toks, PRODUCT_ASSEMBLY)))
 
 
 def asset_versions(project: Path, name: str) -> list[str]:
-    """Published versions ``vNNN`` of an asset's USD entry (component or assembly), oldest first."""
+    """Versions ``vNNN`` of a decor, oldest first. Empty for an asset: it follows its departments."""
     from core.publish_store.publish_layout import version_dirs
 
-    found = _asset_product(project, name)
+    found = _set_product(project, name)
     if found is None:
         return []
-    _product, parent, base = found
+    parent, base = found
     return [d.name for _, d in version_dirs(parent) if (d / f"{base}_{d.name}{STAGE_EXT}").is_file()]
 
 
@@ -329,24 +330,25 @@ def _asset_target(project: Path, name: str, version: str = "",
                   warnings: list[str] | None = None) -> tuple[str, Path, str] | None:
     """("component" | "assembly", entry, pinned version) of an asset's USD, or None.
 
-    Without *version* the entry is the product's live/ pointer (pinned ""). With ``"vNNN"``
-    (ADR 0048) it is ``vNNN/<base>_vNNN.usda``; a version not found falls back on live/
-    with a warning."""
+    A decor without *version* is read through its live/ pointer (pinned ""), with ``"vNNN"``
+    (ADR 0048) in that version. A version not found, or asked of an asset, falls back on the
+    live one with a warning."""
     from core.publish_store import live_pointer as lp
 
-    found = _asset_product(project, name)
-    if found is None:
-        return None
-    product, parent, base = found
-    if version:
+    found = _set_product(project, name)
+    if found is not None and version:
+        parent, base = found
         # Match by number: "v3" and "v003" are the same version, the folder name is the truth.
         hit = next((v for v in asset_versions(project, name) if int(v[1:]) == int(version[1:])), None)
         if hit is not None:
-            return product, parent / hit / f"{base}_{hit}{STAGE_EXT}", hit
-        if warnings is not None:
-            warnings.append(f"{name} : version epinglee {version} introuvable, suit live")
-    live = lp.live_path(parent, base, STAGE_EXT)
-    return (product, live, "") if live.is_file() else None
+            return PRODUCT_ASSEMBLY, parent / hit / f"{base}_{hit}{STAGE_EXT}", hit
+    if version and warnings is not None:
+        warnings.append(f"{name} : version epinglee {version} introuvable, suit live")
+    if found is None:
+        component = find_component(project, name)
+        return (PRODUCT_COMPONENT, component, "") if component is not None else None
+    live = lp.live_path(*found, STAGE_EXT)
+    return (PRODUCT_ASSEMBLY, live, "") if live.is_file() else None
 
 
 def collect(project_path: str | Path, seq: str, shot: str, production: dict) -> dict:
@@ -476,7 +478,7 @@ def _layer_list(project: Path, seq: str, base: str, plan: dict, folder: Path,
     from .shot_light import seq_light_live
 
     def rel(p: Path) -> str:
-        return _rel(_frozen(p) if frozen else p, folder)
+        return relative_path(_frozen(p) if frozen else p, folder)
 
     out: list[tuple[str, str]] = [("render", f"./{base}_render{STAGE_EXT}")]   # ADR 0060
     for dept in plan["departments"]:
@@ -501,7 +503,7 @@ def signature(project_path: str | Path, seq: str, shot: str, plan: dict, *, froz
     base = stage_base(project, seq, shot)
 
     def rel(p: Path) -> str:
-        return _rel(_frozen(p) if frozen else p, folder)
+        return relative_path(_frozen(p) if frozen else p, folder)
 
     return {
         "layers": [list(x) for x in _layer_list(project, seq, base, plan, folder, frozen)],
@@ -528,7 +530,7 @@ def _author(folder: Path, project: Path, seq: str, shot: str, version: str, plan
     base = stage_base(project, seq, shot)
 
     def rel(p: Path) -> str:
-        return _rel(_frozen(p) if frozen else p, folder)
+        return relative_path(_frozen(p) if frozen else p, folder)
 
     # 1. casting: who is in the shot.
     casting = Sdf.Layer.CreateNew(str(folder / f"{base}_casting{STAGE_EXT}"))

@@ -367,13 +367,13 @@ const ANIM_STAGES = ['block', 'spline', 'polish']
 // ADR 0019): one table, no copy to drift. This is only the fallback used while the
 // request is in flight or when the backend is unreachable.
 const USD_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
-  geo:  { department: 'model', label: 'model', what: 'géométrie seule (points, faces, normales, UV)', whatEn: 'geometry only (points, faces, normals, UVs)', writer: 'light',
+  geo:  { department: 'model', label: 'model', what: 'géométrie seule (points, faces, normales, UV)', whatEn: 'geometry only (points, faces, normals, UVs)', writer: 'native',
           include: { geo: true,  skel: false, anim: false, weights: false, uv: true } },
-  rig:  { department: 'rig',   label: 'rig', what: 'squelette en rest pose + poids de skin (boneCapture)', whatEn: 'skeleton in rest pose + skin weights (boneCapture)', writer: 'light',
+  rig:  { department: 'rig',   label: 'rig', what: 'squelette en rest pose + poids de skin (boneCapture)', whatEn: 'skeleton in rest pose + skin weights (boneCapture)', writer: 'native',
           include: { geo: true,  skel: true,  anim: false, weights: true,  uv: false } },
   anim: { department: 'clip',  label: 'anim', what: 'rotations des joints animés', whatEn: 'rotations of the animated joints', writer: 'light',
           include: { geo: false, skel: true,  anim: true,  weights: false, uv: false } },
-  shading: { department: 'look', label: 'look', what: 'matériaux et assignations (sans géométrie)', whatEn: 'materials and assignments (no geometry)', writer: 'look',
+  shading: { department: 'look', label: 'look', what: 'matériaux et assignations (sans géométrie)', whatEn: 'materials and assignments (no geometry)', writer: 'native',
              include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
 }
 // Shot steps FLUX writes itself (2026-09-18): an anim = the motion of one character,

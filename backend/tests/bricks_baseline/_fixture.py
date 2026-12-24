@@ -108,8 +108,8 @@ class BaselineProject:
         from features.activity.api import log_event
         assert log_event("unknown", "publish", PROJECT, version.name, dest_folder=version.parent)
         if self.usd:
-            from features.usd_assembler import component_auto as ca
-            ca.add_proposed(self.project, "utah", ["geo", "rig"])
+            from tests.usd_assembler._assets import model_text, publish_asset
+            publish_asset(self.project, "utah", "geo", model_text("utah"))
         assert store.save_production(PROJECT, _production())
 
     def client(self) -> TestClient:

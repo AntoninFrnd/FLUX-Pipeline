@@ -1,16 +1,10 @@
-# usd_export — light layered USD authoring for the DCC exporters (Maya/Houdini).
-#
-# Produces an ultra-light asset split into layers (one department per publish, ADR 0034):
-#   model layer : mesh geo only (GEO)
-#   skel  layer : UsdSkel Skeleton (topology + bind/rest transforms) + the skin weights
-#                 as overrides on the model's meshes (RIG)
-#   anim  layer : UsdSkelAnimation with ONLY the animated joints
-# plus a root file (defaultPrim == asset) that sublayers them strong->weak.
+# usd_export — light USD authoring of what a shot publishes, for the DCC exporters (Maya/Houdini):
+#   anim  layer : UsdSkelAnimation with ONLY the animated joints of one character
+#   cam / light layers : the cameras and the lights of the shot
+# plus a root file that sublayers them.
 #
 # This package is PURE authoring: it takes plain Python data (no maya.cmds / hou),
-# so the DCC glue only extracts data and calls author_light_asset(). Output matches
-# the Flux publish contract the USD assembler's FluxResolver reads
-# ({asset}/model/usd/{asset}_vNNN.usd*, defaultPrim == asset).
+# so the DCC glue only extracts data and calls publish_light_asset().
 
 from .contract import AnimData, LightAsset, MeshData, SkeletonData
 
@@ -22,9 +16,9 @@ def __getattr__(name: str):
     if name == "publish_light_asset":
         from .publish import publish_light_asset
         return publish_light_asset
-    if name in ("author_light_asset", "filter_animated_joints"):
-        from . import skel_export
-        return getattr(skel_export, name)
+    if name == "author_light_asset":
+        from .skel_export import author_light_asset
+        return author_light_asset
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
@@ -33,6 +27,5 @@ __all__ = [
     "MeshData",
     "SkeletonData",
     "author_light_asset",
-    "filter_animated_joints",
     "publish_light_asset",
 ]

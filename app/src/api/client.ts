@@ -1101,22 +1101,11 @@ export const api = {
     return apiCall<{ project: string; asset: string; step: string; task: string; variants: string[] }>('GET', `/usd/variants?${qs}`)
   },
 
-  // Existing components (ADR 0018) and assemblies of the project (assembler default view).
+  // Assembled assets and assemblies of the project (assembler default view).
   getUsdLibrary: (project: string) => {
     const qs = new URLSearchParams({ project })
     return apiCall<UsdLibrary>('GET', `/usd/library?${qs}`)
   },
-
-  // ADR 0023: components are created by hand, then edited through their recipe.
-  refreshUsdComponent: (project: string, name: string) =>
-    apiCall<UsdComponentResult>('POST', '/usd/component/refresh', { project, name }),
-  // ADR 0024: created with empty blocks (model / look / rig unless *blocks* is given).
-  createUsdComponent: (project: string, name: string, blocks?: string[], steps?: string[]) =>
-    apiCall<UsdComponentResult>('POST', '/usd/component/create', { project, name, blocks, steps: steps ?? [] }),
-  saveUsdComponent: (project: string, name: string, recipe: UsdComponentRecipe) =>
-    apiCall<UsdComponentResult>('POST', '/usd/component/save', { project, name, recipe }),
-  addProposedUsdComponent: (project: string, name: string) =>
-    apiCall<UsdComponentResult>('POST', '/usd/component/add-proposed', { project, name }),
 
   // A3: new versioned assembly (empty or copy of *source*) and edits (each = new version).
   createUsdAssembly: (project: string, name: string, source?: string) =>
@@ -1454,53 +1443,22 @@ export interface FluxEntityTokens {
 }
 
 // USD assembler library (GET /usd/library)
-// ADR 0023 + 0024: a component is created by hand; its recipe groups links (files) in
-// blocks; each link names its step, how it is composed (arc), an optional choice
-// name (exclusive choice in its block's variantSet) and a proxy flag.
-export type UsdFileKind = 'geometry' | 'groom' | 'shader' | 'rig' | 'animation' | 'other'
-export type UsdLinkArc = 'reference' | 'sublayer' | 'payload'
-// choice = default choice; deferred = heavy block loaded apart (payload, ADR 0031)
-export interface UsdComponentBlock { name: string; choice: string; deferred?: boolean }
-export interface UsdComponentFile {
-  id: string; label: string; block: string; step: string; kind: UsdFileKind; format: string
-  source: 'publish' | 'manual'
-  arc: UsdLinkArc; choice: string; proxy: boolean
-  base?: string; task?: string; variant?: string; version?: string   // publish ("live" or vNNN)
-  path?: string                                                           // manual, project-relative
-  prim?: string
-  targets: string[]; proxy_of: string[]; depends: string[]
-  active: boolean
-  // library only: what the file resolves to now / in the current component version
-  resolved_version?: string | null; composed_version?: string | null; found?: boolean
-}
-export interface UsdComponentRecipe { blocks: UsdComponentBlock[]; steps: string[]; files: UsdComponentFile[] }
-export interface UsdProposedFile {
-  step: string; base: string; task: string; variant: string; version: string
-  format: string; kind: UsdFileKind
-  path?: string   // non-USD publish (abc, fbx...): its live, linked as a file
-}
+// A component is the assembled file of an asset: FLUX rewrites it at each publish, it has no version.
+export interface UsdComponentDepartment { department: string; version: string }
 export interface UsdComponentInfo {
   name: string
   type: string | null   // type token (deep link to Production)
   tokens: Record<string, string>   // {type} (UI sort / filter)
-  state: 'ok' | 'stale' | 'empty'
-  version: string | null
-  versions: string[]
-  blocks: UsdComponentBlock[]
-  steps: string[]
-  files: UsdComponentFile[]
-  proposed: UsdProposedFile[]   // publishes of every step not linked yet
-  variant_sets: Record<string, string[]>   // of the current version (assembly instances pick in them)
-  warnings: string[]
+  state: 'ok' | 'waiting'
+  departments: UsdComponentDepartment[]
+  waiting: string[]     // what is published but left out, and why
+  variant_sets: Record<string, string[]>   // assembly instances pick in them
   dir: string
-  live: string | null
+  live: string
   used_by: string[]
 }
-export interface UsdComponentResult {
-  ok: boolean; changed: boolean; version: string | null; live?: string; warnings: string[]
-}
 export interface UsdAssemblyInstance {
-  prim: string; asset_path: string; component: string | null; broken: boolean; follows_live: boolean
+  prim: string; asset_path: string; component: string | null; broken: boolean
   choices: Record<string, string>   // variant set of the component -> choice picked by this instance
 }
 export interface UsdAssemblyInfo {
@@ -1513,44 +1471,24 @@ export interface UsdAssemblyInfo {
 }
 // A3 edit operations (backend assembly_v2.apply_ops).
 export type UsdAssemblyOp =
-  | { op: 'add'; component: string; count?: number; version?: string }
+  | { op: 'add'; component: string; count?: number }
   | { op: 'remove'; name: string }
   | { op: 'duplicate'; name: string }
   | { op: 'rename'; name: string; new_name: string }
-  | { op: 'relink'; name: string; component: string; version?: string }
-  | { op: 'set_version'; name?: string; all?: boolean; version: string }
+  | { op: 'relink'; name: string; component: string }
   | { op: 'set_choice'; name: string; set: string; choice: string }   // '' = component default
 export interface UsdAssemblyEditResult { ok: boolean; changed: boolean; version: string | null; warnings: string[] }
 export interface UsdLibrary {
   project: string; components: UsdComponentInfo[]; assemblies: UsdAssemblyInfo[]
-  creatable: string[]      // asset NAMEs without a component (created by hand, ADR 0023)
-  steps: string[]          // asset steps published in the project
   token_keys: string[]     // token categories present (type first), for sort / filter
-  rules: UsdComponentRules
-}
-export interface UsdComponentRules {
-  kinds: UsdFileKind[]
-  default_kind: Record<string, UsdFileKind>          // step -> kind
-  targets: Record<UsdFileKind, UsdFileKind[]>        // what a file of that kind may target
-  proxy: Partial<Record<UsdFileKind, UsdFileKind[]>> // what it may stand in for as a proxy
-  preview: UsdFileKind[]                             // never active in a component (ANIM)
-  block_of_step?: Record<string, string>              // step -> block name (geo -> model)
 }
 export interface LoadTargets {
   what: 'asset' | 'decor' | 'shot' | 'layer' | 'file'
   targets: { label: string; rel_path: string; primary: boolean; what: string }[]
 }
-export interface UsdAssetFile {
-  id: string; step: string; base: string; label?: string; task?: string; variant?: string
-  resolved_version: string | null; composed_version: string | null; found: boolean; active?: boolean
-}
 export interface UsdAssetInfo {
   project: string; name: string; type: string | null
-  component: null | {
-    version: string; versions: string[]; state: 'ok' | 'stale' | 'empty'
-    steps: string[]; files: UsdAssetFile[]; proposed: { step: string; base: string }[]
-    warnings: string[]; live: string | null
-  }
+  component: null | UsdComponentInfo
   assembly: null | {
     version: string; versions: string[]; file: string; broken: number
     instances: { prim: string; component: string | null; broken: boolean }[]
@@ -1582,8 +1520,8 @@ export interface UsdTaskContribution {
   label?: string          // preset name in the Publisher (model / rig / anim / look)
   what: string
   whatEn?: string         // only the front fallback table carries it
-  // Which exporter writes this department: the skinned-mesh/skeleton one, or the look one.
-  writer: 'light' | 'look'
+  // Who writes this department: the export of the software itself, or the light export of FLUX (motion, cameras, lights).
+  writer: 'native' | 'light'
   include: { geo: boolean; skel: boolean; anim: boolean; weights: boolean; uv: boolean }
 }
 export type UsdDepartment = 'model' | 'look' | 'rig'

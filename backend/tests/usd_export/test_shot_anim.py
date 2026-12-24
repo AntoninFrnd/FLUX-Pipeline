@@ -14,14 +14,13 @@ from unittest import mock
 from pxr import Sdf, Usd, UsdSkel
 
 from core import tokens_store as tok
-from features.usd_assembler.component_auto import add_proposed, component_live
 from features.usd_export import AnimData, LightAsset, MeshData, SkeletonData, publish_light_asset
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
+from tests.usd_assembler._assets import component_of, model_text, publish_asset, rig_text
 
 _ID = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 _JOINTS = ["Root", "Root/Hip"]
-_TASKS = {"geo": "modeling", "rig": "rigging", "anim": "animation"}
 _SHOT_BASE = "proj_sq010_sh0010_anim_dingo_main"
 
 
@@ -33,13 +32,6 @@ def _rig(anim: AnimData | None = None) -> LightAsset:
                          face_vertex_counts=[3], face_vertex_indices=[0, 1, 2])],
         anim=anim,
     )
-
-
-def _skinned_rig() -> LightAsset:
-    rig = _rig()
-    body = rig.meshes[0]
-    body.joint_indices, body.joint_weights, body.influences_per_point = [1, 1, 0], [1.0, 1.0, 1.0], 1
-    return rig
 
 
 def _anim(joints=("Root/Hip",)) -> AnimData:
@@ -65,22 +57,11 @@ class ShotAnimPublish(unittest.TestCase):
         tokens["seq"]["010"] = None
         tokens["shot"]["010/0010"] = {}
         tok.save_tokens(self.project, tokens)
-        # The asset: geometry (geo), then skeleton + skin weights (rig, ADR 0034).
-        self._publish_asset("dingo", "geo", _rig())
-        add_proposed(self.project, "dingo", ["geo", "rig"])  # components are created by hand (ADR 0023)
-        self.rig_res = self._publish_asset("dingo", "rig", _skinned_rig())
-        add_proposed(self.project, "dingo")
+        publish_asset(self.project, "dingo", "geo", model_text("dingo"))
+        publish_asset(self.project, "dingo", "rig", rig_text("dingo"))
         self.dest = layout.variant_dir(self.project, {
             "is_shot": True, "project": "proj", "seq": "010", "shot": "0010", "step": "anim",
             "task": "dingo", "variant": "main"})
-
-    def _publish_asset(self, name: str, step: str, asset: LightAsset, variant: str = "main") -> dict:
-        toks = {"project": "proj", "type": "char", "name": name, "step": step, "task": _TASKS[step],
-                "variant": variant}
-        return publish_light_asset(asset, self.project, fmt="usda",
-                                   dest_dir=layout.variant_dir(self.project, toks),
-                                   base_name=f"proj_char_{name}_{step}_{_TASKS[step]}_{variant}",
-                                   user="adam")
 
     def _publish(self, anim: AnimData | None = None) -> dict:
         return publish_light_asset(_rig(anim or _anim()), self.project, fmt="usda",
@@ -121,40 +102,12 @@ class ShotAnimPublish(unittest.TestCase):
         res = self._publish()
         stage = Usd.Stage.CreateInMemory()
         prim = stage.DefinePrim("/assets/dingo")
-        prim.GetReferences().AddReference(str(component_live(self.project, "dingo")))
+        prim.GetReferences().AddReference(str(component_of(self.project, "dingo")))
         prim.GetReferences().AddReference(str(res["root"]))
         skel = UsdSkel.Skeleton(stage.GetPrimAtPath("/assets/dingo/skel/Skeleton"))
         query = UsdSkel.Cache().GetSkelQuery(skel)
         self.assertTrue(query.GetAnimQuery())
         self.assertEqual(list(query.GetAnimQuery().GetJointOrder()), ["Root/Hip"])
-
-    def test_the_rig_puts_its_weights_on_the_model_geometry(self) -> None:
-        # ADR 0034: the rig layer overrides the model's mesh and its proxy with the skin.
-        self.assertFalse([w for w in self.rig_res["warnings"] if "geo " in w], self.rig_res["warnings"])
-        stage = Usd.Stage.Open(str(component_live(self.project, "dingo")))
-        self.assertEqual(stage.GetPrimAtPath("/dingo").GetTypeName(), "SkelRoot")
-        for path in ("/dingo/geo/render/body", "/dingo/geo/proxy/body"):
-            binding = UsdSkel.BindingAPI(stage.GetPrimAtPath(path))
-            self.assertEqual(list(binding.GetJointIndicesPrimvar().Get()), [1, 1, 0], path)
-            self.assertEqual(binding.GetSkeletonRel().GetTargets(), [Sdf.Path("/dingo/skel/Skeleton")])
-        # The rig file itself carries no geometry, only overrides.
-        layer = Sdf.Layer.FindOrOpen(str(self.rig_res["layers"]["skel"]))
-        self.assertEqual(layer.GetPrimAtPath("/dingo/geo/render/body").specifier, Sdf.SpecifierOver)
-        self.assertNotIn("model", self.rig_res["layers"])
-
-    def test_the_rig_finds_the_geo_without_a_component(self) -> None:
-        # Live 2026-09-26 (marie): geo published, no component created yet (ADR 0023):
-        # the rig reads the geo live/ itself, no warning, the proxy gets its weights.
-        self._publish_asset("marie", "geo", _rig())
-        res = self._publish_asset("marie", "rig", _skinned_rig())
-        self.assertFalse([w for w in res["warnings"] if "geo " in w], res["warnings"])
-        layer = Sdf.Layer.FindOrOpen(str(res["layers"]["skel"]))
-        self.assertIsNotNone(layer.GetPrimAtPath("/marie/geo/proxy/body"))
-
-    def test_a_new_geo_asks_for_the_rig_again(self) -> None:
-        # The rig's weights sit on the previous geometry and proxy (ADR 0034).
-        res = self._publish_asset("dingo", "geo", _rig())
-        self.assertTrue(any("republie le rig" in w for w in res["warnings"]), res["warnings"])
 
     def test_the_production_usd_task_lists_the_component(self) -> None:
         # 2026-09-26: the asset's "USD assemble" task in the Production tab.
@@ -163,16 +116,16 @@ class ShotAnimPublish(unittest.TestCase):
         info = asset_usd(self.project, "dingo")
         comp = info["component"]
         self.assertEqual(info["type"], "char")
-        self.assertEqual(sorted({f["step"] for f in comp["files"]}), ["geo", "rig"])
-        self.assertEqual(comp["version"], comp["versions"][-1])
+        self.assertEqual([d["department"] for d in comp["departments"]], ["geometry", "rig"])
         self.assertIsNone(info["assembly"])
         self.assertIsNone(asset_usd(self.project, "nobody")["component"])
 
-    def test_an_asset_clip_checks_the_rig_without_a_component(self) -> None:
-        # Live 2026-09-26: an anim clip of marie warned "squelette non verifie" while the
-        # rig was published: the check read the component only.
-        self._publish_asset("marie", "rig", _skinned_rig())
-        res = self._publish_asset("marie", "anim", _rig(_anim(joints=("Root/Tail",))), variant="smooth")
+    def test_an_asset_clip_is_checked_against_the_rig(self) -> None:
+        toks = {"project": "proj", "type": "char", "name": "dingo", "step": "anim", "task": "animation",
+                "variant": "smooth"}
+        res = publish_light_asset(_rig(_anim(joints=("Root/Tail",))), self.project, fmt="usda",
+                                  dest_dir=layout.variant_dir(self.project, toks),
+                                  base_name="proj_char_dingo_anim_animation_smooth")
         self.assertFalse([w for w in res["warnings"] if "non verifie" in w], res["warnings"])
         self.assertTrue(any("Root/Tail" in w for w in res["warnings"]), res["warnings"])
 

@@ -16,21 +16,33 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
 from core.logger import get_logger
 from flux_naming import layout
-from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_LAYOUT
-from flux_naming.naming import build_product_filename, get_base_name, is_version_label, project_token, validate_token
+from flux_naming.constants import PRODUCT_ASSEMBLY, PRODUCT_LAYOUT
+from flux_naming.naming import build_product_filename, get_base_name, project_token, validate_token
 
-from .component_auto import COMPONENT_EXT, SET_TYPE, _rel, component_dir, component_base
+from features.usd.component_file import find_component
+
 from .structure.naming import sanitize_token
 
 log = get_logger("usd_assembler.assembly_v2")
 
+# Assets of this type are decors: their USD is an assembly of other assets.
+SET_TYPE = "set"
 ASSEMBLY_EXT = ".usda"
 _PRIM_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def relative_path(path: Path, start: Path) -> str:
+    """*path* relative to *start* (forward slashes); absolute across drives."""
+    try:
+        return os.path.relpath(path, start).replace(os.sep, "/")
+    except ValueError:
+        return path.as_posix()
 
 
 # ── locations ────────────────────────────────────────────────────────────────
@@ -127,29 +139,15 @@ def pinned_layout(project_path: str | Path, name: str) -> Path | None:
 
 # ── reading instances ────────────────────────────────────────────────────────
 
-def _require_component(project_path: Path, component: str, version: str) -> Path:
-    target = _component_target(project_path, component, version)
-    if not target.is_file():
-        raise ValueError(f"component {component} {version or LIVE_LABEL} introuvable (generer le component d'abord)")
+def _require_component(project_path: Path, component: str) -> Path:
+    target = find_component(project_path, component)
+    if target is None:
+        raise ValueError(f"asset {component} introuvable en USD (publier son modele d'abord)")
     return target
 
 
-def _component_target(project_path: Path, component: str, version: str) -> Path:
-    """live/ pointer or vNNN entry of the component of asset *component*."""
-    from core.publish_store import live_pointer as lp
-
-    parent, base = component_dir(project_path, component), component_base(project_path, component)
-    if parent is None:
-        raise ValueError(f"asset inconnu : {component!r}")
-    if version in ("", LIVE_LABEL):
-        return lp.live_path(parent, base, COMPONENT_EXT)
-    if not is_version_label(version):
-        raise ValueError(f"version invalide : {version!r}")
-    return parent / version / f"{base}_{version}{COMPONENT_EXT}"
-
-
 def read_instances(project_path: str | Path, name: str) -> list[dict]:
-    """Current instances ``[{"name", "type", "component", "version"[, "choices"]}]``,
+    """Current instances ``[{"name", "type", "component"[, "choices"]}]``,
     from ``customLayerData.flux.instances_json`` of the current entry."""
     from pxr import Sdf
 
@@ -192,11 +190,10 @@ def _find(instances: list[dict], name: str) -> dict:
 def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) -> tuple[list[dict], list[str]]:
     """Apply edit *ops* to a copy of *instances*. Returns (instances, warnings).
 
-    ops: {"op": "add", "component", "count"=1, "version"="live"} |
+    ops: {"op": "add", "component", "count"=1} |
          {"op": "remove", "name"} | {"op": "duplicate", "name"} |
          {"op": "rename", "name", "new_name"} |
-         {"op": "relink", "name", "component", "version"="live"} |
-         {"op": "set_version", "name" | "all": true, "version"} |
+         {"op": "relink", "name", "component"} |
          {"op": "set_choice", "name", "set", "choice"} (variantSet of the component,
          "" = component default)
     """
@@ -207,12 +204,11 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
         kind = op.get("op")
         if kind == "add":
             comp = str(op.get("component") or "")
-            version = str(op.get("version") or LIVE_LABEL)
-            _require_component(project, comp, version)
+            _require_component(project, comp)
             type_ = _type_of(project, comp)
             for _ in range(max(1, min(int(op.get("count") or 1), 500))):
                 out.append({"name": _next_name(out, sanitize_token(comp)), "type": type_,
-                            "component": comp, "version": version})
+                            "component": comp})
         elif kind == "remove":
             out.remove(_find(out, str(op.get("name"))))
         elif kind == "duplicate":
@@ -230,9 +226,8 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
         elif kind == "relink":
             inst = _find(out, str(op.get("name")))
             comp = str(op.get("component") or "")
-            version = str(op.get("version") or LIVE_LABEL)
-            _require_component(project, comp, version)
-            inst.update(component=comp, version=version, type=_type_of(project, comp))
+            _require_component(project, comp)
+            inst.update(component=comp, type=_type_of(project, comp))
             dropped = set(inst.get("choices") or {})
             inst["choices"] = _keep_known_choices(project, inst)
             warnings.extend(f"{inst['name']} : choix {s} perdu (le nouveau component ne l'a pas)"
@@ -243,7 +238,7 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
             choice = str(op.get("choice") or "")
             if not _PRIM_RE.match(vset):
                 raise ValueError(f"variantSet invalide : {vset!r}")
-            available = _component_choices(project, inst["component"], inst["version"])
+            available = component_choices(project, inst["component"])
             if choice and choice not in available.get(vset, []):
                 raise ValueError(
                     f"{inst['component']} : choix {choice!r} inconnu pour {vset} "
@@ -254,13 +249,6 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
             else:
                 choices.pop(vset, None)
             inst["choices"] = choices
-        elif kind == "set_version":
-            version = str(op.get("version") or LIVE_LABEL)
-            targets = out if op.get("all") else [_find(out, str(op.get("name")))]
-            for inst in targets:
-                _require_component(project, inst["component"], version)
-                inst["version"] = version
-                inst["choices"] = _keep_known_choices(project, inst)
         else:
             raise ValueError(f"operation inconnue : {kind!r}")
     for inst in out:
@@ -269,24 +257,21 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
     return out, warnings
 
 
-def _component_choices(project_path: Path, component: str, version: str) -> dict[str, list[str]]:
-    """{variantSet: [choice...]} offered by a component entry (ADR 0023 / 0024)."""
-    from core.publish_store.usd_pointer import read_layer_flux
+def component_choices(project_path: Path, component: str) -> dict[str, list[str]]:
+    """{variantSet: [choice...]} offered by the component of an asset (ADR 0023 / 0024)."""
+    from pxr import Usd
 
-    from .component_auto import entry_variant_sets
-
-    entry = _component_target(project_path, component, version)
-    if entry.is_file() and entry.parent.name == LIVE_LABEL:
-        # live/ is a pointer layer (ADR 0017): the recipe lives in the version it targets.
-        target = (read_layer_flux(entry) or {}).get("target")
-        if target and (entry.parent / target).is_file():
-            entry = entry.parent / target
-    return entry_variant_sets(entry) if entry.is_file() else {}
+    entry = find_component(project_path, component)
+    if entry is None:
+        return {}
+    stage = Usd.Stage.Open(str(entry), Usd.Stage.LoadNone)      # its prims die with it: keep it
+    sets = stage.GetDefaultPrim().GetVariantSets()
+    return {name: sets.GetVariantSet(name).GetVariantNames() for name in sets.GetNames()}
 
 
 def _keep_known_choices(project_path: Path, inst: dict) -> dict[str, str]:
     """Drop the choices the instance's component no longer offers."""
-    available = _component_choices(project_path, inst["component"], inst["version"])
+    available = component_choices(project_path, inst["component"])
     return {s: c for s, c in (inst.get("choices") or {}).items() if c in available.get(s, [])}
 
 
@@ -330,13 +315,13 @@ def _author(folder: Path, base: str, project: Path, name: str, version: str,
         if group is None:
             group = groups[group_name] = Sdf.PrimSpec(root, group_name, Sdf.SpecifierDef, "Xform")
             group.kind = "group"
-        target = _component_target(project, inst["component"], inst["version"])
+        target = _require_component(project, inst["component"])
         # Typeless: the component's own root type (SkelRoot for a character) must come
         # through the reference, a typed "Xform" here would override it and break skinning.
         prim = Sdf.PrimSpec(group, inst["name"], Sdf.SpecifierDef)
         prim.kind = "component"
         prim.instanceable = True
-        prim.referenceList.prependedItems = [Sdf.Reference(_rel(target, folder))]
+        prim.referenceList.prependedItems = [Sdf.Reference(relative_path(target, folder))]
         # An instance may pick a choice of a component variantSet; none = the default.
         for vset, choice in sorted((inst.get("choices") or {}).items()):
             prim.variantSelections[vset] = choice
@@ -345,7 +330,7 @@ def _author(folder: Path, base: str, project: Path, name: str, version: str,
 
     payload_path = folder / f"{base}_payload{ASSEMBLY_EXT}"
     payload = Sdf.Layer.CreateNew(str(payload_path))
-    payload.subLayerPaths[:] = ([_rel(layout_path, folder)] if layout_path is not None else []) \
+    payload.subLayerPaths[:] = ([relative_path(layout_path, folder)] if layout_path is not None else []) \
         + [f"./{contents_path.name}"]
     payload.defaultPrim = root_name
     payload.Save()
@@ -364,7 +349,7 @@ def _author(folder: Path, base: str, project: Path, name: str, version: str,
     entry.customLayerData = {"flux": {
         "assembly": name, "version": version,
         # A JSON string: USD dictionaries cannot hold a list of dictionaries.
-        "instances_json": json.dumps([{**{k: str(inst[k]) for k in ("name", "type", "component", "version")},
+        "instances_json": json.dumps([{**{k: str(inst[k]) for k in ("name", "type", "component")},
                                        **({"choices": {str(s): str(c) for s, c in inst["choices"].items()}}
                                           if inst.get("choices") else {})}
                                       for inst in instances]),

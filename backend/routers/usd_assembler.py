@@ -126,35 +126,6 @@ async def list_usd_variants(
             "variants": resolver.list_variants(asset, step, task)}
 
 
-class ComponentRefreshRequest(BaseModel):
-    name: str
-    project: str | None = None
-    user: str = ""
-
-
-class ComponentCreateRequest(BaseModel):
-    name: str
-    steps: list[str] = []
-    blocks: list[str] | None = None     # ADR 0024: model / look / rig when omitted
-    project: str | None = None
-    user: str = ""
-
-
-class ComponentSaveRequest(BaseModel):
-    name: str
-    recipe: dict                    # see features/usd_assembler/component_recipe.py
-    project: str | None = None
-    user: str = ""
-
-
-class ComponentCheckRequest(BaseModel):
-    name: str
-    version: str = "live"
-    active: dict[str, bool] = {}    # the importer's own toggles (never saved in the component)
-    previous: dict[str, bool] | None = None   # toggles before the click (exclusivity winner)
-    project: str | None = None
-
-
 def _library(project_path: Path) -> dict:
     from features.usd_assembler.library import build_library
 
@@ -187,78 +158,6 @@ async def get_usd_asset(name: str, project: str | None = None) -> dict:
         log.exception("USD asset %s failed", name)
         raise HTTPException(status_code=400, detail=str(exc))
     return {"project": project_name, **res}
-
-
-def _component_result(res: dict | None) -> dict:
-    if res is None:
-        return {"ok": True, "changed": False, "version": None, "warnings": []}
-    return {"ok": True, "changed": True, "version": res["version"], "live": str(res["live"] or ""),
-            "warnings": res.get("warnings", [])}
-
-
-async def _component_call(fn) -> dict:
-    loop = asyncio.get_running_loop()
-    try:
-        return _component_result(await loop.run_in_executor(None, fn))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        log.exception("component operation failed")
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-@router.post("/component/refresh")
-async def refresh_usd_component(req: ComponentRefreshRequest) -> dict:
-    """Re-compose an existing component from its recipe (latest publishes followed)."""
-    _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.component_auto import refresh_component
-
-    return await _component_call(lambda: refresh_component(project_path, req.name, user=req.user))
-
-
-@router.post("/component/create")
-async def create_usd_component(req: ComponentCreateRequest) -> dict:
-    """Create a component by hand (ADR 0023): the steps picked by the artist."""
-    _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.component_auto import create_component
-
-    res = await _component_call(lambda: create_component(project_path, req.name, req.steps,
-                                                         blocks=req.blocks, user=req.user))
-    log.info("USD component %s created (%s)", req.name, ", ".join(req.blocks or req.steps))
-    return res
-
-
-@router.post("/component/add-proposed")
-async def add_proposed_usd_component(req: ComponentRefreshRequest) -> dict:
-    """"Tout ajouter": every proposed publish of the component's steps joins it."""
-    _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.component_auto import add_proposed
-
-    return await _component_call(lambda: add_proposed(project_path, req.name, user=req.user))
-
-
-@router.post("/component/save")
-async def save_usd_component(req: ComponentSaveRequest) -> dict:
-    """New component version from its edited recipe (files, kinds, targets, proxies)."""
-    _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.component_auto import save_component
-
-    return await _component_call(lambda: save_component(project_path, req.name, req.recipe, user=req.user))
-
-
-@router.post("/component/check")
-async def check_usd_component(req: ComponentCheckRequest) -> dict:
-    """Files, greyed ones and warnings of a component for the importer's current toggles."""
-    _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.component_auto import component_files
-
-    loop = asyncio.get_running_loop()
-    try:
-        return await loop.run_in_executor(
-            None, lambda: component_files(project_path, req.name, req.version, req.active,
-                                          req.previous))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
 
 
 class AssemblyCreateRequest(BaseModel):

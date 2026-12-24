@@ -370,15 +370,15 @@ class RefreshComponent(CommandBase):
     async def run(
         self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
     ) -> dict[str, Any]:
-        from features.usd.api import refresh_component_from_publish  # noqa: PLC0415  heavy feature, only for this node
+        from features.usd.api import USD_EXTS, refresh_asset  # noqa: PLC0415  heavy feature, only for this node
 
-        res = refresh_component_from_publish(
-            _path(parameters["folder"], action_query),
-            parameters["base"],
-            parameters.get("ext") or ".usd",
-            user=_ctx(action_query).get("user") or "",
-        )
-        return {"result": res, "updated": bool(res)}
+        if (parameters.get("ext") or ".usd") not in USD_EXTS:
+            return {"result": None, "updated": False}
+        report, problem = refresh_asset(_path(parameters["folder"], action_query), parameters["base"])
+        if problem:
+            raise ValueError(problem)
+        files: list[str] = report.files if report is not None else []
+        return {"result": files, "updated": bool(files)}
 
 
 @register("refresh_shot_stage")

@@ -969,7 +969,7 @@ class HoudiniLightExportRequest(BaseModel):
 @router.post("/houdini/export-usd")
 @_says_live_lock
 async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
-    """Light layered UsdSkel export from a KineFX rig: Houdini extracts, backend authors."""
+    """Anim of a KineFX rig in a shot: Houdini extracts, the backend authors."""
     from dcc.houdini.houdini_usd_light_export import run_light_export  # noqa: PLC0415  USD, loaded on use
 
     project_path = _existing_project(req.project_name, status=400)
@@ -1004,52 +1004,6 @@ async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
     )
     if not result.get("ok"):
         raise HTTPException(status_code=503, detail=result.get("error", "Export USD léger échoué"))
-    return result
-
-
-def _resolve_look_target(project_path: Path, filename: str, fmt: str) -> tuple[str, str]:
-    """(publish folder, base name) for a look publish, or 400 when tokens cannot place it."""
-
-    full = f"{filename}.{fmt.lstrip('.')}"
-    dest = resolve.resolve_publish_path(project_path, full)
-    if dest is None:
-        raise HTTPException(status_code=400, detail=f"Chemin de publish introuvable pour {filename}")
-    return str(dest), naming.get_base_name(full)
-
-
-class HoudiniLookExportRequest(BaseModel):
-    project_name: str
-    filename: str  # full base (CLASS_SHADING_NAME_INSTANCE)
-    lop_node: str | None = None  # LOP to export; None = display node of /stage
-    fmt: str = "usda"
-    description: str = ""
-    user: str | None = None
-
-
-@router.post("/houdini/export-usd-look")
-@_says_live_lock
-async def houdini_export_usd_look(req: HoudiniLookExportRequest) -> JsonDict:
-    """Look department of an asset from Solaris: Houdini writes, the backend authors."""
-    from dcc.houdini.houdini_usd_look_export import run_look_export  # noqa: PLC0415  USD, loaded on use
-
-    project_path = _existing_project(req.project_name, status=400)
-
-    dest_dir, base_name = _resolve_look_target(project_path, req.filename, req.fmt)
-    loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(
-        None,
-        lambda: run_look_export(
-            str(project_path),
-            lop_node=req.lop_node,
-            fmt=req.fmt,
-            dest_dir=dest_dir,
-            base_name=base_name,
-            user=req.user or config.get_current_user() or "unknown",
-            description=req.description,
-        ),
-    )
-    if not result.get("ok"):
-        raise HTTPException(status_code=503, detail=result.get("error", "Export look echoue"))
     return result
 
 
@@ -1369,10 +1323,10 @@ class MayaLightExportRequest(BaseModel):
 @router.post("/maya/export-usd")
 @_says_live_lock
 async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
-    """Light layered UsdSkel export: Maya extracts raw data, the backend authors USD.
+    """Anim, cameras or lights of a shot: Maya extracts raw data, the backend authors USD.
 
     Maya writes a JSON envelope (no pxr in Maya); the hub rebuilds the LightAsset and
-    publishes it with pxr into {asset}/model/usd as the active LIVE set.
+    publishes it with pxr.
     """
 
     project_path = _existing_project(req.project_name, status=400)
@@ -1486,107 +1440,6 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
         }
     finally:
         await loop.run_in_executor(None, lambda: shutil.rmtree(result_dir, ignore_errors=True))
-
-
-class MayaLookExportRequest(BaseModel):
-    project_name: str
-    filename: str  # full base (CLASS_SHADING_NAME_INSTANCE)
-    fmt: str = "usda"
-    scope: str = "scene"  # "scene" | "selection"
-    description: str = ""
-    user: str | None = None
-    port: int | None = None
-
-
-@router.post(
-    "/maya/export-usd-look",
-    description=(
-        "Look department of an asset from Maya: mayaUSDExport writes a throwaway USD,\n"
-        "the backend rewrites it into /<NAME>/mtl + bindings and publishes it (ADR 0019)."
-    ),
-)
-@_says_live_lock
-async def maya_export_usd_look(req: MayaLookExportRequest) -> JsonDict:
-
-    project_path = _existing_project(req.project_name, status=400)
-
-    dest_dir, base_name = _resolve_look_target(project_path, req.filename, req.fmt)
-
-    _backend_root = str(Path(__file__).resolve().parent.parent)
-    work_dir = tempfile.mkdtemp(prefix="flux_maya_look_")
-    out_path = work_dir.replace("\\", "/") + "/look_export.usda"
-    result_path = work_dir.replace("\\", "/") + "/_flux_look_export.json"
-
-    cmd = (
-        f"import sys; sys.path.insert(0, r'{_backend_root}'); "
-        f"sys.modules.pop('dcc.maya.maya_usd_look_export', None); "
-        f"from dcc.maya.maya_usd_look_export import run_look_export; "
-        f"run_look_export(r'{out_path}', r'{result_path}', scope='{req.scope}')"
-    )
-
-    target_port = await maya_target(req.port)
-    loop = asyncio.get_running_loop()
-    try:
-        sent = await loop.run_in_executor(
-            None, lambda: maya_connection.send_command_direct(cmd, timeout=300.0, port=target_port)
-        )
-        if sent is None:
-            raise HTTPException(status_code=503, detail="Maya ne repond pas. Ouvre Maya avec le bridge FLUX actif.")
-
-        envelope = None
-        if os.path.exists(result_path):
-            try:
-                with open(result_path, encoding="utf-8") as _fh:
-                    envelope = json.load(_fh)
-            except (OSError, ValueError):
-                envelope = None
-        maya_errors: list[str] = []
-        if envelope:
-            for rec in envelope.get("logs", []):
-                lvl = str(rec.get("level", "INFO")).upper()
-                text = f"[Maya] {rec.get('msg', '')}"
-                if lvl in ("ERROR", "CRITICAL"):
-                    log.error(text)
-                    maya_errors.append(str(rec.get("msg", "")))
-                elif lvl == "WARNING":
-                    log.warning(text)
-                else:
-                    log.info(text)
-        if not envelope or not envelope.get("ok") or not envelope.get("usd"):
-            reason = f" ({' | '.join(maya_errors)})" if maya_errors else ""
-            raise HTTPException(status_code=500, detail=f"Export look echoue{reason}")
-
-        from features.usd.api import publish_look_asset  # noqa: PLC0415  USD, loaded on use
-
-        user = req.user or config.get_current_user() or "unknown"
-
-        try:
-            pub = await loop.run_in_executor(
-                None,
-                lambda: publish_look_asset(
-                    envelope["usd"],
-                    project_path,
-                    fmt=req.fmt,
-                    dest_dir=dest_dir,
-                    base_name=base_name,
-                    user=user,
-                    description=req.description,
-                ),
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        log.info("Look published: %s (%s) -> %s", base_name, pub["version"], pub["folder"])
-        return {
-            "ok": True,
-            "asset": base_name,
-            "version": pub["version"],
-            "root": str(pub["root"]),
-            "materials": pub["materials"],
-            "bindings": pub["bindings"],
-            "warnings": pub["warnings"],
-        }
-    finally:
-        await loop.run_in_executor(None, lambda: shutil.rmtree(work_dir, ignore_errors=True))
 
 
 async def _maya_flow_publish(

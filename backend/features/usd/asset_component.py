@@ -20,26 +20,23 @@ from pathlib import Path
 
 from core.publish_store import publish_layout
 from core.publish_store.live_pointer import TMP_PREFIX
-from flux_naming import layout
-from flux_naming.constants import LIVE_LABEL, PRODUCT_COMPONENT
-from flux_naming.naming import FileTokens, build_product_filename, get_base_name
+from flux_naming.constants import LIVE_LABEL
+from flux_naming.naming import FileTokens
 from flux_runtime.files import retry_refused
 from flux_runtime.logs import get_logger
 from flux_usd import BuildReport, ComponentPlan, Finding, Level, UsdFileError, build_component
 from pxr import Sdf, Tf, Vt
 
+from features.usd.component_file import asset_tokens, component_file
 from features.usd.department_versions import (
     STEPS,
     USD_FORMAT,
-    asset_tokens,
     department_line,
     read_made_on,
     version_file,
 )
 
 log = get_logger(__name__)
-
-MAIN_ASSEMBLY = "main"
 
 
 @dataclass(frozen=True)
@@ -76,16 +73,10 @@ def assemble_asset(project: Path, name: str) -> BuildReport:
 
 def component_state(project: Path, name: str) -> ComponentState | None:
     """What the component of the asset *name* holds and waits for, None when it was never written."""
-    return _read_state(_component_file(project, asset_tokens(project, name)))
+    return _read_state(component_file(project, asset_tokens(project, name)))
 
 
 # ── Where things are ───────────────────────────────────────────────────────────
-
-
-def _component_file(project: Path, asset: FileTokens) -> Path:
-    base = get_base_name(build_product_filename(asset, PRODUCT_COMPONENT))
-    folder = layout.product_dir(project, asset, PRODUCT_COMPONENT) / MAIN_ASSEMBLY
-    return folder / f"{base}_{MAIN_ASSEMBLY}.usda"
 
 
 def _live_departments(project: Path, asset: FileTokens) -> dict[str, _Published]:
@@ -109,7 +100,7 @@ def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> 
         message = "no model is published yet: there is nothing to assemble"
         return BuildReport([], [Finding(Level.WARNING, "noGeometry", asset["name"], message)])
 
-    component = _component_file(project, asset)
+    component = component_file(project, asset)
     files = {department: published.file for department, published in live.items()}
     versions = {department: published.version for department, published in live.items()}
     plan = _plan(asset, component, files, _made_on(project, asset, versions))
@@ -121,7 +112,7 @@ def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> 
 
 def _hold(project: Path, asset: FileTokens, findings: list[Finding]) -> BuildReport:
     """Write the component with the versions that last went together; *findings* say why the live ones do not."""
-    component = _component_file(project, asset)
+    component = component_file(project, asset)
     state = _read_state(component)
     if state is None:
         return BuildReport([], findings)

@@ -22,6 +22,9 @@ _PUBLIC: dict[str, tuple] = {
     "features.usd.department_file": (
         "prepare_department",
     ),
+    "features.usd.component_file": (
+        "find_component",
+    ),
     "features.usd.department_versions": (
         "find_made_on",
         "is_known_asset",
@@ -34,6 +37,7 @@ _PUBLIC: dict[str, tuple] = {
         "is_usd_asset",
     ),
     "features.usd.publish_hooks": (
+        "USD_EXTS",
         "after_usd_publish",
         "generate_proxy_layer",
         "proxy_sibling",
@@ -44,9 +48,6 @@ _PUBLIC: dict[str, tuple] = {
     ),
     "flux_usd": (
         "UsdFileError",
-    ),
-    "features.usd_assembler.component_auto": (
-        ("refresh_component_from_publish", "refresh_from_publish_folder"),
     ),
     "features.usd_assembler.shot_light": (
         "list_stage_shots",
@@ -88,9 +89,6 @@ _PUBLIC: dict[str, tuple] = {
         "rotation_moves",
         "translation_roots",
         "vector_moves",
-    ),
-    "features.usd_export.look_export": (
-        "publish_look_asset",
     ),
     "features.usd_export.publish": (
         "publish_light_asset",

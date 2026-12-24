@@ -120,6 +120,7 @@ paths = [
     "backend/features/publisher/api.py",
     "backend/features/publisher/usd_publish.py",
     "backend/features/usd/asset_component.py",
+    "backend/features/usd/component_file.py",
     "backend/features/usd/department_file.py",
     "backend/features/usd/department_versions.py",
     "backend/features/usd/source_check.py",
