@@ -21,7 +21,9 @@ Supported formats:
 
 from __future__ import annotations
 
+import shutil
 import textwrap
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +70,9 @@ _ROP_PARM: dict[str, str] = {
 _FALLBACK_PARMS = ("sopoutput", "filename", "picture", "vm_picture", "lopoutput", "fileName")
 
 FRAME_PADDING = 4  # $F4 → 0001, 0002 …
+
+_BACKEND = Path(__file__).resolve().parents[2]
+_NODE_EXPORT = "dcc.houdini.houdini_node_export"
 
 
 def _norm_ext(extension: str) -> str:
@@ -304,189 +309,30 @@ def export_via_node(
     *,
     client: HoudiniClient | None = None,
 ) -> dict[str, Any]:
-    """Export from ANY selected node: reuse it if it is a ROP, otherwise create the
-    right output ROP (rop_geometry for geo/obj, usdexport for USD, rop_alembic for .abc)
-    as a child of the node's SOP network, wire it to the node, set the output path and
-    cook. With *frame_range* abc and USD write ONE animated file (time samples).
+    """Export from ANY selected node, through `houdini_node_export.export_node` run inside Houdini.
 
-    *options* is a {parm_name: value} dict of ROP parameters to apply before the
-    cook (see houdiniExportOptions.ts). Each is set only if the parm exists on the
-    ROP and never fails the export — an unknown/absent parm is silently skipped.
-
-    *attr_filter* optionally inserts an attribdelete before the ROP to filter point
-    attributes: ``{"mode": "keep"|"remove", "names": ["curveu", ...]}``. "keep" keeps
-    only the listed point attributes (P is always protected); "remove" deletes them.
-    Applies to every SOP export; not to the FBX export of a whole geo object.
-
-    Returns {"ok": True, "rop": "..."} or {"ok": False, "error": "..."}.
+    With *frame_range* abc and USD write ONE animated file (time samples). *options* is a {parm_name: value} dict of
+    ROP parameters (see houdiniExportOptions.ts), *attr_filter* filters the point attributes of a SOP.
+    Returns {"ok": True, "result": {"rop": ..., "warnings": [...]}} or {"ok": False, "error": "..."}.
     """
-    ext = _norm_ext(extension).lower()
     out = str(output_path).replace("\\", "/")
-    fr_repr = repr(tuple(frame_range)) if frame_range else "None"
-    rop_map_repr = repr(_ROP_PARM)
-    opts_repr = repr(dict(options or {}))
-    af_repr = repr(dict(attr_filter or {}))
+    frames = tuple(frame_range) if frame_range else None
+    arguments = (node_path, _norm_ext(extension).lower(), out, _ROP_PARM, frames, options, attr_filter)
 
+    # Imported again each time: an open Houdini would keep the code of the FLUX it started with.
     code = textwrap.dedent(f"""\
-        _n = hou.node({node_path!r})
-        if _n is None:
-            raise RuntimeError("Node not found: {node_path}")
-        _out = {out!r}
-        _ext = {ext!r}
-        _fr = {fr_repr}
-        _ropmap = {rop_map_repr}
-        _opts = {opts_repr}
-        _af = {af_repr}
-        import pathlib as _pl
-        _pl.Path(_out).parent.mkdir(parents=True, exist_ok=True)
-
-        _tname = _n.type().name()
-        # Nodes created for this export only: destroyed after the cook, so repeated
-        # publishes no longer pile up flux_export1, flux_export2... in the network.
-        _tmp = []
-        _cat = _n.type().category().name()
-        _ctc = _n.childTypeCategory()
-        _is_lop = _cat == 'Lop' or (_ctc is not None and _ctc.name() == 'Lop')
-        if _tname in _ropmap:
-            _rop = _n
-            _op = _ropmap[_tname]
-        elif _is_lop:
-            # Solaris: a LOP (or a LOP network such as /stage) is exported by a USD
-            # ROP LOP wired to it, created in the same LOP network.
-            if _ext not in ('.usd', '.usda', '.usdc'):
-                raise RuntimeError("A LOP node can only be exported to USD (got %s)" % _ext)
-            if _cat == 'Lop':
-                _parent, _lop = _n.parent(), _n
-            else:
-                _parent, _lop = _n, _n.displayNode()
-            if _lop is None:
-                raise RuntimeError("No LOP to export inside %s" % _n.path())
-            _rop = _parent.createNode('usd_rop', node_name='flux_export'); _op = 'lopoutput'
-            _tmp.append(_rop)
-            _rop.setFirstInput(_lop)
-        else:
-            if _cat == 'Sop':
-                _parent, _sop, _objroot = _n.parent(), _n, _n.parent()
-            elif _n.childTypeCategory() and _n.childTypeCategory().name() == 'Sop':
-                _parent, _sop, _objroot = _n, (_n.renderNode() or _n.displayNode()), _n
-            else:
-                raise RuntimeError("Select a SOP or a geo object (got %s)" % _cat)
-            if _sop is None:
-                raise RuntimeError("No SOP to export inside %s" % _n.path())
-
-            # Optional attribute filter: insert an attribdelete on the SOP stream
-            # (point attributes) before the ROP. Not applied to the FBX object ROP.
-            _tail = _sop
-            _af_names = [_x for _x in _af.get('names', []) if _x]
-            if _af_names and (_ext != '.fbx' or _cat == 'Sop'):
-                _adl = _parent.createNode('attribdelete', node_name='flux_attr_filter')
-                _tmp.append(_adl)
-                _adl.setFirstInput(_tail)
-                if _af.get('mode') == 'keep':
-                    _keep = list(_af_names)
-                    if 'P' not in _keep:
-                        _keep.append('P')
-                    if _adl.parm('negate') is not None:
-                        _adl.parm('negate').set(True)
-                    if _adl.parm('ptdel') is not None:
-                        _adl.parm('ptdel').set(' '.join(_keep))
-                else:
-                    if _adl.parm('ptdel') is not None:
-                        _adl.parm('ptdel').set(' '.join(_af_names))
-                _tail = _adl
-
-            if _ext == '.abc':
-                _rop = _parent.createNode('rop_alembic', node_name='flux_export'); _op = 'filename'
-                _tmp.append(_rop)
-                # Wired, not named by a parameter: with no input this ROP writes the whole /obj.
-                _rop.setFirstInput(_tail)
-            elif _ext == '.fbx' and _cat == 'Sop':
-                # The object ROP below would write the displayed SOP, not the chosen one.
-                _rop = _parent.createNode('rop_fbx', node_name='flux_export'); _op = 'sopoutput'
-                _tmp.append(_rop)
-                _rop.setFirstInput(_tail)
-            elif _ext == '.fbx':
-                # A geo object with its transform. FBX is written by the Filmbox ROP in /out, scoped to the geo object
-                # root (rop_geometry cannot write FBX). Reuse the node if it exists.
-                _rop = hou.node('/out/flux_fbx_export')
-                if _rop is None:
-                    _rop = hou.node('/out').createNode('filmboxfbx', node_name='flux_fbx_export')
-                _op = 'sopoutput'
-                for _sp in ('startnode', 'exportnode', 'root'):
-                    if _rop.parm(_sp) is not None:
-                        _rop.parm(_sp).set(_objroot.path()); break
-            elif _ext in ('.usd', '.usda', '.usdc'):
-                # rop_geometry would write classic geo under a .usd name: use the SOP
-                # "ROP USD Output". Root prim = the geo object name (defaultPrim).
-                _rop = _parent.createNode('usdexport', node_name='flux_export'); _op = 'lopoutput'
-                _tmp.append(_rop)
-                _rop.setFirstInput(_tail)
-                if _rop.parm('pathprefix') is not None:
-                    _rop.parm('pathprefix').set('/' + _objroot.name())
-            else:
-                _rop = _parent.createNode('rop_geometry', node_name='flux_export'); _op = 'sopoutput'
-                _tmp.append(_rop)
-                _rop.setFirstInput(_tail)
-
-        try:
-            _set = False
-            for _pn in (_op, 'sopoutput', 'filename', 'lopoutput', 'file', 'picture'):
-                if _pn and _rop.parm(_pn) is not None:
-                    _rop.parm(_pn).set(_out); _set = True; break
-            if not _set:
-                raise RuntimeError("Cannot set output parm on ROP type: %s" % _rop.type().name())
-
-            # Apply per-format ROP options defensively (skip absent parms / bad values).
-            for _k, _v in _opts.items():
-                _p = _rop.parm(_k)
-                if _p is not None:
-                    try:
-                        _p.set(_v)
-                    except Exception:
-                        pass
-
-            try:
-                if hasattr(_rop, 'render'):
-                    if _fr:
-                        _rop.render(frame_range=_fr)
-                    else:
-                        _rop.render()
-                else:
-                    # SOP-level ROPs such as usdexport have no render(): drive trange + Execute.
-                    if _rop.parm('trange') is not None:
-                        if _fr:
-                            _rop.parm('trange').set(1)
-                            _ft = _rop.parmTuple('f')
-                            if _ft is not None:
-                                _ft.deleteAllKeyframes()
-                                _ft.set(tuple(_fr) + (1,) * (3 - len(_fr)))
-                        else:
-                            _rop.parm('trange').set(0)
-                    _rop.parm('execute').pressButton()
-            except Exception as _exc:
-                # Houdini names the node that failed, often far upstream of the exported
-                # one (object merge, inputs): say which node was exported and at which frame.
-                import re as _re
-                _msg = str(_exc).replace('The attempted operation failed.', '').strip()
-                _time = _re.search(r'at time (-?[0-9]+(?:[.][0-9]+)?)', _msg)
-                _where = ' at frame %g' % hou.timeToFrame(float(_time.group(1))) if _time else ''
-                raise RuntimeError(
-                    'Export of %s failed%s. The error can come from any node it depends on '
-                    '(inputs, object merges):\\n%s' % (_n.path(), _where, _msg))
-            # A temporary ROP is gone after the export: no path to rewrite later.
-            result = {{"ok": True, "rop": None if _rop in _tmp else _rop.path()}}
-        finally:
-            for _t in reversed(_tmp):
-                try:
-                    _t.destroy()
-                except Exception:
-                    pass
+        import sys
+        sys.path.insert(0, {str(_BACKEND)!r})
+        sys.modules.pop({_NODE_EXPORT!r}, None)
+        from {_NODE_EXPORT} import export_node
+        result = export_node(*{arguments!r})
     """)
 
     resp = (client or houdini_client).run(code)
     if resp.get("ok"):
-        rop = (resp.get("result") or {}).get("rop")
-        log.info("Houdini export via node %s -> %s (%s)", node_path, out, rop)
+        log.info("Houdini export via node %s -> %s", node_path, out)
+        for warning in (resp.get("result") or {}).get("warnings", []):
+            log.warning("[Houdini] %s", warning)
     else:
         log.error("export_via_node failed: %s", resp.get("error"))
     return resp
@@ -507,162 +353,153 @@ def publish_houdini_rop(
     *,
     client: HoudiniClient | None = None,
 ) -> dict[str, Any]:
-    """Full Houdini publish workflow via a ROP node.
+    """Publish what a node holds, or the scene itself for a .hip extension.
 
-    1. Get selected ROP if rop_node_path is None
-    2. Reserve the version and build its output path
-    3. Set output path on the ROP and cook it into the immutable version
-    4. Derive LIVE (layer / copy / .link); a failed cook removes its partial output
-    5. Log publish activity
+    The version is reserved, Houdini writes straight into it, LIVE is derived and the publish is logged. A failed
+    export removes its partial output. *rop_node_path* defaults to the first selected node.
 
-    Returns {"ok": True, "path": "...", "version": N} or {"ok": False, "error": "..."}.
+    Returns {"ok": True, "path": "...", "version": N} or {"ok": False, "error": "..."}, with "warnings" when the
+    file does not hold everything.
     """
-    from core.publish_store.publish_layout import (  # noqa: PLC0415 - loaded when used
-        discard_rendered_version,
-        last_problem,
-        rendered_problem,
-    )
-    from features.activity.api import log_publish  # noqa: PLC0415 - loaded when used
-    from features.publisher.api import finalize_publish  # noqa: PLC0415 - loaded when used
-    from flux_naming.naming import format_version, get_base_name  # noqa: PLC0415 - loaded when used
-
-    project_path = Path(project_path)
     ext = _norm_ext(extension)
-
-    # 0. Scene publish (.hip/.hiplc/.hipnc): save the whole scene. There is no ROP
-    #    to cook, so NEVER wait on a node selection — any selected node is ignored.
-    if ext in _SCENE_EXTS:
-        output_path, next_ver = build_rop_output_path(
-            project_path, filename, extension, is_sequence=False, frame_padding=frame_padding
-        )
-        if output_path is None:
-            return {"ok": False, "error": f"Cannot resolve pipeline path for: {filename}{ext}"}
-
-        full_name = f"{filename}{ext}"
-        dest_folder = output_path.parent.parent  # <dest>/vNNN/<file>
-        base_name = get_base_name(full_name)
-        effective_ver = next_ver
-
-        exp_resp = export_scene(output_path, ext, **_with(client))
-        if not exp_resp.get("ok"):
-            discard_rendered_version(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
-            return {"ok": False, "error": "export: " + exp_resp.get("error", "unknown")}
-        problem = rendered_problem(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
-        if problem:
-            return {"ok": False, "error": problem}
-        active = finalize_publish(dest_folder, base_name, ext, effective_ver, user=user) or output_path  # pyright: ignore[reportArgumentType]
-
-        ver_str = format_version(effective_ver, DEFAULT_PADDING)  # pyright: ignore[reportArgumentType]
-        try:
-            # Log the versioned name (not the live alias) so history shows each version.
-            log_publish(
-                user or "unknown",
-                f"{base_name}_{ver_str}{ext}",
-                project_path.name,
-                dest_folder=output_path.parent,
-                soft="houdini",
-            )
-            from core.publish_store.modif_log import append_log  # noqa: PLC0415 - loaded when used
-
-            append_log(dest_folder, base_name, ver_str, description, user)
-        except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
-            log.warning("Logging failed (non-fatal): %s", exc)
-
-        problem = last_problem(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
-        if problem:
-            return {"ok": False, "error": problem}
-        log.info("Houdini scene publish complete → %s (%s)", output_path.name, ver_str)
-        return {
-            "ok": True,
-            "path": str(active),
-            "version": effective_ver,
-            "version_str": ver_str,
-            "rop_node": f"scène {ext}",
-            "is_sequence": False,
-        }
-
-    # 1. Resolve ROP node path — use first selected node in Houdini if not provided
-    if rop_node_path is None:
-        state = (client or houdini_client).state()
-        selected = state.get("selected_nodes", [])
+    is_scene = ext in _SCENE_EXTS
+    # A scene is saved whole: never wait on a node selection for it.
+    if not is_scene and rop_node_path is None:
+        selected = (client or houdini_client).state().get("selected_nodes", [])
         if not selected:
             return {"ok": False, "error": "No ROP node selected in Houdini"}
         rop_node_path = selected[0]
+    is_sequence = is_sequence and not is_scene
 
-    # 2. Build output path
-    output_path, next_ver = build_rop_output_path(project_path, filename, extension, is_sequence, frame_padding)
-    if output_path is None:
+    output_path, version = build_rop_output_path(project_path, filename, extension, is_sequence, frame_padding)
+    if output_path is None or version is None:
         return {"ok": False, "error": f"Cannot resolve pipeline path for: {filename}{ext}"}
+    target = _Version(Path(project_path), output_path, f"{filename}{ext}", ext, version, is_sequence)
 
-    # 3. The ROP renders straight into the reserved immutable version.
-    full_name = f"{filename}{ext}"
-    base_name = get_base_name(full_name)
-    dest_folder = output_path.parent.parent  # <dest>/vNNN/<file or frames>
-    effective_ver = next_ver
-
-    # 4+5. Export: reuse the node if it is a ROP, else auto-create the right output ROP
-    # as a child, wire it, set the path and cook — so any selected node can be exported.
-    exp_resp = export_via_node(rop_node_path, ext, output_path, frame_range, options, attr_filter, **_with(client))  # pyright: ignore[reportArgumentType]
-    if not exp_resp.get("ok"):
-        discard_rendered_version(dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence)  # pyright: ignore[reportArgumentType]
-        return {"ok": False, "error": "export: " + exp_resp.get("error", "unknown")}
-
-    problem = rendered_problem(dest_folder, base_name, ext, effective_ver, is_sequence=is_sequence)  # pyright: ignore[reportArgumentType]
+    if is_scene:
+        exported = export_scene(output_path, ext, **_with(client))
+    else:
+        # A node path: the selection was read above when none was given.
+        node_path = str(rop_node_path)
+        exported = export_via_node(node_path, ext, output_path, frame_range, options, attr_filter, **_with(client))
+    if not exported.get("ok"):
+        target.discard()
+        return {"ok": False, "error": "export: " + exported.get("error", "unknown")}
+    problem = target.rendered_problem()
     if problem:
         return {"ok": False, "error": problem}
 
-    # 4. Derive LIVE from the cooked version (.link for sequences).
-    active = (
-        finalize_publish(
-            dest_folder,
-            base_name,
-            ext,
-            effective_ver,  # pyright: ignore[reportArgumentType]
-            is_sequence=is_sequence,
-            pattern=output_path.name if is_sequence else None,
-            user=user,
-        )
-        or output_path
-    )
-
-    # 5b. F2: rewrite the ROP output parm to a portable "$FLUX/..." token so the
-    #     saved .hip stays portable across machines. The cook already wrote to the
-    #     resolved absolute above; this only changes the value stored in the node.
-    #     Opt-in; Houdini expands $FLUX (F1 package) at the next cook.
-    from flux_actions.switch import portable_paths_enabled  # noqa: PLC0415 - loaded when used
-
-    if portable_paths_enabled():
-        from core.paths import to_flux_token  # noqa: PLC0415 - loaded when used
-
-        token = to_flux_token(output_path)
-        if token.startswith("$FLUX"):  # only when the output sits under the root
-            rop = (exp_resp.get("result") or {}).get("rop")
-            if rop:
-                set_rop_output(rop, token, **_with(client))
-
-    # 6. Log
-    ver_str = format_version(effective_ver, DEFAULT_PADDING)  # pyright: ignore[reportArgumentType]
-    # Versioned display name so publish history shows each version (not the live alias).
-    _log_base = get_base_name(f"{filename}{ext}")
-    _log_name = f"{_log_base}_{ver_str}{ext}"
-    try:
-        log_publish(user or "unknown", _log_name, project_path.name, dest_folder=output_path.parent, soft="houdini")
-        from core.publish_store.modif_log import append_log  # noqa: PLC0415 - loaded when used
-
-        # modif log stays in the shared publish folder (spans all versions/formats)
-        append_log(dest_folder, base_name, ver_str, description, user)
-    except Exception as exc:  # noqa: BLE001 - Houdini raises anything; best effort, reported to the caller
-        log.warning("Logging failed (non-fatal): %s", exc)
-
-    problem = last_problem(dest_folder, base_name, ext, effective_ver)  # pyright: ignore[reportArgumentType]
+    active = target.finalize(user)
+    written = exported.get("result") or {}
+    if written.get("rop"):
+        _store_portable_path(written["rop"], output_path, client)
+    version_str = target.log(description, user)
+    problem = target.last_problem()
     if problem:
         return {"ok": False, "error": problem}
-    log.info("Houdini publish complete → %s (%s)", output_path.name, ver_str)
-    return {
+
+    log.info("Houdini publish complete → %s (%s)", output_path.name, version_str)
+    result: dict[str, Any] = {
         "ok": True,
         "path": str(output_path if is_sequence else active),
-        "version": effective_ver,
-        "version_str": ver_str,
-        "rop_node": rop_node_path,
+        "version": version,
+        "version_str": version_str,
+        "rop_node": f"scène {ext}" if is_scene else rop_node_path,
         "is_sequence": is_sequence,
     }
+    if written.get("warnings"):
+        result["warnings"] = written["warnings"]
+    return result
+
+
+@dataclass(frozen=True)
+class _Version:
+    """The version reserved for one publish, and what is done with it once Houdini wrote it."""
+
+    project_path: Path
+    output_path: Path
+    full_name: str
+    ext: str
+    number: int
+    is_sequence: bool
+
+    @property
+    def base_name(self) -> str:
+        from flux_naming.naming import get_base_name  # noqa: PLC0415 - loaded when used
+
+        return get_base_name(self.full_name)
+
+    @property
+    def folder(self) -> Path:
+        return self.output_path.parent.parent  # <dest>/vNNN/<file or frames>
+
+    def discard(self) -> None:
+        from core.publish_store.publish_layout import discard_rendered_version  # noqa: PLC0415 - loaded when used
+
+        discard_rendered_version(self.folder, self.base_name, self.ext, self.number, is_sequence=self.is_sequence)
+
+    def rendered_problem(self) -> str | None:
+        from core.publish_store.publish_layout import rendered_problem  # noqa: PLC0415 - loaded when used
+
+        return rendered_problem(self.folder, self.base_name, self.ext, self.number, is_sequence=self.is_sequence)
+
+    def last_problem(self) -> str | None:
+        from core.publish_store.publish_layout import last_problem  # noqa: PLC0415 - loaded when used
+
+        return last_problem(self.folder, self.base_name, self.ext, self.number)
+
+    def finalize(self, user: str) -> Path:
+        """Derive LIVE from the written version (.link for sequences), with the files that go beside it."""
+        from features.publisher.api import finalize_publish  # noqa: PLC0415 - loaded when used
+
+        live = finalize_publish(
+            self.folder,
+            self.base_name,
+            self.ext,
+            self.number,
+            is_sequence=self.is_sequence,
+            pattern=self.output_path.name if self.is_sequence else None,
+            user=user,
+        )
+        if live is None:
+            return self.output_path
+        # An FBX names its vertex cache relative to itself: a copied LIVE needs the folder beside it too.
+        cache = self.output_path.with_suffix(".fpc")
+        if self.ext == ".fbx" and cache.is_dir() and live.parent != cache.parent:
+            shutil.copytree(cache, live.parent / cache.name, dirs_exist_ok=True)
+        return live
+
+    def log(self, description: str, user: str) -> str:
+        """Write the publish history, best effort. Returns the version as text."""
+        from core.publish_store.modif_log import append_log  # noqa: PLC0415 - loaded when used
+        from features.activity.api import log_publish  # noqa: PLC0415 - loaded when used
+        from flux_naming.naming import format_version  # noqa: PLC0415 - loaded when used
+
+        version_str = format_version(self.number, DEFAULT_PADDING)
+        try:
+            # The versioned name, not the live alias, so the history shows each version.
+            log_publish(
+                user or "unknown",
+                f"{self.base_name}_{version_str}{self.ext}",
+                self.project_path.name,
+                dest_folder=self.output_path.parent,
+                soft="houdini",
+            )
+            # The note log stays in the shared publish folder (spans all versions and formats).
+            append_log(self.folder, self.base_name, version_str, description, user)
+        except Exception as exc:  # noqa: BLE001 - the publish succeeded, its history is best effort
+            log.warning("Logging failed (non-fatal): %s", exc)
+        return version_str
+
+
+def _store_portable_path(rop: str, output_path: Path, client: HoudiniClient | None) -> None:
+    """Keep a "$FLUX/..." path in the ROP of the artist, so the saved scene opens on another machine. Opt-in."""
+    from flux_actions.switch import portable_paths_enabled  # noqa: PLC0415 - loaded when used
+
+    if not portable_paths_enabled():
+        return
+    from core.paths import to_flux_token  # noqa: PLC0415 - loaded when used
+
+    token = to_flux_token(output_path)
+    if token.startswith("$FLUX"):  # only when the output sits under the root
+        set_rop_output(rop, token, **_with(client))

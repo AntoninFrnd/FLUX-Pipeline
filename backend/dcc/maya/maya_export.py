@@ -5,8 +5,9 @@ Per-format export options arrive as a plain dict (keys defined in the frontend
 schema app/src/lib/mayaExportOptions.ts) and are mapped here onto each format's
 real command: cmds.file flags (ma/mb), FBXExport* MEL (fbx), an options string
 (obj), AbcExport -j flags (abc) and mayaUSDExport kwargs (usd). Every option's
-default reproduces the pre-options export exactly, so an empty/None options dict
-behaves like the old code path.
+default is the one of the frontend schema, so an empty/None options dict exports the same.
+
+What a format cannot hold is logged as a warning, and refused when the file would hold nothing.
 """
 
 # pyright: reportMissingImports=false, reportUnknownMemberType=false
@@ -101,8 +102,11 @@ _USD_LIST_FLAGS: frozenset[str] = frozenset({"convertMaterialsTo"})
 # Flags without value: set only when on.
 _USD_SWITCH_FLAGS: frozenset[str] = frozenset({"renderableOnly", "defaultCameras"})
 
-# Formats that carry an animation range inside ONE file (time samples).
-_ANIM_EXTS: frozenset[str] = frozenset({".abc", ".usd", ".usda", ".usdc"})
+# Formats that carry an animation range inside ONE file (time samples, baked curves for FBX).
+_ANIM_EXTS: frozenset[str] = frozenset({".abc", ".fbx", ".usd", ".usda", ".usdc"})
+
+# The deformers an FBX file carries; "tweak" only holds the points moved by hand.
+_FBX_DEFORMERS: frozenset[str] = frozenset({"skinCluster", "blendShape", "tweak"})
 
 
 def export_selection(
@@ -116,7 +120,7 @@ def export_selection(
     """Export the current Maya selection to *file_path*.
 
     Supported extensions: .mb .ma .abc .fbx .obj .usd .usda .usdc
-    frame_start/frame_end/frame_step apply to .abc and USD (one animated file);
+    frame_start/frame_end/frame_step apply to .abc, FBX and USD (one animated file);
     *options* is the per-format option dict (see module docstring). Returns the
     exported path, None on failure.
     """
@@ -137,7 +141,7 @@ def export_scene(
     """Export the entire Maya scene to *file_path*.
 
     Supported extensions: .mb .ma .abc .fbx .obj .usd .usda .usdc
-    frame_start/frame_end/frame_step apply to .abc and USD (one animated file);
+    frame_start/frame_end/frame_step apply to .abc, FBX and USD (one animated file);
     *options* is the per-format option dict (see module docstring). Returns the
     exported path, None on failure.
     """
@@ -289,7 +293,58 @@ def _maya_scene_kwargs(options: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-def _export_fbx(file_path: Path, selection_only: bool, options: dict[str, Any] | None) -> bool:
+def _lost_by_format(ext: str, selection_only: bool) -> bool:
+    """Warn about what the artist sees and *ext* will not hold. False when the file would hold nothing."""
+    if ext not in (".abc", ".fbx", ".obj"):
+        return True
+    exported: list[str] = cmds.ls(selection=True, long=True) if selection_only else cmds.ls(assemblies=True, long=True)
+    if not exported:
+        return True
+
+    if ext == ".obj" and not cmds.ls(exported, dag=True, type=("mesh", "nurbsSurface")):
+        log.error("Un OBJ ne garde que des surfaces, rien à écrire ici : choisis abc, usd ou fbx.")
+        return False
+    if ext != ".abc" and cmds.ls(exported, dag=True, type=("particle", "fluidShape")):
+        log.warning("Un %s ne garde ni particules ni fluides : choisis abc ou usd, ou publie un cache.", ext)
+
+    surfaces = cmds.ls(exported, dag=True, type=("mesh", "nurbsSurface"), noIntermediate=True, long=True)
+    if ext == ".fbx" and surfaces:
+        lost = _deformers_lost_by_fbx(surfaces)
+        if lost:
+            names = ", ".join(lost)
+            log.warning("Un FBX n'emporte pas ces déformeurs, le mesh sort figé : %s. Choisis abc.", names)
+    return True
+
+
+def _deformers_lost_by_fbx(surfaces: list[str]) -> list[str]:
+    """The deformers of *surfaces* that an FBX file does not carry, each with its type."""
+    lost: set[str] = set()
+    for node in cmds.listHistory(surfaces, pruneDagObjects=True) or []:
+        if "geometryFilter" not in cmds.nodeType(node, inherited=True):
+            continue
+        node_type = cmds.nodeType(node)
+        if node_type not in _FBX_DEFORMERS:
+            lost.add(f"{node} ({node_type})")
+    return sorted(lost)
+
+
+def _bake_step(frame_step: float | None) -> int:
+    """The FBX bake only takes whole frames."""
+    asked = float(frame_step or 1)
+    step = max(1, int(asked))
+    if step != asked:
+        log.warning("Un FBX se calcule par images entières : pas de %g demandé, %d utilisé.", asked, step)
+    return step
+
+
+def _export_fbx(
+    file_path: Path,
+    selection_only: bool,
+    options: dict[str, Any] | None,
+    frame_start: int | None = None,
+    frame_end: int | None = None,
+    frame_step: float | None = None,
+) -> bool:
     """Export FBX via the FBXExport* MEL API (deterministic, explicit settings).
 
     cmds.file(type="FBX export") uses whatever the plugin's persisted prefs are;
@@ -332,13 +387,17 @@ def _export_fbx(file_path: Path, selection_only: bool, options: dict[str, Any] |
     _flag("FBXExportShapes", _b(o, "blend_shapes", True))
     _flag("FBXExportSkeletonDefinitions", _b(o, "skeleton_definitions", False))
 
-    # Animation / baking
-    bake = _b(o, "bake_animation", False)
+    # Animation / baking. A publish over a range bakes that range: a rig driven by constraints only moves baked.
+    ranged = frame_start is not None and frame_end is not None
+    bake = ranged or _b(o, "bake_animation", False)
     _flag("FBXExportBakeComplexAnimation", bake)
     if bake:
-        _safe(f"FBXExportBakeComplexStart -v {_i(o, 'bake_start', 1)}")
-        _safe(f"FBXExportBakeComplexEnd -v {_i(o, 'bake_end', 100)}")
-        _safe(f"FBXExportBakeComplexStep -v {_i(o, 'bake_step', 1)}")
+        start = frame_start if ranged else _i(o, "bake_start", 1)
+        end = frame_end if ranged else _i(o, "bake_end", 100)
+        step = _bake_step(frame_step) if ranged else _i(o, "bake_step", 1)
+        _safe(f"FBXExportBakeComplexStart -v {start}")
+        _safe(f"FBXExportBakeComplexEnd -v {end}")
+        _safe(f"FBXExportBakeComplexStep -v {step}")
         _flag("FBXExportBakeResampleAnimation", _b(o, "resample_all", False))
     _flag("FBXExportApplyConstantKeyReducer", _b(o, "constant_key_reducer", False))
     _safe(f"FBXExportQuaternion -v {_s(o, 'quaternion', 'resample')}")
@@ -357,7 +416,6 @@ def _export_fbx(file_path: Path, selection_only: bool, options: dict[str, Any] |
     _flag("FBXExportAudio", _b(o, "audio", False))
     _flag("FBXExportCacheFile", _b(o, "cache_file", False))
     _flag("FBXExportShapeAttributes", _b(o, "shape_attributes", False))
-    _flag("FBXExportSplitAnimationIntoTakes", _b(o, "split_takes", False))
     _flag("FBXExportGenerateLog", _b(o, "generate_log", False))
 
     # File format
@@ -586,6 +644,9 @@ def _do_export(
     out.parent.mkdir(parents=True, exist_ok=True)
 
     try:
+        if not _lost_by_format(ext, selection_only):
+            return None
+
         if ext == ".abc":
             return out if _export_abc(out, selection_only, frame_start, frame_end, options, frame_step) else None
 
@@ -593,7 +654,8 @@ def _do_export(
             return out if _export_usd(out, selection_only, options, frame_start, frame_end, frame_step) else None
 
         if ext == ".fbx":
-            return out if _export_fbx(out, selection_only, options) else None
+            written = _export_fbx(out, selection_only, options, frame_start, frame_end, frame_step)
+            return out if written else None
 
         if ext == ".obj":
             if not _ensure_plugin("objExport"):

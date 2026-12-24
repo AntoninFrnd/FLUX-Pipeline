@@ -1,8 +1,8 @@
 // houdiniExportOptions.ts — per-format export option schema for Houdini.
 //
 // Flux exports via export_via_node(), which reuses a selected ROP or auto-creates
-// the right one: rop_alembic for .abc, rop_geometry for geo/obj/vdb/usd. The
-// options below are therefore ROP *parameters* — each key is the EXACT Houdini
+// the right one: rop_alembic for .abc, rop_geometry for geo/obj/vdb. The transform
+// of the object is always kept. The options below are therefore ROP *parameters* — each key is the EXACT Houdini
 // parm name, so the backend just does rop.parm(key).set(value) defensively (a
 // parm absent on the running ROP/version is skipped, never fails the cook).
 //
@@ -22,8 +22,6 @@ import type { ExportOption } from './mayaExportOptions'
 const GEO: ExportOption[] = [
   { key: 'mkpath',      label: 'Create intermediate dirs', type: 'bool', default: true,  tier: 'common' },
   { key: 'initsim',     label: 'Initialize simulation OPs', type: 'bool', default: false, tier: 'common' },
-  { key: 'xformtype', label: 'Transform', type: 'enum', default: 'none', tier: 'advanced',
-    choices: [{ value: 'none', label: 'None' }, { value: 'world', label: 'World' }] },
   { key: 'alfprogress', label: 'Alfred style progress',    type: 'bool', default: false, tier: 'advanced' },
   { key: 'savebackground', label: 'Save in background',    type: 'bool', default: true,  tier: 'advanced' },
 ]
