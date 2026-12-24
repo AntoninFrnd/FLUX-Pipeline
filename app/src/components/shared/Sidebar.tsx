@@ -137,11 +137,8 @@ export function Sidebar({ dccStatus }: Props) {
   }, [pathname, search, productionPinned])
   const productionMode = new URLSearchParams(search).get('mode') ?? localStorage.getItem('flux.production.mode') ?? 'shot'
   const { unreadMentions } = useMentions()
-  // Home carries the mention badge but no mention: with unread ones it opens the activity panel.
-  const goHome = () => {
-    if (unreadMentions > 0) window.dispatchEvent(new Event('flux:open-activity'))
-    else navigate('/')
-  }
+  // Home carries the mention badge but no mention: with unread ones the activity panel opens over it.
+  const goHome = () => navigate('/', { state: { openActivity: unreadMentions > 0 } })
   const { t } = useI18n()
   const { tr } = useTr()
   const { isVisible: isDccEnabled } = useVisibleDccs()

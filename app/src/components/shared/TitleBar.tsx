@@ -56,7 +56,7 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
   const [refreshDone,  setRefreshDone]  = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, state, key: navigation } = useLocation()
   const { t } = useI18n()
   const share = useShareLatency()
   const user = username ?? 'User'
@@ -70,6 +70,12 @@ export function TitleBar({ username, unreadCount, onUserChange }: Props) {
 
   // The bell panel never follows to another page.
   useEffect(() => { setBellOpen(false) }, [pathname])
+  // Unless the navigation asks for it: declared after the close above, so that it wins.
+  useEffect(() => {
+    if (!state?.openActivity) return
+    setBellOpen(true)
+    navigate(pathname, { replace: true })   // asked once: neither a reload nor Back opens it again
+  }, [navigation])
 
   // Escape closes it wherever the focus is; a menu open inside the panel takes Escape first.
   useEffect(() => {
