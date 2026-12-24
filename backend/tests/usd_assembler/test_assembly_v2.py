@@ -86,6 +86,23 @@ class AssemblyV2(unittest.TestCase):
         utah = next(c for c in lib["components"] if c["name"] == "utah")
         self.assertEqual(utah["used_by"], ["town"])
 
+    def test_asset_not_assembled_yet_does_not_stop_the_edit_of_the_others(self) -> None:
+        av.create_assembly(self.project, "town")
+        av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}, {"op": "add", "component": "barrel"}])
+        component = component_of(self.project, "barrel")
+        content = component.read_bytes()
+        component.unlink()
+
+        res = av.edit_assembly(self.project, "town", [{"op": "duplicate", "name": "utah_01"}])
+        self.assertTrue(any("barrel_01" in w for w in res["warnings"]), res["warnings"])
+        self.assertEqual(len(av.read_instances(self.project, "town")), 3)
+        with self.assertRaises(ValueError):
+            av.edit_assembly(self.project, "town", [{"op": "add", "component": "barrel"}])
+
+        component.write_bytes(content)      # assembled at last: the decor shows it by itself
+        stage = self._stage()
+        self.assertTrue(stage.GetPrimAtPath("/town/props/barrel_01").IsInstance())
+
     def test_duplicate_rename_remove_relink(self) -> None:
         av.create_assembly(self.project, "town")
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])

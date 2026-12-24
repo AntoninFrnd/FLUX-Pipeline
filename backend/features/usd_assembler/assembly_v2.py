@@ -25,7 +25,7 @@ from flux_naming import layout
 from flux_naming.constants import PRODUCT_ASSEMBLY, PRODUCT_LAYOUT
 from flux_naming.naming import build_product_filename, get_base_name, project_token, validate_token
 
-from features.usd.component_file import find_component
+from features.usd.component_file import component_file, find_component
 
 from .structure.naming import sanitize_token
 
@@ -293,6 +293,17 @@ def _layout_warnings(layout_path: Path | None, root: str, instances: list[dict])
     return out
 
 
+def _component_of(project: Path, inst: dict) -> Path:
+    """Where the component of *inst* is, assembled or not yet."""
+    asset = {"project": project_token(project), "type": inst["type"], "name": inst["component"]}
+    return component_file(project, asset)
+
+
+def _missing_component_warnings(project: Path, instances: list[dict]) -> list[str]:
+    return [f"{inst['name']} : asset {inst['component']} pas encore en USD, vide jusqu'au publish de son modele"
+            for inst in instances if not _component_of(project, inst).is_file()]
+
+
 # ── authoring ────────────────────────────────────────────────────────────────
 
 def _author(folder: Path, base: str, project: Path, name: str, version: str,
@@ -315,7 +326,8 @@ def _author(folder: Path, base: str, project: Path, name: str, version: str,
         if group is None:
             group = groups[group_name] = Sdf.PrimSpec(root, group_name, Sdf.SpecifierDef, "Xform")
             group.kind = "group"
-        target = _require_component(project, inst["component"])
+        # Not assembled yet: the instance keeps its place, and shows up once its asset is assembled.
+        target = _component_of(project, inst)
         # Typeless: the component's own root type (SkelRoot for a character) must come
         # through the reference, a typed "Xform" here would override it and break skinning.
         prim = Sdf.PrimSpec(group, inst["name"], Sdf.SpecifierDef)
@@ -388,7 +400,8 @@ def write_version(project_path: str | Path, name: str, instances: list[dict], *,
     live = lp.write_live(parent, base, ASSEMBLY_EXT, entry, ver, lp.MODE_LAYER, user=user)
     log.info("Assembly %s %s -> %s (%d instances)", name, version, folder, len(instances))
     return {"version": version, "folder": folder, "entry": entry, "live": live,
-            "warnings": _layout_warnings(pinned, sanitize_token(name), instances)}
+            "warnings": _missing_component_warnings(project, instances)
+            + _layout_warnings(pinned, sanitize_token(name), instances)}
 
 
 def create_assembly(project_path: str | Path, name: str, *, source: str | None = None,
