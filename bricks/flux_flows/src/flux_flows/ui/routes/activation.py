@@ -87,9 +87,8 @@ async def get_activation(name: str, scope: str, project: str | None = None) -> d
 
 
 class ActivateBody(ScopeBody):
-    acked: list[dict[str, Any]] = Field(
-        default_factory=list
-    )  # warnings read: {code, node, port}, for the version ``current``
+    # Warnings read: {code, node, port}, for the version `current`.
+    acked: list[dict[str, Any]] = Field(default_factory=list[dict[str, Any]])
 
 
 @router.post("/{name}/activate")
