@@ -886,7 +886,7 @@ export function Sidebar({ dccStatus }: Props) {
     const sections: RailItem[][] = [
       [item('home', Home, t('nav.home'), '', '/', { notif: unreadMentions, onClick: goHome })],
       [
-        item('production', ClipboardList, t('nav.production'), 'Production', '/production', { active: onProduction }),
+        item('production', ClipboardList, t('nav.production'), '', '/production', { active: onProduction }),
         // Always shown: the icons below must not move when the page opens.
         ...(['asset', 'shot'] as const).map((mode): RailItem => ({
           id: `production-${mode}`, icon: mode === 'asset' ? Box : Clapperboard, label: t(mode === 'asset' ? 'prod.mode.asset' : 'prod.mode.shot'),

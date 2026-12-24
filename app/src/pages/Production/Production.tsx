@@ -81,7 +81,8 @@ function ProductionNative() {
   }
   if (!project) return <NoProject />
   return <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0, zoom: 0.9 }}>
-    <ProductionTree project={project} state={prod.state} selection={selection} onOpen={openEntity} />
+    <ProductionTree project={project} state={prod.state} setState={prod.setState} selection={selection} onOpen={openEntity}
+      onEditGroup={id => { setSelection({ kind: 'group', id }); setDialog('edit') }} />
     <MenuSpec state={prod.state} setState={prod.setState} selection={selection} publishesByTask={prod.publishesByTask} loading={prod.loading} workspaceMode={mode}
       initialOpen={pendingSpec} onInitialOpenApplied={() => setPendingSpec(null)}
       main={<ProductionTracking key={`${project}:${mode}`} project={project} mode={mode} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} loading={prod.loading} publishesByTask={prod.publishesByTask}
