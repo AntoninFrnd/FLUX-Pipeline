@@ -245,20 +245,20 @@ def discard_rendered_version(
 ) -> None:
     """Remove the partial output of a failed writer for a reserved version.
 
-    What a software still holds stays on disk, and stays marked as not finished.
+    The other formats published in the same vNNN/ stay. What a software still holds stays on disk, and stays marked as
+    not finished.
     """
     folder = sequence_folder(dest_folder, base, ver, padding)
-    target = folder if is_sequence else flat_version_path(dest_folder, base, ver, ext, padding)
-    try:
-        if is_sequence:
-            shutil.rmtree(target, ignore_errors=True)
-            if target.exists():
-                lp.start_version(target, ext)
-        else:
-            target.unlink(missing_ok=True)
+    if is_sequence and lp.is_unfinished(folder, lp.LAYERED):
+        _discard_layered_version(folder, ext)
+    else:
+        failed = _files_of(folder, ext) if is_sequence else [flat_version_path(dest_folder, base, ver, ext, padding)]
+        try:
+            for path in failed:
+                path.unlink(missing_ok=True)
             lp.finish_version(folder, ext)
-    except OSError as exc:
-        log.warning("Could not remove failed output %s: %s", target, exc)
+        except OSError as exc:
+            log.warning("Could not remove failed output %s: %s", folder, exc)
 
     # A failed first publish must not leave empty vNNN/ or variant folders behind:
     # rmdir only succeeds on an empty folder.
@@ -266,6 +266,17 @@ def discard_rendered_version(
         with suppress(OSError):
             if empty.is_dir() and not any(empty.iterdir()):
                 empty.rmdir()
+
+
+def _discard_layered_version(folder: Path, ext: str) -> None:
+    """A USD in several layers has its vNNN/ for itself, textures included."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        lp.start_version(folder, ext)
+
+
+def _files_of(folder: Path, ext: str) -> list[Path]:
+    return sorted(path for path in folder.rglob("*") if path.name.lower().endswith(ext.lower()))
 
 
 def rendered_problem(dest_folder: Path, base: str, ext: str, ver: int, *, is_sequence: bool = False) -> str:
