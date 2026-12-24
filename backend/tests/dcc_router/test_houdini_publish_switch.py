@@ -55,14 +55,14 @@ class HoudiniPublishSwitch(unittest.TestCase):
 
     def test_v1_project_keeps_the_current_path(self) -> None:
         r = self._post(False)
-        self.assertEqual((r.status_code, r.json()), (200, self.v1_result))
+        self.assertEqual((r.status_code, r.json()), (200, {**self.v1_result, "live_lock": None}))
         self.run_publish.assert_not_called()
 
     def test_v2_gives_the_v1_shape(self) -> None:
         self.run_publish.return_value = Outcome("ok", {"path": self.dest, "version": 4, "files": [self.dest],
                                                        "warnings": [], "rop_node": "/out/smoke"})
         r = self._post(True)
-        self.assertEqual((r.status_code, r.json()), (200, self.v1_result))
+        self.assertEqual((r.status_code, r.json()), (200, {**self.v1_result, "live_lock": None}))
         self.v1.assert_not_called()
         args, kwargs = self.run_publish.call_args
         self.assertEqual((args, kwargs["project"], kwargs["user"]), (("houdini",), "PROJ", "ADAM"))
@@ -81,7 +81,7 @@ class HoudiniPublishSwitch(unittest.TestCase):
         r = self._post(True)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self.v1.call_count, 1)
-        self.assertEqual(r.json(), {**self.v1_result,
+        self.assertEqual(r.json(), {**self.v1_result, "live_lock": None,
                                     "warnings": ["publie par l'ancien chemin : aucune instance Houdini ouverte"]})
 
     def test_refusal_is_a_409_and_never_v1(self) -> None:

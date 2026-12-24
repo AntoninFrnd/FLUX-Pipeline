@@ -15,6 +15,7 @@ from features.publisher.api import (
     PublishError,
     destination_preview,
     is_texture_source,
+    live_lock_of,
     publish_file,
     resolve_publish_filename,
 )
@@ -43,6 +44,8 @@ class PublishResult(BaseModel):
     tx_paths: list[str] | None = None
     # Populated only when USD proxy is enabled and the file was a USD asset.
     proxy_path: str | None = None
+    # {version, by, reason} when the live version is locked: the publish did not move it.
+    live_lock: dict[str, str] | None = None
 
 
 @router.get("/destination")
@@ -120,12 +123,19 @@ async def publish(req: PublishRequest) -> PublishResult:
     tx_paths = [str(dest)] if tx_only_done else await _maybe_conform_texture(Path(dest), loop)
     proxy_path = await _maybe_generate_proxy(Path(dest), loop)
 
+    live_lock = live_lock_of([dest])
+    message = "Publish réussi"
+    if live_lock is not None:
+        published = Path(dest).parent.name
+        message = f"{published} est publiée, live reste sur {live_lock['version']}, bloquée par {live_lock['by']}"
+
     return PublishResult(
         success=True,
         dest_path=str(dest),
-        message="Publish réussi",
+        message=message,
         tx_paths=tx_paths,
         proxy_path=proxy_path,
+        live_lock=live_lock,
     )
 
 

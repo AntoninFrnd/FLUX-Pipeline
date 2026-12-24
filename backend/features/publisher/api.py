@@ -9,9 +9,10 @@ door are followed. The DCC plugins, the actions, the routes and the Flows nodes 
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
-from core.publish_store import modif_log, publish_layout, resolve
+from core.publish_store import live_lock, modif_log, publish_layout, resolve
 from flux_naming.naming import format_version
 from flux_publisher import (
     DEFAULT_COLOR_IN,
@@ -27,6 +28,7 @@ from flux_publisher import (
     is_texture_source,
 )
 from flux_publisher import publish_filename as resolve_publish_filename
+from flux_runtime.logs import get_logger
 
 from features.activity.api import log_publish
 from features.usd import api as usd_api
@@ -43,11 +45,14 @@ __all__ = [
     "file_log",
     "finalize_publish",
     "is_texture_source",
+    "live_lock_of",
     "log_publish",
     "publish_file",
     "publish_notes",
     "resolve_publish_filename",
 ]
+
+log = get_logger(__name__)
 
 
 def publish_file(
@@ -93,6 +98,19 @@ def finalize_publish(
     return _publisher().finalize_publish(
         dest_folder, base, ext, ver, is_sequence=is_sequence, pattern=pattern, user=user
     )
+
+
+def live_lock_of(published: Iterable[str | Path]) -> dict[str, str] | None:
+    """{version, by, reason} of the lock that kept live away from these new versions, None when live moved."""
+    for path in published:
+        try:
+            lock = live_lock.lock_over(Path(path))
+        except OSError as exc:  # the publish itself succeeded
+            log.warning("Live lock of %s not read: %s", path, exc)
+            continue
+        if lock is not None:
+            return {"version": lock.version, "by": lock.by, "reason": lock.reason}
+    return None
 
 
 def destination_preview(

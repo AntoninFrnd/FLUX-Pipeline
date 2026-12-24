@@ -1,4 +1,5 @@
-# live_pointer.py: every version is kept in its vNNN/ folder, and live/ stands for the newest one.
+# live_pointer.py: every version is kept in its vNNN/ folder, and live/ stands for the newest one, or for the one
+# somebody locked it on (live_lock.py).
 #
 # Inside one publish folder <dest> (the {variant} folder):
 #   vNNN/<base>_vNNN<ext>         the version, written once, never overwritten;
@@ -9,9 +10,13 @@
 #     link   (heavy file, sequence, .vdb) no data: live/<base>_live<ext>.link, JSON path of the version
 # "target" is relative to live/ ("../v003/<file>" or "../v003/" for a sequence).
 #
+# A task published in one file per element adds the element after the version (<base>_v003_hero01.usd): everywhere
+# here <ext> is then "_hero01.usd", and each element has its own LIVE.
+#
 # What a reader can count on:
 #   * LIVE never goes back to an older version, even when two machines publish at once (lock file in live/);
 #   * its label never names another version than its data: after a crash in between, the data tells its version;
+#   * a locked LIVE is moved by no publish: who, when and why are noted in the LIVE itself, for every extension;
 #   * a copy cut short is refused, and a LIVE that would lose the USD metadata of its version is not written.
 #
 # Form of LIVE (first match wins): size > storage.live_link_threshold_gb (non USD) -> link; sequence or .vdb ->
@@ -24,14 +29,15 @@ import os
 import shutil
 import time
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
 from flux_naming.naming import format_version, parse_version
-from flux_runtime.files import read_shared_text
+from flux_runtime.files import read_shared_text, retry_refused
 from flux_runtime.json_files import append_lock, write_json
 from flux_runtime.logs import get_logger
 
@@ -72,6 +78,35 @@ class LiveInfo(TypedDict):
     origin: Path | None  # the version LIVE stands for, which may have been deleted since
 
 
+@dataclass(frozen=True)
+class LiveLock:
+    """Why LIVE no longer follows the publishes. The same in every LIVE of the folder."""
+
+    version: str
+    by: str
+    at: str  # ISO UTC
+    reason: str
+
+
+@dataclass(frozen=True)
+class VersionFile:
+    """One extension of one version: the file to load, or its folder for a sequence."""
+
+    ext: str
+    version: str
+    path: Path
+
+
+@dataclass(frozen=True)
+class _PreparedLive:
+    """A LIVE written beside the current one, ready to replace it."""
+
+    path: Path
+    ext: str
+    mode: str
+    notes: dict[str, str]
+
+
 # ── Writing ────────────────────────────────────────────────────────────────────
 
 
@@ -110,15 +145,11 @@ def write_live(
 
     Returns the LIVE path (the .link for a link), or None when it could not be written, for example open in a
     software: the version stays valid, LIVE is just behind. When a newer version is already LIVE (a colleague was
-    faster), it stays. *layer_target* overrides the sublayer: a path relative to *dest* (root of a layered folder).
+    faster), it stays. A locked LIVE stays too, and the answer is None: `read_lock` says why. *layer_target* overrides
+    the sublayer: a path relative to *dest* (root of a layered folder).
     """
     version_file = dest / layer_target if layer_target else version_path
-    notes = {
-        "version": format_version(ver, padding),
-        "target": rel_from_live(dest, version_file),
-        "published_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),  # noqa: UP017 - Maya 2024 runs Python 3.10
-        "user": user or "",
-    }
+    notes = _notes(dest, VersionFile(ext, format_version(ver, padding), version_file), user)
     if pattern and mode == MODE_LINK:
         notes["pattern"] = pattern
 
@@ -132,6 +163,10 @@ def write_live(
         with _temporary(folder, ext) as prepared:
             _prepare(prepared, version_file, mode, notes)
             with _live_lock(folder):
+                lock = read_lock(dest)
+                if lock is not None:
+                    log.info("%s published, live stays on %s, locked by %s", notes["version"], lock.version, lock.by)
+                    return None
                 newer = _newer_live(dest, base, ext, ver)
                 if newer is not None:
                     log.info("LIVE of %s%s stays on %s, newer than v%s", base, ext, newer["version"], ver)
@@ -140,6 +175,27 @@ def write_live(
     except OSError as exc:
         log.warning("LIVE not updated for %s%s (version %s kept): %s", base, ext, notes["version"], exc)
         return None
+
+
+def move_lives(
+    dest: Path, base: str, choose: Callable[[], list[VersionFile]], lock: LiveLock | None, user: str
+) -> None:
+    """Make LIVE stand for the versions of *choose*, all of them or none, noting *lock* in each.
+
+    Raises OSError when one cannot be written (open in a software): the ones already moved are put back.
+    """
+    folder = live_dir(dest)
+    folder.mkdir(parents=True, exist_ok=True)
+    while True:
+        versions = choose()
+        # As for a publish, the copies are made before the lock. A publish may land meanwhile: then all starts again.
+        with _temporary(folder, "") as workspace:
+            workspace.mkdir()
+            prepared = [_prepare_move(workspace, dest, base, version, lock, user) for version in versions]
+            with _live_lock(folder):
+                if choose() == versions:
+                    _install_all(prepared, workspace, dest, base)
+                    return
 
 
 # ── Reading ────────────────────────────────────────────────────────────────────
@@ -154,6 +210,30 @@ def read_live(dest: Path, base: str, ext: str) -> LiveInfo | None:
 
     # Both exist after a crash or a locked file: the newest version wins, never a file date.
     return link if _number(link) >= _number(data) else data
+
+
+def read_lock(dest: Path) -> LiveLock | None:
+    """The lock on the LIVE of a publish folder, None when it follows the publishes.
+
+    One locked LIVE is enough: after a crash half-way, nothing moves until somebody locks or unlocks again.
+    Raises OSError when a LIVE stays refused, which must not pass for "no lock".
+    """
+    locks: list[LiveLock] = []
+    folder = live_dir(dest)
+    if not folder.is_dir():
+        return None
+    for path in folder.iterdir():
+        notes = _notes_of(path)
+        if notes.get("lock_version"):
+            locks.append(
+                LiveLock(
+                    version=notes["lock_version"],
+                    by=notes.get("lock_by", ""),
+                    at=notes.get("lock_at", ""),
+                    reason=notes.get("lock_reason", ""),
+                )
+            )
+    return max(locks, key=lambda lock: lock.at, default=None)
 
 
 def read_link(path: Path) -> dict[str, Any] | None:
@@ -308,6 +388,90 @@ def _claim_version(copy: Path, dest: Path, base: str, ext: str, ver: int, paddin
     raise OSError(f"No free version slot for {base}{ext} in {dest}")
 
 
+def _notes(dest: Path, version: VersionFile, user: str) -> dict[str, str]:
+    """What LIVE says of its version."""
+    return {
+        "version": version.version,
+        "target": rel_from_live(dest, version.path),
+        "published_at": utc_now(),
+        "user": user or "",
+    }
+
+
+def utc_now() -> str:
+    """The date written in a LIVE."""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")  # noqa: UP017 - Maya 2024 runs Python 3.10
+
+
+def _prepare_move(
+    workspace: Path, dest: Path, base: str, version: VersionFile, lock: LiveLock | None, user: str
+) -> _PreparedLive:
+    notes = _notes(dest, version, user)
+    if lock is not None:
+        notes.update(lock_version=lock.version, lock_by=lock.by, lock_at=lock.at, lock_reason=lock.reason)
+
+    # The frame pattern is known to the writer only: it is the one of the current .link, for another version.
+    current = _read_json_object(link_path(dest, base, version.ext))
+    if current.get("pattern") and current.get("version"):
+        notes["pattern"] = str(current["pattern"]).replace(str(current["version"]), version.version)
+
+    path = workspace / f"{LIVE_LABEL}{version.ext}"
+    is_sequence = version.path.is_dir()
+    size = 0 if is_sequence else path_size(version.path)
+    settings = load_storage_settings(dest)
+    mode = classify(full_ext(path.name), size, is_sequence=is_sequence, settings=settings)
+    if mode != MODE_LINK:
+        notes.pop("pattern", None)
+
+    _prepare(path, version.path, mode, notes)
+    return _PreparedLive(path, version.ext, mode, notes)
+
+
+def _install_all(prepared: list[_PreparedLive], workspace: Path, dest: Path, base: str) -> None:
+    moved: list[tuple[Path, Path | None]] = []
+    try:
+        for live in prepared:
+            previous: list[tuple[Path, Path | None]] = []
+            for path in (
+                live_path(dest, base, live.ext),
+                meta_path(dest, base, live.ext),
+                link_path(dest, base, live.ext),
+            ):
+                previous.append((path, _keep(path, workspace)))
+
+            _install(live.path, dest, base, live.ext, live.mode, live.notes)
+            moved += previous
+            # A publish can do without its .flux.json, a lock cannot: that is where it is written.
+            if live.mode == MODE_COPY and _read_json_object(meta_path(dest, base, live.ext)) != live.notes:
+                raise OSError(f"The .flux.json of {base}{live.ext} could not be written")
+    except OSError:
+        for path, kept in moved:
+            _put_back(path, kept)
+        raise
+
+
+def _keep(path: Path, workspace: Path) -> Path | None:
+    """A second name for *path*, or a copy where the disk has no hard links; None when there is no such file."""
+    if not path.exists():
+        return None
+    kept = _temporary_path(workspace, path.suffix)
+    try:
+        os.link(path, kept)
+    except OSError:
+        shutil.copy2(path, kept)
+    return kept
+
+
+def _put_back(path: Path, kept: Path | None) -> None:
+    try:
+        if kept is None:
+            path.unlink(missing_ok=True)
+        else:
+            _replace_with_retry(kept, path)
+    except OSError as exc:
+        log.error("%s could not be put back: %s", path, exc)
+
+
 def _prepare(prepared: Path, version_file: Path, mode: str, notes: dict[str, str]) -> None:
     """Write the future LIVE beside the current one."""
     if mode == MODE_LAYER:
@@ -414,7 +578,7 @@ def _read_data_live(dest: Path, base: str, ext: str) -> LiveInfo | None:
 
     mode = MODE_COPY
     notes = _read_json_object(meta_path(dest, base, ext))
-    if not notes and ext.lower() in LAYER_EXTS:
+    if not notes and full_ext(data.name).lower() in LAYER_EXTS:
         mode = MODE_LAYER
         notes = usd_pointer.read_layer_flux(data) or {}
     if not notes:
@@ -437,7 +601,7 @@ def _live_info(mode: str, path: Path, target: Path, notes: dict[str, Any]) -> Li
 
 def _notes_from_data(dest: Path, base: str, ext: str) -> dict[str, Any]:
     """The version a copy without its .flux.json was made from: a copy keeps the size and the date."""
-    data = live_path(dest, base, ext).stat()
+    data = retry_refused(live_path(dest, base, ext).stat)
     found: dict[str, Any] = {}
     newest = 0
     for candidate in dest.glob(f"v*/{base}_v*{ext}"):
@@ -447,6 +611,22 @@ def _notes_from_data(dest: Path, base: str, ext: str) -> dict[str, Any]:
             newest = number
             found = {"version": candidate.parent.name, "target": rel_from_live(dest, candidate)}
     return found
+
+
+def _notes_of(path: Path) -> dict[str, Any]:
+    """What one file of live/ notes about its version, empty when it holds no notes."""
+    if is_temp_name(path.name):
+        return {}
+    _stem, ext, role = parse_published_name(path.name)
+    try:
+        if role != "data":
+            return _json_object(path)
+        # A copy has its notes beside it: its own data is the scene of the version.
+        if ext.lower() in LAYER_EXTS and not Path(f"{path}{META_SUFFIX}").exists():
+            return usd_pointer.read_layer_flux(path) or {}
+    except (FileNotFoundError, ValueError) as exc:
+        log.warning("Unreadable %s: %s", path, exc)
+    return {}
 
 
 def _number(live: LiveInfo) -> int:
@@ -465,10 +645,14 @@ def _project_storage(start: Path) -> dict[str, Any]:
 def _read_json_object(path: Path) -> dict[str, Any]:
     """The JSON object of *path*, empty when it is missing or broken."""
     try:
-        content = json.loads(read_shared_text(path))
+        return _json_object(path)
     except FileNotFoundError:
         return {}
     except (OSError, ValueError) as exc:
         log.warning("Unreadable %s: %s", path, exc)
         return {}
+
+
+def _json_object(path: Path) -> dict[str, Any]:
+    content = json.loads(read_shared_text(path))
     return cast("dict[str, Any]", content) if isinstance(content, dict) else {}

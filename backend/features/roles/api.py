@@ -53,7 +53,9 @@ __all__ = [
     "identity_is_supervisor",
     "init_project_roles",
     "is_free_entry",
+    "is_lead",
     "is_on_project",
+    "may_act",
     "people_of",
     "read_roles",
     "remove_from_project",
@@ -110,6 +112,17 @@ def can(project: str, action: str, user: str | None = None, roles: Roles | None 
 def require(project: str, action: str, user: str | None = None) -> None:
     """Raise RoleError when *user* (default: the active user) may not do *action*."""
     _roles().require(project, action, user)
+
+
+def may_act(project: str) -> bool:
+    """False without an active user, or when they entered an account for another project only."""
+    user = config.get_current_user() or ""
+    return bool(user) and not accounts.sup_entry_refusal(project, user)
+
+
+def is_lead(project: str) -> bool:
+    """True when the active user is a lead or a supervisor of the project."""
+    return role_of(project, config.get_current_user()) in (LEAD, SUPERVISOR)
 
 
 def set_role(project: str, target: str, new_role: str, actor: str | None = None) -> Roles:

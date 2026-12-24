@@ -53,7 +53,7 @@ P4 (editeur) : `POST /nodes {name, code}` (Team TD) ecrit `config/extensions/nod
 fichier garde meme s'il ne charge pas, `error` = erreur de chargement de ce fichier) ; `GET /{name}/versions` rend aussi
 `user` par version et `history` (lignes `history.jsonl` du flow, recentes d'abord).
 Contrats briques (ADR 0096, jalon 1) : `profile` (`GET /profile[?project=]`), `entities` (`GET /entities/{p}[?kind=&parent=]`,
-`/entities/{p}/{kind}/{name}[/tasks]`, un shot = `?parent=<sequence>`), `locations` (`GET /locations/{p}/{kind}/{name}?step=&instance=&format=&version=`,
+`/entities/{p}/{kind}/{name}[/tasks]`, un shot = `?parent=<sequence>`), `locations` (`GET / PUT / DELETE /locations/{p}/{kind}/{name}/live` : version live montree, bloquee, debloquee, par `providers/live_versions.py`, comme `flux live` ; `GET /locations/{p}/{kind}/{name}?step=&instance=&format=&version=`,
 `.../versions`). Provider injecte par `providers/registry.py` (`Depends`, defaut natif, pas de `pipe.yaml` avant le jalon 2) ;
 JSON des valeurs dans `providers/wire.py`. Les routes de l'asset browser existantes (`/production`, `/usd/*`, `/files/.../browse`) ne passent
 pas par les contrats : elles lisent tokens.json et le disque, que les contrats ne modelisent pas (decision 2026-11-27).

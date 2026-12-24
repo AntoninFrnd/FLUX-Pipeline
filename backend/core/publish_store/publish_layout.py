@@ -259,7 +259,9 @@ def rendered_problem(dest_folder: Path, base: str, ext: str, ver: int, *, is_seq
 
 
 def last_problem(dest_folder: Path, base: str, ext: str, ver: int) -> str:
-    """Why LIVE does not give version *ver* after its publish, for the artist; empty when it does."""
+    """Why LIVE does not give version *ver* after its publish, for the artist; empty when it does, or is locked."""
+    if lp.read_lock(dest_folder) is not None:
+        return ""
     info = lp.read_live(dest_folder, base, ext)
     if info is not None:
         # A version that cannot be read is not a proof, and a newer one is a colleague's publish.
