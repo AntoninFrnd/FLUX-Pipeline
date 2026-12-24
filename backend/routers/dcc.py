@@ -16,6 +16,7 @@ import shutil
 import tempfile
 import time
 from collections.abc import Callable, Coroutine
+from dataclasses import asdict
 from pathlib import Path
 from types import ModuleType
 from typing import Annotated, Any, ParamSpec, cast
@@ -25,7 +26,7 @@ from core.constants import DCC_COLORS, DCC_PORT_RANGES, DCC_PORTS
 from core.dcc_context import instance_context
 from core.dcc_instances import scan_instances
 from core.publish_store import publish_layout, resolve
-from dcc import texture_convert
+from dcc import texture_convert, usd_publish
 from dcc.houdini import autostart as _houdini_autostart
 from dcc.houdini import client as houdini_bridge
 from dcc.houdini import houdini_export, houdini_import, scene_import
@@ -1050,6 +1051,89 @@ async def houdini_export_usd_look(req: HoudiniLookExportRequest) -> JsonDict:
     if not result.get("ok"):
         raise HTTPException(status_code=503, detail=result.get("error", "Export look echoue"))
     return result
+
+
+# ── Department of an asset as USD ─────────────────────────────────────────────
+
+
+class UsdPublishBody(BaseModel):
+    project_name: str
+    filename: str  # publish base, no version nor extension
+    department: str  # "model" | "look" | "rig"
+    nodes: list[str] = []  # empty = the selection of the software
+    frame_range: list[float] | None = None
+    description: str = ""
+    override_reason: str = ""  # why the warnings of the check are accepted
+    user: str | None = None
+    port: int | None = None
+
+
+_AskSoftware = Callable[[Path], usd_publish.DepartmentExport]
+
+
+@router.post("/maya/publish-usd")
+async def maya_publish_usd(req: UsdPublishBody) -> JsonDict:
+    """Publish the model, look or rig of an asset from Maya, checked then assembled."""
+    port = await maya_target(req.port)
+    return await _publish_usd(
+        req,
+        "maya",
+        lambda file: usd_publish.export_from_maya(req.department, req.nodes, req.frame_range, file, port),
+    )
+
+
+@router.post("/houdini/publish-usd")
+async def houdini_publish_usd(req: UsdPublishBody) -> JsonDict:
+    """Publish the model, look or rig of an asset from Houdini, checked then assembled."""
+    return await _publish_usd(
+        req,
+        "houdini",
+        lambda file: usd_publish.export_from_houdini(req.department, req.nodes, req.frame_range, file, req.port),
+    )
+
+
+async def _publish_usd(req: UsdPublishBody, software: str, ask: _AskSoftware) -> JsonDict:
+    request = publisher_api.UsdPublishRequest(
+        project_path=_existing_project(req.project_name, status=400),
+        project_name=req.project_name,
+        filename=req.filename,
+        department=req.department,
+        user=req.user or config.get_current_user() or "unknown",
+        description=req.description,
+        override_reason=req.override_reason,
+        software=software,
+    )
+
+    def export(file: Path) -> publisher_api.SceneExport:
+        answer = ask(file)
+        return publisher_api.SceneExport(answer.warnings, answer.loaded)
+
+    try:
+        published = await asyncio.to_thread(publisher_api.publish_usd_department, request, export)
+    except publisher_api.UsdPublishRefusedError as exc:
+        detail = {"findings": list(map(asdict, exc.findings)), "needs_reason": exc.needs_reason}
+        raise HTTPException(status_code=409, detail=detail) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (usd_publish.ExportRefusedError, publisher_api.PublishError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except usd_publish.SoftwareSilentError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return await asyncio.to_thread(_usd_reply, published)
+
+
+def _usd_reply(published: publisher_api.UsdPublished) -> JsonDict:
+    live_lock = publisher_api.live_lock_of([published.file])
+    return {
+        "success": not published.problem,
+        "dest_path": str(published.file),
+        "message": published.problem or publisher_api.publish_message(published.version, live_lock),
+        "version": published.version,
+        "live_lock": live_lock,
+        "warnings": published.warnings,
+        "findings": list(map(asdict, published.findings)),
+        "component": asdict(published.asset) if published.asset else None,
+    }
 
 
 # ── Maya endpoints ───────────────────────────────────────────────────────────

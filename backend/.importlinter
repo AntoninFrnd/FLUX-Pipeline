@@ -953,6 +953,7 @@ forbidden_modules =
     dcc.texture_convert
     dcc.texture_publish
     dcc.unreal
+    dcc.usd_publish
     dcc.work_sessions
     dcc.user_dirs
     dcc.zbrush

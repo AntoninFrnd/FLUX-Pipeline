@@ -54,6 +54,7 @@ __all__ = [
     "live_lock_of",
     "log_publish",
     "publish_file",
+    "publish_message",
     "publish_notes",
     "publish_usd_department",
     "resolve_publish_filename",
@@ -126,6 +127,13 @@ def live_lock_of(published: Iterable[str | Path]) -> dict[str, str] | None:
         if lock is not None:
             return {"version": lock.version, "by": lock.by, "reason": lock.reason}
     return None
+
+
+def publish_message(version: str, lock: dict[str, str] | None) -> str:
+    """What the artist reads once *version* is written, under the *lock* that `live_lock_of` answered."""
+    if lock is None:
+        return "Publish réussi"
+    return f"{version} est publiée, live reste sur {lock['version']}, bloquée par {lock['by']}"
 
 
 def destination_preview(

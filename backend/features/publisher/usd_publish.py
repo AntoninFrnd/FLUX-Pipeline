@@ -9,7 +9,7 @@ from __future__ import annotations
 import shutil
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -87,7 +87,7 @@ def publish_usd_department(
     """Publish what *export* writes in the file it is given.
 
     Raises ValueError when the request does not name a department of a known asset, UsdPublishRefusedError when the
-    check refuses, PublishError when the version cannot be written, and what *export* raises.
+    check refuses, PublishError when a file cannot be read or written, and what *export* raises.
     """
     name = _asset_name(request)
     folder = store.resolve_folder(request.project_path, f"{request.filename}.usd")
@@ -101,13 +101,16 @@ def publish_usd_department(
         exported = staging / "export.usd"
         scene = export(exported)
         prepared = staging / f"{request.filename}.usd"
-        findings = usd_api.prepare_department(request.project_path, request.department, name, exported, prepared)
+        problems = usd_api.prepare_department(request.project_path, request.department, name, exported, prepared)
+        findings = _name_publish(problems, prepared, request.filename)
         _refuse_problems(findings, request.override_reason)
 
         made_on = usd_api.find_made_on(request.project_path, name, request.department, scene.loaded)
         if made_on:
             usd_api.write_made_on(prepared, made_on)
         return _store(request, prepared, folder, scene, findings, store, journal)
+    except usd_api.UsdFileError as exc:
+        raise PublishError(str(exc)) from exc
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
@@ -121,6 +124,15 @@ def _asset_name(request: UsdPublishRequest) -> str:
     if not usd_api.is_known_asset(request.project_path, slots["name"]):
         raise ValueError(f"Asset inconnu du projet : {slots['name']}")
     return slots["name"]
+
+
+def _name_publish(findings: list[Finding], prepared: Path, filename: str) -> list[Finding]:
+    """The same findings, about the publish instead of its temporary file, which the artist never sees."""
+    named: list[Finding] = []
+    for finding in findings:
+        is_about_file = finding.where == str(prepared)
+        named.append(replace(finding, where=filename) if is_about_file else finding)
+    return named
 
 
 def _refuse_problems(findings: list[Finding], reason: str) -> None:

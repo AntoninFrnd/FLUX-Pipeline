@@ -42,6 +42,9 @@ _PUBLIC: dict[str, tuple] = {
     "features.usd.source_check": (
         "usd_source_problem",
     ),
+    "flux_usd": (
+        "UsdFileError",
+    ),
     "features.usd_assembler.component_auto": (
         ("refresh_component_from_publish", "refresh_from_publish_folder"),
     ),

@@ -17,6 +17,7 @@ from features.publisher.api import (
     is_texture_source,
     live_lock_of,
     publish_file,
+    publish_message,
     resolve_publish_filename,
 )
 from flux_runtime.logs import get_logger
@@ -124,15 +125,10 @@ async def publish(req: PublishRequest) -> PublishResult:
     proxy_path = await _maybe_generate_proxy(Path(dest), loop)
 
     live_lock = live_lock_of([dest])
-    message = "Publish réussi"
-    if live_lock is not None:
-        published = Path(dest).parent.name
-        message = f"{published} est publiée, live reste sur {live_lock['version']}, bloquée par {live_lock['by']}"
-
     return PublishResult(
         success=True,
         dest_path=str(dest),
-        message=message,
+        message=publish_message(Path(dest).parent.name, live_lock),
         tx_paths=tx_paths,
         proxy_path=proxy_path,
         live_lock=live_lock,
