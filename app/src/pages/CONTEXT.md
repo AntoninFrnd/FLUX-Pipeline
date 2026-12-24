@@ -29,7 +29,7 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
 * `../components/shared/TaskFolderDialog.tsx` (ADR 0103) : le seul formulaire pour creer un dossier a la main, clic droit dans
   Production et dans le Folder Manager. Step et tache listes ou libres, Advanced = variante ou dossier de travail ; le chemin affiche
   vient de `POST /folder/task-folder` (`preview`), jamais recompose ici.
-* `WorkFiles.tsx` (dans `TaskDetail`) : versions Maya et Houdini du step (`POST /work/versions`), import dans la scene ouverte,
+* `WorkFiles.tsx` (dans `TaskDetail`) : versions du step, tous logiciels (`POST /work/versions`), import dans la scene ouverte,
   bouton de sauvegarde (`POST /work/save`) qui montre les questions du backend avant de confirmer.
   Un seul bouton principal : `Reprendre w012` si la tache a une version (`/work/resume`, demarre le logiciel s'il est ferme),
   sinon `Demarrer dans Maya / Houdini` (`/work/start-scene`).

@@ -293,7 +293,10 @@ export interface RenderFarm {
   tractor_project: string; dry_run?: boolean
 }
 
-export type WorkSoftware = 'maya' | 'houdini'
+/** A software whose work scenes are versioned: its folder in work/. */
+export type WorkSoftware =
+  | 'maya' | 'houdini' | 'blender' | 'zbrush' | 'substance_painter' | 'substance_designer'
+  | 'mari' | 'marvelous' | 'nuke' | 'photoshop'
 
 /** The asset (type, name) or the shot (seq, shot) a folder is made in. */
 export interface TaskFolderEntity { type?: string; name?: string; seq?: string; shot?: string }
@@ -311,6 +314,7 @@ export type WorkQuestion =
   | { kind: 'other_scene'; scene: string; latest: string | null }
   | { kind: 'newer_version'; loaded: string; latest: string }
   | { kind: 'unsaved'; scene: string }
+  | { kind: 'maybe_unsaved'; scene: string }
 
 export type OpenedWork = { opened: true; version: string; scene: string } | { opened: false; questions: WorkQuestion[] }
 
@@ -1026,13 +1030,17 @@ export const api = {
       'POST', `/folder/projects/${encodeURIComponent(project)}/presets/${encodeURIComponent(presetId)}/launch`,
       { dcc, version }),
 
-  // FLUX Work (ADR 0103): saved Maya and Houdini scenes wNNN of a task, newest first.
+  // FLUX Work (ADR 0103): saved scenes wNNN of a task, newest first.
   getWorkVersions: (work: WorkTask) => apiCall<{ versions: WorkVersion[] }>('POST', '/work/versions', work),
 
   // The software saves its open scene as the next version. saved false = ask the artist, then call with confirmed.
   saveWork: (req: WorkTask & { software: WorkSoftware; port: number | null; comment: string; confirmed: boolean }) =>
     apiCall<{ saved: true; version: string; scene: string } | { saved: false; questions: WorkQuestion[] }>(
       'POST', '/work/save', req, 600000),
+
+  // A scene file of the artist, copied as the next version; its extension gives the software.
+  addWork: (req: WorkTask & { path: string; comment: string }) =>
+    apiCall<WorkVersion>('POST', '/work/add', req, 600000),
 
   // A copy of a saved version, named as the next one, opens in the software. launch: it is not running, FLUX starts it.
   resumeWork: (req: WorkTask & {

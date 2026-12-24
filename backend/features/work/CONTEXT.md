@@ -6,10 +6,10 @@ FLUX Work : les versions de travail Maya et Houdini, un dossier par entite, logi
 `api.py` est la porte : elle branche `work_dir` (tokens + layout `flux_naming`), les templates livres
 (`BUNDLED_TEMPLATES`), et l'index pipeline (`features.system`).
 `infrastructure/work_store.py` de la brique (fonctions sur disque) :
-* `work_dir(project_path, WorkRef)` (porte) : `assets/{type}/{name}/work/{maya|houdini}/{step}` ou
-  `shots/[{ep}/]{seq}/[{shot}/]work/{maya|houdini}/{step}`. *task* = un step, declare ou libre ; `shot` vide = travail
+* `work_dir(project_path, WorkRef)` (porte) : `assets/{type}/{name}/work/{software}/{step}` ou
+  `shots/[{ep}/]{seq}/[{shot}/]work/{software}/{step}`. *task* = un step, declare ou libre ; `shot` vide = travail
   de sequence. Le dossier nait a la premiere sauvegarde, ou a la main (`/folder/task-folder`).
-* `services/save_open_scene.py` : FLUX demande au Maya ou au Houdini connecte (`dcc/work_sessions.py`) d'enregistrer SA
+* `services/save_open_scene.py` : FLUX demande au logiciel connecte (`dcc/work_sessions.py` : Maya, Houdini ; `dcc/bridge_sessions.py` : les autres) d'enregistrer SA
   scene ouverte sous le numero reserve. Verrou d'un autre, scene venue d'ailleurs, version plus recente : renvoyes en
   `questions`, rien n'est ecrit avant `confirmed`. Une sauvegarde ratee libere sa reservation.
 * `services/open_scene.py` : `POST /work/resume` ouvre une COPIE d'une version, nommee comme la suivante (jamais la sauvegarde
