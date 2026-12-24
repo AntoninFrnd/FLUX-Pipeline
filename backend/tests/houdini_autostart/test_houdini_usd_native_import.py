@@ -70,6 +70,9 @@ class NativeImportTest(unittest.TestCase):
         sys.modules.pop(MODULE, None)
         self.module = importlib.import_module(MODULE)
         self.file = Path(__file__).as_posix()
+        # A scene outside any project keeps the path as it is.
+        self.hou.text.expandString.side_effect = lambda path: path
+        self.hou.getenv.return_value = ""
 
     def _open(self, path, category):
         network = _Network(path, category)
