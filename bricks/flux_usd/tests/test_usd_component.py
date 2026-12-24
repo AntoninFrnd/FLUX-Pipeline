@@ -257,6 +257,59 @@ class CompositionTests(ComponentTestCase):
         self.assertEqual((body_points(test), material(test)), (6, "blue"))
 
 
+class SetPieceTests(ComponentTestCase):
+    """What a landscape is made of: rocks in several shapes, and thousands of them scattered by an instancer."""
+
+    def build_from(self, model, look):
+        plan = ComponentPlan(
+            "hero",
+            "hero_component",
+            geometry=self.publish("model", model),
+            look=self.publish("look", look),
+            made_on={"look": {"geometry": self.version("model")}},
+        )
+        report, findings = self.build(plan)
+        self.assertEqual((len(report.files), findings), (4, []))
+        return self.open()
+
+    def test_every_shape_of_a_menu_is_there_with_its_material(self):
+        shapes = {f"rock{index}": index + 2 for index in range(1, 6)}
+        variants = "\n".join(f'"{name}" {{\n{group(mesh("body", count))}\n}}' for name, count in shapes.items())
+        choice = 'string geo = "rock1"'
+        model = root(f'variantSet "geo" = {{\n{variants}\n}}', sets='"geo"', choices=choice)
+        asset = self.build_from(model, look_export())
+        self.assertEqual(asset.GetVariantSet("geo").GetVariantNames(), sorted(shapes))
+        for name, count in shapes.items():
+            select(asset, geo=name, color="blue")
+            self.assertEqual((body_points(asset), material(asset)), (count, "blue"), name)
+
+    def test_scattered_rocks_keep_their_places_and_their_material(self):
+        def scatter(rock):
+            return (
+                f'def PointInstancer "body" {{\ndef Xform "shapes" {{\n{rock}\n}}\n'
+                "rel prototypes = [</hero/geo/body/shapes/rock>]\nint[] protoIndices = [0, 0, 0]\n"
+                "point3f[] positions = [(0, 0, 0), (5, 0, 0), (9, 0, 0)]\n}"
+            )
+
+        bound = (
+            'def Mesh "rock" (\nprepend apiSchemas = ["MaterialBindingAPI"]\n) {\n'
+            "rel material:binding = </hero/mtl/red>\n}"
+        )
+        surface = 'def Material "red" {\ntoken outputs:surface.connect = </hero/mtl/red/preview.outputs:surface>\n'
+        shader = 'def Shader "preview" {\nuniform token info:id = "UsdPreviewSurface"\ntoken outputs:surface\n}\n}'
+        look = root(f'def Scope "mtl" {{\n{surface}{shader}\n}}\n{group(scatter(bound))}')
+        asset = self.build_from(root(group(scatter(mesh("rock", 4)))), look)
+
+        stage, place = asset.GetStage(), asset.GetPath().AppendPath("geo/body")
+        instancer = UsdGeom.PointInstancer(stage.GetPrimAtPath(place))
+        rock = stage.GetPrimAtPath(place.AppendPath("shapes/rock"))
+        self.assertEqual(instancer.GetPrototypesRel().GetTargets(), [rock.GetPath()])
+        self.assertEqual(len(instancer.ComputeInstanceTransformsAtTime(0, 0)), 3)
+        self.assertEqual(UsdShade.MaterialBindingAPI(rock).ComputeBoundMaterial()[0].GetPrim().GetName(), "red")
+        size = UsdGeom.BBoxCache(0, ["default"]).ComputeWorldBound(asset).ComputeAlignedRange().GetSize()
+        self.assertGreater(size[0], 9)
+
+
 class WaitingTestCase(ComponentTestCase):
     def assert_waits(self, plan, code, file):
         """The build reports *code* on *file* and leaves the component already there untouched."""
