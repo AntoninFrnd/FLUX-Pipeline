@@ -89,7 +89,8 @@ def _assembly_file(project: Path, name: str) -> Path:
     return layout.usd_entry_file(project, {"type": DECOR_TYPE, "name": name})
 
 
-def _dressing_line(project: Path, name: str) -> PublishLine:
+def dressing_line(project: Path, name: str) -> PublishLine:
+    """Where the set dressing of the decor *name* is published."""
     decor = {"project": project_token(project), "type": DECOR_TYPE, "name": name}
     base = get_base_name(build_product_filename(decor, PRODUCT_LAYOUT))
     return PublishLine(layout.product_dir(project, decor, PRODUCT_LAYOUT), base)
@@ -115,7 +116,7 @@ def _decors_inside(project: Path, copies: Iterable[DecorCopy]) -> set[str]:
 
 def _assemble(project: Path, name: str, new_copies: tuple[DecorCopy, ...] | None) -> BuildReport:
     entry = _assembly_file(project, name)
-    line = _dressing_line(project, name)
+    line = dressing_line(project, name)
     while True:
         state, dressing = _read_state(entry), line.live()
         copies = new_copies if new_copies is not None else state and state.copies
@@ -146,7 +147,7 @@ def _build(
     state: AssemblyState | None,
     staging: Path,
 ) -> SoundBuild:
-    line = _dressing_line(project, name)
+    line = dressing_line(project, name)
     cast, missing = _asset_copies(project, copies)
 
     def build(sources: Mapping[str, Published]) -> BuildReport:

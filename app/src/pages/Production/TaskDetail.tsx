@@ -12,7 +12,8 @@ import {
   Check, ChevronDown, ChevronRight, Clapperboard, Copy, Download, Film, FolderOpen, FolderTree, Heart, History,
   Image as ImageIcon, List, RotateCcw, Trash2, UploadCloud, X,
 } from 'lucide-react'
-import { api, tasksOfStep, type FluxTokens, type RefVersion, type UsdAssetInfo, type UsdShotInfo } from '../../api/client'
+import { api, tasksOfStep, type FluxTokens, type RefVersion, type UsdAssetInfo } from '../../api/client'
+import { assembleShot, readAssembly, type Assembly } from '../../api/usdAssembly'
 import { readSession, writeSession } from '../../hooks/useSessionState'
 import { openInKeyframe } from '../../lib/keyframe'
 import { useI18n, useTr } from '../../i18n'
@@ -29,7 +30,7 @@ import { notifyRefChange } from './previewSourceStore'
 import { publishLabel, publishOfVersion, publishVersion, sortPublishes } from './taskPublishes'
 import { LiveVersionsOfFiles } from '../../components/shared/LiveVersion'
 import { makeRef, type EntityRef } from '../../lib/contracts'
-import { OpenInMenu } from '../../components/shared/OpenInMenu'
+import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { WorkFiles, workTask } from './WorkFiles'
 
 interface Props {
@@ -393,7 +394,7 @@ export function TaskDetail({
 
         <Fold id="usd" label="USD">
           <TaskUsd project={project || ''} asset={asset} entityKind={entityKind}
-            publishes={sortedPublishes} user={settings?.username || ''} />
+            publishes={sortedPublishes} />
         </Fold>
 
         {/* Stays mounted when folded: it resolves the folder of the Folder Manager button and of the media. */}
@@ -463,27 +464,19 @@ function Fold({ id, label, count, defaultOpen = false, keepMounted = false, chil
 // ── USD of the task (2026-10-23) ─────────────────────────────────────────
 // USD is not a task: every task shows its own department layer (newest USD publish)
 // and the assembled USD that composes it: the component / assembly of an asset
-// (-> USD page) or the shot stage of a shot (ADR 0020, regenerated here).
+// (-> USD page) or the assembled shot (its versions are in the Assembly tab).
 const USD_FILE = /\.usd[ac]?$/i
-const SHOT_STATE_LABEL_EN: Record<UsdShotInfo['state'], string> = {
-  none: 'not generated yet', up_to_date: 'up to date', outdated: 'to regenerate', frozen: 'frozen',
-}
-
-const SHOT_STATE_LABEL: Record<UsdShotInfo['state'], string> = {
-  none: 'pas encore généré', up_to_date: 'à jour', outdated: 'à régénérer', frozen: 'figé',
-}
-
-function TaskUsd({ project, asset, entityKind, publishes, user }: {
+function TaskUsd({ project, asset, entityKind, publishes }: {
   project: string; asset: Asset; entityKind: 'asset' | 'shot' | 'seq'
-  publishes: ProductionPublish[]; user: string
+  publishes: ProductionPublish[]
 }) {
   const { tr } = useTr()
   const navigate = useNavigate()
   const layer = publishes.find(p => USD_FILE.test(p.file)) ?? null
-  const seq = asset.type
-  const shotName = asset.name
+  const shotRef = useMemo(() => makeRef(project, 'shot', asset.name, makeRef(project, 'sequence', asset.type)),
+    [project, asset.name, asset.type])
   const [assetInfo, setAssetInfo] = useState<UsdAssetInfo | null>(null)
-  const [shot, setShot] = useState<UsdShotInfo | null>(null)
+  const [shot, setShot] = useState<Assembly | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -491,12 +484,12 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
     if (!project || entityKind === 'seq') return
     try {
       if (entityKind === 'asset') setAssetInfo(await api.getUsdAsset(project, asset.name))
-      else setShot((await api.getUsdShot(project, seq, shotName)).shots[0] ?? null)
+      else setShot(await readAssembly(shotRef))
       setErr('')
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-  }, [project, entityKind, asset.name, seq, shotName])
+  }, [project, entityKind, asset.name, shotRef])
   useEffect(() => { void load() }, [load])
   useEffect(() => {
     const h = () => { void load() }
@@ -504,14 +497,11 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
     return () => window.removeEventListener('flux:refresh', h)
   }, [load])
 
-  const generate = async (frozen: boolean) => {
+  const assemble = async () => {
     setBusy(true)
     try {
-      const r = await api.generateUsdShot(project, seq, shotName, user, frozen)
-      if (r.changed) toast.success(tr(`Stage ${r.version} écrit`, `Stage ${r.version} written`))
-      else toast.info(tr('Rien de changé : pas de nouvelle version', 'Nothing changed: no new version'))
-      r.warnings.slice(0, 3).forEach(w => toast.warning(w))
-      await load()
+      setShot(await assembleShot(shotRef))
+      toast.success(tr('Plan assemblé', 'Shot assembled'))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -554,7 +544,7 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
             <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{asm && !comp ? 'Assembly' : 'Component'}</span>
             <span style={{ ...cut, color: 'var(--ink-4)' }}>
               {comp ? (comp.state === 'waiting' ? tr('un département attend', 'a department is waiting') : tr('à jour', 'up to date'))
-                : asm ? `${asm.version} · ${asm.instances.length} instance(s)` : assetInfo ? tr('pas encore créé', 'not created yet') : '…'}
+                : asm ? `${asm.instances.length} instance(s)` : assetInfo ? tr('pas encore créé', 'not created yet') : '…'}
             </span>
             <button style={btn} onClick={() => navigate('/usd', { state: { openUsd: asset.name } })}>
               {tr('Ouvrir dans l\'USD Assembler', 'Open in the USD Assembler')}
@@ -562,37 +552,27 @@ function TaskUsd({ project, asset, entityKind, publishes, user }: {
           </div>
         )}
 
-        {/* Shot: the stage that stacks every department of the shot (ADR 0020). */}
+        {/* Shot: the assembled file that stacks every department of the shot. */}
         {entityKind === 'shot' && (<>
           <div style={line}>
-            <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Stage du shot', 'Shot stage')}</span>
-            <span style={{ ...cut, color: shot?.state === 'outdated' ? 'var(--warn)' : 'var(--ink-4)' }}>
-              {shot ? `${shot.live_version ?? '—'} · ${tr(SHOT_STATE_LABEL[shot.state], SHOT_STATE_LABEL_EN[shot.state])}` : '…'}
+            <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Plan assemblé', 'Assembled shot')}</span>
+            <span style={{ ...cut, color: shot?.waiting.length ? 'var(--warn)' : 'var(--ink-4)' }}>
+              {!shot ? '…' : !shot.files.length ? tr('pas encore assemblé', 'not assembled yet')
+                : shot.waiting.length ? tr('quelque chose attend', 'something is waiting') : tr('à jour', 'up to date')}
             </span>
-            {shot?.rel_live && project && <OpenInMenu project={project} relPath={shot.rel_live} compact />}
+            {shot && shot.files.length > 0 && <OpenInMenu project={project} relPath={projectRelPath(project, shot.files[0])} compact />}
           </div>
-          {shot && shot.departments.length > 0 && (
+          {shot && shot.lines.length > 0 && (
             <div style={{ ...line, paddingLeft: 10, flexWrap: 'wrap', gap: 4 }}>
-              {shot.departments.map(d => (
-                <span key={d.department} style={{ ..._tag, opacity: d.files.length ? 1 : 0.45 }}
-                  title={d.files.length ? d.files.join('\n') : tr('pas encore publié', 'not published yet')}>{d.department}</span>
+              {shot.lines.filter(l => l.version).map(l => (
+                <span key={l.key} style={_tag} title={l.key}>{l.department}{l.element && ` ${l.element}`} {l.version}</span>
               ))}
             </div>
           )}
-          {shot?.render && (
-            <div style={line} title={tr('Couche render du stage : ce que Tractor rend (ADR 0060)', 'Render layer of the stage: what Tractor renders (ADR 0060)')}>
-              <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Rendu', 'Render')}</span>
-              <span style={{ ...cut, color: shot.render.camera ? 'var(--ink-4)' : 'var(--warn)' }}>
-                {shot.render.camera || tr('aucune caméra dans le layout', 'no camera in the layout')} · {shot.render.resolution.join('x')}
-              </span>
-            </div>
-          )}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button style={btn} disabled={busy} onClick={() => { void generate(false) }}>
-              {busy ? tr('Génération…', 'Generating…') : tr('Régénérer le stage', 'Regenerate the stage')}
+            <button style={btn} disabled={busy} onClick={() => { void assemble() }}>
+              {busy ? tr('Assemblage…', 'Assembling…') : tr('Réassembler le plan', 'Assemble the shot again')}
             </button>
-            <button style={btn} disabled={busy} onClick={() => { void generate(true) }}
-              title={tr('Chaque couche vise son vNNN (rendu farm)', 'Each layer points at its vNNN (farm render)')}>{tr('Figer', 'Freeze')}</button>
           </div>
         </>)}
       </div>

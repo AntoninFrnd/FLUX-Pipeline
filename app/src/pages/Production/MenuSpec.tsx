@@ -27,7 +27,6 @@ import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { useProject } from '../../ProjectContext'
 import { useProfile } from '../../hooks/useProfile'
 import { useI18n, useTr } from '../../i18n'
-import { assetUsdVersions } from './MenuEdit'
 import type {
   ProductionAsset as Asset, ProductionPublish, ProductionSequence,
   ProductionShot, ProductionState, ProductionStep, ProductionStepDetail,
@@ -646,31 +645,8 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
     return m
   }, [own, inherited, state.assets])
 
-  // Pinned USD version per asset id (ADR 0048): the shot's pin wins over the sequence's.
-  const { t } = useI18n()
   const { project } = useProject()
   const profile = useProfile(project)
-  const pins = useMemo(() => {
-    const out = new Map<string, string>()
-    const seqLinks = entityKind === 'shot' && (entity as ProductionShot).inherit_assets ? (seqOfShot?.assets ?? []) : []
-    for (const l of seqLinks) if (l.version) out.set(l.id, l.version)
-    for (const l of own) if (l.version) out.set(l.id, l.version)
-    return out
-  }, [entityKind, entity, seqOfShot, own])
-  // Newest published version of each pinned asset, to signal a newer one.
-  const [newest, setNewest] = useState<Record<string, string>>({})
-  useEffect(() => {
-    if (!project) return
-    let alive = true
-    for (const id of pins.keys()) {
-      const a = state.assets.find(x => x.id === id)
-      if (!a) continue
-      assetUsdVersions(project, a.name).then(vs => {
-        if (alive && vs.length) setNewest(prev => ({ ...prev, [id]: vs[vs.length - 1] }))
-      })
-    }
-    return () => { alive = false }
-  }, [project, pins, state.assets])
 
   const total = own.length + inherited.length
   if (total === 0) {
@@ -724,23 +700,6 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
                       background: 'rgba(0,0,0,0.25)', letterSpacing: '0.05em',
                     }}>{tr('hérité', 'inherited')}</span>
                   )}
-                  {(() => {
-                    const pin = pins.get(asset.id)
-                    const last = newest[asset.id]
-                    const newer = !!(pin && last && parseInt(last.slice(1), 10) > parseInt(pin.slice(1), 10))
-                    return (
-                      <span title={pin ? (newer ? t('prod.versionNewer').replace('{v}', last) : t('prod.versionPinned').replace('{v}', pin))
-                                       : t('prod.versionLive')}
-                            style={{
-                              fontSize: 10, padding: '1px 5px', borderRadius: 3, letterSpacing: '0.05em',
-                              background: pin ? 'var(--paper)' : 'rgba(0,0,0,0.25)',
-                              color: pin ? 'var(--ink)' : 'var(--paper)',
-                            }}>
-                        {pin ? t('prod.versionPinned').replace('{v}', pin) : 'live'}
-                        {newer && <span style={{ marginLeft: 4, fontWeight: 700 }}>↑ {last}</span>}
-                      </span>
-                    )
-                  })()}
                 </button>
               ))}
             </div>
@@ -859,7 +818,7 @@ function UsdAssembledNode({ name }: { name: string }) {
 
   const comp = info?.component ?? null
   const asm = info?.assembly ?? null
-  const badge = comp ? 'live' : asm?.version ?? null
+  const badge = comp || asm ? 'live' : null
   const stateLabel = comp
     ? (comp.state === 'waiting' ? tr('un département attend', 'a department is waiting') : tr('à jour', 'up to date'))
     : asm ? (asm.broken ? tr(`${asm.broken} lien(s) cassé(s)`, `${asm.broken} broken link(s)`) : tr('à jour', 'up to date')) : tr('non créé', 'not created')
@@ -922,7 +881,7 @@ function UsdAssembledNode({ name }: { name: string }) {
             <div>
               <div style={{ ...line, color: 'var(--ink-3)' }}>
                 <span style={{ fontWeight: 600 }}>Assembly</span>
-                <span style={dim}>{asm.version} · {asm.versions.length} version(s) · {asm.instances.length} instance(s) · {stateLabel}</span>
+                <span style={dim}>{asm.instances.length} instance(s) · {stateLabel}</span>
               </div>
             </div>
           )}

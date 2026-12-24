@@ -1,7 +1,6 @@
 # load_target.py — what "Ouvrir dans Maya / Houdini" loads for a USD file (ADR 0019 point 5, layout ADR 0097).
 #
-# An artist opens what the pipeline really loads: the asset (component), the decor
-# (assembly), or the shot stage, not one step layer. The step layer stays available as
+# An artist opens what the pipeline really loads: the assembled asset, decor or shot, not one step layer. The step layer stays available as
 # a second choice ("couche seule").
 
 from __future__ import annotations
@@ -14,8 +13,6 @@ from core.logger import get_logger
 log = get_logger("importer.load_target")
 
 USD_EXTS = (".usd", ".usda", ".usdc", ".usdz")
-# Generated USD product -> what it is for the artist (layout / light products are layers).
-_WHAT_OF_PRODUCT = {"component": "asset", "assembly": "decor", "stage": "shot"}
 
 
 def _rel(project: Path, path: Path) -> str:
@@ -44,10 +41,10 @@ def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
      "targets": [{"label", "rel_path", "primary", "what"}]} (primary first). A step
     publish gets the entity it belongs to first, then itself ("Couche seule").
     """
-    from features.importer.library_import import product_of_file
-    from features.usd_assembler import shot_stage as ss
-    from features.usd.component_file import find_component
+    from features.usd.component_file import entity_of_file, find_component, shot_tokens
     from features.usd_export.departments import contribution
+    from flux_naming import layout
+    from flux_naming.constants import DECOR_TYPE
     from flux_naming.naming import parse_filename
 
     project = Path(project_path)
@@ -59,12 +56,14 @@ def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
     if path.suffix.lower() not in USD_EXTS:
         return alone
 
-    # 1. a component / decor / shot stage is already what the pipeline loads.
-    product = product_of_file(project, path)
-    what = _WHAT_OF_PRODUCT.get((product or {}).get("product", ""))
-    if what:
-        label = f"Shot {product['seq']} {product['shot']}" if what == "shot" else path.name
-        return {"what": what, "targets": [{**self_target, "label": label, "primary": True, "what": what}]}
+    # 1. an assembled file is already what the pipeline loads.
+    entity = entity_of_file(project, path)
+    if entity is not None and entity.get("shot"):
+        label = f"Shot {entity['seq']} {entity['shot']}"
+        return {"what": "shot", "targets": [{**self_target, "label": label, "primary": True, "what": "shot"}]}
+    if entity is not None:
+        what = "decor" if entity["type"] == DECOR_TYPE else "asset"
+        return {"what": what, "targets": [{**self_target, "label": path.name, "primary": True, "what": what}]}
 
     base = _publish_base(path)
     contrib = contribution(base) if base else None
@@ -75,12 +74,12 @@ def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
         component = find_component(project, name)
         if component is not None:
             target = {"label": f"Asset {name} (live)", "rel_path": _rel(project, component), "what": "asset"}
-    # 3. a shot step publish -> the shot stage.
+    # 3. a shot step publish -> the assembled shot.
     elif contrib and contrib["kind"] == "shot":
         parsed = parse_filename(base)
-        live = ss.live_file(project, parsed["seq"], parsed["shot"])
-        if live.is_file():
-            target = {"label": f"Shot {parsed['seq']} {parsed['shot']} (live)", "rel_path": _rel(project, live),
+        file = layout.usd_entry_file(project, shot_tokens(project, parsed["seq"], parsed["shot"]))
+        if file.is_file():
+            target = {"label": f"Shot {parsed['seq']} {parsed['shot']} (live)", "rel_path": _rel(project, file),
                       "what": "shot"}
     if target is None:
         return alone

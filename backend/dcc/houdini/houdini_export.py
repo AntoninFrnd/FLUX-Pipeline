@@ -33,6 +33,7 @@ from core.paths import ensure_dir
 from flux_runtime.logs import get_logger
 
 from dcc.houdini.client import HoudiniClient, houdini_client
+from dcc.houdini.project_root import PROJECT_ROOT_CODE
 
 # Every function takes ``client=`` (a HoudiniClient, or any object with run / state): the
 # Flows session of a chosen instance (P6a, 02 §8). None = the singleton, which follows the
@@ -493,13 +494,13 @@ class _Version:
 
 
 def _store_portable_path(rop: str, output_path: Path, client: HoudiniClient | None) -> None:
-    """Keep a "$FLUX/..." path in the ROP of the artist, so the saved scene opens on another machine. Opt-in."""
+    """Keep a "$JOB/..." path in the ROP of the artist, so the saved scene opens without FLUX. Opt-in."""
     from flux_actions.switch import portable_paths_enabled  # noqa: PLC0415 - loaded when used
 
     if not portable_paths_enabled():
         return
-    from core.paths import to_flux_token  # noqa: PLC0415 - loaded when used
-
-    token = to_flux_token(output_path)
-    if token.startswith("$FLUX"):  # only when the output sits under the root
-        set_rop_output(rop, token, **_with(client))
+    # Only the folder goes through Houdini: expanding the file name would freeze the $F4 of a sequence.
+    code = PROJECT_ROOT_CODE + f"result = flux_scene_path({output_path.parent.as_posix()!r})"
+    folder = str((client or houdini_client).run(code).get("result") or "")
+    if folder.startswith("$JOB"):  # only when the output sits in the project of the scene
+        set_rop_output(rop, f"{folder}/{output_path.name}", **_with(client))

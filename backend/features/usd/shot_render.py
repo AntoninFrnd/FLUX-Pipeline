@@ -22,9 +22,7 @@ from flux_naming.constants import DEFAULT_VARIANT
 from flux_naming.naming import (
     FileTokens,
     build_filename,
-    build_product_filename,
     format_version,
-    get_base_name,
     project_token,
 )
 from flux_naming.tokens import default_task, ep_of_seq
@@ -40,9 +38,8 @@ from flux_usd import (
 
 from features.folder_manager import api as folder_manager
 from features.usd import _assembling as assembling
-from features.usd._shot_lines import shot_tokens
+from features.usd._shot_lines import PRODUCT_RENDER, render_file, shot_tokens
 
-PRODUCT_RENDER = "render"
 _RENDER_STEP = "render"
 
 # `aov/albedo` is an AOV, any other key is a setting: `samples`.
@@ -120,16 +117,10 @@ def _level_files(project: Path, entity: FileTokens) -> list[Path]:
     """The render file of the project, then of the sequence and of the shot that *entity* names."""
     files = [setup_dir(project) / PRODUCT_RENDER / f"{PRODUCT_RENDER}.usda"]
     if "seq" in entity:
-        files.append(_render_file(project, {key: value for key, value in entity.items() if key != "shot"}))
+        files.append(render_file(project, {key: value for key, value in entity.items() if key != "shot"}))
     if "shot" in entity:
-        files.append(_render_file(project, entity))
+        files.append(render_file(project, entity))
     return files
-
-
-def _render_file(project: Path, entity: FileTokens) -> Path:
-    """`<shot>/usd/render/..._render.usda`. Not beside the shot: `put_in_place` would clear its casting."""
-    base = get_base_name(build_product_filename(entity, PRODUCT_RENDER))
-    return layout.product_dir(project, entity, PRODUCT_RENDER) / f"{base}.usda"
 
 
 def _entity_tokens(project: Path, sequence: str, shot: str) -> FileTokens:

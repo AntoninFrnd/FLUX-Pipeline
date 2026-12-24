@@ -30,13 +30,6 @@ from dcc import texture_convert, usd_publish
 from dcc.houdini import autostart as _houdini_autostart
 from dcc.houdini import client as houdini_bridge
 from dcc.houdini import houdini_export, houdini_import, scene_import
-from dcc.houdini.hda import (
-    flux_exporter_hda,
-    flux_importer_hda,
-    flux_render_submit_hda,
-    flux_shot_switch_hda,
-    flux_unreal_live_hda,
-)
 from dcc.mari import autostart as _mari_autostart
 from dcc.mari import client as mari_bridge
 from dcc.mari import mari_export
@@ -923,7 +916,7 @@ async def houdini_publish(req: HoudiniPublishRequest) -> JsonDict:
         )
         if result is None:
             raise HTTPException(status_code=503, detail="Publish failed")
-        return {**result, "warnings": warnings} if warnings else result
+        return _with_warnings(result, warnings)
 
     result = await loop.run_in_executor(
         None,
@@ -944,7 +937,7 @@ async def houdini_publish(req: HoudiniPublishRequest) -> JsonDict:
 
     if not result.get("ok"):
         raise HTTPException(status_code=503, detail=result.get("error", "Publish failed"))
-    return {**result, "warnings": warnings} if warnings else result
+    return _with_warnings(result, warnings)
 
 
 class HoudiniLightExportRequest(BaseModel):
@@ -1553,7 +1546,7 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
         target_port = await maya_target(req.port)
         # One animated file over the range (abc / USD): independent of is_sequence.
         is_anim = bool(ext in MAYA_ANIM_EXTS and req.frame_range and len(req.frame_range) >= 2)
-        dest = await loop.run_in_executor(
+        published = await loop.run_in_executor(
             None,
             lambda: runner.run_maya_publish_action(
                 base_name=req.filename,
@@ -1568,12 +1561,13 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
                 options=req.export_options,
             ),
         )
-        if dest is None:
+        if published is None:
             raise HTTPException(status_code=503, detail="Publish Maya (moteur) échoué")
+        warnings.extend(published["warnings"])
         return {
             "ok": True,
             "version_str": version_str,
-            "dest": str(dest),
+            "dest": str(published["path"]),
             **({"warnings": warnings} if warnings else {}),
         }
 
@@ -1656,6 +1650,7 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
                         maya_errors.append(str(rec.get("msg", "")))
                     elif lvl == "WARNING":
                         log.warning(text)
+                        warnings.append(str(rec.get("msg", "")))
                     else:
                         log.info(text)
 
@@ -2728,23 +2723,6 @@ async def houdini_importer_path_to_tokens(project: str, rel_path: str) -> JsonDi
     return importer_api.path_to_tokens(project_path, rel_parts)
 
 
-@router.get("/houdini/importer/module")
-async def houdini_importer_module() -> JsonDict:
-    """Serve the HDA PythonModule implementation for the bootstrap to exec().
-
-    The HDA contains only a 15-line bootstrap that fetches and exec()s this
-    response at load time. Updating _MODULE_FUNCTIONS here updates all HDA
-    instances automatically — no re-injection required.
-    """
-    return {"code": flux_importer_hda._MODULE_FUNCTIONS}  # pyright: ignore[reportPrivateUsage]
-
-
-@router.get("/houdini/exporter/module")
-async def houdini_exporter_module() -> JsonDict:
-    """PythonModule of the FLUX Export HDA (SOP / LOP / OBJ), exec()'d by its bootstrap."""
-    return {"code": flux_exporter_hda.MODULE_FUNCTIONS}
-
-
 @router.get("/houdini/exporter/tokens")
 async def houdini_exporter_tokens(project: str = "") -> JsonDict:
     """Projects + token map for the FLUX Export menus (same data as the importer)."""
@@ -2847,28 +2825,6 @@ async def dcc_status_websocket(websocket: WebSocket) -> None:
 
 
 # ── FLUX Shot node of the sequence scene (A5) ────────────────────────────────
-
-
-@router.get("/houdini/shot_switch/module")
-async def houdini_shot_switch_module() -> JsonDict:
-    """PythonModule of the FLUX Shot HDA, exec()'d by its bootstrap (no rebuild on fix)."""
-    return {"code": flux_shot_switch_hda.MODULE_FUNCTIONS}
-
-
-@router.get(
-    "/houdini/flux_render_submit/module",
-    description=("PythonModule of the FLUX Render Submit HDA (Tractor farm submission, ADR 0015)."),
-)
-async def houdini_flux_render_submit_module() -> JsonDict:
-    return {"code": flux_render_submit_hda.MODULE_FUNCTIONS}
-
-
-@router.get(
-    "/houdini/flux_unreal_live/module",
-    description=("PythonModule of the FLUX Unreal Live HDA (Houdini /stage shown live in Unreal, ADR 0052)."),
-)
-async def houdini_flux_unreal_live_module() -> JsonDict:
-    return {"code": flux_unreal_live_hda.MODULE_FUNCTIONS}
 
 
 @router.get(

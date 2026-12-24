@@ -318,45 +318,23 @@ async def _compute_production(project: str) -> dict[str, Any]:
     return await loop.run_in_executor(HEAVY, _do)
 
 
-def _shot_keys(production: dict[str, Any]) -> dict[tuple[str, str], tuple[Any, ...]]:
-    """(seq, shot) -> what the shot stage reads from Production (casting with its pinned
-    versions + frame range)."""
-    from features.usd.api import read_casting, read_frame_range  # noqa: PLC0415 - loads pxr
+def _assemble_changed_shots(
+    project: str, before: dict[str, Any], after: dict[str, Any], changed: list[tuple[str, str]]
+) -> list[dict[str, Any]]:
+    """Assemble again the USD of the shots whose casting or range this save changed, and say what did not follow.
 
-    seqs = {s.get("id"): s.get("name") for s in production.get("sequences", [])}
-    out: dict[tuple[str, str], tuple[Any, ...]] = {}
-    for sh in production.get("shots", []):
-        seq = seqs.get(sh.get("seq_id"))
-        if seq and sh.get("name"):
-            casting: list[tuple[Any, ...]] = []
-            for item in read_casting(production, seq, sh["name"]):
-                version = item.get("version") or ""
-                casting.append((item["name"], item["count"], version))
-            out[(seq, sh["name"])] = (tuple(sorted(casting)), read_frame_range(production, seq, sh["name"]))
-    return out
+    *changed* receives the (seq, shot) of those that were written.
+    """
+    from features.usd import api as usd_api  # noqa: PLC0415 - loads pxr
 
-
-def _refresh_changed_shot_stages(
-    project: str, before: dict[str, Any], after: dict[str, Any], changed: list[Any] | None = None
-) -> list[str]:
-    """Regenerate the stage of every shot whose casting or range changed. Returns the
-    ``seq_shot vNNN`` written; *changed* (optional) receives their (seq, shot)."""
-    from features.usd.api import write_stage  # noqa: PLC0415 - loads pxr
-
-    old, new = _shot_keys(before or {}), _shot_keys(after or {})
-    written: list[str] = []
     project_path = get_project_path(project)
-    for key, value in new.items():
-        # Only what this save changed: writing every missing stage filled an old project
-        # with shot folders nobody asked for, at the first save.
-        if old.get(key) == value:
-            continue
-        res = write_stage(project_path, key[0], key[1], production=after, save_casting=False)
-        if res.get("version"):
-            written.append(f"{key[0]}_{key[1]} {res['version']}")
-            if changed is not None:
-                changed.append(key)
-    return written
+    assembled: list[dict[str, Any]] = []
+    for seq, shot in usd_api.find_changed_shots(project_path, before, after):
+        report, problem = usd_api.refresh_shot(project_path, seq, shot)
+        if report is not None and report.files:
+            changed.append((seq, shot))
+        assembled.append({"seq": seq, "shot": shot, "warnings": usd_api.not_followed(report, problem)})
+    return assembled
 
 
 @router.put("/{project}")
@@ -409,23 +387,6 @@ async def put_production(project: str, payload: ProductionPayload) -> dict[str, 
     except Exception as e:  # noqa: BLE001 — the save already succeeded
         log.warning("Notify after Production save skipped for %r: %s", project, e)
 
-    # A casting or frame range edit regenerates that shot's stage.
-    stages: list[str] = []
-    changed_shots: list[Any] = []
-    try:
-        stages = await loop.run_in_executor(
-            None, lambda: _refresh_changed_shot_stages(project, previous, payload.production, changed_shots)
-        )
-    except Exception as e:  # noqa: BLE001 — the save already succeeded
-        log.warning("Shot stage refresh after Production save failed for %r: %s", project, e)
-    # P0 Houdini Work: an open Houdini follows the new stages (range + layer reload).
-    try:
-        from dcc.houdini.shot_sync import notify_shot_stages_async  # noqa: PLC0415 - loaded on use
-
-        notify_shot_stages_async(project, changed_shots)
-    except Exception as e:  # noqa: BLE001 — best effort
-        log.warning("Houdini shot stage sync failed for %r: %s", project, e)
-
     synced = {}
     try:
         synced = await loop.run_in_executor(
@@ -434,11 +395,28 @@ async def put_production(project: str, payload: ProductionPayload) -> dict[str, 
     except Exception as e:  # noqa: BLE001 — sync is best-effort, save already succeeded
         log.warning("Production→disk sync failed for %r: %s", project, e)
 
+    # A casting or frame range edit assembles that shot again, once the sync has made a new shot known.
+    assembled: list[dict[str, Any]] = []
+    changed_shots: list[tuple[str, str]] = []
+    try:
+        assembled = await loop.run_in_executor(
+            None, lambda: _assemble_changed_shots(project, previous, payload.production, changed_shots)
+        )
+    except Exception as e:  # noqa: BLE001 — the save already succeeded
+        log.warning("Shots not assembled after the Production save of %r: %s", project, e)
+    # P0 Houdini Work: an open Houdini follows the new shots (range + layer reload).
+    try:
+        from dcc.houdini.shot_sync import notify_shot_stages_async  # noqa: PLC0415 - loaded on use
+
+        notify_shot_stages_async(project, changed_shots)
+    except Exception as e:  # noqa: BLE001 — best effort
+        log.warning("Houdini shot stage sync failed for %r: %s", project, e)
+
     return {
         "success": True,
         "production_version": version,
         "synced": synced,
-        "shot_stages": stages,
+        "shots_assembled": assembled,
         "locked_kept": locked_kept,
     }
 

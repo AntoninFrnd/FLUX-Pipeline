@@ -131,7 +131,7 @@ class PublishedDepartmentTests(UsdPublishTestCase):
             waits = live_versions.lock(*task, "v001", "the client chose it")
             self.assertEqual(waits.version, "v001")
             self.assertTrue(any("skinPoints" in warning for warning in waits.warnings), waits.warnings)
-            with mock.patch("features.usd.asset_component.assemble_asset", side_effect=PermissionError("held")):
+            with mock.patch("features.usd.reassembly.assemble_asset", side_effect=PermissionError("held")):
                 failed = live_versions.unlock(*task)
             self.assertEqual(failed.version, "v002")
             self.assertTrue(any("held" in warning for warning in failed.warnings), failed.warnings)

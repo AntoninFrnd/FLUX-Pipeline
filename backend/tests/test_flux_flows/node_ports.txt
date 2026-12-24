@@ -116,7 +116,7 @@ session.zb_instance | exec:exec scene:path pid:int wait_s:float | then:exec on_e
 session.zb_instance_core | exec:exec scene:path | then:exec on_error:exec session:session[zbrush] scene:path version:str state:str | mode:str pick:str pid:int wait_s:float
 dcc.ext_run_script | exec:exec session:session[*] script:path code:str args:dict path:path | then:exec on_error:exec result:any log:str path:path | timeout_s:float temp_ext:str
 dcc.hou_cook_node | exec:exec session:session[houdini] node:dcc_node | then:exec on_error:exec cooked:bool | wait:bool frame_range:str force:bool
-dcc.hou_export | exec:exec session:session[houdini] path:path node:dcc_node | then:exec on_error:exec files:list[path] | format:str frame_range:str scope:str options:dict overwrite:bool
+dcc.hou_export | exec:exec session:session[houdini] path:path node:dcc_node | then:exec on_error:exec files:list[path] warnings:list[str] | format:str frame_range:str scope:str options:dict overwrite:bool
 dcc.hou_find_node | exec:exec session:session[houdini] | then:exec node:dcc_node found:bool | root:str pattern:pattern type:pattern
 dcc.hou_find_nodes | exec:exec session:session[houdini] | then:exec nodes:list[dcc_node] count:int | root:str pattern:pattern type:pattern
 dcc.hou_get_parm | exec:exec session:session[houdini] node:dcc_node parm:str | then:exec value:any | 
@@ -139,7 +139,7 @@ dcc.mari_publish_core | exec:exec session:session[mari] type:str name:str step:s
 dcc.mari_run_script | exec:exec session:session[mari] script:path code:str args:dict | then:exec on_error:exec result:any log:str | timeout_s:float
 dcc.mari_save_as | exec:exec session:session[mari] path:path | then:exec on_error:exec path:path | increment:bool overwrite:bool
 dcc.mari_save_scene | exec:exec session:session[mari] | then:exec on_error:exec path:path | 
-dcc.may_export | exec:exec session:session[maya] path:path | then:exec on_error:exec files:list[path] | scope:str frame_range:str options:dict overwrite:bool
+dcc.may_export | exec:exec session:session[maya] path:path | then:exec on_error:exec files:list[path] warnings:list[str] | scope:str frame_range:str options:dict overwrite:bool
 dcc.may_find_nodes | exec:exec session:session[maya] | then:exec nodes:list[dcc_node] count:int | pattern:pattern type:str
 dcc.may_get_attr | exec:exec session:session[maya] node:dcc_node attr:str | then:exec value:any | 
 dcc.may_import | exec:exec session:session[maya] path:path | then:exec on_error:exec nodes:list[dcc_node] | mode:str

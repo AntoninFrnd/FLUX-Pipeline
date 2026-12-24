@@ -55,7 +55,7 @@ class _StaleSave:
             mock.patch.object(router, "_ensure_project"),
             mock.patch.object(router, "get_project_path", return_value=Path(tmp.name)),
             mock.patch.object(router.prod, "sync_production_to_disk", return_value={}),
-            mock.patch.object(router, "_refresh_changed_shot_stages", return_value=[]),
+            mock.patch.object(router, "_assemble_changed_shots", return_value=[]),
             mock.patch("features.notify.api.on_production"),
             mock.patch("features.roles.api.can", return_value=True),
             mock.patch("features.roles.api.role_of", return_value="lead"),

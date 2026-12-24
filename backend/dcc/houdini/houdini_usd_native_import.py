@@ -16,6 +16,7 @@ from typing import Any
 import hou
 
 from dcc.houdini.houdini_usd_native_export import NativeUsdError
+from dcc.houdini.project_root import PROJECT_ROOT_CODE
 
 # hou ships no type stubs.
 _Node = Any
@@ -35,18 +36,19 @@ def import_usd(file: str, name: str) -> list[str]:
 
     network = _open_network()
     node_name = hou.text.variableName(name)
+    stored = _scene_path(source.as_posix())
     created: list[_Node] = []
     try:
         with hou.undos.group("Import USD"):
             category = network.childTypeCategory()
             if category == hou.lopNodeTypeCategory():
-                _add_reference(network, source.as_posix(), node_name, created)
+                _add_reference(network, stored, node_name, created)
             elif category == hou.sopNodeTypeCategory():
-                _add_usd_import(network, source.as_posix(), node_name, created)
+                _add_usd_import(network, stored, node_name, created)
             elif category == hou.objNodeTypeCategory():
                 container = network.createNode("geo", node_name)
                 created.append(container)
-                _add_usd_import(container, source.as_posix(), node_name, created)
+                _add_usd_import(container, stored, node_name, created)
             else:
                 raise NativeUsdError(f"open a LOP, SOP or object network to import: {network.path()} is none of them")
 
@@ -57,6 +59,13 @@ def import_usd(file: str, name: str) -> list[str]:
         raise NativeUsdError(f"Houdini could not import {file}: {exc.instanceMessage()}") from exc
 
     return [node.path() for node in created]
+
+
+def _scene_path(file: str) -> str:
+    """*file* as the scene keeps it: "$JOB/..." inside the project, so it opens without FLUX."""
+    project_root: dict[str, Any] = {}
+    exec(PROJECT_ROOT_CODE, project_root)  # the code the HDAs embed
+    return project_root["flux_scene_path"](file)
 
 
 def _open_network() -> _Node:

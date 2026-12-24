@@ -112,6 +112,7 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
                 "version_str": "001",
                 "rop_node": "/out/geo1",
                 "is_sequence": False,
+                "warnings": ["empty attribute"],
             }
 
         with mock.patch(
@@ -134,6 +135,7 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["version_str"], "001")
         self.assertEqual(result["rop_node"], "/out/geo1")
+        self.assertEqual(result["warnings"], ["empty attribute"])
         dest = Path(result["path"])
         self.assertTrue(dest.exists())
         self.assertEqual(dest.name, "testproj_char_hero_rig_rigging_main_live.abc")

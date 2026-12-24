@@ -183,7 +183,12 @@ dc.run_script_node(SOFT, "hou", "Houdini", _S, 174)
         port("path", "path", "Fichier de sortie", "Output file", "$FLUX/PROJ/geo/rock.bgeo.sc", required=True),
         _NODE,
     ],
-    outputs=[dc.THEN, dc.ERR, port("files", "list[path]", "Fichiers écrits", "Written files")],
+    outputs=[
+        dc.THEN,
+        dc.ERR,
+        port("files", "list[path]", "Fichiers écrits", "Written files"),
+        port("warnings", "list[str]", "Ce que le fichier ne contient pas", "What the file does not hold"),
+    ],
     params=[
         port(
             "format",
@@ -217,7 +222,7 @@ dc.run_script_node(SOFT, "hou", "Houdini", _S, 174)
     destructive=dc.IF_OVERWRITE,
     simulate=dc.sim(
         lambda i, p: f"exporterait {i.get('node') or 'la sélection'} vers {i.get('path')}",
-        lambda i, p: {"files": [str(i.get("path"))] if i.get("path") else []},
+        lambda i, p: {"files": [str(i.get("path"))] if i.get("path") else [], "warnings": []},
         "path",
     ),
     shelf=175,
@@ -244,13 +249,16 @@ def hou_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         if not selected:
             raise NodeError("aucun node : relie `node` ou sélectionne un node dans Houdini")
         node = selected[0]
-    _resp(
+    result = _resp(
         dcc_api.houdini_export_via_node(
             node, ext, path, dc.frame_range(params.get("frame_range")), params.get("options") or None, client=s
         ),
         "houExport",
     )
-    return {"files": [path]}
+    warnings: list[str] = result.get("warnings") or []
+    for warning in warnings:
+        ctx.log(warning, "warn")
+    return {"files": [path], "warnings": warnings}
 
 
 @flow_node(

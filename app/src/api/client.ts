@@ -165,7 +165,8 @@ function saveProduction(project: string, production: ProductionState) {
     const sent = JSON.stringify(production)
     try {
       const result = await apiCall<{ success: boolean; production_version?: string
-                                     synced?: Record<string, number>; locked_kept?: string[] }>(
+                                     synced?: Record<string, number>; locked_kept?: string[]
+                                     shots_assembled?: { seq: string; shot: string; warnings: string[] }[] }>(
         'PUT', `/production/${encodeURIComponent(project)}`, { production, base_version: revision?.version })
       if (revision && result.production_version) {
         revision.version = result.production_version
@@ -1089,14 +1090,6 @@ export const api = {
   getUsdAsset: (project: string, name: string) =>
     apiCall<UsdAssetInfo>('GET', `/usd/asset?${new URLSearchParams({ project, name })}`),
 
-  // Shot stage (ADR 0020) of one shot: state, version, layers.
-  getUsdShot: (project: string, seq: string, shot: string) =>
-    apiCall<{ project: string; shots: UsdShotInfo[] }>('GET', `/usd/shots?${new URLSearchParams({ project, seq, shot })}`),
-
-  generateUsdShot: (project: string, seq: string, shot: string, user: string, frozen = false) =>
-    apiCall<{ ok: boolean; changed: boolean; version: string; live: string; warnings: string[] }>(
-      'POST', '/usd/shot/generate', { project, seq, shot, user, frozen }),
-
   // step -> department + what FLUX exports (asset steps, shot steps).
   getUsdDepartments: () =>
     apiCall<{ steps: Record<string, UsdTaskContribution>; order: Record<string, number>
@@ -1111,7 +1104,7 @@ export const api = {
 
   // Read instance placements from the open DCC: layout vNNN + live, then a new assembly version.
   publishUsdLayout: (project: string, name: string, dcc: 'houdini' | 'maya') =>
-    apiCall<UsdAssemblyEditResult & { layout_version: string; layout: string; placements: number }>(
+    apiCall<UsdAssemblyEditResult & { layout_version: string; placements: number }>(
       'POST', '/usd/assembly/layout/publish', { project, name, dcc }),
 
   // ── Production Tab ─────────────────────────────────────────────────────────
@@ -1431,26 +1424,25 @@ export interface UsdComponentInfo {
   used_by: string[]
 }
 export interface UsdAssemblyInstance {
-  prim: string; asset_path: string; component: string | null; broken: boolean
+  prim: string; component: string; broken: boolean
   choices: Record<string, string>   // variant set of the component -> choice picked by this instance
 }
 export interface UsdAssemblyInfo {
   name: string; type: string; file: string; dir: string; instances: UsdAssemblyInstance[]; broken: number
   tokens: Record<string, string>
-  version: string | null      // current vNNN
-  versions: string[]
+  waiting: string[]           // what is left out, and why
   layout: string | null       // layout last published from a DCC
-  layout_version: string | null   // layout vNNN pinned by the current assembly version
+  layout_version: string | null
 }
-// A3 edit operations (backend assembly_v2.apply_ops).
+// Operations on the copies of a decor (backend decor_edit.edit_decor).
 export type UsdAssemblyOp =
-  | { op: 'add'; component: string; count?: number }
+  | { op: 'add'; asset: string; count?: number }
   | { op: 'remove'; name: string }
   | { op: 'duplicate'; name: string }
   | { op: 'rename'; name: string; new_name: string }
-  | { op: 'relink'; name: string; component: string }
+  | { op: 'relink'; name: string; asset: string }
   | { op: 'set_choice'; name: string; set: string; choice: string }   // '' = component default
-export interface UsdAssemblyEditResult { ok: boolean; changed: boolean; version: string | null; warnings: string[] }
+export interface UsdAssemblyEditResult { ok: boolean; changed: boolean; warnings: string[] }
 export interface UsdLibrary {
   project: string; components: UsdComponentInfo[]; assemblies: UsdAssemblyInfo[]
   token_keys: string[]     // token categories present (type first), for sort / filter
@@ -1463,18 +1455,10 @@ export interface UsdAssetInfo {
   project: string; name: string; type: string | null
   component: null | UsdComponentInfo
   assembly: null | {
-    version: string; versions: string[]; file: string; broken: number
-    instances: { prim: string; component: string | null; broken: boolean }[]
+    file: string; broken: number
+    instances: { prim: string; component: string; broken: boolean }[]
   }
   used_by: string[]
-}
-export interface UsdShotInfo {
-  seq: string; shot: string; base: string
-  state: 'none' | 'up_to_date' | 'outdated' | 'frozen'
-  versions: string[]; live_version: string | null; live: string | null; rel_live: string | null
-  departments: { department: string; step: string; files: string[] }[]
-  range: [number, number] | null; fps: number | null; warnings: string[]
-  render?: { camera: string; resolution: [number, number] }   // render layer (ADR 0060)
 }
 export interface MayaUsdTreeNode { name: string; path: string; type: 'group' | 'joint'; children: MayaUsdTreeNode[] }
 export interface MayaUsdPreview {

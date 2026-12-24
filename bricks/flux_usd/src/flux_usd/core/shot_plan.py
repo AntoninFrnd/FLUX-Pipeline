@@ -26,6 +26,8 @@ class Content(Enum):
     """Files per element that add up: the cloth and the groom of one character."""
     CASTING = auto()
     """Generated from the copies of the plan."""
+    SHARED = auto()
+    """What the sequence publishes for all its shots, layers and elements, under everything that the shot has."""
 
 
 # The strongest first.
@@ -42,8 +44,8 @@ SHOT_ORDER: Mapping[str, Content] = {
     "layout": Content.LAYERS,
     "lod": Content.LAYERS,
     "casting": Content.CASTING,
-    # The light of the sequence, then its decor.
-    "sequence": Content.LAYERS,
+    # Its elements, its light, then its decor.
+    "sequence": Content.SHARED,
 }
 
 
@@ -54,7 +56,8 @@ class Element:
     prim: str
     """Its path in the shot: `/assets/char/hero01`."""
     file: Path
-    """One file, or one per image when its name holds the image number as `####`: `frames/smoke01.####.usd`."""
+    """One file, which other elements may share, or one per image when its name holds the image number as `####`:
+    `frames/smoke01.####.usd`."""
 
 
 @dataclass(frozen=True)
@@ -83,9 +86,9 @@ class ShotPlan:
         check_unique(copy.name for copy in self.copies)
 
         for department in self.layers:
-            _check_content(department, {Content.LAYERS})
+            _check_content(department, {Content.LAYERS, Content.SHARED})
         for department, elements in self.elements.items():
-            _check_content(department, {Content.REPLACING_ELEMENTS, Content.ADDED_ELEMENTS})
+            _check_content(department, {Content.REPLACING_ELEMENTS, Content.ADDED_ELEMENTS, Content.SHARED})
             if SHOT_ORDER[department] is Content.REPLACING_ELEMENTS:
                 check_unique(element.prim for element in elements)
 

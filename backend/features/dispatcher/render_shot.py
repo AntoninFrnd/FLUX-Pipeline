@@ -55,17 +55,22 @@ def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze
         }
     if not (seq and shot):
         raise DispatchError("RenderShot attend un plan (seq + shot) ou un USD publie")
-    production, _ = usd_api.load_project_production(project_path)
-    rng = usd_api.read_frame_range(production, seq, shot)
-    folder = render_api.shot_render_folder(project_path, seq, shot)
-    name = usd_api.shot_render_name(usd_api.shot_stage_base(project_path, seq, shot))
-    if dry:
-        live = usd_api.shot_live_file(project_path, seq, shot)
-        note = ["gelerait une version du stage (live -> vNNN)"] if freeze else []
-        return {"usd": str(live), "name": name, "folder": folder, "range": rng, "frozen": False, "warnings": note}
     try:
-        frozen = render_api.freeze_shot(project_path, seq, shot, user=user, freeze=freeze)
-    except FileNotFoundError as exc:
+        name = usd_api.render_name(project_path, seq, shot)
+        live = usd_api.shot_live_file(project_path, seq, shot)
+    except ValueError as exc:
+        raise DispatchError(str(exc)) from None
+    folder = render_api.shot_render_folder(project_path, seq, shot)
+    rng = usd_api.read_frame_ranges(project_path).get((seq, shot))
+    if rng is None and live.is_file():
+        rng = _usd_range(live)
+    if dry:
+        note = ["copierait le plan, ses versions figées"] if freeze else ["copierait le plan"]
+        return {"usd": str(live), "name": name, "folder": folder, "range": rng, "frozen": False, "warnings": note}
+    prepare = render_api.freeze_shot if freeze else render_api.live_shot
+    try:
+        frozen = prepare(project_path, seq, shot, user=user)
+    except (FileNotFoundError, ValueError, usd_api.UsdFileError) as exc:
         raise DispatchError(str(exc)) from None
     return {
         "usd": frozen["usd"],

@@ -10,7 +10,6 @@ from unittest import mock
 
 from core import tokens_store as tok
 from features.importer.load_target import load_targets
-from features.usd_assembler import shot_stage as ss
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
 from tests.usd_assembler._assets import component_of, model_text, publish_asset
@@ -63,11 +62,11 @@ class LoadTargets(unittest.TestCase):
         r = load_targets(self.project, self.asset_live)
         self.assertEqual((r["what"], len(r["targets"])), ("asset", 1))
 
-    def test_a_shot_layer_proposes_the_shot_stage(self) -> None:
+    def test_a_shot_layer_proposes_the_shot(self) -> None:
         anim = _touch(layout.variant_dir(self.project, _SHOT_ANIM) / "v001"
                       / "proj_sq010_sh0010_anim_dingo_main_v001.usda")
-        self.assertEqual(load_targets(self.project, anim)["what"], "file")    # no stage yet
-        stage = _touch(ss.live_file(self.project, "010", "0010"))
+        self.assertEqual(load_targets(self.project, anim)["what"], "file")    # not assembled yet
+        stage = _touch(layout.usd_entry_file(self.project, {"seq": "010", "shot": "0010"}))
         r = load_targets(self.project, anim)
         self.assertEqual([(t["what"], t["rel_path"]) for t in r["targets"]],
                          [("shot", self._rel(stage)), ("layer", self._rel(anim))])

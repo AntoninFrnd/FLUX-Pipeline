@@ -1,14 +1,8 @@
-# shot_light.py — the light rigs of a shot (publish) and of a sequence (read), layout ADR 0097.
+# shot_light.py — the light rig of a shot, published from the sequence scene of Houdini.
 #
-# Shot: the FLUX Shot node of the Houdini sequence scene ends with a Layer Break: the
-# lights the lighter adds after it are new layers. Its "Publier le light rig du shot"
-# button writes them (USD ROP, layers above the break stripped) to a temp file, then this
-# module publishes that file as the shot step light ({project}_sq{seq}_sh{shot}_light_
-# {task}_main, vNNN/ + live/, ADR 0017) and the shot stage is regenerated (it sublayers
-# the light publishes, ADR 0020).
-# Sequence: the general rig of a sequence is the product light of the sequence,
-# shots/[ep/]seq/usd/light/vNNN/<base>_vNNN.usda + live/. Every shot stage of the
-# sequence sublayers its live/ under its own layers ("sequence" role).
+# The FLUX Shot node of that scene ends with a Layer Break: the lights the lighter adds after it are new
+# layers. Its "Publier le light rig du shot" button writes them (USD ROP, layers above the break stripped) to a
+# temp file, then this module publishes that file as the step light of the shot, and the shot is assembled again.
 
 from __future__ import annotations
 
@@ -16,8 +10,7 @@ import shutil
 from pathlib import Path
 
 from core.logger import get_logger
-from flux_naming.constants import PRODUCT_LIGHT
-from flux_naming.naming import project_token
+from features.usd.component_file import shot_tokens
 
 log = get_logger("usd_assembler.shot_light")
 
@@ -31,10 +24,8 @@ def light_base(project_path: str | Path, seq: str, shot: str) -> str:
     from flux_naming.naming import build_filename, get_base_name
     from flux_naming.tokens import default_task
 
-    from . import shot_stage as ss
-
     tokens = load_tokens(Path(project_path)) or {}
-    return get_base_name(build_filename({**ss.shot_tokens(project_path, seq, shot), "is_shot": True,
+    return get_base_name(build_filename({**shot_tokens(Path(project_path), seq, shot), "is_shot": True,
                                          "step": LIGHT_STEP,
                                          "task": default_task(tokens, LIGHT_STEP, is_shot=True)}))
 
@@ -63,8 +54,9 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
 
     Returns {"base", "version", "folder", "root", "live", "stage", "warnings"}. ValueError
     when the file is missing, holds only edits ("over") of existing lights, or the tokens
-    cannot place the publish. Sublayers of the export (the shot stage above the Layer
-    Break) are dropped from the published copy: they would loop the stage into itself.
+    cannot place the publish. Sublayers of the export (the shot above the Layer
+    Break) are dropped from the published copy: they would loop the shot into itself.
+    "stage" is empty when the shot does not show these lights.
     """
     from pxr import Sdf
 
@@ -77,6 +69,7 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
         discard_rendered_version, reserve_version, sequence_folder,
     )
     from features.usd.publish_hooks import after_usd_publish
+    from features.usd.reassembly import not_followed
 
     src = Path(source)
     if not src.is_file():
@@ -109,7 +102,7 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
         published = Sdf.Layer.FindOrOpen(str(root))
         if published is not None and published.subLayerPaths:
             warnings.append(f"{len(published.subLayerPaths)} sublayer(s) retire(s) du light rig "
-                            "(le stage du shot au-dessus du Layer Break)")
+                            "(le shot au-dessus du Layer Break)")
             published.subLayerPaths = []
             published.Save()
     except Exception:
@@ -120,50 +113,33 @@ def publish_shot_light(source: str | Path, project_path: str | Path, seq: str, s
     version = format_version(ver)
     append_log(parent, base, version, "light rig du shot publie depuis la scene de sequence", user or "flux")
     hooked = after_usd_publish(parent, base, LIGHT_EXT, root, user=user)
-    stage = (hooked.get("shot") or {}).get("version")
-    log.info("Shot light %s %s -> %s (stage %s)", base, version, folder, stage or "unchanged")
+    warnings += not_followed(hooked["asset"], hooked["asset_problem"])
+    stage = "live" if hooked["asset"] is not None else ""
+    log.info("Shot light %s %s -> %s (stage %s)", base, version, folder, stage or "not assembled")
     return {"base": base, "version": version, "folder": folder, "root": root, "live": live,
             "stage": stage, "warnings": warnings}
 
 
 def list_stage_shots(project_path: str | Path) -> list[dict]:
-    """Shots that have a stage, for the FLUX Shot node menus.
+    """Shots that are assembled, for the FLUX Shot node menus.
 
-    [{"seq", "shot", "live", "versions", "files": {vNNN: entry}, "range", "fps"}]."""
+    [{"seq", "shot", "live", "versions", "files", "range", "fps"}]: an assembled shot has no version, the node
+    offers `live` alone."""
     from core.publish_store.usd_pointer import read_usd_root_info
     from core.tokens_store import shot_keys
-
-    from . import shot_stage as ss
+    from flux_naming import layout
 
     project = Path(project_path)
     out = []
     for seq, shot in shot_keys(project):
-        versions = ss.stage_versions(project, seq, shot)
-        live = ss.live_file(project, seq, shot)
-        if not versions or not live.is_file():
+        file = layout.usd_entry_file(project, shot_tokens(project, seq, shot))
+        if not file.is_file():
             continue
-        info = read_usd_root_info(live)
+        info = read_usd_root_info(file)
         rng = ([int(info["startTimeCode"]), int(info["endTimeCode"])]
                if "startTimeCode" in info and "endTimeCode" in info else None)
         out.append({
-            "seq": seq, "shot": shot, "live": str(live), "versions": versions,
-            "files": {v: str(ss.version_entry(project, seq, shot, v)) for v in versions},
-            "range": rng,
+            "seq": seq, "shot": shot, "live": str(file), "versions": [], "files": {}, "range": rng,
             "fps": float(info.get("framesPerSecond") or info.get("timeCodesPerSecond") or 24),
         })
     return out
-
-
-# ── sequence light rig (read by every shot stage of the sequence) ───────────────────
-
-def seq_light_live(project_path: str | Path, seq: str) -> Path:
-    from core.publish_store import live_pointer as lp
-    from core.tokens_store import load_tokens
-    from flux_naming import layout
-    from flux_naming.naming import build_product_filename, get_base_name
-    from flux_naming.tokens import ep_of_seq
-
-    project = Path(project_path)
-    tokens = {"project": project_token(project), "ep": ep_of_seq(load_tokens(project) or {}, seq), "seq": seq}
-    base = get_base_name(build_product_filename(tokens, PRODUCT_LIGHT))
-    return lp.live_path(layout.product_dir(project, tokens, PRODUCT_LIGHT), base, LIGHT_EXT)

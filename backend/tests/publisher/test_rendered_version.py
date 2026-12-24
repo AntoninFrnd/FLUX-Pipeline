@@ -152,6 +152,15 @@ class HoudiniRop(unittest.TestCase):
             self.assertEqual(link["pattern"], f"{_BASE}_v002.$F4.bgeo.sc")
             self.assertEqual(link["version"], "v002")
 
+    def test_the_rop_keeps_the_output_from_job_and_its_frame_token(self) -> None:
+        client = mock.Mock()
+        client.run.return_value = {"ok": True, "result": "$JOB/assets/fx/v001"}
+        output = Path("C:/proj/assets/fx/v001/smoke_v001.$F4.bgeo.sc")
+        with mock.patch("flux_actions.switch.portable_paths_enabled", return_value=True), \
+                mock.patch("dcc.houdini.houdini_export.set_rop_output") as set_output:
+            hx._store_portable_path("/out/smoke", output, client)
+        self.assertEqual(set_output.call_args.args, ("/out/smoke", "$JOB/assets/fx/v001/smoke_v001.$F4.bgeo.sc"))
+
     def test_failed_cook_leaves_no_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             proj = _project(tmp)

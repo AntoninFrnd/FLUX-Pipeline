@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException
 from features.publisher.api import (
     PublishError,
     destination_preview,
+    hearing_warnings,
     is_texture_source,
     live_lock_of,
     publish_file,
@@ -47,6 +48,8 @@ class PublishResult(BaseModel):
     proxy_path: str | None = None
     # {version, by, reason} when the live version is locked: the publish did not move it.
     live_lock: dict[str, str] | None = None
+    # Why an asset or a shot that reads the file did not take it in.
+    warnings: list[str] = []
 
 
 @router.get("/destination")
@@ -105,10 +108,13 @@ async def publish(req: PublishRequest) -> PublishResult:
     else:
         run = publish_file
 
+    def run_hearing_warnings() -> tuple[Path | None, list[str]]:
+        with hearing_warnings() as warnings:
+            written = run(source, project_path, req.description, user, req.project_name, req.target_name)
+        return written, warnings
+
     try:
-        dest = await loop.run_in_executor(
-            HEAVY, lambda: run(source, project_path, req.description, user, req.project_name, req.target_name)
-        )
+        dest, warnings = await loop.run_in_executor(HEAVY, run_hearing_warnings)
     except PublishError as exc:
         return PublishResult(success=False, dest_path=None, message=str(exc))
 
@@ -132,6 +138,7 @@ async def publish(req: PublishRequest) -> PublishResult:
         tx_paths=tx_paths,
         proxy_path=proxy_path,
         live_lock=live_lock,
+        warnings=warnings,
     )
 
 

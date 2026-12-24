@@ -29,11 +29,9 @@ class RenderSubmitHdaTests(unittest.TestCase):
             self.assertIn(fn, mod)
         self.assertNotIn("tractor", mod.lower().replace("tractor de flux", ""))
 
-    def test_route_and_shelf_build(self) -> None:
+    def test_shelf_build(self) -> None:
         from features.shelf_manager import api as shelf_api
-        from routers.dcc import router
 
-        self.assertIn("/houdini/flux_render_submit/module", {r.path for r in router.routes})
         self.assertIn("flux_render_submit", {b[3] for b in shelf_api.HDA_BUILDS})
 
 

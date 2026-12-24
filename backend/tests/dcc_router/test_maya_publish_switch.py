@@ -32,7 +32,7 @@ class MayaPublishSwitch(unittest.TestCase):
         app.include_router(dcc_router.router, prefix="/dcc")
         self.client = TestClient(app)
         self.run_publish = mock.AsyncMock()
-        self.v1 = mock.Mock(return_value=self.dest)
+        self.v1 = mock.Mock(return_value={"path": self.dest, "warnings": []})
         self._p = [mock.patch("core.paths.get_project_path", side_effect=lambda name: self.tmp / name),
                    mock.patch.object(dcc_router, "maya_target", new=mock.AsyncMock(return_value=7005)),
                    mock.patch("core.publish_store.resolve.resolve_publish_path", return_value=None),
@@ -80,6 +80,12 @@ class MayaPublishSwitch(unittest.TestCase):
         self.run_publish.return_value = Outcome("ok", {"path": str(self.dest), "version": None})
         r = self._post(True)
         self.assertEqual(r.json(), {"ok": True, "version_str": "001", "dest": str(self.dest), "live_lock": None})
+
+    def test_engine_warnings_reach_the_answer_after_the_fallback_one(self) -> None:
+        self.v1.return_value = {"path": self.dest, "warnings": ["mesh fige"]}
+        self.assertEqual(self._post(False).json()["warnings"], ["mesh fige"])
+        self.run_publish.return_value = Outcome("fallback", message="aucune instance Maya ouverte")
+        self.assertEqual(self._post(True).json()["warnings"][1:], ["mesh fige"])
 
     def test_failure_before_the_core_falls_back_to_v1(self) -> None:
         self.run_publish.return_value = Outcome("fallback", message="aucune instance Maya ouverte")

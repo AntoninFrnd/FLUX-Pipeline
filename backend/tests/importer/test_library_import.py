@@ -22,21 +22,13 @@ _HERO = {"project": "proj", "type": "char", "name": "hero"}
 _PARK = {"project": "proj", "type": "set", "name": "park"}
 
 
+_SHOT = {"project": "proj", "seq": "010", "shot": "0020"}
+
+
 def _touch(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#usda 1.0\n", encoding="utf-8")
     return path
-
-
-def _lib(project: Path) -> dict:
-    """Product files on disk (ADR 0097) + what build_library reports for them."""
-    _touch(layout.usd_entry_file(project, _HERO))
-    for ver in ("v003", "live"):
-        _touch(layout.product_file(project, _PARK, "assembly", ver))
-    return {
-        "components": [{"name": "hero", "type": "char", "live": str(layout.usd_entry_file(project, _HERO))}],
-        "assemblies": [{"name": "park", "type": "set", "instances": [], "versions": ["v001", "v003"]}],
-    }
 
 
 class LibraryImport(unittest.TestCase):
@@ -47,39 +39,36 @@ class LibraryImport(unittest.TestCase):
         tokens = naming_tokens.build_default_tokens()
         tokens["type"].append("set")
         tokens["name"].update({"hero": "char", "park": "set"})
+        tokens["name"]["later"] = "char"
+        tokens["seq"]["010"] = None
+        tokens["shot"].update({"010/0020": {}, "010/0030": {}})
         tok.save_tokens(self.tmp, tokens)
-        self.lib = _lib(self.tmp)
-        patcher = mock.patch("features.usd_assembler.library.build_library", return_value=self.lib)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for entity in (_HERO, _PARK, _SHOT):
+            _touch(layout.usd_entry_file(self.tmp, entity))
 
-    def test_items_list_components_then_assemblies_with_versions(self):
+    def test_items_are_what_is_assembled_and_follow_live(self):
         items = library_import.library_items(self.tmp)
-        self.assertEqual([i["key"] for i in items], ["component:hero", "assembly:park"])
-        self.assertEqual(items[0]["versions"], ["live"])
-        self.assertEqual(items[1]["versions"], ["live", "v003", "v001"])
+        self.assertEqual([i["key"] for i in items], ["component:hero", "assembly:park", "shot:010/0020"])
+        self.assertEqual([i["versions"] for i in items], [["live"]] * 3)
         # Type / Classe / Sequence menus of the importer (2026-09-19).
         self.assertEqual([(i["kind"], i["name"], i["type"]) for i in items],
-                         [("asset", "hero", "char"), ("decor", "park", "set")])
+                         [("asset", "hero", "char"), ("decor", "park", "set"), ("shot", "0020", "")])
 
-    def test_resolve_an_asset_and_a_frozen_decor(self):
-        live = library_import.resolve_library_item(self.tmp, "component:hero")
-        self.assertTrue(live["ok"], live)
-        self.assertEqual(Path(live["path"]).relative_to(self.tmp).as_posix(),
-                         "assets/char/hero/usd/asset_hero.usda")
-        park = library_import.resolve_library_item(self.tmp, "assembly:park", "v003")
-        self.assertEqual((park["ok"], park["kind"]), (True, "assembly"))
-        self.assertEqual(Path(park["path"]), layout.product_file(self.tmp, _PARK, "assembly", "v003"))
+    def test_an_item_and_its_file_name_each_other(self):
+        for key, file in {
+            "component:hero": "assets/char/hero/usd/asset_hero.usda",
+            "assembly:park": "assets/set/park/usd/set_park.usda",
+            "shot:010/0020": "shots/010/0020/usd/shot_010_0020.usda",
+        }.items():
+            resolved = library_import.resolve_library_item(self.tmp, key)
+            self.assertTrue(resolved["ok"], resolved)
+            self.assertEqual(Path(resolved["path"]).relative_to(self.tmp).as_posix(), file)
+            self.assertEqual(library_import.importer_source_for_file(self.tmp, self.tmp / file),
+                             {"source_mode": "library", "lib_item": key, "lib_version": "live"})
 
-    def test_importer_source_library_entries(self):
-        src = library_import.importer_source_for_file
-        self.assertEqual(src(self.tmp, layout.usd_entry_file(self.tmp, _HERO)),
-                         {"source_mode": "library", "lib_item": "component:hero", "lib_version": "live"})
-        self.assertEqual(src(self.tmp, layout.product_file(self.tmp, _PARK, "assembly", "v003")),
-                         {"source_mode": "library", "lib_item": "assembly:park", "lib_version": "v003"})
-        # A product name outside its product folder is a free file.
+    def test_a_file_outside_its_folder_is_a_free_file(self):
         stray = _touch(self.tmp / "tmp" / "asset_hero.usda")
-        self.assertEqual(src(self.tmp, stray)["source_mode"], "file")
+        self.assertEqual(library_import.importer_source_for_file(self.tmp, stray)["source_mode"], "file")
 
     def test_component_folder_is_not_a_step(self):
         # assets/{type}/{name}/usd holds the generated asset (ADR 0018/0097): never a step.
@@ -110,6 +99,8 @@ class LibraryImport(unittest.TestCase):
         r = library_import.resolve_library_item
         self.assertFalse(r(self.tmp, "component:hero", "v009")["ok"])
         self.assertFalse(r(self.tmp, "component:nope")["ok"])
+        self.assertFalse(r(self.tmp, "shot:010/0030")["ok"])        # not assembled yet
+        self.assertFalse(r(self.tmp, "shot:010/0099")["ok"])
         self.assertFalse(r(self.tmp, "assembly:hero")["ok"])        # hero is no decor
         self.assertFalse(r(self.tmp, "component:park")["ok"])       # park is a decor
         self.assertFalse(r(self.tmp, "bad")["ok"])

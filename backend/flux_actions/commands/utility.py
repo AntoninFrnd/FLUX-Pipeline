@@ -358,9 +358,9 @@ class NotifyActivity(CommandBase):
 
 @register("refresh_component")
 class RefreshComponent(CommandBase):
-    """Update the asset component (USD) from a publish folder, like after a publish."""
+    """Assemble the USD file of the asset or the decor that reads a publish folder, like after a publish."""
 
-    doc_fr = "Met a jour le component USD de l'asset depuis un dossier de publish, comme apres un publish."
+    doc_fr = "Assemble le fichier USD de l'asset ou du decor depuis un dossier de publish, comme apres un publish."
     parameters = {
         "folder": {"type": "str", "label": "Dossier du publish"},
         "base": {"type": "str", "label": "Nom de base du publish"},
@@ -370,11 +370,11 @@ class RefreshComponent(CommandBase):
     async def run(
         self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
     ) -> dict[str, Any]:
-        from features.usd.api import USD_EXTS, refresh_asset  # noqa: PLC0415  heavy feature, only for this node
+        from features.usd.api import USD_EXTS, follow_publish  # noqa: PLC0415  heavy feature, only for this node
 
         if (parameters.get("ext") or ".usd") not in USD_EXTS:
             return {"result": None, "updated": False}
-        report, problem = refresh_asset(_path(parameters["folder"], action_query), parameters["base"])
+        report, problem = follow_publish(_path(parameters["folder"], action_query), parameters["base"])
         if problem:
             raise ValueError(problem)
         files: list[str] = report.files if report is not None else []
@@ -382,25 +382,7 @@ class RefreshComponent(CommandBase):
 
 
 @register("refresh_shot_stage")
-class RefreshShotStage(CommandBase):
-    """Regenerate the shot stage from a shot step publish folder."""
+class RefreshShotStage(RefreshComponent):
+    """Assemble the USD file of the shot, or of the shots of the sequence, that reads a publish folder."""
 
-    doc_fr = "Regenere le stage du shot depuis un dossier de publish d'un departement de shot."
-    parameters = {
-        "folder": {"type": "str", "label": "Dossier du publish"},
-        "base": {"type": "str", "label": "Nom de base du publish"},
-        "ext": {"type": "str", "value": ".usd", "label": "Extension"},
-    }
-
-    async def run(
-        self, parameters: dict[str, Any], action_query: ActionQuery, logger: logging.Logger
-    ) -> dict[str, Any]:
-        from features.usd.api import refresh_shot_from_publish  # noqa: PLC0415  heavy feature, only for this node
-
-        res = refresh_shot_from_publish(
-            _path(parameters["folder"], action_query),
-            parameters["base"],
-            parameters.get("ext") or ".usd",
-            user=_ctx(action_query).get("user") or "",
-        )
-        return {"result": res, "updated": bool(res)}
+    doc_fr = "Assemble le fichier USD du plan, ou des plans de la sequence, depuis un dossier de publish."

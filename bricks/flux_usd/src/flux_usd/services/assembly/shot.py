@@ -165,7 +165,9 @@ def _elements_layer(plan: ShotPlan, elements: tuple[Element, ...], stages: _Stag
     for element in elements:
         sequence = sequences.get(element)
         # The topology is not on disk yet: its path replaces it when the shot is written.
-        layer.subLayerPaths.append(sequence.topology.identifier if sequence else absolute(element.file))
+        path = sequence.topology.identifier if sequence else absolute(element.file)
+        if path not in layer.subLayerPaths:
+            layer.subLayerPaths.append(path)
         if sequence:
             play_images(Sdf.CreatePrimInLayer(layer, element.prim), sequence)
         if stages[element].GetPrimAtPath(element.prim).GetAllChildren():
