@@ -1,4 +1,4 @@
-"""Does the work of a shot go with the hero it casts: the LOD of a point cache."""
+"""Does the work of a shot go with the hero it casts: the LOD of a point cache, the joints of an animation."""
 
 from __future__ import annotations
 
@@ -6,11 +6,12 @@ import unittest
 from dataclasses import replace
 
 from flux_usd import DEPARTMENTS, AssetCopy, Element, ShotPlan, build_shot, clean_file
-from pxr import Usd, UsdGeom
-from test_usd_component import GROOM, ComponentTestCase
+from pxr import Sdf, Usd, UsdGeom, UsdSkel
+from test_usd_component import GROOM, ComponentTestCase, rig_export
 from usd_scenes import HEADER
 
 HERO = "/assets/char/hero01"
+IDENTITY = "((1,0,0,0), (0,1,0,0), (0,0,1,0), (0,0,0,1))"
 
 PICK_LOD = """#usda 1.0
 over "assets" {{ over "char" {{ over "hero01" (
@@ -52,6 +53,35 @@ def Xform "hero"
         }
     }
 }
+"""
+)
+
+ANIMATION = (
+    HEADER.format(root="hero")
+    + """
+def SkelRoot "hero"
+{{
+    double3 xformOp:translate = (0, 0, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+
+    def Skeleton "skel" (
+        prepend apiSchemas = ["SkelBindingAPI"]
+    )
+    {{
+        rel skel:animationSource = </hero/skel/Animation>
+
+        def SkelAnimation "Animation"
+        {{
+            {joints}
+            quatf[] rotations = {rotations}
+            half3[] scales = {scales}
+            float3[] translations.timeSamples = {{
+                1: {first},
+                10: {last},
+            }}
+        }}
+    }}
+}}
 """
 )
 
@@ -121,6 +151,64 @@ class CachedLodTests(ShotOfAHeroTestCase):
         self.assertEqual(problems, [])
         points = stage.GetAttributeAtPath(f"{HERO}/hair.points")
         self.assertEqual([tuple(points.Get(frame)[1]) for frame in (1, 10)], [(0, 1, 0), (0, 9, 0)])
+
+
+class JointTests(ShotOfAHeroTestCase):
+    def setUp(self):
+        super().setUp()
+        rig = rig_export().replace('["root"]', '["root", "root/head"]')
+        self.publish("rig", rig.replace(f"[{IDENTITY}]", f"[{IDENTITY}, {IDENTITY}]"), version=2)
+
+    def animate(self, *joints, names="uniform token[] joints = {joints}"):
+        """Each joint moves on its own axis: x for the first one, y for the second, by 0 then by 5."""
+        quoted = ", ".join(f'"{joint}"' for joint in joints)
+        axes = [(1, 0, 0) if joint == "root" else (0, 1, 0) for joint in joints]
+        moves = [[tuple(value * move for value in axis) for axis in axes] for move in (0, 5)]
+        text = ANIMATION.format(
+            joints=names.format(joints=f"[{quoted}]"),
+            rotations=[(1, 0, 0, 0)] * len(joints),
+            scales=[(1, 1, 1)] * len(joints),
+            first=moves[0],
+            last=moves[1],
+        )
+        return self.cleaned(text, "anim")
+
+    def joints(self, stage):
+        """Where the root and the head go, at two frames."""
+        cache = UsdSkel.Cache()
+        cache.Populate(UsdSkel.Root(stage.GetPrimAtPath(HERO)), Usd.PrimDefaultPredicate)
+        skeleton = cache.GetSkelQuery(UsdSkel.Skeleton(stage.GetPrimAtPath(f"{HERO}/skel")))
+        places = []
+        for frame in (1, 10):
+            transforms = skeleton.ComputeJointLocalTransforms(frame)
+            places.append([tuple(transform.ExtractTranslation()) for transform in transforms])
+        return places
+
+    def test_joints_in_another_order_still_move_the_right_ones(self):
+        for joints in (("root", "root/head"), ("root/head", "root")):
+            with self.subTest(joints=joints):
+                problems, stage = self.shoot(animation=(self.animate(*joints),))
+                self.assertEqual(problems, [])
+                stage.Reload()
+                self.assertEqual(self.joints(stage), [[(0, 0, 0), (0, 0, 0)], [(5, 0, 0), (0, 5, 0)]])
+
+    def test_joint_that_the_rig_does_not_have(self):
+        animation = self.animate("root", "root/neck")
+        problems, stage = self.shoot(animation=(animation,))
+        self.assertEqual(problems, [("joints", str(animation.file))])
+        # What the finding is about: the head does not move.
+        self.assertEqual(self.joints(stage)[1], [(5, 0, 0), (0, 0, 0)])
+
+    def test_animation_that_does_not_name_its_joints(self):
+        animation = self.animate("root/head", "root", names="")
+        self.assertEqual(self.shoot(animation=(animation,))[0], [("joints", str(animation.file))])
+
+    def test_skeleton_at_another_path(self):
+        animation = self.animate("root", "root/head")
+        layer = Sdf.Layer.OpenAsAnonymous(str(animation.file))
+        text = layer.ExportToString().replace('"skel"', '"armature"').replace("/skel", "/armature")
+        moved = Element(HERO, self.write(text, "moved.usda"))
+        self.assertEqual(self.shoot(animation=(moved,))[0], [("joints", str(moved.file))])
 
 
 if __name__ == "__main__":

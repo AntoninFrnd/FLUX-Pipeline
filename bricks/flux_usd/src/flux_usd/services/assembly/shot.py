@@ -38,7 +38,7 @@ from flux_usd.services.assembly.sequences import (
     play_images,
     sequence_warnings,
 )
-from flux_usd.services.assembly.shot_fitting import check_cached_lods
+from flux_usd.services.assembly.shot_fitting import check_cached_lods, check_joints
 
 _Stages = dict[Element, Usd.Stage]
 _Sequences = dict[Element, Sequence]
@@ -201,6 +201,7 @@ def _shot_warnings(plan: ShotPlan, generated: dict[str, Sdf.Layer], stages: _Sta
         *lost_variants(shot, copies),
         *_missing_elements(plan, shot),
         *check_cached_lods(entry, shot, stages),
+        *check_joints(entry, shot, stages),
     ]
 
 
