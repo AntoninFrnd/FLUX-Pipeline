@@ -7,7 +7,7 @@ them twice would be slow for nothing, so the cook targets the final path itself.
 
 The publish logic is NOT reimplemented here. This command dispatches to
 dcc.houdini.houdini_export.publish_houdini_rop, which already resolves the
-immutable vNNN path, sets the output parm on the ROP, cooks into it, derives LAST
+immutable vNNN path, sets the output parm on the ROP, cooks into it, derives LIVE
 and logs — all over the HTTP client that runs on Houdini's main thread.
 Keeping that one block whole avoids double resolution and any drift from the
 legacy path (routers/dcc.py), which calls the same function.

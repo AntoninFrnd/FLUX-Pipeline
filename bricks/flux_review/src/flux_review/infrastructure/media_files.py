@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flux_review.core.media import MediaItem, is_supported, is_video, without_last_copy
+from flux_review.core.media import MediaItem, is_supported, is_video, without_live_copy
 
 
 def split_items(items: list[MediaItem]) -> tuple[list[MediaItem], list[MediaItem]]:
@@ -25,7 +25,7 @@ def split_items(items: list[MediaItem]) -> tuple[list[MediaItem], list[MediaItem
 
 
 def folder_videos(folder: Path) -> list[Path]:
-    """The videos of *folder*, oldest version first, without the last.* copy of the newest one."""
+    """The videos of *folder*, oldest version first, without the live.* copy of the newest one."""
     if not folder.is_dir():
         return []
 
@@ -33,7 +33,7 @@ def folder_videos(folder: Path) -> list[Path]:
     for entry in folder.iterdir():
         if entry.is_file() and is_video(entry):
             videos.append(entry)
-    return without_last_copy(videos)
+    return without_live_copy(videos)
 
 
 def sibling_videos(playable: list[MediaItem]) -> list[Path]:

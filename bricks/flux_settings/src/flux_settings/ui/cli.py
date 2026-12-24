@@ -24,8 +24,8 @@ from flux_settings.infrastructure.settings_files import FolderProjectFiles
 from flux_settings.services.machine_switches import MachineSwitches
 from flux_settings.services.project_settings import ProjectSettings
 
-# The LAST storage modes and link threshold FLUX publishes with.
-STANDALONE_LAST_MODES = ("layer", "copy", "link")
+# The LIVE storage modes and link threshold FLUX publishes with.
+STANDALONE_LIVE_MODES = ("layer", "copy", "link")
 STANDALONE_LINK_THRESHOLD_GB = 2.0
 
 
@@ -47,7 +47,7 @@ def _apply(arguments: argparse.Namespace) -> object:
     if arguments.command == "project":
         settings = ProjectSettings(
             files=FolderProjectFiles(),
-            last_modes=STANDALONE_LAST_MODES,
+            live_modes=STANDALONE_LIVE_MODES,
             default_link_threshold_gb=STANDALONE_LINK_THRESHOLD_GB,
         )
         if arguments.change is None:

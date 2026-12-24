@@ -1,9 +1,9 @@
 # publish.py — place a light layered asset into the Flux publish layout (ADR 0017, 0097).
 #
 # The whole light asset (root + model/skel/anim) lives in ONE immutable version folder of
-# its {variant} folder, and last/ holds a pointer layer to it:
+# its {variant} folder, and live/ holds a pointer layer to it:
 #   <variant>/vNNN/<base>.usd + <base>_{model,skel,anim}.usd    (never rewritten)
-#   <variant>/last/<base>_last.usd                              ~1 KB layer, subLayers = [@../vNNN/<base>.usd@]
+#   <variant>/live/<base>_live.usd                              ~1 KB layer, subLayers = [@../vNNN/<base>.usd@]
 # The root keeps pointing at its sibling sublayers by relative name, so a version folder
 # composes on its own.
 
@@ -15,7 +15,7 @@ from pathlib import Path
 from core.logger import get_logger
 from flux_naming.constants import DEFAULT_VARIANT
 from flux_naming.naming import format_version
-from core.publish_store import last_pointer as lp
+from core.publish_store import live_pointer as lp
 from core.publish_store.modif_log import append_log
 from core.paths import ensure_dir
 from core.publish_store.publish_layout import (
@@ -50,7 +50,7 @@ def _match_rig(project_path, name: str | None, joints: list[str],
 
 
 def _rig_publishes(project_path, name: str, variant: str = "") -> list[Path]:
-    """Version roots of the rig publishes of asset *name* (last/ followed), the ones of
+    """Version roots of the rig publishes of asset *name* (live/ followed), the ones of
     *variant* first, then the default variant, then the others."""
     from features.usd_assembler.resolve.base import ResolveError
     from features.usd_assembler.resolve.flux_resolver import FluxResolver
@@ -71,9 +71,9 @@ def _rig_publishes(project_path, name: str, variant: str = "") -> list[Path]:
 def _rig_candidates(project_path, name: str, variant: str = "") -> list[Path]:
     """Layers that may hold the skeleton of asset *name*, best first: its component
     (when created, ADR 0023), then its rig publishes (see _rig_publishes)."""
-    from features.usd_assembler.component_auto import component_last
+    from features.usd_assembler.component_auto import component_live
 
-    comp = component_last(project_path, name)
+    comp = component_live(project_path, name)
     return ([comp] if comp is not None else []) + _rig_publishes(project_path, name, variant)
 
 
@@ -139,7 +139,7 @@ def publish_light_asset(
     user: str = "",
     description: str = "",
 ) -> dict:
-    """Author *asset* into a new immutable version folder and point last/ at it.
+    """Author *asset* into a new immutable version folder and point live/ at it.
 
     *dest_dir* is the {variant} publish folder (layout.variant_dir, resolve_publish_path);
     *base_name* the publish base ``{project}_{type}_{name}_{step}_{task}_{variant}`` (or
@@ -147,7 +147,7 @@ def publish_light_asset(
     (departments.restrict_light_asset) and its prim root is the asset name, the
     character of a shot anim, or /cameras, /lights for a shot layout / light.
 
-    Returns {"root": Path (last/ pointer, or the version root if last/ is locked),
+    Returns {"root": Path (live/ pointer, or the version root if live/ is locked),
     "version": "vNNN", "folder": version folder, "version_root": Path, "layers": {...},
     "component": component version refreshed or None, "warnings": [...]}.
     """
@@ -209,7 +209,7 @@ def publish_light_asset(
         raise
 
     root = authored["root"]
-    last = lp.write_last(parent, base, ext, folder, ver, lp.MODE_LAYER, user=user,
+    live = lp.write_live(parent, base, ext, folder, ver, lp.MODE_LAYER, user=user,
                          layer_target=f"{folder.name}/{root.name}")
 
     log.info("Published light asset %s (%s) -> %s", base, version_str, folder)
@@ -225,6 +225,6 @@ def publish_light_asset(
         warnings += _rig_needs_republish(project_path, contrib["name"], contrib["variant"])
     for w in warnings:
         log.warning("Light asset %s: %s", base, w)
-    return {"root": last or root, "version": version_str, "folder": folder,
+    return {"root": live or root, "version": version_str, "folder": folder,
             "version_root": root, "layers": authored,
             "component": component["version"] if component else None, "warnings": warnings}

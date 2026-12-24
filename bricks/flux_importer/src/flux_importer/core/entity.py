@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 
-from flux_naming.constants import ASSETS_DIR, DEFAULT_VARIANT, LAST_LABEL, RESERVED_DIRS, SHOTS_DIR
+from flux_naming.constants import ASSETS_DIR, DEFAULT_VARIANT, LIVE_LABEL, RESERVED_DIRS, SHOTS_DIR
 from flux_naming.naming import build_filename, get_base_name, is_version_label
 from flux_naming.tokens import TokensDocument, tasks_of
 
@@ -45,7 +45,7 @@ def entity_base(project_token: str, entity: Entity) -> str:
     tokens: dict[str, object] = dict(normalized_entity(entity))
     tokens["is_shot"] = bool(tokens["seq"])
     tokens["project"] = project_token
-    tokens["version"] = LAST_LABEL
+    tokens["version"] = LIVE_LABEL
     return get_base_name(build_filename(tokens))
 
 
@@ -83,7 +83,7 @@ def path_to_tokens(rel_parts: Sequence[str], episodes: Collection[str]) -> dict[
     else:
         return result
 
-    # The walk stops at the first missing or reserved folder (usd/, work/, last/); what was read stays.
+    # The walk stops at the first missing or reserved folder (usd/, work/, live/); what was read stays.
     for key in (*entity_keys, "step", "task", "variant"):
         if not rest or rest[0] in RESERVED_DIRS:
             return result

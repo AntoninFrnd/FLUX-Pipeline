@@ -63,7 +63,7 @@ def _fake_hou(shown):
     return hou, state
 
 
-SHOT = {"seq": "010", "shot": "0020", "last": "C:\\p\\last\\proj_sq010_sh0020_stage_last.usda",
+SHOT = {"seq": "010", "shot": "0020", "live": "C:\\p\\live\\proj_sq010_sh0020_stage_live.usda",
         "files": {}, "range": [1001, 1080], "fps": 24.0}
 
 
@@ -74,7 +74,7 @@ class RefreshFromFlux(unittest.TestCase):
         self.reloaded: list = []
         self.ns["_get"] = lambda path, **kw: {"shots": [SHOT]}
         self.ns["_reload"] = lambda node: self.reloaded.append(node)
-        self.node = _Node(project="proj", seq="010", shot="0020", version="last",
+        self.node = _Node(project="proj", seq="010", shot="0020", version="live",
                           frame_rangex=1001, frame_rangey=1050, fps=24.0, follow_range=1,
                           resolved_path="old", status_msg="")
 
@@ -88,7 +88,7 @@ class RefreshFromFlux(unittest.TestCase):
         res, state = self._run(shown=(1001, 1050))
         self.assertEqual(res, "timeline")
         self.assertEqual((self.node.evalParm("frame_rangex"), self.node.evalParm("frame_rangey")), (1001, 1080))
-        self.assertEqual(self.node.evalParm("resolved_path"), "C:/p/last/proj_sq010_sh0020_stage_last.usda")
+        self.assertEqual(self.node.evalParm("resolved_path"), "C:/p/live/proj_sq010_sh0020_stage_live.usda")
         self.assertEqual(self.reloaded, [self.node])
         self.assertEqual(state["range"], (1001, 1080))
         self.assertIn("1001-1080", self.node.evalParm("status_msg"))

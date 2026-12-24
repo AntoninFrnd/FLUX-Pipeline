@@ -1,4 +1,4 @@
-"""ImportResolver over a fake publish store: folders vNNN/ and last/ in a temp project."""
+"""ImportResolver over a fake publish store: folders vNNN/ and live/ in a temp project."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ _BASE = "proj_char_cecile_rig_rigging_main"
 
 
 class FakeStore:
-    """Publish folder = <project>/assets/<type>/<name>/<step>/<task>/<variant>; LAST = last/<base>_last.<ext>."""
+    """Publish folder = <project>/assets/<type>/<name>/<step>/<task>/<variant>; LIVE = live/<base>_live.<ext>."""
 
     def publish_folder(self, project_path, file_name):
         parts = file_name.split("_")
@@ -26,14 +26,14 @@ class FakeStore:
             return None
         return project_path.joinpath("assets", parts[1], parts[2], parts[3], parts[4], parts[5])
 
-    def last_extensions(self, folder, base):
-        last = folder / "last"
+    def live_extensions(self, folder, base):
+        live = folder / "live"
         return (
-            sorted(self.split_published_name(f.name)[1] for f in last.glob(f"{base}_last.*")) if last.is_dir() else []
+            sorted(self.split_published_name(f.name)[1] for f in live.glob(f"{base}_live.*")) if live.is_dir() else []
         )
 
-    def last_target(self, folder, base, extension):
-        target = folder / "last" / f"{base}_last{extension}"
+    def live_target(self, folder, base, extension):
+        target = folder / "live" / f"{base}_live{extension}"
         return target if target.exists() else None
 
     def version_dirs(self, folder):
@@ -67,7 +67,7 @@ class Resolver(unittest.TestCase):
         return file
 
     def test_nothing_published(self):
-        self.assertEqual(self.resolver.available_versions(self.project, _ASSET), ["last"])
+        self.assertEqual(self.resolver.available_versions(self.project, _ASSET), ["live"])
         self.assertIn("does not exist", self.resolver.resolve(self.project, _ASSET)["error"])
         self.assertIn("Cannot resolve", self.resolver.resolve(self.project, {**_ASSET, "step": "nope"})["error"])
 
@@ -76,20 +76,20 @@ class Resolver(unittest.TestCase):
         self._write(f"v002/{_BASE}_v002.usd")
         self._write(f"v002/{_BASE}_v002.ma")
         self._write(f"v002/{_BASE}_v002.json")
-        self._write(f"last/{_BASE}_last.usd")
-        self.assertEqual(self.resolver.available_versions(self.project, _ASSET), ["last", "v002", "v001"])
+        self._write(f"live/{_BASE}_live.usd")
+        self.assertEqual(self.resolver.available_versions(self.project, _ASSET), ["live", "v002", "v001"])
 
         v002 = self.resolver.resolve(self.project, _ASSET, "V002")
         self.assertEqual((v002["ok"], v002["ext"]), (True, ".usd"))
-        last = self.resolver.resolve(self.project, _ASSET)
-        self.assertTrue(str(last["path"]).endswith(f"{_BASE}_last.usd"))
+        live = self.resolver.resolve(self.project, _ASSET)
+        self.assertTrue(str(live["path"]).endswith(f"{_BASE}_live.usd"))
         self.assertIn("File not found", self.resolver.resolve(self.project, _ASSET, "v009")["error"])
         self.assertIn("Invalid version", self.resolver.resolve(self.project, _ASSET, "bogus")["error"])
 
     def test_a_sequence_in_the_newest_version(self):
         for frame in (1001, 1002, 1003):
             self._write(f"v001/{_BASE}_v001.{frame:04d}.exr")
-        result = self.resolver.resolve(self.project, _ASSET, "last")
+        result = self.resolver.resolve(self.project, _ASSET, "live")
         self.assertTrue(result["is_sequence"])
         self.assertEqual((result["first"], result["last"]), (1001, 1003))
         self.assertTrue(str(result["frame_pattern"]).endswith(f"{_BASE}_v001.%04d.exr"))
@@ -110,9 +110,9 @@ class Resolver(unittest.TestCase):
     def test_cache_keeps_a_scan_until_cleared(self):
         cache = TtlCache()
         resolver = ImportResolver(FakeStore(), lambda _project: {}, lambda: self.root, cache)
-        self.assertEqual(resolver.available_versions(self.project, _ASSET), ["last"])
+        self.assertEqual(resolver.available_versions(self.project, _ASSET), ["live"])
         self._write(f"v001/{_BASE}_v001.usd")
-        self.assertEqual(resolver.available_versions(self.project, _ASSET), ["last"])
+        self.assertEqual(resolver.available_versions(self.project, _ASSET), ["live"])
         cache.clear()
         self.assertEqual(resolver.available_versions(self.project, _ASSET), ["v001"])
 

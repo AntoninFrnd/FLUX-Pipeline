@@ -16,7 +16,7 @@
 # Publish local : trois etapes, une commande chacune.
 #   select  -> choisit la source, calcule le nom FLUX
 #   resolve -> trouve le dossier de destination
-#   publish -> copie versionnee (vNNN + last) + logs dans ce dossier
+#   publish -> copie versionnee (vNNN + live) + logs dans ce dossier
 # La copie reutilise le chemin resolu (lien de donnees), jamais recalcule.
 # Le contexte (projet, utilisateur) est donne par FLUX au lancement.
 

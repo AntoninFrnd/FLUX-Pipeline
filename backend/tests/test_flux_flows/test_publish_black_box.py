@@ -55,16 +55,16 @@ class PublishBlackBox(unittest.TestCase):
         return asyncio.run(scenario())
 
     def test_publish_maya_flow_calls_the_runner_in_a_thread(self) -> None:
-        last = self.project / "publish" / "last" / "demo_char_chair_geo_modeling_main_last.ma"
+        live = self.project / "publish" / "live" / "demo_char_chair_geo_modeling_main_live.ma"
         ver = self.project / "publish" / "v003" / "demo_char_chair_geo_modeling_main_v003.ma"
-        for p in (last, ver):
+        for p in (live, ver):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text("x")
         seen = {}
 
         def runner(**kwargs):
             seen.update(kwargs, thread=threading.current_thread().name)
-            return last
+            return live
 
         cmds = FakeCmds()
         saved = install_fake_maya(cmds)
@@ -81,7 +81,7 @@ class PublishBlackBox(unittest.TestCase):
         self.assertTrue(seen["thread"].startswith("flux-flows"), seen["thread"])
         self.assertEqual((seen["base_name"], seen["extension"], seen["port"], seen["description"], seen["user"]),
                          ("demo_char_chair_geo_modeling_main", ".ma", srv.port, "retopo", "ADAM"))
-        self.assertEqual(outputs, {"path": str(last), "version": 3, "files": [str(last)], "warnings": []})
+        self.assertEqual(outputs, {"path": str(live), "version": 3, "files": [str(live)], "warnings": []})
 
     def test_houdini_session_on_another_instance_is_refused(self) -> None:
         hou = FakeHou()
@@ -94,7 +94,7 @@ class PublishBlackBox(unittest.TestCase):
                                                                  "format": ".abc"})
             runner.assert_not_called()
             self.assertIn("publie dans le Houdini choisi", rec["nodes"]["pub"]["error"])
-            runner.return_value = {"ok": True, "path": str(self.project / "publish" / "last" / "demo_sq010_sh0010_fx_cache_main_last.abc"),
+            runner.return_value = {"ok": True, "path": str(self.project / "publish" / "live" / "demo_sq010_sh0010_fx_cache_main_live.abc"),
                                    "version": 7}
             with mock.patch("core.dcc_instances.resolve_port", return_value=srv.port):
                 rec, outputs = self._run(_shipped("publish_houdini"), {"name": "cache", "node": "/out/cache",

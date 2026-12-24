@@ -30,7 +30,7 @@ class ResolvePublishPath(unittest.TestCase):
 
     def test_episode_adds_a_folder(self) -> None:
         self.assertEqual(
-            resolve_publish_path(self.project, "proj_ep001_sq010_sh0020_comp_comp_beauty_last.nk"),
+            resolve_publish_path(self.project, "proj_ep001_sq010_sh0020_comp_comp_beauty_live.nk"),
             self.project / "shots" / "001" / "010" / "0020" / "comp" / "comp" / "beauty")
 
     def test_unknown_shot_step_is_explained(self) -> None:

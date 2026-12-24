@@ -64,7 +64,7 @@ class MaybeConformTextureTests(unittest.TestCase):
 
     def test_on_but_non_texture_returns_none(self):
         with tempfile.TemporaryDirectory() as d:
-            scene = Path(d) / "CHAR_RIG_HERO_null_LAST.mb"
+            scene = Path(d) / "CHAR_RIG_HERO_null_LIVE.mb"
             scene.write_bytes(b"not an image")
             with mock.patch.dict("os.environ", {"FLUX_CONFORM_TX": "1"}, clear=False):
                 self.assertIsNone(_run_maybe_conform(scene))

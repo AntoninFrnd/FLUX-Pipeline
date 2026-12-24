@@ -24,7 +24,7 @@ from flux_core import StorageLocator
 
 # ADR 0097 asset name -> assets/{type}/{name}/{step}/{task}/{variant}; the project
 # slot must equal the project folder lowercased.
-_ASSET_FILE = "prodA_char_cecile_rig_rig_main_last.ma"
+_ASSET_FILE = "prodA_char_cecile_rig_rig_main_live.ma"
 _ASSET_REL = ("assets", "char", "cecile", "rig", "rig", "main")
 
 
@@ -58,7 +58,7 @@ class LocalStorageResolves(unittest.TestCase):
         proj = _project_at(root, "prodA")
         storage = LocalStorage(root)
 
-        shot_file = "prodA_sq010_sh0020_layout_layout_main_last.ma"
+        shot_file = "prodA_sq010_sh0020_layout_layout_main_live.ma"
         expected = resolve_publish_path(proj, shot_file)
         self.assertEqual(expected, proj / "shots" / "010" / "0020" / "layout" / "layout" / "main")
         self.assertEqual(Path(storage.resolve_dir("prodA", shot_file)), expected)

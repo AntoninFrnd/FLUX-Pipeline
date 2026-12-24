@@ -110,9 +110,9 @@ class EntitiesRoutes(_Routes):
 
 
 class LocationsRoutes(_Routes):
-    def test_resolve_last(self) -> None:
+    def test_resolve_live(self) -> None:
         body = self.get(f"/locations/{PROJECT}/asset/utah", step="geo")
-        self.assertIn("bricks_char_utah_geo_modeling_main_last.usda", body["path"])
+        self.assertIn("bricks_char_utah_geo_modeling_main_live.usda", body["path"])
         versions = self.get(f"/locations/{PROJECT}/asset/utah/versions", step="geo")["versions"]
         self.assertTrue(versions)
         self.assertEqual(body["version"], versions[-1])

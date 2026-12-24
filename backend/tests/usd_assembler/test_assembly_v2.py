@@ -64,7 +64,7 @@ class AssemblyV2(unittest.TestCase):
         self._tmp.cleanup()
 
     def _stage(self, name: str = "town") -> Usd.Stage:
-        return Usd.Stage.Open(str(av.assembly_dir(self.project, name) / "last" / f"proj_set_{name}_assembly_last.usda"))
+        return Usd.Stage.Open(str(av.assembly_dir(self.project, name) / "live" / f"proj_set_{name}_assembly_live.usda"))
 
     def test_create_add_and_compose(self) -> None:
         self.assertEqual(av.create_assembly(self.project, "town")["version"], "v001")
@@ -75,8 +75,8 @@ class AssemblyV2(unittest.TestCase):
         self.assertEqual(res["version"], "v002")
         self.assertEqual(res["entry"], av.assembly_dir(self.project, "town") / "v002" / f"{_BASE}_v002.usda")
         names = [(i["type"], i["name"], i["version"]) for i in av.read_instances(self.project, "town")]
-        self.assertEqual(names, [("char", "utah_01", "last"), ("char", "utah_02", "last"),
-                                 ("props", "barrel_01", "last")])
+        self.assertEqual(names, [("char", "utah_01", "live"), ("char", "utah_02", "live"),
+                                 ("props", "barrel_01", "live")])
 
         stage = self._stage()
         root = stage.GetDefaultPrim()
@@ -86,8 +86,8 @@ class AssemblyV2(unittest.TestCase):
         inst = stage.GetPrimAtPath("/town/char/utah_01")
         self.assertTrue(inst.IsInstance())
         self.assertEqual(Usd.ModelAPI(inst).GetKind(), "component")
-        comp_last = self.project / "assets/char/utah/usd/component/last/proj_char_utah_component_last.usda"
-        comp_stage = Usd.Stage.Open(str(comp_last))
+        comp_live = self.project / "assets/char/utah/usd/component/live/proj_char_utah_component_live.usda"
+        comp_stage = Usd.Stage.Open(str(comp_live))
         self.assertEqual(inst.GetTypeName(), comp_stage.GetDefaultPrim().GetTypeName())   # SkelRoot kept
         meshes = [p for p in Usd.PrimRange(inst, Usd.TraverseInstanceProxies()) if p.IsA(UsdGeom.Mesh)]
         self.assertEqual(len(meshes), 1)
@@ -97,7 +97,7 @@ class AssemblyV2(unittest.TestCase):
         ref = contents.GetPrimAtPath("/town/char/utah_01").referenceList.prependedItems[0]
         # from assets/set/town/usd/assembly/v002/ up to assets/, then down to the component
         self.assertEqual(ref.assetPath,
-                         "../../../../../char/utah/usd/component/last/proj_char_utah_component_last.usda")
+                         "../../../../../char/utah/usd/component/live/proj_char_utah_component_live.usda")
 
         lib = build_library(self.project)
         town = next(a for a in lib["assemblies"] if a["name"] == "town")
@@ -148,10 +148,10 @@ class AssemblyV2(unittest.TestCase):
     def test_noop_edit_and_errors(self) -> None:
         av.create_assembly(self.project, "town")
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])
-        res = av.edit_assembly(self.project, "town", [{"op": "set_version", "all": True, "version": "last"}])
+        res = av.edit_assembly(self.project, "town", [{"op": "set_version", "all": True, "version": "live"}])
         self.assertTrue(res["unchanged"])
         for ops in ([{"op": "add", "component": "utah", "version": "v009"}],
-                    [{"op": "add", "component": "utah", "version": "LAST"}],
+                    [{"op": "add", "component": "utah", "version": "LIVE"}],
                     [{"op": "add", "component": "ghost"}],
                     [{"op": "remove", "name": "nope"}]):
             with self.assertRaises(ValueError):
@@ -180,7 +180,7 @@ class AssemblyV2(unittest.TestCase):
         self.assertEqual(tokens["name"]["town"], "set")
         self.assertEqual(av.assembly_dir(self.project, "town"),
                          self.project / "assets" / "set" / "town" / "usd" / "assembly")
-        self.assertTrue((av.assembly_dir(self.project, "town") / "last" / f"{_BASE}_last.usda").is_file())
+        self.assertTrue((av.assembly_dir(self.project, "town") / "live" / f"{_BASE}_live.usda").is_file())
 
         av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])
         lib = build_library(self.project)

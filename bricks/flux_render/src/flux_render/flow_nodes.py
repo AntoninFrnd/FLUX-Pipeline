@@ -1,6 +1,6 @@
 """Flows node pack of the farm renders (ADR 0067, ADR 0100 point 2): RenderShot renders a shot or a published USD.
 
-Flows loads this module when the host names it (``registry.use_packs``). The render is planned (LAST frozen to its
+Flows loads this module when the host names it (``registry.use_packs``). The render is planned (LIVE frozen to its
 vNNN, chunks of frames, husk command lines) and sent by the host, plugged with ``use_render_host``: the FLUX backend
 goes through the dispatcher of the pipe. Alone, the pack has nobody to plan a shot: the node says so. This is the only
 module of the brick that imports Flows: the node registry and the node contract.
@@ -83,7 +83,7 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "path",
             "Ou un USD publié à rendre (à la place du plan)",
             "Or a published USD to render (instead of the shot)",
-            "$FLUX/proj/shots/010/0010/usd/stage/last/proj_sq010_sh0010_stage_last.usda",
+            "$FLUX/proj/shots/010/0010/usd/stage/live/proj_sq010_sh0010_stage_live.usda",
         ),
         port(
             "frame_start",
@@ -138,8 +138,8 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         port(
             "freeze",
             "bool",
-            "Geler LAST -> vNNN avant le rendu (recommandé)",
-            "Freeze LAST -> vNNN before rendering (recommended)",
+            "Geler LIVE -> vNNN avant le rendu (recommandé)",
+            "Freeze LIVE -> vNNN before rendering (recommended)",
             True,
             default=True,
         ),
@@ -155,13 +155,13 @@ def simulate_render(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     simulate=simulate_render,
     shelf=99,
     aliases=["render", "rendu", "husk", "karma", "renderman", "farm", "tractor"],
-    doc_fr="Rend un plan (ou un USD publié) avec husk, Karma ou RenderMan : gèle LAST -> vNNN, une tâche par "
+    doc_fr="Rend un plan (ou un USD publié) avec husk, Karma ou RenderMan : gèle LIVE -> vNNN, une tâche par "
     "paquet de frames, images dans render/vNNN. Envoyé au dispatcher du pipe (local ou farm).",
-    doc_en="Renders a shot (or a published USD) with husk, Karma or RenderMan: freezes LAST -> vNNN, one task "
+    doc_en="Renders a shot (or a published USD) with husk, Karma or RenderMan: freezes LIVE -> vNNN, one task "
     "per chunk of frames, images in render/vNNN. Sent to the dispatcher of the pipe (local or farm).",
 )
 def render_shot(ctx: NodeContext, inputs: Values, params: Values) -> Values:
-    """Plan the render (freezing LAST), then send its job to the dispatcher."""
+    """Plan the render (freezing LIVE), then send its job to the dispatcher."""
     job, info = _render_plan(ctx, inputs, params, dry=False)
     for warning in info["warnings"]:
         ctx.log(warning, "warn")

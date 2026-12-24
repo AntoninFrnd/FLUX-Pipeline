@@ -14,7 +14,7 @@ from unittest import mock
 from pxr import Sdf, Usd, UsdSkel
 
 from core import tokens_store as tok
-from features.usd_assembler.component_auto import add_proposed, component_last
+from features.usd_assembler.component_auto import add_proposed, component_live
 from features.usd_export import AnimData, LightAsset, MeshData, SkeletonData, publish_light_asset
 from flux_naming import layout
 from flux_naming import tokens as naming_tokens
@@ -102,7 +102,7 @@ class ShotAnimPublish(unittest.TestCase):
         root = Sdf.Layer.FindOrOpen(str(res["version_root"]))
         self.assertEqual((root.startTimeCode, root.endTimeCode, root.timeCodesPerSecond),
                          (1001.0, 1003.0, 25.0))
-        self.assertEqual(res["root"], self.dest / "last" / f"{_SHOT_BASE}_last.usda")
+        self.assertEqual(res["root"], self.dest / "live" / f"{_SHOT_BASE}_live.usda")
         # No proxy for a motion (no render mesh): no stub file either.
         self.assertEqual(list(res["folder"].glob("*.proxy.usda")), [])
 
@@ -121,7 +121,7 @@ class ShotAnimPublish(unittest.TestCase):
         res = self._publish()
         stage = Usd.Stage.CreateInMemory()
         prim = stage.DefinePrim("/assets/dingo")
-        prim.GetReferences().AddReference(str(component_last(self.project, "dingo")))
+        prim.GetReferences().AddReference(str(component_live(self.project, "dingo")))
         prim.GetReferences().AddReference(str(res["root"]))
         skel = UsdSkel.Skeleton(stage.GetPrimAtPath("/assets/dingo/skel/Skeleton"))
         query = UsdSkel.Cache().GetSkelQuery(skel)
@@ -131,7 +131,7 @@ class ShotAnimPublish(unittest.TestCase):
     def test_the_rig_puts_its_weights_on_the_model_geometry(self) -> None:
         # ADR 0034: the rig layer overrides the model's mesh and its proxy with the skin.
         self.assertFalse([w for w in self.rig_res["warnings"] if "geo " in w], self.rig_res["warnings"])
-        stage = Usd.Stage.Open(str(component_last(self.project, "dingo")))
+        stage = Usd.Stage.Open(str(component_live(self.project, "dingo")))
         self.assertEqual(stage.GetPrimAtPath("/dingo").GetTypeName(), "SkelRoot")
         for path in ("/dingo/geo/render/body", "/dingo/geo/proxy/body"):
             binding = UsdSkel.BindingAPI(stage.GetPrimAtPath(path))
@@ -144,7 +144,7 @@ class ShotAnimPublish(unittest.TestCase):
 
     def test_the_rig_finds_the_geo_without_a_component(self) -> None:
         # Live 2026-09-26 (marie): geo published, no component created yet (ADR 0023):
-        # the rig reads the geo last/ itself, no warning, the proxy gets its weights.
+        # the rig reads the geo live/ itself, no warning, the proxy gets its weights.
         self._publish_asset("marie", "geo", _rig())
         res = self._publish_asset("marie", "rig", _skinned_rig())
         self.assertFalse([w for w in res["warnings"] if "geo " in w], res["warnings"])
@@ -199,7 +199,7 @@ class ShotAnimPublish(unittest.TestCase):
         self.assertEqual((item["seq"], item["shot"], item["step"], item["character"], item["name"],
                           item["variant"]), ("010", "0010", "anim", "dingo", "dingo", "main"))
         self.assertEqual(list(item["versions"]), ["v001", "v002"])
-        self.assertEqual(Path(item["last"]), self.dest / "last" / f"{_SHOT_BASE}_last.usda")
+        self.assertEqual(Path(item["live"]), self.dest / "live" / f"{_SHOT_BASE}_live.usda")
 
     def test_no_motion_is_refused(self) -> None:
         with self.assertRaises(ValueError):

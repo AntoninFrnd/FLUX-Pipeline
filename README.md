@@ -43,7 +43,7 @@ Small teams often run a film on a shared folder, a spreadsheet and `hero_rig_fin
 naming rules, versions and a tracking board, without asking you to run a server:
 
 * **Your project stays a normal folder**, on a local disk, a synced folder or a file server. Metadata is JSON by default.
-* **Nothing you publish is overwritten.** Each publish gets its own `vNNN/` folder, and `last/` follows the newest one.
+* **Nothing you publish is overwritten.** Each publish gets its own `vNNN/` folder, and `live/` follows the newest one.
 * **It is open and modular.** The pipeline is cut into small Python packages, each with a clear job. Take the whole
   app, or only the parts your pipeline is missing.
 
@@ -81,7 +81,7 @@ npm run dev
   </tr>
   <tr>
     <td><b>Production tracking.</b> Every shot and asset by department, with statuses, casting and assignments.</td>
-    <td><b>Versioned publishes.</b> <code>vNNN</code> and <code>last</code>, named from your rules.</td>
+    <td><b>Versioned publishes.</b> <code>vNNN</code> and <code>live</code>, named from your rules.</td>
   </tr>
   <tr>
     <td><img src="docs/images/flows_editor.png" alt="Flows: node editor for pipeline automation"></td>
@@ -214,7 +214,7 @@ Files never travel through the API: the app and the 3D software exchange paths, 
 assets/props/lantern/geo/modeling/main/
 ├── v001/lighthouse_props_lantern_geo_modeling_main_v001.usda
 ├── v002/lighthouse_props_lantern_geo_modeling_main_v002.usda
-├── last/lighthouse_props_lantern_geo_modeling_main_last.usda
+├── live/lighthouse_props_lantern_geo_modeling_main_live.usda
 └── modif_logs.json
 ```
 

@@ -54,9 +54,9 @@ class ProductionSyncNeverDestroys(_Base):
     def test_existing_files_are_preserved(self):
         asset = store.add_asset(self.data, "char", "hero")
         store.add_step(asset, "rig", step_tokens=["rig"])
-        step_dir = self.proj / "assets" / "char" / "hero" / "rig" / "rigging" / "main" / "last"
+        step_dir = self.proj / "assets" / "char" / "hero" / "rig" / "rigging" / "main" / "live"
         step_dir.mkdir(parents=True)
-        precious = step_dir / "proj_char_hero_rig_rigging_main_last.mb"
+        precious = step_dir / "proj_char_hero_rig_rigging_main_live.mb"
         precious.write_text("precious bytes")
 
         sync_production_to_disk(self.proj, self.data)

@@ -1,14 +1,14 @@
 """DestinationPreview: where a publish will land, read-only (the publisher's Destination card, ADR 0017).
 
 The token-resolved folder, the vNNN the next publish writes, and what already sits there, most telling first:
-the previous version of this format, the LAST of the other formats, then the newest of the rest.
+the previous version of this format, the LIVE of the other formats, then the newest of the rest.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from flux_naming.constants import LAST_LABEL
+from flux_naming.constants import LIVE_LABEL
 from flux_naming.naming import format_version
 
 from flux_publisher.core.ports import PublishStore
@@ -39,17 +39,17 @@ class DestinationPreview:
         *layered*: a USD publish made of several layers, written as vNNN/<base>.usd.
         """
         ext = ext if ext.startswith(".") else f".{ext}"
-        dest = self._store.resolve_folder(project_path, f"{base}_{LAST_LABEL}{ext}")
+        dest = self._store.resolve_folder(project_path, f"{base}_{LIVE_LABEL}{ext}")
         if dest is None:
             return None
 
         label = format_version(self._next_version(dest, base, ext, sequence or rendered, layered))
         entries = self._entries(dest)
-        last_name = f"{LAST_LABEL}/{base}_{LAST_LABEL}{ext}"
+        live_name = f"{LIVE_LABEL}/{base}_{LIVE_LABEL}{ext}"
         picked = self._most_telling(dest, base, ext, sequence, layered, entries)
 
         # What this publish writes is not "existing"; the rest fills the card, newest versions first.
-        written = {f"{label}/{base}_{label}{ext}", f"{label}/", last_name}
+        written = {f"{label}/{base}_{label}{ext}", f"{label}/", live_name}
         rest: list[str] = []
         for name in entries:
             if name not in picked and name not in written:
@@ -58,20 +58,20 @@ class DestinationPreview:
         while rest and len(picked) < MAX_SHOWN:
             picked.append(rest.pop(0))
 
-        last_prefix = f"{LAST_LABEL}/{base}_{LAST_LABEL}"
-        # The vNNN each shown LAST points to makes the lineage of each format readable.
+        live_prefix = f"{LIVE_LABEL}/{base}_{LIVE_LABEL}"
+        # The vNNN each shown LIVE points to makes the lineage of each format readable.
         existing_versions: dict[str, str | None] = {}
         for name in picked:
-            if name.startswith(last_prefix + "."):
-                extension = name[len(last_prefix) :]
-                existing_versions[name] = self._store.last_version_label(dest, base, extension)
+            if name.startswith(live_prefix + "."):
+                extension = name[len(live_prefix) :]
+                existing_versions[name] = self._store.live_version_label(dest, base, extension)
         return {
             "abs_path": str(dest),
             "rel_path": _relative(dest, project_path),
             "version": label,
             "sequence": sequence,
             "first": not entries,
-            "last_exists": last_name in entries,
+            "live_exists": live_name in entries,
             "existing": picked,
             "existing_versions": existing_versions,
             "more": len(rest),
@@ -90,11 +90,11 @@ class DestinationPreview:
         return max(file_version, self._store.highest_sequence_version(dest, base, ext)) + 1
 
     def _entries(self, dest: Path) -> list[str]:
-        """Entries of a publish folder as 'last/<file>' and 'vNNN/<file>' ('vNNN/' when empty), by name."""
+        """Entries of a publish folder as 'live/<file>' and 'vNNN/<file>' ('vNNN/' when empty), by name."""
         entries: list[str] = []
-        last_folder = dest / LAST_LABEL
-        if last_folder.is_dir():
-            entries += [f"{LAST_LABEL}/{name}" for name in self._listed_files(last_folder)]
+        live_folder = dest / LIVE_LABEL
+        if live_folder.is_dir():
+            entries += [f"{LIVE_LABEL}/{name}" for name in self._listed_files(live_folder)]
 
         for _version, folder in self._store.version_folders(dest):
             names = self._listed_files(folder)
@@ -112,7 +112,7 @@ class DestinationPreview:
     def _most_telling(
         self, dest: Path, base: str, ext: str, sequence: bool, layered: bool, entries: list[str]
     ) -> list[str]:
-        """The previous version of this format, then the LAST of the other formats."""
+        """The previous version of this format, then the LIVE of the other formats."""
         picked: list[str] = []
         if layered:
             previous = self._previous_layered_entry(dest, base, ext, entries)
@@ -121,10 +121,10 @@ class DestinationPreview:
         if previous and previous in entries:
             picked.append(previous)
 
-        for other in self._store.last_extensions(dest, base):
+        for other in self._store.live_extensions(dest, base):
             if other.lower() == ext.lower():
                 continue
-            name = f"{LAST_LABEL}/{base}_{LAST_LABEL}{other}"
+            name = f"{LIVE_LABEL}/{base}_{LIVE_LABEL}{other}"
             if name in entries and len(picked) < MAX_SHOWN:
                 picked.append(name)
 

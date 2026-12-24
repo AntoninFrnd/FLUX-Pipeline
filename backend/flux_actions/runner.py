@@ -106,7 +106,7 @@ def run_publish_action(
     """Publish a file via the action engine and return the destination path.
 
     Same inputs and same result as the legacy ``publish_file`` router call, but
-    routed through ``publish.yml``. Returns the LAST path on success, else None.
+    routed through ``publish.yml``. Returns the LIVE path on success, else None.
     ``on_diff`` receives buffer diffs for a future front; it may be omitted.
     """
     query = _build_publish_query(project_path, user, project_name, logger, on_diff)
@@ -144,7 +144,7 @@ def run_maya_publish_action(
     Runs publish_maya.yml (select -> resolve -> export -> copy). The scene is
     exported to a temp file by the export step and copied by the same copy step
     the local publish uses. The temp export dir is always removed afterwards.
-    Returns the LAST path on success, else None.
+    Returns the LIVE path on success, else None.
     """
     context = {
         "project_path": str(project_path),
@@ -201,7 +201,7 @@ def run_houdini_publish_action(
 
     Runs publish_houdini.yml (select -> cook). The cook step reuses
     publish_houdini_rop whole: it reserves the
-    immutable vNNN, sets the ROP output, cooks into it and derives LAST.
+    immutable vNNN, sets the ROP output, cooks into it and derives LIVE.
     There is no temp file to clean up (Houdini writes direct-to-dest).
 
     Returns the same shape the legacy endpoint sends the front, so the endpoint

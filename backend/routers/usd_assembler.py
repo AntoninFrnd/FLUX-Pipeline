@@ -149,7 +149,7 @@ class ComponentSaveRequest(BaseModel):
 
 class ComponentCheckRequest(BaseModel):
     name: str
-    version: str = "last"
+    version: str = "live"
     active: dict[str, bool] = {}    # the importer's own toggles (never saved in the component)
     previous: dict[str, bool] | None = None   # toggles before the click (exclusivity winner)
     project: str | None = None
@@ -192,7 +192,7 @@ async def get_usd_asset(name: str, project: str | None = None) -> dict:
 def _component_result(res: dict | None) -> dict:
     if res is None:
         return {"ok": True, "changed": False, "version": None, "warnings": []}
-    return {"ok": True, "changed": True, "version": res["version"], "last": str(res["last"] or ""),
+    return {"ok": True, "changed": True, "version": res["version"], "live": str(res["live"] or ""),
             "warnings": res.get("warnings", [])}
 
 
@@ -279,7 +279,7 @@ def _assembly_result(res: dict | None) -> dict:
     if not res or not res.get("version"):
         return {"ok": True, "changed": False, "version": None, "warnings": (res or {}).get("warnings", [])}
     return {"ok": True, "changed": True, "version": res["version"],
-            "last": str(res.get("last") or ""), "warnings": res.get("warnings", [])}
+            "live": str(res.get("live") or ""), "warnings": res.get("warnings", [])}
 
 
 @router.post("/assembly/create")
@@ -327,7 +327,7 @@ class LayoutPublishRequest(BaseModel):
 
 @router.post("/assembly/layout/publish")
 async def publish_usd_assembly_layout(req: LayoutPublishRequest) -> dict:
-    """Read instance placements from the open DCC, publish the layout vNNN + LAST,
+    """Read instance placements from the open DCC, publish the layout vNNN + LIVE,
     then a new assembly version pinned on it."""
     _, project_path = _resolve_project(req.project)
     dcc = req.dcc.lower()
@@ -403,5 +403,5 @@ async def generate_usd_shot(req: ShotStageRequest) -> dict:
         log.exception("shot stage failed")
         raise HTTPException(status_code=400, detail=str(exc))
     return {"ok": True, "changed": bool(res["version"]), "version": res["version"],
-            "last": str(res["last"]) if res["last"] and Path(res["last"]).is_file() else "",
+            "live": str(res["live"]) if res["live"] and Path(res["live"]).is_file() else "",
             "warnings": res["warnings"], "auto_cast": res["auto_cast"]}

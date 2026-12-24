@@ -193,24 +193,24 @@ async def _maybe_conform_texture(dest: Path, loop: asyncio.AbstractEventLoop) ->
 async def _maybe_generate_proxy(dest: Path, loop: asyncio.AbstractEventLoop) -> str | None:
     """Proxy layer of this publish (purpose=proxy), or None when the flag is off.
 
-    Authored beside the IMMUTABLE version, never beside LAST: the asset
-    references the proxy layer, and a LAST pointer must stay a pointer. The publish
+    Authored beside the IMMUTABLE version, never beside LIVE: the asset
+    references the proxy layer, and a LIVE pointer must stay a pointer. The publish
     hook (features/usd/publish_hooks) usually wrote it already, in which
     case this only reports its path back to the UI.
     """
-    from core.publish_store import last_pointer as lp  # noqa: PLC0415 - loaded on use
+    from core.publish_store import live_pointer as lp  # noqa: PLC0415 - loaded on use
     from features.usd.api import generate_proxy_layer, is_usd_asset, proxy_sibling  # noqa: PLC0415 - loads pxr
     from flux_actions.switch import proxy_usd_enabled  # noqa: PLC0415 - loads pxr
 
     dest = Path(dest)
     if not proxy_usd_enabled() or not is_usd_asset(dest):
         return None
-    # A LAST pointer layer is not a source: follow it to the version it targets.
+    # A LIVE pointer layer is not a source: follow it to the version it targets.
     source = dest
     stem, ext, _role = lp.parse_published_name(dest.name)
     # The pointer module is not typed yet (USD rewrite), hence the cast.
-    read_last = cast("Callable[[Path, str, str], dict[str, Any] | None]", lp.read_last)  # pyright: ignore[reportUnknownMemberType]
-    info = await loop.run_in_executor(None, lambda: read_last(dest.parent, stem.rsplit("_", 1)[0], ext))
+    read_live = cast("Callable[[Path, str, str], dict[str, Any] | None]", lp.read_live)  # pyright: ignore[reportUnknownMemberType]
+    info = await loop.run_in_executor(None, lambda: read_live(dest.parent, stem.rsplit("_", 1)[0], ext))
     if info and info.get("target"):
         target = dest.parent / str(info["target"])
         if target.is_file():

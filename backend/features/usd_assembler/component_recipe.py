@@ -184,11 +184,11 @@ def normalize(recipe: dict, available: list[str]) -> dict:
             if not raw.get("base"):
                 raise ValueError(f"{fid} : publish sans base")
             version = str(raw.get("version") or "latest")
-            if version not in ("latest", "last") and not _VERSION_RE.fullmatch(version):
+            if version not in ("latest", "live") and not _VERSION_RE.fullmatch(version):
                 raise ValueError(f"{fid} : version invalide {version!r}")
             f.update(base=str(raw["base"]), task=str(raw.get("task") or ""),
                      variant=str(raw.get("variant") or ""),
-                     version="latest" if version == "last" else version)
+                     version="latest" if version == "live" else version)
             fmt = str(raw.get("format") or "usd").lower()
         elif source == "manual":
             path = str(raw.get("path") or "").replace("\\", "/")

@@ -69,7 +69,7 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(token["type"]["tokens"], "type")
         self.assertEqual(token["seq"]["tokens"], "seq")
         self.assertIsNone(token["task"]["tokens"])
-        self.assertEqual(token["level"]["choices"], ["publish", "last", "entity"])
+        self.assertEqual(token["level"]["choices"], ["publish", "live", "entity"])
 
     def test_default_is_the_first_choice(self):
         for spec in registry.all_nodes():
@@ -184,9 +184,9 @@ class CopyIntoFolderTest(_FsCase):
         src = self.write("a.txt", "A")
         out = self.call("action.copy", {"source": str(src), "dest": "deliv"}, {"dest_is": "folder"})
         self.assertEqual(Path(out["path"]), self.project / "deliv" / "a.txt")
-        self.write("pub/LAST/x.usd")
-        out = self.call("action.copy", {"source": "pub/LAST", "dest": "out/pub"}, {"dest_is": "folder"})
-        self.assertTrue((self.project / "out/pub/LAST/x.usd").is_file())
+        self.write("pub/LIVE/x.usd")
+        out = self.call("action.copy", {"source": "pub/LIVE", "dest": "out/pub"}, {"dest_is": "folder"})
+        self.assertTrue((self.project / "out/pub/LIVE/x.usd").is_file())
 
     def test_file_mode_and_make_dirs_off(self):
         src = self.write("a.txt", "A")
@@ -334,19 +334,19 @@ class TokenPathTest(_FsCase):
         with self.assertRaises(NodeError):        # no step
             self.call("data.token_path", {}, {"type": "char", "name": "hero"})
 
-    def test_asset_entity_and_last(self):
+    def test_asset_entity_and_live(self):
         out = self.call("data.token_path", {}, {"name": "hero", "level": "entity"})
         self.assertEqual(Path(out["path"]), self.project / "assets" / "char" / "hero")
-        params = {"name": "hero", "step": "geo", "level": "last"}
+        params = {"name": "hero", "step": "geo", "level": "live"}
         self.assertEqual(self.call("data.token_path", {}, params), {"path": "", "dir": "", "exists": False})
         out = self.call("data.token_path", {}, {**params, "ext": ".usd"})
         self.assertEqual(Path(out["path"]).relative_to(self.project).as_posix(),
-                         "assets/char/hero/geo/modeling/main/last/demo_char_hero_geo_modeling_main_last.usd")
+                         "assets/char/hero/geo/modeling/main/live/demo_char_hero_geo_modeling_main_live.usd")
         self.assertFalse(out["exists"])
-        last = self.write("assets/char/hero/geo/modeling/main/last/demo_char_hero_geo_modeling_main_last.usd",
+        live = self.write("assets/char/hero/geo/modeling/main/live/demo_char_hero_geo_modeling_main_live.usd",
                           "#usda 1.0")
         out = self.call("data.token_path", {}, {**params, "ext": "usd"})
-        self.assertEqual((Path(out["path"]), out["exists"]), (last, True))
+        self.assertEqual((Path(out["path"]), out["exists"]), (live, True))
 
     def test_shot(self):
         params = {"mode": "shot", "seq": "010", "shot": "0020", "step": "anim"}
@@ -356,8 +356,8 @@ class TokenPathTest(_FsCase):
         self.assertEqual(Path(out["path"]), self.project / "shots/010/0020")
         out = self.call("data.token_path", {}, {"mode": "shot", "seq": "020", "shot": "0010", "level": "entity"})
         self.assertEqual(Path(out["path"]), self.project / "shots/001/020/0010")      # episode from the seq token
-        out = self.call("data.token_path", {}, {**params, "level": "last", "ext": "usd"})
-        self.assertEqual(Path(out["path"]).name, "demo_sq010_sh0020_anim_blocking_main_last.usd")
+        out = self.call("data.token_path", {}, {**params, "level": "live", "ext": "usd"})
+        self.assertEqual(Path(out["path"]).name, "demo_sq010_sh0020_anim_blocking_main_live.usd")
         with self.assertRaises(NodeError):
             self.call("data.token_path", {}, {"mode": "shot", "seq": "010", "step": "anim"})
 
@@ -405,7 +405,7 @@ class TokenPathModeTest(_FsCase):
         self.assertFalse({"seq", "shot", "ext"} & asset)
         self.assertTrue({"seq", "shot", "step", "task", "variant", "project"} <= shot)
         self.assertFalse({"type", "name"} & shot)
-        self.assertIn("ext", shown({"level": "last"}))
+        self.assertIn("ext", shown({"level": "live"}))
         self.assertIn("type", shown({"mode": "${mode}"}))     # templated: everything shown
         when = {p["name"]: p["when"] for p in spec.to_dict()["params"]}
         self.assertEqual(when["seq"], {"param": "mode", "in": ["shot"]})

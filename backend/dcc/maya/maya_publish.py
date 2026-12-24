@@ -48,7 +48,7 @@ def publish(
       4. Export scene to temp directory
       5. Call publish_core.publish_file()
       6. Clean up temp directory
-    Returns the destination LAST path on success, None on failure.
+    Returns the destination LIVE path on success, None on failure.
     """
     if not _IN_MAYA:
         log.error("publish: not running inside Maya")

@@ -39,9 +39,9 @@ class MontageExport(unittest.TestCase):
         self.dest.mkdir()
         pub = self.root / "shots/001/0010/anim/capture/main"
         (pub / "v001").mkdir(parents=True)
-        (pub / "last").mkdir()
+        (pub / "live").mkdir()
         (pub / "v001" / "a_v001.png").write_bytes(b"png")
-        (pub / "last" / "a_last.png").write_bytes(b"png")
+        (pub / "live" / "a_live.png").write_bytes(b"png")
         self.media = RefMedia(NoTokens(), MemoryLog(), lambda project, rel: project / rel)
         self.media.deposit(self.root, "shots/001/0020/layout", "l.mp4", b"mp4", "ADAM")
         self.clips = [
@@ -53,7 +53,7 @@ class MontageExport(unittest.TestCase):
                     "step": "anim",
                     "label": "Animation",
                     "rel_path": "shots/001/0010/anim/capture/main",
-                    "file": "last/a_last.png",
+                    "file": "live/a_live.png",
                     "source": "publish",
                 },
             },
@@ -65,7 +65,7 @@ class MontageExport(unittest.TestCase):
                     "step": "layout",
                     "label": "Layout",
                     "rel_path": "shots/001/0020/layout",
-                    "file": "last.mp4",
+                    "file": "live.mp4",
                     "source": "ref",
                 },
             },
@@ -96,7 +96,7 @@ class MontageExport(unittest.TestCase):
                 "seq": "S",
                 "shot": "X",
                 "frames": 10,
-                "media": {"step": "anim", "rel_path": "..", "file": "last/a_last.png", "source": "publish"},
+                "media": {"step": "anim", "rel_path": "..", "file": "live/a_live.png", "source": "publish"},
             }
         ]
         r = montage_export.export_montage(self.media, self.root, clips, 24, str(self.dest), "x", mov=False)

@@ -55,7 +55,7 @@ PUBLISH_INFO_KEYS = (
     *("version", "file_type", "ext", "file", "path"),
 )
 
-_ITERATION_RE = re.compile(r"_(last|v\d+)$")
+_ITERATION_RE = re.compile(r"_(live|v\d+)$")
 
 Record = dict[str, Any]
 

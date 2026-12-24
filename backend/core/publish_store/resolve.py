@@ -38,7 +38,7 @@ def _check_tokens(project_path: Path, parsed: FileTokens) -> str | None:
 def resolve_publish_path(project_path: Path, filename: str) -> Path | None:
     """Return the destination folder for *filename* inside *project_path*.
 
-    The {variant} folder of the template, which holds vNNN/ and last/:
+    The {variant} folder of the template, which holds vNNN/ and live/:
       asset: <project>/assets/{type}/{name}/{step}/{task}/{variant}
       shot:  <project>/shots/[{ep}/]{seq}/{shot}/{step}/{task}/{variant}
     None when *filename* is unparseable or its tokens do not belong to the project.

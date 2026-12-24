@@ -8,9 +8,9 @@
 #   assets/set/{name}/usd/assembly/vNNN/<base>_payload.usda  sublayers: layout vNNN (if any) > contents
 #   assets/set/{name}/usd/assembly/vNNN/<base>_contents.usda /{name}/{type}/{instance} kind=component,
 #                                                            instanceable, reference -> component
-#   assets/set/{name}/usd/assembly/last/<base>_last.usda     pointer layer (ADR 0017)
+#   assets/set/{name}/usd/assembly/live/<base>_live.usda     pointer layer (ADR 0017)
 # The placement comes from the layout product of the same set (layout_publish.py); each
-# assembly version pins the layout vNNN its last/ points at. Every edit writes a new
+# assembly version pins the layout vNNN its live/ points at. Every edit writes a new
 # version so a shot can freeze one. Paths are relative (ADR 0025).
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from core.logger import get_logger
 from flux_naming import layout
-from flux_naming.constants import LAST_LABEL, PRODUCT_ASSEMBLY, PRODUCT_LAYOUT
+from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_LAYOUT
 from flux_naming.naming import build_product_filename, get_base_name, is_version_label, project_token, validate_token
 
 from .component_auto import COMPONENT_EXT, SET_TYPE, _rel, component_dir, component_base
@@ -40,14 +40,14 @@ def _entity(project_path: str | Path, name: str) -> dict:
 
 
 def _product(project_path: str | Path, name: str, product: str) -> tuple[Path, str]:
-    """(product dir, last_pointer base) of a product of set *name*."""
+    """(product dir, live_pointer base) of a product of set *name*."""
     entity = _entity(project_path, name)
     return (layout.product_dir(Path(project_path), entity, product),
             get_base_name(build_product_filename(entity, product)))
 
 
 def assembly_dir(project_path: str | Path, name: str) -> Path:
-    """``assets/set/{name}/usd/assembly``: the folder of its vNNN/ and last/."""
+    """``assets/set/{name}/usd/assembly``: the folder of its vNNN/ and live/."""
     return _product(project_path, name, PRODUCT_ASSEMBLY)[0]
 
 
@@ -102,23 +102,23 @@ def assembly_versions(parent: Path, base: str) -> list[str]:
 
 
 def current_entry(project_path: str | Path, name: str) -> Path | None:
-    """Entry layer of the version last/ points at (else the highest vNNN)."""
-    from core.publish_store import last_pointer as lp
+    """Entry layer of the version live/ points at (else the highest vNNN)."""
+    from core.publish_store import live_pointer as lp
 
     parent, base = _product(project_path, name, PRODUCT_ASSEMBLY)
     versions = assembly_versions(parent, base)
-    label = (lp.read_last(parent, base, ASSEMBLY_EXT) or {}).get("version")
+    label = (lp.read_live(parent, base, ASSEMBLY_EXT) or {}).get("version")
     version = label if label in versions else (versions[-1] if versions else None)
     return version_entry(parent, base, version) if version else None
 
 
 def pinned_layout(project_path: str | Path, name: str) -> Path | None:
-    """Layout file a new assembly version sublayers: the vNNN the layout last/ points at
+    """Layout file a new assembly version sublayers: the vNNN the layout live/ points at
     (frozen, ADR 0017)."""
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
 
     folder, base = _product(project_path, name, PRODUCT_LAYOUT)
-    version = (lp.read_last(folder, base, ASSEMBLY_EXT) or {}).get("version")
+    version = (lp.read_live(folder, base, ASSEMBLY_EXT) or {}).get("version")
     if not version:
         return None
     path = folder / version / f"{base}_{version}{ASSEMBLY_EXT}"
@@ -130,19 +130,19 @@ def pinned_layout(project_path: str | Path, name: str) -> Path | None:
 def _require_component(project_path: Path, component: str, version: str) -> Path:
     target = _component_target(project_path, component, version)
     if not target.is_file():
-        raise ValueError(f"component {component} {version or LAST_LABEL} introuvable (generer le component d'abord)")
+        raise ValueError(f"component {component} {version or LIVE_LABEL} introuvable (generer le component d'abord)")
     return target
 
 
 def _component_target(project_path: Path, component: str, version: str) -> Path:
-    """last/ pointer or vNNN entry of the component of asset *component*."""
-    from core.publish_store import last_pointer as lp
+    """live/ pointer or vNNN entry of the component of asset *component*."""
+    from core.publish_store import live_pointer as lp
 
     parent, base = component_dir(project_path, component), component_base(project_path, component)
     if parent is None:
         raise ValueError(f"asset inconnu : {component!r}")
-    if version in ("", LAST_LABEL):
-        return lp.last_path(parent, base, COMPONENT_EXT)
+    if version in ("", LIVE_LABEL):
+        return lp.live_path(parent, base, COMPONENT_EXT)
     if not is_version_label(version):
         raise ValueError(f"version invalide : {version!r}")
     return parent / version / f"{base}_{version}{COMPONENT_EXT}"
@@ -192,10 +192,10 @@ def _find(instances: list[dict], name: str) -> dict:
 def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) -> tuple[list[dict], list[str]]:
     """Apply edit *ops* to a copy of *instances*. Returns (instances, warnings).
 
-    ops: {"op": "add", "component", "count"=1, "version"="last"} |
+    ops: {"op": "add", "component", "count"=1, "version"="live"} |
          {"op": "remove", "name"} | {"op": "duplicate", "name"} |
          {"op": "rename", "name", "new_name"} |
-         {"op": "relink", "name", "component", "version"="last"} |
+         {"op": "relink", "name", "component", "version"="live"} |
          {"op": "set_version", "name" | "all": true, "version"} |
          {"op": "set_choice", "name", "set", "choice"} (variantSet of the component,
          "" = component default)
@@ -207,7 +207,7 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
         kind = op.get("op")
         if kind == "add":
             comp = str(op.get("component") or "")
-            version = str(op.get("version") or LAST_LABEL)
+            version = str(op.get("version") or LIVE_LABEL)
             _require_component(project, comp, version)
             type_ = _type_of(project, comp)
             for _ in range(max(1, min(int(op.get("count") or 1), 500))):
@@ -230,7 +230,7 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
         elif kind == "relink":
             inst = _find(out, str(op.get("name")))
             comp = str(op.get("component") or "")
-            version = str(op.get("version") or LAST_LABEL)
+            version = str(op.get("version") or LIVE_LABEL)
             _require_component(project, comp, version)
             inst.update(component=comp, version=version, type=_type_of(project, comp))
             dropped = set(inst.get("choices") or {})
@@ -255,7 +255,7 @@ def apply_ops(project_path: str | Path, instances: list[dict], ops: list[dict]) 
                 choices.pop(vset, None)
             inst["choices"] = choices
         elif kind == "set_version":
-            version = str(op.get("version") or LAST_LABEL)
+            version = str(op.get("version") or LIVE_LABEL)
             targets = out if op.get("all") else [_find(out, str(op.get("name")))]
             for inst in targets:
                 _require_component(project, inst["component"], version)
@@ -276,8 +276,8 @@ def _component_choices(project_path: Path, component: str, version: str) -> dict
     from .component_auto import entry_variant_sets
 
     entry = _component_target(project_path, component, version)
-    if entry.is_file() and entry.parent.name == LAST_LABEL:
-        # last/ is a pointer layer (ADR 0017): the recipe lives in the version it targets.
+    if entry.is_file() and entry.parent.name == LIVE_LABEL:
+        # live/ is a pointer layer (ADR 0017): the recipe lives in the version it targets.
         target = (read_layer_flux(entry) or {}).get("target")
         if target and (entry.parent / target).is_file():
             entry = entry.parent / target
@@ -380,7 +380,7 @@ def write_version(project_path: str | Path, name: str, instances: list[dict], *,
     *layout_path*: layout file to sublayer (default: the pinned layout, see pinned_layout).
     """
     from flux_naming.naming import format_version
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
     from core.publish_store.publish_layout import (
         discard_rendered_version, reserve_version, sequence_folder,
     )
@@ -400,9 +400,9 @@ def write_version(project_path: str | Path, name: str, instances: list[dict], *,
     except Exception:
         discard_rendered_version(parent, base, ASSEMBLY_EXT, ver, is_sequence=True)
         raise
-    last = lp.write_last(parent, base, ASSEMBLY_EXT, entry, ver, lp.MODE_LAYER, user=user)
+    live = lp.write_live(parent, base, ASSEMBLY_EXT, entry, ver, lp.MODE_LAYER, user=user)
     log.info("Assembly %s %s -> %s (%d instances)", name, version, folder, len(instances))
-    return {"version": version, "folder": folder, "entry": entry, "last": last,
+    return {"version": version, "folder": folder, "entry": entry, "live": live,
             "warnings": _layout_warnings(pinned, sanitize_token(name), instances)}
 
 

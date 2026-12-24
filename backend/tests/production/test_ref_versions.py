@@ -1,5 +1,5 @@
 # test_ref_versions.py - /ref versions come from the folder's modif log (retake 10).
-# Published media are read from {task}/{variant}/last/ and vNNN/ (ADR 0097).
+# Published media are read from {task}/{variant}/live/ and vNNN/ (ADR 0097).
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ class RefVersions(unittest.TestCase):
         ref_dir = self.root / self.rel / "ref"
         ref_dir.mkdir(parents=True)
         (ref_dir / "v001.mp4").write_bytes(b"old")
-        (ref_dir / "last.mp4").write_bytes(b"old")
+        (ref_dir / "live.mp4").write_bytes(b"old")
         rows = production_ref_media().versions(self.root, self.rel)
         self.assertEqual(len(rows), 1)
         self.assertFalse(rows[0]["logged"])
@@ -65,8 +65,8 @@ class RefVersions(unittest.TestCase):
         for n in versions:
             (root / f"v{n:03d}").mkdir(parents=True, exist_ok=True)
             (root / f"v{n:03d}" / f"{base}_v{n:03d}{ext}").write_bytes(b"x")
-        (root / "last").mkdir(parents=True, exist_ok=True)
-        (root / "last" / f"{base}_last{ext}").write_bytes(b"x")
+        (root / "live").mkdir(parents=True, exist_ok=True)
+        (root / "live" / f"{base}_live{ext}").write_bytes(b"x")
         return root
 
     def test_shot_previews_follow_step_order(self):
@@ -81,15 +81,15 @@ class RefVersions(unittest.TestCase):
     def test_shot_previews_fall_back_to_published_media(self):
         base = "p_sq010_sh0020_anim_capture_main"
         variant = self._publish("shots/010/0020/anim/capture/main", base, ".png", (1, 2))
-        (variant / "last" / "p_sq010_sh0020_anim_capture_main_last.ma").write_bytes(b"x")
+        (variant / "live" / "p_sq010_sh0020_anim_capture_main_live.ma").write_bytes(b"x")
         media = production_ref_media().shot_previews(self.root, "010", "0020", ["anim"])
         self.assertEqual(len(media), 1)
         m = media[0]
         self.assertEqual((m["source"], m["rel_path"], m["file"], m["version"], m["version_count"], m["kind"]),
-                         ("publish", "shots/010/0020/anim/capture/main", f"last/{base}_last.png", "v002", 2, "image"))
+                         ("publish", "shots/010/0020/anim/capture/main", f"live/{base}_live.png", "v002", 2, "image"))
         self.assertEqual(m["version_file"], f"v002/{base}_v002.png")
         self.assertEqual(production_ref_media().resolve_publish_file(self.root, m["rel_path"], m["file"]),
-                         (variant / "last" / f"{base}_last.png").resolve())
+                         (variant / "live" / f"{base}_live.png").resolve())
 
     def test_ref_drop_wins_over_publish(self):
         self._publish("shots/010/0020/anim/blocking/main", "a", ".mp4", (1,))
@@ -111,22 +111,22 @@ class RefVersions(unittest.TestCase):
         self.assertTrue(production_ref_media().resolve_file(self.root, rel, "v001.png").is_file())
         self.assertTrue(production_ref_media().resolve_publish_file(self.root, media[1]["rel_path"], "v001/a_v001.mp4").is_file())
 
-    def test_delete_version_repoints_last(self):
+    def test_delete_version_repoints_live(self):
         for n in ("a.mp4", "b.mp4", "c.mp4"):
             production_ref_media().deposit(self.root, self.rel, n, n.encode(), "TOM")
         ref_dir = self.root / self.rel / "ref"
         r = production_ref_media().delete_version(self.root, self.rel, "v003.mp4")
-        self.assertEqual((r["deleted"], r["last"]), ("v003.mp4", "last.mp4"))
+        self.assertEqual((r["deleted"], r["live"]), ("v003.mp4", "live.mp4"))
         self.assertFalse((ref_dir / "v003.mp4").exists())
-        self.assertEqual((ref_dir / "last.mp4").read_bytes(), b"b.mp4")      # newest remaining
+        self.assertEqual((ref_dir / "live.mp4").read_bytes(), b"b.mp4")      # newest remaining
         production_ref_media().delete_version(self.root, self.rel, "v001.mp4")
         production_ref_media().delete_version(self.root, self.rel, "v002.mp4")
-        self.assertEqual(list(ref_dir.glob("last.*")), [])                   # none left: cleared
+        self.assertEqual(list(ref_dir.glob("live.*")), [])                   # none left: cleared
         self.assertIsNone(production_ref_media().latest(self.root, self.rel))
 
-    def test_delete_refuses_last_and_escapes(self):
+    def test_delete_refuses_live_and_escapes(self):
         production_ref_media().deposit(self.root, self.rel, "a.mp4", b"a", "TOM")
-        for name in ("last.mp4", "../v001.mp4", "v001.exe", ""):
+        for name in ("live.mp4", "../v001.mp4", "v001.exe", ""):
             with self.assertRaises(ValueError):
                 production_ref_media().delete_version(self.root, self.rel, name)
         with self.assertRaises(ValueError):
@@ -135,19 +135,19 @@ class RefVersions(unittest.TestCase):
             production_ref_media().delete_version(self.root, self.rel, "v009.mp4")
         self.assertTrue((self.root / self.rel / "ref" / "v001.mp4").exists())
 
-    def test_restore_version_becomes_last(self):
+    def test_restore_version_becomes_live(self):
         production_ref_media().deposit(self.root, self.rel, "a.mp4", b"first", "TOM")
         production_ref_media().deposit(self.root, self.rel, "b.mp4", b"second", "TOM")
         r = production_ref_media().restore_version(self.root, self.rel, "v001.mp4", "ADAM")
         self.assertEqual(r["version"], "v003")
-        self.assertEqual((self.root / self.rel / "ref" / "last.mp4").read_bytes(), b"first")
+        self.assertEqual((self.root / self.rel / "ref" / "live.mp4").read_bytes(), b"first")
         self.assertEqual(production_ref_media().versions(self.root, self.rel)[0]["source_name"], "v001.mp4")
 
     def test_publish_stream_refuses_other_files(self):
         variant = self._publish("v", "scene", ".ma", (1,))
         self._publish("v", "img", ".png", (1,))
-        for rel, name in (("v", "last/scene_last.ma"), ("..", "last/x_last.png"), ("v", "../last/img_last.png"),
-                          ("v", "img_last.png"), ("v", "v002/img_v001.png"), ("v", "other/img_last.png")):
+        for rel, name in (("v", "live/scene_live.ma"), ("..", "live/x_live.png"), ("v", "../live/img_live.png"),
+                          ("v", "img_live.png"), ("v", "v002/img_v001.png"), ("v", "other/img_live.png")):
             with self.assertRaises(ValueError, msg=name):
                 production_ref_media().resolve_publish_file(self.root, rel, name)
         self.assertTrue(production_ref_media().resolve_publish_file(self.root, "v", "v001/img_v001.png").is_file())

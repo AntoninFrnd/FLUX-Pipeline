@@ -23,10 +23,10 @@ def _rel(project: Path, path: Path) -> str:
 
 
 def _publish_base(path: Path) -> tuple[str, str | None]:
-    """(publish base, vNNN or None) of a published file of a ``{variant}/{vNNN|last}/`` folder:
-    ``last/<base>_last.usda`` -> (base, None), ``v003/<base>_v003.usda``, ``v003/<base>.usda``
+    """(publish base, vNNN or None) of a published file of a ``{variant}/{vNNN|live}/`` folder:
+    ``live/<base>_live.usda`` -> (base, None), ``v003/<base>_v003.usda``, ``v003/<base>.usda``
     or the layer ``v003/<base>_model.usda`` -> (base, v003). ("", None) for any other name."""
-    from core.publish_store.last_pointer import parse_published_name
+    from core.publish_store.live_pointer import parse_published_name
     from flux_naming.naming import get_base_name, parse_filename, parse_version
 
     stem, _ext, _role = parse_published_name(path.name)
@@ -87,9 +87,9 @@ def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
     # 2. an asset step publish -> the asset (the component version that uses it, when it is a vNNN).
     if contrib and contrib["kind"] == "asset":
         name = contrib["name"]
-        last = ca.component_last(project, name)
-        if last is not None:
-            target = {"label": f"Asset {name} (last)", "rel_path": _rel(project, last), "what": "asset"}
+        live = ca.component_live(project, name)
+        if live is not None:
+            target = {"label": f"Asset {name} (live)", "rel_path": _rel(project, live), "what": "asset"}
             cver = _component_version_for(project, name, base, version) if version else None
             if cver:
                 entry = ca._version_entry(ca.component_dir(project, name), ca.component_base(project, name), cver)
@@ -98,9 +98,9 @@ def load_targets(project_path: str | Path, file: str | Path) -> dict[str, Any]:
     # 3. a shot step publish -> the shot stage.
     elif contrib and contrib["kind"] == "shot":
         parsed = parse_filename(base)
-        last = ss.last_file(project, parsed["seq"], parsed["shot"])
-        if last.is_file():
-            target = {"label": f"Shot {parsed['seq']} {parsed['shot']} (last)", "rel_path": _rel(project, last),
+        live = ss.live_file(project, parsed["seq"], parsed["shot"])
+        if live.is_file():
+            target = {"label": f"Shot {parsed['seq']} {parsed['shot']} (live)", "rel_path": _rel(project, live),
                       "what": "shot"}
     if target is None:
         return alone

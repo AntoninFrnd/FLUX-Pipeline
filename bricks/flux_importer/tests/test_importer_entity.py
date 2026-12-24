@@ -56,11 +56,11 @@ class PathToTokens(unittest.TestCase):
         without = path_to_tokens(["shots", "001", "010", "0020"], [])
         self.assertEqual((without["ep"], without["seq"], without["shot"]), ("", "001", "010"))
 
-    def test_last_folder_is_a_version_not_a_variant(self):
-        stops = path_to_tokens(["assets", "char", "cecile", "rig", "rigging", "last"], [])
+    def test_live_folder_is_a_version_not_a_variant(self):
+        stops = path_to_tokens(["assets", "char", "cecile", "rig", "rigging", "live"], [])
         self.assertEqual(stops["variant"], "")
-        reads = path_to_tokens(["assets", "char", "cecile", "rig", "rigging", "main", "last"], [])
-        self.assertEqual(reads["version"], "last")
+        reads = path_to_tokens(["assets", "char", "cecile", "rig", "rigging", "main", "live"], [])
+        self.assertEqual(reads["version"], "live")
 
     def test_other_roots_read_nothing(self):
         self.assertEqual(path_to_tokens(["other", "char"], [])["type"], "")

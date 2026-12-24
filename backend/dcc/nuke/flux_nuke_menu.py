@@ -28,7 +28,7 @@ BACKEND_PORT = 8765
 # Formats FLUX can publish from Nuke (Write formats + the comp script).
 NUKE_FORMATS = [".exr", ".dpx", ".tif", ".png", ".mov", ".nk"]
 DEFAULT_VARIANT = "main"
-LAST_LABEL = "last"
+LIVE_LABEL = "live"
 # Panel fields of the entity: an asset (type + name) or a shot ([ep] + seq + shot).
 ENTITY_FIELDS = ("type", "name", "ep", "seq", "shot", "step", "task", "variant")
 
@@ -178,7 +178,7 @@ def import_from_flux() -> None:
     import nuke  # noqa: PLC0415  only exists inside Nuke
 
     p = _entity_panel("FLUX — Importer")
-    p.addSingleLineInput("Version (last/v001)", LAST_LABEL)
+    p.addSingleLineInput("Version (live/v001)", LIVE_LABEL)
     if not p.show():
         return
 
@@ -192,7 +192,7 @@ def import_from_flux() -> None:
         {
             "project_name": project,
             **entity,
-            "version": p.value("Version (last/v001)").strip().lower() or LAST_LABEL,
+            "version": p.value("Version (live/v001)").strip().lower() or LIVE_LABEL,
         },
     )
     if result.get("ok"):

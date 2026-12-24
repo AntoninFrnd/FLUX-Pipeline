@@ -3,9 +3,9 @@
 # <dest> is the {variant} folder of the project template (flux_naming.layout.variant_dir):
 #   <dest>/vNNN/<base>_vNNN.ext        immutable version, written first (never overwritten)
 #   <dest>/vNNN/<frames>               a frame sequence or a multi-file version (layered USD)
-#   <dest>/last/<base>_last.ext        LAST derived from it: USD pointer layer, or copy + .flux.json
-#   <dest>/last/<base>_last.ext.link   LAST as a JSON pointer (heavy files, sequences)
-# See last_pointer.py for the three LAST forms and their classification.
+#   <dest>/live/<base>_live.ext        LIVE derived from it: USD pointer layer, or copy + .flux.json
+#   <dest>/live/<base>_live.ext.link   LIVE as a JSON pointer (heavy files, sequences)
+# See live_pointer.py for the three LIVE forms and their classification.
 #
 # One <dest> holds one base (project_type_name_step_task_variant). Each extension keeps its own
 # vNNN lineage, so a publish of .ma + .abc lands both in the same vNNN/ folder. Older layouts are
@@ -24,9 +24,9 @@ from typing import Any
 from flux_naming.naming import format_version, get_base_name, is_version_label, parse_version
 from flux_runtime.logs import get_logger
 
-from core.constants import DEFAULT_PADDING, LAST_LABEL
+from core.constants import DEFAULT_PADDING, LIVE_LABEL
 from core.paths import ensure_dir
-from core.publish_store import last_pointer as lp
+from core.publish_store import live_pointer as lp
 
 log = get_logger(__name__)
 
@@ -49,7 +49,7 @@ def version_dirs(dest_folder: Path) -> list[tuple[int, Path]]:
 
 
 def holds_publish(project_path: Path, rel: str) -> bool:
-    """True when <project>/<rel> is a published file or folder, or holds one (a file below a vNNN/ or last/).
+    """True when <project>/<rel> is a published file or folder, or holds one (a file below a vNNN/ or live/).
 
     Its name and place are written in the scenes and the USD files that use it: it is not renamed nor moved.
     """
@@ -63,9 +63,9 @@ def holds_publish(project_path: Path, rel: str) -> bool:
     return False
 
 
-def last_dir(dest_folder: Path) -> Path:
-    """The last/ folder of a variant folder."""
-    return lp.last_dir(dest_folder)
+def live_dir(dest_folder: Path) -> Path:
+    """The live/ folder of a variant folder."""
+    return lp.live_dir(dest_folder)
 
 
 def flat_version_path(dest_folder: Path, base: str, ver: int, ext: str, padding: int = DEFAULT_PADDING) -> Path:
@@ -134,8 +134,8 @@ def publish_into_layout(
     """Publish *source_path* (a single file) into *dest_folder*.
 
     1. The source is written as an immutable vNNN/<base>_vNNN.ext (temp + rename).
-    2. LAST is derived in last/: USD pointer layer, copy + .flux.json, or .link.
-    Returns (active_path, version): the LAST file, or the version file when LAST is a
+    2. LIVE is derived in live/: USD pointer layer, copy + .flux.json, or .link.
+    Returns (active_path, version): the LIVE file, or the version file when LIVE is a
     .link or could not be updated (locked). Raises OSError when the version write fails.
     """
     ext = lp.full_ext(source_path.name)
@@ -147,10 +147,10 @@ def publish_into_layout(
     version_path, ver = lp.write_version(source_path, dest_folder, base_name, ext, first, padding)
 
     mode = lp.classify(ext, lp.path_size(version_path), settings=settings)
-    last = lp.write_last(dest_folder, base_name, ext, version_path, ver, mode, user=user, padding=padding)
-    if last is None or last.name.endswith(lp.LINK_SUFFIX):
+    live = lp.write_live(dest_folder, base_name, ext, version_path, ver, mode, user=user, padding=padding)
+    if live is None or live.name.endswith(lp.LINK_SUFFIX):
         return version_path, ver
-    return last, ver
+    return live, ver
 
 
 def reserve_version(dest_folder: Path, base: str, ext: str, *, padding: int = DEFAULT_PADDING) -> int:
@@ -197,10 +197,10 @@ def finalize_rendered_version(
     user: str = "",
     padding: int = DEFAULT_PADDING,
 ) -> Path | None:
-    """Derive LAST once a writer has rendered version *ver* in place.
+    """Derive LIVE once a writer has rendered version *ver* in place.
 
     Single file: vNNN/<base>_vNNN.ext ; sequence: vNNN/ with *pattern* as the frame file
-    name. Returns the active path (LAST, or the version when LAST is a .link or locked), or
+    name. Returns the active path (LIVE, or the version when LIVE is a .link or locked), or
     None when the version is missing on disk (failed cook).
     """
     if is_sequence:
@@ -208,15 +208,15 @@ def finalize_rendered_version(
     else:
         version_path = flat_version_path(dest_folder, base, ver, ext, padding)
     if not version_path.exists() or (is_sequence and not any(version_path.iterdir())):
-        log.warning("Rendered version missing, LAST not updated: %s", version_path)
+        log.warning("Rendered version missing, LIVE not updated: %s", version_path)
         return None
 
     settings = lp.load_storage_settings(dest_folder)
     mode = lp.classify(ext, lp.path_size(version_path), is_sequence=is_sequence, settings=settings)
-    last = lp.write_last(dest_folder, base, ext, version_path, ver, mode, user=user, padding=padding, pattern=pattern)
-    if last is None or last.name.endswith(lp.LINK_SUFFIX):
+    live = lp.write_live(dest_folder, base, ext, version_path, ver, mode, user=user, padding=padding, pattern=pattern)
+    if live is None or live.name.endswith(lp.LINK_SUFFIX):
         return version_path
-    return last
+    return live
 
 
 def discard_rendered_version(
@@ -259,15 +259,15 @@ def rendered_problem(dest_folder: Path, base: str, ext: str, ver: int, *, is_seq
 
 
 def last_problem(dest_folder: Path, base: str, ext: str, ver: int) -> str:
-    """Why LAST does not give version *ver* after its publish, for the artist; empty when it does."""
-    info = lp.read_last(dest_folder, base, ext)
+    """Why LIVE does not give version *ver* after its publish, for the artist; empty when it does."""
+    info = lp.read_live(dest_folder, base, ext)
     if info is not None:
         # A version that cannot be read is not a proof, and a newer one is a colleague's publish.
-        last_version = parse_version(info["version"] or "")
-        if last_version is None or last_version >= ver:
+        live_version = parse_version(info["version"] or "")
+        if live_version is None or live_version >= ver:
             return ""
     return (
-        f"{format_version(ver)} est écrite, mais last n'a pas suivi : le fichier last est ouvert dans un logiciel. "
+        f"{format_version(ver)} est écrite, mais live n'a pas suivi : le fichier live est ouvert dans un logiciel. "
         "Ferme-le puis republie."
     )
 
@@ -282,7 +282,7 @@ def next_publish_version(dest_folder: Path, base: str, ext: str) -> int:
 
 
 def is_listed(name: str) -> bool:
-    """False for LAST sidecars and in-flight temp files."""
+    """False for LIVE sidecars and in-flight temp files."""
     return not lp.is_temp_name(name) and lp.parse_published_name(name)[2] != "meta"
 
 
@@ -292,13 +292,13 @@ def _base_of(name: str) -> str:
 
 
 def published_files(folder: Path, base: str | None = None) -> Generator[Path, None, None]:
-    """Yield the published data files of *folder*: last/ entries, then each vNNN/ file.
+    """Yield the published data files of *folder*: live/ entries, then each vNNN/ file.
 
     With *base*, only the files of that base. Frames of a sequence are yielded too.
     """
-    last = last_dir(folder)
-    if last.is_dir():
-        for path in sorted(last.iterdir()):
+    live = live_dir(folder)
+    if live.is_dir():
+        for path in sorted(live.iterdir()):
             if path.is_file() and is_listed(path.name) and (base is None or _base_of(path.name) == base):
                 yield path
     for _, version_folder in version_dirs(folder):
@@ -307,13 +307,13 @@ def published_files(folder: Path, base: str | None = None) -> Generator[Path, No
                 yield path
 
 
-def last_extensions(folder: Path, base: str) -> list[str]:
-    """Extensions that have a LAST (file or .link) for *base*, sorted."""
-    stem = f"{base}_{LAST_LABEL}"
+def live_extensions(folder: Path, base: str) -> list[str]:
+    """Extensions that have a LIVE (file or .link) for *base*, sorted."""
+    stem = f"{base}_{LIVE_LABEL}"
     extensions: set[str] = set()
-    last = last_dir(folder)
-    if last.is_dir():
-        for path in last.glob(f"{stem}.*"):
+    live = live_dir(folder)
+    if live.is_dir():
+        for path in live.glob(f"{stem}.*"):
             if not path.is_file() or lp.is_temp_name(path.name):
                 continue
             path_stem, ext, role = lp.parse_published_name(path.name)
@@ -322,21 +322,21 @@ def last_extensions(folder: Path, base: str) -> list[str]:
     return sorted(extensions, key=str.lower)
 
 
-def last_version_label(folder: Path, base: str, ext: str) -> str | None:
-    """vNNN recorded in the LAST metadata of *ext*, None when missing."""
-    info = lp.read_last(folder, base, ext if ext.startswith(".") else f".{ext}")
+def live_version_label(folder: Path, base: str, ext: str) -> str | None:
+    """vNNN recorded in the LIVE metadata of *ext*, None when missing."""
+    info = lp.read_live(folder, base, ext if ext.startswith(".") else f".{ext}")
     return info["version"] if info else None
 
 
-def find_last_file(folder: Path, base: str, fmt: str | None = None) -> Path | None:
-    """The file (or sequence folder) to load for the LAST of *base*.
+def find_live_file(folder: Path, base: str, fmt: str | None = None) -> Path | None:
+    """The file (or sequence folder) to load for the LIVE of *base*.
 
-    last/<base>_last.ext (pointer layer or copy) or the target of last/<base>_last.ext.link.
+    live/<base>_live.ext (pointer layer or copy) or the target of live/<base>_live.ext.link.
     With *fmt*, only that format; otherwise the first format found wins.
     """
-    extensions = [f".{fmt.lstrip('.').lower()}"] if fmt else last_extensions(folder, base)
+    extensions = [f".{fmt.lstrip('.').lower()}"] if fmt else live_extensions(folder, base)
     for ext in extensions:
-        info = lp.read_last(folder, base, ext)
+        info = lp.read_live(folder, base, ext)
         if info is not None:
             return info["target"]
     return None

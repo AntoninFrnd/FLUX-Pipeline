@@ -1,6 +1,6 @@
 """What the publisher asks of the pipe it runs in (ADR 0096, engine + ports).
 
-The publish layout itself (vNNN folders, the derived LAST, its USD pointer layers, the publish notes) is the
+The publish layout itself (vNNN folders, the derived LIVE, its USD pointer layers, the publish notes) is the
 pipe's store: the brick orchestrates a publish and reads that store, it never writes a file of the layout
 itself. The FLUX backend plugs in core.publish_store, the activity journal and the USD hooks.
 """
@@ -22,7 +22,7 @@ AfterPublish = Callable[[Path, str, str, Path, str], object]
 
 
 class PublishStore(Protocol):
-    """The publish layout of a project: where a name lands, its versions, its LAST and its notes."""
+    """The publish layout of a project: where a name lands, its versions, its LIVE and its notes."""
 
     def resolve_folder(self, project_path: Path, filename: str) -> Path | None:
         """The publish folder of *filename* inside *project_path*, None when its tokens do not resolve."""
@@ -33,17 +33,17 @@ class PublishStore(Protocol):
         ...
 
     def last_problem(self, folder: Path, base: str, extension: str, version: int) -> str:
-        """Why LAST does not give *version* after its publish, for the artist; empty when it does."""
+        """Why LIVE does not give *version* after its publish, for the artist; empty when it does."""
         ...
 
     def write_version(self, source: Path, folder: Path, base: str, user: str) -> tuple[Path, int]:
-        """Write *source* as the next immutable version, derive LAST; (LAST or version file, N). OSError on failure."""
+        """Write *source* as the next immutable version, derive LIVE; (LIVE or version file, N). OSError on failure."""
         ...
 
     def finalize_rendered(
         self, folder: Path, base: str, extension: str, version: int, is_sequence: bool, pattern: str | None, user: str
     ) -> Path | None:
-        """Derive LAST once a writer has rendered *version* in place; None on failure."""
+        """Derive LIVE once a writer has rendered *version* in place; None on failure."""
         ...
 
     def version_file(self, folder: Path, base: str, version: int, extension: str) -> Path:
@@ -63,15 +63,15 @@ class PublishStore(Protocol):
         ...
 
     def is_listed(self, name: str) -> bool:
-        """False for LAST sidecars and in-flight temporary files."""
+        """False for LIVE sidecars and in-flight temporary files."""
         ...
 
-    def last_extensions(self, folder: Path, base: str) -> list[str]:
-        """Extensions that have a LAST for *base*, sorted."""
+    def live_extensions(self, folder: Path, base: str) -> list[str]:
+        """Extensions that have a LIVE for *base*, sorted."""
         ...
 
-    def last_version_label(self, folder: Path, base: str, extension: str) -> str | None:
-        """vNNN the LAST of *extension* points to, None when unknown."""
+    def live_version_label(self, folder: Path, base: str, extension: str) -> str | None:
+        """vNNN the LIVE of *extension* points to, None when unknown."""
         ...
 
     def append_note(self, folder: Path, base: str, version_label: str, description: str, user: str) -> object:

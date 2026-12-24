@@ -29,7 +29,7 @@ paths = [
     "backend/core/project_setup.py",
     "backend/core/publish_store/__init__.py",
     "backend/core/publish_store/copy_limits.py",
-    "backend/core/publish_store/last_pointer.py",
+    "backend/core/publish_store/live_pointer.py",
     "backend/core/publish_store/modif_log.py",
     "backend/core/publish_store/publish_layout.py",
     "backend/core/publish_store/resolve.py",

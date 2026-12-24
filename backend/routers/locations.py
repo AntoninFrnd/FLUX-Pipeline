@@ -4,7 +4,7 @@ Entity + traits -> published path / versions, served by the provider the registr
 injects (native today). Paths only: bytes never go through the API.
 
   GET /locations/{project}/{kind}/{name}?step=&task=&variant=&format=&version=&parent=
-      -> the resolved location (version: last by default, or vNNN), 404 when unpublished
+      -> the resolved location (version: live by default, or vNNN), 404 when unpublished
   GET /locations/{project}/{kind}/{name}/versions?step=&task=&variant=&format=&parent=
       -> published versions, oldest first
 """
@@ -65,7 +65,7 @@ def resolve_location(
     task: str | None = None,
     variant: str | None = None,
     format: str | None = None,
-    version: str = "last",
+    version: str = "live",
     parent: str | None = None,
     provider: Locations = Depends(registry.locations),
 ) -> dict[str, Any]:

@@ -1124,7 +1124,7 @@ def mvd_export(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "path",
             "Fichier à importer (avatar, obj, abc...)",
             "File to import",
-            "$FLUX/demo/assets/char/body/geo/modeling/main/last/demo_char_body_geo_modeling_main_last.obj",
+            "$FLUX/demo/assets/char/body/geo/modeling/main/live/demo_char_body_geo_modeling_main_live.obj",
             required=True,
         ),
     ],

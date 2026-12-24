@@ -27,7 +27,7 @@ class MayaPublishSwitch(unittest.TestCase):
 
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_maya_switch_"))
         (self.tmp / "PROJ").mkdir()
-        self.dest = self.tmp / "PROJ" / "CHAR_ANIM_chair_null_LAST.abc"
+        self.dest = self.tmp / "PROJ" / "CHAR_ANIM_chair_null_LIVE.abc"
         app = FastAPI()
         app.include_router(dcc_router.router, prefix="/dcc")
         self.client = TestClient(app)

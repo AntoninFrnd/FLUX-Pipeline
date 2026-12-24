@@ -1,7 +1,7 @@
 flux_flow: 2
 name: mvd_publish
 label: mvdPublish
-description: "Publish Marvelous Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Marvelous Designer, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
+description: "Publish Marvelous Designer (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Marvelous Designer, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
 node_type: dcc.mvd_publish
 interface:
   inputs:

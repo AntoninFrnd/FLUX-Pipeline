@@ -92,11 +92,11 @@ class FreeFolderPublish(_TempProject):
         self.assertEqual(self._production_row(mode, step)["known_tasks"], [task])
 
         base = f"{PROJECT}_{slots}_{step}_{task}_main"
-        last = self.publish(base)
+        live = self.publish(base)
 
         folder = self.project / root / step / task / "main"
-        self.assertEqual(last, folder / "last" / f"{base}_last.abc")
-        self.assertEqual(last.read_text(encoding="utf-8"), "cache")
+        self.assertEqual(live, folder / "live" / f"{base}_live.abc")
+        self.assertEqual(live.read_text(encoding="utf-8"), "cache")
         self.assertTrue((folder / "v001" / f"{base}_v001.abc").is_file())
         self.assertIn("first try", (folder / "modif_logs.json").read_text(encoding="utf-8"))
         variants = self.get("/folder/suggest", field="variant", step=step, task=task, **asked)["suggestions"]

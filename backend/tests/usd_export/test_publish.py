@@ -1,4 +1,4 @@
-# test_publish.py — light-export publish: immutable vNNN/ folder + last/ pointer layer
+# test_publish.py — light-export publish: immutable vNNN/ folder + live/ pointer layer
 # (ADR 0017) in the publish's {variant} folder (ADR 0097).
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class PublishLightAsset(unittest.TestCase):
                 "variant": "main"}
         return layout.variant_dir(self.project, toks), f"proj_char_david_{step}_{task}_main"
 
-    def test_first_publish_creates_version_folder_and_last_layer(self):
+    def test_first_publish_creates_version_folder_and_live_layer(self):
         dest, base = self._dest("geo", "modeling")
         res = publish_light_asset(_asset(), self.project, fmt="usd", dest_dir=dest, base_name=base, user="adam")
         folder = dest / "v001"
@@ -55,13 +55,13 @@ class PublishLightAsset(unittest.TestCase):
         self.assertTrue((folder / f"{base}_model.usd").exists())
         # ADR 0034: a geo publish is geometry only, the skeleton is the rig's.
         self.assertFalse((folder / f"{base}_skel.usd").exists())
-        last = dest / "last" / f"{base}_last.usd"
-        self.assertEqual(res["root"], last)
-        flux = usd_pointer.read_layer_flux(last)
+        live = dest / "live" / f"{base}_live.usd"
+        self.assertEqual(res["root"], live)
+        flux = usd_pointer.read_layer_flux(live)
         self.assertEqual((flux["version"], flux["target"]), ("v001", f"../v001/{base}.usd"))
 
-        stage = Usd.Stage.Open(str(last))
-        # last/ repeats the root defaultPrim (name token, ADR 0019) and composes the version
+        stage = Usd.Stage.Open(str(live))
+        # live/ repeats the root defaultPrim (name token, ADR 0019) and composes the version
         self.assertEqual(stage.GetDefaultPrim().GetName(), "david")
         self.assertTrue(stage.GetPrimAtPath("/david/geo/render/body").IsValid())
         self.assertFalse(stage.GetPrimAtPath("/david/skel/Skeleton").IsValid())
@@ -69,13 +69,13 @@ class PublishLightAsset(unittest.TestCase):
         self.assertTrue(any("squelette" in w for w in res["warnings"]))
         del stage  # Windows: a crate .usd stays memory-mapped while its stage lives, blocking cleanup
 
-    def test_second_publish_keeps_versions_and_moves_last(self):
+    def test_second_publish_keeps_versions_and_moves_live(self):
         dest, base = self._dest("geo", "modeling")
         publish_light_asset(_asset(), self.project, fmt="usd", dest_dir=dest, base_name=base)
         res2 = publish_light_asset(_asset(), self.project, fmt="usd", dest_dir=dest, base_name=base)
         self.assertEqual(res2["version"], "v002")
         self.assertTrue((dest / "v001" / f"{base}.usd").exists())
-        self.assertEqual(usd_pointer.read_layer_flux(dest / "last" / f"{base}_last.usd")["version"], "v002")
+        self.assertEqual(usd_pointer.read_layer_flux(dest / "live" / f"{base}_live.usd")["version"], "v002")
         stage = Usd.Stage.Open(str(dest / "v001" / f"{base}.usd"))
         self.assertTrue(stage.GetPrimAtPath("/david/geo/render/body").IsValid())
         del stage  # release the memory-mapped crate before cleanup (Windows)

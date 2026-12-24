@@ -183,14 +183,14 @@ class ZBrushPublishSwitch(_SoftSwitch, unittest.TestCase):
     v1_target = "dcc.zbrush.zbrush_export.publish_zbrush"
     body = {"project_name": "PROJ", "filename": "proj_char_head_sculpt_main_main", "extension": ".ztl",
             "export_options": {"subdiv": 2}, "description": "d", "user": "ADAM"}
-    v1_result = {"ok": True, "path": "D:/p/last/proj_char_head_sculpt_main_main_last.ztl", "version": 5, "version_str": "v005"}
-    flow_outputs = {"path": "D:/p/last/proj_char_head_sculpt_main_main_last.ztl", "version": 5,
-                    "files": ["D:/p/last/proj_char_head_sculpt_main_main_last.ztl"], "warnings": []}
+    v1_result = {"ok": True, "path": "D:/p/live/proj_char_head_sculpt_main_main_live.ztl", "version": 5, "version_str": "v005"}
+    flow_outputs = {"path": "D:/p/live/proj_char_head_sculpt_main_main_live.ztl", "version": 5,
+                    "files": ["D:/p/live/proj_char_head_sculpt_main_main_live.ztl"], "warnings": []}
     flow_values = {"name": "proj_char_head_sculpt_main_main", "format": ".ztl", "options": {"subdiv": 2}, "description": "d"}
     v2_result = v1_result
 
     def test_v2_keep_local_copies_the_publish(self) -> None:
-        src = self.tmp / "PROJ" / "proj_char_head_sculpt_main_main_last.ztl"
+        src = self.tmp / "PROJ" / "proj_char_head_sculpt_main_main_live.ztl"
         src.write_bytes(b"ztl")
         local = self.tmp / "local"
         local.mkdir()

@@ -29,25 +29,25 @@ class FakeFiles:
 
 
 class Rules(unittest.TestCase):
-    def test_merge_nests_but_replaces_env_and_last_mode(self):
+    def test_merge_nests_but_replaces_env_and_live_mode(self):
         base = {
             "usd": {"up_axis": "Y", "meters_per_unit": 1.0},
             "env": {"A": "1"},
-            "storage": {"last_mode": {".abc": "copy"}, "last_link_threshold_gb": 2.0},
+            "storage": {"live_mode": {".abc": "copy"}, "live_link_threshold_gb": 2.0},
         }
-        patch = {"usd": {"up_axis": "Z"}, "env": {"B": "2"}, "storage": {"last_mode": {".vdb": "link"}}}
+        patch = {"usd": {"up_axis": "Z"}, "env": {"B": "2"}, "storage": {"live_mode": {".vdb": "link"}}}
         merged = merge(base, patch)
         self.assertEqual(merged["usd"], {"up_axis": "Z", "meters_per_unit": 1.0})
         self.assertEqual(merged["env"], {"B": "2"})
-        self.assertEqual(merged["storage"], {"last_mode": {".vdb": "link"}, "last_link_threshold_gb": 2.0})
+        self.assertEqual(merged["storage"], {"live_mode": {".vdb": "link"}, "live_link_threshold_gb": 2.0})
 
     def test_value_errors(self):
         self.assertEqual(value_errors({}, MODES), [])
         bad = (
-            {"storage": {"last_mode": {".abc": "move"}}},
-            {"storage": {"last_mode": ["link"]}},
-            {"storage": {"last_link_threshold_gb": 0}},
-            {"storage": {"last_link_threshold_gb": True}},
+            {"storage": {"live_mode": {".abc": "move"}}},
+            {"storage": {"live_mode": ["link"]}},
+            {"storage": {"live_link_threshold_gb": 0}},
+            {"storage": {"live_link_threshold_gb": True}},
             {"env": {"A": 1}},
         )
         for data in bad:
@@ -57,14 +57,14 @@ class Rules(unittest.TestCase):
 class ProjectSettingsTests(unittest.TestCase):
     def setUp(self):
         self.files = FakeFiles({"project_id": "p1", "fps": 24, "usd": "not an object"})
-        self.settings = ProjectSettings(files=self.files, last_modes=MODES, default_link_threshold_gb=2.0)
+        self.settings = ProjectSettings(files=self.files, live_modes=MODES, default_link_threshold_gb=2.0)
 
     def test_read_gives_defaults_and_warnings(self):
         view = self.settings.read(Path("P"))
         self.assertEqual(view["project_id"], "p1")
         self.assertEqual(view["values"]["usd"], {"meters_per_unit": None, "up_axis": None})
-        self.assertEqual(view["values"]["storage"], {"last_mode": {}, "last_link_threshold_gb": 2.0})
-        self.assertEqual((view["last_modes"], view["warnings"]), (list(MODES), ["healed"]))
+        self.assertEqual(view["values"]["storage"], {"live_mode": {}, "live_link_threshold_gb": 2.0})
+        self.assertEqual((view["live_modes"], view["warnings"]), (list(MODES), ["healed"]))
 
     def test_write_merges_and_saves(self):
         self.settings.write(Path("P"), {"fps": 25})

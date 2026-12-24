@@ -80,10 +80,10 @@ class MayaNodes(unittest.TestCase):
         self.assertEqual(value, 14)
 
     def test_import_reference_and_tagged_import(self) -> None:
-        src = self.tmp / "chair_model_LAST.ma"
+        src = self.tmp / "chair_model_LIVE.ma"
         src.write_text("x")
         rec, value = self.run_node("dcc.may_import", {"mode": "reference"}, {"path": str(src)}, "nodes")
-        self.assertEqual(value, ["chair_model_LAST:root"])
+        self.assertEqual(value, ["chair_model_LIVE:root"])
         asked = [c for c in self.cmds.calls if c[2].get("reference")][0]
         self.assertEqual(asked[2]["type"], "mayaAscii")         # the reference of the hub, not a second one
         with mock.patch("dcc.maya.maya_hub.import_into_maya", return_value={"ok": True, "file": "x.ma", "nodes": ["|chair_grp"]}) as imp:

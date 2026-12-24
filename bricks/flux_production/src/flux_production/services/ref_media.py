@@ -5,9 +5,9 @@ Layout on disk, at the root of a step or task folder:
     <step_or_task_root>/ref/
         v001.mp4     every deposit, versioned, zero-padded
         v002.png
-        last.png     a copy of the most recent deposit (what the UI shows)
+        live.png     a copy of the most recent deposit (what the UI shows)
 
-The UI shows last by default; older versions are listed from the folder's modif log (retake 10): every deposit
+The UI shows live by default; older versions are listed from the folder's modif log (retake 10): every deposit
 appends one entry (vNNN file, author, date, the dropped file's name), the same publication log the Publisher and
 the Folder Manager "LOG JSON" panel use.
 """
@@ -20,7 +20,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from flux_naming.constants import LAST_LABEL, REF_DIR
+from flux_naming.constants import LIVE_LABEL, REF_DIR
 from flux_naming.naming import format_token
 
 from flux_production.core.entity_paths import resolve_step_root
@@ -28,7 +28,7 @@ from flux_production.core.media import (
     ALLOWED_EXTS,
     BROWSER_PLAYABLE_EXTS,
     MAX_DEPOSIT_BYTES,
-    PUBLISH_LAST_STEM,
+    PUBLISH_LIVE_STEM,
     PUBLISH_VERSION_STEM,
     REF_FILE_NAME,
     VERSION_DIR,
@@ -41,8 +41,8 @@ from flux_production.infrastructure.entity_folders import is_inside
 
 MediaInfo = dict[str, Any]
 
-# How deep a last/ folder may sit below a step or task folder: {task}/{variant}/last.
-LAST_DIR_DEPTH = 2
+# How deep a live/ folder may sit below a step or task folder: {task}/{variant}/live.
+LIVE_DIR_DEPTH = 2
 
 
 class RefMedia:
@@ -70,7 +70,7 @@ class RefMedia:
         return resolve_step_root(project_path, tokens, kind, type_, name, seq, shot, step, task)
 
     def deposit(self, project_path: Path, rel_path: str, filename: str, data: bytes, user: str = "") -> MediaInfo:
-        """Store *data* as the next version, refresh last and log it; return the last file's info."""
+        """Store *data* as the next version, refresh live and log it; return the live file's info."""
         ext = Path(filename or "").suffix.lower()
         if ext not in ALLOWED_EXTS:
             raise ValueError(f"Format non supporté : {ext or '(aucune extension)'}")
@@ -85,21 +85,21 @@ class RefMedia:
         version = version_label(_next_version(ref_dir))
         (ref_dir / f"{version}{ext}").write_bytes(data)
 
-        # last is a single file: drop any previous last.* (the extension may change).
-        _drop_last(ref_dir)
-        last_name = f"{LAST_LABEL}{ext}"
-        (ref_dir / last_name).write_bytes(data)
+        # live is a single file: drop any previous live.* (the extension may change).
+        _drop_live(ref_dir)
+        live_name = f"{LIVE_LABEL}{ext}"
+        (ref_dir / live_name).write_bytes(data)
 
         # The publication relation the version list reads (never the file names alone).
         self._modif_log.append(ref_dir, f"{version}{ext}", version, Path(filename).name, user or "unknown")
-        return {"ok": True, "version": version, "file": last_name, "ext": ext, "kind": kind_for_ext(ext)}
+        return {"ok": True, "version": version, "file": live_name, "ext": ext, "kind": kind_for_ext(ext)}
 
     def versions(self, project_path: Path, rel_path: str) -> list[MediaInfo]:
         """Every deposited version of a /ref zone, newest first.
 
         Source of truth: the folder's modif log (one entry per deposit). Each entry says whether its file is still
         on disk (`available`) and whether the renderer can play it (`playable`). Files that predate the log are
-        listed too, flagged `logged: False`, so nothing silently disappears. `latest` marks the version last is a
+        listed too, flagged `logged: False`, so nothing silently disappears. `latest` marks the version live is a
         copy of.
         """
         ref_dir = self._ref_dir(project_path, rel_path)
@@ -136,18 +136,18 @@ class RefMedia:
         return result
 
     def latest(self, project_path: Path, rel_path: str) -> MediaInfo | None:
-        """The current last file's info, None when the zone has none yet."""
+        """The current live file's info, None when the zone has none yet."""
         ref_dir = self._ref_dir(project_path, rel_path)
         if not ref_dir.exists():
             return None
-        for path in sorted(ref_dir.glob(f"{LAST_LABEL}.*")):
+        for path in sorted(ref_dir.glob(f"{LIVE_LABEL}.*")):
             if path.is_file():
                 ext = path.suffix.lower()
                 return {"file": path.name, "ext": ext, "kind": kind_for_ext(ext)}
         return None
 
     def resolve_file(self, project_path: Path, rel_path: str, name: str) -> Path:
-        """A ref file (last.* or vNNN.*), resolved safely for streaming or export."""
+        """A ref file (live.* or vNNN.*), resolved safely for streaming or export."""
         if not name or not REF_FILE_NAME.match(name):
             raise ValueError("Nom de fichier invalide")
         if Path(name).suffix.lower() not in ALLOWED_EXTS:
@@ -162,20 +162,20 @@ class RefMedia:
         return target
 
     def delete_version(self, project_path: Path, rel_path: str, name: str) -> MediaInfo:
-        """Delete one vNNN file of a /ref zone (never last by name, never outside /ref).
+        """Delete one vNNN file of a /ref zone (never live by name, never outside /ref).
 
-        last is then re-pointed to the newest remaining version, or cleared when none is left. The modif log is
+        live is then re-pointed to the newest remaining version, or cleared when none is left. The modif log is
         kept (the row stays listed as unavailable).
         """
         if version_number(Path(name or "").stem) is None:
             raise ValueError("Seules les versions vNNN peuvent être supprimées")
         target = self.resolve_file(project_path, rel_path, name)
         target.unlink()
-        last = _repoint_last(target.parent)
-        return {"ok": True, "deleted": name, "last": last}
+        live = _repoint_live(target.parent)
+        return {"ok": True, "deleted": name, "live": live}
 
     def restore_version(self, project_path: Path, rel_path: str, name: str, user: str = "") -> MediaInfo:
-        """Make an older version the last one, by depositing a copy of it as the next version."""
+        """Make an older version the live one, by depositing a copy of it as the next version."""
         if version_number(Path(name or "").stem) is None:
             raise ValueError("Seules les versions vNNN peuvent être restaurées")
         source = self.resolve_file(project_path, rel_path, name)
@@ -194,7 +194,7 @@ class RefMedia:
     def resolve_publish_file(self, project_path: Path, rel_dir: str, name: str) -> Path:
         """A published image / video, resolved for streaming.
 
-        *rel_dir* is the variant folder, *name* ``last/<base>_last.ext`` or ``vNNN/<base>_vNNN.ext``.
+        *rel_dir* is the variant folder, *name* ``live/<base>_live.ext`` or ``vNNN/<base>_vNNN.ext``.
         """
         folder_name, _, file_name = (name or "").partition("/")
         if not file_name or "/" in file_name or "\\" in name:
@@ -221,7 +221,7 @@ class RefMedia:
         return self.resolve_file(project_path, rel, name)
 
     def shot_previews(self, project_path: Path, seq: str, shot: str, steps: list[str]) -> list[MediaInfo]:
-        """The last media of each step of a shot, in the order of *steps*.
+        """The live media of each step of a shot, in the order of *steps*.
 
         Used by the Production Timeline (click on a shot) and the auto edit: one entry per step that holds an
         image or a video, with its project-relative root (to stream it) and its absolute path (for Keyframe Pro).
@@ -277,21 +277,21 @@ class RefMedia:
         }
 
     def _latest_publish_media(self, project_path: Path, root_rel: str) -> MediaInfo | None:
-        """Newest published image / video (`last/<base>_last.<ext>`) below a step / task folder.
+        """Newest published image / video (`live/<base>_live.<ext>`) below a step / task folder.
 
         Returns the shot_previews fields with `source: "publish"`, `rel_path` the variant folder and every file
-        name relative to it (`last/<f>`, `vNNN/<f>`): what the publish scope of the file stream serves.
+        name relative to it (`live/<f>`, `vNNN/<f>`): what the publish scope of the file stream serves.
         """
         root = self._ref_dir(project_path, root_rel).parent
         if not root.is_dir():
             return None
 
-        best = _newest_last_file(root)
+        best = _newest_live_file(root)
         if best is None:
             return None
 
         variant = best.parent.parent
-        prefix_match = PUBLISH_LAST_STEM.match(best.stem)
+        prefix_match = PUBLISH_LIVE_STEM.match(best.stem)
         prefix = prefix_match.group("prefix") if prefix_match else ""
         ext = best.suffix.lower()
         by_number = _published_versions(variant, prefix, ext)
@@ -299,7 +299,7 @@ class RefMedia:
 
         return {
             "rel_path": variant.resolve().relative_to(project_path.resolve()).as_posix(),
-            "file": f"{LAST_LABEL}/{best.name}",
+            "file": f"{LIVE_LABEL}/{best.name}",
             "ext": ext,
             "kind": kind_for_ext(ext),
             "version": version_label(top) if top else "",
@@ -343,16 +343,16 @@ def _next_version(ref_dir: Path) -> int:
     return highest + 1
 
 
-def _drop_last(ref_dir: Path) -> None:
-    for old in ref_dir.glob(f"{LAST_LABEL}.*"):
-        # A last file held open by a player stays; the new deposit still lands.
+def _drop_live(ref_dir: Path) -> None:
+    for old in ref_dir.glob(f"{LIVE_LABEL}.*"):
+        # A live file held open by a player stays; the new deposit still lands.
         with contextlib.suppress(OSError):
             old.unlink()
 
 
-def _repoint_last(ref_dir: Path) -> str:
-    """Make last a copy of the newest remaining vNNN file, or clear it; return the last file name ("" = none)."""
-    _drop_last(ref_dir)
+def _repoint_live(ref_dir: Path) -> str:
+    """Make live a copy of the newest remaining vNNN file, or clear it; return the live file name ("" = none)."""
+    _drop_live(ref_dir)
 
     best: tuple[int, Path] | None = None
     for path in ref_dir.iterdir():
@@ -364,9 +364,9 @@ def _repoint_last(ref_dir: Path) -> str:
     if best is None:
         return ""
 
-    last = ref_dir / f"{LAST_LABEL}{best[1].suffix.lower()}"
-    shutil.copy2(best[1], last)
-    return last.name
+    live = ref_dir / f"{LIVE_LABEL}{best[1].suffix.lower()}"
+    shutil.copy2(best[1], live)
+    return live.name
 
 
 def _version_files(ref_dir: Path) -> dict[str, Path]:
@@ -398,8 +398,8 @@ def _version_row(name: str, number: int, available: bool, logged: bool) -> Media
 
 def _is_publish_name(folder_name: str, file_name: str) -> bool:
     stem = Path(file_name).stem
-    if folder_name == LAST_LABEL:
-        return bool(PUBLISH_LAST_STEM.match(stem))
+    if folder_name == LIVE_LABEL:
+        return bool(PUBLISH_LIVE_STEM.match(stem))
     match = PUBLISH_VERSION_STEM.match(stem)
     return bool(VERSION_DIR.match(folder_name) and match and f"v{match.group('num')}" == folder_name)
 
@@ -411,8 +411,8 @@ def _subdirs(folder: Path) -> list[Path]:
         return []
 
 
-def _last_dirs(root: Path) -> list[Path]:
-    """The last/ folders below a step or task folder ({task}/{variant}/last or {variant}/last)."""
+def _live_dirs(root: Path) -> list[Path]:
+    """The live/ folders below a step or task folder ({task}/{variant}/live or {variant}/live)."""
     found: list[Path] = []
     stack = [(root, 0)]
     while stack:
@@ -420,23 +420,23 @@ def _last_dirs(root: Path) -> list[Path]:
         for child in _subdirs(folder):
             if child.name == REF_DIR or VERSION_DIR.match(child.name):
                 continue
-            if child.name == LAST_LABEL:
+            if child.name == LIVE_LABEL:
                 found.append(child)
-            elif depth < LAST_DIR_DEPTH:
+            elif depth < LIVE_DIR_DEPTH:
                 stack.append((child, depth + 1))
     return found
 
 
-def _newest_last_file(root: Path) -> Path | None:
+def _newest_live_file(root: Path) -> Path | None:
     best: Path | None = None
     best_mtime = -1.0
-    for folder in _last_dirs(root):
+    for folder in _live_dirs(root):
         try:
             entries = list(folder.iterdir())
         except OSError:
             continue
         for path in entries:
-            if not path.is_file() or path.suffix.lower() not in ALLOWED_EXTS or not PUBLISH_LAST_STEM.match(path.stem):
+            if not path.is_file() or path.suffix.lower() not in ALLOWED_EXTS or not PUBLISH_LIVE_STEM.match(path.stem):
                 continue
             mtime = path.stat().st_mtime
             if mtime > best_mtime:

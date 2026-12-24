@@ -43,7 +43,7 @@ def _tree(root: Path):
 PUBLISHES = [
     {"id": "1", "date": "2026-10-23", "time": "09-00-00", "user": "ADAM", "file": "demo_char_hero_anim_animation_main_v003.mov",
      "dest_folder": ""},
-    {"id": "2", "date": "2026-10-23", "time": "10-00-00", "user": "TOM", "file": "demo_char_hero_geo_modeling_main_last.ma",
+    {"id": "2", "date": "2026-10-23", "time": "10-00-00", "user": "TOM", "file": "demo_char_hero_geo_modeling_main_live.ma",
      "dest_folder": ""},
     {"id": "3", "date": "2026-10-23", "time": "11-00-00", "user": "ADAM", "file": "demo_sq010_sh0010_fx_fx_main_v001.hip",
      "dest_folder": ""},
@@ -239,25 +239,25 @@ class FluxNodesTest(unittest.TestCase):
             self.call("flux.publish_fields", {"publish": None})
 
     # -- resolve_path ------------------------------------------------------------
-    def test_resolve_path_last_and_version(self):
+    def test_resolve_path_live_and_version(self):
         folder = self.project / "assets" / "char" / "hero" / "geo" / "modeling" / "main"
-        last = folder / "last" / "demo_char_hero_geo_modeling_main_last.usd"
+        live = folder / "live" / "demo_char_hero_geo_modeling_main_live.usd"
         ver = folder / "v002" / "demo_char_hero_geo_modeling_main_v002.usd"
-        for p in (last, ver):
+        for p in (live, ver):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text("#usda 1.0", encoding="utf-8")
         params = {"type": "char", "name": "hero", "step": "geo"}
         with mock.patch("core.publish_store.resolve.resolve_publish_path", return_value=folder) as rp, \
                 mock.patch("core.tokens_store.load_tokens", return_value={}):
             out = self.call("flux.resolve_path", {}, params)
-            self.assertEqual(rp.call_args[0][1], "demo_char_hero_geo_modeling_main_last")
-            self.assertEqual((Path(out["path"]), out["exists"]), (last, True))
+            self.assertEqual(rp.call_args[0][1], "demo_char_hero_geo_modeling_main_live")
+            self.assertEqual((Path(out["path"]), out["exists"]), (live, True))
             out = self.call("flux.resolve_path", {}, {**params, "version": "v002"})
             self.assertEqual(Path(out["path"]), ver)
             out = self.call("flux.resolve_path", {}, {**params, "version": "v009"})
             self.assertEqual((out["path"], out["exists"], Path(out["dir"])), (None, False, folder))
             self.call("flux.resolve_path", {}, {**params, "task": "sculpt", "variant": "body"})
-            self.assertEqual(rp.call_args[0][1], "demo_char_hero_geo_sculpt_body_last")
+            self.assertEqual(rp.call_args[0][1], "demo_char_hero_geo_sculpt_body_live")
             with self.assertRaises(NodeError):
                 self.call("flux.resolve_path", {}, {**params, "version": "latest"})
             with self.assertRaises(NodeError):
@@ -369,20 +369,20 @@ class FluxNodesTest(unittest.TestCase):
     def test_publish_file_simulate_and_run(self):
         src = self.write("work/demo_char_hero_geo_modeling_main.usd")
         dest_folder = self.project / "assets" / "char" / "hero" / "geo" / "modeling" / "main"
-        last = dest_folder / "last" / "demo_char_hero_geo_modeling_main_last.usd"
+        live = dest_folder / "live" / "demo_char_hero_geo_modeling_main_live.usd"
         with mock.patch("flux_actions.runner.preview_publish_action", return_value=dest_folder) as prev, \
                 mock.patch("flux_actions.runner.run_publish_action") as run:
             res = self.sim("flux.publish_file", {"source": "work/demo_char_hero_geo_modeling_main.usd"})
             run.assert_not_called()
             prev.assert_called_once()
             self.assertIn("v001", res["lines"][0]["text_fr"])
-            self.assertEqual(Path(res["outputs"]["path"]), last)
-        with mock.patch("flux_actions.runner.run_publish_action", return_value=last) as run:
+            self.assertEqual(Path(res["outputs"]["path"]), live)
+        with mock.patch("flux_actions.runner.run_publish_action", return_value=live) as run:
             out = self.call("flux.publish_file", {"source": str(src)},
                             {"description": "retake", "target_name": "demo_char_hero_geo_modeling_main.usd"})
         args = run.call_args
         self.assertEqual(args[0][:6], (src, self.project, "retake", "ADAM", "DEMO", "demo_char_hero_geo_modeling_main.usd"))
-        self.assertEqual(Path(out["path"]), last)
+        self.assertEqual(Path(out["path"]), live)
         self.assertEqual(out["publish"]["name"], "demo_char_hero_geo_modeling_main")
         self.assertEqual(out["publish"]["user"], "ADAM")
         with mock.patch("flux_actions.runner.run_publish_action", return_value=None):
@@ -442,7 +442,7 @@ class FluxNodesTest(unittest.TestCase):
             shutil.rmtree(outside, ignore_errors=True)
 
     def test_generate_proxy(self):
-        src = self.write("assets/HERO_LAST.usda", "#usda 1.0")
+        src = self.write("assets/HERO_LIVE.usda", "#usda 1.0")
         res = self.sim("flux.generate_proxy", {"source": str(src)})
         self.assertEqual(Path(res["outputs"]["proxy_path"]), src.with_suffix(".proxy.usda"))
         result = {"proxy_path": str(src.with_suffix(".proxy.usda")), "meshes": 3, "tris_out": 900}
@@ -455,7 +455,7 @@ class FluxNodesTest(unittest.TestCase):
 
     # -- usd_check / usd_flatten / refresh -----------------------------------------
     def test_usd_check_uses_v1_command(self):
-        src = self.write("assets/HERO_LAST.usda", "#usda 1.0")
+        src = self.write("assets/HERO_LIVE.usda", "#usda 1.0")
         with mock.patch("flux_actions.flow_nodes.pipeline._run_v1",
                         return_value={"issues": ["pas de defaultPrim"], "count": 1, "ok": False}) as v1:
             out = self.call("flux.usd_check", {"source": str(src)})
@@ -482,17 +482,17 @@ class FluxNodesTest(unittest.TestCase):
         v1.assert_called_once_with(self.ctx, "usd_flatten", {"source": str(src), "destination": str(dest)})
 
     def test_usd_flatten_reports_missing_references(self):
-        # T1: a shot stage whose character LAST was archived flattens without it: say so.
-        src = self.write("shot/stage.usda", '#usda 1.0\n\ndef "hero" (\n    references = @../assets/HERO_LAST.usda@\n)\n{\n}\n')
+        # T1: a shot stage whose character LIVE was archived flattens without it: say so.
+        src = self.write("shot/stage.usda", '#usda 1.0\n\ndef "hero" (\n    references = @../assets/HERO_LIVE.usda@\n)\n{\n}\n')
         dest = self.project / "deliver" / "flat.usdc"
         res = self.sim("flux.usd_flatten", {"source": str(src), "dest": str(dest)})
         self.assertFalse(res["outputs"]["complete"])
-        self.assertTrue(res["outputs"]["missing"][0].endswith("assets/HERO_LAST.usda"), res["outputs"])
+        self.assertTrue(res["outputs"]["missing"][0].endswith("assets/HERO_LIVE.usda"), res["outputs"])
         self.assertIn("introuvable", res["lines"][-1]["text_fr"])
         with mock.patch("flux_actions.flow_nodes.pipeline._run_v1", return_value={"path": str(dest)}):
             out = self.call("flux.usd_flatten", {"source": str(src), "dest": str(dest)})
         self.assertEqual((len(out["missing"]), out["complete"]), (1, False))
-        self.write("assets/HERO_LAST.usda", "#usda 1.0\n")
+        self.write("assets/HERO_LIVE.usda", "#usda 1.0\n")
         with mock.patch("flux_actions.flow_nodes.pipeline._run_v1", return_value={"path": str(dest)}):
             out = self.call("flux.usd_flatten", {"source": str(src), "dest": str(dest)})
         self.assertEqual((out["missing"], out["complete"]), ([], True))

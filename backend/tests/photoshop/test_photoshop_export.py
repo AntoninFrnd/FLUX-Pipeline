@@ -47,7 +47,7 @@ class PublishPhotoshop(unittest.TestCase):
             mock.patch("pathlib.Path.mkdir"),
             mock.patch("core.publish_store.publish_layout.reserve_version", return_value=2),
             mock.patch("core.publish_store.publish_layout.finalize_rendered_version",
-                       return_value=Path("/proj/dest/last/proj_char_hero_shading_texture_main_last.png")),
+                       return_value=Path("/proj/dest/live/proj_char_hero_shading_texture_main_live.png")),
             mock.patch("core.publish_store.publish_layout.discard_rendered_version"),
             mock.patch("core.publish_store.publish_layout.rendered_problem", return_value=""),
             mock.patch("core.publish_store.publish_layout.last_problem", return_value=""),
@@ -69,9 +69,9 @@ class PublishPhotoshop(unittest.TestCase):
             for p in ctx:
                 p.stop()
         self.assertTrue(out["ok"], out)
-        self.assertEqual(out["path"], str(Path("/proj/dest/last/proj_char_hero_shading_texture_main_last.png")))
+        self.assertEqual(out["path"], str(Path("/proj/dest/live/proj_char_hero_shading_texture_main_live.png")))
         self.assertEqual(out["version"], 2)
-        # Photoshop saves the immutable version vNNN/, not last/ (ADR 0017, 0097)
+        # Photoshop saves the immutable version vNNN/, not live/ (ADR 0017, 0097)
         self.assertEqual(Path(saved_to), Path("/proj/dest/v002/proj_char_hero_shading_texture_main_v002.png"))
 
     def test_unsupported_format_fails_fast(self):

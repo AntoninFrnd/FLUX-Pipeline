@@ -22,7 +22,7 @@ class RenamePublished(unittest.TestCase):
         projects = Path(folder.name)
         self.project = projects / "PROJ"
         self._write(f"{VARIANT}/v001/dingo_v001.fbx")
-        self._write(f"{VARIANT}/last/dingo_last.fbx")
+        self._write(f"{VARIANT}/live/dingo_live.fbx")
 
         patch = mock.patch("routers.folder_manager.get_project_path", side_effect=lambda name: projects / name)
         patch.start()

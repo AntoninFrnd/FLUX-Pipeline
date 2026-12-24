@@ -285,19 +285,19 @@ def _place_bindings(found: dict[Sdf.Path, Sdf.Path], gprims: set[Sdf.Path],
 
 
 def asset_prim_paths(project_path: str | Path, name: str) -> list[str] | None:
-    """Prim paths below the root of the asset's published USD (component last/), or None
+    """Prim paths below the root of the asset's published USD (component live/), or None
     when the asset has no component yet (then the look keeps the naming rule).
 
     Defined prims only: an older look's binding on a missing mesh is a typeless "over"
     in the component, and listing it fed the dead path back into every later look
     (live UTAH 2026-09-26: skin bound on geo/render/Mesh, the mesh is transform1)."""
     try:
-        from features.usd_assembler.component_auto import component_last
+        from features.usd_assembler.component_auto import component_live
 
-        last = component_last(project_path, name)
-        if last is None:
+        live = component_live(project_path, name)
+        if live is None:
             return None
-        stage = Usd.Stage.Open(str(last).replace("\\", "/"), Usd.Stage.LoadAll)
+        stage = Usd.Stage.Open(str(live).replace("\\", "/"), Usd.Stage.LoadAll)
         root = stage.GetDefaultPrim() if stage else None
         if not root:
             return None
@@ -585,7 +585,7 @@ def _author_assign_look(flats: list, selection: str, dest: Path, base: str, toke
 
 def assign_info(path: str | Path, _depth: int = 0) -> dict:
     """{"variants": [...], "default": v} of a look publish with assign variants (its root
-    layer, or a last/ pointer layer that sublayers it); {} otherwise."""
+    layer, or a live/ pointer layer that sublayers it); {} otherwise."""
     try:
         layer = Sdf.Layer.FindOrOpen(str(path).replace("\\", "/"))
     except Exception:                                  # unreadable file: no variants
@@ -777,11 +777,11 @@ def publish_look_asset(source: str | Path, project_path: str | Path, *,
     """Publish the look department of an asset from a DCC export (ADR 0019 A1b).
 
     Same layout as ``publish_light_asset``: *dest_dir* is the {variant} folder, an
-    immutable ``vNNN/`` folder holds the root + look layers, ``last/<base>_last.<fmt>``
+    immutable ``vNNN/`` folder holds the root + look layers, ``live/<base>_live.<fmt>``
     points at it, then the asset (component) is regenerated from its departments.
     """
     from flux_naming.naming import format_version
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
     from core.paths import ensure_dir
     from core.publish_store.publish_layout import (
         discard_rendered_version, reserve_layered_version, sequence_folder,
@@ -815,7 +815,7 @@ def publish_look_asset(source: str | Path, project_path: str | Path, *,
         raise
 
     root = authored["root"]
-    last = lp.write_last(parent, base_name, ext, folder, ver, lp.MODE_LAYER, user=user,
+    live = lp.write_live(parent, base_name, ext, folder, ver, lp.MODE_LAYER, user=user,
                          layer_target=f"{folder.name}/{root.name}")
 
     version_str = format_version(ver)
@@ -831,7 +831,7 @@ def publish_look_asset(source: str | Path, project_path: str | Path, *,
 
     for w in authored["warnings"]:
         log.warning("Look %s: %s", base_name, w)
-    return {"root": last or root, "version": version_str, "folder": folder,
+    return {"root": live or root, "version": version_str, "folder": folder,
             "version_root": root,
             "layers": {k: authored[k] for k in ("look", "mtl", "assign") if k in authored} | {"root": root},
             "assign_variants": authored.get("assign_variants", []),

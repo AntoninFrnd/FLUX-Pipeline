@@ -12,7 +12,7 @@ BASE = "proj_char_hero_geo_modeling_main"
 
 
 class LayoutStore:
-    """Reads the vNNN/ and last/ folders the test writes."""
+    """Reads the vNNN/ and live/ folders the test writes."""
 
     def __init__(self, folder):
         self.folder = folder
@@ -33,12 +33,12 @@ class LayoutStore:
     def is_listed(self, name):
         return not name.endswith(".flux.json")
 
-    def last_extensions(self, folder, base):
+    def live_extensions(self, folder, base):
         return sorted(
-            p.name.split("_last", 1)[1] for p in (folder / "last").glob(f"{base}_last.*") if self.is_listed(p.name)
+            p.name.split("_live", 1)[1] for p in (folder / "live").glob(f"{base}_live.*") if self.is_listed(p.name)
         )
 
-    def last_version_label(self, folder, base, extension):
+    def live_version_label(self, folder, base, extension):
         return "v001"
 
 
@@ -62,14 +62,14 @@ class DestinationTests(unittest.TestCase):
     def test_existing_folder(self):
         self._write(f"v001/{BASE}_v001.mb")
         self._write(f"v002/{BASE}_v002.abc")
-        self._write(f"last/{BASE}_last.mb")
-        self._write(f"last/{BASE}_last.abc")
-        self._write(f"last/{BASE}_last.abc.flux.json")
+        self._write(f"live/{BASE}_live.mb")
+        self._write(f"live/{BASE}_live.abc")
+        self._write(f"live/{BASE}_live.abc.flux.json")
         info = self.preview.destination_preview(self.project, BASE, ".mb")
         self.assertEqual(info["version"], "v002")
-        self.assertTrue(info["last_exists"])
-        self.assertEqual(info["existing"][:2], [f"v001/{BASE}_v001.mb", f"last/{BASE}_last.abc"])
-        self.assertEqual(info["existing_versions"], {f"last/{BASE}_last.abc": "v001"})
+        self.assertTrue(info["live_exists"])
+        self.assertEqual(info["existing"][:2], [f"v001/{BASE}_v001.mb", f"live/{BASE}_live.abc"])
+        self.assertEqual(info["existing_versions"], {f"live/{BASE}_live.abc": "v001"})
 
     def test_layered_usd_takes_the_next_free_folder(self):
         self._write(f"v001/{BASE}.usd")

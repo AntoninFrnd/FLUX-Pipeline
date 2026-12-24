@@ -193,7 +193,7 @@ suggestion?}` (apercu dans l'editeur, ne lance aucun node) ; `GET /nodes/templat
   meme nom de son core. Tout port FLUX doit avoir `doc_fr` et `doc_en` (`test_nodes_doc.PortsDoc`) : c'est le tooltip.
   Un param promu (relie) arrive dans `inputs`, pas dans `params` : les nodes recents lisent `{**params, **inputs}`
   (`action._values`). `data.token_path` (pack `flux_actions/flow_nodes/token_path.py`) reproduit la resolution de dossier de `resolve_publish_path` sans toucher
-  publish_core (ADR 0097 : `level: last` = fichier `last/<base>_last.<ext>`).
+  publish_core (ADR 0097 : `level: live` = fichier `live/<base>_live.<ext>`).
 
 ## Evenements et flows actifs (P5, 01 §9)
 

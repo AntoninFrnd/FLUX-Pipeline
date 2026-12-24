@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from core import paths, tokens_store
-from core.publish_store import last_pointer, modif_log, publish_layout, resolve
+from core.publish_store import live_pointer, modif_log, publish_layout, resolve
 from flux_importer import (
     ENTITY_KEYS,
     FileBrowser,
@@ -28,7 +28,7 @@ from flux_importer import (
     source_stamp,
 )
 from flux_importer import summary as import_update_summary
-from flux_naming.constants import LAST_LABEL
+from flux_naming.constants import LIVE_LABEL
 
 from features.importer.library_import import (
     importer_source_for_file,
@@ -91,12 +91,12 @@ def get_available_variants(project_path: Path, entity: dict[str, object]) -> lis
 
 
 def get_available_versions(project_path: Path, entity: dict[str, object]) -> list[str]:
-    """Version labels of *entity*: 'last' first when present, then vNNN descending; ['last'] when none."""
+    """Version labels of *entity*: 'live' first when present, then vNNN descending; ['live'] when none."""
     return _resolver().available_versions(project_path, entity)
 
 
-def resolve_import_path(project_path: Path, entity: dict[str, object], version: str = LAST_LABEL) -> dict[str, object]:
-    """The file to load for *entity* at *version* ('last' or 'vNNN'): ok, path, ext, exists, error."""
+def resolve_import_path(project_path: Path, entity: dict[str, object], version: str = LIVE_LABEL) -> dict[str, object]:
+    """The file to load for *entity* at *version* ('live' or 'vNNN'): ok, path, ext, exists, error."""
     return _resolver().resolve(project_path, entity, version)
 
 
@@ -115,23 +115,23 @@ def _resolver() -> ImportResolver:
 
 
 class _FluxPublishStore:
-    """The brick's PublishStore over core.publish_store: template folders, vNNN/ and last/."""
+    """The brick's PublishStore over core.publish_store: template folders, vNNN/ and live/."""
 
     def publish_folder(self, project_path: Path, file_name: str) -> Path | None:
         return resolve.resolve_publish_path(project_path, file_name)
 
-    def last_extensions(self, folder: Path, base: str) -> list[str]:
-        return publish_layout.last_extensions(folder, base)
+    def live_extensions(self, folder: Path, base: str) -> list[str]:
+        return publish_layout.live_extensions(folder, base)
 
-    def last_target(self, folder: Path, base: str, extension: str) -> Path | None:
-        last = last_pointer.read_last(folder, base, extension)
-        return None if last is None else last["target"]
+    def live_target(self, folder: Path, base: str, extension: str) -> Path | None:
+        live = live_pointer.read_live(folder, base, extension)
+        return None if live is None else live["target"]
 
     def version_dirs(self, folder: Path) -> list[tuple[int, Path]]:
         return publish_layout.version_dirs(folder)
 
     def split_published_name(self, name: str) -> tuple[str, str]:
-        stem, extension, _role = last_pointer.parse_published_name(name)
+        stem, extension, _role = live_pointer.parse_published_name(name)
         return stem, extension
 
     def is_listed(self, name: str) -> bool:

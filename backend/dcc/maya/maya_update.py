@@ -1,10 +1,10 @@
-"""Follow LAST in Maya (X4, ADR 0017, V9-06).
+"""Follow LIVE in Maya (X4, ADR 0017, V9-06).
 
 Every import made by FLUX tags its top nodes with where it came from:
   flux_project  project name          flux_source  project-relative published file
   flux_stamp    state of that file    flux_mode    "import" (flattened copy) | "proxy"
 The shelf button "MAJ" asks the hub to compare the tags with the published files and
-to replace the imports whose LAST moved on, keeping the artist's transform and parent.
+to replace the imports whose LIVE moved on, keeping the artist's transform and parent.
 Runs inside Maya (Python 3.10); the hub drives it through the commandPort, the shelf
 button calls the hub over HTTP from a thread (the hub talks back to this Maya).
 """
@@ -131,7 +131,7 @@ def run_replace(node: str, file_path: str, tag_json: str, result_path: str) -> N
 
 
 def update_imports() -> None:
-    """Shelf button "MAJ": ask the hub to bring every FLUX import of the scene to LAST.
+    """Shelf button "MAJ": ask the hub to bring every FLUX import of the scene to LIVE.
 
     The HTTP call runs in a thread: the hub drives this Maya through its commandPort,
     which only runs while the main thread is free."""

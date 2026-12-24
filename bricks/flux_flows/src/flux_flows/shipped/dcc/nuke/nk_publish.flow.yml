@@ -1,7 +1,7 @@
 flux_flow: 2
 name: nk_publish
 label: nkPublish
-description: "Publish Nuke (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Nuke, vNNN immuable + last, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
+description: "Publish Nuke (node livre, verrouille ; boite noire, decision 9) : meme code que le Publisher Nuke, vNNN immuable + live, activite, flows OnPublish. Live, instance du Publisher. Double clic pour voir dedans ; Deverrouiller = copie d'equipe (verifications avant publish)."
 node_type: dcc.nk_publish
 interface:
   inputs:

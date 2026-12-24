@@ -140,7 +140,7 @@ def publish_photoshop(
     dest_folder.mkdir(parents=True, exist_ok=True)
 
     base_name = get_base_name(full_name)
-    # Photoshop saves the immutable version, LAST is derived from it.
+    # Photoshop saves the immutable version, LIVE is derived from it.
     effective_ver = reserve_version(dest_folder, base_name, ext)
     version_path = flat_version_path(dest_folder, base_name, effective_ver, ext)
 

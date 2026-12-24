@@ -101,13 +101,13 @@ class ImporterComponent(unittest.TestCase):
             except ValueError as exc:
                 return {"ok": False, "error": str(exc)}
         self.ns["_post"] = post
-        self.node = _Node(project="proj", source_mode="library", lib_item="component:utah", lib_version="last",
+        self.node = _Node(project="proj", source_mode="library", lib_item="component:utah", lib_version="live",
                           prim_path="/assets/utah", comp_state="{}", comp_memory="{}", comp_key="")
 
-    def _last_usda(self) -> Path:
-        """The component's last/ entry (one .usda) on the ADR 0097 layout."""
-        last = ca.component_dir(self.project, "utah") / "last"
-        return next(last.glob("*.usda"))
+    def _live_usda(self) -> Path:
+        """The component's live/ entry (one .usda) on the ADR 0097 layout."""
+        live = ca.component_dir(self.project, "utah") / "live"
+        return next(live.glob("*.usda"))
 
     def _state(self) -> dict:
         return json.loads(self.node.evalParm("comp_state"))
@@ -194,7 +194,7 @@ class ImporterComponent(unittest.TestCase):
         self._toggle("geo", "hat", False)
         stage = Usd.Stage.CreateInMemory()
         stage.DefinePrim("/assets/utah").GetReferences().AddReference(
-            str(self._last_usda()))
+            str(self._live_usda()))
         self.assertTrue(stage.GetPrimAtPath("/assets/utah/geo/render/hat").IsValid())
         warnings: list[str] = []
         node = self.node
@@ -243,7 +243,7 @@ class ImporterComponent(unittest.TestCase):
         self.assertTrue(self._state()["__no_rig__"])
         stage = Usd.Stage.CreateInMemory()
         stage.DefinePrim("/assets/utah").GetReferences().AddReference(
-            str(self._last_usda()))
+            str(self._live_usda()))
         UsdSkel.Root.Define(stage, "/assets/utah/skel")
         UsdSkel.Skeleton.Define(stage, "/assets/utah/skel/Skeleton")
         self._apply(stage)

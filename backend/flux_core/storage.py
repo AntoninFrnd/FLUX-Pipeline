@@ -40,7 +40,7 @@ class StorageLocator(Protocol):
     def resolve_path(self, project: str, filename: str, kind: str = "publish") -> str:
         """Return the concrete file path (resolve_dir joined with *filename*).
 
-        This is the naive location of the logical file; the versioned last/ +
+        This is the naive location of the logical file; the versioned live/ +
         vNNN/ layout is applied by the copy layer (publish_core), not here.
         """
         ...

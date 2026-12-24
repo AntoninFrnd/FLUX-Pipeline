@@ -6,7 +6,7 @@
 #                the resolve step. No path is computed twice. This is the parity
 #                contract now that publish is split into resolve + copy.
 #   * end-to-end: a real temp project + a real source file; the action produces
-#                 the same active LAST file the legacy path would.
+#                 the same active LIVE file the legacy path would.
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ class PublishActionWiringTests(unittest.TestCase):
         source_path = Path("/scenes/testproj_char_hero_rig_rigging_main.mb")
         # Default tokens: type char, step rig (default task rigging), variant main.
         resolved_folder = project_path / "assets/char/hero/rig/rigging/main"
-        sentinel = resolved_folder / "last" / "testproj_char_hero_rig_rigging_main_last.mb"
+        sentinel = resolved_folder / "live" / "testproj_char_hero_rig_rigging_main_live.mb"
 
         with mock.patch(
             "flux_actions.commands.copy_publish.run_copy_publish",
@@ -97,7 +97,7 @@ class PublishActionEndToEndTests(unittest.TestCase):
         self.source.unlink(missing_ok=True)
         self._tmp.cleanup()
 
-    def test_publish_creates_last_file_at_resolved_path(self):
+    def test_publish_creates_live_file_at_resolved_path(self):
         # Keep the activity log (a global config file) out of the test.
         with mock.patch(
             "features.publisher.api.log_publish", return_value=True
@@ -112,9 +112,9 @@ class PublishActionEndToEndTests(unittest.TestCase):
 
         self.assertIsNotNone(dest)
         self.assertTrue(dest.exists())
-        expected_folder = self.project / "assets/char/hero/rig/rigging/main" / "last"
+        expected_folder = self.project / "assets/char/hero/rig/rigging/main" / "live"
         self.assertEqual(dest.parent, expected_folder)
-        self.assertEqual(dest.name, "testproj_char_hero_rig_rigging_main_last.mb")
+        self.assertEqual(dest.name, "testproj_char_hero_rig_rigging_main_live.mb")
         self.assertEqual(dest.read_bytes(), b"maya-scene-bytes")
 
 

@@ -30,13 +30,13 @@ def _touch(path: Path) -> Path:
 
 def _lib(project: Path) -> dict:
     """Product files on disk (ADR 0097) + what build_library reports for them."""
-    for ver in ("v002", "last"):
+    for ver in ("v002", "live"):
         _touch(layout.product_file(project, _HERO, "component", ver))
-    for ver in ("v003", "last"):
+    for ver in ("v003", "live"):
         _touch(layout.product_file(project, _PARK, "assembly", ver))
     return {
         "components": [{"name": "hero", "type": "char", "versions": ["v001", "v002"],
-                        "last": str(layout.product_file(project, _HERO, "component"))}],
+                        "live": str(layout.product_file(project, _HERO, "component"))}],
         "assemblies": [{"name": "park", "type": "set", "instances": [], "versions": ["v001", "v003"]}],
     }
 
@@ -58,16 +58,16 @@ class LibraryImport(unittest.TestCase):
     def test_items_list_components_then_assemblies_with_versions(self):
         items = library_import.library_items(self.tmp)
         self.assertEqual([i["key"] for i in items], ["component:hero", "assembly:park"])
-        self.assertEqual(items[0]["versions"], ["last", "v002", "v001"])
-        self.assertEqual(items[1]["versions"], ["last", "v003", "v001"])
+        self.assertEqual(items[0]["versions"], ["live", "v002", "v001"])
+        self.assertEqual(items[1]["versions"], ["live", "v003", "v001"])
         # Type / Classe / Sequence menus of the importer (2026-09-19).
         self.assertEqual([(i["kind"], i["name"], i["type"]) for i in items],
                          [("asset", "hero", "char"), ("decor", "park", "set")])
 
-    def test_resolve_last_and_frozen_versions(self):
-        last = library_import.resolve_library_item(self.tmp, "component:hero")
-        self.assertTrue(last["ok"], last)
-        self.assertEqual(Path(last["path"]), layout.product_file(self.tmp, _HERO, "component", "last"))
+    def test_resolve_live_and_frozen_versions(self):
+        live = library_import.resolve_library_item(self.tmp, "component:hero")
+        self.assertTrue(live["ok"], live)
+        self.assertEqual(Path(live["path"]), layout.product_file(self.tmp, _HERO, "component", "live"))
         v2 = library_import.resolve_library_item(self.tmp, "component:hero", "v002")
         self.assertEqual(Path(v2["path"]).relative_to(self.tmp).as_posix(),
                          "assets/char/hero/usd/component/v002/proj_char_hero_component_v002.usda")
@@ -78,7 +78,7 @@ class LibraryImport(unittest.TestCase):
     def test_importer_source_library_entries(self):
         src = library_import.importer_source_for_file
         self.assertEqual(src(self.tmp, layout.product_file(self.tmp, _HERO, "component")),
-                         {"source_mode": "library", "lib_item": "component:hero", "lib_version": "last"})
+                         {"source_mode": "library", "lib_item": "component:hero", "lib_version": "live"})
         self.assertEqual(src(self.tmp, layout.product_file(self.tmp, _HERO, "component", "v002"))["lib_version"],
                          "v002")
         self.assertEqual(src(self.tmp, layout.product_file(self.tmp, _PARK, "assembly", "v003")),
@@ -120,7 +120,7 @@ class LibraryImport(unittest.TestCase):
         self.assertFalse(r(self.tmp, "component:park")["ok"])       # park is a decor
         self.assertFalse(r(self.tmp, "bad")["ok"])
         self.assertFalse(r(self.tmp, "component:hero", "../x")["ok"])
-        self.assertFalse(r(self.tmp, "component:hero", "LAST")["ok"])
+        self.assertFalse(r(self.tmp, "component:hero", "LIVE")["ok"])
 
 
 @unittest.skipIf(Usd is None, "pxr not available")

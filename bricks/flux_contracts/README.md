@@ -5,7 +5,7 @@ a provider (FLUX native, Kitsu, ...) implements them on a backend.
 
 * `Profile`: stable keys (`step:anim`, `type:char`) to label, plural, icon, color.
 * `Entities`: projects, typed and nested entities (asset, sequence, shot), their tasks.
-* `Locations`: entity reference + traits + version (`last`, `vNNN`) to a path, list of versions.
+* `Locations`: entity reference + traits + version (`live`, `vNNN`) to a path, list of versions.
 
 Pure stdlib, Python 3.11 or later, no I/O. Not frozen: a contract is frozen only once two real
 providers implement it.

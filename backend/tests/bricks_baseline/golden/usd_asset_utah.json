@@ -46,7 +46,7 @@
         "version": "latest"
       }
     ],
-    "last": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component/last/bricks_char_utah_component_last.usda",
+    "live": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component/live/bricks_char_utah_component_live.usda",
     "name": "utah",
     "proposed": [],
     "state": "ok",

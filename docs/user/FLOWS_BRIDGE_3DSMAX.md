@@ -110,7 +110,7 @@ Flows > Bridges > "Creer les nodes" (Team TD, extension de scene `.max`) ecrit d
 * `max_instance` = node `3dsMaxInstance` (`session.max_instance`) : se connecte a 3ds Max ouvert,
   sinon le lance (`exe_hints`) et attend le bridge. Live seulement.
 * `max_publish` = node `maxPublish` (`dcc.max_publish`) : `ExtRunScript` enregistre une copie
-  dans un fichier temporaire `.max`, puis `PublishFile` la publie (vNNN + last). Le code
+  dans un fichier temporaire `.max`, puis `PublishFile` la publie (vNNN + live). Le code
   d'enregistrement est a ecrire dans le node `save` (le modele echoue tant qu'il ne l'est pas) :
 
 ```python

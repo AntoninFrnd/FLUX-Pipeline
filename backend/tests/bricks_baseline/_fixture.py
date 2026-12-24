@@ -18,7 +18,7 @@ from flux_naming import tokens as naming_tokens
 
 # ADR 0097: the project folder name is the project token (lowercase).
 PROJECT = "bricks"
-# The published file of the fixture: asset char/utah, step geo, task modeling, v001 + last/.
+# The published file of the fixture: asset char/utah, step geo, task modeling, v001 + live/.
 PUBLISHED = {"project": PROJECT, "type": "char", "name": "utah", "step": "geo",
              "task": "modeling", "variant": "main"}
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
@@ -87,7 +87,7 @@ class BaselineProject:
     def _populate(self) -> None:
         from core import tokens_store as tok
         from features.production import api as store
-        from core.publish_store import last_pointer as lp
+        from core.publish_store import live_pointer as lp
         from flux_naming import layout
         from flux_naming.naming import build_filename, get_base_name
 
@@ -96,13 +96,13 @@ class BaselineProject:
         tokens["seq"]["010"] = None
         tokens["shot"][naming_tokens.shot_key("010", "0010")] = {}
         tok.save_tokens(self.project, tokens)
-        # One plain-text USD publish (v001 + a LAST copy), no pxr needed.
+        # One plain-text USD publish (v001 + a LIVE copy), no pxr needed.
         folder = layout.variant_dir(self.project, PUBLISHED)
         base = get_base_name(build_filename(PUBLISHED))
         version = layout.file_path(self.project, PUBLISHED, "usda", version="v001")
         version.parent.mkdir(parents=True)
         version.write_text(_USDA, encoding="utf-8")
-        assert lp.write_last(folder, base, ".usda", version, 1, lp.MODE_COPY) is not None
+        assert lp.write_live(folder, base, ".usda", version, 1, lp.MODE_COPY) is not None
         # The publish event the production page matches to the geo row (publishes_by_step).
         # log_event, not log_publish: no Flows / notify hooks in tests.
         from features.activity.api import log_event

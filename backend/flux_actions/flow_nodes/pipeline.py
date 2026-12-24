@@ -214,7 +214,7 @@ _OPT_EXEC = port(
 )
 _OPT_THEN = port("then", "exec", "Suite (si exec est relie)", "Next step (when exec is linked)")
 
-_VERSION_PARAM_RE = re.compile(r"^(last|v\d+)$")
+_VERSION_PARAM_RE = re.compile(r"^(live|v\d+)$")
 
 
 def _line(kind: str, text: str, path: object = None) -> Values:
@@ -261,11 +261,11 @@ def flow_project(ctx: NodeContext, value: object) -> tuple[str, Path]:
         port(
             "name",
             "str",
-            "Nom de base (sans last / vNNN)",
-            "Base name (without last / vNNN)",
+            "Nom de base (sans live / vNNN)",
+            "Base name (without live / vNNN)",
             "demo_char_hero_geo_modeling_main",
         ),
-        port("version", "int", "Version (vide pour last)", "Version (empty for last)", 3),
+        port("version", "int", "Version (vide pour live)", "Version (empty for live)", 3),
         port("user", "str", "Artiste", "Artist", "ADAM"),
         port("date", "str", "Date du publish", "Publish date", "2026-10-23"),
         port("soft", "str", "Logiciel (deduit de l'extension)", "Soft (from the extension)", "maya"),
@@ -307,7 +307,7 @@ def publish_fields(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     inputs=[_OPT_EXEC],
     outputs=[
         _OPT_THEN,
-        port("path", "path", "Fichier last ou vNNN (vide si absent)", "last or vNNN file (empty when missing)"),
+        port("path", "path", "Fichier live ou vNNN (vide si absent)", "live or vNNN file (empty when missing)"),
         port("dir", "dir", "Dossier du publish", "Publish folder"),
         port("exists", "bool", "Le fichier existe", "The file exists", True),
     ],
@@ -324,19 +324,19 @@ def publish_fields(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "modeling",
         ),
         port("variant", "str", "Variante (main par defaut)", "Variant (main by default)", "main", default="main"),
-        port("version", "str", "last ou vNNN", "last or vNNN", "last", default="last"),
+        port("version", "str", "live ou vNNN", "live or vNNN", "live", default="live"),
     ],
     shelf=43,
-    aliases=["chemin asset", "resoudre", "path", "last"],
-    doc_fr="Donne le chemin publie d'un asset (dossier du publish, fichier last ou d'une version). Lecture.",
-    doc_en="Gives the published path of an asset (publish folder, last or version file). Read only.",
+    aliases=["chemin asset", "resoudre", "path", "live"],
+    doc_fr="Donne le chemin publie d'un asset (dossier du publish, fichier live ou d'une version). Lecture.",
+    doc_en="Gives the published path of an asset (publish folder, live or version file). Read only.",
 )
 def resolve_path(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     # Imported here: the pipe code is only needed when the node runs.
-    from core.publish_store.publish_layout import find_last_file, find_version_file  # noqa: PLC0415
+    from core.publish_store.publish_layout import find_live_file, find_version_file  # noqa: PLC0415
     from core.publish_store.resolve import explain_unresolved_publish, resolve_publish_path  # noqa: PLC0415
     from core.tokens_store import load_tokens  # noqa: PLC0415
-    from flux_naming.constants import DEFAULT_VARIANT, LAST_LABEL  # noqa: PLC0415
+    from flux_naming.constants import DEFAULT_VARIANT, LIVE_LABEL  # noqa: PLC0415
     from flux_naming.naming import build_asset_filename, get_base_name  # noqa: PLC0415
     from flux_naming.tokens import default_task  # noqa: PLC0415
 
@@ -345,16 +345,16 @@ def resolve_path(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     name = required_text(params.get("name"), "name").lower()
     step = required_text(params.get("step"), "step").lower()
     task = text_of(params.get("task")).lower() or default_task(load_tokens(project_path), step)
-    version = (text_of(params.get("version")) or LAST_LABEL).lower()
+    version = (text_of(params.get("version")) or LIVE_LABEL).lower()
     if not _VERSION_PARAM_RE.match(version):
-        raise NodeError(f"version : last ou vNNN attendu, recu `{version}`", code="E_PARAM_INVALID")
+        raise NodeError(f"version : live ou vNNN attendu, recu `{version}`", code="E_PARAM_INVALID")
     variant = text_of(params.get("variant")).lower() or DEFAULT_VARIANT
     filename = build_asset_filename(project_path.name, asset_type, name, step, task, variant)
     folder = resolve_publish_path(project_path, filename)
     if folder is None:
         raise NodeError(explain_unresolved_publish(project_path, filename))
     base = get_base_name(filename)
-    found = find_last_file(folder, base) if version == LAST_LABEL else find_version_file(folder, base, version)
+    found = find_live_file(folder, base) if version == LIVE_LABEL else find_version_file(folder, base, version)
     return {"path": str(found) if found else None, "dir": str(folder), "exists": bool(found and found.exists())}
 
 
@@ -371,7 +371,7 @@ def _publish_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Pat
 
 
 def _simulate_publish_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
-    from core.publish_store.last_pointer import last_path  # noqa: PLC0415
+    from core.publish_store.live_pointer import live_path  # noqa: PLC0415
     from core.publish_store.publish_layout import next_publish_version  # noqa: PLC0415
 
     from flux_actions.runner import preview_publish_action  # noqa: PLC0415
@@ -384,7 +384,7 @@ def _simulate_publish_file(ctx: NodeContext, inputs: Values, params: Values) -> 
     rec = publish_record(Path(dest) / (target or source.name))
     ext = rec["ext"] or source.suffix
     version = next_publish_version(Path(dest), rec["name"], ext) if Path(dest).is_dir() else 1
-    path = last_path(Path(dest), rec["name"], ext)
+    path = live_path(Path(dest), rec["name"], ext)
     lines = [_line("publish", f"publierait {source} comme {rec['name']} v{version:03d} dans {dest}", path)]
     if not source.exists():
         lines.append(_line("warn", f"{source} n'existe pas encore", source))
@@ -409,7 +409,7 @@ def _simulate_publish_file(ctx: NodeContext, inputs: Values, params: Values) -> 
     outputs=[
         *_EXITS,
         port("publish", "publish", "Le publish cree", "The publish made"),
-        port("path", "path", "Fichier last publie", "Published last file"),
+        port("path", "path", "Fichier live publie", "Published live file"),
     ],
     params=[
         port(
@@ -425,8 +425,8 @@ def _simulate_publish_file(ctx: NodeContext, inputs: Values, params: Values) -> 
     simulate=_simulate_publish_file,
     shelf=82,
     aliases=["publier", "publish", "version"],
-    doc_fr="Publie un fichier dans le layout FLUX (nouvelle vNNN et last), comme le Publisher.",
-    doc_en="Publishes a file into the FLUX layout (new vNNN and last), like the Publisher.",
+    doc_fr="Publie un fichier dans le layout FLUX (nouvelle vNNN et live), comme le Publisher.",
+    doc_en="Publishes a file into the FLUX layout (new vNNN and live), like the Publisher.",
 )
 def publish_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     from flux_actions.runner import run_publish_action  # noqa: PLC0415
@@ -704,7 +704,7 @@ def _simulate_proxy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
             "path",
             "Asset USD source",
             "Source USD asset",
-            "assets/char/hero/usd/component/last/demo_char_hero_component_last.usda",
+            "assets/char/hero/usd/component/live/demo_char_hero_component_live.usda",
             required=True,
         ),
     ],
@@ -771,7 +771,7 @@ _USD_EXTS = (".usd", ".usda", ".usdc")
             "path",
             "USD publie",
             "Published USD",
-            "assets/char/hero/usd/component/last/demo_char_hero_component_last.usda",
+            "assets/char/hero/usd/component/live/demo_char_hero_component_live.usda",
             required=True,
         ),
     ],
@@ -813,7 +813,7 @@ def _flatten_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Pat
 
 def _unresolved(source: Path) -> list[str]:
     """Asset paths the stage of *source* points to but that do not resolve (T1: a shot stage
-    whose character LAST was archived flattens without it, silently). Read only."""
+    whose character LIVE was archived flattens without it, silently). Read only."""
     from pxr import UsdUtils  # noqa: PLC0415  heavy optional dependency  # pyright: ignore
 
     try:
@@ -855,7 +855,7 @@ def _simulate_flatten(ctx: NodeContext, inputs: Values, params: Values) -> Value
             "path",
             "USD source",
             "Source USD",
-            "shots/010/0010/usd/stage/last/demo_sq010_sh0010_stage_last.usda",
+            "shots/010/0010/usd/stage/live/demo_sq010_sh0010_stage_live.usda",
             required=True,
         ),
         port(
@@ -875,7 +875,7 @@ def _simulate_flatten(ctx: NodeContext, inputs: Values, params: Values) -> Value
             "list[str]",
             "References introuvables, absentes du fichier aplati",
             "References that do not resolve, missing from the flattened file",
-            ["assets/char/hero/usd/component/last/demo_char_hero_component_last.usda"],
+            ["assets/char/hero/usd/component/live/demo_char_hero_component_live.usda"],
         ),
         port("complete", "bool", "Toutes les references ont ete trouvees", "Every reference was found", True),
     ],

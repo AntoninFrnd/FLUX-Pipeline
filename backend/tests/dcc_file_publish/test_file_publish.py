@@ -23,10 +23,10 @@ class IngestFile(unittest.TestCase):
         with mock.patch("core.paths.get_project_path", return_value=Path("/proj")), \
              mock.patch("pathlib.Path.exists", return_value=True), \
              mock.patch("features.publisher.api.publish_file",
-                        return_value=Path("/proj/dest/CHAR_CLOTH_HERO_null_LAST.zprj")) as pf:
+                        return_value=Path("/proj/dest/CHAR_CLOTH_HERO_null_LIVE.zprj")) as pf:
             out = dcc_router._ingest_file(req, "Marvelous")
         self.assertTrue(out["ok"], out)
-        self.assertEqual(out["path"], str(Path("/proj/dest/CHAR_CLOTH_HERO_null_LAST.zprj")))
+        self.assertEqual(out["path"], str(Path("/proj/dest/CHAR_CLOTH_HERO_null_LIVE.zprj")))
         # composed target name is forwarded to the publisher
         self.assertEqual(pf.call_args.args[5], "CHAR_CLOTH_HERO_null")
 

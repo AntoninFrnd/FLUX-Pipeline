@@ -3,12 +3,12 @@ id: controle_usd
 label: "Controle USD"
 icon: "list-checks"
 scope: shipped
-description: "Controle USD de FLUX sur chaque last USD du projet (assets, plans, lighting), hors archive. Le tableau montre le dernier controle (flow controle_usd_projet)."
+description: "Controle USD de FLUX sur chaque live USD du projet (assets, plans, lighting), hors archive. Le tableau montre le dernier controle (flow controle_usd_projet)."
 data: []
 layout:
   - folder: {id: lancer, label: Controle, mode: plain}
     children:
       - row:
-          - {id: controler, kind: button, label: "Controler les last USD", tooltip: "Lit chaque *_last.usd* du projet, n'ecrit rien dans les publishs", icon: "list-checks"}
+          - {id: controler, kind: button, label: "Controler les live USD", tooltip: "Lit chaque *_live.usd* du projet, n'ecrit rien dans les publishs", icon: "list-checks"}
       - row:
           - {id: resultat, kind: table, label: "Dernier controle", source: {flow: controle_usd_projet, output: rapport}}

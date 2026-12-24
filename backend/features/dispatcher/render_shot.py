@@ -1,8 +1,8 @@
 """render_shot.py — the RenderShot job of the dispatcher (ADR 0067): husk on a shot stage or a
 published USD, one task per chunk of frames, whatever the backend.
 
-Same choices as the Render tab (routers/render.py _submit, ADR 0015): freeze LAST -> vNNN
-by default (shot: a frozen stage version; USD: the vNNN behind its LAST), frame range from
+Same choices as the Render tab (routers/render.py _submit, ADR 0015): freeze LIVE -> vNNN
+by default (shot: a frozen stage version; USD: the vNNN behind its LIVE), frame range from
 the production (shot) or the USD root layer, output <shot>/render/<task>/main/vNNN/<name>.$F4.exr
 (USD: <publish folder>/render/vNNN),
 husk delegate per renderer. The paths go through the backend (UNC on the farm).
@@ -42,7 +42,7 @@ def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze
         path = Path(usd)
         if not path.is_file():
             raise DispatchError(f"USD introuvable : {path}")
-        frozen = render_api.freeze_usd(path, freeze=freeze)  # read only: picks the vNNN behind the LAST
+        frozen = render_api.freeze_usd(path, freeze=freeze)  # read only: picks the vNNN behind the LIVE
         from flux_naming.naming import get_base_name  # noqa: PLC0415 - loaded on use
 
         return {
@@ -60,9 +60,9 @@ def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze
     folder = render_api.shot_render_folder(project_path, seq, shot)
     name = usd_api.shot_render_name(usd_api.shot_stage_base(project_path, seq, shot))
     if dry:
-        last = usd_api.shot_last_file(project_path, seq, shot)
-        note = ["gelerait une version du stage (last -> vNNN)"] if freeze else []
-        return {"usd": str(last), "name": name, "folder": folder, "range": rng, "frozen": False, "warnings": note}
+        live = usd_api.shot_live_file(project_path, seq, shot)
+        note = ["gelerait une version du stage (live -> vNNN)"] if freeze else []
+        return {"usd": str(live), "name": name, "folder": folder, "range": rng, "frozen": False, "warnings": note}
     try:
         frozen = render_api.freeze_shot(project_path, seq, shot, user=user, freeze=freeze)
     except FileNotFoundError as exc:

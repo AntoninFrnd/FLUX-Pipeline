@@ -10,7 +10,7 @@ layout:
   - folder: {id: ecrire, label: "Nouvelle annonce", mode: plain}
     children:
       - row:
-          - {id: text, kind: text, label: Annonce, w: 3, multiline: true, placeholder: "ex : rendu de la sequence vendredi 18 h, pensez a publier vos last"}
+          - {id: text, kind: text, label: Annonce, w: 3, multiline: true, placeholder: "ex : rendu de la sequence vendredi 18 h, pensez a publier vos live"}
           - {id: priorite, kind: select, label: Priorite, default: info, options: [{value: info, label: Info}, {value: important, label: Important}]}
       - row:
           - {id: publier, kind: button, label: "Publier l'annonce", icon: send}

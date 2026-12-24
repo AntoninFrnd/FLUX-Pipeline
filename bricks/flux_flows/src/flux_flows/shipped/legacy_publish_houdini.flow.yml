@@ -1,7 +1,7 @@
 flux_flow: 2
 name: legacy_publish_houdini
 label: "publish_houdini (v1)"
-description: "Publish depuis Houdini : choix du ROP puis cuisson directe dans la version vNNN depuis le Houdini ouvert ; last derive apres."
+description: "Publish depuis Houdini : choix du ROP puis cuisson directe dans la version vNNN depuis le Houdini ouvert ; live derive apres."
 run_policy: skip_if_running
 origin: {kind: v1, name: publish_houdini, shelf: publish}
 interface:
@@ -29,4 +29,4 @@ links:
   - {from: n2.rop_node_path, to: n3.rop_node_path}
   - {from: n2.then, to: n3.exec}
 notes:
-  - {id: k1, pos: [0, 84], text: "publish_houdini.yml — publish the open Houdini scene as a declarative action.\n\nTwo ordered steps, one command each:\nselect -> select_houdini_publish : validate the scene name + format, carry intent\ncook   -> houdini_export         : cook the ROP straight into the resolved dest\n\nHoudini writes big caches (muscle sims) DIRECTLY to the destination, so there is\nNO temp file and NO copy step (unlike publish_maya.yml). The cook command reuses\ndcc.houdini.houdini_export.publish_houdini_rop whole — it resolves the versioned\npath, archives the previous last, sets the ROP output and cooks in one block.\nData flows by named reference (value: {from: \"step.command.output_key\"}).\nProduction context (project_path, user, project_name) is injected at run time.\n\nbase_name / extension / rop_node_path / is_sequence set at run time (UI or runner).\nframe_range / frame_padding / options / attr_filter / description\nset at run time when needed (fed by the runner, like frame_range)."}
+  - {id: k1, pos: [0, 84], text: "publish_houdini.yml — publish the open Houdini scene as a declarative action.\n\nTwo ordered steps, one command each:\nselect -> select_houdini_publish : validate the scene name + format, carry intent\ncook   -> houdini_export         : cook the ROP straight into the resolved dest\n\nHoudini writes big caches (muscle sims) DIRECTLY to the destination, so there is\nNO temp file and NO copy step (unlike publish_maya.yml). The cook command reuses\ndcc.houdini.houdini_export.publish_houdini_rop whole — it resolves the versioned\npath, archives the previous live, sets the ROP output and cooks in one block.\nData flows by named reference (value: {from: \"step.command.output_key\"}).\nProduction context (project_path, user, project_name) is injected at run time.\n\nbase_name / extension / rop_node_path / is_sequence set at run time (UI or runner).\nframe_range / frame_padding / options / attr_filter / description\nset at run time when needed (fed by the runner, like frame_range)."}

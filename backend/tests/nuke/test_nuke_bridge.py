@@ -15,9 +15,9 @@ from dcc.nuke import flux_nuke_menu, nuke_import, nuke_publish
 
 class BuildReadNodeCode(unittest.TestCase):
     def test_single_file(self):
-        code = nuke_import.build_read_node_code("C:\\proj\\CHAR_REN_HERO_null_LAST.exr")
+        code = nuke_import.build_read_node_code("C:\\proj\\CHAR_REN_HERO_null_LIVE.exr")
         self.assertIn("nuke.nodes.Read(file=", code)
-        self.assertIn("C:/proj/CHAR_REN_HERO_null_LAST.exr", code)  # backslashes normalised
+        self.assertIn("C:/proj/CHAR_REN_HERO_null_LIVE.exr", code)  # backslashes normalised
         self.assertIn("'colorspace'", code)
         self.assertIn('"rendering"', code)                          # project default
         self.assertIn("result = _r.name()", code)
@@ -42,12 +42,12 @@ class ImportIntoNuke(unittest.TestCase):
         with mock.patch("core.paths.get_project_path", return_value=Path("/proj")), \
              mock.patch(
                  "features.importer.api.resolve_import_path",
-                 return_value={"ok": True, "path": "/proj/x_last.exr", "ext": ".exr"},
+                 return_value={"ok": True, "path": "/proj/x_live.exr", "ext": ".exr"},
              ), \
              mock.patch.object(nuke_import.nuke_client, "run",
                                return_value={"ok": True, "result": "Read1"}) as run:
-            out = nuke_import.import_into_nuke("proj", _ENTITY, "last")
-        self.assertEqual(out, {"ok": True, "node": "Read1", "path": "/proj/x_last.exr"})
+            out = nuke_import.import_into_nuke("proj", _ENTITY, "live")
+        self.assertEqual(out, {"ok": True, "node": "Read1", "path": "/proj/x_live.exr"})
         self.assertIn("nuke.nodes.Read", run.call_args[0][0])
 
     def test_unresolved_path_does_not_call_nuke(self):
@@ -57,17 +57,17 @@ class ImportIntoNuke(unittest.TestCase):
                  return_value={"ok": False, "error": "nope"},
              ), \
              mock.patch.object(nuke_import.nuke_client, "run") as run:
-            out = nuke_import.import_into_nuke("proj", _ENTITY, "last")
+            out = nuke_import.import_into_nuke("proj", _ENTITY, "live")
         self.assertFalse(out["ok"])
         run.assert_not_called()
 
 
 class BuildWriteExportCode(unittest.TestCase):
     def test_creates_write_on_selected_node_and_executes(self):
-        code = nuke_publish.build_write_export_code("/p/x_LAST.exr")
+        code = nuke_publish.build_write_export_code("/p/x_LIVE.exr")
         self.assertIn("nuke.selectedNodes()", code)             # acts on the selection
         self.assertIn("nuke.nodes.Write(inputs=[_src]", code)   # creates a Write
-        self.assertIn("/p/x_LAST.exr", code)
+        self.assertIn("/p/x_LIVE.exr", code)
         self.assertIn('"color_picking"', code)                  # project default colorspace
         self.assertIn("nuke.execute(_w", code)                  # renders it
         self.assertIn("nuke.delete(_w)", code)                  # cleans up the temp Write
@@ -82,9 +82,9 @@ class BuildWriteExportCode(unittest.TestCase):
         self.assertIn("nuke.execute(_w, 1001, 1010)", code)
 
     def test_script_save_for_nk(self):
-        code = nuke_publish.build_script_save_code("/p/comp_LAST.nk")
+        code = nuke_publish.build_script_save_code("/p/comp_LIVE.nk")
         self.assertIn("nuke.scriptSaveAs(", code)
-        self.assertIn("/p/comp_LAST.nk", code)
+        self.assertIn("/p/comp_LIVE.nk", code)
 
 
 class PublishFromNuke(unittest.TestCase):
@@ -97,7 +97,7 @@ class PublishFromNuke(unittest.TestCase):
                         return_value=Path("/proj/dest")), \
              mock.patch("pathlib.Path.mkdir"), \
              mock.patch("core.publish_store.publish_layout.finalize_rendered_version",
-                        return_value=Path("/proj/dest/x_LAST.exr")) as fin, \
+                        return_value=Path("/proj/dest/x_LIVE.exr")) as fin, \
              mock.patch("core.publish_store.publish_layout.rendered_problem", return_value=""), \
              mock.patch("core.publish_store.publish_layout.last_problem", return_value=""), \
              mock.patch("flux_naming.naming.get_base_name",
@@ -108,7 +108,7 @@ class PublishFromNuke(unittest.TestCase):
                                return_value={"ok": True, "result": "/proj/dest/x_v003.exr"}) as run:
             out = nuke_publish.publish_from_nuke("PROJ", "X_REN_HERO_null", ".exr")
         self.assertTrue(out["ok"], out)
-        self.assertEqual(out["path"], str(Path("/proj/dest/x_LAST.exr")))
+        self.assertEqual(out["path"], str(Path("/proj/dest/x_LIVE.exr")))
         self.assertEqual(out["version"], 3)
         self.assertIn("nuke.nodes.Write", run.call_args[0][0])   # a Write was authored
         self.assertIn("/proj/dest/x_v003.exr", run.call_args[0][0])  # renders the version

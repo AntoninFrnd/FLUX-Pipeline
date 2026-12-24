@@ -13,7 +13,7 @@ class FakeCmds:
     tops = ["|DINGO_02:rig", "|DINGO1:rig", "|dingo_hero", "|cam_grp", "|CHAR_RIG_DINGO_import", "|empty_DINGO"]
     meshes = {"|DINGO_02:rig": 3, "|DINGO1:rig": 3, "|dingo_hero": 2, "|cam_grp": 0,
               "|CHAR_RIG_DINGO_import": 1, "|empty_DINGO": 0}
-    sources = {"|CHAR_RIG_DINGO_import": "assets/chara/DINGO/rig/CHAR_RIG_DINGO_null_LAST.mb"}
+    sources = {"|CHAR_RIG_DINGO_import": "assets/chara/DINGO/rig/CHAR_RIG_DINGO_null_LIVE.mb"}
 
     def ls(self, assemblies=False, long=False):
         return list(self.tops)

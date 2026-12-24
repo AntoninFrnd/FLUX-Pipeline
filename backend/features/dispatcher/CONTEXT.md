@@ -26,7 +26,7 @@ Le dispatcher du pipe : envoyer un job (des taches) sans nommer le gestionnaire 
   (mots Tcl surs, pas de lettre de lecteur en spool reel), pont `render/tractor_bridge`. `render.json` `dry_run: true`
   = `.alf` + `.json` ecrits (dans `record_dir` ou `_flux_setup/dispatch/<date>`), rien n'est spoole, etat `simulated`.
   Annuler = `kill` du pont (refuse sur un job d'un autre utilisateur FLUX).
-* `render_shot.py` : job RenderShot (husk Karma / RenderMan) comme l'onglet Render : gel last -> vNNN, plage du plan
+* `render_shot.py` : job RenderShot (husk Karma / RenderMan) comme l'onglet Render : gel live -> vNNN, plage du plan
   ou du USD, une tache par paquet de frames, `render/vNNN`. `plan(dry=True)` n'ecrit rien.
 * `api.py` : `submit`, `status`, `cancel`, `farm_path`, `effective_config`.
 

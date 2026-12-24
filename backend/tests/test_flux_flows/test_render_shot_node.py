@@ -14,7 +14,7 @@ from flux_render import flow_nodes
 from node_packs import plug_node_packs
 
 JOB = SimpleNamespace(title="sh0010", tasks=["a", "b"])
-INFO = {"usd": "stage_v002.usda", "output": "render/v001", "frames": [1, 10], "backend": "local", "warnings": ["no LAST"]}
+INFO = {"usd": "stage_v002.usda", "output": "render/v001", "frames": [1, 10], "backend": "local", "warnings": ["no LIVE"]}
 
 
 def setUpModule() -> None:  # noqa: N802 (unittest API)
@@ -42,7 +42,7 @@ class RenderShotNode(unittest.TestCase):
         self.assertEqual((asked["seq"], asked["shot"], asked["freeze"], asked["dry"]), ("010", "0010", False, False))
         submit.assert_called_once_with(JOB, Path("D:/DEMO"))
         self.assertEqual((out["job_id"], out["usd"], out["frames"]), ("local:1", "stage_v002.usda", [1, 10]))
-        self.assertIn("no LAST", self.logged)
+        self.assertIn("no LIVE", self.logged)
 
     def test_dry_run_sends_nothing(self) -> None:
         with (

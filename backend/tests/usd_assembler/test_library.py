@@ -65,7 +65,7 @@ class Library(unittest.TestCase):
         self.assertEqual([(f["step"], f["resolved_version"], f["composed_version"]) for f in comp["files"]],
                          [("geo", "v001", "v001")])
         self.assertEqual((comp["type"], comp["tokens"]), ("char", {"type": "char"}))  # deep link to Production
-        self.assertTrue(comp["last"].endswith("proj_char_utah_component_last.usda"))
+        self.assertTrue(comp["live"].endswith("proj_char_utah_component_live.usda"))
         # a set is a decor (assembly): never a component to create
         self.assertEqual(lib["creatable"], ["empty"])
         self.assertIn("geo", lib["steps"])
@@ -122,9 +122,9 @@ class Library(unittest.TestCase):
         asm = lib["assemblies"][0]
         self.assertEqual((asm["name"], asm["type"], asm["version"], asm["versions"]),
                          ("forest", "set", "v002", ["v001", "v002"]))
-        self.assertTrue(asm["file"].endswith("assets/set/forest/usd/assembly/last/proj_set_forest_assembly_last.usda".replace("/", os.sep)))
+        self.assertTrue(asm["file"].endswith("assets/set/forest/usd/assembly/live/proj_set_forest_assembly_live.usda".replace("/", os.sep)))
         self.assertEqual([i["component"] for i in asm["instances"]], ["utah", "utah"])
-        self.assertEqual([i["follows_last"] for i in asm["instances"]], [True, False])
+        self.assertEqual([i["follows_live"] for i in asm["instances"]], [True, False])
         self.assertFalse(any(i["broken"] for i in asm["instances"]))
         self.assertEqual((asm["layout"], asm["layout_version"]), (None, None))
         self.assertEqual(lib["components"][0]["used_by"], ["forest"])
@@ -141,7 +141,7 @@ class Library(unittest.TestCase):
 
 class TokenSorting(unittest.TestCase):
     """Retake 03: components and assemblies carry their classification tokens (from
-    tokens.json, never from a prim name / vNNN / last) for sorting and filtering. Since
+    tokens.json, never from a prim name / vNNN / live) for sorting and filtering. Since
     ADR 0097 tokens hold no folder: the type is the one category."""
 
     def test_tokens_of_cases(self) -> None:

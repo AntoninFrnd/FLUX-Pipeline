@@ -1,8 +1,8 @@
 """token_path.py — data.token_path: a project path composed from the tokens, with the same folders as the
 Publisher (ADR 0097, flux_naming.layout):
   entity  = assets/{type}/{name} | shots/[{ep}/]{seq}/{shot}
-  publish = {entity}/{step}/{task}/{variant}  (holds vNNN/ and last/)
-  last    = the file last/<base>_last.<ext> points at (publish_layout.find_last_file)
+  publish = {entity}/{step}/{task}/{variant}  (holds vNNN/ and live/)
+  live    = the file live/<base>_live.<ext> points at (publish_layout.find_live_file)
 The episode of a shot comes from its seq token; task defaults to the step's default task.
 """
 
@@ -11,8 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import tokens_store
-from core.publish_store import last_pointer
-from core.publish_store.publish_layout import find_last_file
+from core.publish_store import live_pointer
+from core.publish_store.publish_layout import find_live_file
 from flux_flows.nodes.contract import NodeContext, NodeError
 from flux_flows.nodes.registry import flow_node, port
 from flux_naming import layout
@@ -23,7 +23,7 @@ from flux_naming.tokens import default_task, ep_of_seq, type_of_name
 from flux_actions.flow_nodes.pipeline import Values, flow_project
 
 TOKEN_PATH_MODES = ("asset", "shot")
-TOKEN_PATH_LEVELS = ("publish", "last", "entity")
+TOKEN_PATH_LEVELS = ("publish", "live", "entity")
 
 
 def _token(value: object) -> str:
@@ -87,8 +87,8 @@ def _token_folders(project: Path, tokens: Values, values: Values) -> tuple[Path,
         port(
             "path",
             "path",
-            "Chemin resolu (dossier du publish, fichier last ou dossier de l'entite)",
-            "Resolved path (publish folder, last file or entity folder)",
+            "Chemin resolu (dossier du publish, fichier live ou dossier de l'entite)",
+            "Resolved path (publish folder, live file or entity folder)",
             "D:/FLUX/DOSSIER_PROJETS/demo/assets/char/hero/geo/modeling/main",
         ),
         port(
@@ -162,8 +162,8 @@ def _token_folders(project: Path, tokens: Values, values: Values) -> tuple[Path,
         port(
             "level",
             "str",
-            "publish (dossier du publish), last (fichier last) ou entity (dossier de l'asset ou du plan)",
-            "publish (publish folder), last (last file) or entity (asset or shot folder)",
+            "publish (dossier du publish), live (fichier live) ou entity (dossier de l'asset ou du plan)",
+            "publish (publish folder), live (live file) or entity (asset or shot folder)",
             "publish",
             default="publish",
             choices=TOKEN_PATH_LEVELS,
@@ -171,18 +171,18 @@ def _token_folders(project: Path, tokens: Values, values: Values) -> tuple[Path,
         port(
             "ext",
             "str",
-            "Format du last (level last ; vide : le premier trouve)",
-            "Format of the last (level last; empty: the first found)",
+            "Format du live (level live ; vide : le premier trouve)",
+            "Format of the live (level live; empty: the first found)",
             "usd",
-            when={"level": ["last"]},
+            when={"level": ["live"]},
         ),
     ],
     shelf=19,
     aliases=["tokens", "chemin tokens", "publish path", "chemin publish", "dossier publish"],
     doc_fr="Compose un chemin du projet avec les tokens (type, nom, sequence, plan, step, task, variante), "
-    "comme le Publisher : dossier du publish, fichier last ou dossier de l'entite. Lecture.",
+    "comme le Publisher : dossier du publish, fichier live ou dossier de l'entite. Lecture.",
     doc_en="Builds a project path from the tokens (type, name, sequence, shot, step, task, variant), like the "
-    "Publisher: publish folder, last file or entity folder. Read only.",
+    "Publisher: publish folder, live file or entity folder. Read only.",
 )
 def token_path(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     values = {**params, **inputs}
@@ -194,13 +194,13 @@ def token_path(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     entity, folder, base = _token_folders(project, tokens_store.load_tokens(project), values)
     level = str(values.get("level") or "publish").strip().lower()
     path = entity if level == "entity" else folder
-    if level == "last":
+    if level == "live":
         ext = str(values.get("ext") or "").strip().lstrip(".").lower()
-        found = find_last_file(folder, base, ext or None)
+        found = find_live_file(folder, base, ext or None)
         if found is not None:
             path = Path(found)
         elif ext:
-            path = last_pointer.last_path(folder, base, f".{ext}")
+            path = live_pointer.live_path(folder, base, f".{ext}")
         else:
             return {"path": "", "dir": "", "exists": False}
     return {"path": path.as_posix(), "dir": path.as_posix() if path.is_dir() else "", "exists": path.exists()}

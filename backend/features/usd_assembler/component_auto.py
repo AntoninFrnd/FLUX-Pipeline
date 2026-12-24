@@ -16,7 +16,7 @@
 #                                     step are active at once and each toggles on its own;
 #                                     links that are choices of their block share the block's
 #                                     variantSet (one choice at a time, ADR 0024)
-#   .../last/<base>_last.usda         pointer layer to the current vNNN entry (ADR 0017)
+#   .../live/<base>_live.usda         pointer layer to the current vNNN entry (ADR 0017)
 # Paths are relative (ADR 0025). The importer only changes variant selections on its own
 # stage: its choices never modify the component.
 
@@ -30,7 +30,7 @@ from pathlib import Path
 from core.logger import get_logger
 from core.project_setup import is_project_root
 from flux_naming import layout
-from flux_naming.constants import LAST_LABEL, PRODUCT_COMPONENT
+from flux_naming.constants import LIVE_LABEL, PRODUCT_COMPONENT
 from flux_naming.naming import build_product_filename, get_base_name, is_version_label, parse_filename, project_token
 
 from . import component_recipe as cr
@@ -78,12 +78,12 @@ def _entity(project_path: str | Path, name: str) -> dict | None:
 
 
 def _base(entity: dict) -> str:
-    """{project}_{type}_{name}_component: the product's last_pointer base."""
+    """{project}_{type}_{name}_component: the product's live_pointer base."""
     return get_base_name(build_product_filename(entity, PRODUCT_COMPONENT))
 
 
 def component_dir(project_path: str | Path, name: str) -> Path | None:
-    """``assets/{type}/{name}/usd/component`` (its vNNN/ + last/), None for an unknown asset."""
+    """``assets/{type}/{name}/usd/component`` (its vNNN/ + live/), None for an unknown asset."""
     entity = _entity(project_path, name)
     return layout.product_dir(Path(project_path), entity, PRODUCT_COMPONENT) if entity else None
 
@@ -104,15 +104,15 @@ def _version_entry(parent: Path, base: str, version: str) -> Path:
     return parent / version / f"{base}_{version}{COMPONENT_EXT}"
 
 
-def component_last(project_path: str | Path, name: str) -> Path | None:
-    """The last/ pointer layer of the component of *name*, None when it was never created."""
-    from core.publish_store import last_pointer as lp
+def component_live(project_path: str | Path, name: str) -> Path | None:
+    """The live/ pointer layer of the component of *name*, None when it was never created."""
+    from core.publish_store import live_pointer as lp
 
     loc = _location(project_path, name)
     if loc is None:
         return None
-    last = lp.last_path(loc[0], loc[1], COMPONENT_EXT)
-    return last if last.is_file() else None
+    live = lp.live_path(loc[0], loc[1], COMPONENT_EXT)
+    return live if live.is_file() else None
 
 
 def department_layer(step: str) -> tuple[str, int]:
@@ -314,7 +314,7 @@ def proposed_files(project_path: str | Path, name: str, recipe: dict,
     ``[{"step", "base", "task", "variant", "version", "format", "kind"[, "path"]}]``.
 
     USD publishes are linked as publishes (latest followed); other formats (abc, fbx...)
-    carry a "path" to their last/ file and are linked as files (ADR 0023 point 3)."""
+    carry a "path" to their live/ file and are linked as files (ADR 0023 point 3)."""
     resolver = FluxResolver(project_path)
     used = {(f["step"], f.get("base")) for f in recipe["files"] if f["source"] == "publish"}
     used_paths = {str(f.get("path") or "").replace("\\", "/").lower() for f in recipe["files"]
@@ -730,7 +730,7 @@ def _compose(project_path: str | Path, name: str, recipe: dict, *, user: str = "
              force: bool = False, note: str = "") -> dict | None:
     """Write a new component version from *recipe* (normalized). None when nothing changed."""
     from flux_naming.naming import format_version
-    from core.publish_store import last_pointer as lp
+    from core.publish_store import live_pointer as lp
     from core.publish_store.publish_layout import (
         discard_rendered_version, reserve_version, sequence_folder,
     )
@@ -761,14 +761,14 @@ def _compose(project_path: str | Path, name: str, recipe: dict, *, user: str = "
     except Exception:
         discard_rendered_version(parent, base, COMPONENT_EXT, ver, is_sequence=True)
         raise
-    last = lp.write_last(parent, base, COMPONENT_EXT, entry, ver, lp.MODE_LAYER, user=user)
+    live = lp.write_live(parent, base, COMPONENT_EXT, entry, ver, lp.MODE_LAYER, user=user)
     # Same history as a publish (read by the Folder Manager note panel).
     from core.publish_store.modif_log import append_log
 
     files = ", ".join(f"{fid} {r['version']}".strip() for fid, r in resolved.items()) or "aucun fichier"
     append_log(parent, base, version, f"{note or 'asset USD'} : {files}", user or "flux")
     log.info("Component %s %s -> %s (%d file(s))", name, version, folder, len(resolved))
-    return {"version": version, "folder": folder, "entry": entry, "last": last,
+    return {"version": version, "folder": folder, "entry": entry, "live": live,
             "files": signature["files"], "variant_sets": variant_sets,
             "warnings": warnings + cr.warnings(recipe)}
 
@@ -926,7 +926,7 @@ def department_layers(entry: Path) -> list[dict]:
     return out
 
 
-def component_files(project_path: str | Path, name: str, version: str = LAST_LABEL,
+def component_files(project_path: str | Path, name: str, version: str = LIVE_LABEL,
                     active: dict[str, bool] | None = None,
                     previous: dict[str, bool] | None = None) -> dict:
     """Files of a component version for the importer: recipe entries + variant set,
@@ -939,9 +939,9 @@ def component_files(project_path: str | Path, name: str, version: str = LAST_LAB
     if loc is None:
         raise ValueError(f"asset inconnu : {name}")
     parent, base = loc
-    if version in ("", LAST_LABEL, "latest"):
+    if version in ("", LIVE_LABEL, "latest"):
         entry = latest_entry(parent, base)
-    elif is_version_label(version) and version != LAST_LABEL:
+    elif is_version_label(version) and version != LIVE_LABEL:
         entry = _version_entry(parent, base, version)
         entry = entry if entry.is_file() else None
     else:

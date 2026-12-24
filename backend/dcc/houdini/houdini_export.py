@@ -177,7 +177,7 @@ def build_rop_output_path(
     """Build the versioned output path to set on a Houdini ROP.
 
     Reuses resolve_publish_path (tokens) + reserve_version (publish_layout).
-    The ROP writes the immutable version; LAST is derived after the cook.
+    The ROP writes the immutable version; LIVE is derived after the cook.
 
     Single file : dest_folder/vNNN/basename_vNNN.ext
     Sequence    : dest_folder/vNNN/basename_vNNN.$F4.ext
@@ -512,7 +512,7 @@ def publish_houdini_rop(
     1. Get selected ROP if rop_node_path is None
     2. Reserve the version and build its output path
     3. Set output path on the ROP and cook it into the immutable version
-    4. Derive LAST (layer / copy / .link); a failed cook removes its partial output
+    4. Derive LIVE (layer / copy / .link); a failed cook removes its partial output
     5. Log publish activity
 
     Returns {"ok": True, "path": "...", "version": N} or {"ok": False, "error": "..."}.
@@ -554,7 +554,7 @@ def publish_houdini_rop(
 
         ver_str = format_version(effective_ver, DEFAULT_PADDING)  # pyright: ignore[reportArgumentType]
         try:
-            # Log the versioned name (not the last alias) so history shows each version.
+            # Log the versioned name (not the live alias) so history shows each version.
             log_publish(
                 user or "unknown",
                 f"{base_name}_{ver_str}{ext}",
@@ -611,7 +611,7 @@ def publish_houdini_rop(
     if problem:
         return {"ok": False, "error": problem}
 
-    # 4. Derive LAST from the cooked version (.link for sequences).
+    # 4. Derive LIVE from the cooked version (.link for sequences).
     active = (
         finalize_publish(
             dest_folder,
@@ -642,7 +642,7 @@ def publish_houdini_rop(
 
     # 6. Log
     ver_str = format_version(effective_ver, DEFAULT_PADDING)  # pyright: ignore[reportArgumentType]
-    # Versioned display name so publish history shows each version (not the last alias).
+    # Versioned display name so publish history shows each version (not the live alias).
     _log_base = get_base_name(f"{filename}{ext}")
     _log_name = f"{_log_base}_{ver_str}{ext}"
     try:

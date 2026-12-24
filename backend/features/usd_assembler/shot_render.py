@@ -132,16 +132,16 @@ def write_layer(path: Path, entity: str, render: dict) -> None:
 
 
 def stage_settings(usd_path: Path, renderer: str) -> str:
-    """``/Render/<renderer>`` when the shot stage at *usd_path* (entry or last/) sublayers
+    """``/Render/<renderer>`` when the shot stage at *usd_path* (entry or live/) sublayers
     its render layer (``<base>_render.usda`` next to the entry), else ""."""
     from pxr import Sdf
 
-    from flux_naming.constants import LAST_LABEL
+    from flux_naming.constants import LIVE_LABEL
 
     from .shot_stage import _frozen
 
     entry = _frozen(Path(usd_path))
-    if entry.parent.name == LAST_LABEL:       # pointer without readable target
+    if entry.parent.name == LIVE_LABEL:       # pointer without readable target
         return ""
     layer = Sdf.Layer.FindOrOpen(str(entry))
     if layer is None:
