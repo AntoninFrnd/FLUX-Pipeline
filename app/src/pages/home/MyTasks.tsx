@@ -91,8 +91,8 @@ export function MyTasks({ project, username, prod }: { project: string | null | 
         {prod.loading && !tasks.length && <Empty text={tr('Chargement…', 'Loading…')} />}
         {shownCal.filter(it => it.status !== 'done').map(it => <CalendarRow key={it.id} it={it} today={today} />)}
         {!prod.loading && !tasks.length && !mine.length && (
-          <Empty text={tr(`Aucune tâche assignée à ${username} dans ${project}. Dans Production, clic droit sur un badge > Artiste > Prendre la task.`,
-            `No task assigned to ${username} in ${project}. In Production, right click a badge > Artist > Take the task.`)} />
+          <Empty text={tr(`Aucune tâche à ton nom dans ${project}. Dans Production, clique sur une tâche puis « Je prends cette tâche ».`,
+            `No task in your name in ${project}. In Production, click a task then “I take this task”.`)} />
         )}
         {!prod.loading && (tasks.length > 0 || mine.length > 0) && !shownTasks.length && !shownCal.length && (
           <Empty text={tr(`Rien dans « ${FILTER_LABEL[filter][0]} ».`, `Nothing in "${FILTER_LABEL[filter][1]}".`)} />

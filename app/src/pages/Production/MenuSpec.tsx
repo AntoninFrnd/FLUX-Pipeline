@@ -35,6 +35,7 @@ import { TaskDetail } from './TaskDetail'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
+import { PageTabs } from '../../components/shared/ui'
 import { taskColorFromName } from './util'
 import type { Selection } from './Production'
 
@@ -429,10 +430,11 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
           ? subdetail?.status === '' ? '' : department.fixed || subdetail?.status || (subdetail?.completion ?? 0) > 0 ? detailStatus(subdetail) : ''
           : trackingTaskStatus(shim, task, department) : undefined
         const statusBadge = <TaskStatusBadge project={project || ''} state={state} setState={setState} entity={res.entity} task={task} subtask={subtask} statuses={department?.statuses} status={status} />
-        const renderHeader = (actions: React.ReactNode) => <TaskStrip
-          task={task} asset={shim}
+        const renderHeader = (actions: React.ReactNode) => <TaskHead
+          task={task}
+          entityName={res.kind === 'shot' ? `${shim.type} / ${shim.name}` : shim.name}
+          department={department?.name ?? task.name}
           activeSub={taskPanel.subtask}
-          publishCount={bucket.length}
           onOpenTask={() => openTaskTab(res.entity.id, task.id)}
           onOpenSubtask={sub => openSubtaskTab(res.entity.id, task.id, sub)}
           actions={actions}
@@ -1062,53 +1064,31 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
   )
 }
 
-// ── task strip: thin bar on top of a task tab ───────────────────────────────
-function TaskStrip({ task, activeSub, publishCount, onOpenTask, onOpenSubtask, actions }: {
+// ── head of the task panel: whose task it is, then its parts ────────────────
+function TaskHead({ task, entityName, department, activeSub, onOpenTask, onOpenSubtask, actions }: {
   task:          ProductionStep
-  asset:         Asset
+  entityName:    string
+  department:    string
   actions:       React.ReactNode
   activeSub:     string | null
-  publishCount:  number
   onOpenTask:    () => void
   onOpenSubtask: (sub: string) => void
 }) {
   const { tr } = useTr()
-  const color = taskColorFromName(task.name)
-  const chip = (label: string, on: boolean, onClick: () => void, title?: string) => (
-    <button key={label} onClick={onClick} title={title}
-      style={{
-        flexShrink: 0, padding: '3px 9px', borderRadius: 5, cursor: 'pointer',
-        fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
-        border: on ? '1px solid var(--paper)' : `1px solid color-mix(in oklch, ${color} 70%, black 25%)`,
-        background: on ? color : `color-mix(in oklch, ${color} 45%, var(--paper-2) 55%)`,
-        color: 'var(--paper)',
-      }}>{label}</button>
-  )
+  const parts = [{ id: '', label: tr('Tout', 'All') }, ...task.known_tasks.map(sub => ({ id: sub, label: sub }))]
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
-      padding: '6px 14px', flexWrap: 'wrap', borderBottom: '1px solid var(--rule)',
-      background: `color-mix(in oklch, ${color} 14%, var(--paper) 86%)`,
-    }}>
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, flexShrink: 0 }} />
-      <span style={{ fontFamily: 'var(--sans)', fontSize: 12, fontWeight: 600, color: 'var(--ink)', flexShrink: 0 }}>{task.name}</span>
-      {publishCount > 0 && (
-        <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-3)', flexShrink: 0 }}>{publishCount}</span>
-      )}
+    <>
+      <div className="task-panel-head">
+        <strong title={entityName}>{entityName}</strong>
+        <span>{department}</span>
+        {actions}
+      </div>
       {task.known_tasks.length > 0 && (
-        <>
-          <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--rule-2)', flexShrink: 0 }} />
-          <div
-            onWheel={e => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += e.deltaY }}
-            className="chip-row" style={{ gap: 5, flex: 1 }}>
-            {chip(tr('Tout', 'All'), activeSub === null, onOpenTask, tr('La tâche entière', 'The whole task'))}
-            {task.known_tasks.map(sub => chip(sub, sub === activeSub, () => onOpenSubtask(sub)))}
-          </div>
-        </>
+        <div className="task-panel-parts">
+          <PageTabs value={activeSub ?? ''} tabs={parts} onChange={sub => sub ? onOpenSubtask(sub) : onOpenTask()} />
+        </div>
       )}
-      <span style={{ flex: 1 }} />
-      {actions}
-    </div>
+    </>
   )
 }
 

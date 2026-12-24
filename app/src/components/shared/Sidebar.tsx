@@ -822,29 +822,28 @@ export function Sidebar({ dccStatus }: Props) {
         : statusNoBridge && !connected ? tr('Ouvert sans le bridge FLUX', 'Open without the FLUX bridge')
         : connected ? `${tr('Connecté', 'Connected')}${instances.length === 1 && instances[0].scene != null ? ` · ${instances[0].label}` : ''}`
         : tr('Fermé', 'Closed')
-      const flag = mayaStuck ? 'err' : (!hasPath || findOk === false) ? 'warn' : ''
+      const shortState = mayaStuck ? tr('Bloqué', 'Stuck')
+        : statusBusy ? tr('Occupé', 'Busy')
+        : connected ? (instances.length > 1 ? tr(`${instances.length} ouverts`, `${instances.length} open`) : tr('Ouvert', 'Open'))
+        : statusNoBridge ? tr('Sans FLUX', 'Without FLUX')
+        : !hasPath || findOk === false ? tr('Non trouvé', 'Not found') : ''
       const open = launcherMenu?.soft === s.key
       return (
         <div key={s.key} className="dcc-row"
           onContextMenu={e => { e.preventDefault(); setLauncherMenu({ soft: s.key, x: e.clientX, y: e.clientY }) }}>
-          <span className="dcc-logo-slot" title={`${s.name} · ${stateText}`} style={{ opacity: connected ? 1 : 0.62 }}>
-            <DccLogo dcc={s.key} size={18} title={s.name} />
-            {state && <span className={`dcc-state ${state}`} />}
-          </span>
-          {/* Launch = starts the software at once; the gear opens every other action. */}
-          <button type="button" className={`dcc-play${connected ? ' live' : ''}`} disabled={isLoading}
-            aria-label={`${tr('Lancer', 'Launch')} ${s.name}`} title={`${connected ? tr('Nouvelle instance', 'New instance') : tr('Lancer', 'Launch')} · ${stateText}`}
+          <button type="button" className="dcc-play" disabled={isLoading}
+            title={connected ? tr(`Ouvrir un autre ${s.name} (${stateText})`, `Open another ${s.name} (${stateText})`) : tr(`Lancer ${s.name}`, `Launch ${s.name}`)}
             onClick={() => void handleLaunch(s.key)}>
+            <span className="dcc-logo-slot"><DccLogo dcc={s.key} size={18} title={s.name} /></span>
+            <b>{s.name}</b>
             {isLoading
-              ? <Loader size={11} strokeWidth={2} style={{ animation: 'spin 1s linear infinite' }} />
-              : <Play size={11} strokeWidth={2} fill="currentColor" />}
-            {instances.length > 1 && <span className="dcc-count">×{instances.length}</span>}
+              ? <Loader size={12} strokeWidth={2} style={{ animation: 'spin 1s linear infinite' }} />
+              : shortState && <small className={state}>{shortState}</small>}
           </button>
           <Menu.Root open={open} onOpenChange={o => setLauncherMenu(o ? { soft: s.key, x: 0, y: 0 } : null)} modal={false}>
             <Menu.Trigger asChild>
               <button type="button" className="dcc-gear" aria-label={tr(`${s.name} : actions`, `${s.name}: actions`)} title={tr("Plus d'actions", 'More actions')}>
                 <Settings size={13} strokeWidth={1.8} />
-                {flag && <span className={`dcc-flag ${flag}`} />}
               </button>
             </Menu.Trigger>
             <Menu.Portal>
@@ -859,12 +858,10 @@ export function Sidebar({ dccStatus }: Props) {
     {/* Tractor farm render (ADR 0015): not a DCC (not in SOFTWARE), but the row looks like one.
         Play opens Tractor in its own window (single instance); the gear opens it in this window. */}
     <div className="dcc-row">
-      <span className="dcc-logo-slot" title="Tractor" style={{ opacity: pathname === '/render' ? 1 : 0.62 }}>
-        <DccLogo dcc="tractor" size={18} title="Tractor" />
-      </span>
-      <button type="button" className="dcc-play" aria-label={tr('Lancer Tractor', 'Launch Tractor')} title={tr('Ouvrir Tractor dans sa fenêtre', 'Open Tractor in its own window')}
+      <button type="button" className="dcc-play" title={tr('Ouvrir Tractor dans sa fenêtre', 'Open Tractor in its own window')}
         onClick={() => { if (window.electronAPI?.detachPage) window.electronAPI.detachPage('/render'); else navigate('/render') }}>
-        <Play size={11} strokeWidth={2} fill="currentColor" />
+        <span className="dcc-logo-slot"><DccLogo dcc="tractor" size={18} title="Tractor" /></span>
+        <b>Tractor</b>
       </button>
       <Menu.Root modal={false}>
         <Menu.Trigger asChild>

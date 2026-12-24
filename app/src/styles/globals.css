@@ -595,6 +595,10 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .task-panel-row { display: flex; align-items: center; gap: 8px; min-height: 24px; min-width: 0; font-size: 11px; color: var(--ink); }
 .task-panel-row > span { width: 92px; flex-shrink: 0; color: var(--ink-3); }
 .task-panel-row > strong { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-panel-head { display: flex; align-items: center; gap: 8px; min-height: var(--bar-h); box-sizing: border-box; padding: 0 8px 0 14px; border-bottom: 1px solid var(--rule-2); background: var(--paper-2); flex-shrink: 0; }
+.task-panel-head > strong { min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-panel-head > span { flex-shrink: 0; font-size: 12px; color: var(--ink-3); }
+.task-panel-parts { padding: 4px 14px 0; border-bottom: 1px solid var(--rule); flex-shrink: 0; overflow-x: auto; }
 .task-panel-row > em { font-style: normal; color: var(--ink-3); }
 .task-panel-actions { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .task-panel-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--rule-2); background: var(--paper); color: var(--ink-2); font: 11px var(--sans); cursor: pointer; }
@@ -628,36 +632,29 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .nav-rail-dot.err { background: var(--err); }
 .nav-rail-tip { position: fixed; left: 58px; transform: translateY(-50%); z-index: 900; white-space: nowrap; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--rule-2); background: var(--paper-2); box-shadow: var(--shadow-md); color: var(--ink); font: 12px var(--sans); pointer-events: none; }
 .nav-rail-tip span { color: var(--ink-3); }
-.nav-rail-flyout { position: absolute; left: 58px; bottom: 8px; z-index: 900; width: 216px; max-height: calc(100vh - 80px); overflow-y: auto; box-sizing: border-box; padding: 8px 0; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--paper); box-shadow: var(--shadow-md); }
+.nav-rail-flyout { position: absolute; left: 58px; bottom: 8px; z-index: 900; width: 250px; max-height: calc(100vh - 80px); overflow-y: auto; box-sizing: border-box; padding: 8px 0; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--paper); box-shadow: var(--shadow-md); }
 
-/* ── Launcher (ADR 0044): logo + one wide play button, every action behind a click ── */
-.dcc-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 14px; }
+/* ── Launcher (ADR 0044): one line per software, a click starts it, the other actions behind the gear ── */
+.dcc-row { display: flex; align-items: center; gap: 2px; padding: 0 8px; }
 .dcc-logo-slot { position: relative; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.dcc-logo-slot .dcc-state { position: absolute; right: -2px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--paper); background: var(--rule-3); }
-.dcc-logo-slot .dcc-state.ok { background: var(--ok); }
-.dcc-logo-slot .dcc-state.warn { background: var(--warn); }
-.dcc-logo-slot .dcc-state.err { background: var(--err); }
 .dcc-play {
-  flex: 1; min-width: 0; height: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border: 1px solid var(--rule-2); border-radius: 6px; background: var(--paper-2); color: var(--ink-3);
-  cursor: pointer; position: relative; outline: none; font: 11px var(--sans);
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  flex: 1; min-width: 0; height: 30px; padding: 0 8px; display: flex; align-items: center; gap: 9px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ink-2);
+  cursor: pointer; outline: none; font: 12px var(--sans); text-align: left;
 }
-.dcc-play:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.dcc-play:focus-visible { box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent) 45%, transparent); }
-.dcc-play.live { color: var(--on-accent); border-color: var(--accent); background: var(--accent); font-weight: 700; }
-.dcc-play:disabled { cursor: default; opacity: .7; }
+.dcc-play:hover:not(:disabled) { background: var(--rule); color: var(--ink); }
+.dcc-play:focus-visible, .dcc-gear:focus-visible { box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent) 45%, transparent); }
+.dcc-play:disabled { cursor: default; }
+.dcc-play b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dcc-play small { flex-shrink: 0; font-size: 11px; color: var(--ink-4); }
+.dcc-play small.ok { color: var(--ok); }
+.dcc-play small.warn { color: var(--warn); }
+.dcc-play small.err { color: var(--err); }
 .dcc-gear {
-  flex: 1; min-width: 0; height: 24px; display: inline-flex; align-items: center; justify-content: center;
-  position: relative; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--paper-2); color: var(--ink-3);
-  cursor: pointer; outline: none; transition: background 0.12s, border-color 0.12s, color 0.12s;
+  width: 26px; height: 26px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ink-4); cursor: pointer; outline: none;
 }
-.dcc-gear:hover, .dcc-gear[data-state='open'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.dcc-gear:focus-visible { box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent) 45%, transparent); }
-.dcc-gear .dcc-flag { position: absolute; top: -2px; right: -2px; width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--paper); box-sizing: content-box; }
-.dcc-gear .dcc-flag.warn { background: var(--warn); }
-.dcc-gear .dcc-flag.err { background: var(--err); }
-.dcc-play .dcc-count { font: 600 10.5px var(--mono); }
+.dcc-gear:hover, .dcc-gear[data-state='open'] { background: var(--rule); color: var(--ink); }
 
 /* Publisher destination breadcrumb: each folder opens in the Folder Manager. */
 .dest-crumb:hover { color: var(--accent-hi); text-decoration: underline; }

@@ -198,6 +198,11 @@ export function TaskDetail({
 
   const artist = (subtaskFilter ? asset.step_details?.[`${task.name}|${subtaskFilter}`]?.assignee : undefined)
     ?? asset.step_details?.[task.name]?.assignee ?? ''
+  const takeTask = () => {
+    const me = settings?.username?.trim()
+    if (me) onPatchDetail({ assignee: me })
+    else toast.error(tr('Écris ton nom dans les paramètres.', 'Enter your name in the settings.'))
+  }
   const comments = (detail.comments || []).filter(c => !c.version || !selVersion || c.version === selVersion)
 
   return (
@@ -207,7 +212,8 @@ export function TaskDetail({
       <div className="task-panel-body">
         {/* What an artist needs at a glance. The status and the artist change from the badge in the header. */}
         <div className="task-panel-summary">
-          <div className="task-panel-row"><span>{tr('Artiste', 'Artist')}</span><strong>{artist || tr('Non assigné', 'Unassigned')}</strong></div>
+          <div className="task-panel-row"><span>{tr('Artiste', 'Artist')}</span>{artist ? <strong>{artist}</strong>
+            : <button type="button" className="task-panel-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}</div>
           <div className="task-panel-row">
             <span>{tr('Dernier publish', 'Last publish')}</span>
             {latestPublish
