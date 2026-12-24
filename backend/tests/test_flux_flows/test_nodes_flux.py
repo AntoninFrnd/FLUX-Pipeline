@@ -75,8 +75,9 @@ class DailyRenderExample(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def _run(self, mode):
-        from flux_flows import engine, locations
-        from flux_flows.model import load_flow_text
+        from flux_flows.infrastructure import locations
+        from flux_flows.services import engine
+        from flux_flows.core.model import load_flow_text
 
         flow = load_flow_text((locations.shipped_dir() / "example_daily_render.flow.yml").read_text(encoding="utf-8"))
 

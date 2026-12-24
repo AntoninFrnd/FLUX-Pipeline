@@ -8,8 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from flux_flows import page_links, page_store, pages, validate
-from flux_flows.model import parse_flow
+from flux_flows.core import pages
+from flux_flows.core.model import parse_flow
+from flux_flows.infrastructure import page_store
+from flux_flows.services import check_net, page_links, validate
 
 
 def _page() -> pages.Page:
@@ -43,5 +45,5 @@ class Links(unittest.TestCase):
         self.assertEqual(page_links.broken_by(_flow(), links), [])
         broken = page_links.broken_by(_flow("other"), links)
         self.assertEqual([b["widget"] for b in broken], ["files"])
-        codes = [i.code for i in validate.validate(_flow("other"), validate.Env(page_links=links))]
+        codes = [i.code for i in validate.validate(_flow("other"), check_net.Env(page_links=links))]
         self.assertIn("W_PAGE_LINK_BROKEN", codes)

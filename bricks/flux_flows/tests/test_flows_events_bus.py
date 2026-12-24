@@ -6,7 +6,7 @@ import asyncio
 import threading
 import unittest
 
-from flux_flows import events
+from flux_flows.infrastructure import events
 
 
 class Bus(unittest.TestCase):

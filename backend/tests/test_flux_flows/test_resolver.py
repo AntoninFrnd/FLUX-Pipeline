@@ -10,9 +10,10 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import resolver, rights
+from flux_flows.core import resolver
+from flux_flows.services import rights
 from flux_flows.nodes.contract import NodeError
-from flux_flows import router as flows_router
+from flux_flows.ui import router as flows_router
 
 CTX = {"user": "ADAM", "host": "PC1", "flow": "daily", "run_id": "r1", "date": "2026-10-23",
        "time": "10-30-00", "project": "DEMO", "project_path": "D:/P/DEMO", "shot": "SH010"}

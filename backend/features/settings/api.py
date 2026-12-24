@@ -80,8 +80,8 @@ def current_value(name: str) -> object:
     # start pulls in neither Flows, flux_actions nor Houdini work.
     from core.publish_store import copy_limits  # noqa: PLC0415
     from flux_actions import switch  # noqa: PLC0415
-    from flux_flows import events as flows_events  # noqa: PLC0415
-    from flux_flows import scheduler as flows_scheduler  # noqa: PLC0415
+    from flux_flows.infrastructure import events as flows_events  # noqa: PLC0415
+    from flux_flows.services import scheduler as flows_scheduler  # noqa: PLC0415
 
     from features.work import api as work_api  # noqa: PLC0415
 

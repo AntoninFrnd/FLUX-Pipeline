@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_flows import locations, store
+from flux_flows.infrastructure import locations, store
 from flux_flows.bridges import primitives
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._fake_bridges import FakeCommandPort, FakeHttp
@@ -42,7 +42,7 @@ class PublishBlackBox(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _run(self, flow, values, mode="real"):
-        from flux_flows import engine
+        from flux_flows.services import engine
         import asyncio
 
         async def scenario():

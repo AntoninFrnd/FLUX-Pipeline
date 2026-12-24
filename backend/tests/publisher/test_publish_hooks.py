@@ -14,7 +14,7 @@ from unittest import mock
 
 from features.activity import api as activity_api
 from features.publisher import api as publisher
-from flux_flows import events
+from flux_flows.infrastructure import events
 
 
 def _tree(root: Path) -> dict:

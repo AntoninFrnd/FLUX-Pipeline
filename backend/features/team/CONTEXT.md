@@ -12,7 +12,7 @@ Le moteur est la brique `bricks/flux_team` (etape 7 des briques) ; ce dossier ne
 | `flux_team/services/team_channels.py` | `TeamChannels` : lecture, ecriture (droits lead, auteur d'une reaction), canaux caches (`hidden_channels`). |
 | `flux_team/infrastructure/attachment_files.py` | Fichiers joints COPIES dans `_flux_setup/team_files/<hash>.<ext>` (200 Mo max, programmes et scripts refuses). |
 | `flux_team/infrastructure/mutes_file.py` | `user_spec/<artiste>/team_mutes.json` (`GET` / `PUT /team/{project}/mutes`), canaux / groupes en sourdine : pas de notification pour "Prevenir l'equipe" (`send_message(quiet=...)`), une @mention passe. |
-| `api.py` (porte) | Branche les dossiers du projet (`core.paths`), le journal par auteur des pages TOOL (`flux_flows/page_data.py` : types des champs, etag, compaction), la regle d'acces d'une page TOOL (`flux_flows/pages.py` : personnes, roles, artistes renommes) et les roles du projet (`features.roles.api`). Une `TeamError` de la brique sort en `FlowStoreError` avec le meme statut. |
+| `api.py` (porte) | Branche les dossiers du projet (`core.paths`), le journal par auteur des pages TOOL (`flux_flows/services/page_data.py` : types des champs, etag, compaction), la regle d'acces d'une page TOOL (`flux_flows/core/pages.py` : personnes, roles, artistes renommes) et les roles du projet (`features.roles.api`). Une `TeamError` de la brique sort en `FlowStoreError` avec le meme statut. |
 
 Edition / suppression (ADR 0084) : `features.activity.api.edit_message` (auteur) et `delete_message` (auteur ou lead) ajoutent
 un enregistrement `{"op": "edit" | "delete", "target"}` au journal ; `get_messages` les fusionne (`edited`, supprime =

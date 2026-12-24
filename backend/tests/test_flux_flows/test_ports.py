@@ -12,9 +12,11 @@ import node_packs
 from core import dcc_instances
 from features.dispatcher import api as dispatcher_door
 from flow_ports import FluxFolders, plug_flow_ports
-from flux_flows import board_mentions, engine, hosts, locations, pages, ports, resolver, rights, switch, validate
 from flux_flows.bridges import headless, primitives, session, softs
+from flux_flows.core import pages, ports, resolver
+from flux_flows.infrastructure import hosts, locations, switch
 from flux_flows.nodes import common
+from flux_flows.services import board_mentions, check_net, engine, rights
 
 
 class ForgottenHost(unittest.TestCase):
@@ -33,7 +35,7 @@ class ForgottenHost(unittest.TestCase):
             "lock_path": hosts.lock_path,
             "base_context": lambda: engine.base_context("ADAM", "DEMO", "flow", "run"),
             "resolver": lambda: resolver.resolve("$FLUX/x", {}, path_field=True),
-            "default_env": validate.default_env,
+            "default_env": check_net.default_env,
             "publish_engine": lambda: switch.publish_engine("DEMO"),
             "current_rights": rights.current_rights,
             "page_for": lambda: pages.page_for(pages.Access(users=["OLD"]), "NEW"),

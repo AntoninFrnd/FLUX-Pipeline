@@ -15,20 +15,20 @@ Ajouts : `review` (ADR 0047, `features/review/api.py`, brique `flux_review`) : `
 `/activity`, `/logs`, `/calendar`. Le calcul tourne dans `core/executors.HEAVY` (pool borne, separe des feeds).
 `GET /publish/queue` : copies de publish actives / en attente (`core/publish_store/copy_limits.py`).
 Publish par flow (P8, ADR 0070) : `POST /dcc/maya/publish` et `/dcc/houdini/publish` passent par `_maya_flow_publish` /
-`_houdini_flow_publish` -> `flux_flows.publish_runner`
-quand le projet est en `publish_engine: v2` (`flux_flows/switch.py`), meme forme de reponse ; repli v1 si le run echoue
+`_houdini_flow_publish` -> `flux_flows.services.publish_runner`
+quand le projet est en `publish_engine: v2` (`flux_flows/infrastructure/switch.py`), meme forme de reponse ; repli v1 si le run echoue
 avant son coeur (`warnings` dans la reponse), refus = 409 (message de l'equipe), echec apres le coeur = 503, jamais v1.
 Houdini : `rop_node` vient de la sortie du flow. Nuke, `/substance/publish` (Painter), `/designer/bridge/publish`,
 `/mari/publish`, `/marvelous/bridge/publish`, `/zbrush/publish` : meme contrat par `_soft_flow_publish` (P8 etape 6) ;
 Photoshop et les ingests de fichier `/designer/publish`, `/marvelous/publish` restent v1.
 
-## Flows : `flux_flows/router.py` (brique) et flows_migrate.py (`POST /flows/migrate`, v1)
+## Flows : `flux_flows/ui/router.py` et `ui/routes/` (brique) et flows_migrate.py (`POST /flows/migrate`, v1)
 
 Prefixe `/flows` : routes statiques (`catalog`, `rights`, `migrate`) avant `/{name}` ; lecture pour tous, chaque mutation
-verifie d'abord les cases TD / Team TD (`flux_flows.rights`, garde-fou, pas une securite). Detail : `bricks/flux_flows/CONTEXT.md`.
+verifie d'abord les cases TD / Team TD (`flux_flows.services.rights`, garde-fou, pas une securite). Detail : `bricks/flux_flows/CONTEXT.md`.
 P2 : `POST /{name}/run` (brouillon de l'editeur, essai a blanc du fichier enregistre, version active), `GET /runs`,
 `GET /runs/{run_id}`, `POST /runs/{run_id}/cancel` (TD ou lanceur), `WS /ws` (messages de run, file de 500 par client ;
-`ApiAuthMiddleware` le couvre comme `/dcc/ws/status`). Les runs sont des taches asyncio du backend (`flux_flows.engine`).
+`ApiAuthMiddleware` le couvre comme `/dcc/ws/status`). Les runs sont des taches asyncio du backend (`flux_flows.services.engine`).
 P3 : `POST /preview` (apercu resolve | pattern, aucun node lance), `GET /nodes/template` (modele de node d'equipe), statiques.
 P4 : `POST /validate {flow, scope, project?}` -> `{issues, valid}` (statique, n'ecrit rien). PUT et `increment` revalident
 (`valid` dans `state.json`, enregistrer avec erreurs reste permis) et refusent en 409 `{code: E_DESTRUCTIVE_UNCONFIRMED, issues}`

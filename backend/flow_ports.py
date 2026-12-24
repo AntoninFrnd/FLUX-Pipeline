@@ -1,4 +1,4 @@
-"""The FLUX side of the Flows ports: core.* and the feature doors behind flux_flows.ports (ADR 0100 point 1).
+"""The FLUX side of the Flows ports: core.* and the feature doors behind flux_flows.core.ports (ADR 0100 point 1).
 
 node_packs.plug_node_packs calls plug_flow_ports first, so every process that runs flows has both; importing this
 module does nothing. Each method looks its FLUX function up at call time, so a root changed in the settings and the
@@ -14,7 +14,7 @@ from typing import Any
 
 # Imported first for its effect: it puts the src folder of each brick on sys.path in dev (core/__init__.py).
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport]
-from flux_flows.ports import Audience, FlowJob, FlowPorts, JobRefusedError, ProjectSetupError, use_ports
+from flux_flows.core.ports import Audience, FlowJob, FlowPorts, JobRefusedError, ProjectSetupError, use_ports
 
 
 def plug_flow_ports() -> None:

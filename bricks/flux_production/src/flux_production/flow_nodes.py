@@ -16,10 +16,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol
 
+from flux_flows.core.patterns import PatternError, mask
 from flux_flows.nodes.common import as_path, in_project
 from flux_flows.nodes.contract import NodeContext, NodeError, required_text, text_of
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.patterns import PatternError, mask
 
 from flux_production.core.entity_paths import resolve_entity_rel
 from flux_production.core.ports import Document, Tokens, listed

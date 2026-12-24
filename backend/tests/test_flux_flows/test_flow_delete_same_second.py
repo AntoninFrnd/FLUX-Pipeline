@@ -10,8 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from flux_flows import locations, store
-from flux_flows.model import parse_flow
+from flux_flows.infrastructure import locations, store
+from flux_flows.core.model import parse_flow
 
 
 class _FrozenClock(datetime):

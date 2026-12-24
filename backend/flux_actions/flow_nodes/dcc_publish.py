@@ -10,7 +10,7 @@ Live only: the Maya action talks to the commandPort of the session; the Houdini 
 cooks in the instance chosen in FLUX (its singleton client), so a session on another
 Houdini instance is refused instead of publishing from the wrong scene.
 The dry run computes the destination (resolve_publish_path, read only) and the next version.
-P8 (ADR 0070): a run started by flux_flows/publish_runner.py carries a probe dict in its
+P8 (ADR 0070): a run started by flux_flows/services/publish_runner.py carries a probe dict in its
 context; each core calls core_starting() right before the Publisher function, so the runner
 knows a failure came before the core (fallback to v1) or after (never: no double publish).
 No engine timeout for the cores (engine._timeout, n°1): the soft client's own timeout stays.
@@ -28,11 +28,11 @@ from pathlib import Path
 from typing import Any, cast
 
 from dcc import api as dcc_api
+from flux_flows.core.ports import plugged_ports
+from flux_flows.core.publish_records import PROBE_KEY, REFUSED_CODE, publish_record
 from flux_flows.nodes import dcc_common as dc
 from flux_flows.nodes.contract import NodeContext, NodeError
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.ports import plugged_ports
-from flux_flows.publish_records import PROBE_KEY, REFUSED_CODE, publish_record
 
 from flux_actions.flow_nodes.pipeline import NodeFunction, NodeLogger, Values
 

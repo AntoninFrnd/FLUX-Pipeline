@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flux_actions import migrate_functions, migrate_v1
 from flux_actions.commands.call_function import resolve_function
-from flux_flows import locations
+from flux_flows.infrastructure import locations
 
 OLD = "features.activity.activity_writer:log_event"
 NEW = "features.activity.api:log_event"

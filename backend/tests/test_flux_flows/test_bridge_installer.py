@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from flux_flows.bridges import extension, installer
-from flux_flows import router as flows_router
+from flux_flows.ui import router as flows_router
 from tests.test_flux_flows._ext_helpers import MAX_YML, ExtFolder
 
 SCRIPT = "print('flux max bridge')\n"

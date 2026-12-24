@@ -15,7 +15,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows.publish_runner import Outcome
+from flux_flows.services.publish_runner import Outcome
 
 
 class _SoftSwitch:
@@ -41,7 +41,7 @@ class _SoftSwitch:
         self.run_publish = mock.AsyncMock()
         self.v1 = mock.Mock(return_value=dict(self.v1_result))
         self._p = [mock.patch("core.paths.get_project_path", side_effect=lambda name: self.tmp / name),
-                   mock.patch("flux_flows.publish_runner.run_publish", new=self.run_publish),
+                   mock.patch("flux_flows.services.publish_runner.run_publish", new=self.run_publish),
                    mock.patch(self.v1_target, new=self.v1)]
         for p in self._p:
             p.start()
@@ -52,7 +52,7 @@ class _SoftSwitch:
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _post(self, v2: bool):
-        with mock.patch("flux_flows.switch.flows_publish_enabled", return_value=v2) as switch:
+        with mock.patch("flux_flows.infrastructure.switch.flows_publish_enabled", return_value=v2) as switch:
             r = self.client.post(self.route, json=self.body)
         switch.assert_called_once_with("PROJ", self.soft)
         return r
@@ -195,7 +195,7 @@ class ZBrushPublishSwitch(_SoftSwitch, unittest.TestCase):
         local = self.tmp / "local"
         local.mkdir()
         self.run_publish.return_value = Outcome("ok", {"path": str(src), "version": 5})
-        with mock.patch("flux_flows.switch.flows_publish_enabled", return_value=True):
+        with mock.patch("flux_flows.infrastructure.switch.flows_publish_enabled", return_value=True):
             r = self.client.post(self.route, json={**self.body, "keep_local": True, "local_dir": str(local)})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual((local / src.name).read_bytes(), b"ztl")

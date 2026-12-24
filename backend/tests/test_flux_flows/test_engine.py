@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_flows import engine
+from flux_flows.services import engine
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._flow_helpers import flow, run_flow, setUpModule, tearDownModule  # noqa: F401
 
@@ -274,8 +274,8 @@ class Examples(unittest.TestCase):
     """The shipped example flows (P2 step 7): one runs to the end, one fails."""
 
     def _load(self, name: str):
-        from flux_flows import locations
-        from flux_flows.model import load_flow_text
+        from flux_flows.infrastructure import locations
+        from flux_flows.core.model import load_flow_text
 
         return load_flow_text((locations.shipped_dir() / f"{name}.flow.yml").read_text(encoding="utf-8"))
 

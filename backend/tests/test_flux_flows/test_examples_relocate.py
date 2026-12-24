@@ -12,9 +12,10 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, page_store, rights, scheduler, store
-from flux_flows.model import parse_flow
-from flux_flows import router as flows_router
+from flux_flows.infrastructure import locations, page_store, store
+from flux_flows.services import rights, scheduler
+from flux_flows.core.model import parse_flow
+from flux_flows.ui import router as flows_router
 
 
 def _flow(name: str, page: str = "") -> dict:

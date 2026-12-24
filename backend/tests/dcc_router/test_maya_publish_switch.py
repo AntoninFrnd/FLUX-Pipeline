@@ -14,7 +14,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows.publish_runner import Outcome
+from flux_flows.services.publish_runner import Outcome
 
 BODY = {"project_name": "PROJ", "filename": "CHAR_ANIM_chair_null", "extension": ".abc", "scope": "selection",
         "frame_range": [1001, 1010, 0.5], "export_options": {"uv": True}, "description": "d {x}", "user": "ADAM",
@@ -36,7 +36,7 @@ class MayaPublishSwitch(unittest.TestCase):
         self._p = [mock.patch("core.paths.get_project_path", side_effect=lambda name: self.tmp / name),
                    mock.patch.object(dcc_router, "maya_target", new=mock.AsyncMock(return_value=7005)),
                    mock.patch("core.publish_store.resolve.resolve_publish_path", return_value=None),
-                   mock.patch("flux_flows.publish_runner.run_publish", new=self.run_publish),
+                   mock.patch("flux_flows.services.publish_runner.run_publish", new=self.run_publish),
                    mock.patch("flux_actions.runner.run_maya_publish_action", new=self.v1),
                    mock.patch.dict("os.environ", {"FLUX_LEGACY_PUBLISH": ""})]
         for p in self._p:
@@ -48,7 +48,7 @@ class MayaPublishSwitch(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _post(self, v2: bool):
-        with mock.patch("flux_flows.switch.flows_publish_enabled", return_value=v2) as switch:
+        with mock.patch("flux_flows.infrastructure.switch.flows_publish_enabled", return_value=v2) as switch:
             r = self.client.post("/dcc/maya/publish", json=BODY)
         switch.assert_called_once_with("PROJ", "maya")
         return r

@@ -70,9 +70,9 @@ from features.launcher.api import (
 from features.publisher import api as publisher_api
 from features.shelf_manager import api as shelf_api
 from features.usd import api as usd_api
-from flux_flows import publish_runner
-from flux_flows import switch as flows_switch
 from flux_flows.bridges import installer
+from flux_flows.infrastructure import switch as flows_switch
+from flux_flows.services import publish_runner
 from flux_naming import naming
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel

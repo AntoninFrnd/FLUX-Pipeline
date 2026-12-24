@@ -12,10 +12,11 @@ from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from flux_flows import locations, page_inputs, page_store, pages, rights, runs, scheduler, store, validate
-from flux_flows.model import parse_flow
-from flux_flows import router as flows_router
+from flux_flows.core import pages
+from flux_flows.core.model import parse_flow
+from flux_flows.infrastructure import locations, page_store, runs, store
+from flux_flows.services import check_net, page_inputs, rights, scheduler, validate
+from flux_flows.ui import router as flows_router
 
 
 def _page() -> dict:
@@ -45,14 +46,14 @@ class Ports(unittest.TestCase):
     def test_validation(self) -> None:
         flow = parse_flow(_flow())
         page = pages.parse_page(_page())
-        env = validate.Env(page_lookup=lambda pid: page if pid == "daily_render" else None)
+        env = check_net.Env(page_lookup=lambda pid: page if pid == "daily_render" else None)
         codes = [i.code for i in validate.validate(flow, env)]
         self.assertNotIn("E_PAGE_NOT_FOUND", codes)
         self.assertNotIn("W_PAGE_LINK_BROKEN", codes)
         gone = pages.parse_page({**_page(), "layout": [_page()["layout"][1]]})   # no dest_folder any more
-        codes = [i.code for i in validate.validate(flow, validate.Env(page_lookup=lambda pid: gone))]
+        codes = [i.code for i in validate.validate(flow, check_net.Env(page_lookup=lambda pid: gone))]
         self.assertIn("W_PAGE_LINK_BROKEN", codes)
-        codes = [i.code for i in validate.validate(flow, validate.Env(page_lookup=lambda pid: None))]
+        codes = [i.code for i in validate.validate(flow, check_net.Env(page_lookup=lambda pid: None))]
         self.assertIn("E_PAGE_NOT_FOUND", codes)
 
 

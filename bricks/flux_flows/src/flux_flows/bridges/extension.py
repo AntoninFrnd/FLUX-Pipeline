@@ -28,7 +28,7 @@ from typing import Any, Literal, cast
 import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
-from flux_flows.ports import plugged_ports
+from flux_flows.core.ports import plugged_ports
 
 SOFT_RE = re.compile(r"^[a-z][a-z0-9_]{1,20}$")
 PREFIX_RE = re.compile(r"^[a-z]{2,4}$")
@@ -198,7 +198,7 @@ def find_exe(ext: Extension) -> str | None:
 
 def bridges_dir() -> Path | None:
     """config/extensions/bridges, None while the pipe has no config folder."""
-    from flux_flows import locations  # noqa: PLC0415  <read at the call, the pipe may change>
+    from flux_flows.infrastructure import locations  # noqa: PLC0415  <read at the call, the pipe may change>
 
     try:
         return locations.extensions_dir() / "bridges"
