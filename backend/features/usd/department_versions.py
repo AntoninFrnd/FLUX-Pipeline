@@ -49,6 +49,17 @@ def department_line(project: Path, asset: FileTokens, department: str) -> tuple[
     return layout.variant_dir(project, tokens), get_base_name(build_filename(tokens))
 
 
+def base_in_asset(project: Path, name: str, step: str) -> str | None:
+    """The base of the only publish of *step* that the asset *name* reads, None for a step that it does not read.
+
+    Another task or variant of the same step is published beside it, and stays out of the asset.
+    """
+    for department, department_step in STEPS.items():
+        if department_step == step:
+            return department_line(project, asset_tokens(project, name), department)[1]
+    return None
+
+
 def version_file(project: Path, asset: FileTokens, department: str, version: str) -> Path | None:
     """The file of *version*, None when it is gone."""
     folder, base = department_line(project, asset, department)

@@ -26,6 +26,8 @@ _PUBLIC: dict[str, tuple] = {
         "find_component",
     ),
     "features.usd.department_versions": (
+        "USD_FORMAT",
+        "base_in_asset",
         "find_made_on",
         "is_known_asset",
         "write_made_on",

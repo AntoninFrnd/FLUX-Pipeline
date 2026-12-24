@@ -365,7 +365,7 @@ def generate_proxy(
         dst_stage = Usd.Stage.CreateNew(str(dst))
     dst_layer = dst_stage.GetRootLayer()
     rel = os.path.relpath(str(src_usd), str(dst.parent)).replace("\\", "/")
-    dst_layer.subLayerPaths = [rel]
+    dst_layer.subLayerPaths = [rel if rel.startswith("../") else f"./{rel}"]
 
     default_prim = src_stage.GetDefaultPrim()
     if default_prim and default_prim.IsValid():

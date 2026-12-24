@@ -239,4 +239,5 @@ async def _maybe_generate_proxy(dest: Path, loop: asyncio.AbstractEventLoop) -> 
     existing = proxy_sibling(source)
     if existing.is_file():
         return str(existing)
-    return await loop.run_in_executor(None, lambda: generate_proxy_layer(source))
+    path, _problem = await loop.run_in_executor(None, lambda: generate_proxy_layer(source))
+    return path

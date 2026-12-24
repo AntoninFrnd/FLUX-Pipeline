@@ -10,7 +10,7 @@ from typing import Any, cast
 
 from flux_folders import fps_of
 from flux_runtime.logs import get_logger
-from flux_usd import DEPARTMENTS, Expected, Finding, check_file, clean_file
+from flux_usd import DEPARTMENTS, Expected, Finding, Level, check_file, clean_file, inspect_file
 
 from features.folder_manager import api as folder_manager
 
@@ -29,7 +29,23 @@ def prepare_department(project: Path, department: str, prim: str, export: Path, 
 
     report = clean_file(export, destination, rules, prim, expected.fps)
     log.info("%s of %s cleaned: %s removed, %s moved", department, prim, len(report.removed), len(report.moved))
-    return check_file(destination, rules, expected)
+    return [*check_file(destination, rules, expected), *_find_paths_outside(project, destination)]
+
+
+def _find_paths_outside(project: Path, file: Path) -> list[Finding]:
+    """One finding for each texture or other file that *file* reads outside *project*, which does not travel with it."""
+    findings: list[Finding] = []
+    for external in inspect_file(file).external_files:
+        if not _is_inside(project, Path(external.resolved)):
+            message = f"outside the project ({external.resolved}): it is missing on another machine"
+            findings.append(Finding(Level.WARNING, "outsideProject", external.path, message))
+    return findings
+
+
+def _is_inside(project: Path, file: Path) -> bool:
+    # A folder of the project may be a link to another disk: the path as written counts too.
+    is_written_inside = file.is_relative_to(project.absolute())
+    return is_written_inside or file.resolve().is_relative_to(project.resolve())
 
 
 def _expected(project: Path, prim: str) -> Expected:

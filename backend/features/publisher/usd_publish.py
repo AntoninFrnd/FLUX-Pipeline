@@ -69,7 +69,7 @@ class UsdPublished:
     warnings: list[str]
     findings: list[Finding]
     asset: AssetUpdate | None
-    """None when the asset could not be assembled: the last warning says why."""
+    """None when the asset did not change: the last warning says why."""
 
 
 class UsdPublishRefusedError(Exception):
@@ -169,22 +169,38 @@ def _store(
             request.project_name,
             request.software,
         )
-    except PublishError as exc:
+    except (PublishError, OSError) as exc:
         # Without a version nothing is published; with one, only live stayed behind.
         if not versions:
-            raise
+            raise PublishError(str(exc)) from exc
         problem = str(exc)
+        if isinstance(exc, OSError):
+            problem = f"{versions[0].parent.name} est publiée, mais son fichier live ne se lit pas : {exc}"
 
-    warnings = list(scene.warnings)
+    warnings = [*scene.warnings, *_hook_warnings(request, hooks)]
+    published = versions[0]
+    return UsdPublished(published, published.parent.name, problem, warnings, findings, _asset_update(request, hooks))
+
+
+def _hook_warnings(request: UsdPublishRequest, hooks: dict[str, Any]) -> list[str]:
+    """What did not follow the publish, which stands."""
+    warnings: list[str] = []
+    if hooks["proxy_problem"]:
+        warnings.append(f"Le proxy n'a pas été créé : {hooks['proxy_problem']}")
+    if hooks["asset_problem"]:
+        warnings.append(f"L'asset n'a pas été assemblé : {hooks['asset_problem']}")
+    elif hooks["asset"] is None:
+        used = usd_api.base_in_asset(request.project_path, _asset_name(request), _STEPS[request.department])
+        warnings.append(f"Ce publish n'entre pas dans l'asset, qui utilise {used}")
+    return warnings
+
+
+def _asset_update(request: UsdPublishRequest, hooks: dict[str, Any]) -> AssetUpdate | None:
     report = hooks["asset"]
     if report is None:
-        warnings.append(f"L'asset n'a pas été assemblé : {hooks['asset_problem']}")
-        asset = None
-    else:
-        state = usd_api.component_state(request.project_path, _asset_name(request))
-        asset = AssetUpdate(report.files, state.waiting if state else [], report.findings)
-    published = versions[0]
-    return UsdPublished(published, published.parent.name, problem, warnings, findings, asset)
+        return None
+    state = usd_api.component_state(request.project_path, _asset_name(request))
+    return AssetUpdate(report.files, state.waiting if state else [], report.findings)
 
 
 def _note(request: UsdPublishRequest, findings: list[Finding]) -> str:

@@ -6,7 +6,7 @@ The files are always in the publish store of FLUX; who works on the task comes f
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,8 @@ class LiveVersion(live_lock.LiveState):
     """The live version of a task, and whether the active user may lock it."""
 
     can_lock: bool
+    warnings: list[str] = field(default_factory=list[str])
+    """Why the assembled asset did not follow the change that was just made, empty when it did."""
 
 
 def show(ref: EntityRef, traits: Traits) -> LiveVersion:
@@ -45,16 +47,14 @@ def lock(ref: EntityRef, traits: Traits, version: str, reason: str, *, accept_mi
     """
     folder, base = _folder_to_change(ref, traits)
     live_lock.lock_live(folder, base, version, by=_active_user(), reason=reason, accept_missing=accept_missing)
-    usd_api.refresh_asset(folder, base)
-    return _read(ref, folder, base, can_lock=True)
+    return _update_asset(folder, base, _read(ref, folder, base, can_lock=True))
 
 
 def unlock(ref: EntityRef, traits: Traits) -> LiveVersion:
     """Put live back on the newest version, as the active user. Raises NotPublishedError, RoleError, OSError."""
     folder, base = _folder_to_change(ref, traits)
     live_lock.unlock_live(folder, base, by=_active_user())
-    usd_api.refresh_asset(folder, base)
-    return _read(ref, folder, base, can_lock=True)
+    return _update_asset(folder, base, _read(ref, folder, base, can_lock=True))
 
 
 def to_json(live: LiveVersion) -> dict[str, Any]:
@@ -73,6 +73,23 @@ def _folder_to_change(ref: EntityRef, traits: Traits) -> tuple[Path, str]:
             f"Seuls l'artiste de la tâche, un lead ou un superviseur de {ref.project} changent la version live"
         )
     return folder, base
+
+
+def _update_asset(folder: Path, base: str, live: LiveVersion) -> LiveVersion:
+    """Assemble the asset on the version that live now gives; the change of live stands even when this fails."""
+    if usd_api.USD_FORMAT not in live.formats:
+        return live
+    report, problem = usd_api.refresh_asset(folder, base)
+    if problem:
+        return replace(live, warnings=[f"L'asset n'a pas été assemblé : {problem}"])
+    if report is None:
+        return live
+
+    if not report.files:
+        reasons = [finding.message for finding in report.findings]
+        return replace(live, warnings=[f"L'asset n'a pas été assemblé : {'; '.join(reasons)}"])
+    waiting = [f"{finding.code}: {finding.message}" for finding in report.findings if finding.level == "blocking"]
+    return replace(live, warnings=[f"L'asset garde ses versions d'avant : {reason}" for reason in waiting])
 
 
 def _publish_folder(ref: EntityRef, traits: Traits) -> tuple[Path, str]:

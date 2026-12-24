@@ -299,7 +299,7 @@ def run_generate_proxy_action(
     """Generate USD purpose=proxy geometry via the action engine.
 
     Returns the proxy command outputs (``proxy_path`` plus mesh / triangle
-    counts), or None when the graph does not complete.
+    counts), or None when the graph does not complete. Raises what stopped the proxy command.
     """
     query = ActionQuery.from_file(
         resolve_action_file(GENERATE_PROXY_ACTION), context={}, logger=logger, on_diff=on_diff
@@ -315,6 +315,8 @@ def run_generate_proxy_action(
     query.set_parameter("proxy", "proxy", "force", force)
 
     status = _run_to_end(query)
+    if query.failure is not None:
+        raise query.failure
     if status is not Status.COMPLETED:
         return None
     return dict(query.buffer.steps["proxy"].commands["proxy"].outputs)

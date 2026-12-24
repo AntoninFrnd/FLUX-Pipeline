@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ctypes
+import sys
 import unittest
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -57,6 +60,19 @@ def textured_look(texture, color_space=""):
     return look().replace("token outputs:surface\n}", inputs + "}", 1)
 
 
+@contextmanager
+def held_open(file):
+    """*file* as a software that shares nothing holds it: nobody else can read it."""
+    kernel = ctypes.windll.kernel32
+    kernel.CreateFileW.restype = ctypes.c_void_p
+    read_only, no_share, must_exist = 0x80000000, 0, 3
+    handle = ctypes.c_void_p(kernel.CreateFileW(str(file), read_only, no_share, None, must_exist, 0, None))
+    try:
+        yield
+    finally:
+        kernel.CloseHandle(handle)
+
+
 class PublishedDepartmentTests(UsdPublishTestCase):
     def publish_hero(self):
         body = self.publish_text("model", model())
@@ -95,10 +111,63 @@ class PublishedDepartmentTests(UsdPublishTestCase):
             mock.patch("providers.live_versions.roles.may_act", return_value=True),
             mock.patch("providers.live_versions.roles.is_lead", return_value=True),
         ):
-            live_versions.lock(*task, "v001", "the client chose it")
+            locked = live_versions.lock(*task, "v001", "the client chose it")
             self.assertEqual(self.points(), 3)
+            self.assertEqual(locked.warnings, [])
             live_versions.unlock(*task)
             self.assertEqual(self.points(), 4)
+
+    def test_lock_says_that_the_asset_did_not_follow(self):
+        self.publish_text("model", model())
+        self.publish_text("model", model(points=4))
+        self.publish_text("rig", rig(points=4))
+
+        task = (EntityRef("demo", "entity:asset", "hero"), Traits({"step": "geo"}))
+        with (
+            mock.patch("core.paths.get_projects_dir", return_value=self.root),
+            mock.patch("providers.live_versions.roles.may_act", return_value=True),
+            mock.patch("providers.live_versions.roles.is_lead", return_value=True),
+        ):
+            waits = live_versions.lock(*task, "v001", "the client chose it")
+            self.assertEqual(waits.version, "v001")
+            self.assertTrue(any("skinPoints" in warning for warning in waits.warnings), waits.warnings)
+            with mock.patch("features.usd.asset_component.assemble_asset", side_effect=PermissionError("held")):
+                failed = live_versions.unlock(*task)
+            self.assertEqual(failed.version, "v002")
+            self.assertTrue(any("held" in warning for warning in failed.warnings), failed.warnings)
+
+    @unittest.skipUnless(sys.platform == "win32", "only Windows refuses to read a file held open")
+    def test_publish_stands_when_its_live_file_is_held(self):
+        first = self.publish_text("model", model())
+        with held_open(next((first.file.parent.parent / "live").glob("*.usd"))):
+            result = self.publish_text("model", model(points=4))
+        self.assertEqual(result.version, "v002")
+        self.assertIn("v002", result.problem)
+        self.assertIsNone(result.asset)
+        self.assertRegex(result.warnings[-1], "assemblé : .+")
+
+    def test_first_department_says_what_the_asset_waits_for(self):
+        result = self.publish_text("look", look())
+        self.assertEqual(result.asset.files, [])
+        self.assertEqual([finding.code for finding in result.asset.findings], ["noGeometry"])
+
+    def test_failed_proxy_is_told_and_the_asset_assembled(self):
+        with (
+            mock.patch("flux_actions.switch.proxy_usd_enabled", return_value=True),
+            mock.patch("flux_actions.commands.generate_proxy.generate_proxy", side_effect=RuntimeError("decimation crashed")),
+        ):
+            result = self.publish_text("model", model())
+        self.assertTrue(any("decimation crashed" in warning for warning in result.warnings), result.warnings)
+        self.assertEqual(result.asset.files[0], str(self.component()))
+
+    def test_another_variant_does_not_enter_the_asset(self):
+        used = self.publish_text("model", model())
+        other = self.request("model").filename.replace("_main", "_alt")
+        result = self.publish_text("model", model(points=4), filename=other)
+        self.assertEqual((result.version, result.asset), ("v001", None))
+        self.assertTrue(result.file.is_file())
+        self.assertIn(used.file.stem.removesuffix("_v001"), result.warnings[-1])
+        self.assertEqual(self.points(), 3)
 
     def test_nothing_is_left_beside_the_version(self):
         result = self.publish_text("model", model())
@@ -140,6 +209,16 @@ class RefusedPublishTests(UsdPublishTestCase):
         result = self.publish_text("model", model(unit=0.01), description="first", override_reason="old scene")
         note = (result.file.parent.parent / "modif_logs.json").read_text(encoding="utf-8")
         self.assertIn("first (metersPerUnit accepté : old scene)", note)
+
+    def test_texture_outside_the_project_asks_for_a_reason(self):
+        texture = self.root / "desktop" / "skin.png"
+        texture.parent.mkdir()
+        texture.write_bytes(b"png")
+        text = textured_look(texture.as_posix(), 'token inputs:sourceColorSpace = "sRGB"')
+        with self.assertRaises(UsdPublishRefusedError) as refused:
+            self.publish_text("look", text)
+        self.assertTrue(refused.exception.needs_reason)
+        self.assertEqual([finding.code for finding in refused.exception.findings], ["outsideProject"])
 
     def test_blocking_problem_never_passes(self):
         with self.assertRaises(UsdPublishRefusedError) as refused:

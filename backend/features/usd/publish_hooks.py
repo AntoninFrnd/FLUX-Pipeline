@@ -50,19 +50,20 @@ def usable_proxy(version_path: Path) -> Path | None:
     return proxy if layer is not None and layer.defaultPrim else None
 
 
-def generate_proxy_layer(version_path: Path | None) -> str | None:
+def generate_proxy_layer(version_path: Path | None) -> tuple[str | None, str]:
     """Author the purpose=proxy layer of a published version when the flag is on.
 
     The proxy sublayers its source, so whoever references the proxy layer gets the
-    render meshes AND their decimated proxies. Returns its path, or None.
+    render meshes AND their decimated proxies. Returns its path or None, and why it
+    failed, empty when nothing went wrong. Never raises.
     """
     from features.usd.proxy import is_usd_asset
     from flux_actions.switch import proxy_usd_enabled, proxy_usd_reduction
 
     if version_path is None or not Path(version_path).is_file():
-        return None
+        return None, ""
     if not proxy_usd_enabled() or not is_usd_asset(version_path):
-        return None
+        return None, ""
     try:
         from flux_actions.runner import run_generate_proxy_action
 
@@ -73,14 +74,21 @@ def generate_proxy_layer(version_path: Path | None) -> str | None:
         # failure worth a traceback.
         if "no render mesh" in str(exc).lower():
             log.debug("USD proxy skipped (no render mesh): %s", Path(version_path).name)
-        else:
-            log.exception("USD proxy failed for %s", version_path)
-        return None
-    if not result or result.get("status") != "converted":
-        return None
+            return None, ""
+        log.exception("USD proxy failed for %s", version_path)
+        return None, _reason(exc)
+    if result is None:
+        return None, "the proxy action did not finish"
+    if result.get("status") != "converted":
+        return None, ""
     log.info("USD proxy: %s -> %s (%s tris -> %s)", Path(version_path).name,
              result.get("proxy_path"), result.get("tris_in"), result.get("tris_out"))
-    return result.get("proxy_path")
+    return result.get("proxy_path"), ""
+
+
+def _reason(exc: Exception) -> str:
+    """What *exc* says, or its name when it says nothing: the artist always gets a reason."""
+    return str(exc) or type(exc).__name__
 
 
 def _has_render_geometry(base: str) -> bool:
@@ -134,36 +142,45 @@ def check_publish(dest_folder: Path, base: str, version_path: Path | None,
 def after_usd_publish(
     dest_folder: Path, base: str, ext: str, version_path: Path | None, *, user: str = ""
 ) -> dict[str, Any]:
-    """Everything that follows a USD publish: {"issues", "proxy", "asset", "asset_problem", "shot"}.
+    """Everything that follows a USD publish, each step whatever happened to the others.
 
-    "asset" is the BuildReport of the assembled asset, None when there is none or when it failed: "asset_problem" then
-    says why.
+    {"issues", "proxy", "proxy_problem", "asset", "asset_problem", "shot"}: "asset" is the BuildReport of the assembled
+    asset, None when this publish does not enter an asset or when the assembly failed. A problem is empty when nothing
+    went wrong.
     """
     out: dict[str, Any] = {
-        "issues": [], "proxy": None, "asset": None, "asset_problem": "", "shot": None,
+        "issues": [], "proxy": None, "proxy_problem": "", "asset": None, "asset_problem": "", "shot": None,
     }
     if str(ext).lower() not in USD_EXTS:
         return out
     out["issues"] = check_publish(dest_folder, base, version_path, user=user)
+    if _has_render_geometry(base):
+        out["proxy"], out["proxy_problem"] = generate_proxy_layer(version_path)
+    out["asset"], out["asset_problem"] = refresh_asset(dest_folder, base)
     try:
-        if _has_render_geometry(base):
-            out["proxy"] = generate_proxy_layer(version_path)
-        out["asset"], out["asset_problem"] = refresh_asset(dest_folder, base)
         # A shot department (LAYOUT, ANIM, CFX, FX, LIGHT) regenerates the shot stage (ADR 0020).
         from features.usd_assembler.shot_stage import refresh_from_publish_folder as refresh_shot
 
         out["shot"] = refresh_shot(dest_folder, base, ext, user=user)
-    except Exception as exc:    # noqa: BLE001 - defensive: both halves already guard
-        log.warning("USD publish hook failed for %s: %s", base, exc)
+    except Exception as exc:    # noqa: BLE001 - the publish already stands
+        log.warning("Shot stage not refreshed for %s: %s", base, exc)
     return out
 
 
 def refresh_asset(folder: Path, base: str) -> tuple[BuildReport | None, str]:
     """Assemble again the asset whose department *base* is published in *folder*: its live version has moved.
 
-    The report, or None and why there is none; no reason when *base* is not a department of an asset. Never raises:
-    the change that asked for it already stands.
+    The report, or None and why there is none; no reason when the asset does not read *base*. Never raises: the change
+    that asked for it already stands.
     """
+    try:
+        return _assemble_asset_of(folder, base)
+    except Exception as exc:    # noqa: BLE001 - a file held open, a damaged settings file, USD itself
+        log.exception("The asset of %s is not assembled", base)
+        return None, _reason(exc)
+
+
+def _assemble_asset_of(folder: Path, base: str) -> tuple[BuildReport | None, str]:
     slots = parse_filename(base)
     if slots is None or slots["is_shot"]:
         return None, ""
@@ -174,15 +191,10 @@ def refresh_asset(folder: Path, base: str) -> tuple[BuildReport | None, str]:
     try:
         # Heavy: they load pxr, which some machines do not have.
         from features.usd.asset_component import assemble_asset
-        from features.usd.department_versions import STEPS
-        from flux_usd import UsdFileError
+        from features.usd.department_versions import base_in_asset
     except ImportError as exc:
         return None, f"USD is not available: {exc}"
 
-    if slots["step"] not in STEPS.values():
+    if base_in_asset(project, slots["name"], slots["step"]) != base:
         return None, ""
-    try:
-        return assemble_asset(project, slots["name"]), ""
-    except (UsdFileError, ValueError) as exc:
-        log.warning("%s not assembled: %s", slots["name"], exc)
-        return None, str(exc)
+    return assemble_asset(project, slots["name"]), ""

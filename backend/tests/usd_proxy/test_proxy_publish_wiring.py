@@ -78,7 +78,7 @@ class MaybeGenerateProxyTests(unittest.TestCase):
             src = Path(d) / "asset.usda"
             _make_grid_usd(src, 50)
             with mock.patch.dict("os.environ", {"FLUX_PROXY_USD": "1"}, clear=False):
-                proxy_path = asyncio.run(publish_step(src))
+                proxy_path, _problem = asyncio.run(publish_step(src))
             self.assertIsNotNone(proxy_path)
             self.assertTrue(Path(proxy_path).exists())
 
