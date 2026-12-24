@@ -122,6 +122,10 @@ class ShotProjectTestCase(UsdProjectTestCase):
 
     def open(self, file: Path):
         """The stage of *file* as another program sees it: the layers kept in memory are read again."""
+        # The opened file first: a layer it no longer uses goes, before a broken one is read again.
+        opened = Sdf.Layer.Find(str(file))
+        if opened:
+            opened.Reload(force=True)
         for loaded in Sdf.Layer.GetLoadedLayers():
             # A layer goes when the one that used it has been read again.
             if loaded and not loaded.anonymous:
