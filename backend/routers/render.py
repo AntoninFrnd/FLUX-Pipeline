@@ -19,6 +19,7 @@ from typing import Any, cast
 from core import config, paths, studio_config
 from core.publish_store import usd_pointer
 from fastapi import APIRouter, HTTPException
+from features.publisher import api as publisher_api
 from features.render import api as render_api
 from features.roles import api as roles_api
 from flux_runtime.json_files import read_json, write_json
@@ -281,6 +282,7 @@ class SubmitBody(BaseModel):
     priority: int | None = None  # this job only, None = team default (higher = dispatched first)
     denoise: bool = False  # RenderMan denoise_batch after the render, same job
     denoise_crossframe: bool | None = None  # None = team default
+    prepare_only: bool = False  # write the job for the farm, the artist sends it from Tractor
 
 
 # ── farm snapshot (shared by /farm, /submit and the team balancer) ──────────
@@ -504,7 +506,11 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
         },
     )
     try:
-        result = render_api.tractor_bridge.spool(spec, settings, user, out_dir / "_job")
+        if body.prepare_only:
+            files = render_api.tractor_bridge.write_job_files(spec, out_dir / "_job", strict=not simulate)
+            result: dict[str, Any] = {"dry_run": simulate, "jid": None, "files": files}
+        else:
+            result = render_api.tractor_bridge.spool(spec, settings, user, out_dir / "_job")
     except render_api.JobValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except render_api.tractor_bridge.BridgeError as exc:
@@ -519,7 +525,7 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
         }
     log.info(
         "Render %s %s (%s) -> %s",
-        "simulated" if result["dry_run"] else "spooled",
+        "prepared" if body.prepare_only else "simulated" if result["dry_run"] else "spooled",
         spec.title,
         renderer,
         result.get("jid"),
@@ -684,6 +690,71 @@ def _denoise_sequence(body: DenoiseBody, user: str) -> dict[str, Any]:
 @router.post("/denoise", response_model=None)
 async def denoise(body: DenoiseBody) -> dict[str, Any]:
     return await asyncio.to_thread(_guarded_submit, body, _user(), _denoise_sequence)
+
+
+# ── publish of rendered images, whoever sent the job ───────
+
+
+class PublishBody(BaseModel):
+    project: str
+    path: str  # one image, a pattern (####, $F4) or the folder of the sequence
+    seq: str = ""  # empty = the shot whose render folder holds the images
+    shot: str = ""
+    note: str = ""
+
+
+@router.post("/publish", response_model=None)
+def publish_render(body: PublishBody) -> dict[str, Any]:
+    """The images become the newest version of the shot, where they are or copied under its name."""
+    from features.usd import api as usd_api  # noqa: PLC0415 - loads pxr
+
+    root = _ensure_project(body.project)
+    try:
+        found = cast("dict[str, Any]", render_api.image_sequence.find(body.path))
+    except render_api.image_sequence.SequenceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if found["missing"]:
+        shown = ", ".join(str(frame) for frame in found["missing"][:10])
+        raise HTTPException(status_code=400, detail=f"Images manquantes, rien n'est publié : {shown}")
+
+    ranges = usd_api.read_frame_ranges(root)
+    seq, shot = (
+        (body.seq, body.shot) if body.seq and body.shot else _shot_rendering_in(root, list(ranges), found["folder"])
+    )
+    try:
+        base = usd_api.render_name(root, seq, shot)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    frames = publisher_api.RenderedFrames(found["folder"], found["pattern"], found["first"], found["last"])
+    target = publisher_api.FramesTarget(body.project, render_api.shot_render_folder(root, seq, shot), base)
+    try:
+        version = publisher_api.publish_frames(frames, target, body.note, _user())
+    except publisher_api.PublishError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    return {
+        "version": version,
+        "seq": seq,
+        "shot": shot,
+        "output": str(target.folder / version),
+        "frames": [frames.first, frames.last],
+        "warnings": _short_of_the_shot(frames, ranges.get((seq, shot))),
+    }
+
+
+def _shot_rendering_in(root: Path, shots: list[tuple[str, str]], folder: Path) -> tuple[str, str]:
+    """The shot that keeps its renders in the parent of *folder*. A job of Tractor names its folder by network path."""
+    for seq, shot in shots:
+        versions = render_api.shot_render_folder(root, seq, shot)
+        if versions.is_dir() and versions.samefile(folder.parent):
+            return seq, shot
+    raise HTTPException(status_code=400, detail="Ces images ne sont dans aucun plan : choisir le plan")
+
+
+def _short_of_the_shot(frames: publisher_api.RenderedFrames, planned: tuple[int, int] | None) -> list[str]:
+    if planned is None or (frames.first <= planned[0] and frames.last >= planned[1]):
+        return []
+    return [f"Images {frames.first}-{frames.last}, mais le plan va de {planned[0]} à {planned[1]}"]
 
 
 # ── follow-up ───────────────────────────────────────────────────────────────

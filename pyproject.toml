@@ -123,6 +123,7 @@ paths = [
     "backend/features/notify/api.py",
     "backend/features/production/api.py",
     "backend/features/publisher/api.py",
+    "backend/features/publisher/frames_publish.py",
     "backend/features/publisher/usd_publish.py",
     "backend/features/usd/_assembling.py",
     "backend/features/usd/_shot_casting.py",

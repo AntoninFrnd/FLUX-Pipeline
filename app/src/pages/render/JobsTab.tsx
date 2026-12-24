@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { ChevronDown, ChevronRight, FolderOpen, MoreHorizontal, Pause, Pin, Play, RotateCcw, ScanSearch, Square } from 'lucide-react'
+import { ChevronDown, ChevronRight, FolderOpen, MoreHorizontal, Pause, Pin, Play, RotateCcw, ScanSearch, Square, Upload } from 'lucide-react'
 import { api } from '../../api/client'
 import type { RenderJob, RenderJobAction, RenderJobScope, RenderTask } from '../../api/client'
 import { JobMenu } from './JobMenu'
@@ -54,6 +54,13 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
     skip_errors: tr('Erreurs ignorées', 'Errors skipped'), restart: tr('Job redémarré', 'Job restarted'),
     shuffle_top: tr('Job en tête de file', 'Job moved to top'), lock: tr('Job verrouillé', 'Job locked'),
     unlock: tr('Job déverrouillé', 'Job unlocked'), restore: tr('Job restauré', 'Job restored'),
+  }
+  const publish = async (j: RenderJob) => {
+    try {
+      const r = await api.renderPublish({ project, path: jobOutput(j) })
+      toast.success(tr(`${r.seq} ${r.shot} : ${r.version} publiée`, `${r.seq} ${r.shot}: ${r.version} published`),
+        { description: r.warnings.join(' ') || undefined })
+    } catch (e) { toast.error(errMsg(e)) }
   }
   const jobAction = async (j: RenderJob, action: RenderJobAction) => {
     const ask = CONFIRM[action]
@@ -175,6 +182,8 @@ export function JobsTab({ project, jobs, dryRun, scope, setScope, days, setDays,
                       {j.numError > 0 && <button type="button" style={btn()} title={tr('Relancer les erreurs', 'Retry errors')} onClick={() => void jobAction(j, 'retry')}><RotateCcw size={11} /></button>}
                       <button type="button" style={btn(false, true)} title={tr('Arrêter', 'Kill')} onClick={() => void jobAction(j, 'kill')}><Square size={11} /></button>
                     </>}
+                    {out && state === 'done' && <button type="button" style={btn()} title={tr('Publier ce rendu', 'Publish this render')}
+                      onClick={() => void publish(j)}><Upload size={11} /></button>}
                     {out && <button type="button" style={btn()} title={tr('Ouvrir le dossier', 'Open folder')} onClick={() => openDir(out)}><FolderOpen size={11} /></button>}
                     <button type="button" style={btn()} title={tr('Autres actions (ou clic droit)', 'More actions (or right click)')}
                       onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ job: j, x: r.right - 220, y: r.bottom + 4 }) }}>

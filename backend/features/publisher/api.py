@@ -33,7 +33,8 @@ from flux_publisher import publish_filename as resolve_publish_filename
 from flux_runtime.logs import get_logger
 
 from features.activity.api import log_publish
-from features.publisher import usd_publish
+from features.publisher import frames_publish, usd_publish
+from features.publisher.frames_publish import FramesTarget, RenderedFrames
 from features.publisher.usd_publish import SceneExport, UsdPublished, UsdPublishRefusedError, UsdPublishRequest
 from features.usd import api as usd_api
 
@@ -41,7 +42,9 @@ __all__ = [
     "DEFAULT_COLOR_IN",
     "DEFAULT_COLOR_OUT",
     "ConformSummary",
+    "FramesTarget",
     "PublishError",
+    "RenderedFrames",
     "SceneExport",
     "UsdPublishRefusedError",
     "UsdPublishRequest",
@@ -56,6 +59,7 @@ __all__ = [
     "live_lock_of",
     "log_publish",
     "publish_file",
+    "publish_frames",
     "publish_message",
     "publish_notes",
     "publish_usd_department",
@@ -123,6 +127,11 @@ def publish_usd_department(request: UsdPublishRequest, export: Callable[[Path], 
     See `usd_publish.publish_usd_department` for what it raises.
     """
     return usd_publish.publish_usd_department(request, export, _FluxPublishStore(), _journal)
+
+
+def publish_frames(frames: RenderedFrames, target: FramesTarget, note: str, user: str) -> str:
+    """Publish the images that a farm has rendered as a version of a shot; its label, or PublishError."""
+    return frames_publish.publish_frames(frames, target, note, user, _journal)
 
 
 def finalize_publish(
