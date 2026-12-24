@@ -4,6 +4,8 @@ Both rigs are the maintainer's (2026-09-26), shipped as Maya ASCII files in reso
 and imported by the CAM / LIGHT shelf buttons:
   flux_cam_rig.ma   Flux_Cam_Rig > Cam + Ctrl_Cam controls + DO_NOT_TOUCH guides,
                     camera settings on Ctrl_Setting_Cam.
+                    Ctrl_Gen_Cam holds what a shot needs: focal length, truck, pedestal, dolly,
+                    pan, tilt, roll, orbit around the aim, and shake.
   flux_light_rig.ma Flux_Light_Rig > Light_Key / Light_Fill / Light_Rim (directional)
                     + Light_Dom (ambient).
 The files hold the rig only (exported from Maya 2024): no default cameras, no scene
