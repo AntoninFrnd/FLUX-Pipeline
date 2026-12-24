@@ -2,18 +2,19 @@
 #
 # A task is published in several files (usd, abc, fbx, or one per animated element) that must show the same work: they
 # are locked, moved and unlocked together. A file that the chosen version does not hold goes to its newest version
-# before it: what the task was when that version came out.
+# before it: what the task was when that version came out. The .tx made from a texture goes with it (live_texture.py).
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from flux_naming.naming import is_version_label, parse_version
 
 from core.constants import LIVE_LABEL
 from core.publish_store import live_pointer as lp
+from core.publish_store import live_texture
 from core.publish_store.publish_layout import version_dirs
 
 # What follows <base>_vNNN in a version folder: an element, a frame number, an extension.
@@ -72,7 +73,7 @@ def lock_live(dest: Path, base: str, version: str, *, by: str, reason: str, acce
     number = parse_version(version.strip().lower()) or 0
     holding = [ext for ext, versions in published.items() if number in versions]
     if not holding:
-        raise ValueError(f"Version inconnue : {version}")
+        raise ValueError(_why_not_there(dest, number, version))
     missing = {ext: versions for ext, versions in published.items() if number not in versions}
     label = published[holding[0]][number].version
     if missing and not accept_missing:
@@ -90,26 +91,74 @@ def unlock_live(dest: Path, base: str, *, by: str) -> None:
 
 
 def lock_over(published: Path) -> lp.LiveLock | None:
-    """The lock that kept LIVE away from the version just *published* (its file or folder), None when LIVE moved."""
+    """The lock that kept LIVE away from the version just *published*, None when LIVE moved.
+
+    *published* is what a publish answers: the LIVE it moved, else the version (a file, a frame pattern, a folder of
+    tiles). The version of the answer is the one LIVE stays on for this format: each format has its own number.
+    """
     for folder in (published, published.parent):
         if is_version_label(folder.name) and folder.name != LIVE_LABEL:
-            lock = lp.read_lock(folder.parent)
-            return lock if lock is not None and lock.version != folder.name else None
+            return _lock_over_version(published, folder)
     return None
+
+
+def _lock_over_version(published: Path, folder: Path) -> lp.LiveLock | None:
+    dest = folder.parent
+    lock = lp.read_lock(dest)
+    if lock is None:
+        return None
+
+    name = published.name
+    if published == folder:
+        name = min((path.name for path in folder.iterdir()), default="")
+    base, ext = _split_name(name, folder.name)
+    live = lp.read_live(dest, base, ext)
+    kept_on = live["version"] if live else None
+    if kept_on == folder.name:
+        return None
+    return replace(lock, version=kept_on or lock.version)
+
+
+def _split_name(name: str, label: str) -> tuple[str, str]:
+    """(base, extension) of a file or frame pattern of the version *label*; the element goes with the extension."""
+    base, version, after = name.partition(f"_{label}")
+    if not version:  # the root of a layered USD
+        return Path(name).stem, Path(name).suffix
+    known = _AFTER_VERSION.fullmatch(after)
+    if known is None:
+        return base, lp.full_ext(after)
+    return base, (known["element"] or "") + known["ext"]
 
 
 # ── Versions on disk ───────────────────────────────────────────────────────────
 
 
 def _published(dest: Path, base: str) -> Published:
-    """Every version of every extension, by reading the names in the vNNN/ folders."""
+    """Every finished version of every format, by reading the names in the vNNN/ folders."""
     found: Published = {}
     for number, folder in version_dirs(dest):
-        for path in folder.iterdir():
-            version = _version_file(path, base)
-            if version is not None:
-                found.setdefault(version.ext, {})[number] = version
+        files = _version_files(folder, base)
+        for ext, version in files.items():
+            if not live_texture.is_derived(ext, files) and not lp.is_unfinished(folder, ext):
+                found.setdefault(ext, {})[number] = version
     return found
+
+
+def _version_files(folder: Path, base: str) -> dict[str, lp.VersionFile]:
+    """The file of each extension in one vNNN/ folder, finished or not."""
+    files: dict[str, lp.VersionFile] = {}
+    for path in folder.iterdir():
+        version = _version_file(path, base)
+        if version is not None:
+            files[version.ext] = version
+    return files
+
+
+def _why_not_there(dest: Path, number: int, asked: str) -> str:
+    for candidate, folder in version_dirs(dest):
+        if candidate == number and any(folder.glob(f"{lp.WRITING_NAME}*")):
+            return f"{folder.name} n'est pas terminée : un logiciel l'écrit, ou s'est arrêté avant la fin"
+    return f"Version inconnue : {asked}"
 
 
 def _version_file(path: Path, base: str) -> lp.VersionFile | None:
@@ -129,17 +178,25 @@ def _version_file(path: Path, base: str) -> lp.VersionFile | None:
 
 def _versions_at(dest: Path, base: str, number: int) -> list[lp.VersionFile]:
     """The files of version *number*; for a format it lacks, the newest before it, else the one that is live now."""
+    published = _published(dest, base)
     chosen: list[lp.VersionFile] = []
-    for ext, versions in _published(dest, base).items():
+    for ext, versions in published.items():
         earlier = [candidate for candidate in versions if candidate <= number]
         kept = max(earlier) if earlier else _live_number(dest, base, ext)
         if kept in versions:
             chosen.append(versions[kept])
-    return chosen
+    return _with_tx(dest, base, chosen, published)
 
 
 def _newest_versions(dest: Path, base: str) -> list[lp.VersionFile]:
-    return [versions[max(versions)] for versions in _published(dest, base).values()]
+    published = _published(dest, base)
+    newest = [versions[max(versions)] for versions in published.values()]
+    return _with_tx(dest, base, newest, published)
+
+
+def _with_tx(dest: Path, base: str, chosen: list[lp.VersionFile], published: Published) -> list[lp.VersionFile]:
+    derived = [tx for tx in live_texture.tx_of(dest, base, chosen) if tx.ext not in published]
+    return chosen + derived
 
 
 def _live_number(dest: Path, base: str, ext: str) -> int:

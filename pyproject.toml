@@ -31,6 +31,7 @@ paths = [
     "backend/core/publish_store/copy_limits.py",
     "backend/core/publish_store/live_lock.py",
     "backend/core/publish_store/live_pointer.py",
+    "backend/core/publish_store/live_texture.py",
     "backend/core/publish_store/modif_log.py",
     "backend/core/publish_store/publish_layout.py",
     "backend/core/publish_store/resolve.py",

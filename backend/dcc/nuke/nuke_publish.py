@@ -49,14 +49,13 @@ def build_nuke_output_path(
 ) -> tuple[Path, int] | tuple[None, None]:
     """Resolve the versioned output path a Nuke Write should render to.
 
-    Single file : dest/<base>_vNNN.ext  (immutable, LIVE derived after the render)
-    Sequence    : dest/<base>_vNNN/<base>_vNNN.%0Nd.ext  (Nuke printf frame token)
+    Single file : dest/vNNN/<base>_vNNN.ext  (immutable, LIVE derived after the render)
+    Sequence    : dest/vNNN/<base>_vNNN.%0Nd.ext  (Nuke printf frame token)
     Returns (path, version) or (None, None).
     """
     from core.publish_store.publish_layout import (  # noqa: PLC0415  loaded on use
         flat_version_path,
         reserve_version,
-        sequence_folder,
     )
     from core.publish_store.resolve import resolve_publish_path  # noqa: PLC0415  loaded on use
     from flux_naming.naming import get_base_name  # noqa: PLC0415  loaded on use
@@ -74,15 +73,8 @@ def build_nuke_output_path(
     base_name = get_base_name(full_name)
     ver = reserve_version(dest_folder, base_name, ext)
 
-    if is_sequence:
-        seq_folder = sequence_folder(dest_folder, base_name, ver)
-        seq_folder.mkdir(parents=True, exist_ok=True)
-        frame_token = f"%0{frame_padding}d"  # Nuke uses printf-style frame padding
-        output_path = seq_folder / f"{seq_folder.name}.{frame_token}{ext}"
-    else:
-        output_path = flat_version_path(dest_folder, base_name, ver, ext)
-
-    return output_path, ver
+    frame_token = f".%0{frame_padding}d" if is_sequence else ""  # Nuke uses printf-style frame padding
+    return flat_version_path(dest_folder, base_name, ver, f"{frame_token}{ext}"), ver
 
 
 # ── Nuke code builders (pure) ─────────────────────────────────────────────────
@@ -168,6 +160,8 @@ def publish_from_nuke(
     project_path = get_project_path(project)
     if not project_path.exists():
         return {"ok": False, "error": f"Projet introuvable : {project}"}
+    if is_sequence and frame_range is None and ext not in _SCENE_EXTS:
+        return {"ok": False, "error": "Une séquence a besoin d'un frame range"}
 
     output_path, next_ver = build_nuke_output_path(project_path, filename, ext, is_sequence)
     if output_path is None:
@@ -189,8 +183,6 @@ def publish_from_nuke(
         first = last = None
         if frame_range is not None:
             first, last = int(frame_range[0]), int(frame_range[1])
-        elif is_sequence:
-            return {"ok": False, "error": "Une séquence a besoin d'un frame range"}
         code = build_write_export_code(str(output_path), options, first, last, node_name, cs)
 
     res = nuke_client.run(code)

@@ -4,6 +4,7 @@
 # Inside one publish folder <dest> (the {variant} folder):
 #   vNNN/<base>_vNNN<ext>         the version, written once, never overwritten;
 #                                 a frame sequence is the frames of its pattern inside vNNN/
+#   vNNN/~flux_tmp_writing<ext>   a software is writing this version in place: it is not a version yet
 #   live/<base>_live<ext>         LIVE, one per extension, in one of three forms:
 #     layer  (.usd .usda .usdc)   ~1 KB USD layer that sublayers the version (usd_pointer.py)
 #     copy   (other single files) full copy of the version + sidecar <base>_live<ext>.flux.json
@@ -61,6 +62,8 @@ LINK_SUFFIX = ".link"
 META_SUFFIX = ".flux.json"
 TMP_PREFIX = "~flux_tmp_"  # hidden from every listing
 LOCK_NAME = f"{TMP_PREFIX}live"  # append_lock adds ".lock"
+WRITING_NAME = f"{TMP_PREFIX}writing"
+LAYERED = "_layered"  # stands for the extension of a USD in several layers, which is not known when it is reserved
 
 DEFAULT_LINK_THRESHOLD_GB = 2.0
 MAX_VERSION_TRIES = 10000
@@ -90,11 +93,14 @@ class LiveLock:
 
 @dataclass(frozen=True)
 class VersionFile:
-    """One extension of one version: the file to load, or its folder for a sequence."""
+    """One extension of one version: the file to load, or its folder for a sequence.
+
+    Without a path the version has no such file, and `move_lives` removes the LIVE of the extension.
+    """
 
     ext: str
     version: str
-    path: Path
+    path: Path | None
 
 
 @dataclass(frozen=True)
@@ -105,6 +111,41 @@ class _PreparedLive:
     ext: str
     mode: str
     notes: dict[str, str]
+
+
+# ── A version written in place ─────────────────────────────────────────────────
+
+
+def start_version(folder: Path, ext: str) -> bool:
+    """Mark the version of *ext* in this vNNN/ as not finished; False when another writer already has it.
+
+    The mark is a file, so every machine reads it. `write_live` removes it once the version is whole. A writer that
+    crashed leaves it: its half version is never taken, and the next ones get the numbers after it.
+    """
+    try:
+        with open(_writing_mark(folder, ext), "x", encoding="utf-8") as mark:
+            mark.write(utc_now())
+    except FileExistsError:
+        return False
+    return True
+
+
+def is_unfinished(folder: Path, ext: str) -> bool:
+    """True while the version of *ext* in this vNNN/ is being written, or when its writer crashed."""
+    if ext.lower() in LAYER_EXTS and _writing_mark(folder, LAYERED).exists():
+        return True
+    return _writing_mark(folder, ext).exists()
+
+
+def finish_version(folder: Path, ext: str) -> None:
+    """The version of *ext* in this vNNN/ is whole, or gone."""
+    _writing_mark(folder, ext).unlink(missing_ok=True)
+    if ext.lower() in LAYER_EXTS:
+        _writing_mark(folder, LAYERED).unlink(missing_ok=True)
+
+
+def _writing_mark(folder: Path, ext: str) -> Path:
+    return folder / f"{WRITING_NAME}{ext.lower()}"
 
 
 # ── Writing ────────────────────────────────────────────────────────────────────
@@ -149,7 +190,7 @@ def write_live(
     the sublayer: a path relative to *dest* (root of a layered folder).
     """
     version_file = dest / layer_target if layer_target else version_path
-    notes = _notes(dest, VersionFile(ext, format_version(ver, padding), version_file), user)
+    notes = _notes(dest, format_version(ver, padding), version_file, user)
     if pattern and mode == MODE_LINK:
         notes["pattern"] = pattern
 
@@ -157,6 +198,7 @@ def write_live(
     try:
         if not version_file.exists():
             raise FileNotFoundError(f"missing version {version_file}")
+        finish_version(version_dir(dest, ver, padding), ext)
         folder.mkdir(parents=True, exist_ok=True)
 
         # The slow part, copying, stays outside the lock.
@@ -191,10 +233,16 @@ def move_lives(
         # As for a publish, the copies are made before the lock. A publish may land meanwhile: then all starts again.
         with _temporary(folder, "") as workspace:
             workspace.mkdir()
-            prepared = [_prepare_move(workspace, dest, base, version, lock, user) for version in versions]
+            prepared: list[_PreparedLive] = []
+            removed: list[str] = []
+            for version in versions:
+                if version.path is None:
+                    removed.append(version.ext)
+                else:
+                    prepared.append(_prepare_move(workspace, dest, base, version, version.path, lock, user))
             with _live_lock(folder):
                 if choose() == versions:
-                    _install_all(prepared, workspace, dest, base)
+                    _install_all(prepared, removed, workspace, dest, base)
                     return
 
 
@@ -377,7 +425,7 @@ def rel_from_live(dest: Path, target: Path) -> str:
 def _claim_version(copy: Path, dest: Path, base: str, ext: str, ver: int, padding: int) -> tuple[Path, int]:
     for number in range(ver, ver + MAX_VERSION_TRIES):
         target = version_file(dest, base, number, ext, padding)
-        if target.exists():
+        if target.exists() or is_unfinished(target.parent, ext):
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -388,11 +436,11 @@ def _claim_version(copy: Path, dest: Path, base: str, ext: str, ver: int, paddin
     raise OSError(f"No free version slot for {base}{ext} in {dest}")
 
 
-def _notes(dest: Path, version: VersionFile, user: str) -> dict[str, str]:
+def _notes(dest: Path, label: str, version_file: Path, user: str) -> dict[str, str]:
     """What LIVE says of its version."""
     return {
-        "version": version.version,
-        "target": rel_from_live(dest, version.path),
+        "version": label,
+        "target": rel_from_live(dest, version_file),
         "published_at": utc_now(),
         "user": user or "",
     }
@@ -404,9 +452,9 @@ def utc_now() -> str:
 
 
 def _prepare_move(
-    workspace: Path, dest: Path, base: str, version: VersionFile, lock: LiveLock | None, user: str
+    workspace: Path, dest: Path, base: str, version: VersionFile, source: Path, lock: LiveLock | None, user: str
 ) -> _PreparedLive:
-    notes = _notes(dest, version, user)
+    notes = _notes(dest, version.version, source, user)
     if lock is not None:
         notes.update(lock_version=lock.version, lock_by=lock.by, lock_at=lock.at, lock_reason=lock.reason)
 
@@ -416,38 +464,43 @@ def _prepare_move(
         notes["pattern"] = str(current["pattern"]).replace(str(current["version"]), version.version)
 
     path = workspace / f"{LIVE_LABEL}{version.ext}"
-    is_sequence = version.path.is_dir()
-    size = 0 if is_sequence else path_size(version.path)
+    is_sequence = source.is_dir()
+    size = 0 if is_sequence else path_size(source)
     settings = load_storage_settings(dest)
     mode = classify(full_ext(path.name), size, is_sequence=is_sequence, settings=settings)
     if mode != MODE_LINK:
         notes.pop("pattern", None)
 
-    _prepare(path, version.path, mode, notes)
+    _prepare(path, source, mode, notes)
     return _PreparedLive(path, version.ext, mode, notes)
 
 
-def _install_all(prepared: list[_PreparedLive], workspace: Path, dest: Path, base: str) -> None:
+def _install_all(prepared: list[_PreparedLive], removed: list[str], workspace: Path, dest: Path, base: str) -> None:
     moved: list[tuple[Path, Path | None]] = []
     try:
         for live in prepared:
-            previous: list[tuple[Path, Path | None]] = []
-            for path in (
-                live_path(dest, base, live.ext),
-                meta_path(dest, base, live.ext),
-                link_path(dest, base, live.ext),
-            ):
-                previous.append((path, _keep(path, workspace)))
-
+            previous = _keep_live(dest, base, live.ext, workspace)
             _install(live.path, dest, base, live.ext, live.mode, live.notes)
             moved += previous
             # A publish can do without its .flux.json, a lock cannot: that is where it is written.
             if live.mode == MODE_COPY and _read_json_object(meta_path(dest, base, live.ext)) != live.notes:
                 raise OSError(f"The .flux.json of {base}{live.ext} could not be written")
+        for ext in removed:
+            for path, kept in _keep_live(dest, base, ext, workspace):
+                path.unlink(missing_ok=True)
+                moved.append((path, kept))
     except OSError:
         for path, kept in moved:
             _put_back(path, kept)
         raise
+
+
+def _keep_live(dest: Path, base: str, ext: str, workspace: Path) -> list[tuple[Path, Path | None]]:
+    """Every file the LIVE of *ext* can be made of, each with what `_put_back` needs."""
+    kept: list[tuple[Path, Path | None]] = []
+    for path in (live_path(dest, base, ext), meta_path(dest, base, ext), link_path(dest, base, ext)):
+        kept.append((path, _keep(path, workspace)))
+    return kept
 
 
 def _keep(path: Path, workspace: Path) -> Path | None:

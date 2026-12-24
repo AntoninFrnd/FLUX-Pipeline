@@ -9,7 +9,7 @@ from typing import Any, cast
 
 from core import config
 from core.paths import get_project_path
-from core.publish_store import copy_limits, resolve
+from core.publish_store import copy_limits, live_texture, resolve
 from fastapi import APIRouter, HTTPException
 from features.publisher.api import (
     PublishError,
@@ -174,29 +174,44 @@ def _failure_reason(source: Path, project_path: Path, target_name: str | None) -
 async def _maybe_conform_texture(dest: Path, loop: asyncio.AbstractEventLoop) -> list[str] | None:
     """Conform the just-published file to .tx when the opt-in flag is on.
 
-    Returns the .tx paths, or None when conform is off / the file is not a
-    texture / conform failed (the publish already succeeded either way).
+    The .tx is written beside the version, then its LIVE follows the one of the image. Returns the .tx paths, or None
+    when conform is off / the file is not a texture / conform failed (the publish already succeeded either way).
     """
+    if not is_texture_source(dest):
+        return None
+    published = await loop.run_in_executor(None, live_texture.version_of, dest)
+    if published is None:
+        return await loop.run_in_executor(None, _conform_texture, dest)
+
+    folder, base, version_file = published
+    tx_paths = await loop.run_in_executor(None, _conform_texture, version_file)
+    try:
+        await loop.run_in_executor(None, live_texture.follow_texture, folder, base, dest.suffix)
+    except OSError as exc:
+        log.warning("Live .tx of %s not moved: %s", dest, exc)
+    live_tx = dest.with_suffix(live_texture.TX_EXT)
+    return [str(live_tx)] if tx_paths and live_tx.is_file() else tx_paths
+
+
+def _conform_texture(source: Path) -> list[str] | None:
+    """The .tx written beside *source*, None when the flag is off or the conversion failed."""
     from flux_actions.switch import conform_tx_colorconvert, conform_tx_enabled  # noqa: PLC0415 - loads pxr
 
-    if not conform_tx_enabled() or not is_texture_source(dest):
+    if not conform_tx_enabled():
         return None
     try:
         from flux_actions.runner import run_conform_texture_action  # noqa: PLC0415 - loads pxr
 
-        result = await loop.run_in_executor(
-            None,
-            lambda: run_conform_texture_action(dest, out_dir=dest.parent, colorconvert=conform_tx_colorconvert()),
-        )
+        result = run_conform_texture_action(source, colorconvert=conform_tx_colorconvert())
     # Conform must never break a publish.
     except Exception:
-        log.exception("Texture conform .tx a échoué pour %s", dest)
+        log.exception("Texture conform .tx a échoué pour %s", source)
         return None
     if not result:
-        log.warning("Texture conform .tx sans résultat pour %s", dest)
+        log.warning("Texture conform .tx sans résultat pour %s", source)
         return None
     tx_paths = result.get("tx_paths") or None
-    log.info("Texture conform .tx: %s -> %s", dest.name, tx_paths)
+    log.info("Texture conform .tx: %s -> %s", source.name, tx_paths)
     return tx_paths
 
 
