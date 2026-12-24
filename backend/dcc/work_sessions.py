@@ -9,6 +9,7 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys
 from flux_work import SceneSetup, SceneState, SessionError, WorkRef
 
 from dcc.houdini.client import HoudiniClient, houdini_client
+from dcc.houdini.lookdev_scene import lookdev_code
 from dcc.maya.import_prep import call_maya_update
 
 # A heavy scene takes minutes to write: giving up earlier would report a failure while it is still being saved.
@@ -139,8 +140,10 @@ class HoudiniSession:
         self._run(f"PATH = {path!r}\n" + _HOUDINI_OPEN)
 
     def new(self, setup: SceneSetup) -> None:
-        """Replace the open scene by the template of the step, or an empty one."""
+        """Replace the open scene by the template of the step, or an empty one, with the subject to look at if any."""
         self._run(f"TEMPLATE = {setup.template!r}\nFPS = {setup.fps!r}\nFRAMES = {setup.frames!r}\n" + _HOUDINI_NEW)
+        if setup.subject:
+            self._run(lookdev_code(setup.subject))
 
     def _run(self, code: str) -> Any:  # noqa: ANN401 - what the code put in `result`
         answer = self.client.run(code, timeout=SAVE_TIMEOUT_S)

@@ -14,6 +14,8 @@ FLUX Work : les versions de travail Maya et Houdini, un dossier par entite, logi
   `questions`, rien n'est ecrit avant `confirmed`. Une sauvegarde ratee libere sa reservation.
 * `services/open_scene.py` : `POST /work/resume` ouvre une COPIE d'une version, nommee comme la suivante (jamais la sauvegarde
   elle-meme) ; `POST /work/start-scene` fait une scene neuve (fps du projet, images du plan, template Houdini) sauvee en w001.
+  Etape `lookdev` dans Houdini : la scene montre l'USD assemble de l'asset ou du plan, cadre par une camera et eclaire
+  (`dcc/houdini/lookdev_scene.py`), sauf si le projet a son template `lookdev`. Rien n'en est publie.
   Questions avant d'ecrire : `locked`, `unsaved`. Logiciel ferme : `launch_session.py` le demarre sur la copie.
 * Versions `wNNN.json` + `wNNN.hip|.hiplc|.hipnc|.ma|.mb` (w000 = template ; extension Houdini selon la licence qui a sauve,
   `hip_ext_for_license`). `reserve_version` prend le numero par creation exclusive (`O_EXCL`, etat `writing`), jamais
