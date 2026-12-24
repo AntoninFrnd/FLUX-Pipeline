@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Copy, Lock, Plus, Search, X } from 'lucide-react'
 import { NewProjectDialog } from '../Production/CreateMenu'
+import { carriesFiles, droppedPaths } from '../../lib/droppedFiles'
 import { api } from '../../api/client'
 import type { FluxEntityTokens, LoadTargets } from '../../api/client'
 import { TaskFolderDialog } from '../../components/shared/TaskFolderDialog'
@@ -549,18 +550,20 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
   }
 
   const acceptDrag = (e: React.DragEvent): boolean => {
-    if (!fm.dragRef.current || nav.kind !== 'inside') return false
+    const fromWindows = !fm.dragRef.current && carriesFiles(e)
+    if (nav.kind !== 'inside' || (!fm.dragRef.current && !fromWindows)) return false
     e.preventDefault()
-    e.dataTransfer.dropEffect = e.ctrlKey ? 'copy' : 'move'
+    e.dataTransfer.dropEffect = fromWindows || e.ctrlKey ? 'copy' : 'move'
     return true
   }
 
-  // Ctrl held at drop = copy, else move (like the Windows explorer).
+  // Ctrl held at drop = copy, else move (like the Windows explorer). Files of the computer are always copied.
   const dropInto = (e: React.DragEvent, destSub: string[]) => {
     e.preventDefault(); e.stopPropagation()
     const p = fm.dragRef.current
     fm.dragRef.current = null
-    if (!p || nav.kind !== 'inside') return
+    if (nav.kind !== 'inside') return
+    if (!p) { void fm.bringIn(droppedPaths(e), { project: nav.project, subpath: destSub }); return }
     // A folder dropped onto itself is skipped (the rest of the selection still goes in).
     const names = p.project === nav.project
       ? p.names.filter(n => !sameSub([...p.subpath, n], destSub))
@@ -569,10 +572,11 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                      { project: nav.project, subpath: destSub }, e.ctrlKey ? 'copy' : 'move')
   }
 
-  // Dropping on the view itself = into the folder it shows (only useful from another view).
-  const fromOtherPlace = () => {
+  // Dropping on the view itself = into the folder it shows (from another view or from Windows).
+  const fromOtherPlace = (e: React.DragEvent) => {
     const p = fm.dragRef.current
-    return !!p && nav.kind === 'inside' && !(p.project === nav.project && sameSub(p.subpath, nav.subpath))
+    if (!p) return carriesFiles(e)
+    return nav.kind === 'inside' && !(p.project === nav.project && sameSub(p.subpath, nav.subpath))
   }
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -718,9 +722,9 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
       <div
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, outline: dragOverPane ? '1px dashed var(--rule-3)' : 'none', outlineOffset: -3 }}
         onClick={() => { if (searchResults === null) setSelectedNames(new Set()) }}
-        onDragOver={e => { if (fromOtherPlace() && acceptDrag(e) && !dragOverPane) setDragOverPane(true) }}
+        onDragOver={e => { if (fromOtherPlace(e) && acceptDrag(e) && !dragOverPane) setDragOverPane(true) }}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOverPane(false) }}
-        onDrop={e => { setDragOverPane(false); if (fromOtherPlace() && nav.kind === 'inside') dropInto(e, nav.subpath) }}
+        onDrop={e => { setDragOverPane(false); if (fromOtherPlace(e) && nav.kind === 'inside') dropInto(e, nav.subpath) }}
       >
         {searchResults !== null ? (
           <>

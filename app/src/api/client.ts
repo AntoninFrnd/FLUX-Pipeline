@@ -968,6 +968,10 @@ export const api = {
       dst_subpath: dstSubpath.join('/'), new_name: newName ?? '',
     }),
 
+  /** Copies a file or folder of the computer into a folder of the project; the name is made free when taken. */
+  bringInItem: (project: string, source: string, dstSubpath: string[]) =>
+    apiCall<{ name: string; path: string }>('POST', '/folder/bring-in', { project, source, dst_subpath: dstSubpath.join('/') }),
+
   getLocks: (project: string) =>
     apiCall<{ locked: string[] }>('GET', `/folder/projects/${encodeURIComponent(project)}/locks`),
 

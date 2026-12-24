@@ -4,6 +4,7 @@ import { Trash2, FolderOpen, X, RefreshCw, ChevronRight, ChevronDown, Info, Rota
 import { SoftwareSelector } from '../components/shared/SoftwareSelector'
 import { ExpandPicker } from '../components/shared/ExpandPicker'
 import { ProjectPicker } from '../components/shared/ProjectPicker'
+import { carriesFiles, droppedFilePaths } from '../lib/droppedFiles'
 import { ConnectionPill } from '../components/shared/ConnectionPill'
 import { Btn, SecTitle, Pill, Select, SelectTrigger, SelectContent, SelectItem, Popover, PopoverTrigger, PopoverContent } from '../components/shared/ui'
 import { ExportOptions } from '../components/shared/ExportOptions'
@@ -1993,10 +1994,21 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       />
     ) : <ConnectionPill state="warn" label={tr('Depuis le logiciel', 'From the software')} detail={tr(`La publication depuis ${dcc} se déclenche dans le logiciel`, `Publishing from ${dcc} is triggered inside the software`)} />
 
+  // Files dropped anywhere on the page become the local files to publish.
+  const publishDropped = async (e: React.DragEvent) => {
+    const paths = await droppedFilePaths(e)
+    if (!paths.length) { toast.info(tr('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+    changeDcc('Fichier local')
+    setLocalFiles(paths)
+    setSourcePath(paths[0])
+  }
+
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+      onDragOver={e => { if (carriesFiles(e)) e.preventDefault() }}
+      onDrop={e => { if (carriesFiles(e)) { e.preventDefault(); void publishDropped(e) } }}>
 
       {/* Toolbar: software (expand picker), project, connection. No page title (ADR 0044). */}
       <div className="page-toolbar">
@@ -2107,7 +2119,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   <input
                     value={sourcePath}
                     onChange={e => setSourcePath(e.target.value)}
-                    placeholder={tr('Fichier à publier (tout type)', 'File to publish (any type)')}
+                    placeholder={tr('Fichier à publier, ou glisse-le ici', 'File to publish, or drop it here')}
                     style={{
                       flex: 1, minWidth: 0, height: 28,
                       background: 'var(--bg-deep)', border: '1px solid var(--rule-2)',

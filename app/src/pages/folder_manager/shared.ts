@@ -167,6 +167,7 @@ export interface FolderManagerShared {
   showSetup:     boolean
   dragRef:       MutableRefObject<DragPayload | null>
   transfer:      (src: TransferSource, dest: TransferDest, op: 'move' | 'copy') => Promise<number>
+  bringIn:       (paths: string[], dest: TransferDest) => Promise<void>
 }
 
 export const FolderManagerContext = createContext<FolderManagerShared | null>(null)

@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom'
 import {
   Star, LayoutGrid, Clock, Archive,
   X, Trash2, Copy, RotateCcw,
-  Grid3x3, Grid2x2, Square, FileDown, Rows2, Columns2, ChevronDown, Check,
+  Grid3x3, Grid2x2, Square, FileDown, Rows2, Columns2, ChevronDown, Check, Settings2,
 } from 'lucide-react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { FolderIcon } from '../components/shared/ui'
@@ -78,8 +78,8 @@ interface TokenSel { type: string; name: string; seq: string; shot: string; step
 const EMPTY_TOKEN_SEL: TokenSel = { type: '', name: '', seq: '', shot: '', step: '', task: '', variant: '', mode: 'asset' }
 
 const SIDEBAR_TABS: { id: SidebarTab; label: string; labelEn: string; icon: typeof Star }[] = [
+  { id: 'tous',     label: 'Projets',  labelEn: 'Projects',  icon: LayoutGrid },
   { id: 'favoris',  label: 'Favoris',  labelEn: 'Favorites', icon: Star },
-  { id: 'tous',     label: 'Home',     labelEn: 'Home',      icon: LayoutGrid },
   { id: 'recents',  label: 'Récents',  labelEn: 'Recent',    icon: Clock },
   { id: 'archives', label: 'Archivés', labelEn: 'Archived',  icon: Archive },
 ]
@@ -646,7 +646,6 @@ export function Projects() {
   // Token Finder
   const [tokenSel, setTokenSel]           = useState<TokenSel>(EMPTY_TOKEN_SEL)
   const [projectTokens, setProjectTokens] = useState<Partial<FluxTokens>>({})
-  const [findLoading, setFindLoading]     = useState(false)
 
   // Clipboard, undo, drag payload and disk refresh, shared by every view
   const [clipboard, setClipboard] = useState<Clip | null>(null)
@@ -805,14 +804,32 @@ export function Projects() {
     return ok
   }, [forgetSaved, pushUndo, bumpFs])
 
+  // Files or folders dropped from Windows: copied, like a drop between two disks.
+  const bringIn = useCallback(async (paths: string[], dest: TransferDest) => {
+    if (!paths.length) { toast.info(trNow('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+    const actions: UndoAction[] = []
+    for (const path of paths) {
+      try {
+        const { name } = await api.bringInItem(dest.project, path, dest.subpath)
+        actions.push({ kind: 'copy', project: dest.project, sub: dest.subpath, name })
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : trNow('Copie échouée', 'Copy failed'))
+      }
+    }
+    if (!actions.length) return
+    pushUndo({ label: trNow(`copie (${actions.length})`, `copy (${actions.length})`), actions })
+    toast.success(trNow(`${actions.length} élément(s) copié(s)`, `${actions.length} item(s) copied`))
+    bumpFs()
+  }, [pushUndo, bumpFs])
+
   const shared: FolderManagerShared = useMemo(() => ({
     workspace: settings?.workspace,
     tileSize, dccStatus, favorites, archived,
     toggleFavorite, toggleArchived, addToRecents, forgetSaved, renameSaved,
     clipboard, setClipboard, pushUndo, undoLast,
-    fsTick, bumpFs, dragRef, transfer, showSetup,
+    fsTick, bumpFs, dragRef, transfer, bringIn, showSetup,
   }), [settings?.workspace, tileSize, dccStatus, favorites, archived, toggleFavorite, toggleArchived, addToRecents,
-       forgetSaved, renameSaved, clipboard, pushUndo, undoLast, fsTick, bumpFs, transfer, showSetup])
+       forgetSaved, renameSaved, clipboard, pushUndo, undoLast, fsTick, bumpFs, transfer, bringIn, showSetup])
 
   // ── Presets (quick-drop into the active view's folder) ──────────────────────
   // Reload the project's presets when entering a project, and whenever the
@@ -857,7 +874,6 @@ export function Projects() {
     const pane = paneRefs.current[activeIdx]
     if (!proj || !pane) return
     const label = tokenSel.mode === 'shot' ? 'Shot Finder' : 'Finder'
-    setFindLoading(true)
     pane.showFind(label, [], true)
     const results: FindResult[] = []
 
@@ -892,8 +908,15 @@ export function Projects() {
     }
 
     pane.showFind(label, results, false)
-    setFindLoading(false)
   }, [tokenSel, navProject, activeProject, projectTokens, activeIdx])
+
+  // The search follows the picked slots, no button to press.
+  const findRef = useRef(handleFind)
+  findRef.current = handleFind
+  useEffect(() => {
+    const { mode: _mode, ...slots } = tokenSel
+    if (Object.values(slots).some(Boolean)) void findRef.current()
+  }, [tokenSel])
 
   // Hard-delete a whole project from the Archives view (after typed confirmation).
   const handleDeleteProject = useCallback(async (s: SavedItem) => {
@@ -938,13 +961,6 @@ export function Projects() {
           <RotateCcw size={12} strokeWidth={2} />
         </div>
         <TokenFinder project={navProject || activeProject} onChange={setTokenSel} />
-        <div
-          onClick={() => void handleFind()}
-          className="btn primary"
-          style={{ height: 30, padding: '0 14px', flexShrink: 0, display: 'flex', alignItems: 'center', fontSize: 11, cursor: findLoading ? 'wait' : 'pointer' }}
-        >
-          {findLoading ? '…' : 'Find'}
-        </div>
         {clipboard && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '0 8px', height: 30, border: '1px solid var(--rule-2)', borderRadius: 5, background: 'var(--bg-deep)', fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-3)', boxShadow: 'var(--shadow-inset)' }}>
             <Copy size={10} strokeWidth={1.75} color="var(--ink-4)" />
@@ -953,13 +969,10 @@ export function Projects() {
           </div>
         )}
         <div style={{ flex: 1 }} />
-        <label className="check-label" title={tr('Afficher le dossier _flux_setup et les fichiers de configuration du projet', 'Show the _flux_setup folder and the project configuration files')}>
-          <input type="checkbox" checked={showSetup} onChange={e => setShowSetupValue(e.target.checked ? 'shown' : 'hidden')} />
-          <span>Setup files</span>
-        </label>
         <ViewMenu
           layout={layout} onLayout={changeLayout}
           tileSize={tileSize} onTileSize={changeTileSize}
+          showSetup={showSetup} onShowSetup={shown => setShowSetupValue(shown ? 'shown' : 'hidden')}
         />
       </div>
 
@@ -1038,13 +1051,6 @@ export function Projects() {
             ))}
           </div>
 
-          <div style={{ height: 1, background: 'var(--rule)', margin: '10px 0 0' }} />
-
-          <div style={{ flex: 1 }} />
-          <div className="page-foot" style={{ justifyContent: 'space-between', padding: '0 12px', fontSize: 11 }}>
-            <span style={{ color: 'var(--ink-3)' }}>{tr('Projets', 'Projects')}</span>
-            <span style={{ color: 'var(--ink-2)' }}>{projects.length}</span>
-          </div>
         </div>
 
         {/* Zone centrale */}
@@ -1125,9 +1131,10 @@ export function Projects() {
 
 // "Affichage" menu of the Folder Manager header (ADR 0042, page prefs per ADR 0043): views, tile size and the
 // creation forms in one place instead of seven always-visible buttons.
-function ViewMenu({ layout, onLayout, tileSize, onTileSize }: {
+function ViewMenu({ layout, onLayout, tileSize, onTileSize, showSetup, onShowSetup }: {
   layout: PaneLayout; onLayout: (l: PaneLayout) => void
   tileSize: TileSize; onTileSize: (s: TileSize) => void
+  showSetup: boolean; onShowSetup: (shown: boolean) => void
 }) {
   const Current = LAYOUTS.find(l => l.id === layout)?.icon ?? Square
   const { tr } = useTr()
@@ -1159,6 +1166,12 @@ function ViewMenu({ layout, onLayout, tileSize, onTileSize }: {
               </Menu.RadioItem>
             ))}
           </Menu.RadioGroup>
+          <Menu.Separator className="launcher-menu-separator" />
+          <Menu.CheckboxItem className="launcher-menu-item" checked={showSetup} onCheckedChange={onShowSetup}
+            title={tr('Afficher le dossier _flux_setup et les fichiers de configuration du projet', 'Show the _flux_setup folder and the project configuration files')}>
+            <Settings2 size={13} strokeWidth={1.75} />{tr('Fichiers de réglage', 'Setup files')}
+            <Menu.ItemIndicator style={{ marginLeft: 'auto', display: 'inline-flex' }}><Check size={13} /></Menu.ItemIndicator>
+          </Menu.CheckboxItem>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>

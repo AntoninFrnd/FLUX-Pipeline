@@ -597,6 +597,51 @@ async def copy_item(req: ItemCopy) -> dict[str, Any]:
     return {"name": dst_name, "path": str(dst_path)}
 
 
+class ItemBringIn(BaseModel):
+    project: str
+    source: str  # absolute path on the computer
+    dst_subpath: str = ""  # destination folder (relative); "" = project root
+
+
+@router.post("/bring-in")
+def bring_in_item(req: ItemBringIn) -> dict[str, str]:
+    """Copy a file or folder dropped from the computer into a folder of the project."""
+    project_path = get_project_path(req.project)
+    folder = project_path / req.dst_subpath
+    if not is_subpath(folder.resolve(), project_path.resolve()):
+        raise HTTPException(status_code=403, detail="Chemin non autorisé")
+
+    source = Path(req.source)
+    if not source.is_absolute() or not source.exists():
+        raise HTTPException(status_code=404, detail=f"Introuvable : {req.source}")
+    if not folder.is_dir():
+        raise HTTPException(status_code=404, detail=f"Dossier introuvable : {req.dst_subpath}")
+    if source.is_dir() and is_subpath(folder.resolve(), source.resolve()):
+        raise HTTPException(status_code=400, detail="Impossible de copier un dossier dans lui-même")
+
+    target = _free_path(folder / source.name)
+    try:
+        if source.is_dir():
+            shutil.copytree(source, target)
+        else:
+            shutil.copy2(source, target)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Copie impossible : {source.name} ({exc})") from exc
+
+    log.info("Brought in %s → %s", source, target)
+    return {"name": target.name, "path": str(target)}
+
+
+def _free_path(path: Path) -> Path:
+    """The path itself, or "name (2).ext" and so on when it is taken."""
+    candidate = path
+    number = 2
+    while candidate.exists():
+        candidate = path.with_name(f"{path.stem} ({number}){path.suffix}")
+        number += 1
+    return candidate
+
+
 # ── Presets (template library) ──────────────────────────────────────
 
 
