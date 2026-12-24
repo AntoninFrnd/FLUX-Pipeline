@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useProfile } from '../../hooks/useProfile'
 import { useSessionState } from '../../hooks/useSessionState'
 import { useTr } from '../../i18n'
+import { moveTreeFocus } from '../../lib/treeKeys'
 import type { ProductionState } from '../../types'
 import type { Selection } from './Production'
 import { productionRowGroups } from './tableRows'
@@ -48,7 +49,7 @@ export function ProductionTree({ project, state, setState, selection, onOpen, on
   const assetTypes = assetTreeTypes(state, profile.compare('type'))
 
   return (
-    <nav className="side-col production-tree" aria-label={tr('Shots et assets', 'Shots and assets')} onKeyDown={moveFocus}>
+    <nav className="side-col production-tree" aria-label={tr('Shots et assets', 'Shots and assets')} onKeyDown={moveTreeFocus}>
       <div className="tree-title">Shots</div>
       {shotGroups.map(({ id, sequence, entities }) => (
         <Branch key={id} {...branch(id)} label={sequence?.name ?? tr('Séquence manquante', 'Missing sequence')} count={entities.length}>
@@ -100,15 +101,4 @@ function Branch({ label, count, open, title, onToggle, onDrop, onContextMenu, ch
       {open && <div className="tree-children">{children}</div>}
     </div>
   )
-}
-
-/** Up and down arrows go from row to row, Enter opens (native on a button). */
-function moveFocus(e: React.KeyboardEvent<HTMLElement>) {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-  e.preventDefault()
-
-  const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.tree-row')]
-  const current = rows.indexOf(document.activeElement as HTMLButtonElement)
-  const next = e.key === 'ArrowDown' ? current + 1 : current - 1
-  rows[next]?.focus()
 }

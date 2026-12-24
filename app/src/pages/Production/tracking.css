@@ -228,13 +228,6 @@
 /* Left tree: shots by sequence, assets by type. */
 .production-tree { width:200px; padding:6px 6px 14px; overflow-y:auto; }
 .tree-title { padding:12px 8px 5px; color:var(--ink-4); font-size:11px; }
-.tree-row { display:flex; align-items:center; gap:6px; width:100%; height:26px; box-sizing:border-box; padding:0 8px 0 26px; border:0; border-radius:5px; background:transparent; color:var(--ink-2); font:12px var(--sans); text-align:left; cursor:pointer; }
-.tree-row > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tree-row small { color:var(--ink-4); font-size:11px; }
-.tree-row:hover { background:var(--rule); }
-.tree-row:focus-visible { outline:2px solid var(--rule-3); outline-offset:-2px; }
-.tree-row.active { background:var(--accent-soft); color:var(--accent-hi); }
-.tree-row.drop { background:var(--accent-soft); outline:1px dashed var(--accent); outline-offset:-1px; }
 .tree-children .tree-children { padding-left:12px; }
 .tree-children .tree-group { padding-left:20px; }
 .tree-group { padding-left:8px; color:var(--ink); font-weight:500; }

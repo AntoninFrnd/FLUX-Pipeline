@@ -8,7 +8,6 @@ import {
   Grid3x3, Grid2x2, Square, FileDown, Rows2, Columns2, ChevronDown, Check, Settings2,
 } from 'lucide-react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { FolderIcon } from '../components/shared/ui'
 import { PublishNote } from '../components/shared/PublishNote'
 import { api, type FluxTokens } from '../api/client'
 import type { Preset } from '../types'
@@ -19,6 +18,7 @@ import { useSessionState } from '../hooks/useSessionState'
 import { useTr } from '../i18n'
 import { FileSvg, FolderSvg, getExt } from './folder_manager/icons'
 import { ExplorerPane } from './folder_manager/ExplorerPane'
+import { FolderTree } from './folder_manager/FolderTree'
 import { TeamArchive } from './tool_pages/TeamArchive'
 import type { PaneHandle } from './folder_manager/ExplorerPane'
 import {
@@ -945,7 +945,6 @@ export function Projects() {
   const onMyProjects = (s: SavedItem) => projects.includes(s.project)
   const shownFavorites = favorites.filter(onMyProjects)
   const shownRecents = recents.filter(onMyProjects)
-  const recentSidebarItems = shownRecents.slice(0, 5)
   const navBtn = (ok: boolean): React.CSSProperties => ({ width: 24, height: 24, border: '1px solid var(--rule-2)', borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ok ? 'var(--ink-2)' : 'var(--ink-4)', boxShadow: 'var(--shadow-xs)', cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : 0.4, flexShrink: 0 })
   const twoCols = layout === 'side' || layout === 'quad'
   const twoRows = layout === 'stacked' || layout === 'quad'
@@ -980,7 +979,7 @@ export function Projects() {
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
 
         {/* Sidebar gauche */}
-        <div className="side-col" style={{ width: 170 }}>
+        <div className="side-col" style={{ width: 230 }}>
           <div style={{ padding: '8px 0 4px' }}>
             {SIDEBAR_TABS.map(({ id, label, labelEn, icon: Icon }) => {
               const active = sidebarTab === id
@@ -1034,23 +1033,8 @@ export function Projects() {
             </>
           )}
 
-          {/* Récents rapides */}
-          <div style={{ padding: '2px 12px 0' }}>
-            <div className="cap" style={{ marginBottom: 6 }}>{tr('RÉCENTS', 'RECENT')}</div>
-            {recentSidebarItems.length === 0 ? (
-              <div style={{ fontSize: 11, color: 'var(--ink-4)', fontStyle: 'italic', padding: '3px 0' }}>{tr('Aucun', 'None')}</div>
-            ) : recentSidebarItems.map((s, i) => (
-              <div
-                key={i}
-                onClick={() => navigateToSaved(s)}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', fontSize: 11, color: s.project === activeProject ? 'var(--accent-hi)' : 'var(--ink-3)', cursor: 'pointer' }}
-              >
-                <FolderIcon size={11} color={s.project === activeProject ? 'var(--accent)' : 'var(--ink-4)'} />
-                <span title={s.label} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.label}</span>
-              </div>
-            ))}
-          </div>
-
+          <FolderTree projects={projects} nav={nav}
+            onOpen={level => { setSidebarTab('tous'); navigateActive(level) }} />
         </div>
 
         {/* Zone centrale */}
