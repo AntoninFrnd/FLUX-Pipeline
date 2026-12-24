@@ -44,7 +44,9 @@ def open_window() -> None:
         cmds.deleteUI(_WINDOW)
     cmds.window(_WINDOW, title=_TITLE, sizeable=False)
     cmds.columnLayout(adjustableColumn=True, rowSpacing=4, columnOffset=("both", 8))
-    fields = {key: cmds.textFieldGrp(label=label, text=scene.get(key, "")) for key, label in _FIELDS}
+    fields: dict[str, str] = {}
+    for key, label in _FIELDS:
+        fields[key] = cmds.textFieldGrp(label=label, text=scene.get(key, ""))
 
     steps: dict[str, str] = scene["steps"]
     menu = cmds.optionMenuGrp(label="Département")
@@ -57,7 +59,9 @@ def open_window() -> None:
     cmds.text(label="Publie la sélection.", align="left")
 
     def on_publish(*_: object) -> None:
-        entity = {key: cmds.textFieldGrp(field, query=True, text=True).strip() for key, field in fields.items()}
+        entity: dict[str, str] = {}
+        for key, field in fields.items():
+            entity[key] = cmds.textFieldGrp(field, query=True, text=True).strip()
         department = cmds.optionMenuGrp(menu, query=True, value=True)
         entity["step"] = steps[department]
         cmds.deleteUI(_WINDOW)
