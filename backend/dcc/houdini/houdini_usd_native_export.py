@@ -91,13 +91,14 @@ def _find_nodes(paths: list[str]) -> list[_Node]:
     if not paths:
         raise NativeUsdError("nothing is selected: choose the SOP or LOP nodes to export")
     chosen: list[_Node] = []
+    categories: set[str] = set()
     for path in paths:
         node = hou.node(path)
         if node is None:
             raise NativeUsdError(f"the node {path} does not exist")
         chosen.append(node)
+        categories.add(node.type().category().name())
 
-    categories = {node.type().category().name() for node in chosen}
     if categories not in ({"Sop"}, {"Lop"}):
         raise NativeUsdError("choose only SOP nodes or only LOP nodes")
     return chosen

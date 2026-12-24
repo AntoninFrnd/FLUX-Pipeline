@@ -153,7 +153,15 @@ def _hold(project: Path, asset: FileTokens, findings: list[Finding]) -> BuildRep
 
 
 def _plan(asset: FileTokens, component: Path, files: dict[str, Path], *, use_now: bool = False) -> ComponentPlan:
-    return ComponentPlan(name=asset["name"], file_stem=component.stem, **files, use_now=use_now)
+    return ComponentPlan(
+        name=asset["name"],
+        file_stem=component.stem,
+        geometry=files["geometry"],
+        rig=files.get("rig"),
+        groom=files.get("groom"),
+        look=files.get("look"),
+        use_now=use_now,
+    )
 
 
 def _write_component(plan: ComponentPlan, component: Path, state: ComponentState) -> BuildReport:
