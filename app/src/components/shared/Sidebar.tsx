@@ -10,7 +10,8 @@ import {
   Box, Clapperboard,
 } from 'lucide-react'
 import type { DccStatusMap, Preset } from '../../types'
-import { api, type LaunchResult } from '../../api/client'
+import { api } from '../../api/client'
+import { guardMayaPort, launchSoftware, reportLaunch } from '../../lib/launchSoftware'
 import { useActiveInstances } from '../../hooks/useActiveInstances'
 import { useVisibleDccs } from '../../hooks/useVisibleDccs'
 import { DCC_STATUS_KEYS, SOFTWARE } from '../../lib/dccs'
@@ -555,32 +556,6 @@ export function Sidebar({ dccStatus }: Props) {
     setDccPaths(prev => ({ ...prev, [key]: path }))
   }
 
-  // Before launching Maya, check for a stuck ("zombie") Maya still holding the
-  // commandPort (port 7001). A close-before-ready or force-killed session can leave
-  // a headless maya.exe holding the port so every new Maya fails to bind it. When
-  // detected we don't launch silently — we ask first (a toast with a "close it &
-  // launch" action), then reap and proceed. For non-Maya, or a free port, launch now.
-  const guardMayaPort = async (key: string, proceed: () => Promise<void>): Promise<void> => {
-    if (key !== 'maya') { await proceed(); return }
-    let stuck = false
-    try { stuck = (await api.getMayaPortStatus()).stuck } catch { stuck = false }
-    if (!stuck) { await proceed(); return }
-    toast.warning(trNow('Une instance Maya bloquée occupe le port 7001', 'A stuck Maya instance holds port 7001'), {
-      description: trNow('Ferme-la pour pouvoir lancer une nouvelle session Maya connectée à FLUX.', 'Close it to start a new Maya session connected to FLUX.'),
-      duration: 12000,
-      action: {
-        label: trNow('La fermer et lancer', 'Close it and launch'),
-        onClick: () => { void (async () => {
-          try {
-            const r = await api.reapMayaPort()
-            if (r.killed) { toast.success(trNow('Instance Maya bloquée fermée', 'Stuck Maya instance closed')); await proceed() }
-            else toast.error(trNow('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 })
-          } catch { toast.error(trNow('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 }) }
-        })() },
-      },
-    })
-  }
-
   // Reap a stuck Maya from the persistent row indicator (independent of any launch).
   // The status monitor surfaces `stuck` continuously, so this can be triggered even
   // when Maya was launched outside FLUX or the user never relaunches from here.
@@ -598,26 +573,11 @@ export function Sidebar({ dccStatus }: Props) {
     }
   }
 
-  // Says how a launch went. The project's version missing here: nothing started, launching another one is the artist's choice.
-  const reportLaunch = (name: string, res: LaunchResult, launchVersion: (version: string) => Promise<void>, detail = '') => {
-    if (res.launched) { toast.success(`${name} ${trNow('lancé', 'launched')}${detail}`, { duration: 4000 }); return }
-    if (!res.missing_version) { toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 }); return }
-    const installed = res.installed ?? []
-    const other = installed[0]
-    toast.error(trNow(`${name} ${res.missing_version} n’est pas installé sur ce PC`, `${name} ${res.missing_version} is not installed on this PC`), {
-      description: `${trNow('C’est la version du projet. Installées ici :', 'It is the project’s version. Installed here:')} ${installed.join(', ') || trNow('aucune', 'none')}`,
-      duration: 15000,
-      action: other ? { label: trNow(`Lancer ${other} cette fois`, `Launch ${other} this time`), onClick: () => void launchVersion(other) } : undefined,
-    })
-  }
-
   const handleLaunch = async (key: string, version?: string) => {
     setLaunching(prev => new Set(prev).add(key))
     const name = SOFTWARE.find(s => s.key === key)?.name ?? key
     try {
-      await guardMayaPort(key, async () => {
-        reportLaunch(name, await api.launchDcc(key, version), other => handleLaunch(key, other))
-      })
+      await launchSoftware(key, name, version)
     } catch {
       toast.error(`${name} · ${trNow('erreur de lancement', 'launch error')}`, { duration: 6000 })
     } finally {

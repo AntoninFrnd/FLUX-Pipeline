@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as Dropdown from '@radix-ui/react-dropdown-menu'
 import { CreateMenu, type CreateKind } from './CreateMenu'
@@ -12,6 +12,7 @@ import type { Selection } from './Production'
 import { blockers, dependencyLabel, effectiveCasting, effectiveTasks, ensureTrackingTask, firstToCreate, assigneeIncludes, taskAssignedTo, trackingTaskStatus, trackingDepartments, trackingLocked } from './tracking'
 import type { TrackingEntity } from './tracking'
 import { TaskStatusBadge } from './TaskStatusBadge'
+import { OpenTaskContext } from './openTask'
 import { EntityContextMenu } from './EntityContextMenu'
 import { ShotDeadlineBadge, useShotCalendar } from './ShotDeadlineBadge'
 import { DepartmentSortMenu, SequenceEditMenu } from './TrackingMenus'
@@ -58,7 +59,6 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   const [sort, setSort] = useState<DepartmentSort>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   // Retake B3: asset rows unfolded to show one row per subtask.
-  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set())
   // Retake B4: "Deadline + Me concerne" sort, a per-machine view preference.
   const [deadlineMine, setDeadlineMineState] = useState<boolean>(() => {
     try { return localStorage.getItem(LS_SORT_DEADLINE_MINE) === '1' } catch { return false }
@@ -70,6 +70,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   const [previewSource, setPreviewSource] = usePreviewSource()
   const { t } = useI18n()
   const { tr } = useTr()
+  const openTask = useContext(OpenTaskContext)
   const [taskSelection, setTaskSelection] = useState(emptyTaskSelection)
   // Shift + press and drag across badges adds every crossed task to the selection.
   const dragSelect = useRef<{ moved: boolean; start: string; base: string[] } | null>(null)
@@ -105,6 +106,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
     const search = query.trim().toLowerCase()
     return list.filter(e => {
       if (onlyEntityId && e.id !== onlyEntityId) return false
+      if (e.id === openTask?.entityId) return true
       if (filter.kind === 'mine' && !effectiveTasks(state, e).some(t => taskAssignedTo(e, t, username))) return false
       if (filter.kind === 'seq') {
         if ('seq_id' in e ? e.seq_id !== filter.id : !state.shots.some(sh => sh.seq_id === filter.id && effectiveCasting(state, sh).some(l => l.id === e.id))) return false
@@ -116,7 +118,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
       const parentOrder = (e: TrackingEntity) => 'seq_id' in e ? state.sequences.find(s => s.id === e.seq_id)?.order ?? 0 : 0
       return parentOrder(a) - parentOrder(b) || a.order - b.order || a.name.localeCompare(b.name, undefined, { numeric: true })
     })
-  }, [state, mode, query, filter, username, onlyEntityId])
+  }, [state, mode, query, filter, username, onlyEntityId, openTask?.entityId])
   const personal: PersonalSort | null = deadlineMine ? {
     mine: e => effectiveTasks(state, e).some(task => taskAssignedTo(e, task, username)),
     deadline: e => entityDeadline('seq_id' in e ? state.sequences.find(s => s.id === e.seq_id)?.name ?? '' : '', e.name, calendar.items),
@@ -152,9 +154,18 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
   const selectedTargets = [...new Map(visibleTargets.filter(target => selectedKeys.has(taskSelectionKey(target))).map(target => [taskSelectionKey(target), target])).values()]
   const columnCount = departments.length + (mode === 'shot' ? 3 : 2)
   const selectEntity = (entity: TrackingEntity): Selection => ({ kind: 'seq_id' in entity ? 'shot' : 'asset', id: entity.id })
-  const openCell = (entity: TrackingEntity, task: ProductionStep) => {
+  const isOpen = (entity: TrackingEntity, task: ProductionStep, subtask = '') =>
+    openTask?.entityId === entity.id && openTask.taskName === task.name && openTask.subtask === subtask
+  /** A click opens the task under its row, a second click closes it. */
+  const toggleTask = (entity: TrackingEntity, task: ProductionStep, subtask?: string) => {
+    if (openTask && isOpen(entity, task, subtask)) { openTask.close(); return }
     setState(prev => ensureTrackingTask(prev, entity.id, task))
-    onOpenDetail(selectEntity(entity), task)
+    onOpenDetail(selectEntity(entity), task, subtask)
+  }
+  /** The task the arrow of a row opens: mine first, else the first one of the table. */
+  const taskToOpen = (entity: TrackingEntity): ProductionStep | undefined => {
+    const tasks = departments.flatMap(dep => trackingCellTasks(state, entity, dep, false, username))
+    return tasks.find(task => assigneeIncludes(entity.step_details?.[task.name]?.assignee, username)) ?? tasks[0]
   }
   const patchThumbnail = (entityId: string, thumbnail: ProductionThumbnail) => setState(prev => ({
     ...prev, shots: prev.shots.map(e => e.id === entityId ? { ...e, thumbnail } : e), assets: prev.assets.map(e => e.id === entityId ? { ...e, thumbnail } : e),
@@ -201,21 +212,24 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
               {group.sequence?.label && <span className="tracking-muted">{group.sequence.label}</span>}<span className="tracking-sequence-count">{group.entities.length} {group.entities.length > 1 ? 'shots' : 'shot'}</span>
             </div></td></tr>
           </>}
-          {!collapsed.has(group.id) && group.entities.map(entity => {
+          {(!collapsed.has(group.id) || group.entities.some(entity => entity.id === openTask?.entityId)) && group.entities.map(entity => {
           const isShot = 'seq_id' in entity
           const isSelected = (selection.kind === 'asset' || selection.kind === 'shot') && selection.id === entity.id
           const links = isShot ? effectiveCasting(state, entity) : []
           const linkedShots = !isShot ? state.shots.filter(sh => effectiveCasting(state, sh).some(l => l.id === entity.id)) : []
           const relatedItems = isShot ? links.map(link => { const asset = state.assets.find(a => a.id === link.id); return { id: link.id, label: asset?.name ?? link.ref, kind: 'asset' as const, count: link.count, missing: !asset } }) : linkedShots.map(sh => ({ id: sh.id, label: `${state.sequences.find(s => s.id === sh.seq_id)?.name}/${sh.name}`, kind: 'shot' as const }))
           const subRows = isShot ? [] : subtaskRows(state, entity, departments, filter.kind === 'mine', username)
-          const expanded = expandedRows.has(entity.id)
+          const expanded = openTask?.entityId === entity.id
+          const entryTask = taskToOpen(entity)
+          const openSubtask = expanded && subRows.find(row => isOpen(entity, row.task, row.subtask))
+          const panelRow = expanded && <TaskPanelRow key="panel" columns={columnCount} zoom={zoom}>{openTask.panel}</TaskPanelRow>
           return <Fragment key={entity.id}><tr data-selected={isSelected || undefined}>
             <td className="tracking-identity"><div className="tracking-name-cell">
-              {!isShot && <button className="tracking-row-expand" disabled={!subRows.length} aria-expanded={expanded}
-                aria-label={`${expanded ? t('prod.table.collapse') : t('prod.table.expand')} ${t('prod.table.subtasks')} ${entity.name}`}
-                title={subRows.length ? t('prod.table.subtasks') : t('prod.table.noSubtask')}
-                onClick={() => setExpandedRows(prev => { const next = new Set(prev); if (next.has(entity.id)) next.delete(entity.id); else next.add(entity.id); return next })}>
-                {expanded && subRows.length ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</button>}
+              <button className="tracking-row-expand" disabled={!expanded && !entryTask} aria-expanded={expanded}
+                aria-label={`${expanded ? t('prod.table.collapse') : t('prod.table.expand')} ${entity.name}`}
+                title={expanded ? tr('Refermer', 'Close') : entryTask ? tr('Ouvrir', 'Open') : tr('Pas encore de tâche', 'No task yet')}
+                onClick={() => { if (expanded) openTask?.close(); else if (entryTask) toggleTask(entity, entryTask) }}>
+                {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
               <Thumbnail key={`${project}:${entity.id}`} project={project} entity={entity} locked={trackingLocked(state, entity)} onChange={thumbnail => patchThumbnail(entity.id, thumbnail)}
                 previewMenu={isShot ? { sources: previewSources(previewCandidates(state, entity)), current: previewSource, onPick: setPreviewSource, title: t('prod.preview.source'), hint: t('prod.preview.sourceHint') } : undefined} />
               <div className="tracking-name">
@@ -240,7 +254,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                 const version = lastVersion(publishesByTask[`${entity.id}|${task.id}`])
                 const taskKey = taskSelectionKey({ entity, task })
                 const taskSelected = selectedKeys.has(taskKey)
-                return <div key={task.name} className="tracking-task-slot" data-task-selected={taskSelected || undefined}
+                return <div key={task.name} className="tracking-task-slot" data-task-selected={taskSelected || undefined} data-open={isOpen(entity, task) || undefined}
                   onMouseDownCapture={event => { if (event.button === 0 && event.shiftKey) { event.preventDefault(); dragSelect.current = { moved: false, start: taskKey, base: taskSelection.keys } } }}
                   onMouseEnter={() => dragTo(taskKey)}>
                   <div className="tracking-task-meta">{visible.length > 1 && <span className="tracking-muted">{task.name}</span>}
@@ -256,25 +270,26 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                     else setTaskSelection(emptyTaskSelection())
                   } }}
                   onContextTask={() => { if (!taskSelected) setTaskSelection({ keys: [taskKey], anchor: taskKey }) }}
-                  onClick={editable ? () => openCell(entity, task) : undefined} />
+                  onClick={editable ? () => toggleTask(entity, task) : undefined} />
                   <div className="tracking-task-artist">{taskAssignedTo(entity, task, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette tâche t’est assignée', 'This task is assigned to you')} />}{version && <span title={tr('Dernière version publiée', 'Last published version')}>{version}</span>}</div>
                 </div>
               })}</div></td>
             })}
           </tr>
+          {!openSubtask && panelRow}
           {expanded && subRows.map(row => {
             const editable = !trackingLocked(state, entity) || entity.steps.some(own => own.name === row.task.name)
-            return <tr key={`${entity.id}|${row.task.name}|${row.subtask}`} className="tracking-subtask-row">
+            return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr className="tracking-subtask-row">
               <td className="tracking-identity"><div className="tracking-subtask-name"><span className="tracking-muted">{row.task.name}</span><span>{row.subtask}</span></div></td>
               <td className="tracking-relations" />
               {departments.map(dep => <td key={dep.id} className="tracking-status-cell">{dep.id === row.departmentId &&
-                <div className="tracking-task-badges"><div className="tracking-task-slot">
+                <div className="tracking-task-badges"><div className="tracking-task-slot" data-open={isOpen(entity, row.task, row.subtask) || undefined}>
                   <TaskStatusBadge project={project} state={state} setState={setState} entity={entity} task={row.task} subtask={row.subtask}
                     statuses={dep.statuses} tooltipScale={0.9 * zoom}
-                    onClick={editable ? () => { setState(prev => ensureTrackingTask(prev, entity.id, row.task)); onOpenDetail(selectEntity(entity), row.task, row.subtask) } : undefined} />
+                    onClick={editable ? () => toggleTask(entity, row.task, row.subtask) : undefined} />
                   <div className="tracking-task-artist">{assigneeIncludes(entity.step_details?.[`${row.task.name}|${row.subtask}`]?.assignee, username) && <UserRound size={12} className="tracking-assigned-user" aria-label={tr('Cette sous-tâche t’est assignée', 'This subtask is assigned to you')} />}</div>
                 </div></div>}</td>)}
-            </tr>
+            </tr>{row === openSubtask && panelRow}</Fragment>
           })}
           </Fragment>
         })}</tbody>)}
@@ -293,6 +308,13 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
     </div>
     {selectedTargets.length > 0 && <div className="tracking-footer">{tr(`${selectedTargets.length} sélectionnée(s) · clic droit pour agir, Échap pour effacer`, `${selectedTargets.length} selected · right-click to act, Esc to clear`)}</div>}
   </div>
+}
+
+/** The panel of the open task, as wide as the view whatever the scroll and the zoom of the table. */
+function TaskPanelRow({ columns, zoom, children }: { columns: number; zoom: number; children: React.ReactNode }) {
+  const row = useRef<HTMLTableRowElement>(null)
+  useEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }) }, [])
+  return <tr ref={row} className="tracking-panel-row"><td colSpan={columns}><div style={{ zoom: 1 / zoom }}>{children}</div></td></tr>
 }
 
 /** What an empty page says, [fr, en], by the thing to create first. */

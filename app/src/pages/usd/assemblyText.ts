@@ -45,6 +45,10 @@ export function problemText(tr: Tr, { code, message, where }: AssemblyProblem): 
     joints: tr('des joints du rig ont disparu : ce qui les utilise doit être refait', 'joints of the rig are gone: what uses them must be redone'),
     missingPart: tr('une partie du modèle a disparu, un autre métier s’en sert encore', 'a part of the model is gone, another department still uses it'),
     newPart: tr('une nouvelle partie du modèle n’a pas de poids de peau : elle ne suivrait pas le corps', 'a new part of the model has no skin weights: it would not follow the body'),
+    noGeometry: tr('aucune géométrie publiée en USD', 'no geometry published in USD'),
+    noFrameRange: tr('les images du plan ne sont pas connues', 'the frames of the shot are not known'),
+    unreadable: tr('fichier illisible, laissé de côté', 'unreadable file, left out'),
+    misplaced: tr('l’USD publié n’est pas rangé au bon endroit : republie-le', 'the published USD is not laid out as expected: publish it again'),
     units: tr('les fichiers ne sont pas dans la même unité', 'the files are not in the same unit'),
   }
   const text = known[code] ?? message
