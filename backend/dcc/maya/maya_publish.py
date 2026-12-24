@@ -103,10 +103,14 @@ def publish(entity: dict[str, str], department: str, show: Show, reason: str = "
 def _own_port() -> int | None:
     """The commandPort of this Maya: several can be open, FLUX must export from this one."""
     first, count = DCC_PORT_RANGES["Maya"]
-    for name in cmds.commandPort(query=True, listPorts=True) or []:
-        port = name.rpartition(":")[2]
-        if port.isdigit() and first <= int(port) < first + count:
-            return int(port)
+    for port in range(first, first + count):
+        # The name FLUX and its Connect button open the port with. Maya may raise instead of answering False.
+        try:
+            is_open = cmds.commandPort(f"127.0.0.1:{port}", query=True)
+        except RuntimeError:
+            continue
+        if is_open:
+            return port
     return None
 
 

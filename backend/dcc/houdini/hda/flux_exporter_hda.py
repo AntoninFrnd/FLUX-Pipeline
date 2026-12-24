@@ -241,7 +241,7 @@ def _base(node):
         return "", "Choisis un projet"
     r = _get("/dcc/houdini/exporter/filename", project=project, **_entity(node))
     if r.get("_offline"):
-        return "", "FLUX injoignable"
+        return "", "FLUX injoignable : demarre FLUX puis reessaie"
     return r.get("base") or "", r.get("error") or ""
 
 def on_change(node):
