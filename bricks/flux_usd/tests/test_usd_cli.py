@@ -8,7 +8,7 @@ import json
 import unittest
 
 from flux_usd.ui.cli import main
-from usd_scenes import CHARACTER, UsdSceneTestCase
+from usd_scenes import CHARACTER, HEADER, UsdSceneTestCase
 
 
 class CliTests(UsdSceneTestCase):
@@ -61,6 +61,16 @@ class CliTests(UsdSceneTestCase):
                 code, report = self.run_cli(command, missing, self.folder / command)
                 self.assertEqual((code, report["files"], report["findings"][0]["code"]), (1, [], "missingFile"))
                 self.assertEqual(self.run_cli(command, self.write("{}", "plan.json"), self.folder), (2, None))
+
+    def test_build_render(self):
+        camera = HEADER.format(root="cameras") + 'def Xform "cameras" {\ndef Camera "main" {\n}\n}\n'
+        self.write(camera, "shot.usda")
+        document = {"file_stem": "render", "shot": "shot.usda", "output": "$JOB/sh0020.$F4.exr"}
+        for level, expected in (({}, 0), ({"settings": {"camera": "/cameras/gone"}}, 1)):
+            plan = self.write(json.dumps({**document, "levels": [level]}), "plan.json")
+            code, report = self.run_cli("build-render", plan, self.folder)
+            self.assertEqual((code, len(report["files"])), (expected, 1 - expected))
+        self.assertEqual(self.run_cli("build-render", self.write("{}", "plan.json"), self.folder), (2, None))
 
     def test_blocking_problem_gives_exit_code_1(self):
         file = self.write(CHARACTER)

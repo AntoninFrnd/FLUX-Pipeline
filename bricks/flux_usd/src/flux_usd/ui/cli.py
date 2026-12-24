@@ -4,7 +4,8 @@
 `flux-usd clean FILE RESULT --department D --prim P --fps F` writes the file the department publishes;
 `flux-usd check FILE --department D --prim P --fps F` lists its problems, exit code 1 when one is blocking;
 `flux-usd build-component PLAN FOLDER` assembles an asset from a JSON plan, exit code 1 when it waits for a department;
-`flux-usd build-assembly PLAN FOLDER` and `flux-usd build-shot PLAN FOLDER` do the same for a decor and for a shot.
+`flux-usd build-assembly PLAN FOLDER` and `flux-usd build-shot PLAN FOLDER` do the same for a decor and for a shot;
+`flux-usd build-render PLAN FOLDER` writes how the shot is rendered.
 A file that cannot be read or written gives the exit code 2.
 """
 
@@ -20,10 +21,12 @@ from typing import cast
 from flux_usd.core.assembly_plan import read_assembly_plan
 from flux_usd.core.component_plan import read_component_plan
 from flux_usd.core.departments import DEPARTMENTS
+from flux_usd.core.render_plan import read_render_plan
 from flux_usd.core.reports import BuildReport, Finding, Level, UsdFileError
 from flux_usd.core.shot_plan import read_shot_plan
 from flux_usd.services.assembly.assembly import build_assembly
 from flux_usd.services.assembly.component import build_component
+from flux_usd.services.assembly.render import build_render
 from flux_usd.services.assembly.shot import build_shot
 from flux_usd.services.format.checking import Expected, check_file
 from flux_usd.services.format.cleaning import clean_file
@@ -69,6 +72,8 @@ def _build(arguments: argparse.Namespace) -> BuildReport:
         return build_assembly(read_assembly_plan(document, plan_folder), arguments.folder)
     if arguments.command == "build-shot":
         return build_shot(read_shot_plan(document, plan_folder), arguments.folder)
+    if arguments.command == "build-render":
+        return build_render(read_render_plan(document, plan_folder), arguments.folder)
     return build_component(read_component_plan(document, plan_folder), arguments.folder)
 
 
@@ -111,6 +116,10 @@ def _parser() -> argparse.ArgumentParser:
         "plan", type=Path, help="JSON: file_stem, fps, frame_range, and copies, layers, elements, removed if any"
     )
     shot.add_argument("folder", type=Path, help="where the shot is written")
+
+    render = commands.add_parser("build-render", help="write the render settings and the AOVs of a shot")
+    render.add_argument("plan", type=Path, help="JSON: file_stem, shot, output, and levels if any")
+    render.add_argument("folder", type=Path, help="where the settings are written")
 
     return parser
 

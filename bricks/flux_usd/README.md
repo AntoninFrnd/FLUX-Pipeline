@@ -12,6 +12,7 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 | `core/component_plan.py` | `ComponentPlan`: the file of each department of one asset |
 | `core/assembly_plan.py` | `AssemblyPlan`, `AssetCopy`: the copies of a decor and the layers that place them |
 | `core/shot_plan.py` | `ShotPlan`, `Element`, `SHOT_ORDER`: the casting of a shot, and which department wins |
+| `core/render_plan.py` | `RenderPlan`, `RenderChanges`, `AOVS`: the render settings, and how the levels change them |
 | `core/signature.py` | `Signature`, `lost_names`: what the other departments rely on in a geometry or a rig |
 | `core/reports.py` | `FileSummary`, `CleanReport`, `BuildReport`, `Finding`, `UsdFileError` |
 | `infrastructure/usd_files.py` | open a file without the USD cache, follow and rewrite the paths in it |
@@ -25,12 +26,13 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 | `services/assembly/component.py` | `build_component`: the assembled asset |
 | `services/assembly/assembly.py` | `build_assembly`: the decor |
 | `services/assembly/shot.py` | `build_shot`: the shot |
+| `services/assembly/render.py` | `build_render`: the settings, the AOVs and the camera of the render |
 | `services/assembly/sequences.py` | an element in one file per image, read as USD value clips |
 | `services/assembly/layers.py` | what the three builders share: files that cannot be read, new layers, copies of an asset |
 | `services/assembly/fitting.py` | do the departments fit together: removed, changed and new parts, skin weights, UV sets, joints, units, default variants |
 | `services/assembly/shot_fitting.py` | do the caches and the animations of a shot go with its assets: LOD, joints |
 | `services/assembly/variants.py` | the variants of an asset, nested sets and retired names included |
-| `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component`, `build-assembly`, `build-shot` |
+| `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component`, `build-assembly`, `build-shot`, `build-render` |
 
 ```
 python -m flux_usd clean export.usda hero_model.usd --department model --prim hero --fps 25
@@ -39,6 +41,7 @@ python -m flux_usd build-component hero.json asset/usd/component/main
 python -m flux_usd clean export.usda hero01.usd --department anim --prim /assets/char/hero01 --fps 25
 python -m flux_usd build-assembly street.json street/usd
 python -m flux_usd build-shot sh0020.json sh0020/usd/stage
+python -m flux_usd build-render render.json sh0020/usd/render
 ```
 
 `--prim` is the name of the asset, or for a file of a shot (anim, cfx, fx) the path of its element. An anim or cfx file
@@ -91,6 +94,29 @@ before loading are those of the last build.
  "elements": {"animation": [{"prim": "/assets/char/hero01", "file": "anim/live/hero01.usd"}]},
  "removed": ["/sets/street"]}
 ```
+
+`render.json` says how the shot is rendered. Its levels are the project, the sequence and the shot, the strongest last; each only
+holds what it changes, so an AOV added to the first one reaches the shots that have choices of their own:
+
+```json
+{"file_stem": "sh0020_render", "shot": "sh0020/usd/stage/sh0020.usda",
+ "output": "$JOB/shots/sh0020/render/v001/sh0020.$F4.exr",
+ "levels": [
+  {"settings": {"resolution": [1920, 1080]},
+   "aovs": {"key": {"source": "C.*<L.'key'>", "source_type": "lpe", "data_type": "color3f", "pixel_format": "color3h"}}},
+  {"settings": {"samples": 256}},
+  {"aovs": {"cryptoMaterial": false}}]}
+```
+
+The settings are `resolution`, `samples`, `engine` (`cpu`, `xpu`), `motion_blur` and `camera`. An AOV is `false` to turn it off, `true`
+to take back one of the starting list (`AOVS`), or its description; `key` above is the light whose `karma:light:lpetag` is `key`. The
+shot stacks the result as its `render` layer, and any machine with Houdini renders it, `JOB` being the root of the project:
+
+```
+husk --settings /Render/karma --make-output-path -f 1001 -n 1 sh0020/usd/stage/sh0020.usda
+```
+
+`noCamera` blocks when nothing is under `/cameras`, `severalCameras` says which one was taken.
 
 A groom publishes the curves alone, at rest: the skin exported with them is the one of the model, their materials belong to
 the look. The weights of the curves are kept, for the shots without a groom cache. In a shot, a groom cache is a cfx file:
