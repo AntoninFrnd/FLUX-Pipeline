@@ -152,6 +152,55 @@ def Xform "rig" (
 """
 )
 
+# Exported with the skin it grows on, and moving a little: the groomer left the timeline running.
+GROOM = (
+    HEADER.format(root="hero")
+    + """
+def Xform "hero"
+{
+    def Mesh "scalp"
+    {
+        point3f[] points = [(0, 0, 0)]
+    }
+
+    def Xform "groom"
+    {
+        double3 xformOp:translate = (0, 2, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def BasisCurves "hair" (
+            prepend apiSchemas = ["MaterialBindingAPI", "SkelBindingAPI"]
+        )
+        {
+            uniform token type = "linear"
+            int[] curveVertexCounts = [2, 2]
+            point3f[] points.timeSamples = {
+                1: [(0, 0, 0), (0, 1, 0), (1, 0, 0), (1, 1, 0)],
+                2: [(0, 0, 0), (0, 3, 0), (1, 0, 0), (1, 3, 0)],
+            }
+            float[] widths = [0.01] (
+                interpolation = "constant"
+            )
+            rel material:binding = </hero/red>
+            rel skel:skeleton = </hero/skel>
+            int[] primvars:skel:jointIndices = [0, 0, 0, 0] (
+                elementSize = 1
+                interpolation = "vertex"
+            )
+            float[] primvars:skel:jointWeights = [1, 1, 1, 1] (
+                elementSize = 1
+                interpolation = "vertex"
+            )
+        }
+    }
+
+    def Material "red"
+    {
+    }
+}
+"""
+)
+
 
 class UsdSceneTestCase(unittest.TestCase):
     """A temporary folder where a test writes exports and cleans them."""

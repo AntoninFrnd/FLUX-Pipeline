@@ -1,7 +1,7 @@
 # flux_usd
 
 Reads, cleans and checks one USD file written by the native export of Maya or Houdini, department by department
-(model, look, rig, anim, cfx, fx, camera), then assembles the published files. Imports nothing from FLUX, only `pxr`:
+(model, look, rig, groom, anim, cfx, fx, camera), then assembles the published files. Imports nothing from FLUX, only `pxr`:
 usd-core in the backend, the one of the DCC inside Maya and Houdini. The departments share one code path: what differs is their row in `core/departments.py`.
 
 `services/format/` works on one file. `services/assembly/` puts files together: it writes paths, never a copy of the work.
@@ -25,8 +25,10 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 | `services/assembly/component.py` | `build_component`: the assembled asset |
 | `services/assembly/assembly.py` | `build_assembly`: the decor |
 | `services/assembly/shot.py` | `build_shot`: the shot |
+| `services/assembly/sequences.py` | an element in one file per image, read as USD value clips |
 | `services/assembly/layers.py` | what the three builders share: files that cannot be read, new layers, copies of an asset |
 | `services/assembly/fitting.py` | do the departments fit together: removed, changed and new parts, skin weights, UV sets, joints, units, default variants |
+| `services/assembly/shot_fitting.py` | do the caches and the animations of a shot go with its assets: LOD, joints |
 | `services/assembly/variants.py` | the variants of an asset, nested sets and retired names included |
 | `ui/cli.py` | `flux-usd inspect`, `clean`, `check`, `build-component`, `build-assembly`, `build-shot` |
 
@@ -90,12 +92,29 @@ before loading are those of the last build.
  "removed": ["/sets/street"]}
 ```
 
+A groom publishes the curves alone, at rest: the skin exported with them is the one of the model, their materials belong to
+the look. The weights of the curves are kept, for the shots without a groom cache. In a shot, a groom cache is a cfx file:
+it replaces the points and turns those weights off.
+
+An element may have one file per image: `"file": "fx/v004/frames/smoke01.####.usd"`, each image cleaned like a single file. The
+shot reads them as value clips, `<file_stem>_fx_smoke01_topology.usda` and `..._manifest.usda` beside it; the images stay where
+they are and USD opens only those it shows. Whole numbers only. A missing image blocks (`missingImage`). Three images are
+opened, whatever their number: `changingPrims` warns when they do not hold the same prims, `stillImages` when nothing in
+them has a time. Measured with 300 images of 200 000 points (720 MB): the shot is built in 0.03 s and opened in 0.01 s.
+
+A point cache only fits the LOD it was made on: `clean_file(..., lod="high")`, or `--lod high`, writes it in the anim or cfx
+file, above the choice of the layout. `cacheLod` warns when a cache of meshes does not say it, or when something stronger
+picks another one. A groom cache needs none: only meshes have LODs.
+
+`joints` warns when an animation moves a joint that its rig does not have, does not name its joints, or finds no skeleton at
+its path. Another order of the joints is not a problem: USD matches them by name.
+
 In `elements`, anim files go under `animation`, cfx files under `simulation`, fx files under `fx`.
 
 Blocking: unreadable file, frame rate other than the project's, texture without a colour space. The rest warns; going
 past a warning, and writing why, is the job of the caller.
 
 Limits: units are never converted, only compared. The content of a referenced USD is reported and not cleaned;
-sublayers are merged. An fx file with one cache per frame is not stitched. In an anim or cfx file, points without time
+sublayers are merged. In an anim or cfx file, points without time
 samples are removed: they are the rest shape.
 The signature does not see points renumbered while the face indices stay the same, nor a part whose variants were all removed.

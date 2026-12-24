@@ -32,8 +32,8 @@ def open_copy(file: Path) -> Sdf.Layer:
     return layer
 
 
-def compose(file: Path) -> Usd.Stage:
-    """The stage of *file*, with the files it reads."""
+def open_anchored(file: Path) -> Sdf.Layer:
+    """A copy like `open_copy`, which still finds the files beside *file*."""
     layer = open_copy(file)
 
     # An anonymous layer has no folder: its relative paths must become absolute to be found.
@@ -42,8 +42,12 @@ def compose(file: Path) -> Usd.Stage:
         return target.as_posix() if path and _exists(target) else path
 
     UsdUtils.ModifyAssetPaths(layer, absolute)
+    return layer
 
-    return Usd.Stage.Open(layer)
+
+def compose(file: Path) -> Usd.Stage:
+    """The stage of *file*, with the files it reads."""
+    return Usd.Stage.Open(open_anchored(file))
 
 
 def open_merged(file: Path) -> Sdf.Layer:

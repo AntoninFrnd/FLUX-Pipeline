@@ -89,8 +89,7 @@ def look_export(color="red", part="body"):
     return root(content, sets='"color"', choices=f'string color = "{color}"')
 
 
-# No department cleans a groom yet: the component takes the file as it is.
-GROOM = root('def BasisCurves "hair" {\nint[] curveVertexCounts = [2]\n}')
+GROOM = root('def BasisCurves "hair" {\nint[] curveVertexCounts = [2]\npoint3f[] points = [(0, 0, 0), (0, 1, 0)]\n}')
 
 
 class ComponentTestCase(UsdSceneTestCase):
@@ -400,7 +399,7 @@ class SignatureTests(WaitingTestCase):
 
     def test_reordered_points_wait_for_the_groom(self):
         geometry = self.publish("model", model_export())
-        groom = self.write(GROOM, "groom.usda")
+        groom = self.publish("groom", GROOM)
         made_on = {"groom": {"geometry": self.version("model")}}
         plan = ComponentPlan("hero", "hero_component", geometry, groom=groom, made_on=made_on)
         self.assertEqual(self.build(plan)[1], [])
@@ -431,7 +430,7 @@ class SignatureTests(WaitingTestCase):
 
         hero = self.publish_hero()
         self.publish("rig", rig("root", "root/head"), version=2)
-        groom = self.write(GROOM, "groom.usda")
+        groom = self.publish("groom", GROOM)
         sources = {"geometry": self.version("model"), "rig": self.version("rig", 2)}
         plan = replace(hero, groom=groom, made_on={**hero.made_on, "groom": sources})
         self.assertNotIn("joints", [code for _, code in self.build(plan)[1]])

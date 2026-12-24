@@ -51,7 +51,7 @@ def _run(arguments: argparse.Namespace) -> int:
 
     department = DEPARTMENTS[arguments.department]
     if arguments.command == "clean":
-        report = clean_file(arguments.file, arguments.result, department, arguments.prim, arguments.fps)
+        report = clean_file(arguments.file, arguments.result, department, arguments.prim, arguments.fps, arguments.lod)
         _print(asdict(report))
         return 0
 
@@ -87,6 +87,7 @@ def _parser() -> argparse.ArgumentParser:
     clean.add_argument("file", type=Path, help="the native export, never modified")
     clean.add_argument("result", type=Path)
     _add_expectations(clean)
+    clean.add_argument("--lod", default="", help="level of detail that a point cache was made on")
 
     check = commands.add_parser("check", help="list the problems of a department file")
     check.add_argument("file", type=Path)

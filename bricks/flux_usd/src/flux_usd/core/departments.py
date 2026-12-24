@@ -32,9 +32,12 @@ GEOMETRY = frozenset(
         "TetMesh",
     }
 )
+CURVES = frozenset({"BasisCurves", "NurbsCurves"})
 MATERIALS = frozenset({"Material", "NodeGraph", "Shader"})
 VOLUMES = frozenset({"Field3DAsset", "OpenVDBAsset", "Volume"})
 
+# The variant set of the levels of detail: only meshes have some, never the hair.
+LOD_SET = "lod"
 # customData of the root prim: {"retiredVariants": {"model": ["damaged"]}}
 RETIRED_VARIANTS = "retiredVariants"
 
@@ -54,6 +57,7 @@ class Check(Enum):
     """A check that only makes sense for some departments. The other checks run on every file."""
 
     HIDDEN_PRIMS = auto()
+    CURVES = auto()
     MATERIALS = auto()
     SKIN = auto()
     ANIMATION = auto()
@@ -124,6 +128,20 @@ _RIG = Department(
     checks=(Check.SKIN,),
 )
 
+# The skin exported with the hair is the one of the model. The curves may follow the skeleton: that is used in the shots
+# without a groom cache.
+_GROOM = Department(
+    name="groom",
+    root_types=("",),
+    kind="component",
+    keeps=CURVES,
+    drops=("material:binding", "skel:animationSource", "skel:blendShapes", "skel:blendShapeTargets"),
+    keeps_parent_transforms=True,
+    is_static=True,
+    needs=CURVES,
+    checks=(Check.HIDDEN_PRIMS, Check.CURVES),
+)
+
 # Every transform stays, still ones included: a door left open for the whole shot has no time sample.
 _ANIM = Department(
     name="anim",
@@ -167,7 +185,7 @@ _CAMERA = Department(
 )
 
 DEPARTMENTS: Mapping[str, Department] = MappingProxyType(
-    {department.name: department for department in (_MODEL, _LOOK, _RIG, _ANIM, _CFX, _FX, _CAMERA)}
+    {department.name: department for department in (_MODEL, _LOOK, _RIG, _GROOM, _ANIM, _CFX, _FX, _CAMERA)}
 )
 
 

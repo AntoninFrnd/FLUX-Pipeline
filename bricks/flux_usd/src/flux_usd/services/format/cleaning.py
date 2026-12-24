@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pxr import Sdf
 
-from flux_usd.core.departments import Department, belongs
+from flux_usd.core.departments import LOD_SET, Department, belongs
 from flux_usd.core.reports import CleanReport
 from flux_usd.infrastructure.usd_files import define_group, open_merged, write_layer
 from flux_usd.services.format.content import remove_foreign_content
@@ -19,10 +19,15 @@ from flux_usd.services.format.signing import sign_layer
 from flux_usd.services.format.textures import share_known_color_spaces
 
 
-def clean_file(source: Path, destination: Path, department: Department, prim: str, fps: float) -> CleanReport:
+def clean_file(
+    source: Path, destination: Path, department: Department, prim: str, fps: float, lod: str = ""
+) -> CleanReport:
     """Write in *destination* what *department* publishes from *source*, all of it under *prim*.
 
     *prim* is the name of the asset, `hero`, or for a file of a shot the path of its element, `/assets/char/hero01`.
+
+    *lod* is the level of detail that a point cache was made on: the shot then shows that one, whatever its layout
+    picks, or the points would land on another mesh. Empty: the one that the export picks, if any.
 
     *source* is never modified. *fps* is the project rate, written only when nothing is animated: an animated file
     keeps its own rate, and the check compares it. Raises UsdFileError when a file cannot be read or written, ValueError
@@ -39,6 +44,8 @@ def clean_file(source: Path, destination: Path, department: Department, prim: st
     removed = remove_foreign_content(layer, department)
     moved = gather_under_root(layer, root, main_roots)
     _finish_root(layer, root, department)
+    if lod:
+        layer.GetPrimAtPath(root).variantSelections[LOD_SET] = lod
     _finish_layer(layer, root, fps)
     share_known_color_spaces(layer)
     if department.is_signed:
