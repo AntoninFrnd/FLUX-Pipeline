@@ -165,7 +165,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
     onNew(kind)
   }
   return <div className="production-tracking">
-    <div className="tracking-toolbar">
+    {!onlyEntityId && <div className="tracking-toolbar">
       <ProjectPicker width={170} />
       <label className="tracking-search"><Search size={14} /><input aria-label={tr('Rechercher dans la production', 'Search the production')} placeholder={mode === 'shot' ? tr('Rechercher un shot, un asset...', 'Search a shot, an asset...') : tr('Rechercher un asset...', 'Search an asset...')} value={query} onChange={e => setQuery(e.target.value)} /></label>
       <span className="tracking-count">{entities.length} / {mode === 'shot' ? state.shots.length : state.assets.length}</span>
@@ -178,7 +178,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
         departments={allDepartments} departmentPref={workPrefs.productionDepartments} onDepartmentPref={v => setWorkPref('productionDepartments', v)} />
       <button onClick={onSettings}><Settings2 size={13} /> {tr('Paramètres', 'Settings')}</button>
       <CreateMenu mode={mode} hasSequences={state.sequences.length > 0} onCreate={beginCreate} />
-    </div>
+    </div>}
     <div ref={scrollRef} className="tracking-scroll" tabIndex={0} aria-label={tr('Tableau de suivi de production', 'Production tracking table')} onKeyDown={e => {
       if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node)) { setTaskSelection(emptyTaskSelection()); return }
       if (e.target !== e.currentTarget || (!e.ctrlKey && !e.metaKey)) return
