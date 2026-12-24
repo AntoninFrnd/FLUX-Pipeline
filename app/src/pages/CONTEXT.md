@@ -156,6 +156,8 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
 * `folder_manager/ExplorerPane.tsx` : une vue (historique, barre de chemin, recherche, grille, selection, menu clic
   droit, modales). Memoire de session par vue (`fm.navStack` pour la vue 0, `fm.paneN.*` pour les autres). Glisser
   d'une vue a l'autre : Ctrl = copie, sinon deplacement, meme projet seulement.
+* `folder_manager/FolderTree.tsx` : arbre des dossiers a gauche (un dossier est lu quand on le deplie, suit la vue active,
+  accepte les depots). Touches haut / bas : `lib/treeKeys.ts`, partage avec `ProductionTree`. Lignes `.tree-row` dans `globals.css`.
 * `folder_manager/shared.ts` (types, helpers, contexte), `open_in.ts` (import dans un DCC : liste des cibles, double-clic, menu), `ItemModals.tsx`,
   `icons.tsx`.
 
