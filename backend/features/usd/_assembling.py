@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import threading
 import uuid
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
@@ -26,7 +27,6 @@ from flux_naming import layout
 from flux_naming.constants import LIVE_LABEL, PRODUCT_ASSEMBLY, PRODUCT_COMPONENT
 from flux_naming.naming import build_product_filename, get_base_name, project_token
 from flux_runtime.files import retry_refused
-from flux_runtime.json_files import append_lock
 from flux_usd import BuildReport, Finding, Level, UsdFileError
 from pxr import Sdf, Tf
 
@@ -37,6 +37,8 @@ DECOR_TYPE = "set"
 
 # The clean departments are always `.usd`, the products made by FLUX are `.usda`.
 _EXTENSIONS = (".usd", ".usda")
+
+_PLACING = threading.Lock()
 
 
 class ProjectSettings(TypedDict):
@@ -186,10 +188,11 @@ def staging_folder(entry: Path) -> Generator[Path, None, None]:
 def put_in_place(files: list[str], entry: Path, is_current: Callable[[], bool]) -> list[str] | None:
     """Move the built *files*, the one to open first, beside *entry*. None when what they were built from has changed.
 
-    The check and the move hold one lock: of two builds at the same time, the last to write has seen everything.
+    Of two builds at the same time in this backend, the last to write has seen everything. Between two workstations
+    nothing locks: a choice made while the other one moves its files can be lost.
     """
     entry.parent.mkdir(exist_ok=True)
-    with append_lock(entry.parent / f"{TMP_PREFIX}assembled"):
+    with _PLACING:
         if not is_current():
             return None
         # The one to open last: it must never load a file that is not there yet.

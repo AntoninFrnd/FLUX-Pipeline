@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from flux_usd import AssetCopy, Finding
+from flux_usd import AssetCopy, Finding, Level
 
 from features.production import api as production
 from features.usd import _assembling as assembling
@@ -29,6 +29,8 @@ class Casting:
 class _CastAsset:
     asset_type: str
     count: int
+    version: str = ""
+    """The version asked by the breakdown."""
 
 
 def read_casting(project: Path, sequence: str, shot: str, has_sequence_decor: bool) -> Casting:
@@ -53,7 +55,8 @@ def read_casting(project: Path, sequence: str, shot: str, has_sequence_decor: bo
         cast[name] = asset
 
     copies, missing = _copies(project, cast)
-    return Casting(copies, _frame_range(shot_entry), uses_sequence, missing)
+    findings = (*missing, *_ignored_versions(cast))
+    return Casting(copies, _frame_range(shot_entry), uses_sequence, findings)
 
 
 def _cast_assets(
@@ -63,7 +66,8 @@ def _cast_assets(
     for link in links:
         asset_type, name = _linked_asset(planning, link)
         if name and (with_decors or asset_type != DECOR_TYPE):
-            cast[name] = _CastAsset(asset_type, max(1, int(link.get("count") or 1)))
+            count = max(1, int(link.get("count") or 1))
+            cast[name] = _CastAsset(asset_type, count, str(link.get("version") or ""))
     return cast
 
 
@@ -91,6 +95,16 @@ def _copies(project: Path, cast: Mapping[str, _CastAsset]) -> tuple[tuple[AssetC
             else:
                 missing.append(assembling.not_assembled(copy, file))
     return tuple(copies), tuple(missing)
+
+
+def _ignored_versions(cast: Mapping[str, _CastAsset]) -> Iterator[Finding]:
+    """An assembled asset is one file that follows its departments: it has no version to freeze."""
+    for name, asset in cast.items():
+        if asset.version:
+            message = (
+                f"the breakdown asks for {asset.version}, an assembled asset has no version: the live one is shown"
+            )
+            yield Finding(Level.WARNING, "assetVersionIgnored", name, message)
 
 
 def _frame_range(shot_entry: Mapping[str, Any]) -> tuple[float, float] | None:

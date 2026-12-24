@@ -260,6 +260,11 @@ class CastingTests(ShotTestCase):
         self.assertEqual(self.assemble(), [("warning", "notAssembled")])
         self.assertIn("town", self.state().waiting)
 
+    def test_version_asked_for_an_asset_is_said_to_be_ignored(self):
+        self.set_planning(shot_assets=[("char/hero", 1, "v001")])
+        self.assertEqual(self.assemble(), [("warning", "assetVersionIgnored")])
+        self.assertTrue(self.prim(HERO))
+
     def test_shot_without_frames_takes_those_of_the_animation(self):
         self.set_planning(shot_assets=["char/hero"], frame_start=None)
         self.animate(10)
