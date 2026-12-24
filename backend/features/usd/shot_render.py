@@ -38,7 +38,8 @@ from flux_usd import (
 
 from features.folder_manager import api as folder_manager
 from features.usd import _assembling as assembling
-from features.usd._shot_lines import PRODUCT_RENDER, render_file, shot_tokens
+from features.usd._shot_lines import PRODUCT_RENDER, find_shot_file, render_file, shot_tokens
+from features.usd.shot_assembly import assemble_shot
 
 _RENDER_STEP = "render"
 
@@ -63,12 +64,29 @@ _Changes = dict[str, Change]
 
 @dataclass(frozen=True)
 class RenderState:
-    """What each level changes, and what the shot renders in the end."""
+    """What each level changes, and what is rendered in the end."""
 
     project: _Changes
     sequence: _Changes
     shot: _Changes
     choices: RenderChoices
+
+
+def assemble_shot_to_render(project: Path, sequence: str, shot: str) -> tuple[BuildReport, BuildReport]:
+    """Assemble the shot, then its render settings, which name its camera: the report of each.
+
+    A shot without a camera has no render settings yet, and the second report says so. Raises like both.
+    """
+    built = assemble_shot(project, sequence, shot)
+    if not find_shot_file(project, sequence, shot).is_file():
+        return built, BuildReport([], [])
+
+    had_settings = render_file(project, shot_tokens(project, sequence, shot)).is_file()
+    render = assemble_render(project, sequence, shot)
+    if render.files and not had_settings:
+        # The shot stacks the file, and could not before there was one.
+        built = assemble_shot(project, sequence, shot)
+    return built, render
 
 
 def assemble_render(project: Path, sequence: str, shot: str) -> BuildReport:
@@ -103,11 +121,12 @@ def release_render_value(project: Path, key: str, *, sequence: str = "", shot: s
     return _change_level(project, sequence, shot, release)
 
 
-def render_state(project: Path, sequence: str, shot: str) -> RenderState:
-    """What each level changes for the shot, and the result. Raises like `assemble_render`."""
-    levels = _read_levels(_level_files(project, shot_tokens(project, sequence, shot)))
-    of_project, of_sequence, of_shot = levels
-    return RenderState(of_project, of_sequence, of_shot, merge_levels(_brick_levels(project, levels)))
+def render_state(project: Path, sequence: str = "", shot: str = "") -> RenderState:
+    """What each level changes down to the one asked for, and the result. Raises like `assemble_render`."""
+    levels = _read_levels(_level_files(project, _entity_tokens(project, sequence, shot)))
+    choices = merge_levels(_brick_levels(project, levels))
+    of_project, of_sequence, of_shot = [*levels, {}, {}][:3]
+    return RenderState(of_project, of_sequence, of_shot, choices)
 
 
 # ── Where things are ───────────────────────────────────────────────────────────

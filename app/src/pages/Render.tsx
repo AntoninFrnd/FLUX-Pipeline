@@ -1,7 +1,7 @@
 // Render.tsx: Tractor farm render window (ADR 0015).
 //
-// Four tabs (pages/render/*): "Lancer" (a shot or published USD; farm share, machines and start time
-// folded), "Jobs" (every Tractor job like the Dashboard, actions on FLUX jobs only), "Farm" (who uses
+// Five tabs (pages/render/*): "Lancer" (a shot or published USD; farm share, machines and start time
+// folded), "Image" (size, engine and AOVs of the USD render), "Jobs" (every Tractor job like the Dashboard, actions on FLUX jobs only), "Farm" (who uses
 // the farm: blade states, team cap, per team, per room) and "Avance" (team settings in render.json).
 // Backend: routers/render.py, features/render/api.py (brick flux_render). Jobs poll every 15 s, the farm every 30 s (the farm
 // poll also runs the team cap balancer), only while this page is mounted.
@@ -16,6 +16,7 @@ import { startAdaptivePoll } from '../lib/adaptivePoll'
 import { useProject } from '../ProjectContext'
 import { AdvancedTab } from './render/AdvancedTab'
 import { FarmTab } from './render/FarmTab'
+import { ImageTab } from './render/ImageTab'
 import { JobsTab } from './render/JobsTab'
 import { LaunchTab } from './render/LaunchTab'
 import { Banner, Toggle, errMsg, hint, openDir, useTr } from './render/renderUi'
@@ -24,8 +25,8 @@ const JOBS_POLL_MS = 15_000
 const FARM_POLL_MS = 30_000
 const TAB_KEY = 'flux.render.tab'
 
-type Tab = 'launch' | 'jobs' | 'farm' | 'advanced'
-const TABS: Tab[] = ['launch', 'jobs', 'farm', 'advanced']
+type Tab = 'launch' | 'image' | 'jobs' | 'farm' | 'advanced'
+const TABS: Tab[] = ['launch', 'image', 'jobs', 'farm', 'advanced']
 
 function usePoll(name: string, ms: number, load: () => Promise<void>) {
   useEffect(() => {
@@ -102,6 +103,7 @@ export function Render() {
   const mineRunning = jobs.filter(j => j.state === 'active').length
   const tabs = [
     { id: 'launch', label: tr('Lancer', 'Launch') },
+    { id: 'image', label: 'Image' },
     { id: 'jobs', label: `Jobs${scope === 'mine' && mineRunning ? ` (${mineRunning})` : ''}` },
     { id: 'farm', label: farm?.counts ? tr(`Farm (${farm.counts.free} libres)`, `Farm (${farm.counts.free} free)`) : 'Farm' },
     { id: 'advanced', label: tr('Avancé', 'Advanced') },
@@ -125,6 +127,7 @@ export function Render() {
               <LaunchTab key={project} project={project} settings={settings} shots={shots} farm={farm}
                 onSubmitted={() => { void loadJobs() }} />
             )}
+            {tab === 'image' && <ImageTab key={project} project={project} shots={shots} />}
             {tab === 'jobs' && (
               <JobsTab project={project} jobs={jobs} dryRun={jobsDry} scope={scope} setScope={setScope}
                 days={days} setDays={setDays} reload={() => { void loadJobs() }} />

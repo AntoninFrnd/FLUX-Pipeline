@@ -71,6 +71,7 @@ BRICKS: tuple[Brick, ...] = (
         routers=(
             _route("usd_assembler", "UsdAssembler", "/usd"),
             _route("usd_assembly", "UsdAssembly", "/usd-assembly"),
+            _route("usd_render", "UsdRender", "/usd-render"),
         ),
     ),
     Brick("logs", routers=(_route("logs", "Logs"),)),

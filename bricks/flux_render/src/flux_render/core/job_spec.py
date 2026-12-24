@@ -117,10 +117,11 @@ def chunk_frames(start: int, end: int, size: int, step: int = 1) -> list[tuple[i
 def husk_command(spec: RenderJobSpec, first: int, last: int) -> list[str]:
     """husk on frames first..last of the spec's USD."""
     count = (last - first) // spec.frame_step + 1
-    settings = ["--settings", spec.render_settings] if spec.render_settings else []
+    # The settings of a shot name their engine: `--renderer` would replace Karma XPU by Karma CPU.
+    engine = ["--renderer", RENDERER_DELEGATES[spec.renderer]]
+    settings = ["--settings", spec.render_settings] if spec.render_settings else engine
     return [
         spec.husk,
-        "--renderer", RENDERER_DELEGATES[spec.renderer],
         *settings,
         # Verbosity 1 + Alfred progress: ALF_PROGRESS lines, read by Tractor as the task's % done.
         "-Va1",

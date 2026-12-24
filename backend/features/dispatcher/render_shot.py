@@ -33,8 +33,10 @@ def _usd_range(path: Path) -> tuple[int, int] | None:
     return None
 
 
-def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze: bool, dry: bool) -> dict[str, Any]:
-    """usd to render, name, folder, frame range, frozen flag, warnings."""
+def _source(
+    project_path: Path, user: str, seq: str, shot: str, usd: str, renderer: str, freeze: bool, dry: bool
+) -> dict[str, Any]:
+    """usd to render, name, folder, frame range, frozen flag, warnings, render settings."""
     from features.render import api as render_api  # noqa: PLC0415 - loaded on use
     from features.usd import api as usd_api  # noqa: PLC0415 - loads pxr
 
@@ -52,6 +54,7 @@ def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze
             "range": _usd_range(path),
             "frozen": frozen["frozen"],
             "warnings": frozen["warnings"],
+            "settings": "",
         }
     if not (seq and shot):
         raise DispatchError("RenderShot attend un plan (seq + shot) ou un USD publie")
@@ -66,7 +69,15 @@ def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze
         rng = _usd_range(live)
     if dry:
         note = ["copierait le plan, ses versions figées"] if freeze else ["copierait le plan"]
-        return {"usd": str(live), "name": name, "folder": folder, "range": rng, "frozen": False, "warnings": note}
+        return {
+            "usd": str(live),
+            "name": name,
+            "folder": folder,
+            "range": rng,
+            "frozen": False,
+            "warnings": note,
+            "settings": "",
+        }
     prepare = render_api.freeze_shot if freeze else render_api.live_shot
     try:
         frozen = prepare(project_path, seq, shot, user=user)
@@ -79,6 +90,7 @@ def _source(project_path: Path, user: str, seq: str, shot: str, usd: str, freeze
         "range": rng,
         "frozen": frozen["frozen"],
         "warnings": frozen["warnings"],
+        "settings": usd_api.farm_settings(Path(str(frozen["usd"])), renderer),
     }
 
 
@@ -111,7 +123,7 @@ def plan(
     if renderer not in RENDERERS:
         raise DispatchError(f"renderer `{renderer}` inconnu ({', '.join(RENDERERS)})")
     cfg = api.effective_config(project_path)
-    src = _source(project_path, user, seq, shot, usd, freeze, dry)
+    src = _source(project_path, user, seq, shot, usd, renderer, freeze, dry)
     rng = src["range"]
     start = int(cast("str", frame_start)) if frame_start not in (None, "") else (rng[0] if rng else None)
     end = int(cast("str", frame_end)) if frame_end not in (None, "") else (rng[1] if rng else None)
@@ -125,11 +137,13 @@ def plan(
     out_dir = _next_dir(src["folder"])
     usd_seen = api.farm_path(src["usd"], project_path, project)
     output = api.farm_path(out_dir / f"{src['name']}.$F4.exr", project_path, project)
+    engine = (
+        ["--settings", src["settings"]] if src["settings"] else ["--renderer", render_api.RENDERER_DELEGATES[renderer]]
+    )
     tasks: list[Any] = []
     for first, last in chunks:
         args: list[object] = [
-            "--renderer",
-            render_api.RENDERER_DELEGATES[renderer],
+            *engine,
             "--frame",
             str(first),
             "--frame-count",

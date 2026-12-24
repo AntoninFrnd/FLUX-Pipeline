@@ -889,6 +889,7 @@ allowed_importers =
     features.usd_export
     routers.usd_assembler
     routers.usd_assembly
+    routers.usd_render
     features.importer.library_import
     features.importer.load_target
 

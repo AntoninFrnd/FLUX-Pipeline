@@ -9,6 +9,7 @@ from pathlib import Path
 from features.render import api as render_api
 from features.usd.asset_component import assemble_asset
 from features.usd.shot_farm import farm_settings, render_name
+from features.usd.shot_render import choose_render_value
 from flux_render.farm_scripts.flux_freeze_at_start import freeze
 from pxr import Sdf, UsdRender, UsdUtils
 
@@ -68,9 +69,22 @@ class ShotFarmTests(ShotProjectTestCase):
             path = farm_settings(file, renderer)
             settings = UsdRender.Settings(stage.GetPrimAtPath(path))
             self.assertEqual(settings.GetCameraRel().GetTargets(), [Sdf.Path("/cameras/main")])
-        self.assertTrue(stage.GetPrimAtPath("/Render/Vars/karma_C").HasAttribute("driver:parameters:aov:husk:name"))
+        self.assertEqual(stage.GetMetadata("renderSettingsPrimPath"), "/Render/karma")
         self.assertEqual(farm_settings(file, "arnold"), "")
         self.assertEqual(render_name(self.project, *SHOT), "demo_sq010_sh0020")
+
+    def test_a_choice_of_the_project_reaches_the_next_render(self):
+        render_api.freeze_shot(self.project, *SHOT)
+        choose_render_value(self.project, "engine", "xpu", by="lea", reason="")
+        stage = self.open(Path(render_api.freeze_shot(self.project, *SHOT)["usd"]))
+        delegate = stage.GetPrimAtPath("/Render/karma").GetAttribute("husk:default_delegate")
+        self.assertEqual(delegate.Get(), "BRAY_HdKarmaXPU")
+
+    def test_a_shot_without_a_camera_is_still_copied(self):
+        shutil.rmtree(self.project / "shots/010/0020/layout")
+        copy = render_api.freeze_shot(self.project, *SHOT)
+        self.assertEqual(farm_settings(Path(copy["usd"]), "karma"), "")
+        self.assertTrue(any("no camera" in warning for warning in copy["warnings"]))
 
 
 if __name__ == "__main__":
