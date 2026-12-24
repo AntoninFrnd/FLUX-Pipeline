@@ -101,9 +101,10 @@ def sequence_warnings(file: Path, sequence: Sequence, frame_range: tuple[float, 
 def play_images(prim: Sdf.PrimSpec, sequence: Sequence) -> None:
     """Make *prim* read the images of *sequence*."""
     first, last = min(sequence.images), max(sequence.images)
+    files = map(absolute, sequence.images.values())
     clips = dict(prim.GetInfo("clips"))
     clips[sequence.name] = {
-        "assetPaths": Sdf.AssetPathArray([Sdf.AssetPath(absolute(image)) for image in sequence.images.values()]),
+        "assetPaths": Sdf.AssetPathArray([Sdf.AssetPath(file) for file in files]),
         "active": Vt.Vec2dArray([(number, index) for index, number in enumerate(sequence.images)]),
         # An image holds its values at its own number.
         "times": Vt.Vec2dArray([(first, first), (last, last)]),
