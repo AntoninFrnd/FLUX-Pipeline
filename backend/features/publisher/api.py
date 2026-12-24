@@ -117,8 +117,9 @@ def usd_steps() -> dict[str, str]:
 
 
 def publish_usd_department(request: UsdPublishRequest, export: Callable[[Path], SceneExport]) -> UsdPublished:
-    """Publish one department of an asset as USD, from what *export* writes in the file it is given.
+    """Publish one department of an asset, or one animated element of a shot, as USD.
 
+    *export* writes the USD of the software in the file it is given.
     See `usd_publish.publish_usd_department` for what it raises.
     """
     return usd_publish.publish_usd_department(request, export, _FluxPublishStore(), _journal)
@@ -215,9 +216,11 @@ class _FluxPublishStore:
     def last_problem(self, folder: Path, base: str, extension: str, version: int) -> str:
         return publish_layout.last_problem(folder, base, extension, version)
 
-    def write_version(self, source: Path, folder: Path, base: str, user: str) -> tuple[Path, int]:
+    def write_version(self, source: Path, folder: Path, base: str, user: str, element: str) -> tuple[Path, int]:
         # publish_layout is legacy code whose untyped `settings: dict` parameter pyright strict flags.
-        return publish_layout.publish_into_layout(source, folder, base, user=user)  # pyright: ignore[reportUnknownMemberType]
+        return publish_layout.publish_into_layout(  # pyright: ignore[reportUnknownMemberType]
+            source, folder, base, user=user, element=element
+        )
 
     def finalize_rendered(
         self, folder: Path, base: str, extension: str, version: int, is_sequence: bool, pattern: str | None, user: str

@@ -1,6 +1,7 @@
 """/usd-assembly: what the assembled USD of an asset, a decor or a shot loads, and the versions chosen for a shot.
 
 GET    /usd-assembly/{project}/{kind}/{name}?parent=
+GET    /usd-assembly/{project}/shot/{name}/elements?parent=       -> [{"name", "asset", "prim"}] to publish one by one
 POST   /usd-assembly/{project}/shot/{name}/assemble?parent=
 POST   /usd-assembly/{project}/shot/{name}/choice?parent=         {"line", "version", "reason"}
 DELETE /usd-assembly/{project}/shot/{name}/choice?parent=&line=
@@ -24,7 +25,7 @@ from pydantic import BaseModel
 
 # isort: split
 from features.roles import api as roles
-from features.usd import assembly_view, shot_assembly
+from features.usd import assembly_view, shot_assembly, shot_elements
 from features.usd.assembly_view import AssemblyView
 from features.usd.reassembly import not_followed
 from flux_contracts import Entities
@@ -58,6 +59,17 @@ def read_assembly(
         return _answer(assembly_view.view_asset(get_project_path(project), name))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/{project}/shot/{name}/elements")
+def read_elements(
+    project: str, name: str, parent: str | None = None, entities: Entities = Depends(registry.entities)
+) -> list[dict[str, Any]]:
+    try:
+        elements = shot_elements.find_cast_elements(*_find_shot(project, name, parent, entities))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return [asdict(element) for element in elements]
 
 
 @router.post("/{project}/shot/{name}/assemble")

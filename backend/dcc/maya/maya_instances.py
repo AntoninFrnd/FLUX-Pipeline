@@ -47,7 +47,7 @@ def list_instances(name: str) -> list[dict[str, Any]]:
         short = node.rsplit("|", 1)[-1]
         namespace = short.rsplit(":", 1)[0] if ":" in short else ""
         label = namespace or short
-        named = label.lower().startswith(name.lower())
+        named = _is_named_after(label, name)
         if not named and not _is_import_of(node, name):
             continue
         meshes = cmds.listRelatives(node, allDescendents=True, type="mesh", fullPath=True) or []
@@ -55,6 +55,11 @@ def list_instances(name: str) -> list[dict[str, Any]]:
             continue
         found.append({"node": node, "label": label, "meshes": len(meshes)})
     return number_instances(found, name)
+
+
+def _is_named_after(label: str, name: str) -> bool:
+    """``hero``, ``hero2`` and ``hero_rig`` are named after hero, ``heroine`` is another asset."""
+    return re.match(re.escape(name) + r"(?![a-z])", label, re.IGNORECASE) is not None
 
 
 def run_list_instances(name: str, result_path: str) -> None:

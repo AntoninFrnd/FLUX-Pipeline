@@ -142,8 +142,12 @@ def publish_into_layout(
     padding: int = DEFAULT_PADDING,
     user: str = "",
     settings: dict[str, Any] | None = None,
+    element: str = "",
 ) -> tuple[Path, int]:
     """Publish *source_path* (a single file) into *dest_folder*.
+
+    With *element* it is about one element of a shot: vNNN/<base>_vNNN_<element>.ext, with a LIVE of its own.
+    The elements of a task share its numbers, so that a version tells one moment of the task.
 
     1. The source is written as an immutable vNNN/<base>_vNNN.ext (temp + rename).
     2. LIVE is derived in live/: USD pointer layer, copy + .flux.json, or .link.
@@ -155,11 +159,17 @@ def publish_into_layout(
     if settings is None:
         settings = lp.load_storage_settings(dest_folder)
 
-    first = highest_flat_version(dest_folder, base_name, ext) + 1
-    version_path, ver = lp.write_version(source_path, dest_folder, base_name, ext, first, padding)
+    if element:
+        versions = [number for number, _folder in version_dirs(dest_folder)]
+        first = max(versions, default=0) + 1
+        ending = f"_{element}{ext}"
+    else:
+        first = highest_flat_version(dest_folder, base_name, ext) + 1
+        ending = ext
+    version_path, ver = lp.write_version(source_path, dest_folder, base_name, ending, first, padding)
 
     mode = lp.classify(ext, lp.path_size(version_path), settings=settings)
-    live = lp.write_live(dest_folder, base_name, ext, version_path, ver, mode, user=user, padding=padding)
+    live = lp.write_live(dest_folder, base_name, ending, version_path, ver, mode, user=user, padding=padding)
     if live is None or live.name.endswith(lp.LINK_SUFFIX):
         return version_path, ver
     return live, ver

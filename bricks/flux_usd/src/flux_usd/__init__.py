@@ -26,7 +26,7 @@ from flux_usd.core.reports import (
     Removal,
     UsdFileError,
 )
-from flux_usd.core.shot_plan import SHOT_ORDER, Element, ShotPlan
+from flux_usd.core.shot_plan import SHOT_ORDER, Element, ShotPlan, shot_prim_of
 from flux_usd.services.assembly.assembly import build_assembly
 from flux_usd.services.assembly.component import build_component
 from flux_usd.services.assembly.render import RENDER_SETTINGS, build_render
@@ -70,4 +70,5 @@ __all__ = [
     "inspect_file",
     "merge_levels",
     "read_render_changes",
+    "shot_prim_of",
 ]
