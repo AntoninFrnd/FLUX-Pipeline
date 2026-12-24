@@ -60,7 +60,9 @@ def textured_look(texture, color_space=""):
 class PublishedDepartmentTests(UsdPublishTestCase):
     def publish_hero(self):
         body = self.publish_text("model", model())
-        skin = self.publish_text("rig", rig(), loaded=[body.file])
+        # A stage on live reads the pointer, then the version behind it.
+        pointer = next((body.file.parent.parent / "live").glob("*.usd"))
+        skin = self.publish_text("rig", rig(), loaded=[pointer, body.file])
         return body, skin, self.publish_text("look", look(), loaded=[body.file, skin.file])
 
     def test_model_rig_and_look_are_in_the_asset(self):

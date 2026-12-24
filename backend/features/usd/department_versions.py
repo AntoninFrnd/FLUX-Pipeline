@@ -16,7 +16,7 @@ from pathlib import Path
 from core.publish_store import publish_layout
 from core.tokens_store import load_tokens
 from flux_naming import layout
-from flux_naming.naming import FileTokens, build_filename, get_base_name, project_token
+from flux_naming.naming import FileTokens, build_filename, get_base_name, parse_version, project_token
 from flux_naming.tokens import default_task, type_of_name
 from flux_runtime.logs import get_logger
 from flux_usd import UsdFileError
@@ -74,7 +74,8 @@ def find_made_on(project: Path, name: str, department: str, loaded: Iterable[str
         versions: list[str] = []
         for file in files:
             version = file.parent.name
-            if file.parent.parent != folder:
+            # The scene also reads the `live/` pointer, which names no version.
+            if file.parent.parent != folder or parse_version(version) is None:
                 continue
             published = version_file(project, asset, source, version)
             if published is not None and published.resolve() == file:
