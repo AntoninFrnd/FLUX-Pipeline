@@ -59,7 +59,7 @@ USEFUL_FUNCTIONS = (
     "features.activity.api:log_event",
     "features.importer.api:list_folders",
     "features.importer.api:list_files_immediate",
-    "features.usd_assembler.component_auto:refresh_from_publish_folder",
+    "features.usd.publish_hooks:refresh_asset",
     "features.usd_assembler.shot_stage:refresh_from_publish_folder",
     "core.dcc_identity:running_pids",
 )

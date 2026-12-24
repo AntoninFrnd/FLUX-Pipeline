@@ -50,7 +50,7 @@ _TOOL_KEY = "flux_proxy_tool"
 # source did not change (2: the skin binding follows the proxy, 2026-09-18;
 # 3: flux:srcPoint for the RIG department's weights, ADR 0034).
 _TOOL_TAG = "flux-usd-proxy/3"
-# Per proxy point, the index of the render point it stands for (read by rig_skin).
+# Per proxy point, the index of the render point it stands for.
 PROXY_SOURCE_PRIMVAR = "flux:srcPoint"
 
 
@@ -365,7 +365,7 @@ def generate_proxy(
         dst_stage = Usd.Stage.CreateNew(str(dst))
     dst_layer = dst_stage.GetRootLayer()
     rel = os.path.relpath(str(src_usd), str(dst.parent)).replace("\\", "/")
-    dst_layer.subLayerPaths = [rel]
+    dst_layer.subLayerPaths = [rel if rel.startswith("../") else f"./{rel}"]
 
     default_prim = src_stage.GetDefaultPrim()
     if default_prim and default_prim.IsValid():

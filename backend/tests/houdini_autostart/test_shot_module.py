@@ -6,7 +6,7 @@ from __future__ import annotations
 import unittest
 
 from dcc.houdini.hda import flux_shot_switch_hda
-from tests.houdini_autostart.test_importer_component import _Node
+from tests.houdini_autostart.test_importer_offline import _Node
 
 SHOT = {"seq": "001", "shot": "0010", "live": "/p/live/proj_sq001_sh0010_stage_live.usda",
         "versions": ["v001"], "files": {"v001": "/p/v001.usda"}, "range": [1001, 1100], "fps": 24.0}

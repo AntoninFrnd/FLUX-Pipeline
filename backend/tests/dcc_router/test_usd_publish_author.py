@@ -16,7 +16,6 @@ from fastapi.testclient import TestClient
 from routers import dcc as dcc_router
 
 GEO = "proj_char_david_geo_modeling_main"
-LOOK = "proj_char_david_shading_lookdev_main"
 PUBLISHED = {"ok": True, "version": "v001", "root": "r", "folder": "f", "materials": [], "bindings": 0, "warnings": []}
 
 
@@ -39,16 +38,9 @@ class UsdPublishAuthor(unittest.TestCase):
         self._check("houdini/export-usd", {"asset": "david", "filename": GEO},
                     "dcc.houdini.houdini_usd_light_export.run_light_export")
 
-    def test_houdini_look(self) -> None:
-        self._check("houdini/export-usd-look", {"filename": LOOK},
-                    "dcc.houdini.houdini_usd_look_export.run_look_export")
-
     def test_maya_light(self) -> None:
         self._patch("features.usd.api.light_asset_from_dict")
         self._check("maya/export-usd", {"asset": "david", "filename": GEO}, "features.usd.api.publish_light_asset")
-
-    def test_maya_look(self) -> None:
-        self._check("maya/export-usd-look", {"filename": LOOK}, "features.usd.api.publish_look_asset")
 
     def _check(self, route: str, body: dict[str, Any], publish_function: str) -> None:
         publish = self._patch(publish_function, return_value=PUBLISHED)
@@ -70,7 +62,7 @@ class UsdPublishAuthor(unittest.TestCase):
 def _maya_writes_its_envelope(command: str, **_: object) -> str:
     """Stand in for Maya: the export worked, its answer is in the file named by the command."""
     result_path = re.findall(r"r'([^']+\.json)'", command)[0]
-    Path(result_path).write_text(json.dumps({"ok": True, "asset": {"asset": "david"}, "usd": "look.usda"}), "utf-8")
+    Path(result_path).write_text(json.dumps({"ok": True, "asset": {"asset": "david"}}), "utf-8")
     return "ok"
 
 

@@ -20,23 +20,23 @@ from pathlib import Path
 
 from core.publish_store import publish_layout
 from core.publish_store.live_pointer import TMP_PREFIX
-from core.tokens_store import load_tokens
-from flux_naming import layout
-from flux_naming.constants import LIVE_LABEL, PRODUCT_COMPONENT
-from flux_naming.naming import FileTokens, build_filename, build_product_filename, get_base_name, project_token
-from flux_naming.tokens import default_task, type_of_name
+from flux_naming.constants import LIVE_LABEL
+from flux_naming.naming import FileTokens
 from flux_runtime.files import retry_refused
 from flux_runtime.logs import get_logger
 from flux_usd import BuildReport, ComponentPlan, Finding, Level, UsdFileError, build_component
 from pxr import Sdf, Tf, Vt
 
+from features.usd.component_file import asset_tokens, component_file
+from features.usd.department_versions import (
+    STEPS,
+    USD_FORMAT,
+    department_line,
+    read_made_on,
+    version_file,
+)
+
 log = get_logger(__name__)
-
-MAIN_ASSEMBLY = "main"
-USD_FORMAT = "usd"
-
-# The step where each department of the asset publishes.
-_STEPS = {"geometry": "geo", "rig": "rig", "groom": "groom", "look": "shading"}
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,7 @@ def assemble_asset(project: Path, name: str) -> BuildReport:
     changed on disk. Raises ValueError when the project does not know the asset, UsdFileError when a file cannot be
     written.
     """
-    asset = _asset_tokens(project, name)
+    asset = asset_tokens(project, name)
     while True:
         live = _live_departments(project, asset)
         report = _assemble(project, asset, live)
@@ -73,37 +73,17 @@ def assemble_asset(project: Path, name: str) -> BuildReport:
 
 def component_state(project: Path, name: str) -> ComponentState | None:
     """What the component of the asset *name* holds and waits for, None when it was never written."""
-    return _read_state(_component_file(project, _asset_tokens(project, name)))
+    return _read_state(component_file(project, asset_tokens(project, name)))
 
 
 # ── Where things are ───────────────────────────────────────────────────────────
 
 
-def _asset_tokens(project: Path, name: str) -> FileTokens:
-    asset_type = type_of_name(load_tokens(project), name)
-    if asset_type is None:
-        raise ValueError(f"unknown asset in {project.name}: {name}")
-    return {"project": project_token(project), "type": asset_type, "name": name}
-
-
-def _component_file(project: Path, asset: FileTokens) -> Path:
-    base = get_base_name(build_product_filename(asset, PRODUCT_COMPONENT))
-    folder = layout.product_dir(project, asset, PRODUCT_COMPONENT) / MAIN_ASSEMBLY
-    return folder / f"{base}_{MAIN_ASSEMBLY}.usda"
-
-
-def _department_line(project: Path, asset: FileTokens, department: str) -> tuple[Path, str]:
-    """The folder that holds the versions of *department*, and the base of their names."""
-    step = _STEPS[department]
-    tokens = {**asset, "step": step, "task": default_task(load_tokens(project), step)}
-    return layout.variant_dir(project, tokens), get_base_name(build_filename(tokens))
-
-
 def _live_departments(project: Path, asset: FileTokens) -> dict[str, _Published]:
     """The live file of each department that has published."""
     live: dict[str, _Published] = {}
-    for department in _STEPS:
-        folder, base = _department_line(project, asset, department)
+    for department in STEPS:
+        folder, base = department_line(project, asset, department)
         file = publish_layout.find_live_file(folder, base, USD_FORMAT)
         if file is not None:
             # A damaged pointer names no version: it still goes to the build, which says that it cannot be read.
@@ -120,10 +100,11 @@ def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> 
         message = "no model is published yet: there is nothing to assemble"
         return BuildReport([], [Finding(Level.WARNING, "noGeometry", asset["name"], message)])
 
-    component = _component_file(project, asset)
+    component = component_file(project, asset)
     files = {department: published.file for department, published in live.items()}
     versions = {department: published.version for department, published in live.items()}
-    report = _write_component(_plan(asset, component, files), component, ComponentState(versions))
+    plan = _plan(asset, component, files, _made_on(project, asset, versions))
+    report = _write_component(plan, component, ComponentState(versions))
     if report.files:
         return report
     return _hold(project, asset, report.findings)
@@ -131,15 +112,14 @@ def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published]) -> 
 
 def _hold(project: Path, asset: FileTokens, findings: list[Finding]) -> BuildReport:
     """Write the component with the versions that last went together; *findings* say why the live ones do not."""
-    component = _component_file(project, asset)
+    component = component_file(project, asset)
     state = _read_state(component)
     if state is None:
         return BuildReport([], findings)
 
     files: dict[str, Path] = {}
     for department, version in state.versions.items():
-        folder, base = _department_line(project, asset, department)
-        file = publish_layout.find_version_file(folder, base, version, USD_FORMAT)
+        file = version_file(project, asset, department, version)
         if file is None:
             log.warning("%s cannot be held: %s of %s is gone", component.name, version, department)
             return BuildReport([], findings)
@@ -147,12 +127,36 @@ def _hold(project: Path, asset: FileTokens, findings: list[Finding]) -> BuildRep
 
     waiting = [f"{finding.code}: {finding.message}" for finding in findings if finding.level is Level.BLOCKING]
     # These versions did go together: a check added since then must not leave the broken ones on screen.
-    plan = _plan(asset, component, files, use_now=True)
+    plan = _plan(asset, component, files, _made_on(project, asset, state.versions), use_now=True)
     held = _write_component(plan, component, ComponentState(state.versions, waiting))
     return BuildReport(held.files, findings)
 
 
-def _plan(asset: FileTokens, component: Path, files: dict[str, Path], *, use_now: bool = False) -> ComponentPlan:
+def _made_on(project: Path, asset: FileTokens, versions: dict[str, str]) -> dict[str, dict[str, Path]]:
+    """For each department, the version files it was made on. One that is gone is left out: it cannot be compared."""
+    made_on: dict[str, dict[str, Path]] = {}
+    for department, version in versions.items():
+        file = version_file(project, asset, department, version)
+        if file is None:
+            continue
+        sources: dict[str, Path] = {}
+        for source, source_version in read_made_on(file).items():
+            source_file = version_file(project, asset, source, source_version)
+            if source_file is not None:
+                sources[source] = source_file
+        if sources:
+            made_on[department] = sources
+    return made_on
+
+
+def _plan(
+    asset: FileTokens,
+    component: Path,
+    files: dict[str, Path],
+    made_on: dict[str, dict[str, Path]],
+    *,
+    use_now: bool = False,
+) -> ComponentPlan:
     return ComponentPlan(
         name=asset["name"],
         file_stem=component.stem,
@@ -160,6 +164,7 @@ def _plan(asset: FileTokens, component: Path, files: dict[str, Path], *, use_now
         rig=files.get("rig"),
         groom=files.get("groom"),
         look=files.get("look"),
+        made_on=made_on,
         use_now=use_now,
     )
 

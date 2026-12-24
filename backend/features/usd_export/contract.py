@@ -32,7 +32,7 @@ class MeshData:
     uvs: list[tuple[float, float]] = field(default_factory=list)
     uv_indices: list[int] = field(default_factory=list)
     # Full DCC path of the mesh ("|grp|body" in Maya), used only to tell apart two
-    # meshes with the same leaf name (see mesh_prim_names). "" = unknown.
+    # meshes with the same leaf name. "" = unknown.
     path: str = ""
     # Name of the UV primvar ("st" = USD convention, read by UsdPreviewSurface; "uv"
     # for a Houdini-only pipe). Attribute renamer of the Publisher (2026-09-26).
@@ -45,9 +45,6 @@ class MeshData:
     # Extra primvars (Maya color sets...): {"name", "type": "color3f"|"float3"|"float",
     # "interpolation": "faceVarying"|"vertex"|..., "values": [...]}.
     primvars: list[dict] = field(default_factory=list)
-    # RIG department (ADR 0034): only the skin binding is authored, as an "over" on the
-    # mesh the model department defines. points / topology stay for matching only.
-    skin_only: bool = False
     # Where the mesh stands in the scene (world matrix). points stay in the space of the
     # mesh: the skin weights and geom_bind_transform are relative to them. None = at the origin.
     transform: Mat4 | None = None
@@ -172,7 +169,6 @@ def light_asset_from_dict(d: dict) -> LightAsset:
             normals=[tuple(n) for n in m.get("normals", [])],
             subdivision_scheme=str(m.get("subdivision_scheme") or ""),
             primvars=[dict(pv) for pv in m.get("primvars", [])],
-            skin_only=bool(m.get("skin_only", False)),
             transform=tuple(m["transform"]) if m.get("transform") else None,
         )
         for m in d.get("meshes", [])
@@ -258,50 +254,6 @@ def filter_animated_joints(
         if moves:
             animated.append(joint)
     return animated
-
-
-def _path_segments(path: str) -> list[str]:
-    """DCC path -> segments without namespaces ("|ns:grp|body" / "/grp/body")."""
-    return [seg.rsplit(":", 1)[-1] for seg in path.replace("|", "/").split("/") if seg]
-
-
-def mesh_prim_names(items: list[tuple[str, str]], sanitize) -> list[str]:
-    """Prim names under geo/render for meshes given as (leaf name, DCC path).
-
-    Shared by the model layer and the look layer so a binding lands on the right mesh.
-    A unique leaf name is kept as is. Meshes sharing a leaf name take the shortest
-    unique tail of their path, joined by "_" ("|charA|body" -> "charA_body"). Without
-    a usable path, "_2", "_3"... are appended in order (never overwrite a mesh).
-    """
-    leaves = [sanitize(name) for name, _ in items]
-    out = list(leaves)
-    groups: dict[str, list[int]] = {}
-    for i, leaf in enumerate(leaves):
-        groups.setdefault(leaf, []).append(i)
-    taken = {leaf for leaf, idx in groups.items() if len(idx) == 1}
-    for leaf, idx in groups.items():
-        if len(idx) < 2:
-            continue
-        segs = {i: _path_segments(items[i][1]) for i in idx}
-        depth = max((len(v) for v in segs.values()), default=0)
-        chosen: dict[int, str] = {}
-        for k in range(2, depth + 1):
-            names = {i: sanitize("_".join(segs[i][-k:])) for i in idx if len(segs[i]) >= k}
-            if len(names) == len(idx) and len(set(names.values())) == len(idx):
-                chosen = names
-                break
-        n = 1
-        for i in idx:
-            name = chosen.get(i)
-            if not name or name in taken:
-                name = leaf if n == 1 else f"{leaf}_{n}"
-                while name in taken:
-                    n += 1
-                    name = f"{leaf}_{n}"
-                n += 1
-            taken.add(name)
-            out[i] = name
-    return out
 
 
 # ── ANIM department helpers (2026-09-26). Pure python: Maya runs them. ────────
@@ -434,126 +386,3 @@ def reduce_samples(anim: "AnimData", *, eps_angle: float = 1e-4, eps_lin: float 
         translations=anim.translations if anim.translations_static else [anim.translations[i] for i in pick],
         scales=anim.scales if anim.scales_static else [anim.scales[i] for i in pick],
     )
-
-
-# ── RIG department helper: compact skin weights (ADR 0034). Pure python. ──────────
-
-def compact_weights(
-    influence_joints: list[int],
-    weights_flat: list[float],
-    num_points: int,
-    *,
-    max_influences: int = 0,
-    threshold: float = 1e-4,
-) -> tuple[list[int], list[float], int]:
-    """Dense DCC weights (one value per influence per point, vertex-major) ->
-    UsdSkel arrays keeping only the influences that matter.
-
-    *influence_joints* maps each DCC influence to its skeleton joint index (-1 = not in
-    the skeleton, its weight is dropped). Per point,
-    weights under *threshold* are dropped, the strongest *max_influences* kept (0 = all
-    non-zero) and the rest renormalised to sum 1. Every point gets the same element
-    size (UsdSkel constant elementSize), padded with joint 0 / weight 0.
-    Returns (joint_indices, joint_weights, element_size).
-    """
-    n_inf = len(influence_joints)
-    if n_inf == 0 or num_points == 0:
-        return [], [], 0
-    try:
-        import numpy  # noqa: F401  (Maya and the backend both ship it)
-    except ImportError:
-        return _compact_weights_py(influence_joints, weights_flat, num_points,
-                                   max_influences=max_influences, threshold=threshold)
-    return _compact_weights_np(influence_joints, weights_flat, num_points,
-                               max_influences=max_influences, threshold=threshold)
-
-
-def _compact_weights_py(influence_joints, weights_flat, num_points, *, max_influences=0, threshold=1e-4):
-    """Pure python compact_weights (fallback without numpy, reference of the tests)."""
-    n_inf = len(influence_joints)
-    rows: list[list[tuple[int, float]]] = []
-    size = 1
-    for p in range(num_points):
-        base = p * n_inf
-        pairs = [(influence_joints[i], float(weights_flat[base + i]))
-                 for i in range(n_inf)
-                 if influence_joints[i] >= 0 and float(weights_flat[base + i]) > threshold]
-        # Two DCC influences on one joint (duplicate mapping): merge them.
-        merged: dict[int, float] = {}
-        for j, w in pairs:
-            merged[j] = merged.get(j, 0.0) + w
-        pairs = sorted(merged.items(), key=lambda jw: -jw[1])
-        if max_influences > 0:
-            pairs = pairs[:max_influences]
-        total = sum(w for _, w in pairs)
-        if total > 0:
-            pairs = [(j, w / total) for j, w in pairs]
-        rows.append(pairs)
-        size = max(size, len(pairs))
-    indices: list[int] = []
-    weights: list[float] = []
-    for pairs in rows:
-        pad = size - len(pairs)
-        indices.extend([j for j, _ in pairs] + [0] * pad)
-        weights.extend([w for _, w in pairs] + [0.0] * pad)
-    return indices, weights, size
-
-
-_COMPACT_CHUNK = 20000   # points per block: bounds the memory of a 300k points x 200 influences skin
-
-
-def _compact_weights_np(influence_joints, weights_flat, num_points, *, max_influences=0, threshold=1e-4):
-    """compact_weights with numpy. Same result; with two influences on one joint AND
-    exactly equal weights, the order of those equal weights may differ.
-
-    A rig mesh can hold 325k points x 172 influences (56M weights): the pure python
-    loop took 11 s per mesh and over 1 GB, long enough for FLUX to call Maya frozen."""
-    import numpy as np
-
-    n_inf = len(influence_joints)
-    infl = np.asarray(influence_joints, dtype=np.int64)
-    if isinstance(weights_flat, np.ndarray):
-        dense = weights_flat.reshape(num_points, n_inf)
-    else:
-        dense = np.fromiter(weights_flat, dtype=np.float64, count=num_points * n_inf).reshape(num_points, n_inf)
-    # Merge the influences mapped to one joint, in order of first appearance (the pure
-    # version merges per point in influence order: same tie order).
-    kept = np.nonzero(infl >= 0)[0]
-    joints, first = np.unique(infl[kept], return_index=True)
-    order = np.argsort(first, kind="stable")
-    joints = joints[order]
-    col_of = {int(j): c for c, j in enumerate(joints)}
-    cols = np.array([col_of[int(infl[i])] for i in kept], dtype=np.int64)
-    if len(joints) == 0:
-        return [0] * num_points, [0.0] * num_points, 1
-
-    blocks = []
-    size = 1
-    for start in range(0, num_points, _COMPACT_CHUNK):
-        w = dense[start:start + _COMPACT_CHUNK, kept]
-        w = np.where(w > threshold, w, 0.0)
-        merged = np.zeros((w.shape[0], len(joints)), dtype=np.float64)
-        if len(cols) == len(joints):        # one influence per joint (usual): columns move
-            merged[:, cols] = w
-        else:                               # duplicate mapping: sum into the joint column
-            np.add.at(merged.T, cols, w.T)
-        rank = np.argsort(-merged, axis=1, kind="stable")
-        vals = np.take_along_axis(merged, rank, axis=1)
-        count = (vals > 0).sum(axis=1)
-        if max_influences > 0:
-            count = np.minimum(count, max_influences)
-        size = max(size, int(count.max()) if count.size else 1)
-        blocks.append((rank, vals, count))
-
-    out_idx, out_w = [], []
-    for rank, vals, count in blocks:
-        rank, vals = rank[:, :size], vals[:, :size].copy()
-        keep = np.arange(size)[None, :] < count[:, None]
-        vals[~keep] = 0.0
-        total = vals.sum(axis=1, keepdims=True)
-        vals = np.divide(vals, total, out=np.zeros_like(vals), where=total > 0)
-        idx = np.where(keep, joints[rank], 0)
-        out_idx.append(idx.reshape(-1))
-        out_w.append(vals.reshape(-1))
-    return (np.concatenate(out_idx).astype(int).tolist(),
-            np.concatenate(out_w).astype(float).tolist(), size)

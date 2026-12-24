@@ -1307,14 +1307,14 @@ function AssetsPicker({ state, setState, entityKind, entity, title, project }: {
   )
 }
 
-// Published USD versions of an asset, cached for the session (one GET per asset).
+// Published USD versions of a decor (an asset has none: it follows live), cached for the session (one GET per asset).
 const _versionsCache = new Map<string, Promise<string[]>>()
 export function assetUsdVersions(project: string, name: string): Promise<string[]> {
   const key = `${project}/${name}`
   let hit = _versionsCache.get(key)
   if (!hit) {
     hit = api.getUsdAsset(project, name)
-      .then(info => info.component?.versions ?? info.assembly?.versions ?? [])
+      .then(info => info.assembly?.versions ?? [])
       .catch(() => [])
     _versionsCache.set(key, hit)
   }

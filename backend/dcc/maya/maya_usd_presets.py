@@ -2,22 +2,17 @@
 # (2026-09-26, ADR 0034). Runs INSIDE Maya (Python 3.10), pxr-free: it fills the
 # features.usd_export contract, the FLUX backend authors the USD.
 #
-#   model : the meshes only (points, faces, normals, UVs, color sets). No skeleton,
-#           no skin, no material. Nothing to export = error.
-#   rig   : the skeleton(s) in a neutral rest pose (skinCluster bind pose, or the
-#           controllers set to 0) + the skin weights of the meshes it deforms.
 #   anim  : the rotations of the joints that move (translations of the root motion
 #           as an option), baked per frame then reduced WITHOUT changing the motion,
 #           smooth or step (held keys).
 #   camera: the shot cameras (2026-09-27, shot LAYOUT), world transform + focal
 #           baked per frame when they move.
 #   light : the shot lights (shot LIGHT), world transform + intensity baked per frame.
+# A model, a rig and a look go through the export of Maya itself (maya_usd_native_export).
 # The preview (maya_usd_preview) lists what each preset would take, with the same
 # scene sweeps as the export.
 
 from __future__ import annotations
-
-from contextlib import contextmanager
 
 from core.logger import get_logger
 
@@ -25,19 +20,11 @@ log = get_logger(__name__)
 
 try:
     import maya.api.OpenMaya as om           # type: ignore[import]
-    import maya.api.OpenMayaAnim as oma      # type: ignore[import]
     import maya.cmds as cmds                 # type: ignore[import]
     _IN_MAYA = True
 except ImportError:                          # pragma: no cover - outside Maya
-    om = oma = cmds = None                   # type: ignore[assignment]
+    om = cmds = None                   # type: ignore[assignment]
     _IN_MAYA = False
-
-# Channels reset to find the neutral pose of a rig ("ctrls a 0").
-_CTRL_DEFAULTS = {
-    "translateX": 0.0, "translateY": 0.0, "translateZ": 0.0,
-    "rotateX": 0.0, "rotateY": 0.0, "rotateZ": 0.0,
-    "scaleX": 1.0, "scaleY": 1.0, "scaleZ": 1.0,
-}
 
 
 class PresetError(RuntimeError):
@@ -144,11 +131,6 @@ def skin_cluster(mesh: str) -> str | None:
     return skins[0] if skins else None
 
 
-# UsdSkel gives every point of a mesh the same influence count: one noisy vertex with
-# 69 weights made a 325k points mesh write 22M indices. 8 = usual rig budget (0 = all).
-DEFAULT_MAX_INFLUENCES = 8
-
-
 def skins_of(joints: list[str]) -> list[tuple[str, str]]:
     """(mesh transform, skinCluster) for every skin driven by one of *joints*.
 
@@ -207,234 +189,6 @@ def _shape(mesh: str) -> str:
 
 def _m16(values) -> tuple:
     return tuple(float(v) for v in values)
-
-
-@contextmanager
-def envelope_off(skin: str | None):
-    """Read a skinned mesh BEFORE its skinCluster (the rest shape UsdSkel expects)."""
-    if not skin:
-        yield
-        return
-    plug = f"{skin}.envelope"
-    try:
-        value = cmds.getAttr(plug)
-        cmds.setAttr(plug, 0.0)
-    except Exception as exc:        # locked / connected envelope: deformed shape, said
-        log.warning("%s: enveloppe du skin non modifiable (%s), forme lue deformee", skin, exc)
-        yield
-        return
-    try:
-        yield
-    finally:
-        cmds.setAttr(plug, value)
-
-
-@contextmanager
-def controllers_at_zero():
-    """Controllers' translate / rotate at 0 and scale at 1 while inside (locked or
-    driven channels are left alone), then every value put back."""
-    saved: list[tuple[str, object]] = []
-    try:
-        for ctrl in controllers():
-            for attr, value in _CTRL_DEFAULTS.items():
-                plug = f"{ctrl}.{attr}"
-                try:
-                    if not cmds.getAttr(plug, settable=True):
-                        continue
-                    saved.append((plug, cmds.getAttr(plug)))
-                    cmds.setAttr(plug, value)
-                except Exception:   # noqa: BLE001 - a missing / odd channel is skipped
-                    continue
-        yield len({p.split(".", 1)[0] for p, _ in saved})
-    finally:
-        for plug, value in reversed(saved):
-            try:
-                cmds.setAttr(plug, value)
-            except Exception:       # noqa: BLE001
-                log.warning("valeur non remise : %s", plug)
-        cmds.currentTime(cmds.currentTime(query=True), edit=True)   # re-evaluate the keys
-
-
-# ── model ─────────────────────────────────────────────────────────────────────────
-
-def _mesh_data(mesh: str, opts: dict):
-    """Geometry of one mesh, read before any skin: points, faces, faceVarying normals
-    (hard edges kept), UVs, color sets. The names come from the attribute renamer."""
-    from features.usd.api import MeshData
-
-    renames = {str(k): str(v).strip() for k, v in (opts.get("renames") or {}).items() if str(v).strip()}
-    skin = skin_cluster(mesh)
-    with envelope_off(skin):
-        fn = om.MFnMesh(_dag(_shape(mesh)))
-        pts = fn.getPoints(om.MSpace.kObject)
-        counts, indices = fn.getVertices()
-        data = MeshData(
-            name=_short(mesh), path=mesh,
-            points=[(p.x, p.y, p.z) for p in pts],
-            face_vertex_counts=[int(c) for c in counts],
-            face_vertex_indices=[int(i) for i in indices],
-            subdivision_scheme=str(opts.get("subdivision_scheme") or "none"),
-            transform=_m16(_dag(mesh).inclusiveMatrix()),
-        )
-        if opts.get("normals", True):
-            normals = fn.getNormals(om.MSpace.kObject)
-            _ncounts, nids = fn.getNormalIds()
-            data.normals = [(normals[i].x, normals[i].y, normals[i].z) for i in nids]
-        if opts.get("uv", True):
-            try:
-                us, vs = fn.getUVs()
-                _uv_counts, uv_ids = fn.getAssignedUVs()
-                if len(uv_ids) == len(data.face_vertex_indices):
-                    data.uvs = [(float(us[i]), float(vs[i])) for i in range(len(us))]
-                    data.uv_indices = [int(x) for x in uv_ids]
-                    data.uv_name = renames.get("st", "st")
-                else:
-                    log.warning("%s: UV incompletes (faces sans UV), UV non exportees", data.name)
-            except Exception as exc:    # noqa: BLE001
-                log.warning("%s: lecture des UV impossible : %s", data.name, exc)
-        if opts.get("color_sets", False):
-            for cs in fn.getColorSetNames() or []:
-                try:
-                    cols = fn.getFaceVertexColors(cs)
-                except Exception as exc:    # noqa: BLE001
-                    log.warning("%s: color set %s illisible : %s", data.name, cs, exc)
-                    continue
-                values = [(max(c.r, 0.0), max(c.g, 0.0), max(c.b, 0.0)) for c in cols]
-                if len(values) != len(data.face_vertex_indices):
-                    continue
-                data.primvars.append({"name": renames.get(cs, cs), "type": "color3f",
-                                      "interpolation": "faceVarying", "values": values})
-    return data
-
-
-def model_asset(asset: str, scope: str, opts: dict, root: str | None = None):
-    from features.usd.api import LightAsset, SkeletonData
-
-    meshes = mesh_transforms(scope, root)
-    if not meshes:
-        where = "dans la selection" if scope == "selection" else "dans la scene"
-        raise PresetError(f"aucune geometrie {where} : rien n'est exporte")
-    data = [_mesh_data(m, opts) for m in meshes]
-    log.info("model: %d mesh(es), %d points", len(data), sum(len(d.points) for d in data))
-    return LightAsset(asset=asset, skeleton=SkeletonData([], [], []), meshes=data)
-
-
-# ── rig ───────────────────────────────────────────────────────────────────────────
-
-def _bind_worlds(pairs: list[tuple[str, str]]) -> dict[str, "om.MMatrix"]:
-    """Joint -> world bind matrix (inverse bindPreMatrix) from every skinCluster."""
-    out: dict = {}
-    for _mesh, skin in pairs:
-        fn = oma.MFnSkinCluster(_dag_node(skin))
-        for dp in fn.influenceObjects():
-            dag = dp.fullPathName()
-            if dag in out:
-                continue
-            logical = fn.indexForInfluenceObject(dp)
-            out[dag] = om.MMatrix(cmds.getAttr(f"{skin}.bindPreMatrix[{logical}]")).inverse()
-    return out
-
-
-def _dag_node(node: str):
-    sel = om.MSelectionList()
-    sel.add(node)
-    return sel.getDependNode(0)
-
-
-def _locals_from_worlds(joints: list[str], worlds: dict) -> list[tuple]:
-    """Local matrices from world ones (Maya row vectors: local = world * parent^-1)."""
-    out = []
-    for dag in joints:
-        parent = dag.rsplit("|", 1)[0]
-        pw = worlds.get(parent)
-        if pw is None:
-            pw = om.MMatrix(_m16(cmds.getAttr(f"{dag}.parentMatrix[0]")))
-        out.append(_m16(worlds[dag] * pw.inverse()))
-    return out
-
-
-def _skin_weights(mesh: str, skin: str, joint_index: dict[str, int], opts: dict):
-    """MeshData carrying the compacted weights of one skinned mesh (+ rest points to
-    find its model mesh)."""
-    from features.usd.api import MeshData, compact_weights
-
-    with envelope_off(skin):
-        pts = om.MFnMesh(_dag(_shape(mesh))).getPoints(om.MSpace.kObject)
-    fn = oma.MFnSkinCluster(_dag_node(skin))
-    comp = om.MFnSingleIndexedComponent().create(om.MFn.kMeshVertComponent)
-    om.MFnSingleIndexedComponent(comp).addElements(list(range(len(pts))))
-    weights, _n = fn.getWeights(_dag(_shape(mesh)), comp)
-    infl = []
-    for dp in fn.influenceObjects():
-        j = joint_index.get(dp.fullPathName(), -1)
-        if j < 0:
-            log.warning("%s: influence %s hors du squelette exporte, poids ignores",
-                        _short(mesh), _short(dp.fullPathName()))
-        infl.append(j)
-    idx, wts, size = compact_weights(
-        infl, list(weights), len(pts),
-        max_influences=int(opts.get("max_influences", DEFAULT_MAX_INFLUENCES) or 0),
-        threshold=float(opts.get("weight_threshold") or 1e-4))
-    return MeshData(
-        name=_short(mesh), path=mesh, points=[(p.x, p.y, p.z) for p in pts],
-        face_vertex_counts=[], face_vertex_indices=[],
-        joint_indices=idx, joint_weights=wts, influences_per_point=size,
-        geom_bind_transform=_m16(cmds.getAttr(f"{skin}.geomMatrix")), skin_only=True,
-    )
-
-
-def rig_asset(asset: str, scope: str, opts: dict, root: str | None = None):
-    """Skeleton in its neutral rest pose + the skin weights of the meshes it deforms.
-
-    rest_pose: "bind" (skinCluster bind pose, joints outside the skin keep their
-    current local pose), "zero_ctrls" (controllers at 0) or "current" (this frame).
-    The bind transforms always come from the skinCluster (skinning stays exact)."""
-    from features.usd.api import LightAsset, SkeletonData
-
-    found = scoped_joints(scope, root)
-    # Selected meshes decide which skins go (2026-09-27: one mesh selected, but all
-    # 94 skins of the rig were read and Maya froze). Their skeleton comes from their
-    # skinClusters' influences when no joint is selected; the whole chain still goes.
-    picked = set(mesh_transforms(scope, root)) if scope == "selection" or root else set()
-    picked_skins = [(m, sk) for m in picked for sk in [skin_cluster(m)] if sk]
-    if not found and picked_skins:
-        found = [_long(i) for _, sk in picked_skins
-                 for i in (cmds.skinCluster(sk, query=True, influence=True) or [])
-                 if cmds.nodeType(i) == "joint"]
-    if not found:
-        where = "dans la selection" if scope == "selection" else "dans la scene"
-        raise PresetError(f"aucun joint {where} : selectionne le squelette, son groupe ou un mesh skinne")
-    joints = [j for r in skeleton_roots(found) for j in joint_chain(r)]
-    tokens = joint_tokens(joints)
-    pairs = skins_of(joints)
-    if picked:
-        pairs = [(m, sk) for m, sk in pairs if m in picked]
-    bind = _bind_worlds(pairs)
-    mode = str(opts.get("rest_pose") or "bind")
-
-    def _current_worlds() -> dict:
-        return {j: om.MMatrix(_m16(cmds.getAttr(f"{j}.worldMatrix[0]"))) for j in joints}
-
-    if mode == "zero_ctrls":
-        with controllers_at_zero() as n_ctrls:
-            worlds = _current_worlds()
-            rest = _locals_from_worlds(joints, worlds)   # parents read while still at 0
-        log.info("rig: pose neutre = %d controleur(s) a 0", n_ctrls)
-    elif mode == "current":
-        worlds = _current_worlds()
-        rest = [_m16(cmds.getAttr(f"{j}.matrix")) for j in joints]
-    else:
-        current = _current_worlds()
-        worlds = {j: bind.get(j, current[j]) for j in joints}
-        rest = _locals_from_worlds(joints, worlds)
-    bind_transforms = [_m16(bind.get(j, worlds[j])) for j in joints]
-    skeleton = SkeletonData(joints=tokens, bind_transforms=bind_transforms, rest_transforms=rest)
-
-    index = {j: i for i, j in enumerate(joints)}
-    meshes = [_skin_weights(m, sk, index, opts) for m, sk in pairs] if opts.get("skin", True) else []
-    log.info("rig: %d joint(s) sur %d racine(s), %d mesh(es) skinne(s), pose %s",
-             len(joints), len(skeleton_roots(joints)), len(meshes), mode)
-    return LightAsset(asset=asset, skeleton=skeleton, meshes=meshes)
 
 
 # ── anim ──────────────────────────────────────────────────────────────────────────
@@ -615,17 +369,13 @@ def light_asset(asset: str, scope: str, opts: dict, frame_start: int, frame_end:
 
 def build(preset: str, asset: str, scope: str, opts: dict, frame_start: int | None,
           frame_end: int | None, root: str | None = None):
-    """LightAsset for *preset* ("model" | "rig" | "anim" | "camera" | "light");
+    """LightAsset for *preset* ("anim" | "camera" | "light");
     PresetError says what is wrong."""
     if preset in ("camera", "light"):
         fs = int(frame_start if frame_start is not None else cmds.playbackOptions(query=True, minTime=True))
         fe = int(frame_end if frame_end is not None else cmds.playbackOptions(query=True, maxTime=True))
         maker = camera_asset if preset == "camera" else light_asset
         return maker(asset, scope, opts, fs, fe)
-    if preset == "model":
-        return model_asset(asset, scope, opts, root)
-    if preset == "rig":
-        return rig_asset(asset, scope, opts, root)
     if preset == "anim":
         fs = int(frame_start if frame_start is not None else cmds.playbackOptions(query=True, minTime=True))
         fe = int(frame_end if frame_end is not None else cmds.playbackOptions(query=True, maxTime=True))

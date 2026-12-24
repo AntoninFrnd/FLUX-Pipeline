@@ -9,7 +9,7 @@ door are followed. The DCC plugins, the actions, the routes and the Flows nodes 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from core.publish_store import live_lock, modif_log, publish_layout, resolve
@@ -31,6 +31,8 @@ from flux_publisher import publish_filename as resolve_publish_filename
 from flux_runtime.logs import get_logger
 
 from features.activity.api import log_publish
+from features.publisher import usd_publish
+from features.publisher.usd_publish import SceneExport, UsdPublished, UsdPublishRefusedError, UsdPublishRequest
 from features.usd import api as usd_api
 
 __all__ = [
@@ -38,6 +40,10 @@ __all__ = [
     "DEFAULT_COLOR_OUT",
     "ConformSummary",
     "PublishError",
+    "SceneExport",
+    "UsdPublishRefusedError",
+    "UsdPublishRequest",
+    "UsdPublished",
     "conform_set",
     "copy_publish",
     "destination_preview",
@@ -48,7 +54,9 @@ __all__ = [
     "live_lock_of",
     "log_publish",
     "publish_file",
+    "publish_message",
     "publish_notes",
+    "publish_usd_department",
     "resolve_publish_filename",
 ]
 
@@ -84,6 +92,14 @@ def copy_publish(
     return _publisher().copy_publish(source_path, dest_folder, filename, description, user, project_name, soft)
 
 
+def publish_usd_department(request: UsdPublishRequest, export: Callable[[Path], SceneExport]) -> UsdPublished:
+    """Publish one department of an asset as USD, from what *export* writes in the file it is given.
+
+    See `usd_publish.publish_usd_department` for what it raises.
+    """
+    return usd_publish.publish_usd_department(request, export, _FluxPublishStore(), _journal)
+
+
 def finalize_publish(
     dest_folder: Path,
     base: str,
@@ -111,6 +127,13 @@ def live_lock_of(published: Iterable[str | Path]) -> dict[str, str] | None:
         if lock is not None:
             return {"version": lock.version, "by": lock.by, "reason": lock.reason}
     return None
+
+
+def publish_message(version: str, lock: dict[str, str] | None) -> str:
+    """What the artist reads once *version* is written, under the *lock* that `live_lock_of` answered."""
+    if lock is None:
+        return "Publish réussi"
+    return f"{version} est publiée, live reste sur {lock['version']}, bloquée par {lock['by']}"
 
 
 def destination_preview(

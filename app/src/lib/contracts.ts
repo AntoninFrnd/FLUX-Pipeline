@@ -68,6 +68,8 @@ export interface LiveState {
   lock: LiveLock | null
   can_lock: boolean
   formats: string[]
+  /** Why the assembled asset did not follow the lock or unlock just made. */
+  warnings: string[]
 }
 export interface LockRequest { version: string; reason: string; accept_missing: boolean }
 

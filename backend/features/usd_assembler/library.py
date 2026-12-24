@@ -1,19 +1,18 @@
 # library.py — what already exists in a project for the USD assembler default view
-# (USD_ASSEMBLER_V2 step A2): components (ADR 0023, product usd/component of an asset,
-# ADR 0097 point 3) and decors (assets of type set, product usd/assembly), with their
-# versions, files, broken links and "used by". Reads layers with Sdf only (no stage composition), so a large project lists
-# quickly.
+# (USD_ASSEMBLER_V2 step A2): the assembled assets (product usd/component) and the decors
+# (assets of type set, product usd/assembly), with the versions they hold, broken links and
+# "used by". Reads layers with Sdf only (no geometry), so a large project lists quickly.
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from core.logger import get_logger
-from flux_naming.constants import LIVE_LABEL
 from flux_naming.tokens import names_of_type, type_of_name
 
-from . import component_auto as ca
-from .component_auto import COMPONENT_EXT, SET_TYPE
+from features.usd.component_file import find_component
+
+from .assembly_v2 import SET_TYPE, component_choices
 
 log = get_logger("usd_assembler.library")
 
@@ -34,73 +33,31 @@ def token_keys(entries: list[dict]) -> list[str]:
     return sorted(keys, key=lambda k: (k != "type", k))
 
 
-def _component_info(project: Path, tokens: dict, name: str, parent: Path, base: str,
-                    versions: list[str]) -> dict:
-    """One created component (ADR 0023): recipe, what each file resolves to now, proposals."""
-    from core.publish_store import live_pointer as lp
+def _component_of(project: Path, tokens: dict, name: str) -> dict | None:
+    """Library entry of the assembled asset *name*, None when it is not assembled (or is a decor)."""
+    from features.usd.asset_component import component_state
 
-    from . import component_recipe as cr
-
-    pointer = lp.read_live(parent, base, COMPONENT_EXT)
-    current = (pointer or {}).get("version") or versions[-1]
-    entry = parent / current / f"{base}_{current}{COMPONENT_EXT}"
-    broken = ca.unreadable_versions(parent, base)
-    if current in broken:
-        # live/ points at an unreadable version: show the last one that reads.
-        fallback = ca.latest_entry(parent, base)
-        if fallback is not None:
-            entry, current = fallback, fallback.parent.name
-    notes: list[str] = []
-    if broken:
-        notes.append(f"version(s) illisible(s) ignoree(s) : {', '.join(broken)} (ecriture "
-                     f"interrompue ou fichier OneDrive pas encore synchronise), {current} utilisee")
-    composed = ca.entry_signature(entry)
-    warnings: list[str] = []
-    try:
-        recipe = ca.current_recipe(project, name) or cr.empty_recipe([])
-        resolved, warnings = ca.resolve_files(project, name, recipe)
-        # A new link may come from any step of the project (ADR 0024).
-        proposed = ca.proposed_files(project, name, recipe, ca.available_steps(project))
-    except Exception as exc:          # unreadable publish tree: list the component anyway
-        log.info("Library: component %s unreadable: %s", name, exc)
-        recipe, resolved, proposed = cr.empty_recipe([]), {}, []
-        warnings = [f"component illisible : {exc}"]
-    files = []
-    for f in recipe["files"]:
-        res = resolved.get(f["id"])
-        files.append({**f, "resolved_version": res["version"] if res else None,
-                      "composed_version": (composed.get(f["id"]) or {}).get("version"),
-                      "found": res is not None,
-                      # the prim it resolves to changed since (e.g. a wrong defaultPrim fixed)
-                      "prim_changed": bool(res and f["id"] in composed
-                                           and (composed[f["id"]].get("prim") or "") != res["prim"])})
-    stale = any(f["found"] and (f["resolved_version"] != f["composed_version"] or f["prim_changed"])
-                for f in files) or set(composed) - set(resolved)
-    live = pointer["path"] if pointer else None
+    if type_of_name(tokens, name) in (None, SET_TYPE):
+        return None
+    file = find_component(project, name)
+    if file is None:
+        return None
+    state = component_state(project, name)
+    versions = state.versions if state is not None else {}
+    waiting = state.waiting if state is not None else ["unreadable: publier un departement refait ce fichier"]
     return {
         "name": name, "type": type_of_name(tokens, name), "tokens": _tokens_of(tokens, name),
-        "state": "stale" if stale else ("ok" if files else "empty"),
-        "version": current, "versions": versions,
-        "blocks": recipe.get("blocks") or [],
-        "steps": recipe["steps"], "files": files, "proposed": proposed,
-        "variant_sets": ca.entry_variant_sets(entry),
-        "warnings": notes + warnings + cr.warnings(recipe),
-        "dir": str(parent), "live": str(live) if live else None,
+        "state": "waiting" if waiting else "ok",
+        "departments": [{"department": department, "version": version} for department, version in versions.items()],
+        "waiting": waiting,
+        "variant_sets": component_choices(project, name),
+        "dir": str(file.parent), "live": str(file),
         "used_by": [],
     }
 
 
-def _component_of(project: Path, tokens: dict, name: str) -> dict | None:
-    """Library entry of the component of *name*, None when it has none (or is a decor)."""
-    if type_of_name(tokens, name) in (None, SET_TYPE):
-        return None
-    parent, base = ca.component_dir(project, name), ca.component_base(project, name)
-    versions = ca.component_versions(parent, base)
-    return _component_info(project, tokens, name, parent, base, versions) if versions else None
-
-
 def list_components(project_path: str | Path) -> list[dict]:
-    """Components created in the project (ADR 0023: never proposed automatically).
+    """Assembled assets of the project.
 
     A decor (an asset of type set, its USD is an assembly) is listed by list_assemblies."""
     from core.tokens_store import load_tokens
@@ -109,15 +66,6 @@ def list_components(project_path: str | Path) -> list[dict]:
     tokens = load_tokens(project) or {}
     out = [_component_of(project, tokens, name) for name in sorted(tokens.get("name", {}))]
     return [c for c in out if c is not None]
-
-
-def creatable_components(project_path: str | Path, components: list[dict]) -> list[str]:
-    """Asset names a component can be created for: no component yet, not a decor."""
-    from core.tokens_store import load_tokens
-
-    tokens = load_tokens(Path(project_path)) or {}
-    taken = {c["name"] for c in components} | set(names_of_type(tokens, SET_TYPE))
-    return [n for n in sorted(tokens.get("name", {})) if n not in taken]
 
 
 def _instances(layer, file: Path, components: dict[Path, str]) -> list[dict]:
@@ -136,10 +84,8 @@ def _instances(layer, file: Path, components: dict[Path, str]) -> list[dict]:
                 target = Path(str(target.resolve()))
                 out.append({
                     "prim": child.path.pathString, "asset_path": raw,
-                    # component product dir = parent of its vNNN/ or live/ folder
-                    "component": components.get(target.parent.parent),
+                    "component": components.get(target),
                     "broken": not target.exists(),
-                    "follows_live": target.parent.name == LIVE_LABEL,
                     # variantSet choices this instance picked (empty = component default)
                     "choices": {str(k): str(v) for k, v in dict(child.variantSelections).items()},
                 })
@@ -178,7 +124,7 @@ def list_assemblies(project_path: str | Path, components: list[dict] | None = No
 
     project = Path(project_path)
     tokens = load_tokens(project) or {}
-    comp_dirs = {Path(str(Path(c["dir"]).resolve())): c["name"] for c in (components or [])}
+    comp_files = {Path(c["live"]).resolve(): c["name"] for c in (components or [])}
     out: list[dict] = []
     for name in names_of_type(tokens, SET_TYPE):
         entry = av.current_entry(project, name)
@@ -187,7 +133,7 @@ def list_assemblies(project_path: str | Path, components: list[dict] | None = No
         parent, base = av.assembly_dir(project, name), av.assembly_base(project, name)
         contents = entry.parent / f"{base}_contents{av.ASSEMBLY_EXT}"
         layer = Sdf.Layer.OpenAsAnonymous(str(contents)) if contents.is_file() else None
-        instances = _instances(layer, contents, comp_dirs) if layer is not None else []
+        instances = _instances(layer, contents, comp_files) if layer is not None else []
         live = lp.read_live(parent, base, av.ASSEMBLY_EXT)
         layout_live = lp.read_live(av.layout_dir(project, name), av.layout_base(project, name), av.ASSEMBLY_EXT)
         out.append({"name": name, "type": SET_TYPE, "tokens": _tokens_of(tokens, name),
@@ -204,9 +150,7 @@ def list_assemblies(project_path: str | Path, components: list[dict] | None = No
 
 
 def build_library(project_path: str | Path) -> dict:
-    """{"components", "assemblies", "creatable", "steps", ...} with components' ``used_by``."""
-    from . import component_recipe as cr
-
+    """{"components", "assemblies", "token_keys"} with components' ``used_by``."""
     components = list_components(project_path)
     assemblies = list_assemblies(project_path, components)
     by_name = {c["name"]: c for c in components}
@@ -216,24 +160,13 @@ def build_library(project_path: str | Path) -> dict:
             if comp is not None and asm["name"] not in comp["used_by"]:
                 comp["used_by"].append(asm["name"])
     return {"components": components, "assemblies": assemblies,
-            "creatable": creatable_components(project_path, components),
-            "steps": ca.available_steps(project_path),
             # Token categories the UI can sort / filter by (retake 03).
-            "token_keys": token_keys(components + assemblies),
-            # The UI offers only what the backend accepts (one source of truth).
-            "rules": {"kinds": list(cr.KINDS),
-                      "default_kind": dict(cr.DEFAULT_KIND),
-                      "targets": {k: sorted(v) for k, v in cr.TARGET_KINDS.items()},
-                      "proxy": {k: sorted(v) for k, v in cr.PROXY_KINDS.items()},
-                      "preview": sorted(cr.PREVIEW_KINDS),
-                      # Block a step's links go in (geo -> model): "New link" and
-                      # "New block" follow it (2026-09-26).
-                      "block_of_step": dict(cr.BLOCK_OF_STEP)}}
+            "token_keys": token_keys(components + assemblies)}
 
 
 def asset_usd(project_path: str | Path, name: str) -> dict:
     """The assembled USD of ONE asset, for its "USD" task in the Production tab
-    (2026-09-26): its component (steps, versions, state), or its assembly when it is a
+    (2026-09-26): its component (departments, state), or its assembly when it is a
     decor, and the assemblies it is used in."""
     from core.tokens_store import load_tokens
 

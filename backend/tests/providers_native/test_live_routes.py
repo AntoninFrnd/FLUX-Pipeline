@@ -60,7 +60,14 @@ class LiveRoutes(_Live):
         self.publish()
         self.assertEqual(
             self.call("GET"),
-            {"version": "v002", "newest": "v002", "lock": None, "can_lock": True, "formats": ["usda"]},
+            {
+                "version": "v002",
+                "newest": "v002",
+                "lock": None,
+                "can_lock": True,
+                "formats": ["usda"],
+                "warnings": [],
+            },
         )
         locked = self.call("PUT", body=LOCK)
         self.assertEqual((locked["version"], locked["newest"]), ("v001", "v002"))

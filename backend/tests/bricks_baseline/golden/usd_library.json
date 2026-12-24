@@ -2,151 +2,26 @@
   "assemblies": [],
   "components": [
     {
-      "blocks": [
+      "departments": [
         {
-          "choice": "",
-          "deferred": false,
-          "name": "model"
-        },
-        {
-          "choice": "",
-          "deferred": false,
-          "name": "look"
-        },
-        {
-          "choice": "",
-          "deferred": false,
-          "name": "rig"
+          "department": "geometry",
+          "version": "v001"
         }
       ],
-      "dir": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component",
-      "files": [
-        {
-          "active": true,
-          "arc": "reference",
-          "base": "bricks_char_utah_geo_modeling_main",
-          "block": "model",
-          "choice": "",
-          "composed_version": "v001",
-          "depends": [],
-          "format": "usda",
-          "found": true,
-          "id": "geo_main",
-          "kind": "geometry",
-          "label": "bricks_char_utah_geo_modeling_main",
-          "prim": "",
-          "prim_changed": false,
-          "proxy": false,
-          "proxy_of": [],
-          "resolved_version": "v001",
-          "source": "publish",
-          "step": "geo",
-          "targets": [],
-          "task": "modeling",
-          "variant": "main",
-          "version": "latest"
-        }
-      ],
-      "live": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component/live/bricks_char_utah_component_live.usda",
+      "dir": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component/main",
+      "live": "<ROOT>/DOSSIER_PROJETS/bricks/assets/char/utah/usd/component/main/bricks_char_utah_component_main.usda",
       "name": "utah",
-      "proposed": [],
       "state": "ok",
-      "steps": [
-        "geo",
-        "rig"
-      ],
       "tokens": {
         "type": "char"
       },
       "type": "char",
       "used_by": [],
-      "variant_sets": {
-        "geo_main": [
-          "off",
-          "on"
-        ]
-      },
-      "version": "v002",
-      "versions": [
-        "v001",
-        "v002"
-      ],
-      "warnings": []
+      "variant_sets": {},
+      "waiting": []
     }
-  ],
-  "creatable": [
-    "empty"
   ],
   "project": "bricks",
-  "rules": {
-    "block_of_step": {
-      "geo": "model",
-      "rig": "rig",
-      "shading": "look"
-    },
-    "default_kind": {
-      "anim": "animation",
-      "geo": "geometry",
-      "groom": "groom",
-      "rig": "rig",
-      "shading": "shader"
-    },
-    "kinds": [
-      "geometry",
-      "groom",
-      "shader",
-      "rig",
-      "animation",
-      "other"
-    ],
-    "preview": [
-      "animation"
-    ],
-    "proxy": {
-      "geometry": [
-        "geometry",
-        "groom"
-      ],
-      "groom": [
-        "groom"
-      ]
-    },
-    "targets": {
-      "animation": [
-        "rig"
-      ],
-      "geometry": [
-        "rig"
-      ],
-      "groom": [
-        "geometry"
-      ],
-      "other": [
-        "animation",
-        "geometry",
-        "groom",
-        "other",
-        "rig",
-        "shader"
-      ],
-      "rig": [
-        "geometry"
-      ],
-      "shader": [
-        "geometry",
-        "groom"
-      ]
-    }
-  },
-  "steps": [
-    "geo",
-    "anim",
-    "shading",
-    "groom",
-    "rig",
-    "cfx",
-    "ref"
-  ],
   "token_keys": [
     "type"
   ]

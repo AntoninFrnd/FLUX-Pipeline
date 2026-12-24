@@ -68,7 +68,7 @@ COMMAND_EFFECTS: dict[str, list[dict[str, str]]] = {
         {
             "kind": "hook",
             "label": "Component (asset)",
-            "detail": "component_auto.refresh_from_publish_folder (ADR 0019 / 0023)",
+            "detail": "publish_hooks.refresh_asset (ADR 0104)",
         },
         {
             "kind": "hook",

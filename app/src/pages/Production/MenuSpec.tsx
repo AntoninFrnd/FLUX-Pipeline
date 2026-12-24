@@ -859,9 +859,9 @@ function UsdAssembledNode({ name }: { name: string }) {
 
   const comp = info?.component ?? null
   const asm = info?.assembly ?? null
-  const version = comp?.version ?? asm?.version ?? null
+  const badge = comp ? 'live' : asm?.version ?? null
   const stateLabel = comp
-    ? (comp.state === 'stale' ? tr('à régénérer', 'to regenerate') : comp.state === 'empty' ? tr('vide', 'empty') : tr('à jour', 'up to date'))
+    ? (comp.state === 'waiting' ? tr('un département attend', 'a department is waiting') : tr('à jour', 'up to date'))
     : asm ? (asm.broken ? tr(`${asm.broken} lien(s) cassé(s)`, `${asm.broken} broken link(s)`) : tr('à jour', 'up to date')) : tr('non créé', 'not created')
   const color = 'var(--accent)'
   const line: React.CSSProperties = {
@@ -888,40 +888,34 @@ function UsdAssembledNode({ name }: { name: string }) {
         <span style={{ flex: 1 }} />
         <span style={{
           fontFamily: 'var(--mono)', fontSize: 10.5, fontWeight: 600, padding: '1px 6px', borderRadius: 3,
-          background: version ? 'var(--accent-soft)' : 'var(--paper)', color: version ? 'var(--accent-hi)' : 'var(--ink-4)',
-        }}>{version ?? '—'}</span>
+          background: badge ? 'var(--accent-soft)' : 'var(--paper)', color: badge ? 'var(--accent-hi)' : 'var(--ink-4)',
+        }}>{badge ?? '—'}</span>
       </div>
       {open && (
         <div style={{ padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {err && <div style={{ fontSize: 11, color: 'var(--err)' }}>{err}</div>}
           {!err && info && !comp && !asm && (
             <div style={{ fontSize: 11, color: 'var(--ink-4)', lineHeight: 1.5 }}>
-              {tr('Pas encore de component pour', 'No component yet for')} {name} {tr(': il se crée dans la page USD (Bibliothèque).', ': it is created in the USD page (Library).')}
+              {tr('Rien d\'assemblé pour', 'Nothing assembled yet for')} {name} {tr(': publie un département en USD.', ': publish a department as USD.')}
             </div>
           )}
           {comp && (
             <div>
               <div style={{ ...line, color: 'var(--ink-3)' }}>
                 <span style={{ fontWeight: 600 }}>Component</span>
-                <span style={dim}>{comp.version} · {comp.versions.length} version(s) · {stateLabel}</span>
+                <span style={dim}>{stateLabel}</span>
               </div>
-              {comp.files.length === 0 && <div style={{ ...line, ...dim }}>{tr('aucun département lié', 'no linked department')}</div>}
-              {comp.files.map(f => (
-                <div key={f.id} style={{ ...line, paddingLeft: 10 }} title={f.base}>
-                  <span style={{ width: 52, flexShrink: 0, color: 'var(--accent-hi)' }}>{f.step}</span>
-                  <span style={cut}>{f.label || f.base}</span>
-                  <span style={{ ...dim, color: f.found ? 'var(--ink-4)' : 'var(--err)' }}>
-                    {!f.found ? tr('introuvable', 'not found')
-                      : f.composed_version && f.composed_version !== f.resolved_version
-                        ? `${f.composed_version} → ${f.resolved_version}` : (f.resolved_version ?? '')}
-                  </span>
+              {comp.departments.map(d => (
+                <div key={d.department} style={{ ...line, paddingLeft: 10 }}>
+                  <span style={{ ...cut, color: 'var(--accent-hi)' }}>{d.department}</span>
+                  <span style={dim}>{d.version}</span>
                 </div>
               ))}
-              {comp.proposed.length > 0 && (
-                <div style={{ ...line, paddingLeft: 10, color: 'var(--warn, var(--ink-3))' }}>
-                  <span style={cut}>{comp.proposed.length} {tr('publish(s) pas encore dans le component :', 'publish(es) not in the component yet:')} {comp.proposed.map(p => p.step).join(', ')}</span>
+              {comp.waiting.map(w => (
+                <div key={w} title={w} style={{ ...line, paddingLeft: 10, color: 'var(--warn, var(--ink-3))' }}>
+                  <span style={cut}>{w}</span>
                 </div>
-              )}
+              ))}
             </div>
           )}
           {asm && (

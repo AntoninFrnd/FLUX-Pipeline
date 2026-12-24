@@ -4,7 +4,8 @@
 # the USD library (same data as FLUX "Bibliotheque"), and a free file path. This
 # module serves the last two: compact menu items, and item/version -> file + the
 # facts (skeleton) the HDA needs to pick usdimport vs KineFX character import.
-# Library files are generated USD products (ADR 0097): {entity}/usd/{product}/{vNNN|live}/.
+# Library files are generated USD products (ADR 0097): {entity}/usd/{product}/{vNNN|live}/,
+# an assembled asset has no version: {asset}/usd/component/main/.
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from typing import Any
 
 from core.logger import get_logger
 from features.importer.usd_probe import probe_usd
+from flux_naming.constants import LIVE_LABEL, PRODUCT_COMPONENT
 from flux_naming.naming import project_token
 
 log = get_logger(__name__)
@@ -23,8 +25,6 @@ _KIND_OF_PRODUCT = {v: k for k, v in _PRODUCT_OF_KIND.items()}
 
 
 def _versions(versions) -> list[str]:
-    from flux_naming.constants import LIVE_LABEL
-
     return [LIVE_LABEL] + sorted(versions or [], reverse=True)
 
 
@@ -40,11 +40,9 @@ def library_items(project_path: str | Path) -> list[dict[str, Any]]:
     lib = build_library(project_path)
     items: list[dict] = []
     for comp in lib.get("components", []):
-        if not comp.get("live") and not comp.get("versions"):
-            continue
         items.append({"key": f"component:{comp['name']}", "name": comp["name"],
                       "label": f"Component  {comp['name']}", "kind": "asset",
-                      "type": comp.get("type") or "", "seq": "", "versions": _versions(comp.get("versions"))})
+                      "type": comp.get("type") or "", "seq": "", "versions": _versions([])})
     for asm in lib.get("assemblies", []):
         items.append({"key": f"assembly:{asm['name']}", "name": asm["name"],
                       "label": f"Assembly  {asm['name']}", "kind": "decor",
@@ -84,7 +82,8 @@ def _item_entity(project: Path, kind: str, name: str) -> dict | None:
 
 def resolve_library_item(project_path: str | Path, key: str, version: str = "live") -> dict[str, Any]:
     """Return {"ok", "path", "kind", "has_skel", "prim_path"} or {"ok": False, "error"}.
-    *version*: "live" (the ADR 0017 pointer layer) or a frozen vNNN."""
+    *version*: "live" (the ADR 0017 pointer layer) or a frozen vNNN; an asset has only "live"."""
+    from features.usd.component_file import component_file
     from flux_naming import layout
     from flux_naming.naming import is_version_label
 
@@ -96,7 +95,10 @@ def resolve_library_item(project_path: str | Path, key: str, version: str = "liv
         return {"ok": False, "error": f"Element de bibliotheque invalide : {key!r}"}
     if not is_version_label(version or ""):
         return {"ok": False, "error": f"Version invalide : {version!r}"}
-    path = layout.product_file(project, entity, product, version)
+    if kind == "component" and version != LIVE_LABEL:
+        return {"ok": False, "error": f"{key} n'a pas de version {version} : un asset suit toujours live"}
+    path = (component_file(project, entity) if kind == "component"
+            else layout.product_file(project, entity, product, version))
     if not path.is_file():
         what = f"Stage du shot {name.replace('/', ' ')}" if kind == "shot" else f"Fichier de {key}"
         return {"ok": False, "error": f"{what} {version} introuvable"
@@ -109,11 +111,16 @@ def resolve_library_item(project_path: str | Path, key: str, version: str = "liv
 
 def product_of_file(project_path: str | Path, file: str | Path) -> dict | None:
     """parse_product_filename() of *file* when it is the vNNN entry or the live/ layer of a
-    generated USD product of the project (its path is rebuilt from its name), else None."""
+    generated USD product of the project (its path is rebuilt from its name), or an assembled
+    asset ({"product", "name", "version": "live"}). Else None."""
+    from features.usd.component_file import asset_of_component
     from flux_naming import layout
     from flux_naming.naming import parse_product_filename
 
     project, target = Path(project_path), Path(file)
+    asset = asset_of_component(project, target)
+    if asset is not None:
+        return {"product": PRODUCT_COMPONENT, "name": asset, "version": LIVE_LABEL}
     parsed = parse_product_filename(target.name)
     if not parsed or parsed["project"] != project_token(project):
         return None
@@ -130,8 +137,6 @@ def importer_source_for_file(project_path: str | Path, file: str | Path) -> dict
     * anything else (a sublayer, a free file)                 -> {"source_mode": "file", "free_path"}
     """
     from features.importer.api import ENTITY_KEYS, path_to_tokens, resolve_import_path
-    from flux_naming.constants import LIVE_LABEL
-
     project = Path(str(Path(project_path).resolve()))
     target = Path(str(Path(file).resolve()))
 

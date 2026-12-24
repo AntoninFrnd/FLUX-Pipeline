@@ -1,8 +1,9 @@
-# publish.py — place a light layered asset into the Flux publish layout (ADR 0017, 0097).
+# publish.py — place the motion, the cameras or the lights of a shot into the Flux publish layout
+# (ADR 0017, 0097). The departments of an asset have their own path: features/publisher/usd_publish.py.
 #
-# The whole light asset (root + model/skel/anim) lives in ONE immutable version folder of
-# its {variant} folder, and live/ holds a pointer layer to it:
-#   <variant>/vNNN/<base>.usd + <base>_{model,skel,anim}.usd    (never rewritten)
+# The files live in ONE immutable version folder of their {variant} folder, and live/ holds a
+# pointer layer to it:
+#   <variant>/vNNN/<base>.usd + <base>_{anim,cam,light}.usd     (never rewritten)
 #   <variant>/live/<base>_live.usd                              ~1 KB layer, subLayers = [@../vNNN/<base>.usd@]
 # The root keeps pointing at its sibling sublayers by relative name, so a version folder
 # composes on its own.
@@ -70,10 +71,10 @@ def _rig_publishes(project_path, name: str, variant: str = "") -> list[Path]:
 
 def _rig_candidates(project_path, name: str, variant: str = "") -> list[Path]:
     """Layers that may hold the skeleton of asset *name*, best first: its component
-    (when created, ADR 0023), then its rig publishes (see _rig_publishes)."""
-    from features.usd_assembler.component_auto import component_live
+    (when assembled), then its rig publishes (see _rig_publishes)."""
+    from features.usd.component_file import find_component
 
-    comp = component_live(project_path, name)
+    comp = find_component(Path(project_path), name)
     return ([comp] if comp is not None else []) + _rig_publishes(project_path, name, variant)
 
 
@@ -96,22 +97,6 @@ def _rig_joints(project_path, name: str | None,
         return None, [f"l'asset {name} n'a pas de squelette publie (publie son rig)"]
     except Exception as exc:        # noqa: BLE001 - a check never blocks a publish
         return None, [f"squelette de {name} non verifie : {exc}"]
-
-
-def _rig_needs_republish(project_path, name: str, variant: str) -> list[str]:
-    """A new geo (new points, new proxy) while a rig is published: the rig's weights
-    target the previous geometry and proxy (ADR 0034), say it must be republished."""
-    try:
-        from features.usd_assembler.resolve.flux_resolver import FluxResolver
-
-        pubs = FluxResolver(project_path).list_publish_bases(name, "rig")
-    except Exception:           # noqa: BLE001 - a hint never blocks a publish
-        return []
-    hit = next((p for p in pubs if p["variant"] in (variant, DEFAULT_VARIANT)), None)
-    if hit is None:
-        return []
-    return [f"{hit['base']} est deja publie : republie le rig pour que ses poids "
-            "suivent cette geo et son nouveau proxy"]
 
 
 def log_usd_publish(
@@ -149,7 +134,7 @@ def publish_light_asset(
 
     Returns {"root": Path (live/ pointer, or the version root if live/ is locked),
     "version": "vNNN", "folder": version folder, "version_root": Path, "layers": {...},
-    "component": component version refreshed or None, "warnings": [...]}.
+    "warnings": [...]}.
     """
     from .departments import (
         SHOT_PRIM_ROOTS, character_name, contribution, is_motion_only, restrict_light_asset,
@@ -185,25 +170,13 @@ def publish_light_asset(
     folder = sequence_folder(parent, base, ver)
     version_str = format_version(ver)
 
-    # rig (ADR 0034): the skin lands on the meshes (and proxies) of the published model.
-    skin_kw: dict = {}
-    skin_meshes = [m for m in asset.meshes if m.skin_only]
-    if skin_meshes and not motion_only:
-        from .rig_skin import skin_targets
-
-        targets, proxy_skins, skin_warnings = skin_targets(project_path, root_name, skin_meshes,
-                                                           variant=contrib["variant"])
-        warnings += skin_warnings
-        skin_kw = {"skin_targets": targets, "proxy_skins": proxy_skins}
-
     # Author straight into the reserved version folder (no rename, ADR 0017 U3b rule).
     light = replace(asset, asset=base)
     try:
         if motion_only:
             authored = author_motion_only(light, folder, fmt=fmt.lstrip("."), root_name=root_name)
         else:
-            authored = author_light_asset(light, folder, fmt=fmt.lstrip("."), version_label=None,
-                                          root_name=root_name, **skin_kw)
+            authored = author_light_asset(light, folder, fmt=fmt.lstrip("."), root_name=root_name)
     except Exception:
         discard_rendered_version(parent, base, ext, ver, is_sequence=True)
         raise
@@ -215,16 +188,12 @@ def publish_light_asset(
     log.info("Published light asset %s (%s) -> %s", base, version_str, folder)
     log_usd_publish(user, project_path, parent, base, version_str, ext, description)
 
-    # USD_ASSEMBLER_V2 A1 / ADR 0019: proxy layer beside the version root, then the
-    # asset (component). Never fails.
+    # The stage of the shot follows. Never fails.
     from features.usd.publish_hooks import after_usd_publish
 
-    component = after_usd_publish(parent, base, ext, root, user=user)["component"]
+    after_usd_publish(parent, base, ext, root, user=user)
 
-    if contrib["kind"] == "asset" and contrib["step"] == "geo":
-        warnings += _rig_needs_republish(project_path, contrib["name"], contrib["variant"])
     for w in warnings:
         log.warning("Light asset %s: %s", base, w)
     return {"root": live or root, "version": version_str, "folder": folder,
-            "version_root": root, "layers": authored,
-            "component": component["version"] if component else None, "warnings": warnings}
+            "version_root": root, "layers": authored, "warnings": warnings}

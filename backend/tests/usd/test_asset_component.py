@@ -23,7 +23,7 @@ class AssetTestCase(UsdProjectTestCase):
 
     def assemble(self):
         report = assemble_asset(self.project, "hero")
-        # The publish does not record yet which model a rig or a look was made on.
+        # These files are stored without the publish that records what they were made on.
         findings = [finding for finding in report.findings if finding.code != "notCompared"]
         return report.files, [(finding.level.value, finding.code) for finding in findings]
 
