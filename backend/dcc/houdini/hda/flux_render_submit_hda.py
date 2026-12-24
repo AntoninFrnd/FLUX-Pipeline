@@ -96,14 +96,28 @@ def sync_shot(node):
     _status(node, "Shot : %s %s" % (_pval(node, "seq"), _pval(node, "shot")))
     return shot
 
+def _project_folder(node):
+    """The folder of the project to render: the one of the shot file, of $JOB, or of the scene."""
+    project = _pval(node, "project")
+    shot = _shot_node(node)
+    shot_file = _pval(shot, "resolved_path") if shot is not None else ""
+    for path in (shot_file, "$JOB/scene", hou.hipFile.path()):
+        root = flux_project_root(path) if path else ""
+        if os.path.basename(root).lower() == project.lower():
+            return root
+    raise RuntimeError("dossier du projet %s introuvable depuis cette scene" % project)
+
 def _write_input_stage(node):
     """The input stage as a new file of the shot (ADR 0055 layout), never overwritten."""
     src = node.inputs()[0] if node.inputs() else None
     if src is None:
         raise RuntimeError("Rien n'est branche en entree")
     seq, shot = _pval(node, "seq"), _pval(node, "shot")
-    folder = hou.text.expandString("$FLUX/DOSSIER_PROJETS/%s/shot/%s/%s/render/_stages"
-                                   % (_pval(node, "project"), seq, shot))
+    folder = "%s/shot/%s/%s/render/_stages" % (_project_folder(node), seq, shot)
+    # Asked before writing: without FLUX the file would stay there for nothing.
+    _ask_again()
+    if _get("/health").get("_offline"):
+        raise RuntimeError("FLUX est ferme, ouvre-le puis renvoie")
     os.makedirs(folder, exist_ok=True)
     out = os.path.join(folder, "%s_%s_%s.usd" % (seq, shot, datetime.datetime.now().strftime("%Y%m%d_%H%M%S")))
     rop = node.parent().createNode("usd_rop", "__flux_render_submit_export__")
