@@ -44,7 +44,6 @@ _PUBLIC: dict[str, tuple] = {
         "generate_proxy_layer",
         "proxy_sibling",
         "follow_publish",
-        ("refresh_asset", "follow_publish"),
     ),
     "features.usd._shot_casting": (
         "find_changed_shots",

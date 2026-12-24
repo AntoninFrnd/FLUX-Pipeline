@@ -1,111 +1,67 @@
-# USD_ASSEMBLER_V2 A2: library of the assembled assets and of the decors, with state, used_by,
-# instance -> asset mapping and broken links.
+"""The list of what is assembled: assets and decors, what they hold, wait for, and which uses which."""
 
 from __future__ import annotations
 
-import os
 import shutil
-import tempfile
 import unittest
-from pathlib import Path
 
-from core import tokens_store as tok
-from features.usd_assembler import assembly_v2 as av
-from features.usd_assembler.library import _tokens_of, asset_usd, build_library, token_keys
-from flux_naming import tokens as naming_tokens
-from tests.usd_assembler._assets import model_text, publish_asset, rig_text
+from features.usd.asset_component import assemble_asset
+from features.usd.decor_edit import create_decor, edit_decor
+from features.usd_assembler.library import asset_usd, build_library, token_keys
 
-
-def _new_project(root: Path, names: dict[str, str]) -> Path:
-    project = root / "proj"
-    project.mkdir()
-    tokens = naming_tokens.build_default_tokens()
-    tokens["name"].update(names)
-    tok.save_tokens(project, tokens)
-    return project
+from tests.usd._project import model, rig
+from tests.usd._shot_project import ShotProjectTestCase
 
 
-class Library(unittest.TestCase):
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        self.project = _new_project(Path(self._tmp.name), {"utah": "char", "empty": "char", "forest": "set"})
-        publish_asset(self.project, "utah", "geo", model_text("utah"))
+class LibraryTests(ShotProjectTestCase):
+    def setUp(self):
+        super().setUp()
+        self.publish_asset("lamp")
 
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
+    def lamp(self):
+        return build_library(self.project)["components"][0]
 
-    def test_component_listed_ok(self) -> None:
-        lib = build_library(self.project)
-        self.assertEqual([c["name"] for c in lib["components"]], ["utah"])
-        comp = lib["components"][0]
-        self.assertEqual((comp["state"], comp["waiting"]), ("ok", []))
-        self.assertEqual(comp["departments"], [{"department": "geometry", "version": "v001"}])
-        self.assertEqual((comp["type"], comp["tokens"]), ("char", {"type": "char"}))  # deep link to Production
-        self.assertTrue(comp["live"].endswith("asset_utah.usda"))
+    def test_an_assembled_asset_is_listed(self):
+        self.assertEqual([entry["name"] for entry in build_library(self.project)["components"]], ["lamp"])
+        lamp = self.lamp()
+        self.assertEqual((lamp["state"], lamp["waiting"]), ("ok", []))
+        self.assertEqual(lamp["departments"], [{"department": "geometry", "version": "v001"}])
+        self.assertEqual((lamp["type"], lamp["tokens"]), ("props", {"type": "props"}))
+        self.assertTrue(lamp["live"].endswith("asset_lamp.usda"))
 
-    def test_missing_component_folder(self) -> None:
-        shutil.rmtree(self.project / "assets" / "char" / "utah" / "usd")
+    def test_an_asset_that_is_not_assembled_is_left_out(self):
+        shutil.rmtree(self.project / "assets" / "props" / "lamp" / "usd")
         self.assertEqual(build_library(self.project)["components"], [])
 
-    def test_asset_that_waits_says_what_it_holds_and_why(self) -> None:
-        publish_asset(self.project, "utah", "rig", rig_text("utah"))
-        publish_asset(self.project, "utah", "geo", model_text("utah", ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0))))
-        comp = build_library(self.project)["components"][0]
-        self.assertEqual(comp["state"], "waiting")
-        self.assertEqual([d["version"] for d in comp["departments"]], ["v001", "v001"])
-        self.assertTrue(comp["waiting"][0].startswith("skinPoints"), comp["waiting"])
+    def test_an_asset_that_waits_says_why(self):
+        self.publish("model", model())
+        self.publish("rig", rig())
+        assemble_asset(self.project, "hero")
+        self.publish("model", model(points=4))
+        assemble_asset(self.project, "hero")
+        hero = asset_usd(self.project, "hero")["component"]
+        self.assertEqual(hero["state"], "waiting")
+        self.assertTrue(hero["waiting"][0].startswith("skinPoints"), hero["waiting"])
 
-    # ── assemblies (a decor = asset of type set, product usd/assembly) ──────
-    def test_assembly_instances_and_used_by(self) -> None:
-        av.create_assembly(self.project, "forest")
-        av.edit_assembly(self.project, "forest", [{"op": "add", "component": "utah", "count": 2}])
-        lib = build_library(self.project)
-        self.assertEqual(len(lib["assemblies"]), 1)
-        asm = lib["assemblies"][0]
-        self.assertEqual((asm["name"], asm["type"], asm["version"], asm["versions"]),
-                         ("forest", "set", "v002", ["v001", "v002"]))
-        self.assertTrue(asm["file"].endswith("assets/set/forest/usd/assembly/live/proj_set_forest_assembly_live.usda".replace("/", os.sep)))
-        self.assertEqual([i["component"] for i in asm["instances"]], ["utah", "utah"])
-        self.assertFalse(any(i["broken"] for i in asm["instances"]))
-        self.assertEqual((asm["layout"], asm["layout_version"]), (None, None))
-        self.assertEqual(lib["components"][0]["used_by"], ["forest"])
+    def test_a_decor_and_its_assets_name_each_other(self):
+        create_decor(self.project, "street")
+        edit_decor(self.project, "street", [{"op": "add", "asset": "lamp", "count": 2}])
+        library = build_library(self.project)
+        street = library["assemblies"][0]
+        self.assertEqual((street["name"], street["type"], street["layout_version"]), ("street", "set", None))
+        self.assertTrue(street["file"].endswith("set_street.usda"))
+        self.assertEqual([copy["prim"] for copy in street["instances"]], ["/street/props/lamp01", "/street/props/lamp02"])
+        self.assertEqual((street["instances"][0]["component"], street["broken"]), ("lamp", 0))
+        self.assertEqual(library["components"][0]["used_by"], ["street"])
+        self.assertEqual(library["token_keys"], ["type"])
 
-    def test_asset_usd_of_a_decor_and_of_a_component(self) -> None:
-        av.create_assembly(self.project, "forest")
-        av.edit_assembly(self.project, "forest", [{"op": "add", "component": "utah"}])
-        res = asset_usd(self.project, "forest")
-        self.assertEqual((res["type"], res["component"], res["assembly"]["name"]), ("set", None, "forest"))
-        res = asset_usd(self.project, "utah")
-        self.assertEqual((res["component"]["name"], res["assembly"], res["used_by"]), ("utah", None, ["forest"]))
+        self.assertEqual(asset_usd(self.project, "street")["assembly"]["name"], "street")
+        self.assertIsNone(asset_usd(self.project, "street")["component"])
+        self.assertEqual(asset_usd(self.project, "lamp")["used_by"], ["street"])
 
-
-class TokenSorting(unittest.TestCase):
-    """Retake 03: components and assemblies carry their classification tokens (from
-    tokens.json, never from a prim name / vNNN / live) for sorting and filtering. Since
-    ADR 0097 tokens hold no folder: the type is the one category."""
-
-    def test_tokens_of_cases(self) -> None:
-        tokens = naming_tokens.build_default_tokens()
-        tokens["name"].update({"utah": "char", "rock": "props"})
-        self.assertEqual(_tokens_of(tokens, "utah"), {"type": "char"})
-        self.assertEqual(_tokens_of(tokens, "rock"), {"type": "props"})
-        self.assertEqual(_tokens_of(tokens, "nope"), {})
-
-    def test_token_keys_type_first(self) -> None:
+    def test_the_type_is_the_first_category(self):
         entries = [{"tokens": {"biome": "desert", "type": "props"}}, {"tokens": {}}, {}]
         self.assertEqual(token_keys(entries), ["type", "biome"])
-        self.assertEqual(token_keys([]), [])
-
-    def test_library_components_carry_their_type(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        project = _new_project(Path(tmp.name), {"utah": "char", "rock": "props"})
-        for name in ("utah", "rock"):
-            publish_asset(project, name, "geo", model_text(name))
-        lib = build_library(project)
-        self.assertEqual({c["name"]: c["tokens"] for c in lib["components"]},
-                         {"utah": {"type": "char"}, "rock": {"type": "props"}})
-        self.assertEqual(lib["token_keys"], ["type"])
 
 
 if __name__ == "__main__":

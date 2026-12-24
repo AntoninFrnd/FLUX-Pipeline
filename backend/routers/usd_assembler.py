@@ -1,4 +1,4 @@
-# routers/usd_assembler.py — the /usd routes: publishes, component, assembly and shot stage.
+# routers/usd_assembler.py — the /usd routes: publishes, assembled assets and decors.
 #
 # pxr is heavy and, on Windows, can abort a worker thread on teardown, so it must
 # NOT load at sidecar boot: the builders (which pull pxr) are imported lazily inside
@@ -162,59 +162,53 @@ async def get_usd_asset(name: str, project: str | None = None) -> dict:
 
 class AssemblyCreateRequest(BaseModel):
     name: str
-    source: str | None = None       # duplicate this assembly's current instances
+    source: str = ""                # start with the copies of this decor
     project: str | None = None
-    user: str = ""
 
 
 class AssemblyEditRequest(BaseModel):
     name: str
-    ops: list[dict]                 # see assembly_v2.apply_ops
+    ops: list[dict]                 # see decor_edit.edit_decor
     project: str | None = None
-    user: str = ""
 
 
-def _assembly_result(res: dict | None) -> dict:
-    if not res or not res.get("version"):
-        return {"ok": True, "changed": False, "version": None, "warnings": (res or {}).get("warnings", [])}
-    return {"ok": True, "changed": True, "version": res["version"],
-            "live": str(res.get("live") or ""), "warnings": res.get("warnings", [])}
+def _decor_answer(edit) -> dict:
+    """What the page shows of an edit: did the decor change, and what does not fit."""
+    from features.usd.reassembly import not_followed
+
+    return {"ok": True, "changed": bool(edit.report.files), "warnings": edit.warnings + not_followed(edit.report, "")}
+
+
+async def _edit_decor(what: str, edit) -> dict:
+    """Run *edit*, which changes a decor, and answer for the page."""
+    from flux_usd import UsdFileError
+
+    loop = asyncio.get_running_loop()
+    try:
+        return _decor_answer(await loop.run_in_executor(None, edit))
+    except (ValueError, UsdFileError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        log.exception("%s failed", what)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/assembly/create")
 async def create_usd_assembly(req: AssemblyCreateRequest) -> dict:
-    """New versioned assembly (A3), empty or duplicated from an existing one."""
+    """New decor, empty or with the copies of an existing one."""
     _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.assembly_v2 import create_assembly
+    from features.usd.decor_edit import create_decor
 
-    loop = asyncio.get_running_loop()
-    try:
-        res = await loop.run_in_executor(None, lambda: create_assembly(
-            project_path, req.name, source=req.source, user=req.user))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        log.exception("assembly create failed")
-        raise HTTPException(status_code=400, detail=str(exc))
-    return _assembly_result(res)
+    return await _edit_decor("decor create", lambda: create_decor(project_path, req.name, req.source))
 
 
 @router.post("/assembly/edit")
 async def edit_usd_assembly(req: AssemblyEditRequest) -> dict:
-    """Add / remove / duplicate / rename / relink / version instances: new assembly version."""
+    """Add / remove / duplicate / rename / relink copies of a decor, or pick their variants."""
     _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.assembly_v2 import edit_assembly
+    from features.usd.decor_edit import edit_decor
 
-    loop = asyncio.get_running_loop()
-    try:
-        res = await loop.run_in_executor(None, lambda: edit_assembly(
-            project_path, req.name, req.ops, user=req.user))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        log.exception("assembly edit failed")
-        raise HTTPException(status_code=400, detail=str(exc))
-    return _assembly_result(res)
+    return await _edit_decor("decor edit", lambda: edit_decor(project_path, req.name, req.ops))
 
 
 class LayoutPublishRequest(BaseModel):
@@ -226,8 +220,7 @@ class LayoutPublishRequest(BaseModel):
 
 @router.post("/assembly/layout/publish")
 async def publish_usd_assembly_layout(req: LayoutPublishRequest) -> dict:
-    """Read instance placements from the open DCC, publish the layout vNNN + LIVE,
-    then a new assembly version pinned on it."""
+    """Read where the open software places the copies, publish it as the set dressing, assemble the decor."""
     _, project_path = _resolve_project(req.project)
     dcc = req.dcc.lower()
     if dcc == "houdini":
@@ -236,71 +229,20 @@ async def publish_usd_assembly_layout(req: LayoutPublishRequest) -> dict:
         from dcc.maya.maya_layout import collect_layout
     else:
         raise HTTPException(status_code=400, detail=f"DCC non gere pour le layout : {req.dcc}")
-    from features.usd_assembler.layout_publish import publish_layout
+    from features.usd.decor_edit import publish_dressing
 
     loop = asyncio.get_running_loop()
     collected = await loop.run_in_executor(None, lambda: collect_layout(req.name))
     if not collected.get("ok"):
         raise HTTPException(status_code=503, detail=collected.get("error") or f"{req.dcc} injoignable")
     placements = (collected.get("result") or {}).get("placements") or {}
-    try:
-        res = await loop.run_in_executor(None, lambda: publish_layout(
-            project_path, req.name, placements, user=req.user, source=dcc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        log.exception("layout publish failed")
-        raise HTTPException(status_code=400, detail=str(exc))
-    return {**_assembly_result(res), "layout_version": res["layout_version"],
-            "layout": str(res["layout"]), "placements": len(placements)}
+    version = ""
 
+    def publish():
+        nonlocal version
+        edit = publish_dressing(project_path, req.name, placements, user=req.user, source=dcc)
+        version = edit.version
+        return edit
 
-# ── shot stage (A4, ADR 0020) ────────────────────────────────────────────────
-
-class ShotStageRequest(BaseModel):
-    seq: str
-    shot: str
-    project: str | None = None
-    user: str = ""
-    frozen: bool = False            # "figer": every layer points at its vNNN (farm)
-
-
-@router.get("/shots")
-async def list_usd_shots(project: str | None = None, seq: str = "", shot: str = "") -> dict:
-    """Every shot of Production with its stage state, casting, animations and layers.
-
-    seq + shot: only that shot (Production task panel), without summarising the others.
-    """
-    name, project_path = _resolve_project(project)
-    from features.usd_assembler.shot_stage import list_shots, load_project_production, shot_summary
-
-    def _one() -> list[dict]:
-        production, _ = load_project_production(Path(project_path))
-        return [shot_summary(project_path, seq, shot, production)]
-
-    loop = asyncio.get_running_loop()
-    try:
-        shots = await loop.run_in_executor(
-            None, _one if seq and shot else lambda: list_shots(project_path))
-    except Exception as exc:
-        log.exception("USD shots failed")
-        raise HTTPException(status_code=400, detail=str(exc))
-    return {"project": name, "shots": shots}
-
-
-@router.post("/shot/generate")
-async def generate_usd_shot(req: ShotStageRequest) -> dict:
-    """(Re)generate the shot stage: new version only when something changed."""
-    _, project_path = _resolve_project(req.project)
-    from features.usd_assembler.shot_stage import write_stage
-
-    loop = asyncio.get_running_loop()
-    try:
-        res = await loop.run_in_executor(None, lambda: write_stage(
-            project_path, req.seq, req.shot, user=req.user, frozen=req.frozen))
-    except Exception as exc:
-        log.exception("shot stage failed")
-        raise HTTPException(status_code=400, detail=str(exc))
-    return {"ok": True, "changed": bool(res["version"]), "version": res["version"],
-            "live": str(res["live"]) if res["live"] and Path(res["live"]).is_file() else "",
-            "warnings": res["warnings"], "auto_cast": res["auto_cast"]}
+    answer = await _edit_decor("decor layout publish", publish)
+    return {**answer, "layout_version": version, "placements": len(placements)}
