@@ -22,7 +22,7 @@ Houdini : `rop_node` vient de la sortie du flow. Nuke, `/substance/publish` (Pai
 `/mari/publish`, `/marvelous/bridge/publish`, `/zbrush/publish` : meme contrat par `_soft_flow_publish` (P8 etape 6) ;
 Photoshop et les ingests de fichier `/designer/publish`, `/marvelous/publish` restent v1.
 
-## Flows : `flux_flows/ui/router.py` (brique) et flows_migrate.py (`POST /flows/migrate`, v1)
+## Flows : `flux_flows/ui/router.py` et `ui/routes/` (brique) et flows_migrate.py (`POST /flows/migrate`, v1)
 
 Prefixe `/flows` : routes statiques (`catalog`, `rights`, `migrate`) avant `/{name}` ; lecture pour tous, chaque mutation
 verifie d'abord les cases TD / Team TD (`flux_flows.services.rights`, garde-fou, pas une securite). Detail : `bricks/flux_flows/CONTEXT.md`.

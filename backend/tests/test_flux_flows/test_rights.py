@@ -60,10 +60,10 @@ class Rights(unittest.TestCase):
             self.assertFalse(rights.current_rights()["td"])
 
     def test_route_summary(self) -> None:
-        from flux_flows.ui import router as flows_router
+        from flux_flows.ui.routes import catalog
 
         with mock.patch.object(rights, "current_rights", return_value=rights.rights_from_data("ADAM", {"flows_td": True})):
-            body = asyncio.run(flows_router.get_rights())
+            body = asyncio.run(catalog.get_rights())
         self.assertTrue(body["td"])
         self.assertEqual(body["can"]["perso"], {"write": True, "draft": True, "admin": False})
         self.assertEqual(body["can"]["team"]["write"], False)
