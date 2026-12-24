@@ -12,23 +12,39 @@ import { SOFTWARE } from '../lib/dccs'
 import { useTr } from '../i18n'
 import { StaleFilesDialog, type StaleItem } from './shelf_manager/StaleFilesDialog'
 
-// Shelf tool tints — ANIM (orange) / RIG (blue), matching the Maya shelf icons.
-const ANIM_COLOR = 'oklch(70% 0.15 52)'
-const RIG_COLOR  = 'oklch(60% 0.18 250)'
-// Painter shelf = the project's export presets, green F (2026-09-26).
-const PAINTER_COLOR = 'oklch(72% 0.17 150)'
-// Maya base rigs of the Flux shelf: Camera Rig green, Light Rig yellow (2026-09-26).
-const CAM_COLOR   = 'oklch(72% 0.17 150)'
-const LIGHT_COLOR = 'oklch(84% 0.16 92)'
-// ZBrush: FLUX menu of the bridge (Export FLUX, Save +1) on top of the FLUX UI (2026-09-30).
-const ZBRUSH_COLOR = 'oklch(70% 0.15 52)'
+// The drawings the shelves and nodes really use, one per tool.
+const ICONS = import.meta.glob<string>('../../../backend/resources/shelves/icons/*.svg',
+  { eager: true, query: '?url', import: 'default' })
 
-const ShelfBtn =({ icon, label, primary }: { icon: React.ReactNode; label: string; primary?: boolean }) => (
+// Same buttons, same order as the installed shelves (backend/resources/shelves).
+const HOUDINI_BUTTONS = [
+  { tool: 'window', label: 'FLUX' }, { tool: 'import', label: 'Import' }, { tool: 'export', label: 'Export' },
+  { tool: 'shot', label: 'Shot' }, { tool: 'work', label: 'Work' }, { tool: 'versions', label: 'USD versions' },
+  { tool: 'unreal', label: 'Unreal Live' },
+]
+const MAYA_BUTTONS = [
+  { tool: 'window', label: 'FLUX' }, { tool: 'update', label: 'MAJ' }, { tool: 'rig', label: 'RIG' },
+  { tool: 'anim', label: 'ANIM' }, { tool: 'cam', label: 'CAM' }, { tool: 'light', label: 'LIGHT' },
+]
+// Painter shelf = the project's export presets, green F.
+const PAINTER_COLOR = 'oklch(72% 0.17 150)'
+// ZBrush: FLUX menu of the bridge (Export FLUX, Save +1) on top of the FLUX UI.
+const ZBRUSH_COLOR = 'oklch(70% 0.15 52)'
+const ZBRUSH_SAVE_COLOR = 'oklch(72% 0.17 150)'
+
+const ToolIcon = ({ tool }: { tool: string }) => (
+  <img src={ICONS[`../../../backend/resources/shelves/icons/flux_${tool}.svg`]} alt="" width={26} height={26} />
+)
+
+const ShelfBtn = ({ icon, label, primary, dark }: {
+  icon: React.ReactNode; label: string; primary?: boolean; dark?: boolean
+}) => (
   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
     <div style={{
       width: 40, height: 40, borderRadius: 9,
       border: primary ? '1px solid var(--accent)' : '1px solid var(--rule-2)',
-      background: primary ? 'var(--accent)' : 'var(--paper)',
+      // The drawings are made for the dark grey of Maya and Houdini.
+      background: primary ? 'var(--accent)' : dark ? '#444' : 'var(--paper)',
       color: primary ? 'var(--on-accent)' : 'var(--ink-3)', fontWeight: primary ? 700 : undefined,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       boxShadow: 'var(--shadow-sm)',
@@ -257,27 +273,15 @@ export function ShelfManager() {
               {isZBrush ? (
                 <>
                   <ShelfBtn icon={<FluxLogo size={20} color={ZBRUSH_COLOR} />} label="EXPORT FLUX" primary />
-                  <ShelfBtn icon={<FluxLogo size={20} color={CAM_COLOR} />} label="SAVE +1" />
+                  <ShelfBtn icon={<FluxLogo size={20} color={ZBRUSH_SAVE_COLOR} />} label="SAVE +1" />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginLeft: 6, paddingLeft: 16, borderLeft: '1px solid var(--rule-2)' }}>
                     <div style={{ fontSize: 11, color: 'var(--ink)', fontFamily: 'var(--mono)' }}>flux_ui_zbrush</div>
                     <div className="lbl" style={{ fontSize: 11, color: 'var(--ink-3)' }}>{tr('UI FLUX (template Rongeart) · menu FLUX · .ztl à chaque clic FLUX + QuickSave 10 min', 'FLUX UI (Rongeart template) · FLUX menu · .ztl on every FLUX click + QuickSave 10 min')}</div>
                   </div>
                 </>
-              ) : dcc === 'Maya' ? (
-                <>
-                  <ShelfBtn icon={<FluxLogo size={20} color={ANIM_COLOR} />} label="ANIM" />
-                  <ShelfBtn icon={<FluxLogo size={20} color={RIG_COLOR} />} label="RIG" />
-                  <ShelfBtn icon={<FluxLogo size={20} color={CAM_COLOR} />} label="CAM" />
-                  <ShelfBtn icon={<FluxLogo size={20} color={LIGHT_COLOR} />} label="LIGHT" />
-                </>
-              ) : (
-                <>
-                  {/* One button per FLUX node (HDA): same list as resources/shelves/houdini/Flux.shelf. */}
-                  {['Import', 'Export', 'Anim', 'Shot', 'Crowd', 'Work', 'Lighting', 'Render', 'Sequence'].map(l => (
-                    <ShelfBtn key={l} icon={<FluxLogo size={20} color={ANIM_COLOR} />} label={l} />
-                  ))}
-                </>
-              )}
+              ) : (dcc === 'Maya' ? MAYA_BUTTONS : HOUDINI_BUTTONS).map(button => (
+                <ShelfBtn key={button.tool} dark icon={<ToolIcon tool={button.tool} />} label={button.label} />
+              ))}
             </div>
           </div>}
 

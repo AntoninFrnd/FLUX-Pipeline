@@ -10,14 +10,16 @@ from dcc.houdini.hda import (
     flux_exporter_hda, flux_importer_hda, flux_importer_lop_hda, flux_shot_switch_hda, flux_work_hda,
 )
 
-_SVG = Path(flux_importer_hda.__file__).parents[3] / "resources" / "shelves" / "houdini" / "flux_hda.svg"
+_ICONS = Path(flux_importer_hda.__file__).parents[3] / "resources" / "shelves" / "icons"
+
+_DRAWING = {"importer": "import", "exporter": "export", "shot": "shot", "work": "work"}
 
 
 class HdaIcons(unittest.TestCase):
-    def test_the_logo_is_a_scalable_svg(self) -> None:
-        text = _SVG.read_text(encoding="utf-8")
-        self.assertIn("viewBox=", text)
-        self.assertIn("<path", text)
+    def test_the_icons_are_scalable(self) -> None:
+        for icon in _ICONS.glob("*.svg"):
+            with self.subTest(icon.name):
+                self.assertIn("viewBox=", icon.read_text(encoding="utf-8"))
 
     def test_every_builder_embeds_the_svg_icon(self) -> None:
         codes = {
@@ -34,7 +36,7 @@ class HdaIcons(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn('"IconSVG"', code)
                 self.assertIn("opdef:.?IconSVG", code)
-                self.assertIn("flux_hda.svg", code)
+                self.assertIn(f"flux_{_DRAWING[name.split('_')[0]]}.svg", code)
                 self.assertNotIn("IconImage", code)
 
 

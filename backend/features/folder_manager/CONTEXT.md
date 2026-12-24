@@ -20,7 +20,7 @@ Dossiers (ADR 0103). Racine du pipe : `config/` (reglages du pipe), `user_spec/<
 * `<projet>/user/<ARTISTE>` : espace libre, cree avec le projet, a un role ou a la premiere sauvegarde de travail
   (`ensure_artist_folders`). Publish, sync, rename et archive n'y entrent jamais (`tests/publisher/test_free_folder_publish.py`).
 
-Tokens (ADR 0097) : `core.tokens_store.load_tokens` lit `tokens.json` (sections `flux_naming/tokens.py` TOKEN_SECTIONS : type, name, step, step_shot, task, task_shot, ep, seq, shot, custom ; valeurs en minuscules, camelCase, `_` interdit) ; absent ou d'une autre convention = defauts (`flux_naming/constants.py`, steps de plan layout, anim, fx, cfx, crowd, light, comp, render). Aucun chemin dans tokens.json : le gabarit est `flux_naming/layout.py`. `GET /folder/projects/{p}/sequences` renvoie aussi `padding` (`{ep, seq, shot}` = `EP_PADDING`, `SEQ_PADDING`, `SHOT_PADDING`) pour que le Publisher numerote comme le backend.
+Tokens (ADR 0097) : `core.tokens_store.load_tokens` lit `tokens.json` (sections `flux_naming/tokens.py` TOKEN_SECTIONS : type, name, step, step_shot, task, task_shot, ep, seq, shot, custom ; valeurs en minuscules, camelCase, `_` interdit) ; absent ou d'une autre convention = defauts (`flux_naming/constants.py`, steps de plan layout, anim, fx, cfx, light, comp, render). Aucun chemin dans tokens.json : le gabarit est `flux_naming/layout.py`. `GET /folder/projects/{p}/sequences` renvoie aussi `padding` (`{ep, seq, shot}` = `EP_PADDING`, `SEQ_PADDING`, `SHOT_PADDING`) pour que le Publisher numerote comme le backend.
 
 Le nettoyeur d'anciens layouts (`asset_cleanup.py`, ADR 0033) et le clone de projet sont retires avec l'ADR 0097
 (pas de migration).

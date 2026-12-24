@@ -12,14 +12,14 @@ from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
 from dcc.houdini.hda import flux_work_hda
-from tests.houdini_autostart.test_importer_offline import _Node
+from tests.houdini_autostart._hda_node import Node
 
 SCENE = "C:/proj/shots/001/0010/work/houdini/fx/w002.hip"
 WORK = {"project": "proj", "seq": "001", "shot": "0010", "task": "fx", "version": "w002"}
 LOADED = {"loaded_" + key: value for key, value in WORK.items()}
 
 
-class _WorkNode(_Node):
+class _WorkNode(Node):
     def path(self) -> str:
         return "/obj/geo1/flux_work"
 

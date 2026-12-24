@@ -153,7 +153,9 @@ def _send(path, out, written):
 
 
 def _build_code(hda_path: str) -> str:
-    from dcc.houdini.hda.hda_common import FINALIZE as _finalize, ICON_PATH as icon_path
+    from dcc.houdini.hda.hda_common import FINALIZE as _finalize, icon_file
+
+    icon_path = icon_file("unreal")
     from dcc.houdini.hda.preserve_instances import RESTORE, snapshot
 
     _snapshot = snapshot('hou.lopNodeTypeCategory()', NODE_NAME).replace("{{", "{").replace("}}", "}")

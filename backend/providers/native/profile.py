@@ -44,7 +44,6 @@ _STEP = (
     ("anim", "Animation", 10),
     ("layout", "Layout", 11),
     ("fx", "FX", 12),
-    ("crowd", "Crowd", 13),
     ("light", "Lighting", 14),
     ("render", "Rendering", 15),
     ("comp", "Compositing", 16),

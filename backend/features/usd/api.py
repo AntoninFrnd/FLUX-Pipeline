@@ -82,7 +82,6 @@ _PUBLIC: dict[str, tuple] = {
         "UsdFileError",
     ),
     "features.usd_assembler.shot_light": (
-        "list_stage_shots",
         "publish_shot_light",
     ),
     "features.usd_assembler.structure.naming": (

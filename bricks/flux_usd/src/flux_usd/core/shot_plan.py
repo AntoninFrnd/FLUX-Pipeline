@@ -38,7 +38,6 @@ SHOT_ORDER: Mapping[str, Content] = {
     "cullLod": Content.LAYERS,
     "fx": Content.ADDED_ELEMENTS,
     "simulation": Content.ADDED_ELEMENTS,
-    "crowd": Content.LAYERS,
     "animation": Content.REPLACING_ELEMENTS,
     "camera": Content.LAYERS,
     "layout": Content.LAYERS,

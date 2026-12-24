@@ -188,7 +188,9 @@ def on_loaded(node):
 
 def _build_code(hda_path: str) -> str:
     from dcc.houdini.hda.hda_common import FINALIZE as _finalize  # noqa: PLC0415, N811 - loaded when used
-    from dcc.houdini.hda.hda_common import ICON_PATH as icon_path  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.hda_common import icon_file  # noqa: PLC0415 - loaded when used
+
+    icon_path = icon_file("render")
     from dcc.houdini.hda.preserve_instances import RESTORE, snapshot  # noqa: PLC0415 - loaded when used
 
     _snapshot = snapshot("hou.lopNodeTypeCategory()", NODE_NAME).replace("{{", "{").replace("}}", "}")

@@ -606,7 +606,9 @@ _CATEGORY_EXPR = {"Sop": "hou.sopNodeTypeCategory()", "Lop": "hou.lopNodeTypeCat
 
 def _build_code(hda_path: str, category: str = "Sop") -> str:
     from dcc.houdini.hda.hda_common import FINALIZE as _finalize  # noqa: PLC0415, N811 - loaded when used
-    from dcc.houdini.hda.hda_common import ICON_PATH as icon_path  # noqa: PLC0415, N811 - loaded when used
+    from dcc.houdini.hda.hda_common import icon_file  # noqa: PLC0415 - loaded when used
+
+    icon_path = icon_file("work")
     from dcc.houdini.hda.preserve_instances import RESTORE as _restore  # noqa: PLC0415, N811 - loaded when used
     from dcc.houdini.hda.preserve_instances import snapshot  # noqa: PLC0415 - loaded when used
 

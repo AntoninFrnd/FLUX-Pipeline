@@ -412,6 +412,7 @@ async def put_advanced_project(req: AdvancedProjectUpdate) -> dict[str, Any]:
 def post_project_kit(project: str) -> dict[str, str]:
     """Write in the project what it needs to go on without FLUX, or bring it up to date."""
     from features.roles import api as roles  # noqa: PLC0415 - loaded on use
+    from features.shelf_manager.api import HDA_STAGING_DIR  # noqa: PLC0415 - loaded on use
     from features.usd.api import write_project_kit  # noqa: PLC0415 - loaded on use
 
     project_path = get_project_path(project)
@@ -419,7 +420,7 @@ def post_project_kit(project: str) -> dict[str, str]:
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project}")
     try:
         roles.require(project, "edit_entity")
-        return {"folder": str(write_project_kit(project_path))}
+        return {"folder": str(write_project_kit(project_path, HDA_STAGING_DIR))}
     except roles.RoleError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except OSError as exc:

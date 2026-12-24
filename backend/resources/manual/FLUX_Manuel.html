@@ -323,7 +323,7 @@ th { background:var(--soft); color:#fff; }
 <tr><th></th><th>1. Projet</th><th>2. Épisode</th><th>3. Sequence</th><th>4. Shot</th><th>5. Step</th><th>6. Task</th><th>7. Variant</th><th>8. Version</th></tr>
 <tr><th>Token</th><td>project</td><td>ep (optionnel)</td><td>seq</td><td>shot</td><td>step</td><td>task</td><td>variant</td><td>vNNN / live</td></tr>
 <tr><th>Exemple</th><td>demo</td><td>-</td><td>010</td><td>0020</td><td>anim</td><td>dingo</td><td>block</td><td>v003</td></tr>
-<tr><th>Valeurs</th><td>nom du dossier projet</td><td>ep010... (réglage du projet)</td><td>010, 020... (015 pour intercaler)</td><td>0010, 0020... (0015 pour intercaler)</td><td>layout, anim, fx, cfx, crowd, light, comp, render</td><td>tâche par défaut du step ; en anim, le perso animé (dingo, un 2e dingo : dingo2)</td><td><code>main</code> par défaut ; en anim, l'avancement (block, spline, polish)</td><td>v001, v002... + live</td></tr>
+<tr><th>Valeurs</th><td>nom du dossier projet</td><td>ep010... (réglage du projet)</td><td>010, 020... (015 pour intercaler)</td><td>0010, 0020... (0015 pour intercaler)</td><td>layout, anim, fx, cfx, light, comp, render</td><td>tâche par défaut du step ; en anim, le perso animé (dingo, un 2e dingo : dingo2)</td><td><code>main</code> par défaut ; en anim, l'avancement (block, spline, polish)</td><td>v001, v002... + live</td></tr>
 </table>
 <p>Dans le nom de fichier, l'épisode, la séquence et le shot portent un préfixe (<code>ep</code>, <code>sq</code>, <code>sh</code>) ; les dossiers portent les numéros nus. FLUX lit ces tokens dans le nom et en déduit tout : <code>demo_char_dingo_geo_modeling_main_v003.usd</code> est la géométrie de l'asset dingo, version 3, rangée dans <code>assets/char/dingo/geo/modeling/main/v003/</code>.</p>
 <p>Les séquences et les shots se numérotent de 10 en 10 (sequences 010, 020 ; shots 0010, 0020). Pour en glisser un entre deux, tape le numéro principal puis un chiffre secondaire : 1 et 5 donnent 0015.</p>
@@ -365,7 +365,7 @@ th { background:var(--soft); color:#fff; }
 <div class="stack">
 <div class="layer"><div class="k">LAYOUT</div><div class="v">Caméra (shelf Maya CAM) + placement → publish LAYOUT (preset caméra).</div></div>
 <div class="layer"><div class="k">ANIM</div><div class="v">Publisher mode Shot, step anim : une anim par perso (task = le perso : dingo, un 2e dingo : dingo2), variant = avancement (block, spline, polish).</div></div>
-<div class="layer"><div class="k">CFX / FX / CROWD</div><div class="v">Houdini : caches publiés dans le shot.</div></div>
+<div class="layer"><div class="k">CFX / FX</div><div class="v">Houdini : caches publiés dans le shot.</div></div>
 <div class="layer o"><div class="k">Stage du shot</div><div class="v">Régénéré automatiquement après chaque publish du shot : tout le plan en un fichier USD.</div></div>
 </div>
 <h3>4. Lighting, rendu, compositing</h3>
@@ -918,7 +918,7 @@ payload.usda          un fichier par département (geo, rig, groom, mtl), chemin
 <h3>Décor</h3>
 <p><code>/&lt;set&gt;</code> kind=assembly → <code>/&lt;set&gt;/&lt;type&gt;</code> kind=group → <code>&lt;instance&gt;</code> kind=component, instanceable, référence le component. La liste des copies est dans le fichier du décor ; le set dressing ne porte que leurs matrices.</p>
 <h3>Plan</h3>
-<p>Départements de la plus forte opinion à la plus faible : render &gt; lighting &gt; overrides &gt; cullLod &gt; fx &gt; simulation &gt; crowd &gt; animation &gt; camera &gt; layout &gt; lod &gt; casting &gt; sequence (<code>SHOT_ORDER</code>, <code>bricks/flux_usd</code>). Casting : <code>/assets/&lt;type&gt;/&lt;name&gt;NN</code>, <code>/sets/&lt;set&gt;</code>. Pour chaque élément animé FLUX prend la tâche la plus avancée ; une autre version ou tâche se choisit ligne par ligne, avec qui et pourquoi.</p>
+<p>Départements de la plus forte opinion à la plus faible : render &gt; lighting &gt; overrides &gt; cullLod &gt; fx &gt; simulation &gt; animation &gt; camera &gt; layout &gt; lod &gt; casting &gt; sequence (<code>SHOT_ORDER</code>, <code>bricks/flux_usd</code>). Casting : <code>/assets/&lt;type&gt;/&lt;name&gt;NN</code>, <code>/sets/&lt;set&gt;</code>. Pour chaque élément animé FLUX prend la tâche la plus avancée ; une autre version ou tâche se choisit ligne par ligne, avec qui et pourquoi.</p>
 <h3>Chemins et résolution (ADR 0025)</h3>
 <ol>
 <li>Chemins relatifs partout dans les layers FLUX (repli absolu seulement si autre lecteur, avec warning).</li>

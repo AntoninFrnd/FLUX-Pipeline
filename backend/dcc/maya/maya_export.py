@@ -398,6 +398,7 @@ def _export_fbx(
         _safe(f"FBXExportBakeComplexStart -v {start}")
         _safe(f"FBXExportBakeComplexEnd -v {end}")
         _safe(f"FBXExportBakeComplexStep -v {step}")
+        log.info("FBX : animation écrite image par image de %s à %s, sans les clés d'origine.", start, end)
         _flag("FBXExportBakeResampleAnimation", _b(o, "resample_all", False))
     _flag("FBXExportApplyConstantKeyReducer", _b(o, "constant_key_reducer", False))
     _safe(f"FBXExportQuaternion -v {_s(o, 'quaternion', 'resample')}")

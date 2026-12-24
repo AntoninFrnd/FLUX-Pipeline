@@ -31,12 +31,7 @@ from flux_importer import summary as import_update_summary
 from flux_naming.constants import LIVE_LABEL
 
 from features.importer.entity_files import find_entity_files
-from features.importer.library_import import (
-    importer_source_for_file,
-    library_items,
-    probe_file,
-    resolve_library_item,
-)
+from features.importer.library_import import importer_source_for_file
 from features.importer.load_target import load_targets
 from features.importer.usd_probe import USD_EXTS, probe_usd, reference_prim_path
 
@@ -46,23 +41,19 @@ __all__ = [
     "entity_base",
     "find_entity_files",
     "get_available_variants",
-    "get_available_versions",
     "get_file_info",
     "get_import_tokens",
     "get_project_list",
     "import_update_summary",
     "importer_source_for_file",
-    "library_items",
     "list_files_immediate",
     "list_folders",
     "load_targets",
     "path_to_tokens",
     "plan_updates",
-    "probe_file",
     "probe_usd",
     "reference_prim_path",
     "resolve_import_path",
-    "resolve_library_item",
     "source_stamp",
 ]
 
@@ -88,11 +79,6 @@ def entity_base(project_path: Path, entity: dict[str, object]) -> str:
 def get_available_variants(project_path: Path, entity: dict[str, object]) -> list[str]:
     """Variant folders on disk for *entity* (step + task), the default variant first."""
     return _resolver().available_variants(project_path, entity)
-
-
-def get_available_versions(project_path: Path, entity: dict[str, object]) -> list[str]:
-    """Version labels of *entity*: 'live' first when present, then vNNN descending; ['live'] when none."""
-    return _resolver().available_versions(project_path, entity)
 
 
 def resolve_import_path(project_path: Path, entity: dict[str, object], version: str = LIVE_LABEL) -> dict[str, object]:

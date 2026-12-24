@@ -131,6 +131,12 @@ class MayaRigs(unittest.TestCase):
             store["maya_shelf_tools"] = []
             self.assertEqual(shelf_api.get_shelf_tool_selection(), [])
 
+    def test_the_main_camera_control_holds_the_moves_of_a_shot(self) -> None:
+        text = maya_rigs.CAM_RIG_FILE.read_text(encoding="cp1252")
+        control = text.split('createNode transform -n "Ctrl_Gen_Cam"')[1].split("createNode")[0]
+        for move in ("Focal_Length", "Truck", "Pedestal", "Dolly", "Pan", "Tilt", "Roll", "Orbit", "Shake_Amount"):
+            self.assertIn(f'-ln "{move}"', control)
+
 
 if __name__ == "__main__":
     unittest.main()
