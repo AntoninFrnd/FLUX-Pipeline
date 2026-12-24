@@ -2,7 +2,7 @@
 #
 # A task is published in several files (usd, abc, fbx, or one per animated element) that must show the same work: they
 # are locked, moved and unlocked together. A file that the chosen version does not hold goes to its newest version
-# before it: what the task was when that version came out.
+# before it: what the task was when that version came out. The .tx made from a texture goes with it (live_texture.py).
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from flux_naming.naming import is_version_label, parse_version
 
 from core.constants import LIVE_LABEL
 from core.publish_store import live_pointer as lp
+from core.publish_store import live_texture
 from core.publish_store.publish_layout import version_dirs
 
 # What follows <base>_vNNN in a version folder: an element, a frame number, an extension.
@@ -133,11 +134,12 @@ def _split_name(name: str, label: str) -> tuple[str, str]:
 
 
 def _published(dest: Path, base: str) -> Published:
-    """Every finished version of every extension, by reading the names in the vNNN/ folders."""
+    """Every finished version of every format, by reading the names in the vNNN/ folders."""
     found: Published = {}
     for number, folder in version_dirs(dest):
-        for ext, version in _version_files(folder, base).items():
-            if not lp.is_unfinished(folder, ext):
+        files = _version_files(folder, base)
+        for ext, version in files.items():
+            if not live_texture.is_derived(ext, files) and not lp.is_unfinished(folder, ext):
                 found.setdefault(ext, {})[number] = version
     return found
 
@@ -176,17 +178,25 @@ def _version_file(path: Path, base: str) -> lp.VersionFile | None:
 
 def _versions_at(dest: Path, base: str, number: int) -> list[lp.VersionFile]:
     """The files of version *number*; for a format it lacks, the newest before it, else the one that is live now."""
+    published = _published(dest, base)
     chosen: list[lp.VersionFile] = []
-    for ext, versions in _published(dest, base).items():
+    for ext, versions in published.items():
         earlier = [candidate for candidate in versions if candidate <= number]
         kept = max(earlier) if earlier else _live_number(dest, base, ext)
         if kept in versions:
             chosen.append(versions[kept])
-    return chosen
+    return _with_tx(dest, base, chosen, published)
 
 
 def _newest_versions(dest: Path, base: str) -> list[lp.VersionFile]:
-    return [versions[max(versions)] for versions in _published(dest, base).values()]
+    published = _published(dest, base)
+    newest = [versions[max(versions)] for versions in published.values()]
+    return _with_tx(dest, base, newest, published)
+
+
+def _with_tx(dest: Path, base: str, chosen: list[lp.VersionFile], published: Published) -> list[lp.VersionFile]:
+    derived = [tx for tx in live_texture.tx_of(dest, base, chosen) if tx.ext not in published]
+    return chosen + derived
 
 
 def _live_number(dest: Path, base: str, ext: str) -> int:

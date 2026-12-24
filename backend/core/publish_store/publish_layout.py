@@ -27,6 +27,7 @@ from flux_runtime.logs import get_logger
 from core.constants import DEFAULT_PADDING, LIVE_LABEL
 from core.paths import ensure_dir
 from core.publish_store import live_pointer as lp
+from core.publish_store import live_texture
 
 log = get_logger(__name__)
 
@@ -82,13 +83,17 @@ def sequence_folder(dest_folder: Path, base: str, ver: int, padding: int = DEFAU
 
 
 def highest_flat_version(dest_folder: Path, base: str, ext: str | None = None) -> int:
-    """Highest N whose vNNN/<base>_vNNN.ext exists (any extension when *ext* is None)."""
+    """Highest N whose vNNN/<base>_vNNN.ext exists (any extension when *ext* is None).
+
+    An image and a .tx published alone share their numbers: the .tx made from the image goes beside it.
+    """
+    exts = live_texture.numbered_with(ext) if ext else None
     highest = 0
     for ver, folder in version_dirs(dest_folder):
         for path in folder.glob(f"{base}_{folder.name}.*"):
             if not path.is_file():
                 continue
-            if ext is None or lp.full_ext(path.name).lower() == ext.lower():
+            if exts is None or lp.full_ext(path.name).lower() in exts:
                 highest = max(highest, ver)
     return highest
 
@@ -119,7 +124,11 @@ def _has_ext(folder: Path, ext: str) -> bool:
 
 def _written_files(folder: Path) -> list[Path]:
     """The files of a vNNN/, in-flight temp files aside."""
-    return [path for path in folder.iterdir() if path.is_file() and not lp.is_temp_name(path.name)]
+    files: list[Path] = []
+    for path in folder.iterdir():
+        if path.is_file() and not lp.is_temp_name(path.name):
+            files.append(path)
+    return files
 
 
 # ── writers ─────────────────────────────────────────────────────────────────────

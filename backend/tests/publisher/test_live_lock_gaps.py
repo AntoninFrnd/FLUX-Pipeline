@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from core.publish_store import live_lock
+from core.publish_store import live_lock, live_texture
 from core.publish_store import live_pointer as lp
 from core.publish_store.publish_layout import (
     discard_rendered_version,
@@ -16,7 +17,8 @@ from core.publish_store.publish_layout import (
     reserve_version,
 )
 from dcc.nuke import nuke_publish
-from features.publisher.api import live_lock_of
+from features.publisher.api import is_texture_source, live_lock_of
+from routers import publish
 
 from tests.publisher.test_live_lock import BASE, _Task
 
@@ -194,6 +196,107 @@ class KeptBehind(_Task):
                 self.lock("v001")
         self.assertEqual(live_lock_of([element])["version"], "v001")
         self.assertEqual(live_lock_of([root])["version"], "v001")
+
+
+class Conformed(_Task):
+    """The .tx made from a published texture."""
+
+    def publish_texture(self, text: str, conform: bool = True) -> list[str] | None:
+        dest = self.publish(".exr", text)[0]
+
+        def convert(source: Path, **_options) -> dict | None:
+            if not conform:
+                return None
+            tx = Path(source).with_suffix(".tx")
+            tx.write_text(f"tx of {Path(source).read_text(encoding='utf-8')}", encoding="utf-8")
+            return {"tx_paths": [str(tx)]}
+
+        async def after_publish() -> list[str] | None:
+            return await publish._maybe_conform_texture(dest, asyncio.get_running_loop())
+
+        with (
+            mock.patch("flux_actions.runner.run_conform_texture_action", side_effect=convert),
+            mock.patch("flux_actions.switch.conform_tx_enabled", return_value=True),
+        ):
+            return asyncio.run(after_publish())
+
+    def live_text(self, ext: str) -> str | None:
+        path = lp.live_path(self.dest, BASE, ext)
+        return path.read_text(encoding="utf-8") if path.exists() else None
+
+    def assert_live(self, text: str) -> None:
+        self.assertEqual((self.live_text(".exr"), self.live_text(".tx")), (text, f"tx of {text}"))
+
+    def test_it_belongs_to_its_version_and_follows_live(self) -> None:
+        self.assertEqual(self.publish_texture("one"), [str(lp.live_path(self.dest, BASE, ".tx"))])
+        self.assertTrue((self.dest / "v001" / f"{BASE}_v001.tx").is_file())
+        self.publish_texture("two")
+        self.assert_live("two")
+
+        self.lock("v001")
+        self.assert_live("one")
+        self.assertEqual(self.publish_texture("three"), [str(self.dest / "v003" / f"{BASE}_v003.tx")])
+        self.assert_live("one")
+        self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["exr"])
+        self.lock("v003")
+        self.assert_live("three")
+        self.lock("v002")
+        live_lock.unlock_live(self.dest, BASE, by="EVE")
+        self.assert_live("three")
+        self.assertIsNone(lp.read_lock(self.dest))
+
+    def test_no_tx_is_better_than_the_one_of_another_version(self) -> None:
+        self.publish_texture("one")
+        self.assertIsNone(self.publish_texture("two", conform=False))
+        self.assertEqual((self.live_text(".exr"), self.live_text(".tx")), ("two", None))
+        self.lock("v001")
+        self.assert_live("one")
+        live_lock.unlock_live(self.dest, BASE, by="EVE")
+        self.assertEqual((self.live_text(".exr"), self.live_text(".tx")), ("two", None))
+
+    def test_a_lock_that_fails_puts_the_removed_tx_back(self) -> None:
+        self.publish(".exr", "one")
+        self.publish_texture("two")
+        self.publish(".mov")
+        before = self.live_files()
+        with mock.patch.object(lp, "write_json", return_value=False), self.assertRaises(OSError):
+            self.lock("v001")
+        self.assertEqual(self.live_files(), before)
+
+    def test_a_lock_set_during_the_conversion_gets_the_tx(self) -> None:
+        self.publish(".exr", "one")
+        self.lock("v001")
+        self.write_version(f"v001/{BASE}_v001.tx", "tx of one")
+        live_texture.follow_texture(self.dest, BASE, ".exr", user="adam")
+        self.assert_live("one")
+        self.assertEqual(lp.read_lock(self.dest).reason, "v002 is broken")
+
+    def test_a_tx_published_alone_is_a_format(self) -> None:
+        for _ in range(2):
+            self.publish(".tx")
+        self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["tx"])
+        self.lock("v001")
+        self.assertEqual(self.live(".tx"), "v001")
+
+    def test_an_image_never_takes_the_number_of_a_tx_published_alone(self) -> None:
+        alone = self.publish(".tx", "alone")
+        self.publish_texture("one")
+        self.assertEqual((alone[1], self.live(".exr"), self.publish(".tx")[1]), (1, "v002", 3))
+        self.assertEqual((self.dest / "v001" / f"{BASE}_v001.tx").read_text(encoding="utf-8"), "alone")
+
+    def test_the_tiles_of_a_udim_map(self) -> None:
+        for ext in (".exr", ".tx"):
+            self.write_version(f"v001/{BASE}_v001.1001{ext}", "tile")
+        finalize_rendered_version(self.dest, BASE, ".exr", 1, is_sequence=True, pattern=f"{BASE}_v001.<UDIM>.exr")
+        self.assertEqual(live_lock.read_state(self.dest, BASE).formats, ["exr"])
+        self.lock("v001")
+        self.assertIsNone(self.live(".tx"))
+
+    def test_the_same_images_as_the_conversion(self) -> None:
+        from flux_publisher.core.textures import IMAGE_EXTENSIONS
+
+        self.assertEqual(live_texture.TEXTURE_EXTS, IMAGE_EXTENSIONS)
+        self.assertFalse(is_texture_source(Path("map.tx")))
 
 
 if __name__ == "__main__":
