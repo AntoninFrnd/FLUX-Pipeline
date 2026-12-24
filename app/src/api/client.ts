@@ -835,6 +835,8 @@ export const api = {
       'GET', `/settings/advanced${project ? `?project=${encodeURIComponent(project)}` : ''}`),
   putAdvancedProject: (project: string, values: Record<string, unknown>) =>
     apiCall<AdvancedProject>('PUT', '/settings/advanced/project', { project, values }),
+  writeProjectKit: (project: string) =>
+    apiCall<{ folder: string }>('POST', `/settings/advanced/project/${encodeURIComponent(project)}/kit`),
   putAdvancedSwitches: (values: Record<string, boolean | number | null>) =>
     apiCall<Record<string, AdvancedSwitch>>('PUT', '/settings/advanced/switches', { values }),
 

@@ -8,7 +8,7 @@
 // Both parts load and save the whole project.json, so neither drops the other's values.
 
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ExternalLink, RotateCcw, Save, Workflow } from 'lucide-react'
+import { AlertTriangle, ExternalLink, PackageCheck, RotateCcw, Save, Workflow } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { AdvancedProject, AdvancedSwitch } from '../api/client'
@@ -138,6 +138,14 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
       .finally(() => setBusy(false))
   }
 
+  const writeKit = (project: string) => {
+    setBusy(true); setError(''); setSaved('')
+    api.writeProjectKit(project)
+      .then(r => setSaved(tr(`Kit écrit dans ${r.folder}`, `Kit written in ${r.folder}`)))
+      .catch(e => setError(errMsg(e)))
+      .finally(() => setBusy(false))
+  }
+
   const saveSwitch = (name: string, value: boolean | number | null) => {
     setError(''); setSaved('')
     api.putAdvancedSwitches({ [name]: value })
@@ -198,6 +206,20 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
           </div>
         </div>
       )}
+
+      {adv && proj && <>
+      <SecTitle>{tr('Produire sans FLUX', 'Working without FLUX')}</SecTitle>
+      <div className="card" style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <PackageCheck size={14} strokeWidth={1.75} color="var(--ink-3)" />
+        <div style={{ flex: 1, minWidth: 0, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.5 }}>
+          {tr(
+            'Dossier _pipeline du projet : procédure, scripts pour publier et assembler, résolveur USD. À mettre à jour après une nouvelle version de FLUX.',
+            'The _pipeline folder of the project: procedure, scripts to publish and assemble, USD resolver. Update it after a new FLUX version.',
+          )}
+        </div>
+        <Btn sm ghost disabled={busy} onClick={() => writeKit(proj.name)}>{tr('Écrire le kit', 'Write the kit')}</Btn>
+      </div>
+      </>}
 
       {adv && <>
       <SecTitle>Actions (YAML)</SecTitle>

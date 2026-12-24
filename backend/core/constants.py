@@ -164,6 +164,7 @@ ARCHIVE_DIRNAME: str = "archive"
 # Per-project JSON filenames. They live in <project>/SETUP_DIR/ (legacy projects: at
 # the root until migrated); always resolve them through core.project_setup.setup_path.
 SETUP_DIR: str = "_flux_setup"  # project setup folder (locked, hidden in the Folder Manager)
+KIT_DIR: str = "_pipeline"  # what a project needs to go on without FLUX (locked and hidden too)
 PRODUCTION_MEDIA_DIR: str = "_production"  # Production Tab media (thumbnails), inside SETUP_DIR
 JSON_TOKENS: str = "tokens.json"  # setup dir
 JSON_PROJECT: str = "project.json"  # setup dir - project config + project_id

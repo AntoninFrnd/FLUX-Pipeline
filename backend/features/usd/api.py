@@ -32,6 +32,9 @@ _PUBLIC: dict[str, tuple] = {
         "is_known_asset",
         "write_made_on",
     ),
+    "features.usd.project_kit": (
+        "write_project_kit",
+    ),
     "features.usd.proxy": (
         "DEFAULT_MIN_TRIS",
         "DEFAULT_REDUCTION",

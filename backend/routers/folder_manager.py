@@ -197,12 +197,18 @@ async def post_project(req: ProjectCreate) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(e)) from e
     from core import config  # noqa: PLC0415 - loaded on use
     from features.roles import api as roles_api  # noqa: PLC0415 - loaded on use
+    from features.usd.api import write_project_kit  # noqa: PLC0415 - loaded on use
 
     # The creator is the project's supervisor.
     try:
         await loop.run_in_executor(None, lambda: roles_api.init_project_roles(path.name, config.get_current_user()))
     except OSError as e:
         log.warning("roles.json not written for %s: %s", path.name, e)
+    # The project works without it, and the settings can write it again.
+    try:
+        await loop.run_in_executor(None, lambda: write_project_kit(path))
+    except OSError as e:
+        log.warning("kit not written for %s: %s", path.name, e)
     # The folder name is the formatted token (e.g. "my proj" -> "MY_PROJ").
     return {"name": path.name, "path": str(path)}
 
