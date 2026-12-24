@@ -1,7 +1,7 @@
 # flux_usd
 
 Reads, cleans and checks one USD file written by the native export of Maya or Houdini, department by department
-(model, look, rig, anim, cfx, fx, camera), then assembles the published files. Imports nothing from FLUX, only `pxr`:
+(model, look, rig, groom, anim, cfx, fx, camera), then assembles the published files. Imports nothing from FLUX, only `pxr`:
 usd-core in the backend, the one of the DCC inside Maya and Houdini. The departments share one code path: what differs is their row in `core/departments.py`.
 
 `services/format/` works on one file. `services/assembly/` puts files together: it writes paths, never a copy of the work.
@@ -89,6 +89,10 @@ before loading are those of the last build.
  "elements": {"animation": [{"prim": "/assets/char/hero01", "file": "anim/live/hero01.usd"}]},
  "removed": ["/sets/street"]}
 ```
+
+A groom publishes the curves alone, at rest: the skin exported with them is the one of the model, their materials belong to
+the look. The weights of the curves are kept, for the shots without a groom cache. In a shot, a groom cache is a cfx file:
+it replaces the points and turns those weights off.
 
 In `elements`, anim files go under `animation`, cfx files under `simulation`, fx files under `fx`.
 

@@ -27,7 +27,7 @@ _WRITABLE_TYPES = GROUPS | GEOMETRY | {"GeomSubset", "Skeleton"}
 # All an `over` keeps besides its properties. Its references go: they would bring the geometry back.
 _OVER_METADATA = frozenset({"specifier", "typeName", "apiSchemas", "variantSelection", "variantSetNames"})
 _TRANSFORM = ("xformOp", "xformOpOrder")
-_TOPOLOGY = ("faceVertexCounts", "faceVertexIndices")
+_TOPOLOGY = ("curveVertexCounts", "faceVertexCounts", "faceVertexIndices")
 
 
 class _Content(IntEnum):
