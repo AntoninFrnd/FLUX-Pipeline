@@ -1070,36 +1070,9 @@ export const api = {
   applyTools: (version: string, tool_ids: string[]) =>
     apiCall<{ success: boolean; message: string }>('POST', '/shelf/tools/apply', { version, tool_ids }),
 
-  // USD Assembler
-  // Published layered-USD versions for a component slot (feeds the slot editor's
-  // version dropdown). Empty `versions` when nothing is published for asset+step.
-  getUsdLayers: (project: string, asset: string, step: string, task = '', variant = '') => {
-    const qs = new URLSearchParams({ project, asset, step })
-    if (task) qs.set('task', task)
-    if (variant) qs.set('variant', variant)
-    return apiCall<{
-      project: string
-      asset: string
-      step: string
-      versions: Record<string, { base: string; layers: string[] }>
-    }>('GET', `/usd/layers?${qs}`)
-  },
-
   // Contextual suggestions for the assembler comboboxes, scanned from disk.
   getUsdSteps: (project: string, asset: string) =>
     apiCall<{ project: string; asset: string; steps: string[] }>('GET', `/usd/steps?${new URLSearchParams({ project, asset })}`),
-
-  getUsdTasks: (project: string, asset: string, step = '') => {
-    const qs = new URLSearchParams({ project, asset })
-    if (step) qs.set('step', step)
-    return apiCall<{ project: string; asset: string; step: string; tasks: string[] }>('GET', `/usd/tasks?${qs}`)
-  },
-
-  getUsdVariants: (project: string, asset: string, step: string, task = '') => {
-    const qs = new URLSearchParams({ project, asset, step })
-    if (task) qs.set('task', task)
-    return apiCall<{ project: string; asset: string; step: string; task: string; variants: string[] }>('GET', `/usd/variants?${qs}`)
-  },
 
   // Assembled assets and assemblies of the project (assembler default view).
   getUsdLibrary: (project: string) => {
