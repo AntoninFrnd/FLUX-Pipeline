@@ -1,4 +1,4 @@
-"""FLUX Export: the module served to Houdini defines every callback the HDA calls, once.
+"""FLUX Export: the module of the HDA defines every callback the HDA calls, once.
 
 Regression: a bad splice left two MODULE_FUNCTIONS assignments; the second (pre ADR 0097, CLASS /
 INSTANCE menus) won, so menu_step / menu_ep / _base were missing in Houdini.
@@ -23,12 +23,14 @@ class TestExporterModule(unittest.TestCase):
         names = _defs(exporter.MODULE_FUNCTIONS)
         self.assertEqual(sorted(n for n in set(names) if names.count(n) > 1), [])
 
-    def test_bootstrap_callbacks_are_served(self):
-        served = set(_defs(exporter.MODULE_FUNCTIONS))
-        menus = re.findall(r'"(menu_[a-z]+)"', exporter.BOOTSTRAP)
-        callbacks = re.findall(r"def (\w+)\(node\)", exporter.BOOTSTRAP)
+    def test_every_callback_of_the_interface_is_defined(self):
+        build = exporter._build_code("x.hda", "Object")
+        interface = build.split("_ptg = hou.ParmTemplateGroup()", 1)[1]
+        menus = re.findall(r"'?\"(menu_[a-z]+)\"", interface)
+        callbacks = re.findall(r"hou\.phm\(\)\.(\w+)\(", build.split("_CB = ", 1)[1])
         self.assertTrue(menus)
-        self.assertEqual(sorted(set(menus + callbacks) - served), [])
+        self.assertTrue(callbacks)
+        self.assertEqual(sorted(set(menus + callbacks) - set(_defs(exporter.MODULE_FUNCTIONS))), [])
 
     def test_no_pre_0097_menu(self):
         served = set(_defs(exporter.MODULE_FUNCTIONS))
