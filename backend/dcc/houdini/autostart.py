@@ -20,6 +20,7 @@ from core.paths import get_flux_root
 from flux_runtime.logs import get_logger
 
 from dcc.houdini.project_root import PROJECT_ROOT_CODE, WATCH_CODE
+from dcc.houdini.usd_resolver import install_resolver, installed_files, remove_resolver
 
 log = get_logger(__name__)
 
@@ -55,6 +56,7 @@ _PACKAGE_FILENAME = "flux.json"
 # Scripts FLUX installs in <prefs>/scripts/, imported by the autostart block.
 _SERVER_FILENAME = "flux_houdini_server.py"
 _PROJECT_ROOT_FILENAME = "flux_project_root.py"
+_USD_VERSIONS_FILENAME = "flux_usd_versions.py"
 
 
 # ---------------------------------------------------------------------------
@@ -213,7 +215,7 @@ def get_startup_file(houdini_exe_path: str | None = None) -> Path | None:
 def _deploy_scripts(scripts_dir: Path) -> None:
     """
     Copy flux_houdini_server.py into Houdini's scripts/ directory (next to 123.py),
-    with the script that gives every scene its $JOB.
+    with the scripts that give every scene its $JOB and its USD versions.
     Any user sharing that prefs directory gets the server automatically — no
     per-user path hardcoding needed.
     """
@@ -221,6 +223,7 @@ def _deploy_scripts(scripts_dir: Path) -> None:
     scripts_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, scripts_dir / _SERVER_FILENAME)
     (scripts_dir / _PROJECT_ROOT_FILENAME).write_text(PROJECT_ROOT_CODE + WATCH_CODE, encoding="utf-8")
+    shutil.copy2(Path(__file__).parent / "usd_versions.py", scripts_dir / _USD_VERSIONS_FILENAME)
 
 
 def _remove_env_block(prefs_dir: Path) -> None:
@@ -368,6 +371,8 @@ _NEW_BLOCK = (
     f"        _flux_sys.path.insert(0, _flux_os.path.join(_flux_hou.homeHoudiniDirectory(), 'scripts'))\n"
     f"        import flux_houdini_server\n"
     f"        import flux_project_root  # the scenes opened or saved in a project get its folder as $JOB\n"
+    f"        import flux_usd_versions\n"
+    f"        flux_usd_versions.watch_scenes()  # a scene keeps the USD versions it was frozen on\n"
     f"except Exception as _flux_exc:\n"
     f"    print(f'[FLUX] Autostart error (Houdini continues normally): {{_flux_exc}}')\n"
     f"{_BLOCK_END}"
@@ -478,6 +483,7 @@ def _install_to(prefs_dir: Path, houdini_exe_path: str | None = None) -> dict[st
     # a package write failure must not block the autostart install itself.
     _write_flux_package(prefs_dir, get_flux_root())
     _write_flux_jump_pref(prefs_dir)
+    install_resolver(prefs_dir)
 
     results = [_write_block(t) for t in _startup_targets(prefs_dir, houdini_exe_path)]
     failed = [r for r in results if not r["success"]]
@@ -551,6 +557,7 @@ def uninstall(houdini_exe_path: str | None = None) -> dict[str, Any]:
     for prefs_dir in _all_prefs_dirs(houdini_exe_path):
         _remove_env_block(prefs_dir)
         _remove_flux_package(prefs_dir)
+        remove_resolver(prefs_dir)
         _remove_flux_jump_pref(prefs_dir)
         for startup in _startup_targets(prefs_dir, houdini_exe_path):
             try:
@@ -619,8 +626,10 @@ def _flux_files_in(prefs_dir: Path) -> list[Path]:
     files = [
         prefs_dir / "scripts" / _SERVER_FILENAME,
         prefs_dir / "scripts" / _PROJECT_ROOT_FILENAME,
+        prefs_dir / "scripts" / _USD_VERSIONS_FILENAME,
         prefs_dir / "packages" / _PACKAGE_FILENAME,
         prefs_dir / "toolbar" / _SHELF_FILENAME,
+        *installed_files(prefs_dir),
     ]
     otls = prefs_dir / "otls"
     for pattern in ("flux_*.hda", "backup/flux_*.hda"):
@@ -709,6 +718,7 @@ def purge_prefs_dir(prefs_dir: Path) -> list[str]:
             prefs_dir / "packages",
             prefs_dir / "otls",
             prefs_dir / "toolbar",
+            prefs_dir / "flux_usd_resolver",
             *prefs_dir.glob("python*libs"),
         ]
     except OSError:

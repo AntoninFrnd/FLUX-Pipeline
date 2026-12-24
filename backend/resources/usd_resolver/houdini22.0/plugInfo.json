@@ -1,0 +1,20 @@
+{
+    "Plugins": [
+        {
+            "Info": {
+                "Types": {
+                    "FluxPinsResolver": {
+                        "bases": ["ArDefaultResolver"],
+                        "displayName": "FLUX pinned versions",
+                        "implementsContexts": true
+                    }
+                }
+            },
+            "LibraryPath": "flux_pins_resolver.dll",
+            "Name": "fluxPinsResolver",
+            "ResourcePath": ".",
+            "Root": ".",
+            "Type": "library"
+        }
+    ]
+}

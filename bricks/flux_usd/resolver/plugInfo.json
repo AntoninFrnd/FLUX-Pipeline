@@ -5,7 +5,8 @@
                 "Types": {
                     "FluxPinsResolver": {
                         "bases": ["ArDefaultResolver"],
-                        "displayName": "FLUX pinned versions"
+                        "displayName": "FLUX pinned versions",
+                        "implementsContexts": true
                     }
                 }
             },

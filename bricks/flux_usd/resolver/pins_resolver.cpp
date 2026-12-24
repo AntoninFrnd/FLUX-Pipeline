@@ -15,8 +15,10 @@
 #include <pxr/base/tf/stringUtils.h>
 #include <pxr/usd/ar/defaultResolver.h>
 #include <pxr/usd/ar/defineResolver.h>
+#include <pxr/usd/ar/notice.h>
 
 #include <fstream>
+#include <memory>
 #include <string>
 #include <unordered_map>
 
@@ -66,13 +68,15 @@ Pins _ReadPins(const std::string& file)
 class FluxPinsResolver : public ArDefaultResolver
 {
 public:
-    FluxPinsResolver() : _pins(_ReadPins(TfGetenv("FLUX_USD_PINS"))) {}
+    FluxPinsResolver() : _pins(_ReadCurrentPins()) {}
 
 protected:
     ArResolvedPath _Resolve(const std::string& assetPath) const override
     {
-        const auto pin = _pins.empty() ? _pins.end() : _pins.find(_Key(assetPath));
-        if (pin == _pins.end()) {
+        // Kept for the whole call: a refresh may replace the table meanwhile, in another thread.
+        const std::shared_ptr<const Pins> pins = std::atomic_load(&_pins);
+        const auto pin = pins->empty() ? pins->end() : pins->find(_Key(assetPath));
+        if (pin == pins->end()) {
             return ArDefaultResolver::_Resolve(assetPath);
         }
 
@@ -84,8 +88,22 @@ protected:
         return resolved;
     }
 
+    // Asked by a scene that opens or moves its versions: FLUX_USD_PINS is read again. The layers
+    // already open keep their content until the caller reloads them.
+    void _RefreshContext(const ArResolverContext& context) override
+    {
+        ArDefaultResolver::_RefreshContext(context);
+        std::atomic_store(&_pins, _ReadCurrentPins());
+        ArNotice::ResolverChanged().Send();
+    }
+
 private:
-    const Pins _pins;
+    static std::shared_ptr<const Pins> _ReadCurrentPins()
+    {
+        return std::make_shared<const Pins>(_ReadPins(TfGetenv("FLUX_USD_PINS")));
+    }
+
+    std::shared_ptr<const Pins> _pins;
 };
 
 AR_DEFINE_RESOLVER(FluxPinsResolver, ArDefaultResolver);
