@@ -10,6 +10,7 @@ import { ProductionShot } from './ProductionShot'
 import { MenuEdit } from './MenuEdit'
 import { MenuSpec } from './MenuSpec'
 import { ProductionTracking } from './ProductionTracking'
+import { ProductionTree } from './ProductionTree'
 import { NewProductionDialog } from './NewProductionDialog'
 import { ProductionSettings } from './ProductionSettings'
 import type { CreateKind } from './CreateMenu'
@@ -79,7 +80,8 @@ function ProductionNative() {
     setPendingSpec({ step: 'ENTITY' })
   }
   if (!project) return <NoProject />
-  return <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, zoom: 0.9 }}>
+  return <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0, zoom: 0.9 }}>
+    <ProductionTree project={project} state={prod.state} selection={selection} onOpen={openEntity} />
     <MenuSpec state={prod.state} setState={prod.setState} selection={selection} publishesByTask={prod.publishesByTask} loading={prod.loading} workspaceMode={mode}
       initialOpen={pendingSpec} onInitialOpenApplied={() => setPendingSpec(null)}
       main={<ProductionTracking key={`${project}:${mode}`} project={project} mode={mode} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} loading={prod.loading} publishesByTask={prod.publishesByTask}
