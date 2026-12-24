@@ -1,25 +1,44 @@
-"""/usd-assembly: what the assembled USD of an asset or a shot loads today. Read only.
+"""/usd-assembly: what the assembled USD of an asset, a decor or a shot loads, and the versions chosen for a shot.
 
-GET /usd-assembly/{project}/{kind}/{name}?parent=
-    -> {"files": [...], "waiting": ["code: message"], "lines": [...]}; 404 for an unknown entity.
+GET    /usd-assembly/{project}/{kind}/{name}?parent=
+POST   /usd-assembly/{project}/shot/{name}/assemble?parent=
+POST   /usd-assembly/{project}/shot/{name}/choice?parent=         {"line", "version", "reason"}
+DELETE /usd-assembly/{project}/shot/{name}/choice?parent=&line=
+    -> {"files", "waiting": [{code, message, where}], "lines", "assets"}, as it is after the change.
+404 for an unknown entity, 403 without the right to edit the shot, 409 when the shot cannot be assembled this way.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
+from core import config
 from fastapi import APIRouter, Depends, HTTPException
 
 # providers first: it puts the flux_contracts brick on sys.path in dev.
 from providers import registry, wire
+from pydantic import BaseModel
 
 # isort: split
-from features.usd import assembly_view
+from features.roles import api as roles
+from features.usd import assembly_view, shot_assembly
+from features.usd.assembly_view import AssemblyView
+from features.usd.reassembly import not_followed
 from flux_contracts import Entities
+from flux_usd import BuildReport, UsdFileError
 from utils.project_utils import get_project_path, project_exists
 
 router = APIRouter(route_class=registry.ProviderRoute)
+
+
+class ChoiceRequest(BaseModel):
+    line: str
+    version: str
+    """`vNNN`, or `live` to show this task and still follow its publishes."""
+    reason: str
 
 
 @router.get("/{project}/{kind}/{name}")
@@ -30,25 +49,103 @@ def read_assembly(
     parent: str | None = None,
     entities: Entities = Depends(registry.entities),
 ) -> dict[str, Any]:
+    if kind == "shot":
+        return _answer(_view_shot(*_find_shot(project, name, parent, entities)))
+    if kind != "asset":
+        raise HTTPException(status_code=404, detail=f"Ni un asset ni un shot : {kind}")
+    _require_project(project)
+    try:
+        return _answer(assembly_view.view_asset(get_project_path(project), name))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{project}/shot/{name}/assemble")
+def assemble_shot(
+    project: str, name: str, parent: str | None = None, entities: Entities = Depends(registry.entities)
+) -> dict[str, Any]:
+    return _change_shot(_find_shot(project, name, parent, entities), shot_assembly.assemble_shot)
+
+
+@router.post("/{project}/shot/{name}/choice")
+def choose_version(
+    project: str,
+    name: str,
+    request: ChoiceRequest,
+    parent: str | None = None,
+    entities: Entities = Depends(registry.entities),
+) -> dict[str, Any]:
+    if not request.reason.strip():
+        raise HTTPException(status_code=400, detail="Dis pourquoi ce plan garde cette version")
+
+    def choose(folder: Path, sequence: str, shot: str) -> BuildReport:
+        by = config.get_current_user() or ""
+        return shot_assembly.choose_shot_version(
+            folder, sequence, shot, request.line, request.version, by=by, reason=request.reason.strip()
+        )
+
+    return _change_shot(_find_shot(project, name, parent, entities), choose)
+
+
+@router.delete("/{project}/shot/{name}/choice")
+def release_version(
+    project: str, name: str, line: str, parent: str | None = None, entities: Entities = Depends(registry.entities)
+) -> dict[str, Any]:
+    def release(folder: Path, sequence: str, shot: str) -> BuildReport:
+        return shot_assembly.release_shot_version(folder, sequence, shot, line)
+
+    return _change_shot(_find_shot(project, name, parent, entities), release)
+
+
+# ── Shot ───────────────────────────────────────────────────────────────────────
+
+
+def _find_shot(project: str, name: str, parent: str | None, entities: Entities) -> tuple[Path, str, str]:
+    """The folder of the project, the sequence and the shot."""
+    _require_project(project)
+    try:
+        shot = wire.ref_of(project, "shot", name, parent)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if shot.parent is None:
+        raise HTTPException(status_code=400, detail=f"Séquence du shot {name} non précisée")
+    if entities.get_entity(shot) is None:
+        raise HTTPException(status_code=404, detail=f"Shot introuvable : {name}")
+    return get_project_path(project), shot.parent.name, shot.name
+
+
+def _view_shot(folder: Path, sequence: str, shot: str) -> AssemblyView:
+    try:
+        return assembly_view.view_shot(folder, sequence, shot)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _change_shot(shot: tuple[Path, str, str], change: Callable[[Path, str, str], BuildReport]) -> dict[str, Any]:
+    # The same right as its casting: both say what the shot shows to everybody.
+    project = shot[0].name
+    if not roles.may_act(project) or not roles.can(project, "edit_entity"):
+        raise HTTPException(status_code=403, detail=f"Ton rôle dans {project} ne permet pas de changer ce plan")
+    try:
+        report = change(*shot)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except UsdFileError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not report.files:
+        raise HTTPException(status_code=409, detail=" ; ".join(not_followed(report, "")))
+    return _answer(_view_shot(*shot))
+
+
+# ── Answer ─────────────────────────────────────────────────────────────────────
+
+
+def _require_project(project: str) -> None:
     if not project_exists(project):
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project}")
 
-    if kind == "shot":
-        try:
-            shot = wire.ref_of(project, kind, name, parent)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        if entities.get_entity(shot) is None:
-            raise HTTPException(status_code=404, detail=f"Shot introuvable : {name}")
-        view = assembly_view.view_shot()
-    elif kind == "asset":
-        try:
-            view = assembly_view.view_asset(get_project_path(project), name)
-        except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-    else:
-        raise HTTPException(status_code=404, detail=f"Ni un asset ni un shot : {kind}")
 
+def _answer(view: AssemblyView) -> dict[str, Any]:
     answer = asdict(view)
     for line in answer["lines"]:
         if line["lock"] is not None:

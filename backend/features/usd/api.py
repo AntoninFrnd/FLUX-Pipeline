@@ -43,7 +43,24 @@ _PUBLIC: dict[str, tuple] = {
         "after_usd_publish",
         "generate_proxy_layer",
         "proxy_sibling",
-        "refresh_asset",
+        "follow_publish",
+    ),
+    "features.usd._shot_casting": (
+        "find_changed_shots",
+        "read_frame_ranges",
+    ),
+    "features.usd.reassembly": (
+        "not_followed",
+        "refresh_shot",
+    ),
+    "features.usd._shot_lines": (
+        ("shot_live_file", "find_shot_file"),
+    ),
+    "features.usd.shot_farm": (
+        "farm_settings",
+        "render_name",
+        # The name that the render brick asks for in its port.
+        ("write_stage", "write_farm_copy"),
     ),
     "features.usd.source_check": (
         "usd_source_problem",
@@ -54,21 +71,6 @@ _PUBLIC: dict[str, tuple] = {
     "features.usd_assembler.shot_light": (
         "list_stage_shots",
         "publish_shot_light",
-    ),
-    "features.usd_assembler.shot_render": (
-        "stage_settings",
-    ),
-    "features.usd_assembler.shot_stage": (
-        "list_shots",
-        "load_project_production",
-        "read_casting",
-        "read_frame_range",
-        "stage_versions",
-        "write_stage",
-        ("refresh_shot_from_publish", "refresh_from_publish_folder"),
-        ("shot_live_file", "live_file"),
-        ("shot_render_name", "render_name"),
-        ("shot_stage_base", "stage_base"),
     ),
     "features.usd_assembler.structure.naming": (
         "sanitize_token",

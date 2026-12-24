@@ -1,181 +1,141 @@
-# library.py — what already exists in a project for the USD assembler default view
-# (USD_ASSEMBLER_V2 step A2): the assembled assets (usd/asset_<name>.usda) and the decors
-# (assets of type set, product usd/assembly), with the versions they hold, broken links and
-# "used by". Reads layers with Sdf only (no geometry), so a large project lists quickly.
+"""What is assembled in a project: its assets, its decors, what each holds and waits for, and which uses which.
+
+An assembled file says it of itself, so nothing is opened but these files: a large project lists quickly.
+"""
+
+# pyright: reportMissingTypeStubs=false
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
-from core.logger import get_logger
+from core.tokens_store import load_tokens
+from flux_naming import layout
+from flux_naming.constants import DECOR_TYPE
 from flux_naming.tokens import names_of_type, type_of_name
 
-from features.usd.component_file import find_component
+from features.usd.asset_assembly import assembly_state, dressing_line
+from features.usd.asset_component import component_state
+from features.usd.component_file import asset_tokens, find_component
+from features.usd.decor_edit import asset_choices
 
-from .assembly_v2 import SET_TYPE, component_choices
+Entry = dict[str, Any]
 
-log = get_logger("usd_assembler.library")
-
-_MAX_DEPTH = 3   # /<assembly>/<type>/<instance>
-
-
-def _tokens_of(tokens: dict, name: str) -> dict[str, str]:
-    """{category: value} the UI sorts / filters an asset by: its type token (ADR 0097,
-    tokens carry no folder, so no other category classifies an asset). Never a prim
-    name, a vNNN or a live/ pointer. Empty when *name* is unknown to tokens.json."""
-    type_ = type_of_name(tokens, name)
-    return {"type": type_} if type_ else {}
+_UNREADABLE = "unreadable: publier un departement refait ce fichier"
 
 
-def token_keys(entries: list[dict]) -> list[str]:
+def build_library(project: Path) -> Entry:
+    """{"components", "assemblies", "token_keys"}: the last are the categories the page can sort and filter by."""
+    components: list[Entry] = []
+    for name in sorted(load_tokens(project)["name"]):
+        component = _component(project, name)
+        if component is not None:
+            components.append(component)
+
+    decors = _decors(project)
+    for component in components:
+        component["used_by"] = _users(component["name"], decors)
+    return {"components": components, "assemblies": decors, "token_keys": token_keys(components + decors)}
+
+
+def asset_usd(project: Path, name: str) -> Entry:
+    """The assembled USD of one asset, as a component or as a decor, and the decors that hold it."""
+    decors = _decors(project)
+    component = _component(project, name)
+    used_by = _users(name, decors)
+    if component is not None:
+        component["used_by"] = used_by
+    decor = next((decor for decor in decors if decor["name"] == name), None)
+    return {
+        "name": name,
+        "type": type_of_name(load_tokens(project), name),
+        "component": component,
+        "assembly": decor,
+        "used_by": used_by,
+    }
+
+
+def token_keys(entries: list[Entry]) -> list[str]:
     """Categories present on at least one entry, type first then alphabetical."""
-    keys = {k for e in entries for k in (e.get("tokens") or {})}
-    return sorted(keys, key=lambda k: (k != "type", k))
+    keys: set[str] = set()
+    for entry in entries:
+        keys.update(entry.get("tokens") or {})
+    return sorted(keys, key=lambda key: (key != "type", key))
 
 
-def _component_of(project: Path, tokens: dict, name: str) -> dict | None:
-    """Library entry of the assembled asset *name*, None when it is not assembled (or is a decor)."""
-    from features.usd.asset_component import component_state
-
-    if type_of_name(tokens, name) in (None, SET_TYPE):
+def _component(project: Path, name: str) -> Entry | None:
+    """None for an asset that is not assembled, and for a decor."""
+    asset_type = type_of_name(load_tokens(project), name)
+    if asset_type in (None, DECOR_TYPE):
         return None
     file = find_component(project, name)
     if file is None:
         return None
+
     state = component_state(project, name)
-    versions = state.versions if state is not None else {}
-    waiting = state.waiting if state is not None else ["unreadable: publier un departement refait ce fichier"]
+    versions = state.versions if state else {}
+    waiting = state.waiting if state else [_UNREADABLE]
     return {
-        "name": name, "type": type_of_name(tokens, name), "tokens": _tokens_of(tokens, name),
+        "name": name,
+        "type": asset_type,
+        "tokens": {"type": asset_type},
         "state": "waiting" if waiting else "ok",
-        "departments": [{"department": department, "version": version} for department, version in versions.items()],
+        "departments": [{"department": key, "version": version} for key, version in versions.items()],
         "waiting": waiting,
-        "variant_sets": component_choices(project, name),
-        "dir": str(file.parent), "live": str(file),
+        "variant_sets": asset_choices(project, name),
+        "dir": str(file.parent),
+        "live": str(file),
         "used_by": [],
     }
 
 
-def list_components(project_path: str | Path) -> list[dict]:
-    """Assembled assets of the project.
-
-    A decor (an asset of type set, its USD is an assembly) is listed by list_assemblies."""
-    from core.tokens_store import load_tokens
-
-    project = Path(project_path)
-    tokens = load_tokens(project) or {}
-    out = [_component_of(project, tokens, name) for name in sorted(tokens.get("name", {}))]
-    return [c for c in out if c is not None]
+def _decors(project: Path) -> list[Entry]:
+    decors: list[Entry] = []
+    for name in names_of_type(load_tokens(project), DECOR_TYPE):
+        decor = _decor(project, name)
+        if decor is not None:
+            decors.append(decor)
+    return decors
 
 
-def _instances(layer, file: Path, components: dict[Path, str]) -> list[dict]:
-    """Instances of an assembly contents layer: /{set}/{type}/{instance} references."""
-    from pxr import Sdf
+def _decor(project: Path, name: str) -> Entry | None:
+    state = assembly_state(project, name)
+    if state is None:
+        return None
+    file = layout.usd_entry_file(project, asset_tokens(project, name))
 
-    out: list[dict] = []
-
-    def _walk(spec, depth: int) -> None:
-        for child in spec.nameChildren:
-            items = list(child.referenceList.GetAddedOrExplicitItems())
-            items += list(child.payloadList.GetAddedOrExplicitItems())
-            for item in items:
-                raw = item.assetPath
-                target = Path(raw) if Path(raw).is_absolute() else (file.parent / raw)
-                target = Path(str(target.resolve()))
-                out.append({
-                    "prim": child.path.pathString, "asset_path": raw,
-                    "component": components.get(target),
-                    "broken": not target.exists(),
-                    # variantSet choices this instance picked (empty = component default)
-                    "choices": {str(k): str(v) for k, v in dict(child.variantSelections).items()},
-                })
-            if not items and depth < _MAX_DEPTH:
-                _walk(child, depth + 1)
-
-    root = layer.GetPrimAtPath(Sdf.Path(f"/{layer.defaultPrim}")) if layer.defaultPrim else None
-    if root is not None:
-        _walk(root, 1)
-    return out
-
-
-def _pinned_layout_version(payload: Path) -> str | None:
-    """vNNN of the layout product sublayered by an assembly version payload (None if none)."""
-    from pxr import Sdf
-
-    from flux_naming.constants import PRODUCT_LAYOUT
-    from flux_naming.naming import parse_product_filename
-
-    layer = Sdf.Layer.OpenAsAnonymous(str(payload)) if payload.is_file() else None
-    for sub in (layer.subLayerPaths if layer is not None else []):
-        parsed = parse_product_filename(Path(sub).name)
-        if parsed and parsed["product"] == PRODUCT_LAYOUT:
-            return parsed["version"]
-    return None
+    instances: list[Entry] = []
+    for copy in state.copies:
+        asset_type = asset_tokens(project, copy.asset)["type"]
+        instances.append(
+            {
+                "prim": f"/{name}/{asset_type}/{copy.name}",
+                "component": copy.asset,
+                "broken": copy.name in state.waiting,
+                "choices": dict(copy.variants),
+            }
+        )
+    dressing = dressing_line(project, name).live()
+    return {
+        "name": name,
+        "type": DECOR_TYPE,
+        "tokens": {"type": DECOR_TYPE},
+        "file": str(file),
+        "dir": str(file.parent),
+        "layout": str(dressing.file) if dressing else None,
+        "layout_version": dressing.version if dressing else None,
+        "waiting": list(state.waiting.values()),
+        "instances": instances,
+        "broken": sum(instance["broken"] for instance in instances),
+    }
 
 
-def list_assemblies(project_path: str | Path, components: list[dict] | None = None) -> list[dict]:
-    """Decors of the project (assets of type set) that have an assembly version."""
-    from pxr import Sdf
-
-    from core.tokens_store import load_tokens
-    from core.publish_store import live_pointer as lp
-
-    from . import assembly_v2 as av
-
-    project = Path(project_path)
-    tokens = load_tokens(project) or {}
-    comp_files = {Path(c["live"]).resolve(): c["name"] for c in (components or [])}
-    out: list[dict] = []
-    for name in names_of_type(tokens, SET_TYPE):
-        entry = av.current_entry(project, name)
-        if entry is None:
-            continue
-        parent, base = av.assembly_dir(project, name), av.assembly_base(project, name)
-        contents = entry.parent / f"{base}_contents{av.ASSEMBLY_EXT}"
-        layer = Sdf.Layer.OpenAsAnonymous(str(contents)) if contents.is_file() else None
-        instances = _instances(layer, contents, comp_files) if layer is not None else []
-        live = lp.read_live(parent, base, av.ASSEMBLY_EXT)
-        layout_live = lp.read_live(av.layout_dir(project, name), av.layout_base(project, name), av.ASSEMBLY_EXT)
-        out.append({"name": name, "type": SET_TYPE, "tokens": _tokens_of(tokens, name),
-                    "file": str(live["path"] if live else entry),
-                    "version": entry.parent.name,
-                    "versions": av.assembly_versions(parent, base),
-                    "dir": str(parent),
-                    "layout": str(layout_live["path"]) if layout_live else None,
-                    "layout_version": _pinned_layout_version(
-                        entry.parent / f"{base}_payload{av.ASSEMBLY_EXT}"),
-                    "instances": instances,
-                    "broken": sum(1 for i in instances if i["broken"])})
-    return out
-
-
-def build_library(project_path: str | Path) -> dict:
-    """{"components", "assemblies", "token_keys"} with components' ``used_by``."""
-    components = list_components(project_path)
-    assemblies = list_assemblies(project_path, components)
-    by_name = {c["name"]: c for c in components}
-    for asm in assemblies:
-        for inst in asm["instances"]:
-            comp = by_name.get(inst["component"] or "")
-            if comp is not None and asm["name"] not in comp["used_by"]:
-                comp["used_by"].append(asm["name"])
-    return {"components": components, "assemblies": assemblies,
-            # Token categories the UI can sort / filter by (retake 03).
-            "token_keys": token_keys(components + assemblies)}
-
-
-def asset_usd(project_path: str | Path, name: str) -> dict:
-    """The assembled USD of ONE asset, for its "USD" task in the Production tab
-    (2026-09-26): its component (departments, state), or its assembly when it is a
-    decor, and the assemblies it is used in."""
-    from core.tokens_store import load_tokens
-
-    project = Path(project_path)
-    tokens = load_tokens(project) or {}
-    component = _component_of(project, tokens, name)
-    assemblies = list_assemblies(project, [component] if component else [])
-    own = next((a for a in assemblies if a["name"] == name), None)
-    used_by = [a["name"] for a in assemblies
-               if a["name"] != name and any(i.get("component") == name for i in a["instances"])]
-    return {"name": name, "type": type_of_name(tokens, name), "component": component,
-            "assembly": own, "used_by": used_by}
+def _users(name: str, decors: list[Entry]) -> list[str]:
+    """The decors that hold a copy of the asset *name*."""
+    users: list[str] = []
+    for decor in decors:
+        held = {instance["component"] for instance in decor["instances"]}
+        if name in held:
+            users.append(decor["name"])
+    return users

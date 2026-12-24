@@ -5,8 +5,8 @@
 #   0. contract check of the version (USD strategy R3, warn only, modif_logs.json);
 #   1. purpose=proxy geometry beside the IMMUTABLE version (opt-in), so the asset can
 #      reference it instead of the raw render mesh;
-#   2. the asset is assembled again from the live files of its departments;
-#   3. a shot department publish regenerates the shot stage (ADR 0020).
+#   2. the asset, the decor or the shots that read this publish are assembled again;
+#   3. what did not follow is written in the note of the version, for the artist.
 # Never raises: a publish that reached disk must not fail afterwards.
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from core.logger import get_logger
-from core.project_setup import is_project_root
 from flux_naming.naming import parse_filename
 
 if TYPE_CHECKING:
@@ -144,57 +143,60 @@ def after_usd_publish(
 ) -> dict[str, Any]:
     """Everything that follows a USD publish, each step whatever happened to the others.
 
-    {"issues", "proxy", "proxy_problem", "asset", "asset_problem", "shot"}: "asset" is the BuildReport of the assembled
-    asset, None when this publish does not enter an asset or when the assembly failed. A problem is empty when nothing
-    went wrong.
+    {"issues", "proxy", "proxy_problem", "asset", "asset_problem"}: "asset" is the BuildReport of what reads this
+    publish, the asset, the decor or the shots. None when nothing reads it or when the assembly failed. A problem is
+    empty when nothing went wrong.
     """
-    out: dict[str, Any] = {
-        "issues": [], "proxy": None, "proxy_problem": "", "asset": None, "asset_problem": "", "shot": None,
-    }
-    if str(ext).lower() not in USD_EXTS:
+    out: dict[str, Any] = {"issues": [], "proxy": None, "proxy_problem": "", "asset": None, "asset_problem": ""}
+    if not str(ext).lower().endswith(USD_EXTS):
+        _say_unread(dest_folder, base, ext, version_path, user)
         return out
     out["issues"] = check_publish(dest_folder, base, version_path, user=user)
     if _has_render_geometry(base):
         out["proxy"], out["proxy_problem"] = generate_proxy_layer(version_path)
-    out["asset"], out["asset_problem"] = refresh_asset(dest_folder, base)
-    try:
-        # A shot department (LAYOUT, ANIM, CFX, FX, LIGHT) regenerates the shot stage (ADR 0020).
-        from features.usd_assembler.shot_stage import refresh_from_publish_folder as refresh_shot
-
-        out["shot"] = refresh_shot(dest_folder, base, ext, user=user)
-    except Exception as exc:    # noqa: BLE001 - the publish already stands
-        log.warning("Shot stage not refreshed for %s: %s", base, exc)
+    out["asset"], out["asset_problem"] = follow_publish(dest_folder, base)
+    _say_not_followed(dest_folder, base, version_path, out["asset"], out["asset_problem"], user)
     return out
 
 
-def refresh_asset(folder: Path, base: str) -> tuple[BuildReport | None, str]:
-    """Assemble again the asset whose department *base* is published in *folder*: its live version has moved.
+def follow_publish(folder: Path, base: str) -> tuple[BuildReport | None, str]:
+    """Assemble again what reads *base*, published in *folder*: its live version has moved.
 
-    The report, or None and why there is none; no reason when the asset does not read *base*. Never raises: the change
-    that asked for it already stands.
+    The report, or None and why there is none; no reason when nothing reads *base*. Never raises.
     """
     try:
-        return _assemble_asset_of(folder, base)
-    except Exception as exc:    # noqa: BLE001 - a file held open, a damaged settings file, USD itself
-        log.exception("The asset of %s is not assembled", base)
-        return None, _reason(exc)
-
-
-def _assemble_asset_of(folder: Path, base: str) -> tuple[BuildReport | None, str]:
-    slots = parse_filename(base)
-    if slots is None or slots["is_shot"]:
-        return None, ""
-    project = next(filter(is_project_root, Path(folder).resolve().parents), None)
-    if project is None:
-        return None, f"no project above {folder}"
-
-    try:
-        # Heavy: they load pxr, which some machines do not have.
-        from features.usd.asset_component import assemble_asset
-        from features.usd.department_versions import base_in_asset
+        # Heavy: it loads pxr, which some machines do not have.
+        from features.usd.reassembly import refresh_readers
     except ImportError as exc:
         return None, f"USD is not available: {exc}"
+    return refresh_readers(folder, base)
 
-    if base_in_asset(project, slots["name"], slots["step"]) != base:
-        return None, ""
-    return assemble_asset(project, slots["name"]), ""
+
+def _say_not_followed(folder: Path, base: str, version_path: Path | None, report: BuildReport | None, problem: str,
+                      user: str) -> None:
+    """Write in the note of the version why the asset or the shot does not show it."""
+    if report is None and not problem:
+        return
+    from features.usd.reassembly import not_followed
+
+    reasons = not_followed(report, problem)
+    if reasons:
+        _add_note(folder, base, version_path, f"assemblage USD : {' ; '.join(reasons)}", user)
+
+
+def _say_unread(folder: Path, base: str, ext: str, version_path: Path | None, user: str) -> None:
+    """An alembic of a shot is a good publish for Maya and Houdini, but the USD shot does not read it."""
+    slots = parse_filename(base)
+    if str(ext).lower() == ".abc" and slots is not None and slots["is_shot"]:
+        _add_note(folder, base, version_path,
+                  "le plan USD ne lit pas l'alembic : publier aussi en .usd pour le voir dans le plan", user)
+
+
+def _add_note(folder: Path, base: str, version_path: Path | None, text: str, user: str) -> None:
+    from core.publish_store.modif_log import append_log
+
+    version = Path(version_path).parent.name if version_path else ""
+    try:
+        append_log(Path(folder), base, version, text, user or "flux")
+    except OSError as exc:
+        log.warning("Note of %s not written: %s", base, exc)

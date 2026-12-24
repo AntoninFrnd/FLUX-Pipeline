@@ -87,6 +87,11 @@ class ShotAnimPublish(unittest.TestCase):
         # No proxy for a motion (no render mesh): no stub file either.
         self.assertEqual(list(res["folder"].glob("*.proxy.usda")), [])
 
+    def test_a_shot_that_did_not_follow_is_in_the_warnings(self) -> None:
+        hooked = {"asset": None, "asset_problem": "file held open"}
+        with mock.patch("features.usd.publish_hooks.after_usd_publish", return_value=hooked):
+            self.assertIn("file held open", self._publish()["warnings"])
+
     def test_a_second_character_of_the_same_asset_is_numbered(self) -> None:
         dest = self.dest.parent.parent / "dingo2" / "main"
         res = publish_light_asset(_rig(_anim()), self.project, fmt="usda", dest_dir=dest,
@@ -140,19 +145,6 @@ class ShotAnimPublish(unittest.TestCase):
         joints = layer.GetAttributeAtPath("/dingo/skel/Anim.joints").default
         self.assertEqual(list(joints), ["Root/Hip"])
         self.assertTrue(any("Skeleton" in w for w in res["warnings"]))
-
-    def test_the_anim_node_lists_it_by_tokens(self) -> None:
-        from features.importer.shot_anim import list_shot_anims
-
-        self._publish()
-        self._publish()
-        items = list_shot_anims(self.project)
-        self.assertEqual(len(items), 1)
-        item = items[0]
-        self.assertEqual((item["seq"], item["shot"], item["step"], item["character"], item["name"],
-                          item["variant"]), ("010", "0010", "anim", "dingo", "dingo", "main"))
-        self.assertEqual(list(item["versions"]), ["v001", "v002"])
-        self.assertEqual(Path(item["live"]), self.dest / "live" / f"{_SHOT_BASE}_live.usda")
 
     def test_no_motion_is_refused(self) -> None:
         with self.assertRaises(ValueError):

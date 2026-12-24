@@ -67,13 +67,8 @@ COMMAND_EFFECTS: dict[str, list[dict[str, str]]] = {
         },
         {
             "kind": "hook",
-            "label": "Component (asset)",
-            "detail": "publish_hooks.refresh_asset (ADR 0104)",
-        },
-        {
-            "kind": "hook",
-            "label": "Stage du shot",
-            "detail": "shot_stage.refresh_from_publish_folder, departement de shot (ADR 0020)",
+            "label": "Fichier USD assemble (asset, decor, plan)",
+            "detail": "publish_hooks.follow_publish",
         },
     ],
     "houdini_export": [

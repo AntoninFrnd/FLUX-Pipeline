@@ -215,17 +215,19 @@ def shots(project: str) -> dict[str, Any]:
     from features.usd import api as usd_api  # noqa: PLC0415 - loads pxr
 
     root = _ensure_project(project)
-    production, _ = usd_api.load_project_production(root)
     out: list[dict[str, Any]] = []
-    for item in usd_api.list_shots(root, production):
-        stage = usd_api.shot_live_file(root, item["seq"], item["shot"])
-        rng = usd_api.read_frame_range(production, item["seq"], item["shot"])
+    for (seq, shot), planned in usd_api.read_frame_ranges(root).items():
+        try:
+            stage = usd_api.shot_live_file(root, seq, shot)
+        except ValueError:  # Not in the tokens of the project yet: it has no folder.
+            continue
+        rng = planned
         if not rng and stage.is_file():
             rng = _usd_range(stage)
         out.append(
             {
-                "seq": item["seq"],
-                "shot": item["shot"],
+                "seq": seq,
+                "shot": shot,
                 "frame_start": rng[0] if rng else None,
                 "frame_end": rng[1] if rng else None,
                 "has_stage": stage.is_file(),
@@ -410,16 +412,17 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
         seq, shot = body.seq, body.shot
         if not body.usd_path:
             try:
-                if at_start:
-                    frozen = render_api.live_shot(root, seq, shot, user=user)
+                if do_freeze and not at_start:
+                    frozen = render_api.freeze_shot(root, seq, shot, user=user)
                 else:
-                    frozen = render_api.freeze_shot(root, seq, shot, user=user, freeze=do_freeze)
-            except FileNotFoundError as exc:
+                    frozen = render_api.live_shot(root, seq, shot, user=user)
+            except (FileNotFoundError, ValueError) as exc:
                 raise HTTPException(status_code=404, detail=str(exc)) from exc
-        name = usd_api.shot_render_name(usd_api.shot_stage_base(root, seq, shot))
+            except usd_api.UsdFileError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        name = usd_api.render_name(root, seq, shot)
         folder = render_api.shot_render_folder(root, seq, shot)
-        production, _ = usd_api.load_project_production(root)
-        rng = usd_api.read_frame_range(production, seq, shot) or rng
+        rng = usd_api.read_frame_ranges(root).get((seq, shot)) or rng or _usd_range(Path(frozen["usd"]))
 
     start = body.frame_start if body.frame_start is not None else (rng[0] if rng else None)
     end = body.frame_end if body.frame_end is not None else (rng[1] if rng else None)
@@ -429,9 +432,7 @@ def _submit(body: SubmitBody, user: str) -> dict[str, Any]:
     # Published shot: its render layer's settings. A stage from the HDA keeps Houdini's.
     render_settings = ""
     if not body.usd_path:
-        from features.usd.api import stage_settings  # noqa: PLC0415 - loads pxr
-
-        render_settings = stage_settings(Path(frozen["usd"]), renderer)
+        render_settings = usd_api.farm_settings(Path(frozen["usd"]), renderer)
     priority = settings["priority"] if body.priority is None else body.priority
     if not isinstance(priority, int) or not 1 <= priority <= 10000:
         raise HTTPException(status_code=400, detail="Priorité entre 1 et 10000")

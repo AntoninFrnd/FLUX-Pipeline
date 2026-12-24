@@ -24,7 +24,7 @@ from flux_render.infrastructure.usd_audit import Audit, audit_dependencies
 
 log = get_logger(__name__)
 
-# The pipe's LIVE folder and suffix: live/<base>_live<ext>.
+# The pipe's LIVE folder and suffix: live/<base>_live<ext>, or <base>_live_<element><ext> for one element of a task.
 LIVE_LABEL = "live"
 RENDER_STEP = "render"
 FREEZE_AT_START_SCRIPT = Path(__file__).resolve().parents[1] / "farm_scripts" / "flux_freeze_at_start.py"
@@ -32,9 +32,10 @@ _VERSION_DIR = re.compile(r"^v(\d{3,})$")
 
 
 def is_live_pointer(path: Path) -> bool:
-    """live/<base>_live<ext>: the folder and the suffix, never a substring of the name."""
+    """live/<base>_live<ext> or its element form: the folder and the suffix, never the folder alone."""
     path = Path(path)
-    return path.parent.name == LIVE_LABEL and path.stem.endswith(f"_{LIVE_LABEL}")
+    suffix = f"_{LIVE_LABEL}"
+    return path.parent.name == LIVE_LABEL and (path.stem.endswith(suffix) or f"{suffix}_" in path.stem)
 
 
 def resolve_live(path: Path, live_target: LiveTarget) -> Path:

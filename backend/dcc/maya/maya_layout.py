@@ -1,5 +1,5 @@
 """Read assembly placements from the open Maya scene for
-features.usd_assembler.layout_publish (USD_ASSEMBLER_V2 section 10 point 3).
+features.usd.decor_edit, which writes the set dressing.
 
 Two halves: run_collect() executes INSIDE Maya (maya.cmds) and writes a JSON
 envelope; collect_layout() runs in the hub and drives it over the commandPort.

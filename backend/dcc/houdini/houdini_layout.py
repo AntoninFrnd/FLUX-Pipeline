@@ -1,5 +1,5 @@
 # houdini_layout.py — read assembly placements from a Houdini LOP stage for
-# features.usd_assembler.layout_publish (USD_ASSEMBLER_V2 section 10 point 3).
+# features.usd.decor_edit, which writes the set dressing.
 #
 # Only local matrices travel back: the layout layer is authored by the backend, so
 # Houdini writes nothing to disk. The stage is read with Houdini's own pxr.

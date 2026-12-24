@@ -9,7 +9,7 @@ from unittest import mock
 from pathlib import Path
 
 from core import tokens_store as tok
-from features.usd_assembler import assembly_v2 as av
+from features.usd.decor_edit import create_decor, edit_decor
 from features.usd_assembler.inspect import composition
 from flux_naming import tokens as naming_tokens
 from tests.usd_assembler._assets import component_of, model_text, publish_asset
@@ -48,18 +48,18 @@ class Composition(unittest.TestCase):
         self.assertTrue(any(entry["path"] == "payload.usda" for entry in comp["layers"]))
 
     def test_assembly_stops_at_instances(self) -> None:
-        av.create_assembly(self.project, "town")
-        av.edit_assembly(self.project, "town", [{"op": "add", "component": "utah"}])
-        comp = composition(av.assembly_dir(self.project, "town") / "live" / "proj_set_town_assembly_live.usda")
+        create_decor(self.project, "town")
+        edit_decor(self.project, "town", [{"op": "add", "asset": "utah"}])
+        comp = composition(self.project / "assets" / "set" / "town" / "usd" / "set_town.usda")
         town = comp["tree"]
         self.assertEqual(town["kind"], "assembly")
         inst = town["children"][0]["children"][0]
-        self.assertEqual((inst["name"], inst["kind"], inst["instanceable"]), ("utah_01", "component", True))
+        self.assertEqual((inst["name"], inst["kind"], inst["instanceable"]), ("utah01", "component", True))
         self.assertEqual(inst["children"], [])          # an instance is not traversed
         self.assertTrue(inst["truncated"])
         self.assertEqual(inst["arcs"][0]["arc"], "reference")
         # R4: the instanced component's payload is not loaded, its geometry is never read.
-        self.assertFalse(any(entry["path"] == "payload.usda" for entry in comp["layers"]))
+        self.assertFalse(any(entry["path"].endswith("utah/usd/payload.usda") for entry in comp["layers"]))
 
     def test_missing_file(self) -> None:
         with self.assertRaises(ValueError):

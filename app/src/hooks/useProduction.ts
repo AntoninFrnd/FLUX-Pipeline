@@ -141,6 +141,8 @@ export function useProduction(project: string | null | undefined): UseProduction
       pending.current = null
       return api.setProduction(proj, snapshot).then(r => {
         etagRef.current = undefined   // the PUT changed the server copy: our ETag is stale
+        r.shots_assembled?.forEach(({ seq, shot, warnings }) =>
+          warnings.forEach(w => toast.warning(`${seq}/${shot} : ${w}`)))
         if (r.locked_kept?.length) {
           toast.warning(tr(`Verrouillé, modification annulée : ${r.locked_kept.join(', ')}`, `Locked, change cancelled: ${r.locked_kept.join(', ')}`))
           void reload(true)

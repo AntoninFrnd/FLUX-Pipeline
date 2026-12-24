@@ -68,11 +68,11 @@ class ShotProjectTestCase(UsdProjectTestCase):
             self.put(text, layout.variant_dir(self.project, slots), get_base_name(build_filename(slots)))
         self.assertTrue(assemble_asset(self.project, name).files)
 
-    def publish_product(self, text, product, **entity):
-        """Publish a product of FLUX: the dressing of a decor, the light or the decor of a sequence."""
+    def publish_product(self, text, product, element="", **entity):
+        """Publish a product of FLUX: the dressing of a decor, a department of a sequence or one element of it."""
         slots = {"project": "demo", **entity}
         base = get_base_name(build_product_filename(slots, product))
-        return self.put(text, layout.product_dir(self.project, slots, product), base, ".usda")
+        return self.put(text, layout.product_dir(self.project, slots, product), base, f"_{element}.usda" if element else ".usda")
 
     def publish_shot(self, text, step, task, element="", variant="main"):
         """Publish the file of a department of the shot, or of one element of it."""
@@ -122,6 +122,10 @@ class ShotProjectTestCase(UsdProjectTestCase):
 
     def open(self, file: Path):
         """The stage of *file* as another program sees it: the layers kept in memory are read again."""
+        # The opened file first: a layer it no longer uses goes, before a broken one is read again.
+        opened = Sdf.Layer.Find(str(file))
+        if opened:
+            opened.Reload(force=True)
         for loaded in Sdf.Layer.GetLoadedLayers():
             # A layer goes when the one that used it has been read again.
             if loaded and not loaded.anonymous:

@@ -128,16 +128,13 @@ class RenderRouter(unittest.TestCase):
 
     def test_submit_shot_uses_production_frame_range(self):
         stage = self._usda()
-        from features.usd_assembler import shot_stage
-
         with (
             mock.patch(
                 "features.render.api.freeze_shot",
                 return_value={"usd": str(stage), "frozen": True, "warnings": [], "version": "v002"},
             ),
-            mock.patch.object(shot_stage, "load_project_production", return_value=({}, False)),
-            mock.patch.object(shot_stage, "read_frame_range", return_value=(1001, 1010)),
-            mock.patch.object(shot_stage, "render_name", return_value="p_sqsq01_shsh010"),
+            mock.patch("features.usd._shot_casting.read_frame_ranges", return_value={("sq01", "sh010"): (1001, 1010)}),
+            mock.patch("features.usd.shot_farm.render_name", return_value="p_sqsq01_shsh010"),
         ):
             r = self.client.post("/render/submit", json={"project": "P", "seq": "sq01", "shot": "sh010"})
         self.assertEqual(r.status_code, 200, r.text)

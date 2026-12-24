@@ -22,7 +22,7 @@ import { useSessionState } from '../../hooks/useSessionState'
 import { NO_TOKEN, SORT_NAME, sortAndFilter, tokenValue, tokenValues } from '../../lib/usdTokenSort'
 
 type Tab = 'components' | 'assemblies'
-type DetailTab = 'content' | 'versions' | 'composition' | 'deps'
+type DetailTab = 'content' | 'composition' | 'deps'
 type Selection = { tab: Tab; name: string } | null
 
 const stateColor: Record<UsdComponentInfo['state'], string> = {
@@ -216,10 +216,7 @@ export function UsdLibrary({ project, projects, onProject }: {
               onClick={() => setSel({ tab: 'assemblies', name: a.name })}
               icon={<Boxes size={12} strokeWidth={1.75} />}
               title={a.name}
-              meta={<>
-                <span style={{ ...mono, color: 'var(--ink-3)' }}>{a.version ?? '-'}</span>
-                {a.broken > 0 && <AlertTriangle size={11} strokeWidth={2} color="var(--err)" />}
-              </>}
+              meta={a.broken > 0 && <AlertTriangle size={11} strokeWidth={2} color="var(--err)" />}
               sub={`${a.instances.length} ${tr('usd.lib.instances').toLowerCase()}`}
             />
             </div>
@@ -386,7 +383,8 @@ function NewAssembly({ project, assemblies, onCreated }: {
     setBusy(true)
     try {
       const res = await api.createUsdAssembly(project, name, source || undefined)
-      toast.success(tr('usd.lib.saved', { name, version: res.version ?? '' }))
+      toast.success(tr('usd.lib.saved', { name }))
+      res.warnings.forEach(w => toast.warning(w))
       setOpen(false); setName(''); setSource('')
       onCreated(name)
     } catch (e) {
@@ -448,7 +446,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
     try {
       const res = await api.publishUsdLayout(project, asm.name, dcc)
       toast.success(tr('usd.lib.layoutPublished', {
-        layout: res.layout_version, n: res.placements, name: asm.name, version: res.version ?? '' }))
+        layout: res.layout_version, n: res.placements, name: asm.name }))
       res.warnings.forEach(w => toast.warning(w))
       onChanged()
     } catch (e) {
@@ -462,7 +460,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
     setBusy(true)
     try {
       const res = await api.editUsdAssembly(project, asm.name, ops)
-      if (res.changed) toast.success(tr('usd.lib.saved', { name: asm.name, version: res.version ?? '' }))
+      if (res.changed) toast.success(tr('usd.lib.saved', { name: asm.name }))
       else toast.info(tr('usd.lib.noChange'))
       res.warnings.forEach(w => toast.warning(w))
       setEditing(null)
@@ -476,7 +474,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
 
   function startLink(i: UsdAssemblyInfo['instances'][number]) {
     setEditing({ prim: i.prim, mode: 'link' })
-    setTarget(i.component ?? components[0]?.name ?? '')
+    setTarget(i.component)
   }
 
   return (
@@ -484,7 +482,6 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Boxes size={15} strokeWidth={1.75} color="var(--ink-3)" />
         <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{asm.name}</span>
-        {asm.version && <span style={{ ...mono, color: 'var(--ink-3)' }}>{asm.version}</span>}
         {asm.broken > 0 && (
           <span className="lbl" style={{ fontSize: 11, color: 'var(--err)' }}>{tr('usd.lib.brokenCount', { n: asm.broken })}</span>
         )}
@@ -506,7 +503,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)' }} title={asm.layout ?? undefined}>
-          {tr('usd.lib.layout')} : {asm.layout_version ?? (asm.layout ? asm.layout.split(/[\\/]/).pop() : tr('usd.lib.noLayout'))}
+          {tr('usd.lib.layout')} : {asm.layout_version ?? tr('usd.lib.noLayout')}
         </span>
         <div style={{ flex: 1 }} />
         <span className="cap" title={tr('usd.lib.layoutHelp')}>{tr('usd.lib.publishLayout')}</span>
@@ -520,7 +517,9 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
         </Btn>
       </div>
 
-      <DetailTabs tabs={['content', 'versions', 'composition', 'deps']} tab={tab} onTab={setTab} />
+      <DetailTabs tabs={['content', 'composition', 'deps']} tab={tab} onTab={setTab} />
+
+      {asm.waiting.map(w => <span key={w} style={{ fontSize: 11, color: 'var(--warn)' }}>{w}</span>)}
 
       {tab === 'content' && (<>
       <SecTitle>{tr('usd.lib.add')}</SecTitle>
@@ -534,7 +533,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
           style={{ ...selectStyle, width: 56, fontFamily: 'var(--mono)' }} />
         <div style={{ flex: 1 }} />
         <Btn sm primary disabled={busy || !addComp}
-          onClick={() => void edit([{ op: 'add', component: addComp, count: addCount }])}>
+          onClick={() => void edit([{ op: 'add', asset: addComp, count: addCount }])}>
           <Plus size={11} strokeWidth={2} /> {tr('usd.lib.add')}
         </Btn>
       </div>
@@ -546,21 +545,17 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
           const name = instName(i.prim)
           const rowEdit = editing?.prim === i.prim ? editing.mode : null
           return (
-          <div key={`${i.prim}|${i.asset_path}`} className="card" style={{
+          <div key={i.prim} className="card" style={{
             padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 6,
             borderColor: i.broken ? 'var(--err)' : undefined,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ ...mono, color: 'var(--ink-2)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.asset_path}>
+              <span style={{ ...mono, color: 'var(--ink-2)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {i.prim.split('/').slice(2).join('/')}
               </span>
-              {i.component ? (
-                <Pill onClick={() => onOpenComponent(i.component as string)} style={{ cursor: 'pointer' }}>
-                  <Box size={10} strokeWidth={2} /> {i.component}
-                </Pill>
-              ) : (
-                <span className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('usd.lib.notComponent')}</span>
-              )}
+              <Pill onClick={() => onOpenComponent(i.component)} style={{ cursor: 'pointer' }}>
+                <Box size={10} strokeWidth={2} /> {i.component}
+              </Pill>
               {/* An instance may override the choice made in the asset. */}
               {variantSetsOf(i).map(([set, variants]) => (
                 <select key={set} value={i.choices?.[set] ?? ''} disabled={busy}
@@ -582,7 +577,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
                 </Btn>
                 <Btn sm ghost disabled={busy} title={tr('usd.lib.rename')}
                   onClick={() => { setEditing({ prim: i.prim, mode: 'rename' }); setNewName(name) }}>Aa</Btn>
-                <Btn sm ghost disabled={busy || !i.component} title={tr('usd.lib.duplicate')}
+                <Btn sm ghost disabled={busy} title={tr('usd.lib.duplicate')}
                   onClick={() => void edit([{ op: 'duplicate', name }])}>
                   <CopyPlus size={10} strokeWidth={2} />
                 </Btn>
@@ -599,7 +594,7 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
                 </select>
                 <div style={{ flex: 1 }} />
                 <Btn sm primary disabled={busy || !target}
-                  onClick={() => void edit([{ op: 'relink', name, component: target }])}>
+                  onClick={() => void edit([{ op: 'relink', name, asset: target }])}>
                   <Check size={11} strokeWidth={2} /> {tr('usd.lib.apply')}
                 </Btn>
                 <Btn title={trNow('Annuler', 'Cancel')} sm ghost disabled={busy} onClick={() => setEditing(null)}><X size={11} strokeWidth={2} /></Btn>
@@ -623,14 +618,13 @@ function AssemblyDetail({ project, asm, components, onOpenComponent, onChanged }
       </div>
       </>)}
 
-      {tab === 'versions' && <VersionsView versions={asm.versions} current={asm.version} />}
       {tab === 'composition' && <CompositionView project={project} file={asm.file} />}
 
       {tab === 'deps' && (<>
         <SecTitle>{tr('usd.deps.components')}</SecTitle>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          {[...new Set(asm.instances.map(i => i.component).filter(Boolean))].map(c => (
-            <Pill key={c as string} onClick={() => onOpenComponent(c as string)} style={{ cursor: 'pointer' }}>
+          {[...new Set(asm.instances.map(i => i.component))].map(c => (
+            <Pill key={c} onClick={() => onOpenComponent(c)} style={{ cursor: 'pointer' }}>
               <Box size={10} strokeWidth={2} /> {c}
             </Pill>
           ))}
@@ -654,22 +648,6 @@ function DetailTabs({ tabs, tab, onTab }: { tabs: DetailTab[]; tab: DetailTab; o
     <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--rule)', paddingBottom: 6 }}>
       {tabs.map(t => (
         <Pill key={t} active={tab === t} onClick={() => onTab(t)} style={{ cursor: 'pointer' }}>{tr(`usd.tab.${t}`)}</Pill>
-      ))}
-    </div>
-  )
-}
-
-// Version history: newest first, the one LIVE points at is marked.
-function VersionsView({ versions, current }: { versions: string[]; current: string | null }) {
-  const { t: tr } = useI18n()
-  if (versions.length === 0) return <span className="lbl" style={{ fontSize: 11, color: 'var(--ink-4)' }}>-</span>
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {[...versions].reverse().map(v => (
-        <div key={v} className="card" style={{ padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ ...mono, color: v === current ? 'var(--accent-hi)' : 'var(--ink-2)' }}>{v}</span>
-          {v === current && <span className="lbl" style={{ fontSize: 11, color: 'var(--accent-hi)' }}>{tr('usd.versions.current')}</span>}
-        </div>
       ))}
     </div>
   )

@@ -855,7 +855,7 @@ def _simulate_flatten(ctx: NodeContext, inputs: Values, params: Values) -> Value
             "path",
             "USD source",
             "Source USD",
-            "shots/010/0010/usd/stage/live/demo_sq010_sh0010_stage_live.usda",
+            "shots/010/0010/usd/shot_010_0010.usda",
             required=True,
         ),
         port(
@@ -963,7 +963,7 @@ refresh_component = flow_node(
     doc_en="Updates the asset USD component from a publish folder, like after a publish.",
 )(_body_component)
 
-_sim_stage, _body_stage = _refresh_node("refresh_shot_stage", "regenererait le stage du shot")
+_sim_stage, _body_stage = _refresh_node("refresh_shot_stage", "assemblerait le plan")
 refresh_shot_stage = flow_node(
     "flux.refresh_shot_stage",
     "RefreshShotStage",
@@ -973,8 +973,8 @@ refresh_shot_stage = flow_node(
     simulate=_sim_stage,
     shelf=89,
     aliases=["stage", "shot stage", "usd plan"],
-    doc_fr="Regenere le stage USD du plan depuis un dossier de publish d'un departement de plan.",
-    doc_en="Regenerates the shot USD stage from a publish folder of a shot step.",
+    doc_fr="Assemble le fichier USD du plan, ou des plans de la sequence, depuis un dossier de publish.",
+    doc_en="Assembles the USD file of the shot, or of the shots of the sequence, from a publish folder.",
 )(_body_stage)
 
 

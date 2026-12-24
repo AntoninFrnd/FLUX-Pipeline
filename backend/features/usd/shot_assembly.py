@@ -24,9 +24,13 @@ from features.usd._shot_casting import Casting, read_casting
 from features.usd._shot_lines import (
     ELEMENT_DEPARTMENTS,
     SEQUENCE_DECOR,
+    SEQUENCE_LIGHT,
     ShotLine,
-    element_path,
+    element_paths,
     find_lines,
+    find_render,
+    find_shot_file,
+    find_unread,
     shot_tokens,
 )
 
@@ -71,6 +75,9 @@ class _Situation:
     casting: Casting
     lines: dict[str, ShotLine]
     live: dict[str, Published | None]
+    render: tuple[Path, ...]
+    """The render settings of the shot, once it has some."""
+    unread: list[Finding]
 
 
 def assemble_shot(project: Path, sequence: str, shot: str) -> BuildReport:
@@ -117,7 +124,7 @@ def release_shot_version(project: Path, sequence: str, shot: str, line: str) -> 
 
 def shot_state(project: Path, sequence: str, shot: str) -> ShotState | None:
     """What the shot loads, what was chosen for it and what it waits for, None when it was never written."""
-    return _read_state(layout.usd_entry_file(project, shot_tokens(project, sequence, shot)))
+    return _read_state(find_shot_file(project, sequence, shot))
 
 
 # ── What the shot loads ────────────────────────────────────────────────────────
@@ -125,11 +132,14 @@ def shot_state(project: Path, sequence: str, shot: str) -> ShotState | None:
 
 def _look_around(project: Path, shot: FileTokens) -> _Situation:
     lines = find_lines(project, shot)
+    render, unreadable = find_render(project, shot)
     return _Situation(
         state=_read_state(layout.usd_entry_file(project, shot)),
         casting=read_casting(project, shot["seq"], shot["shot"], SEQUENCE_DECOR in lines),
         lines=lines,
         live={key: line.publishes.live() for key, line in lines.items()},
+        render=render,
+        unread=[*find_unread(project, shot), *unreadable],
     )
 
 
@@ -159,7 +169,8 @@ def _loaded_lines(situation: _Situation, chosen: _Choices) -> Iterator[str]:
             animated.add(lines[key].publishes.element)
 
     for key, line in lines.items():
-        if key == SEQUENCE_DECOR and not situation.casting.uses_sequence:
+        # The light of the sequence stays on a shot that is filmed in another place.
+        if line.is_shared and key != SEQUENCE_LIGHT and not situation.casting.uses_sequence:
             continue
         if key not in chosen:
             if not line.is_main or (line.replaces_others and line.publishes.element in animated):
@@ -216,7 +227,7 @@ def _build(project: Path, stem: str, situation: _Situation, chosen: _Choices, st
             file_stem=stem,
             frame_range=frame_range,
             copies=situation.casting.copies,
-            layers=_layers(situation.lines, used),
+            layers={"render": situation.render, **_layers(situation.lines, used)},
             elements=elements,
             **settings,
         )
@@ -227,7 +238,7 @@ def _build(project: Path, stem: str, situation: _Situation, chosen: _Choices, st
 
     built = assembling.build_around_broken(sources, build, instead)
     left_out = [*gone, *situation.casting.findings]
-    built.report.findings.extend([*left_out, *unknown_range])
+    built.report.findings.extend([*left_out, *unknown_range, *situation.unread])
     built.waiting.update({finding.where: f"{finding.code}: {finding.message}" for finding in left_out})
     return built
 
@@ -251,9 +262,9 @@ def _instead(situation: _Situation, key: str, broken: Published) -> tuple[str, P
 def _layers(lines: Mapping[str, ShotLine], used: Mapping[str, Published]) -> dict[str, tuple[Path, ...]]:
     layers: dict[str, tuple[Path, ...]] = {}
     for key, published in used.items():
-        department = lines[key].department
-        if department not in ELEMENT_DEPARTMENTS:
-            layers[department] = (*layers.get(department, ()), published.file)
+        line = lines[key]
+        if line.department not in ELEMENT_DEPARTMENTS:
+            layers[line.layer] = (*layers.get(line.layer, ()), published.file)
     return layers
 
 
@@ -268,15 +279,19 @@ def _elements(
         if line.department not in ELEMENT_DEPARTMENTS:
             continue
         try:
-            path = element_path(published.content, line.publishes.element)
+            paths = element_paths(published.content, line.publishes.element)
         except UsdFileError as exc:
             misplaced.append(Finding(Level.BLOCKING, "unreadable", str(published.file), str(exc)))
             continue
-        if path is None:
-            message = f"it does not hold {line.publishes.element} at its place in the shot"
+        if not paths:
+            message = f"it does not hold {line.publishes.element or 'any element'} at its place in the shot"
             misplaced.append(Finding(Level.BLOCKING, "misplaced", str(published.file), message))
             continue
-        elements[line.department] = (*elements.get(line.department, ()), Element(path, published.file))
+
+        placed = elements.get(line.layer, ())
+        # The own file of an element is stronger than the one that holds them all.
+        taken = {element.prim for element in placed} if line.layer == "animation" else set[str]()
+        elements[line.layer] = (*placed, *(Element(path, published.file) for path in paths if path not in taken))
     return elements, misplaced
 
 
@@ -287,7 +302,7 @@ def _frame_range(situation: _Situation, sources: Mapping[str, Published]) -> tup
 
     frames: list[float] = []
     for key, published in sources.items():
-        if situation.lines[key].department == "animation":
+        if situation.lines[key].layer == "animation":
             info = read_usd_root_info(published.content)
             frames += [info[name] for name in ("startTimeCode", "endTimeCode") if name in info]
     frame_range = (min(frames), max(frames)) if frames else _ONE_FRAME

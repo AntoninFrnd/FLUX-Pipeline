@@ -88,10 +88,11 @@ def norm(path):
 
 
 def is_live(path):
-    """live/<base>_live<ext> (ADR 0097): the folder and the suffix."""
+    """live/<base>_live<ext> (ADR 0097), or <base>_live_<element><ext>: the folder and the suffix."""
     folder = os.path.basename(os.path.dirname(norm(path)))
     stem = os.path.splitext(os.path.basename(path))[0]
-    return folder == LIVE_LABEL and stem.endswith("_" + LIVE_LABEL)
+    suffix = "_" + LIVE_LABEL
+    return folder == LIVE_LABEL and (stem.endswith(suffix) or suffix + "_" in stem)
 
 
 def live_target(path, Sdf):

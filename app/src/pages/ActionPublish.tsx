@@ -103,6 +103,7 @@ export function ActionPublish() {
       })
       if (r.success) toast.success(tr(`Publié : ${r.dest_path}`, `Published: ${r.dest_path}`))
       else toast.error(r.message)
+      r.warnings?.forEach(w => toast.warning(w))
     } catch (e) {
       toast.error((e as Error).message)
     } finally {

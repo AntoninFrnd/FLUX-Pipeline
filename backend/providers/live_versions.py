@@ -47,14 +47,14 @@ def lock(ref: EntityRef, traits: Traits, version: str, reason: str, *, accept_mi
     """
     folder, base = _folder_to_change(ref, traits)
     live_lock.lock_live(folder, base, version, by=_active_user(), reason=reason, accept_missing=accept_missing)
-    return _update_asset(folder, base, _read(ref, folder, base, can_lock=True))
+    return _update_readers(folder, base, _read(ref, folder, base, can_lock=True))
 
 
 def unlock(ref: EntityRef, traits: Traits) -> LiveVersion:
     """Put live back on the newest version, as the active user. Raises NotPublishedError, RoleError, OSError."""
     folder, base = _folder_to_change(ref, traits)
     live_lock.unlock_live(folder, base, by=_active_user())
-    return _update_asset(folder, base, _read(ref, folder, base, can_lock=True))
+    return _update_readers(folder, base, _read(ref, folder, base, can_lock=True))
 
 
 def to_json(live: LiveVersion) -> dict[str, Any]:
@@ -75,21 +75,24 @@ def _folder_to_change(ref: EntityRef, traits: Traits) -> tuple[Path, str]:
     return folder, base
 
 
-def _update_asset(folder: Path, base: str, live: LiveVersion) -> LiveVersion:
-    """Assemble the asset on the version that live now gives; the change of live stands even when this fails."""
+def _update_readers(folder: Path, base: str, live: LiveVersion) -> LiveVersion:
+    """Assemble what reads *base* (asset, decor, shots) on the version that live now gives.
+
+    The change of live stands even when this fails.
+    """
     if usd_api.USD_FORMAT not in live.formats:
         return live
-    report, problem = usd_api.refresh_asset(folder, base)
+    report, problem = usd_api.follow_publish(folder, base)
     if problem:
-        return replace(live, warnings=[f"L'asset n'a pas été assemblé : {problem}"])
+        return replace(live, warnings=[f"L'USD n'a pas été assemblé : {problem}"])
     if report is None:
         return live
 
     if not report.files:
         reasons = [finding.message for finding in report.findings]
-        return replace(live, warnings=[f"L'asset n'a pas été assemblé : {'; '.join(reasons)}"])
+        return replace(live, warnings=[f"L'USD n'a pas été assemblé : {'; '.join(reasons)}"])
     waiting = [f"{finding.code}: {finding.message}" for finding in report.findings if finding.level == "blocking"]
-    return replace(live, warnings=[f"L'asset garde ses versions d'avant : {reason}" for reason in waiting])
+    return replace(live, warnings=[f"L'USD assemblé garde ses versions d'avant : {reason}" for reason in waiting])
 
 
 def _publish_folder(ref: EntityRef, traits: Traits) -> tuple[Path, str]:

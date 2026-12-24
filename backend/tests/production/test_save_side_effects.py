@@ -2,39 +2,39 @@
 
 from __future__ import annotations
 
-import copy
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from flux_usd import BuildReport, Finding, Level
 from routers import production as router
 
-SHOT_PLANNING = {
-    "sequences": [{"id": "q_1", "name": "010"}],
-    "shots": [
-        {"id": "s_1", "seq_id": "q_1", "name": "0010", "frame_start": 1001, "frame_end": 1010},
-        {"id": "s_2", "seq_id": "q_1", "name": "0020", "frame_start": 1001, "frame_end": 1010},
-    ],
-    "assets": [],
-}
 
-
-class ShotStages(unittest.TestCase):
-    def _written(self, after: dict) -> list[str]:
+class ChangedShots(unittest.TestCase):
+    def _assembled(self, changed_shots: list[tuple[str, str]], report: object) -> tuple[list[dict], list]:
+        """What the answer of the save says, and the shots that an open Houdini has to read again."""
+        written: list[tuple[str, str]] = []
         with (
-            mock.patch("features.usd.api.write_stage", return_value={"version": "v001"}),
+            mock.patch("features.usd.api.find_changed_shots", create=True, return_value=changed_shots),
+            mock.patch("features.usd.api.refresh_shot", create=True, return_value=(report, "")),
             mock.patch.object(router, "get_project_path", return_value=Path("proj")),
         ):
-            return router._refresh_changed_shot_stages("proj", SHOT_PLANNING, after)
+            answer = router._assemble_changed_shots("proj", {}, {}, written)
+        return answer, written
 
-    def test_a_save_without_change_writes_no_stage(self) -> None:
-        self.assertEqual(self._written(copy.deepcopy(SHOT_PLANNING)), [])
+    def test_a_save_without_change_writes_no_shot(self) -> None:
+        self.assertEqual(self._assembled([], None), ([], []))
 
-    def test_only_the_changed_shot_is_written(self) -> None:
-        after = copy.deepcopy(SHOT_PLANNING)
-        after["shots"][1]["frame_end"] = 1050
-        self.assertEqual(self._written(after), ["010_0020 v001"])
+    def test_the_changed_shot_is_written(self) -> None:
+        answer, written = self._assembled([("010", "0020")], BuildReport(["shot.usda"], []))
+        self.assertEqual(answer, [{"seq": "010", "shot": "0020", "warnings": []}])
+        self.assertEqual(written, [("010", "0020")])
+
+    def test_a_shot_that_cannot_be_written_says_why(self) -> None:
+        broken = Finding(Level.BLOCKING, "unreadable", "hero", "not a USD file")
+        answer, written = self._assembled([("010", "0020")], BuildReport([], [broken]))
+        self.assertEqual((answer[0]["warnings"], written), (["unreadable: not a USD file"], []))
 
 
 class PublishPaths(unittest.TestCase):

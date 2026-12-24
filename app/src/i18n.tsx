@@ -144,9 +144,6 @@ export const STRINGS: Record<string, { fr: string; en: string }> = {
   'prod.inheritTasks':       { fr: 'Hériter des tâches de la séquence', en: 'Inherit sequence tasks' },
   'prod.inheritAssets':      { fr: 'Hériter des assets de la séquence', en: 'Inherit sequence assets' },
   'prod.tabAssets':          { fr: 'Assets',                   en: 'Assets' },
-  'prod.versionPinned':      { fr: 'épinglé {v}',              en: 'pinned {v}' },
-  'prod.versionLive':        { fr: 'Suit LIVE (la version que tout le monde lit)', en: 'Follows LIVE (the version everybody reads)' },
-  'prod.versionNewer':       { fr: 'Plus récente : {v}',       en: 'Newer: {v}' },
   'prod.emptyTimeline':      { fr: 'Aucune séquence. Utilise le menu Créer.', en: 'No sequences yet. Use the Create menu.' },
   'prod.seqNumber':          { fr: 'Numéro',                   en: 'Number' },
   'prod.shotNumber':         { fr: 'Numéro',                   en: 'Number' },
@@ -233,7 +230,6 @@ export const STRINGS: Record<string, { fr: string; en: string }> = {
 
   // USD page — diagram toggle + log + toasts
   'usd.tab.content':         { fr: 'Contenu',                   en: 'Content' },
-  'usd.tab.versions':        { fr: 'Versions',                  en: 'Versions' },
   'usd.tab.composition':     { fr: 'Composition',               en: 'Composition' },
   'usd.tab.deps':            { fr: 'Dépendances',               en: 'Dependencies' },
   'usd.comp.layers':         { fr: 'Layers utilisés',           en: 'Layers used' },
@@ -241,7 +237,6 @@ export const STRINGS: Record<string, { fr: string; en: string }> = {
   'usd.comp.instanced':      { fr: 'instance (contenu dans le component)', en: 'instance (content lives in the component)' },
   'usd.comp.more':           { fr: '...',                       en: '...' },
   'usd.deps.components':     { fr: 'Components utilisés',       en: 'Components used' },
-  'usd.versions.current':    { fr: 'courante',                  en: 'current' },
   'usd.lib.components':      { fr: 'Components',                en: 'Components' },
   'usd.lib.assemblies':      { fr: 'Assemblies',                en: 'Assemblies' },
   'usd.lib.search':          { fr: 'Rechercher',                en: 'Search' },
@@ -263,9 +258,8 @@ export const STRINGS: Record<string, { fr: string; en: string }> = {
   'usd.lib.openFolder':      { fr: 'Dossier',                   en: 'Folder' },
   'usd.lib.openProduction':  { fr: 'Production',                en: 'Production' },
   'usd.lib.instances':       { fr: 'Instances',                 en: 'Instances' },
-  'usd.lib.broken':          { fr: 'lien cassé',                en: 'broken link' },
-  'usd.lib.brokenCount':     { fr: '{n} lien(s) cassé(s)',      en: '{n} broken link(s)' },
-  'usd.lib.notComponent':    { fr: 'hors component',            en: 'not a component' },
+  'usd.lib.broken':          { fr: 'pas encore assemblé',       en: 'not assembled yet' },
+  'usd.lib.brokenCount':     { fr: '{n} copie(s) absente(s)',   en: '{n} missing copies' },
   'usd.lib.noInstance':      { fr: 'Aucune instance',           en: 'No instance' },
   'usd.lib.changeLink':      { fr: 'Changer le link',           en: 'Change link' },
   'usd.lib.apply':           { fr: 'Appliquer',                 en: 'Apply' },
@@ -284,8 +278,8 @@ export const STRINGS: Record<string, { fr: string; en: string }> = {
   'usd.lib.noLayout':        { fr: 'aucun placement publié (se fait dans le DCC)', en: 'no layout published (done in the DCC)' },
   'usd.lib.publishLayout':   { fr: 'Publier le placement depuis', en: 'Publish layout from' },
   'usd.lib.layoutHelp':      { fr: 'Lit la position de chaque instance dans la scène ouverte (Houdini : node LOP sélectionné ou /stage, Maya : groupe importé)', en: 'Reads each instance position from the open scene (Houdini: selected LOP node or /stage, Maya: imported group)' },
-  'usd.lib.layoutPublished': { fr: 'Placement {layout} ({n} instances) : {name} {version}', en: 'Layout {layout} ({n} instances): {name} {version}' },
-  'usd.lib.saved':           { fr: '{name} {version}',          en: '{name} {version}' },
+  'usd.lib.layoutPublished': { fr: 'Placement {layout} ({n} instances) : {name}', en: 'Layout {layout} ({n} instances): {name}' },
+  'usd.lib.saved':           { fr: '{name} enregistré',         en: '{name} saved' },
   'usd.lib.noChange':        { fr: 'Aucun changement',          en: 'No change' },
 }
 
