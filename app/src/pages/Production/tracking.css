@@ -147,8 +147,6 @@
 .tracking-sequence-name { font:600 12px var(--mono); cursor:context-menu; }
 .tracking-sequence-count { font-size:11px; color:var(--ink-2); margin-left:8px; }
 .tracking-sequence-block > tr:last-child td { border-bottom:1px solid var(--rule-2); }
-.production-retake-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; margin-left:auto; }
-.production-retake-header { padding:8px 14px; border-bottom:1px solid var(--rule); }
 .production-artist-list button { text-align:left; justify-content:flex-start; }
 .production-artist-list button > span { flex:1; text-align:left; }
 .production-artist-list button svg:first-child { margin-left:0; }

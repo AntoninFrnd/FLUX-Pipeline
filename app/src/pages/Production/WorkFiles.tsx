@@ -119,30 +119,32 @@ export function WorkFiles({ work }: { work: WorkTask }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {error && <div style={_hint}>{error}</div>}
       {latest && (
-        <button className="task-panel-btn primary" disabled={busy} onClick={() => void resume(latest)}
+        <button className="task-go" disabled={busy} onClick={() => void resume(latest)}
           title={tr('Ouvre une copie, nommée comme la version suivante', 'Opens a copy, named as the next version')}>
-          <Play size={11} strokeWidth={1.75} />
-          {tr('Reprendre', 'Resume')} {[latest.version, ago(latest.date, lang), softwareLabel(latest.software)].filter(Boolean).join(' · ')}
+          <Play size={15} strokeWidth={1.75} />
+          <span>
+            <strong>{tr('Reprendre ma scène', 'Resume my scene')}</strong>
+            <small>{[softwareLabel(latest.software), latest.version, ago(latest.date, lang)].filter(Boolean).join(' · ')}</small>
+          </span>
         </button>
       )}
       {versions?.length === 0 && connected.map(({ key, label }) => (
-        <button key={key} className="task-panel-btn primary" disabled={busy} onClick={() => void start(key)}
+        <button key={key} className="task-go" disabled={busy} onClick={() => void start(key)}
           title={tr('Scène neuve aux images du projet, sauvée tout de suite', 'New scene on the project frames, saved right away')}>
-          <Play size={11} strokeWidth={1.75} />{tr(`Démarrer dans ${label}`, `Start in ${label}`)}
+          <Play size={15} strokeWidth={1.75} />
+          <span><strong>{tr(`Démarrer dans ${label}`, `Start in ${label}`)}</strong></span>
         </button>
       ))}
-      {!!versions?.length && (
-        <details className="task-panel-versions">
-          <summary>{tr('Toutes les versions', 'All versions')} ({versions.length})</summary>
+      {!!versions && versions.length > 1 && (
+        <details className="task-versions">
+          <summary>{tr('Versions précédentes', 'Earlier versions')} ({versions.length - 1})</summary>
           <div style={{ maxHeight: 190, overflowY: 'auto' }}>
-          {versions.map(v => (
+          {versions.slice(1).map(v => (
             <div key={`${v.software}-${v.version}`} title={v.comment || v.scene} style={_row}>
               <strong style={{ fontFamily: 'var(--mono)' }}>{v.version}</strong>
               <span>{softwareLabel(v.software)}</span>
               <span style={_details}>{[v.author, (v.date ?? '').slice(0, 10), v.comment].filter(Boolean).join(' · ')}</span>
-              {v !== latest && (
-                <button className="task-panel-btn" disabled={busy} onClick={() => void resume(v)}>{tr('Reprendre', 'Resume')}</button>
-              )}
+              <button className="task-btn" disabled={busy} onClick={() => void resume(v)}>{tr('Reprendre', 'Resume')}</button>
               <OpenInMenu compact project={work.project} relPath={projectRelPath(work.project, v.scene)} label={tr('Importer', 'Import')} />
             </div>
           ))}
@@ -150,22 +152,17 @@ export function WorkFiles({ work }: { work: WorkTask }) {
         </details>
       )}
 
-      {connected.length === 0
-        ? (
-          <div style={_hint}>
-            {latest
-              ? tr('Ouvre Maya ou Houdini depuis FLUX pour sauver une version', 'Open Maya or Houdini from FLUX to save a version')
-              : tr('Ouvre Maya ou Houdini depuis FLUX pour démarrer la tâche', 'Open Maya or Houdini from FLUX to start the task')}
-          </div>
-        )
-        : (
+      {connected.length === 0 && versions?.length === 0 && (
+        <p className="task-empty">{tr('Ouvre Maya ou Houdini avec le bouton en bas à gauche, puis démarre ici.', 'Open Maya or Houdini with the button at the bottom left, then start here.')}</p>
+      )}
+      {connected.length > 0 && (
           <>
             <input value={comment} onChange={e => setComment(e.target.value)} style={_comment}
               placeholder={tr('Commentaire de la version (facultatif)', 'Version comment (optional)')}
               aria-label={tr('Commentaire de la version', 'Version comment')} />
-            <div className="task-panel-actions">
+            <div className="task-actions">
               {connected.map(({ key, label }) => (
-                <button key={key} className="task-panel-btn" disabled={busy} onClick={() => void save(key, label)}>
+                <button key={key} className="task-btn" disabled={busy} onClick={() => void save(key, label)}>
                   <Save size={11} strokeWidth={1.75} />{tr(`Sauver la scène ${label}`, `Save the ${label} scene`)}
                 </button>
               ))}

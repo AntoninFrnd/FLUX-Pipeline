@@ -32,6 +32,7 @@ import type {
   ProductionShot, ProductionState, ProductionStep, ProductionStepDetail,
 } from '../../types'
 import { TaskDetail } from './TaskDetail'
+import { TaskNav } from './TaskNav'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
@@ -372,7 +373,6 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
       </div>
       </div>}
 
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0 }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
       {main && <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{main}</div>}
       {timeline && <div style={{ display: active.kind === 'timeline' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{timeline}</div>}
@@ -422,30 +422,22 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         if (!res || !task) return null
         const shim = toAssetShim(res)
         const bucket = publishesByTask[`${res.entity.id}|${task.id}`] || []
-        const department = trackingDepartments(state, res.kind === 'asset' ? 'asset' : 'shot').find(d => taskMatchesDepartment(task, d))
+        const departments = trackingDepartments(state, res.kind === 'asset' ? 'asset' : 'shot')
+        const departmentOf = (step: ProductionStep) => departments.find(d => taskMatchesDepartment(step, d))
+        const department = departmentOf(task)
         const subtask = taskPanel.subtask ?? ''
-        const subdetail = shim.step_details?.[`${task.name}|${subtask}`]
-        const status = department ? subtask
-          ? subdetail?.status === '' ? '' : department.fixed || subdetail?.status || (subdetail?.completion ?? 0) > 0 ? detailStatus(subdetail) : ''
-          : trackingTaskStatus(shim, task, department) : undefined
-        const statusBadge = <TaskStatusBadge project={project || ''} state={state} setState={setState} entity={res.entity} task={task} subtask={subtask} statuses={department?.statuses} status={status} />
-        const renderHeader = (actions: React.ReactNode) => <TaskHead
-          task={task}
-          entityName={res.kind === 'shot' ? `${shim.type} / ${shim.name}` : shim.name}
-          department={department?.name ?? task.name}
-          activeSub={taskPanel.subtask}
-          onOpenTask={() => openTaskTab(res.entity.id, task.id)}
-          onOpenSubtask={sub => openSubtaskTab(res.entity.id, task.id, sub)}
-          actions={actions}
-        />
+        const statusBadge = (step: ProductionStep, sub: string) => <TaskStatusBadge project={project || ''} state={state} setState={setState}
+          entity={res.entity} task={step} subtask={sub} statuses={departmentOf(step)?.statuses} status={panelStatus(shim, step, departmentOf(step), sub)} />
         const detailKey = subtask ? `${task.name}|${subtask}` : task.name
         return (
           <TaskDetail
             key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
             asset={shim} task={task}
             entityKind={res.kind}
-            headerActions={statusBadge}
-            renderHeader={renderHeader}
+            title={[department?.name ?? task.name, subtask].filter(Boolean).join(' · ')}
+            nav={<TaskNav entityName={res.kind === 'shot' ? `${shim.type} / ${shim.name}` : shim.name} steps={res.entity.steps} departmentOf={departmentOf}
+              taskId={task.id} subtask={subtask} statusBadge={statusBadge}
+              onOpen={(taskId, sub) => sub ? openSubtaskTab(res.entity.id, taskId, sub) : openTaskTab(res.entity.id, taskId)} />}
             subtaskFilter={taskPanel.subtask}
             detailKey={detailKey}
             publishes={subtask ? bucket.filter(p => publishMatchesSubtask(p, subtask)) : bucket}
@@ -457,7 +449,6 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
           />
         )
       })()}
-      </div>
     </div>
   )
 }
@@ -1063,29 +1054,14 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
   )
 }
 
-// ── head of the task panel: whose task it is, then its parts ────────────────
-function TaskHead({ task, entityName, department, activeSub, onOpenTask, onOpenSubtask, actions }: {
-  task:          ProductionStep
-  entityName:    string
-  department:    string
-  actions:       React.ReactNode
-  activeSub:     string | null
-  onOpenTask:    () => void
-  onOpenSubtask: (sub: string) => void
-}) {
-  const { tr } = useTr()
-  return (
-    <div className="task-panel-head">
-      <strong title={entityName}>{entityName}</strong>
-      {task.known_tasks.length === 0 ? <span>{department}</span> : (
-        <select value={activeSub ?? ''} aria-label={tr('Sous-tâche', 'Subtask')} onChange={e => e.target.value ? onOpenSubtask(e.target.value) : onOpenTask()}>
-          <option value="">{department}</option>
-          {task.known_tasks.map(sub => <option key={sub} value={sub}>{department} · {sub}</option>)}
-        </select>
-      )}
-      {actions}
-    </div>
-  )
+// Status shown for a task or a subtask of the panel; undefined lets the badge read the task itself.
+function panelStatus(shim: ReturnType<typeof toAssetShim>, task: ProductionStep, department: ReturnType<typeof trackingDepartments>[number] | undefined, subtask: string): string | undefined {
+  if (!department) return undefined
+  if (!subtask) return trackingTaskStatus(shim, task, department)
+  const detail = shim.step_details?.[`${task.name}|${subtask}`]
+  if (detail?.status === '') return ''
+  const started = department.fixed || detail?.status || (detail?.completion ?? 0) > 0
+  return started ? detailStatus(detail) : ''
 }
 
 const _menuItem: React.CSSProperties = {

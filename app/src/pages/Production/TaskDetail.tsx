@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
-  Check, ChevronDown, ChevronRight, Clapperboard, Copy, Download, Film, FolderOpen, FolderTree, Heart, History,
+  ChevronDown, ChevronRight, Clapperboard, Copy, Download, Film, FolderOpen, FolderTree, Heart, History,
   Image as ImageIcon, List, MoreHorizontal, RotateCcw, Trash2, UploadCloud, X,
 } from 'lucide-react'
 import { api, tasksOfStep, type FluxTokens, type RefVersion, type UsdAssetInfo } from '../../api/client'
@@ -19,7 +19,7 @@ import { readSession, writeSession } from '../../hooks/useSessionState'
 import { openInKeyframe } from '../../lib/keyframe'
 import { useI18n, useTr } from '../../i18n'
 import { useProject } from '../../ProjectContext'
-import { useCommentReadState } from '../../hooks/useCommentReadState'
+import { CommentBox, CommentList } from './TaskComments'
 import { useSettings } from '../../hooks/useSettings'
 import type {
   ProductionAsset as Asset,
@@ -41,36 +41,32 @@ interface Props {
   publishes:     ProductionPublish[]
   subtaskFilter: string | null
   detailKey:     string                         // step_details key : "<task>" or "<task>|<subtask>"
-  headerActions?: React.ReactNode
+  title:         string
+  nav:           React.ReactNode               // the other tasks of the entity
   initialVersion?: string                       // version picked from the entity context menu
   onClose:       () => void
   onPatchTask:   (patch: Partial<ProductionStep>) => void
   onPatchDetail: (patch: Partial<ProductionStepDetail>) => void
   onRetake:      () => void                      // a comment was sent as a retake
-  renderHeader?: (actions: React.ReactNode) => React.ReactNode
 }
 
 const nid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 12)}`
 
 export function TaskDetail({
   asset, task, entityKind, publishes, subtaskFilter, detailKey,
-  initialVersion, onClose, headerActions,
-  onPatchTask, onPatchDetail, onRetake, renderHeader,
+  initialVersion, title, nav, onClose,
+  onPatchTask, onPatchDetail, onRetake,
 }: Props) {
   const { tr } = useTr()
   const { t }        = useI18n()
   const navigate     = useNavigate()
   const { settings } = useSettings()
   const { project }  = useProject()
-  const readState    = useCommentReadState()
   const workspace    = settings?.workspace
   const color        = taskColorFromName(task.name)
 
   const detail: ProductionStepDetail = asset.step_details?.[detailKey] || { notes: '', completion: 0, comments: [] }
   const [subtaskInput, setSubtaskInput] = useState('')
-  const [commentInput, setCommentInput] = useState('')
-  // "Retake" toggle: the next comment is stored with kind 'retake' (home "Tes retakes").
-  const [asRetake, setAsRetake] = useState(false)
   // Project-relative root of this task/subtask (from PathBrowser) — the /ref
   // embed folder lives under it. Empty until tokens resolve; refError says why.
   const [refBasePath, setRefBasePath] = useState('')
@@ -100,9 +96,8 @@ export function TaskDetail({
     }
     setSubtaskInput('')
   }
-  const postComment = () => {
-    const txt = commentInput.trim()
-    if (!txt) return
+  // A retake is stored with kind 'retake': the home page lists it under "Tes retakes".
+  const postComment = (txt: string, asRetake: boolean) => {
     const now = new Date()
     const comment: ProductionComment = {
       id: nid('c'), text: txt,
@@ -114,8 +109,6 @@ export function TaskDetail({
     }
     onPatchDetail({ comments: [...(detail.comments || []), comment] })
     if (asRetake) onRetake()
-    setCommentInput('')
-    setAsRetake(false)
     // Fan out an activity event so anyone with this task in their favorites
     // sees it in Activity under the "Fav" filter.
     if (project) {
@@ -182,14 +175,6 @@ export function TaskDetail({
     }
   }
 
-  const headerControls = <div className="production-retake-actions">
-        {headerActions}
-        <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />
-        <button onClick={onClose} title={tr('Fermer', 'Close')} aria-label={tr('Fermer le panneau de tâche', 'Close the task panel')} style={_headerBtn}>
-          <X size={12} strokeWidth={1.75} />
-        </button>
-  </div>
-
   const artist = (subtaskFilter ? asset.step_details?.[`${task.name}|${subtaskFilter}`]?.assignee : undefined)
     ?? asset.step_details?.[task.name]?.assignee ?? ''
   const takeTask = () => {
@@ -201,122 +186,57 @@ export function TaskDetail({
 
   return (
     <aside className="task-panel" aria-label={tr(`Tâche ${task.name}`, `Task ${task.name}`)}>
-      {renderHeader ? renderHeader(headerControls) : <div className="production-retake-header">{headerControls}</div>}
-
-      <div role="tablist" className="task-panel-tabs page-tabs" aria-label={tr('Onglets de la tâche', 'Task tabs')}>
-        <button role="tab" className="page-tab" aria-selected={!advanced} onClick={() => setAdvanced(false)}>{tr('Tâche', 'Task')}</button>
-        <button role="tab" className="page-tab" aria-selected={advanced} onClick={() => setAdvanced(true)}>{tr('Avancé', 'Advanced')}</button>
-      </div>
-
-      <div className="task-panel-body" hidden={advanced}>
-        {/* What an artist needs at a glance. The status and the artist change from the badge in the header. */}
-        <div className="task-panel-summary">
-          <div className="task-panel-row"><span>{tr('Artiste', 'Artist')}</span>{artist ? <strong>{artist}</strong>
-            : <button type="button" className="task-panel-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}</div>
-          <label className="task-panel-row">
-            <span>Publish</span>
-            {sortedPublishes.length === 0 && <em>{t('prod.noPublishes')}</em>}
-            {sortedPublishes.length === 1 && <strong title={sortedPublishes[0].file}>{publishLabel(sortedPublishes[0])}</strong>}
-            {sortedPublishes.length > 1 && (
-              <select value={selPublish?.id ?? ''} onChange={e => setPublishId(e.target.value)} title={t('prod.pickVersion')}
-                style={{ ..._input, flex: 1, minWidth: 0, height: 24, padding: '0 6px' }}>
-                {sortedPublishes.map(p => <option key={p.id} value={p.id}>{publishLabel(p)}</option>)}
-              </select>
-            )}
-          </label>
-          {detail.notes?.trim() && <p className="task-panel-note">{detail.notes}</p>}
-          {project && <WorkFiles work={workTask(project, task.name, entityKind, asset.type, asset.name)} />}
-          <div className="task-panel-actions">
-            <button onClick={goPublishHere} className="task-panel-btn"><UploadCloud size={11} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
-            {selPublish && <OpenInMenu project={project || ''} relPath={selPublish.path ?? ''} label={tr('Importer', 'Import')} />}
-          </div>
+      {nav}
+      <div className="task-main">
+      <header className="task-head">
+        <h3>{title}</h3>
+        {artist ? <span>{artist}</span>
+          : <button type="button" className="task-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}
+        <div role="tablist" className="page-tabs" aria-label={tr('Onglets de la tâche', 'Task tabs')}>
+          <button role="tab" className="page-tab" aria-selected={!advanced} onClick={() => setAdvanced(false)}>{tr('Tâche', 'Task')}</button>
+          <button role="tab" className="page-tab" aria-selected={advanced} onClick={() => setAdvanced(true)}>{tr('Avancé', 'Advanced')}</button>
         </div>
+        <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />
+        <button className="task-icon" onClick={onClose} title={tr('Fermer', 'Close')} aria-label={tr('Fermer le panneau de tâche', 'Close the task panel')}>
+          <X size={14} strokeWidth={1.75} />
+        </button>
+      </header>
 
-        <section className="task-panel-comments">
-          <textarea
-            value={commentInput}
-            onChange={e => setCommentInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); postComment() }
-            }}
-            rows={2}
-            placeholder={tr('Écrire un commentaire…', 'Write a comment…')}
-            aria-label={tr('Nouveau commentaire', 'New comment')}
-            style={_textarea}
-          />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <span style={{ flex: 1 }} />
-            <label title={t('prod.commentRetakeHint')} style={{
-              display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer',
-              fontSize: 11, color: asRetake ? 'var(--err)' : 'var(--ink-3)', userSelect: 'none',
-            }}>
-              <input type="checkbox" checked={asRetake} onChange={e => setAsRetake(e.target.checked)} style={{ margin: 0 }} />
-              {t('prod.commentRetake')}
-            </label>
-            <button onClick={postComment} disabled={!commentInput.trim()} title="Ctrl+Enter" style={_postBtn}>{tr('Envoyer', 'Send')}</button>
-          </div>
-          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {comments.slice().reverse().map(c => {
-              const read = readState.isRead(c.id)
-              return (
-                <div key={c.id} style={{
-                  border: '1px solid var(--rule-2)', borderRadius: 6, padding: '6px 8px 6px 10px',
-                  background: 'var(--paper)',
-                  borderLeft: read ? '1px solid var(--rule-2)' : '3px solid var(--rule-3)',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
-                    <span style={{
-                      fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700,
-                      color: 'var(--accent-hi)', letterSpacing: '0.04em',
-                    }}>{c.author}</span>
-                    <span style={{ fontSize: 10, color: 'var(--ink-4)', fontFamily: 'var(--mono)' }}>{c.date} {c.time}</span>
-                    {c.version && <span style={{ fontSize: 10, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }}>{c.version}</span>}
-                    {c.kind === 'retake' && (
-                      <span style={{
-                        fontFamily: 'var(--mono)', fontSize: 10, fontWeight: 700, letterSpacing: '0.06em',
-                        color: 'var(--err)', border: '1px solid color-mix(in oklch, var(--err) 45%, var(--rule-2))',
-                        borderRadius: 3, padding: '0 4px',
-                      }}>RETAKE</span>
-                    )}
-                    <span style={{ flex: 1 }} />
-                    <button
-                      onClick={() => void readState.setRead(c.id, !read)}
-                      title={read ? tr('Marquer non lu', 'Mark unread') : tr('Marquer lu', 'Mark read')}
-                      style={{
-                        ..._miniIconBtn,
-                        borderColor: read ? 'var(--ok)' : 'var(--rule-2)',
-                        color: read ? 'var(--ok)' : 'var(--ink-3)',
-                        background: read ? 'color-mix(in oklch, var(--ok) 12%, transparent)' : 'var(--paper-2)',
-                      }}
-                    >
-                      <Check size={9} strokeWidth={2.2} />
-                    </button>
-                    <button
-                      onClick={() => { void readState.setRead(c.id, false); removeComment(c.id) }}
-                      title={tr('Supprimer', 'Delete')}
-                      style={{
-                        ..._miniIconBtn,
-                        borderColor: 'color-mix(in oklch, var(--err) 40%, var(--rule-2))',
-                        color: 'var(--err)',
-                        background: 'var(--paper-2)',
-                      }}
-                    >×</button>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{c.text}</div>
-                </div>
-              )
-            })}
-          </div>
+      <div className="task-body" hidden={advanced}>
+        <section>
+          <h4>{tr('Ma scène', 'My scene')}</h4>
+          {detail.notes?.trim() && <p className="task-note">{detail.notes}</p>}
+          {project && <WorkFiles work={workTask(project, task.name, entityKind, asset.type, asset.name)} />}
         </section>
 
+        <section>
+          <h4>{tr('Publié pour l’équipe', 'Published for the team')}</h4>
+          {sortedPublishes.length === 0 && <p className="task-empty">{tr('Rien pour l’instant', 'Nothing yet')}</p>}
+          {sortedPublishes.length === 1 && <strong title={sortedPublishes[0].file}>{publishLabel(sortedPublishes[0])}</strong>}
+          {sortedPublishes.length > 1 && (
+            <select value={selPublish?.id ?? ''} onChange={e => setPublishId(e.target.value)} title={t('prod.pickVersion')} aria-label={t('prod.pickVersion')}>
+              {sortedPublishes.map(p => <option key={p.id} value={p.id}>{publishLabel(p)}</option>)}
+            </select>
+          )}
+          <div className="task-actions">
+            <button onClick={goPublishHere} className="task-btn"><UploadCloud size={13} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
+            {selPublish && <OpenInMenu project={project || ''} relPath={selPublish.path ?? ''} label={tr('Importer', 'Import')} />}
+          </div>
         <Fold id="media" label={tr('Références', 'References')}>
           <MediaEmbed project={project || ''} relPath={refBasePath} unresolved={refError} color={color}
             context={`${entityKind === 'shot' ? `${asset.type} ${asset.name}` : asset.name} · ${task.name}${subtaskFilter ? ` · ${subtaskFilter}` : ''}`} />
         </Fold>
+        </section>
+
+        <section>
+          <h4>{tr('Commentaires', 'Comments')}</h4>
+          <CommentBox onSend={postComment} />
+          <CommentList comments={comments} onRemove={removeComment} />
+        </section>
       </div>
 
       {/* Stays mounted when hidden: the path below resolves the folder of the menu and of the references. */}
-      <div className="task-panel-body" hidden={!advanced}>
+      <div className="task-advanced" hidden={!advanced}>
         <Fold id="notes" label={t('prod.notes')} defaultOpen>
           {/* Global task note (step_details[key].notes), always editable, saved on change. */}
           <textarea
@@ -381,7 +301,7 @@ export function TaskDetail({
             </div>
           )}
           {sortedPublishes.length > 1 && (
-            <button onClick={() => setPublishListOpen(true)} className="task-panel-btn" style={{ marginTop: 8 }}>
+            <button onClick={() => setPublishListOpen(true)} className="task-btn" style={{ marginTop: 8 }}>
               <List size={11} strokeWidth={1.9} />{tr('Voir tous les publishs', 'See all publishes')}
             </button>
           )}
@@ -405,6 +325,7 @@ export function TaskDetail({
             onSelChange={(task, instance) => setSel({ task, instance })}
           />
         </Fold>
+      </div>
       </div>
 
       {publishListOpen && (
@@ -443,15 +364,15 @@ function Fold({ id, label, count, defaultOpen = false, keepMounted = false, chil
     return next
   })
   return (
-    <section className="task-panel-fold">
-      <button type="button" className="task-panel-fold-head" aria-expanded={open} onClick={toggle}>
+    <section className="task-fold">
+      <button type="button" className="task-fold-head" aria-expanded={open} onClick={toggle}>
         {open ? <ChevronDown size={12} strokeWidth={2} /> : <ChevronRight size={12} strokeWidth={2} />}
         <span>{label}</span>
-        {!!count && <span className="task-panel-count">{count}</span>}
+        {!!count && <span className="task-count">{count}</span>}
       </button>
       {keepMounted
-        ? <div hidden={!open} className="task-panel-fold-body">{children}</div>
-        : open && <div className="task-panel-fold-body">{children}</div>}
+        ? <div hidden={!open} className="task-fold-body">{children}</div>
+        : open && <div className="task-fold-body">{children}</div>}
     </section>
   )
 }
@@ -719,7 +640,7 @@ function TaskMenu({ asset, task, subtask, onCopyPath, onOpenFolder }: {
   const { isFavorite, toggle } = useFavoriteBinding(asset, task, subtask)
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger style={_headerBtn} title={tr('Autres actions', 'More actions')} aria-label={tr('Autres actions', 'More actions')}>
+      <Menu.Trigger className="task-icon" title={tr('Autres actions', 'More actions')} aria-label={tr('Autres actions', 'More actions')}>
         <MoreHorizontal size={12} strokeWidth={1.75} />
       </Menu.Trigger>
       <Menu.Portal>
@@ -1398,18 +1319,8 @@ const _tag: React.CSSProperties = {
   color: 'var(--ink-2)', fontSize: 10.5, fontFamily: 'var(--mono)',
   letterSpacing: '0.05em',
 }
-const _headerBtn: React.CSSProperties = {
-  width: 24, height: 22, borderRadius: 4, border: '1px solid var(--rule-2)',
-  background: 'var(--paper)', color: 'var(--ink-2)', cursor: 'pointer',
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-}
 const _miniIconBtn: React.CSSProperties = {
   width: 20, height: 20, borderRadius: 3, border: '1px solid var(--rule-2)',
   background: 'var(--paper-2)', color: 'var(--ink-3)', cursor: 'pointer',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-}
-const _postBtn: React.CSSProperties = {
-  padding: '4px 12px', borderRadius: 6, fontSize: 11, fontWeight: 600,
-  border: '1px solid var(--rule-3)', background: 'var(--accent)',
-  color: 'var(--paper)', cursor: 'pointer',
 }
