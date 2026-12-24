@@ -15,7 +15,7 @@ from core import config
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from features.team import api as team
-from flux_flows.store import FlowStoreError
+from flux_flows.infrastructure.store import FlowStoreError
 from pydantic import BaseModel, Field
 
 router = APIRouter()

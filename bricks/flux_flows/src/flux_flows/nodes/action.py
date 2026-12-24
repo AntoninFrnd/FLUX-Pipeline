@@ -27,6 +27,7 @@ from flux_runtime.file_operations import (
 )
 from flux_runtime.files import force_remove
 
+from flux_flows.core.patterns import PatternError, mask
 from flux_flows.nodes.common import (
     archive_into_project,
     archive_preview,
@@ -36,7 +37,6 @@ from flux_flows.nodes.common import (
 )
 from flux_flows.nodes.contract import NodeContext, NodeError, Value, Values, text_of
 from flux_flows.nodes.registry import Port, flow_node, port
-from flux_flows.patterns import PatternError, mask
 
 _EXEC = port("exec", "exec", required=True)
 _EXITS = [

@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from unittest import mock
 
-from flux_flows import engine, runs, scheduler, store
-from flux_flows.scheduler import ActiveFlow, Scheduler
+from flux_flows.infrastructure import runs, store
+from flux_flows.services import engine, scheduler
+from flux_flows.services.scheduler import ActiveFlow, Scheduler
 
 from tests.test_flux_flows import _flow_helpers as h
 

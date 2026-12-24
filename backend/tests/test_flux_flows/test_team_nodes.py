@@ -12,9 +12,9 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations
+from flux_flows.infrastructure import locations
 from flux_flows.nodes import registry
-from flux_flows import router as flows_router
+from flux_flows.ui import router as flows_router
 from tests.test_flux_flows._flow_helpers import flow, run_flow
 
 NODE = ("from flux_flows.nodes.registry import flow_node, port\n"

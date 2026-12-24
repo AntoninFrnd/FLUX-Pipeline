@@ -15,9 +15,10 @@ from fastapi.testclient import TestClient
 
 from features.activity import api as activity_api
 from features.team import api as team_api
-from flux_flows import locations, rights, runs, scheduler, store, team_commands
-from flux_flows.model import parse_flow
-from flux_flows import router as flows_router
+from flux_flows.infrastructure import locations, runs, store
+from flux_flows.services import rights, scheduler, team_commands
+from flux_flows.core.model import parse_flow
+from flux_flows.ui import router as flows_router
 from node_packs import plug_node_packs
 
 
@@ -197,7 +198,7 @@ class Run(unittest.TestCase):
 
 class ManualRun(unittest.TestCase):
     def test_reply_outside_a_command_posts_nothing(self) -> None:
-        from flux_flows import engine
+        from flux_flows.services import engine
         from flux_flows.nodes.contract import NodeContext
         from flux_activity import flow_nodes as flux_nodes
 

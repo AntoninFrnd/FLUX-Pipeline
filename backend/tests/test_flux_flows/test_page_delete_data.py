@@ -14,9 +14,11 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, page_data, page_store, pages, rights, store
-from flux_flows.store import FlowStoreError
-from flux_flows import router as flows_router
+from flux_flows.core import pages
+from flux_flows.infrastructure import locations, page_store, store
+from flux_flows.services import page_data, rights
+from flux_flows.infrastructure.store import FlowStoreError
+from flux_flows.ui import router as flows_router
 
 
 def _board_page(per: str = "project", collection: str = "wall") -> pages.Page:

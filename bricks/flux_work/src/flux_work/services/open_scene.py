@@ -1,4 +1,4 @@
-"""Open a work scene in Maya or Houdini from FLUX: go on from a saved version, or start a task on a ready scene.
+"""Open a work scene in its software from FLUX: go on from a saved version, or start a task on a ready scene.
 
 A saved version is never opened itself: its copy, named as the next version, is. Whatever is open and not saved in the
 software would be lost, so it is returned as a question, and nothing is written before the artist confirms.
@@ -7,7 +7,6 @@ software would be lost, so it is returned as a question, and nothing is written 
 from __future__ import annotations
 
 import re
-import shutil
 from pathlib import Path
 
 from flux_runtime.logs import get_logger
@@ -15,6 +14,7 @@ from flux_runtime.logs import get_logger
 from flux_work.core.ports import Document, SceneSetup, SceneState, Session, SessionError
 from flux_work.core.work_ref import WorkRef
 from flux_work.infrastructure import work_store
+from flux_work.services.add_scene import add_scene
 from flux_work.services.save_open_scene import lock_question
 
 log = get_logger(__name__)
@@ -35,33 +35,26 @@ def resume_scene(
     if questions and not confirmed:
         return {"opened": False, "questions": questions}
 
-    reserved = work_store.reserve_version(
+    added = add_scene(
         folder,
         ref,
+        scene,
         author=author,
         host=host,
         based_on=version,
         software_version=str(source.get("software_version") or ""),
         license=str(source.get("license") or ""),
         category=str(source.get("category") or ""),
-        ext=scene.suffix,
     )
-    copy = str(reserved["version"])
+    copy = str(added["version"])
     try:
-        shutil.copyfile(scene, str(reserved["scene"]))
-        work_store.commit_version(folder, copy)
-    except (OSError, work_store.WorkError) as exc:
-        work_store.abort_version(folder, copy)
-        raise work_store.WorkError(f"Copie de {version} impossible : {exc}") from exc
-
-    try:
-        session.open(str(reserved["scene"]))
+        session.open(str(added["scene"]))
     except SessionError as exc:
         raise work_store.WorkError(f"{copy} est copiee mais ne s'ouvre pas : {exc}") from exc
 
     work_store.take_lock(folder, author=author, host=host, force=True)
-    log.info("Work resumed from FLUX: %s from %s by %s", reserved["scene"], version, author)
-    return {"opened": True, "version": copy, "scene": reserved["scene"], "based_on": version}
+    log.info("Work resumed from FLUX: %s from %s by %s", added["scene"], version, author)
+    return {"opened": True, "version": copy, "scene": added["scene"], "based_on": version}
 
 
 def start_scene(
@@ -126,7 +119,9 @@ def _state_of(session: Session) -> SceneState:
 
 def _questions(folder: Path, state: SceneState, author: str, host: str) -> list[Document]:
     questions = lock_question(folder, author=author, host=host)
-    if state.modified:
+    if state.modified is None:
+        questions.append({"kind": "maybe_unsaved", "scene": Path(state.path).name})
+    elif state.modified:
         questions.append({"kind": "unsaved", "scene": Path(state.path).name})
     return questions
 

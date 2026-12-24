@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from flux_flows.patterns import PatternError, check_pattern, compile_pattern, filter_names, matches
+from flux_flows.core.patterns import PatternError, check_pattern, compile_pattern, filter_names, matches
 
 
 class SpecExamples(unittest.TestCase):

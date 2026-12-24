@@ -6,8 +6,8 @@ import asyncio
 import unittest
 from unittest import mock
 
-from flux_flows import rights
-from flux_flows.rights import FlowRightsError
+from flux_flows.services import rights
+from flux_flows.services.rights import FlowRightsError
 
 
 class Rights(unittest.TestCase):
@@ -60,10 +60,10 @@ class Rights(unittest.TestCase):
             self.assertFalse(rights.current_rights()["td"])
 
     def test_route_summary(self) -> None:
-        from flux_flows import router as flows_router
+        from flux_flows.ui.routes import catalog
 
         with mock.patch.object(rights, "current_rights", return_value=rights.rights_from_data("ADAM", {"flows_td": True})):
-            body = asyncio.run(flows_router.get_rights())
+            body = asyncio.run(catalog.get_rights())
         self.assertTrue(body["td"])
         self.assertEqual(body["can"]["perso"], {"write": True, "draft": True, "admin": False})
         self.assertEqual(body["can"]["team"]["write"], False)

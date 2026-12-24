@@ -7,8 +7,8 @@ import unittest
 
 import yaml
 
-from flux_flows import model
-from flux_flows.model import FlowSchemaError, dump_flow, load_flow_text, parse_flow
+from flux_flows.core import model
+from flux_flows.core.model import FlowSchemaError, dump_flow, load_flow_text, parse_flow
 
 
 def _doc() -> dict:

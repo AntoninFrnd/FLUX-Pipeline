@@ -18,19 +18,25 @@ from flux_flows.nodes.registry import flow_node, port
 
 
 def _simulate(ctx, inputs, params):
-    return {"lines": [{"kind": "team", "text_fr": f"saluerait {inputs.get('name') or '?'}"}],
-            "outputs": {"text": ""}}
+    return {"lines": [{"kind": "team", "text_fr": f"saluerait {inputs.get('name') or '?'}"}], "outputs": {"text": ""}}
 
 
-@flow_node("data.team_hello", "TeamHello", icon="Smile",
-           inputs=[port("exec", "exec", required=True),
-                   port("name", "str", "Nom a saluer", "Name to greet", "ADAM", required=True)],
-           outputs=[port("then", "exec"), port("on_error", "exec"),
-                    port("text", "str", "Message", "Message", "Bonjour ADAM")],
-           params=[port("prefix", "str", "Debut du message", "Message start", "Bonjour", default="Bonjour")],
-           effect=True, simulate=_simulate, aliases=["exemple", "modele"],
-           doc_fr="Exemple de node d'equipe : construit un message et l'ecrit dans le log du node.",
-           doc_en="Team node example: builds a message and writes it in the node log.")
+@flow_node(
+    "data.team_hello",
+    "TeamHello",
+    icon="Smile",
+    inputs=[
+        port("exec", "exec", required=True),
+        port("name", "str", "Nom a saluer", "Name to greet", "ADAM", required=True),
+    ],
+    outputs=[port("then", "exec"), port("on_error", "exec"), port("text", "str", "Message", "Message", "Bonjour ADAM")],
+    params=[port("prefix", "str", "Debut du message", "Message start", "Bonjour", default="Bonjour")],
+    effect=True,
+    simulate=_simulate,
+    aliases=["exemple", "modele"],
+    doc_fr="Exemple de node d'equipe : construit un message et l'ecrit dans le log du node.",
+    doc_en="Team node example: builds a message and writes it in the node log.",
+)
 def team_hello(ctx, inputs, params):
     name = str(inputs.get("name") or "").strip()
     if not name:

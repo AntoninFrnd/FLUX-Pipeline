@@ -1,7 +1,7 @@
 """pipeline.py — the Flows nodes that act on the pipe through the v1 actions (02_NODES §7): legacy_command,
 publish_file, resolve_path, call_function, conform, proxy, USD check / flatten, refresh, refuse_publish.
 A node pack of the FLUX backend (node_packs.py): it may import core and the feature doors, Flows never
-imports it. What Flows itself knows of a publish is in flux_flows/publish_records.py.
+imports it. What Flows itself knows of a publish is in flux_flows/core/publish_records.py.
 
 flux.legacy_command runs a v1 command (flux_core public API: get_command,
 cast_value) with a shim carrying ``.buffer.context``, the only part of the v1
@@ -33,8 +33,8 @@ from flux_core import CommandBase
 from flux_flows.nodes.common import as_bool, as_path, check_destructive_target
 from flux_flows.nodes.contract import NodeContext, NodeError, required_text, text_of
 from flux_flows.nodes.registry import flow_node, port
-from flux_flows.ports import plugged_ports
-from flux_flows.publish_records import PROBE_KEY, REFUSED_CODE, publish_record
+from flux_flows.core.ports import plugged_ports
+from flux_flows.core.publish_records import PROBE_KEY, REFUSED_CODE, publish_record
 
 # What a node receives as inputs and params, and what it returns: {port name: value}.
 Values = dict[str, Any]

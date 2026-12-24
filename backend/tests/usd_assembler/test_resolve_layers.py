@@ -105,18 +105,6 @@ class SuggestAndNarrow(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def test_list_steps(self) -> None:
-        self.assertEqual(self.resolver.list_steps(_NAME), ["geo", "rig"])
-        self.assertEqual(self.resolver.list_steps("nope"), [])
-
-    def test_list_tasks(self) -> None:
-        self.assertEqual(self.resolver.list_tasks(_NAME, "geo"), ["modeling", "sculpt"])
-        self.assertEqual(self.resolver.list_tasks(_NAME), ["modeling", "rigging", "sculpt"])
-
-    def test_list_variants(self) -> None:
-        self.assertEqual(self.resolver.list_variants(_NAME, "geo", "sculpt"), ["crete", "main"])
-        self.assertEqual(self.resolver.list_variants(_NAME, "geo", "modeling"), ["main"])
-
     def test_list_publish_bases(self) -> None:
         bases = self.resolver.list_publish_bases(_NAME, "geo")
         self.assertEqual([(b["task"], b["variant"]) for b in bases],

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
-from flux_flows.publish_records import PUBLISH_INFO_KEYS, publish_infos
+from flux_flows.core.publish_records import PUBLISH_INFO_KEYS, publish_infos
 
 
 def _call(node_type, ctx, inputs=None, params=None):
@@ -65,7 +65,7 @@ class PublishInfosTest(unittest.TestCase):
         self.assertEqual(logs, [])
 
     def test_soft_sent_by_the_publisher_wins_over_the_extension(self):
-        from flux_flows import hooks
+        from flux_flows.core import hooks
 
         signal = {"user": "ADAM", "filename": "demo_char_hero_geo_modeling_main_v002.abc", "project": "demo",
                   "dest_folder": ""}

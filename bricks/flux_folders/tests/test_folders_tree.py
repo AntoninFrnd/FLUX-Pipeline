@@ -48,6 +48,7 @@ class TreeTest(unittest.TestCase):
         project = projects.create("Mon Projet")
         self.assertEqual(project.name, "monProjet")
         self.assertTrue((project / "shots").is_dir() and (project / "template").is_dir())
+        self.assertEqual(list((project / "assets").iterdir()), [], "a type folder is born with its first asset")
         self.assertEqual(configs.read(project)["texturing"]["painter_presets"], ["FLUX_BEAUTY_MAPS"])
         self.assertTrue(projects.exists("mon projet"))
         self.assertEqual(projects.names(), ["monProjet"])

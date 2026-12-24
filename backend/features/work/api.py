@@ -20,7 +20,7 @@ from flux_naming import layout
 from flux_naming.constants import RESERVED_DIRS
 from flux_naming.naming import validate_token
 from flux_naming.tokens import ep_of_seq
-from flux_work import SOFTWARE_EXTS, Document, SceneSetup, WorkRef
+from flux_work import SOFTWARE_EXTS, Document, SceneSetup, WorkRef, software_of
 from flux_work.infrastructure import autosave, work_store
 from flux_work.infrastructure.autosave import autosave_dir, autosave_root, next_slot_path
 from flux_work.infrastructure.autosave import interval_minutes as autosave_interval_minutes
@@ -40,6 +40,7 @@ from flux_work.infrastructure.work_store import (
     task_status,
 )
 from flux_work.services import backup_cleaner
+from flux_work.services.add_scene import add_scene
 from flux_work.services.backup_cleaner import apply as delete_backups
 from flux_work.services.backup_cleaner import keep_days as backup_keep_days
 from flux_work.services.open_scene import resume_scene, start_scene
@@ -61,6 +62,7 @@ __all__ = [
     "WorkError",
     "WorkRef",
     "abort_version",
+    "add_scene",
     "autosave_candidate",
     "autosave_dir",
     "autosave_interval_minutes",
@@ -81,6 +83,7 @@ __all__ = [
     "save_open_scene",
     "scan_backups",
     "scene_setup",
+    "software_of",
     "start_scene",
     "start_work",
     "take_lock",

@@ -1,7 +1,7 @@
 # test_photoshop_export.py — Photoshop publish (V6 B6), no Photoshop needed.
 #
 # The format -> save-options mapping is pure and tested here; the COM save is
-# isolated (_save_active_document) and mocked so the orchestration is verified
+# isolated (save_active_document) and mocked so the orchestration is verified
 # without Photoshop or the library installed.
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ class PublishPhotoshop(unittest.TestCase):
                        return_value="proj_char_hero_shading_texture_main"),
             mock.patch("features.activity.api.log_publish"),
             mock.patch("core.publish_store.modif_log.append_log"),
-            mock.patch.object(pe, "_save_active_document", return_value=save_result),
+            mock.patch.object(pe, "save_active_document", return_value=save_result),
         ]
 
     def test_publish_ok(self):
@@ -64,7 +64,7 @@ class PublishPhotoshop(unittest.TestCase):
             p.start()
         try:
             out = pe.publish_photoshop("proj", "proj_char_hero_shading_texture_main", ".png", {}, "d", "adam")
-            saved_to = pe._save_active_document.call_args[0][0]
+            saved_to = pe.save_active_document.call_args[0][0]
         finally:
             for p in ctx:
                 p.stop()

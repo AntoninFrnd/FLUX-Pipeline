@@ -16,7 +16,7 @@ Un flow sauve qui nomme encore `features.activity.activity_writer:...` (ou un au
 loggue, jamais remonte.
 
 **`log_publish` (zone fragile, P5 Flows)** : apres l'ecriture d'activite, emet `PUBLISH_DONE` ; cote Flows
-`flux_flows.events.publish_done` donne l'evenement `event.on_publish`. Non bloquant, sans effet sans flow actif
+`flux_flows.infrastructure.events.publish_done` donne l'evenement `event.on_publish`. Non bloquant, sans effet sans flow actif
 OnPublish, coupe par `FLUX_FLOWS_HOOKS=0` (lu a chaque appel, Parametres avances "Flows apres publish"), une emission
 qui leve est loggee sans toucher au publish (`tests/publisher/test_publish_hooks.py`). Commit isole (`git revert` possible).
 

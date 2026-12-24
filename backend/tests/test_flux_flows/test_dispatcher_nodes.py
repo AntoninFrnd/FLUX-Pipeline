@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from features.dispatcher import api as dispatcher_api
-from flux_flows.validate import validate
+from flux_flows.services.validate import validate
 from tests.test_flux_flows import _flow_helpers as helpers
 from tests.test_flux_flows._flow_helpers import flow
 

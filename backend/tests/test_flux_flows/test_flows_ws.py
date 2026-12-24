@@ -13,8 +13,9 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, rights, runs
-from flux_flows import router as flows_router
+from flux_flows.infrastructure import locations, runs
+from flux_flows.services import rights
+from flux_flows.ui import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._flow_helpers import setUpModule, tearDownModule  # noqa: F401
 

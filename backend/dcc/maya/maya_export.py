@@ -18,9 +18,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
-import os
 import re
-import tempfile
 from pathlib import Path
 from typing import Any, cast
 
@@ -225,24 +223,6 @@ def run_publish_export(
             json.dump(envelope, fh)
     except OSError as exc:
         log.error("run_publish_export: cannot write result envelope: %s", exc)
-
-
-def export_scene_to_temp(extension: str = ".mb") -> Path | None:
-    """Export the current Maya scene to a temp file and return its path.
-
-    Used by maya_publish as an intermediate step before publish_core.
-    Caller is responsible for deleting the temp file.
-    """
-    if not _IN_MAYA:
-        return None
-    ext = _normalise_ext(extension)
-    try:
-        fd, tmp = tempfile.mkstemp(suffix=ext, prefix="flux_publish_")
-        os.close(fd)
-        return export_scene(tmp, ext)
-    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
-        log.error("export_scene_to_temp failed: %s", exc)
-        return None
 
 
 def _b(options: dict[str, Any] | None, key: str, default: bool) -> bool:

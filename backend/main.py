@@ -133,7 +133,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:  # noqa: BLE001 - never block startup on a node pack
         log.warning("[FLUX] Flows node packs skipped: %s", exc)
     try:
-        from flux_flows import scheduler as flows_scheduler  # noqa: PLC0415 - loaded at its step
+        from flux_flows.services import scheduler as flows_scheduler  # noqa: PLC0415 - loaded at its step
 
         flows_scheduler.start()
     except Exception as exc:  # noqa: BLE001 - never block startup on the Flows scheduler
@@ -162,7 +162,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:  # noqa: BLE001
         log.debug("[FLUX] Discord bot stop skipped: %s", exc)
     try:
-        from flux_flows import scheduler as flows_scheduler  # noqa: PLC0415 - loaded at its step
+        from flux_flows.services import scheduler as flows_scheduler  # noqa: PLC0415 - loaded at its step
 
         await flows_scheduler.stop()
     except Exception as exc:  # noqa: BLE001 - never block shutdown on the Flows scheduler

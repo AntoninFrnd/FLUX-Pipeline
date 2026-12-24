@@ -24,8 +24,9 @@ from fastapi.testclient import TestClient
 from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
-from flux_flows import cli, ports, serve
-from flux_flows.router import router
+from flux_flows.core import ports
+from flux_flows.ui import cli, serve
+from flux_flows.ui.router import router
 
 BACKEND = Path(__file__).resolve().parents[2]
 TOKEN = "token-of-the-serve-test"
@@ -176,7 +177,7 @@ class NoHost(unittest.TestCase):
 
     def test_serve_without_the_web_server_says_what_to_install(self) -> None:
         said = io.StringIO()
-        with mock.patch.dict(sys.modules, {"flux_flows.serve": None}), redirect_stderr(said):
+        with mock.patch.dict(sys.modules, {"flux_flows.ui.serve": None}), redirect_stderr(said):
             self.assertEqual(cli.main(["serve"]), 2)
         self.assertIn("flux-flows[serve]", said.getvalue())
 

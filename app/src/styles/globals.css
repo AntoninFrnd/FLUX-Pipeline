@@ -640,6 +640,9 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .task-go:disabled { opacity: .6; cursor: default; }
 .task-go > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .task-go small { font-size: 11px; opacity: .8; }
+.task-open { display: flex; gap: 2px; }
+.task-open > .task-go:first-child { flex: 1; min-width: 0; border-radius: 8px 0 0 8px; }
+.task-open > .task-go:last-child { width: 34px; justify-content: center; padding: 0; border-radius: 0 8px 8px 0; }
 .task-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .task-actions > * { flex: 1 0 auto; }
 .task-actions > :is(.task-btn, .task-go) { flex: 1 0 auto; width: auto; }

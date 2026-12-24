@@ -3,8 +3,8 @@
 The engine is the flux_team brick (bricks/flux_team): the channels, groups, reactions and pins of a project's team
 chat, its attachments and the channels each artist muted. This door plugs into it what only the FLUX backend knows:
 the project's team and attachment folders and the users folder (core.paths), the per author journals of the TOOL
-pages (flux_flows.page_data, which checks the fields, keeps an etag and compacts), the TOOL page access rule
-(flux_flows.pages: people, roles, renamed artists) and the project roles (features.roles).
+pages (flux_flows.services.page_data, which checks the fields, keeps an etag and compacts), the TOOL page access rule
+(flux_flows.core.pages: people, roles, renamed artists) and the project roles (features.roles).
 
 The services are built at each call, so a test that patches core.paths, this door's folders or the roles door is
 followed. A TeamError of the brick leaves this door as a FlowStoreError with the same status, the error the routers
@@ -22,9 +22,9 @@ from typing import Any
 
 from core import paths
 from core.project_setup import setup_path
-from flux_flows import page_data
-from flux_flows.pages import Access, DataSpec, page_for
-from flux_flows.store import FlowStoreError
+from flux_flows.core.pages import Access, DataSpec, page_for
+from flux_flows.infrastructure.store import FlowStoreError
+from flux_flows.services import page_data
 from flux_team import (
     FIELDS,
     GENERAL,

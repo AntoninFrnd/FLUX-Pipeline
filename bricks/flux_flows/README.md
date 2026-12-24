@@ -11,21 +11,18 @@ Needs `flux_runtime`, `flux_naming`, `pydantic` and `PyYAML`; the routes and the
 (`pip install flux-flows[serve]`). From FLUX it imports those two bricks and `dcc.api`, nothing
 else (import-linter contract `flux-flows-imports-only-contracts-naming-runtime-dcc-api`).
 
-What it asks of its host goes through `ports.py`: folders, settings, artists, mentions, programs, project archive, job
+What it asks of its host goes through `core/ports.py`: folders, settings, artists, mentions, programs, project archive, job
 sending, project roles, Team chat, and the guard of the routes. FLUX answers in `backend/flow_ports.py`. The nodes that need a feature live in the packs of the other bricks,
 named by the host with `registry.use_packs` (`backend/brick_table.py`, wired by `backend/node_packs.py`).
 
 | Folder or module | Holds |
 | --- | --- |
-| `model.py`, `types.py`, `validate.py` | the v2 format, the port types, the full validation |
-| `store.py`, `locations.py`, `rights.py`, `switch.py` | where flows are saved, who may write, publish v1 or v2 |
-| `engine.py`, `runs.py`, `direct_run.py`, `cli.py` | the runs, their records, a run without the editor |
-| `events.py`, `hooks.py`, `scheduler.py`, `team_commands.py` | what starts a flow: publish, schedule, new file, chat command |
-| `publish_records.py`, `publish_runner.py` | what Flows knows of a publish, the publish flow of a DCC |
-| `router.py`, `serve.py` | the HTTP routes (`/flows`), and a small server for them alone |
-| `nodes/` | the registry, the node contract, the built-in nodes |
+| `core/` | the v2 format (`model`, `types`), the pages, the publish records, the ports asked of the host; no disk access |
+| `infrastructure/` | where flows, pages and runs are saved, the event bus, the lock between hosts |
+| `services/` | the validation (`validate`, `check_*`), the runs (`engine`, `run_values`, `run_record`, `scheduler`, `direct_run`), rights, page data, chat commands |
+| `nodes/` | the registry, the node contract, the built-in nodes, one module per DCC |
 | `bridges/` | DCC sessions, headless DCCs, extension bridges and their templates |
-| `pages.py`, `page_*.py`, `board_templates.py` | the TOOL pages, their data and models |
+| `ui/` | the HTTP routes (`router`, one module per subject in `routes/`), a small server for them alone, the command line |
 | `shipped/` | the flows, DCC nodes, pages and boards delivered with FLUX, read only |
 
 Tests: `tests/` holds what runs with the brick alone; everything that needs a DCC door, a node pack or a route is in
@@ -40,4 +37,4 @@ Command line, from `backend/`:
   127.0.0.1 only and applies the rule of the backend: a web page needs the API token (`X-Flux-Token`, WebSockets
   included), a local script does not. The token is `FLUX_API_TOKEN` when set, else a new one nobody else knows. The port
   is 8765 when free, else a free one, always written in `%APPDATA%/FLUX/flows_port`. The scheduler is off unless asked.
-  `python -m flux_flows.cli serve` plugs no host, so no guard: it refuses to start.
+  `python -m flux_flows.ui.cli serve` plugs no host, so no guard: it refuses to start.

@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from flux_flows import hosts
+from flux_flows.infrastructure import hosts
 
 
 class Clock:

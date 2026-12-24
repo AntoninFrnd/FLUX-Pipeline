@@ -12,10 +12,11 @@ from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from flux_flows import dcc_nodes, locations, rights, store
+from flux_flows.infrastructure import locations, store
 from flux_flows.nodes import registry
-from flux_flows import router as flows_router
+from flux_flows.services import dcc_nodes, rights
+from flux_flows.ui import router as flows_router
+
 from tests.test_flux_flows import _flow_helpers as h
 
 setUpModule = h.setUpModule        # noqa: N816
@@ -44,11 +45,11 @@ class Specs(unittest.TestCase):
         self.assertTrue(registry.get_node("dcc.hou_publish_core").internal)
 
     def test_shipped_flows_are_valid_and_not_listed_in_open(self) -> None:
-        from flux_flows import validate
+        from flux_flows.services import check_net, validate
 
         roots = {"shipped": locations.shipped_dir()}
         for entry in dcc_nodes.index().values():
-            self.assertEqual(validate.errors(validate.validate(entry.flow, validate.Env())), [], entry.name)
+            self.assertEqual(validate.errors(validate.validate(entry.flow, check_net.Env())), [], entry.name)
             self.assertEqual(store.resolve(roots, entry.name), "shipped")
         listed = {e["name"] for e in store.list_flows(roots)}
         self.assertNotIn("hou_instance", listed)

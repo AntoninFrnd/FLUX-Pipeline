@@ -40,7 +40,7 @@ class EventsBus(unittest.TestCase):
     def test_publish_reaches_notify_and_flows_through_the_wiring(self) -> None:
         with mock.patch.object(activity_api.Journal, "log_event", return_value=True), \
                 mock.patch("features.notify.api.on_publish") as notify, \
-                mock.patch("flux_flows.events.publish_done") as flows:
+                mock.patch("flux_flows.infrastructure.events.publish_done") as flows:
             self.assertTrue(activity_api.log_publish("ADAM", "a_v001.ma", "PROJ", "/x", soft="maya"))
         notify.assert_called_once_with("ADAM", "a_v001.ma", "PROJ")
         flows.assert_called_once_with("ADAM", "a_v001.ma", "PROJ", "/x", soft="maya")

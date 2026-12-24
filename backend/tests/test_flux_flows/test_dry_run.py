@@ -12,8 +12,9 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, rights, runs
-from flux_flows import router as flows_router
+from flux_flows.infrastructure import locations, runs
+from flux_flows.services import rights
+from flux_flows.ui import router as flows_router
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._flow_helpers import flow, run_flow, setUpModule, tearDownModule  # noqa: F401
 
@@ -40,7 +41,7 @@ class DryRun(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_effects_are_simulated_reads_are_real(self) -> None:
-        from flux_flows.model import parse_flow
+        from flux_flows.core.model import parse_flow
 
         with mock.patch("features.activity.api.log_event") as log_event:
             rec = run_flow(parse_flow(_doc()), mode="dry", folder=self.tmp / "runs")

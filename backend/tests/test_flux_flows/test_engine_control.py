@@ -8,7 +8,7 @@ import asyncio
 import json
 import unittest
 
-from flux_flows import engine
+from flux_flows.services import engine
 from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._flow_helpers import flow, run_flow, setUpModule, tearDownModule  # noqa: F401
 

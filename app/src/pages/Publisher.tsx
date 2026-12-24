@@ -38,6 +38,7 @@ import { ShotElementPicker } from './publisher/ShotElementPicker'
 import { useShotElements } from './publisher/useShotElements'
 import type { MapOpts } from './publisher/TextureMapTable'
 import { useSettings } from '../hooks/useSettings'
+import { addSceneFiles, saveOpenScene, workSoftwareNamed } from '../lib/workScenes'
 import { isInstanceDisconnected, readActiveInstance, readActiveInstancePort, writeActiveInstancePort } from '../hooks/useActiveInstances'
 import { useSessionState, readSession, writeSession, clearSession } from '../hooks/useSessionState'
 import { toast } from 'sonner'
@@ -768,6 +769,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const [autoGroup, setAutoGroup]     = useSessionState(PUB + 'autoGroup', true)
   // Local file: publish the .tx of a texture instead of the image (lighter publish).
   const [txOnly, setTxOnly]           = useSessionState(PUB + 'txOnly', false)
+  const [savingWork, setSavingWork] = useState(false)
   const [description, setDescription] = useSessionState(PUB + 'description', '')
   const [publishing, setPublishing]   = useState(false)
   // Publishes done in this page: the Destination card reads the folder again after each one.
@@ -1932,6 +1934,30 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     void handlePublish()
   }, [dcc, publishing, handlePublish])
 
+  // The work scene goes to the step of the asset or the shot chosen above; it is a new wNNN, never a publish.
+  const workSoftware = workSoftwareNamed(dcc)
+  const saveWorkScene = async () => {
+    const entityChosen = mode === 'shot' ? sel.seq && sel.shot : sel.type && sel.name
+    if (!entityChosen || !sel.step) {
+      toast.error(mode === 'asset' ? tr('Complète Type, Name et Step', 'Fill in Type, Name and Step') : tr('Complète Sequence, Shot et Step', 'Fill in Sequence, Shot and Step'))
+      return
+    }
+    const entity = mode === 'shot' ? { seq: sel.seq, shot: sel.shot } : { type: sel.type, name: sel.name }
+    const work = { project, task: sel.step, ...entity }
+    const files = localFiles.length ? localFiles : [sourcePath.trim()].filter(Boolean)
+    if (!workSoftware && !files.length) {
+      toast.error(tr('Indique le(s) fichier(s) source', 'Specify the source file(s)'))
+      return
+    }
+
+    setSavingWork(true)
+    const saved = workSoftware
+      ? await saveOpenScene(tr, work, workSoftware, description)
+      : await addSceneFiles(tr, work, files, description)
+    if (saved) setDescription('')
+    setSavingWork(false)
+  }
+
   const filename = buildFilename()
   // A refusal is about one publish: another name starts afresh.
   useEffect(() => { setRefusal(null); setOverrideReason('') }, [filename, exportExt])
@@ -2908,6 +2934,12 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         <Btn ghost onClick={reset} title={tr('Réinitialiser', 'Reset')}><RotateCcw size={12} strokeWidth={2} /></Btn>
         {dcc === 'ZBrush' && (
           <Btn ghost onClick={handleCancelZBrush}>{tr('Annuler', 'Cancel')}</Btn>
+        )}
+        {(workSoftware || dcc === 'Fichier local') && (
+          <Btn ghost disabled={!project || savingWork} onClick={() => void saveWorkScene()}
+            title={tr('Garde ta scène dans le dossier de travail, sans rien publier', 'Keeps your scene in the work folder, publishes nothing')}>
+            {tr('Sauver la scène de travail', 'Save the work scene')}
+          </Btn>
         )}
         <Btn primary disabled={!project || !filename} onClick={() => void requestPublish()}>
           {publishing ? tr('Publication…', 'Publishing…') : 'Publish'}

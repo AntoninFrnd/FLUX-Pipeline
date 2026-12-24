@@ -1,7 +1,7 @@
 """Task folders made by hand, from Production or the Folder Manager (ADR 0103).
 
   {entity}/{step}/{task}[/{variant}]      publishable like any other task
-  {entity}/work/<maya|houdini>/{step}     the work scenes of a step
+  {entity}/work/<software>/{step}         the work scenes of a step
 
 The step and the task are free names: cleaned, refused when FLUX keeps that name for itself. A step never comes
 without its task, Production ignoring an empty step folder.
@@ -9,6 +9,7 @@ without its task, Production ignoring an empty step folder.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,8 +22,6 @@ from flux_runtime.logs import get_logger
 from flux_folders.core.ports import TokenStore
 
 log = get_logger(__name__)
-
-WORK_SOFTWARES = ("maya", "houdini")
 
 
 @dataclass(frozen=True)
@@ -49,10 +48,11 @@ class TaskFolder:
 
 
 class TaskFolders:
-    """The task folders of a project, through its tokens."""
+    """The task folders of a project, through its tokens. *work_softwares*: the ones that have work scenes."""
 
-    def __init__(self, tokens: TokenStore) -> None:
+    def __init__(self, tokens: TokenStore, work_softwares: Collection[str]) -> None:
         self._tokens = tokens
+        self._work_softwares = work_softwares
 
     def find(self, project_path: Path, request: TaskFolderRequest) -> TaskFolder:
         """Where *request* goes, nothing created. ValueError with the reason when a name is refused."""
@@ -62,7 +62,7 @@ class TaskFolders:
 
         step = _name("Step", request.step, RESERVED_DIRS)
         if request.software:
-            if request.software not in WORK_SOFTWARES:
+            if request.software not in self._work_softwares:
                 raise ValueError(f"Logiciel inconnu : {request.software}")
             path = _existing_spelling(entity / WORK_DIR / request.software, step)
             return TaskFolder(path, path.name, path.is_dir())

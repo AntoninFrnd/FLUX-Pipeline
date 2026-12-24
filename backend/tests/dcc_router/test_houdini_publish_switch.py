@@ -14,7 +14,7 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows.publish_runner import Outcome
+from flux_flows.services.publish_runner import Outcome
 
 BODY = {"project_name": "PROJ", "filename": "FX_SIM_smoke_null", "extension": ".bgeo.sc", "rop_node_path": None,
         "is_sequence": True, "frame_range": [1001, 1050, 1], "frame_padding": 4, "export_options": {"trange": 1},
@@ -36,7 +36,7 @@ class HoudiniPublishSwitch(unittest.TestCase):
         self.run_publish = mock.AsyncMock()
         self.v1 = mock.Mock(return_value=self.v1_result)
         self._p = [mock.patch("core.paths.get_project_path", side_effect=lambda name: self.tmp / name),
-                   mock.patch("flux_flows.publish_runner.run_publish", new=self.run_publish),
+                   mock.patch("flux_flows.services.publish_runner.run_publish", new=self.run_publish),
                    mock.patch("flux_actions.runner.run_houdini_publish_action", new=self.v1),
                    mock.patch.dict("os.environ", {"FLUX_LEGACY_PUBLISH": ""})]
         for p in self._p:
@@ -48,7 +48,7 @@ class HoudiniPublishSwitch(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _post(self, v2: bool):
-        with mock.patch("flux_flows.switch.flows_publish_enabled", return_value=v2) as switch:
+        with mock.patch("flux_flows.infrastructure.switch.flows_publish_enabled", return_value=v2) as switch:
             r = self.client.post("/dcc/houdini/publish", json=BODY)
         switch.assert_called_once_with("PROJ", "houdini")
         return r

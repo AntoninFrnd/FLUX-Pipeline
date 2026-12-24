@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_flows import dcc_nodes
+from flux_flows.services import dcc_nodes
 from flux_flows.nodes import registry
 from node_packs import plug_node_packs
 

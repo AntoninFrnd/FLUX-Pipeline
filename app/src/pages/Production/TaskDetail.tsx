@@ -219,7 +219,7 @@ export function TaskDetail({
         <div className="task-act">
           {artist ? <span className="task-artist">{artist}</span>
             : <button type="button" className="task-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}
-          {work && <WorkFiles work={work} />}
+          {work && <WorkFiles work={work} published={sortedPublishes.map(publish => publish.path ?? '')} />}
           <div className="task-actions">
             <button onClick={goPublishHere} className="task-btn"><UploadCloud size={13} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
             {selPublish && <OpenInMenu project={project || ''} relPath={selPublish.path ?? ''} label={`${tr('Importer', 'Import')} ${selVersion}`.trim()} />}

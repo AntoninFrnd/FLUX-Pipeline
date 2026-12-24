@@ -10,7 +10,7 @@ import asyncio
 import time
 from typing import Any, Dict, List, Optional
 
-from flux_flows.model import parse_flow
+from flux_flows.core.model import parse_flow
 from flux_flows.nodes import registry
 from flux_flows.nodes.contract import NodeError
 from flux_flows.nodes.registry import flow_node, port
@@ -99,7 +99,7 @@ def run_flow(flow_obj, *, mode: str = "real", folder=None, values: Optional[dict
     the engine's own guards, which stay for documents the validation did not see."""
     from unittest import mock
 
-    from flux_flows import engine
+    from flux_flows.services import engine
 
     async def scenario():
         mgr = engine.manager()

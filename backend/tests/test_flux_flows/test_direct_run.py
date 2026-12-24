@@ -13,9 +13,11 @@ from pathlib import Path
 from unittest import mock
 
 import flux_cli
-from flux_flows import cli, direct_run, locations, rights, runs, store
-from flux_flows.direct_run import FlowRunError
-from flux_flows.model import parse_flow
+from flux_flows.infrastructure import locations, runs, store
+from flux_flows.services import direct_run, rights
+from flux_flows.ui import cli
+from flux_flows.services.direct_run import FlowRunError
+from flux_flows.core.model import parse_flow
 from tests.test_flux_flows import _flow_helpers as h
 
 setUpModule = h.setUpModule        # noqa: N816

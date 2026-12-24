@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from flux_flows import store
-from flux_flows.model import parse_flow
-from flux_flows.store import FlowStoreError
+from flux_flows.infrastructure import store
+from flux_flows.core.model import parse_flow
+from flux_flows.infrastructure.store import FlowStoreError
 
 
 def _flow(name: str = "daily", label: str = "Daily", value: int = 1):

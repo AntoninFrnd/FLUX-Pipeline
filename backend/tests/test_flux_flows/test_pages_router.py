@@ -11,8 +11,10 @@ from unittest import mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from flux_flows import locations, rights
-from flux_flows import router as flows_router
+from flux_flows.infrastructure import locations
+from flux_flows.services import rights
+from flux_flows.ui import router as flows_router
+from flux_flows.ui.routes import pages as page_routes
 
 
 def _page(label: str = "Daily render") -> dict:
@@ -112,7 +114,7 @@ class PagesRouter(unittest.TestCase):
         self.assertEqual(self.client.put("/flows/pages/daily_render", json={"scope": "team", "page": bad}).status_code, 422)
 
     def test_viewer_role_match(self) -> None:
-        from flux_flows import pages
+        from flux_flows.core import pages
         access = pages.Access(roles=["lead"])
         self.assertTrue(pages.page_for(None, None))
         self.assertTrue(pages.page_for(pages.Access(), "X"))
@@ -126,10 +128,10 @@ class PagesRouter(unittest.TestCase):
         self.boxes = {"flows_team_td": True}
         self.client.put("/flows/pages/daily_render", json={"scope": "team", "page": dict(_page(), access={"roles": ["lead"]})})
         self.boxes = {}
-        with mock.patch.object(flows_router, "_viewer", return_value="lead"):
+        with mock.patch.object(page_routes, "_viewer", return_value="lead"):
             listed = self.client.get("/flows/pages", params={"project": "P"}).json()["pages"]
             self.assertTrue(listed[0]["for_me"])
-        with mock.patch.object(flows_router, "_viewer", return_value="artist"):
+        with mock.patch.object(page_routes, "_viewer", return_value="artist"):
             self.assertEqual(self.client.get("/flows/pages", params={"project": "P"}).json()["pages"], [])
 
     def test_missing_page_is_404(self) -> None:

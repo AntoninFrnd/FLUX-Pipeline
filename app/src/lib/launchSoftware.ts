@@ -4,11 +4,26 @@ import { toast } from 'sonner'
 import { api, type LaunchResult } from '../api/client'
 import { trNow } from '../i18n'
 
-/** Open the software *key* on this PC, in the version of the project unless *version* is given. */
-export async function launchSoftware(key: string, name: string, version?: string): Promise<void> {
+/** Open the software *key* on this PC, in the version of the project unless *version* is given. True once it is starting. */
+export async function launchSoftware(key: string, name: string, version?: string): Promise<boolean> {
+  let launched = false
   await guardMayaPort(key, async () => {
-    reportLaunch(name, await api.launchDcc(key, version), other => launchSoftware(key, name, other))
+    const result = await api.launchDcc(key, version)
+    launched = !!result.launched
+    reportLaunch(name, result, async other => { await launchSoftware(key, name, other) })
   })
+  return launched
+}
+
+/** Wait until the software that is starting answers FLUX. False when it still does not after *seconds*. */
+export async function softwareReady(key: string, seconds = 240): Promise<boolean> {
+  const deadline = Date.now() + seconds * 1000
+  while (Date.now() < deadline) {
+    const { connected } = await api.pingDcc(key).catch(() => ({ connected: false }))
+    if (connected) return true
+    await new Promise(resolve => setTimeout(resolve, 2000))
+  }
+  return false
 }
 
 // Before launching Maya, check for a stuck ("zombie") Maya still holding the

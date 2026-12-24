@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from flux_flows import runs
+from flux_flows.infrastructure import runs
 
 
 def _record(folder: Path, n: int, mode: str = "real", status: str = "ok", flow: str = "daily") -> dict:

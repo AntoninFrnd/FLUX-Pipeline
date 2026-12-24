@@ -16,7 +16,7 @@ class ByHand(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.tokens = _Tokens()
-        self.folders = TaskFolders(self.tokens)
+        self.folders = TaskFolders(self.tokens, ("maya", "houdini"))
         Assets(self.tokens).create(self.root, "char", "utah")
         Sequences(self.tokens).create_shot(self.root, 10, 20, ep=1)
 

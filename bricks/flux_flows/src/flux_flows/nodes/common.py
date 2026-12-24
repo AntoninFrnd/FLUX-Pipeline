@@ -11,8 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import cast
 
+from flux_flows.core.ports import plugged_ports
 from flux_flows.nodes.contract import NodeContext, NodeError, Value
-from flux_flows.ports import plugged_ports
 
 _FLUX_HEADS = ("$FLUX/", "$FLUX\\", "${FLUX}/", "${FLUX}\\")
 

@@ -16,10 +16,10 @@ from typing import Any, ParamSpec, TypeVar, cast
 
 from flux_flows.bridges import headless, session, softs
 from flux_flows.bridges.primitives import BridgeError
+from flux_flows.core.patterns import PatternError, mask
 from flux_flows.nodes.common import as_path
 from flux_flows.nodes.contract import NodeContext, NodeError, Value, Values, text_of
 from flux_flows.nodes.registry import Port, flow_node, port
-from flux_flows.patterns import PatternError, mask
 
 EXEC = port("exec", "exec", required=True)
 EXEC_OPT = port(

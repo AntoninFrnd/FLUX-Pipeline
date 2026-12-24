@@ -11,7 +11,7 @@ from unittest import mock
 
 from features.folder_manager import api as pc
 from flux_folders.core import project_schema
-from flux_flows import switch
+from flux_flows.infrastructure import switch
 
 
 class PublishSwitch(unittest.TestCase):

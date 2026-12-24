@@ -1,4 +1,4 @@
-"""Save the scene open in Maya or Houdini as the next version of a work (ADR 0103).
+"""Save the scene open in a software as the next version of a work (ADR 0103).
 
 The artist asks from FLUX, not from the software: what could surprise them (the lock of someone else, a scene that
 comes from somewhere else, a newer version) is returned as questions, and nothing is written before they confirm.

@@ -30,9 +30,9 @@ from typing import Any, cast
 
 from flux_runtime.logs import get_logger
 
-from flux_flows.model import NODE_TYPE_RE
+from flux_flows.core.model import NODE_TYPE_RE
+from flux_flows.core.types import catalog_types, is_valid_type
 from flux_flows.nodes.contract import Value, Values
-from flux_flows.types import catalog_types, is_valid_type
 
 FAMILIES: tuple[str, ...] = (
     "event",
@@ -60,6 +60,11 @@ BUILTIN_MODULES: tuple[str, ...] = (
     "flux_flows.nodes.dcc_maya",
     "flux_flows.nodes.headless",
     "flux_flows.nodes.dcc_softs",
+    "flux_flows.nodes.dcc_nuke",
+    "flux_flows.nodes.dcc_substance",
+    "flux_flows.nodes.dcc_marvelous",
+    "flux_flows.nodes.dcc_zbrush",
+    "flux_flows.nodes.dcc_mari",
     "flux_flows.nodes.page_nodes",
     "flux_flows.nodes.dcc_extension",
 )
@@ -447,13 +452,13 @@ def get_node(node_type: str) -> NodeSpec | None:
     spec = get_core(node_type)
     if spec is not None:
         return spec
-    from flux_flows import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
+    from flux_flows.services import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
 
     return dcc_nodes.get_spec(node_type)
 
 
 def all_nodes() -> list[NodeSpec]:
-    from flux_flows import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
+    from flux_flows.services import dcc_nodes  # noqa: PLC0415  <import cycle: dcc_nodes builds NodeSpec>
 
     ensure_builtin()
     with _LOCK:
