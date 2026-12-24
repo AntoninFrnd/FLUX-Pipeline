@@ -17,6 +17,8 @@ import { ago } from '../tool_pages/links'
 
 // The softwares FLUX has a starting scene for.
 const STARTABLE: WorkSoftware[] = ['maya', 'houdini']
+// The step whose starting scene, in Houdini, shows the assembled USD framed and lit.
+const LOOKDEV = 'lookdev'
 
 /** The button to work on the task; with *history*, the list of its saved scenes instead.
  *  *published*: the published files of the task, newest first, they tell its software while it has no saved scene. */
@@ -60,10 +62,10 @@ export function WorkFiles({ work, published = [], history = false }: { work: Wor
 
   const isConnected = (software: WorkSoftware) => !!dcc[DCC_STATUS_KEYS[software]]?.connected
 
-  const resume = ({ software, version }: WorkVersion) => {
+  const resume = ({ software, version }: WorkVersion, scenesOf = work) => {
     const launch = !isConnected(software)
     return openScene(tr(`Ouverture d'une copie de ${version}…`, `Opening a copy of ${version}…`),
-      confirmed => api.resumeWork({ ...work, software, port: workPort(software), version, launch, confirmed }))
+      confirmed => api.resumeWork({ ...scenesOf, software, port: workPort(software), version, launch, confirmed }))
   }
 
   /** The software, open or started now. False when it does not start. */
@@ -79,12 +81,12 @@ export function WorkFiles({ work, published = [], history = false }: { work: Wor
     return ready
   }
 
-  const start = async (software: WorkSoftware) => {
+  const start = async (software: WorkSoftware, scenesOf = work) => {
     setBusy(true)
     try {
       if (!await openSoftware(software) || !STARTABLE.includes(software)) return
       await openScene(tr('Préparation de la scène…', 'Preparing the scene…'),
-        confirmed => api.startWorkScene({ ...work, software, port: workPort(software), confirmed }))
+        confirmed => api.startWorkScene({ ...scenesOf, software, port: workPort(software), confirmed }))
     } catch (e) {
       toast.error(errorText(e), { duration: 10000 })
     } finally {
@@ -98,6 +100,18 @@ export function WorkFiles({ work, published = [], history = false }: { work: Wor
   const workIn = (software: WorkSoftware) => {
     const scene = latestIn(software)
     return scene ? resume(scene) : start(software)
+  }
+
+  /** Look at the asset or the shot in Houdini: the last look test, else a new one. */
+  const testLook = async () => {
+    const lookdev = { ...work, task: LOOKDEV }
+    try {
+      const { versions: tests } = await api.getWorkVersions(lookdev)
+      const last = tests.find(version => version.software === 'houdini')
+      await (last ? resume(last, lookdev) : start('houdini', lookdev))
+    } catch (e) {
+      toast.error(errorText(e), { duration: 10000 })
+    }
   }
 
   const whatOpens = (software: WorkSoftware): string => {
@@ -163,6 +177,16 @@ export function WorkFiles({ work, published = [], history = false }: { work: Wor
                     <small style={{ color: 'var(--ink-3)' }}>{whatOpens(key)}</small>
                   </Menu.Item>
                 ))}
+                {(work.name || work.shot) && (
+                  <>
+                    <Menu.Separator className="production-menu-separator" />
+                    <Menu.Item className="production-menu-item" onSelect={() => void testLook()}
+                      title={tr("L'USD assemblé, cadré et éclairé", 'The assembled USD, framed and lit')}>
+                      <span style={{ flex: 1 }}>{tr('Test lookdev', 'Look test')}</span>
+                      <small style={{ color: 'var(--ink-3)' }}>Houdini</small>
+                    </Menu.Item>
+                  </>
+                )}
               </Menu.Content>
             </Menu.Portal>
           </Menu.Root>
