@@ -14,6 +14,10 @@ Houdini bridge (same path as the Publisher: dcc/houdini/houdini_export.publish_h
 Before 2026-09-25 the backend served none of the /dcc/houdini/exporter/* routes this HDA
 calls, so every node showed "FLUX offline" even with the bridge green.
 
+The model, look or rig of an asset in a usd format is not written by that route: the node publishes it as the
+Publisher does (POST /dcc/houdini/publish-usd), see dcc/houdini/houdini_publish_button.py. A new node fills its
+entity from the name of the scene.
+
 The publish target is an ADR 0097 entity, the same menus as FLUX Import: kind asset
 (type + name) or shot ([ep] + seq + shot), then step / task / variant. FLUX builds the
 file name (GET /dcc/houdini/exporter/filename), the HDA never assembles one.
@@ -29,6 +33,7 @@ GET /dcc/houdini/exporter/module, so a fix to MODULE_FUNCTIONS needs no HDA rebu
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
@@ -236,7 +241,7 @@ def _base(node):
         return "", "Choisis un projet"
     r = _get("/dcc/houdini/exporter/filename", project=project, **_entity(node))
     if r.get("_offline"):
-        return "", "FLUX injoignable"
+        return "", "FLUX injoignable : demarre FLUX puis reessaie"
     return r.get("base") or "", r.get("error") or ""
 
 def on_change(node):
@@ -244,7 +249,9 @@ def on_change(node):
     fmt = _pval(node, "flux_format")
     p = node.parm("preview")
     if p is not None:
-        p.set((base + "_vNNN." + fmt) if base else why)
+        usd = _usd()
+        ext = "usd" if base and usd and usd.department_of(node) else fmt
+        p.set((base + "_vNNN." + ext) if base else why)
 
 def on_kind_change(node):
     """Asset <-> shot: steps differ, so step / task fall back to the first offered."""
@@ -264,7 +271,24 @@ def _source(node):
 
 _busy = set()
 
+def _usd():
+    """The USD publish of an asset lives in the FLUX backend: None on a machine without it."""
+    import importlib, sys
+    if __BACKEND__ not in sys.path:
+        sys.path.insert(0, __BACKEND__)
+    try:
+        return importlib.import_module("dcc.houdini.houdini_publish_button")
+    except ImportError:
+        return None
+
 def export_geo(node):
+    usd = _usd()
+    if usd is None:
+        _status(node, "Il faut FLUX sur ce poste pour publier."); return
+    department = usd.department_of(node)
+    if department:
+        usd.publish(node, department)
+        return
     project = _pval(node, "project")
     fmt = _pval(node, "flux_format")
     base, why = _base(node)
@@ -322,11 +346,15 @@ def on_created(node):
     fmts = _FORMATS.get(_context(node), _FORMATS["Sop"])
     if _pval(node, "flux_format") not in fmts:
         node.parm("flux_format").set(fmts[0])
+    usd = _usd()
+    if usd:
+        usd.fill_from_scene(node)
+    on_change(node)
     _prefetch(node)
 
 def on_loaded(node):
     _prefetch(node)
-'''.replace("__FORMATS__", repr(FORMATS))
+'''.replace("__FORMATS__", repr(FORMATS)).replace("__BACKEND__", repr(str(Path(__file__).resolve().parents[3])))
 
 
 # Where the build container lives, per context.

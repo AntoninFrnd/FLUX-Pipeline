@@ -18,7 +18,9 @@ NAME = "demo_char_hero_geo_modeling_main"
 MODEL = {"project_name": "demo", "filename": NAME, "department": "model", "user": "tester"}
 
 
-class UsdPublishRouteTests(UsdProjectTestCase):
+class UsdPublishRouteCase(UsdProjectTestCase):
+    """The publish routes on a temporary project, the softwares faked."""
+
     def setUp(self):
         super().setUp()
         self.patch("core.paths.get_projects_dir", return_value=self.root)
@@ -58,6 +60,8 @@ class UsdPublishRouteTests(UsdProjectTestCase):
         self.assertEqual(answer.status_code, status, answer.text)
         return answer.json()
 
+
+class UsdPublishRouteTests(UsdPublishRouteCase):
     def test_both_softwares_publish_the_same_way(self):
         for software, version in (("maya", "v001"), ("houdini", "v002")):
             with self.subTest(software):

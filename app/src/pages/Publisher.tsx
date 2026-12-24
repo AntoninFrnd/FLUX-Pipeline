@@ -1262,7 +1262,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
   const reset = onReset
 
-  const ANIM_EXTS = ['.abc', '.usd', '.usda', '.usdc']
+  const ANIM_EXTS = ['.abc', '.fbx', '.usd', '.usda', '.usdc']
   // model / rig / look presets are a rest state: no frame range (2026-09-26).
   const animCapable = (dcc === 'Maya' || dcc === 'Houdini') && ANIM_EXTS.includes(exportExt)
     && !(usdPreset && !ANIMATED_PRESETS.has(usdPreset))

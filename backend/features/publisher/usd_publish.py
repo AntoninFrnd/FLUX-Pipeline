@@ -26,6 +26,11 @@ if TYPE_CHECKING:
 _STEPS = {"model": "geo", "look": "shading", "rig": "rig"}
 
 
+def steps_of_departments() -> dict[str, str]:
+    """The step where each department publishes."""
+    return dict(_STEPS)
+
+
 @dataclass(frozen=True)
 class UsdPublishRequest:
     """What the artist publishes, and why."""

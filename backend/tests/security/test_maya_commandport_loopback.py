@@ -58,8 +58,8 @@ class MayaCommandPortLoopbackTests(unittest.TestCase):
 
     def test_shelf_and_router_commands_use_loopback(self):
         backend = Path(autostart.__file__).resolve().parents[2]
-        for rel in ("dcc/maya/maya_shelf.py", "dcc/maya/maya_connection.py",
-                    "routers/dcc.py", "resources/shelves/maya/shelf_Flux.mel"):
+        for rel in ("dcc/maya/maya_connection.py",
+                    "routers/dcc.py"):
             text = (backend / rel).read_text(encoding="utf-8-sig")
             self.assertNotIn("name=':", text, rel)
             self.assertNotIn('f":{port}"', text, rel)

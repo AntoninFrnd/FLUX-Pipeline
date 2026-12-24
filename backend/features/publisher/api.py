@@ -58,6 +58,7 @@ __all__ = [
     "publish_notes",
     "publish_usd_department",
     "resolve_publish_filename",
+    "usd_steps",
 ]
 
 log = get_logger(__name__)
@@ -90,6 +91,11 @@ def copy_publish(
 ) -> Path:
     """Write *source_path* as the next version in an already resolved *dest_folder*; the LIVE path, or PublishError."""
     return _publisher().copy_publish(source_path, dest_folder, filename, description, user, project_name, soft)
+
+
+def usd_steps() -> dict[str, str]:
+    """The step where each USD department publishes."""
+    return usd_publish.steps_of_departments()
 
 
 def publish_usd_department(request: UsdPublishRequest, export: Callable[[Path], SceneExport]) -> UsdPublished:

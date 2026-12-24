@@ -942,6 +942,7 @@ source_modules =
     flux_flows
 forbidden_modules =
     dcc.bridge_secret
+    dcc.flux_client
     dcc.houdini
     dcc.json_bridge
     dcc.mari
