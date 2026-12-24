@@ -56,6 +56,13 @@ _PUBLIC: dict[str, tuple] = {
     "features.usd._shot_lines": (
         ("shot_live_file", "find_shot_file"),
     ),
+    "features.usd.shot_elements": (
+        "find_cast_elements",
+        "find_shown_line",
+    ),
+    "features.usd.shot_assembly": (
+        "shot_state",
+    ),
     "features.usd.shot_farm": (
         "farm_settings",
         "render_name",

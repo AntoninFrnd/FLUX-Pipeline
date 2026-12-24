@@ -19,7 +19,7 @@ from pathlib import Path
 from pxr import Sdf, Usd
 
 from flux_usd.core.reports import BuildReport, Finding, Level
-from flux_usd.core.shot_plan import SHOT_ORDER, Content, Element, ShotPlan
+from flux_usd.core.shot_plan import SHOT_ORDER, Content, Element, ShotPlan, shot_prim_of
 from flux_usd.infrastructure.usd_files import compose, define_group, open_copy, write_layer
 from flux_usd.services.assembly.layers import (
     absolute,
@@ -148,7 +148,7 @@ def _cast_asset_layers(plan: ShotPlan) -> _CastAssets:
 def _casting_layer(plan: ShotPlan, assets: _CastAssets) -> Sdf.Layer:
     layer = new_layer(project_metadata(plan))
     for copy in plan.copies:
-        path = plan.prim_of(copy)
+        path = shot_prim_of(copy)
         for group in Sdf.Path(path).GetParentPath().GetPrefixes():
             define_group(layer, group)
         # Not shared like in a decor: the departments of the shot write inside the assets.
@@ -239,7 +239,7 @@ def _shot_warnings(plan: ShotPlan, generated: dict[str, Sdf.Layer], stages: _Sta
     """What the assembled shot shows, before it is written."""
     entry = _entry_layer(plan, {department: layer.identifier for department, layer in generated.items()})
     shot = open_unloaded(entry)
-    copies = {plan.prim_of(copy): copy for copy in plan.copies}
+    copies = {shot_prim_of(copy): copy for copy in plan.copies}
     return [
         *lost_variants(shot, copies),
         *_missing_elements(plan, shot),

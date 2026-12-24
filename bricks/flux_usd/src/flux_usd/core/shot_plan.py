@@ -92,9 +92,10 @@ class ShotPlan:
             if SHOT_ORDER[department] is Content.REPLACING_ELEMENTS:
                 check_unique(element.prim for element in elements)
 
-    def prim_of(self, copy: AssetCopy) -> str:
-        """The prim path of *copy* in the shot."""
-        return f"/sets/{copy.name}" if copy.is_decor else f"/assets/{copy.asset_type}/{copy.name}"
+
+def shot_prim_of(copy: AssetCopy) -> str:
+    """The prim path of *copy* in a shot."""
+    return f"/sets/{copy.name}" if copy.is_decor else f"/assets/{copy.asset_type}/{copy.name}"
 
 
 def read_shot_plan(document: Mapping[str, Any], folder: Path) -> ShotPlan:

@@ -34,7 +34,7 @@ class FakeStore:
     def resolve_folder(self, project_path, filename):
         return self.folder
 
-    def write_version(self, source, folder, base, user):
+    def write_version(self, source, folder, base, user, element):
         if self.fail:
             raise OSError("disk full")
         version = len(list(folder.glob("v*"))) + 1

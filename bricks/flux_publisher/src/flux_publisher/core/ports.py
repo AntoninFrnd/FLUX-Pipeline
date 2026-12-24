@@ -36,8 +36,12 @@ class PublishStore(Protocol):
         """Why LIVE does not give *version* after its publish, for the artist; empty when it does."""
         ...
 
-    def write_version(self, source: Path, folder: Path, base: str, user: str) -> tuple[Path, int]:
-        """Write *source* as the next immutable version, derive LIVE; (LIVE or version file, N). OSError on failure."""
+    def write_version(self, source: Path, folder: Path, base: str, user: str, element: str) -> tuple[Path, int]:
+        """Write *source* as the next immutable version, derive LIVE; (LIVE or version file, N). OSError on failure.
+
+        *element* names the one element of a shot that *source* is about, empty for a whole department: its files end
+        with `_<element>.ext`.
+        """
         ...
 
     def finalize_rendered(
@@ -47,7 +51,7 @@ class PublishStore(Protocol):
         ...
 
     def version_file(self, folder: Path, base: str, version: int, extension: str) -> Path:
-        """The immutable file of *version*: <folder>/vNNN/<base>_vNNN.ext."""
+        """The immutable file of *version*: <folder>/vNNN/<base>_vNNN.ext, *extension* being `_hero01.usd` for an element."""
         ...
 
     def version_folders(self, folder: Path) -> list[tuple[int, Path]]:

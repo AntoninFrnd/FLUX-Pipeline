@@ -1,6 +1,8 @@
-"""Publish one department of an asset as USD: export, clean and check, store, then assemble the asset.
+"""Publish USD: a department of an asset, or the animation of one element of a shot.
 
-The check comes before the store: a file that would break the asset is never published, and a doubtful one needs a
+Export, clean and check, store, then assemble the asset or the shot.
+
+The check comes before the store: a file that would break them is never published, and a doubtful one needs a
 reason, which stays in the note of the version.
 """
 
@@ -14,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from core.publish_store.live_pointer import TMP_PREFIX
-from flux_naming.naming import parse_filename
+from flux_naming.naming import FileTokens, parse_filename
 from flux_publisher import Publisher, PublishError, PublishJournal, PublishStore
 
 from features.usd import api as usd_api
@@ -24,10 +26,11 @@ if TYPE_CHECKING:
 
 # The step where each department publishes.
 _STEPS = {"model": "geo", "look": "shading", "rig": "rig"}
+_SHOT_STEPS = {"anim": "anim"}
 
 
 def steps_of_departments() -> dict[str, str]:
-    """The step where each department publishes."""
+    """The step where each department of an asset publishes."""
     return dict(_STEPS)
 
 
@@ -45,6 +48,8 @@ class UsdPublishRequest:
     override_reason: str = ""
     """Why the warnings of the check are accepted."""
     software: str = ""
+    element: str = ""
+    """In a shot, the copy of the breakdown that is published: `hero01`."""
 
 
 @dataclass(frozen=True)
@@ -58,7 +63,7 @@ class SceneExport:
 
 @dataclass(frozen=True)
 class AssetUpdate:
-    """What the assembled asset became after the publish."""
+    """What the assembled asset or shot became after the publish."""
 
     files: list[str]
     waiting: list[str]
@@ -74,7 +79,20 @@ class UsdPublished:
     warnings: list[str]
     findings: list[Finding]
     asset: AssetUpdate | None
-    """None when the asset did not change: the last warning says why."""
+    """None when the asset or the shot was not assembled: the last warning says why."""
+
+
+@dataclass(frozen=True)
+class _Target:
+    """What a publish is about."""
+
+    slots: FileTokens
+    prim: str
+    """The asset name, or the path of the element in the shot."""
+
+    @property
+    def is_shot(self) -> bool:
+        return bool(self.slots.get("is_shot"))
 
 
 class UsdPublishRefusedError(Exception):
@@ -91,10 +109,10 @@ def publish_usd_department(
 ) -> UsdPublished:
     """Publish what *export* writes in the file it is given.
 
-    Raises ValueError when the request does not name a department of a known asset, UsdPublishRefusedError when the
-    check refuses, PublishError when a file cannot be read or written, and what *export* raises.
+    Raises ValueError when the request does not name a department of a known asset or an element of a shot,
+    UsdPublishRefusedError when the check refuses, PublishError when a file cannot be read or written, and what *export* raises.
     """
-    name = _asset_name(request)
+    target = _find_target(request)
     folder = store.resolve_folder(request.project_path, f"{request.filename}.usd")
     if folder is None:
         raise ValueError(f"Dossier de publish introuvable pour {request.filename}")
@@ -106,29 +124,43 @@ def publish_usd_department(
         exported = staging / "export.usd"
         scene = export(exported)
         prepared = staging / f"{request.filename}.usd"
-        problems = usd_api.prepare_department(request.project_path, request.department, name, exported, prepared)
+        problems = usd_api.prepare_department(request.project_path, request.department, target.prim, exported, prepared)
         findings = _name_publish(problems, prepared, request.filename)
         _refuse_problems(findings, request.override_reason)
 
-        made_on = usd_api.find_made_on(request.project_path, name, request.department, scene.loaded)
-        if made_on:
-            usd_api.write_made_on(prepared, made_on)
-        return _store(request, prepared, folder, scene, findings, store, journal)
+        if not target.is_shot:
+            made_on = usd_api.find_made_on(request.project_path, target.prim, request.department, scene.loaded)
+            if made_on:
+                usd_api.write_made_on(prepared, made_on)
+        return _store(request, target, prepared, folder, scene, findings, store, journal)
     except usd_api.UsdFileError as exc:
         raise PublishError(str(exc)) from exc
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
 
-def _asset_name(request: UsdPublishRequest) -> str:
+def _find_target(request: UsdPublishRequest) -> _Target:
     slots = parse_filename(request.filename)
-    if slots is None or slots.get("is_shot"):
-        raise ValueError(f"Ce nom n'est pas celui d'un asset : {request.filename}")
-    if _STEPS.get(request.department) != slots["step"]:
+    if slots is None:
+        raise ValueError(f"Ce nom n'est pas un nom FLUX : {request.filename}")
+    steps = _SHOT_STEPS if slots.get("is_shot") else _STEPS
+    if steps.get(request.department) != slots["step"]:
         raise ValueError(f"Le step {slots['step']} ne publie pas le département {request.department}")
+    if slots.get("is_shot"):
+        return _Target(slots, _element_prim(request, slots))
     if not usd_api.is_known_asset(request.project_path, slots["name"]):
         raise ValueError(f"Asset inconnu du projet : {slots['name']}")
-    return slots["name"]
+    return _Target(slots, slots["name"])
+
+
+def _element_prim(request: UsdPublishRequest, slots: FileTokens) -> str:
+    elements = usd_api.find_cast_elements(request.project_path, slots["seq"], slots["shot"])
+    for element in elements:
+        if element.name == request.element:
+            return element.prim
+    shot = f"{slots['seq']}/{slots['shot']}"
+    known = ", ".join(element.name for element in elements) or "aucun asset assemblé"
+    raise ValueError(f"{request.element or 'Aucun élément'} n'est pas dans le casting du plan {shot} ({known})")
 
 
 def _name_publish(findings: list[Finding], prepared: Path, filename: str) -> list[Finding]:
@@ -148,6 +180,7 @@ def _refuse_problems(findings: list[Finding], reason: str) -> None:
 
 def _store(
     request: UsdPublishRequest,
+    target: _Target,
     prepared: Path,
     folder: Path,
     scene: SceneExport,
@@ -173,6 +206,7 @@ def _store(
             request.user,
             request.project_name,
             request.software,
+            request.element,
         )
     except (PublishError, OSError) as exc:
         # Without a version nothing is published; with one, only live stayed behind.
@@ -182,35 +216,59 @@ def _store(
         if isinstance(exc, OSError):
             problem = f"{versions[0].parent.name} est publiée, mais son fichier live ne se lit pas : {exc}"
 
-    warnings = [*scene.warnings, *_hook_warnings(request, hooks)]
     published = versions[0]
-    return UsdPublished(published, published.parent.name, problem, warnings, findings, _asset_update(request, hooks))
+    warnings = [*scene.warnings, *_hook_warnings(request, target, hooks)]
+    update = _assembly_update(request, target, hooks)
+    return UsdPublished(published, published.parent.name, problem, warnings, findings, update)
 
 
-def _hook_warnings(request: UsdPublishRequest, hooks: dict[str, Any]) -> list[str]:
+def _hook_warnings(request: UsdPublishRequest, target: _Target, hooks: dict[str, Any]) -> list[str]:
     """What did not follow the publish, which stands."""
     warnings: list[str] = []
     if hooks["proxy_problem"]:
         warnings.append(f"Le proxy n'a pas été créé : {hooks['proxy_problem']}")
     if hooks["asset_problem"]:
-        warnings.append(f"L'asset n'a pas été assemblé : {hooks['asset_problem']}")
+        assembled = "Le plan" if target.is_shot else "L'asset"
+        warnings.append(f"{assembled} n'a pas été assemblé : {hooks['asset_problem']}")
+    elif target.is_shot:
+        warnings.extend(_shown_instead(request, target.slots))
     elif hooks["asset"] is None:
-        used = usd_api.base_in_asset(request.project_path, _asset_name(request), _STEPS[request.department])
+        used = usd_api.base_in_asset(request.project_path, target.prim, target.slots["step"])
         warnings.append(f"Ce publish n'entre pas dans l'asset, qui utilise {used}")
     return warnings
 
 
-def _asset_update(request: UsdPublishRequest, hooks: dict[str, Any]) -> AssetUpdate | None:
+def _shown_instead(request: UsdPublishRequest, slots: FileTokens) -> list[str]:
+    """Say when the shot shows another task or variant of the element than the one just published."""
+    published = f"{slots['step']}/{slots['task']}/{slots['variant']}/{request.element}"
+    shown = usd_api.find_shown_line(
+        request.project_path, slots["seq"], slots["shot"], slots["step"], request.element
+    )
+    if shown == published:
+        return []
+    return [f"Le plan ne montre pas ce publish. Il montre pour {request.element} : {shown or 'rien'}"]
+
+
+def _assembly_update(request: UsdPublishRequest, target: _Target, hooks: dict[str, Any]) -> AssetUpdate | None:
     report = hooks["asset"]
     if report is None:
         return None
-    state = usd_api.component_state(request.project_path, _asset_name(request))
-    return AssetUpdate(report.files, state.waiting if state else [], report.findings)
+    if target.is_shot:
+        state = usd_api.shot_state(request.project_path, target.slots["seq"], target.slots["shot"])
+        waiting = [f"{line}: {reason}" for line, reason in state.waiting.items()] if state else []
+    else:
+        component = usd_api.component_state(request.project_path, target.prim)
+        waiting = component.waiting if component else []
+    return AssetUpdate(report.files, waiting, report.findings)
 
 
 def _note(request: UsdPublishRequest, findings: list[Finding]) -> str:
-    if not findings:
-        return request.description
-    codes = ", ".join(sorted({finding.code for finding in findings}))
-    accepted = f"{codes} accepté : {request.override_reason.strip()}"
-    return f"{request.description} ({accepted})" if request.description else accepted
+    note = request.description
+    if findings:
+        codes = ", ".join(sorted({finding.code for finding in findings}))
+        accepted = f"{codes} accepté : {request.override_reason.strip()}"
+        note = f"{note} ({accepted})" if note else accepted
+    if request.element:
+        # The elements of a task share its numbers and its notes.
+        return f"{request.element} : {note}" if note else request.element
+    return note

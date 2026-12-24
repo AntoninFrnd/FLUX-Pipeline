@@ -65,10 +65,12 @@ class Publisher:
         user: str,
         project_name: str,
         soft: str = "",
+        element: str = "",
     ) -> Path:
         """Write *source_path* as the next version in the resolved *dest_folder*; the LIVE path.
 
-        *filename* is the logical FLUX name: it only gives the base name. Returns the version file when LIVE is a
+        *filename* is the logical FLUX name: it only gives the base name. *element* is the one element of a shot that
+        the file is about. Returns the version file when LIVE is a
         .link. Raises PublishError when the source is refused or cannot be copied (nothing published), and when
         LIVE stayed on the older version (the new version is written, with its note, and the hooks have run).
         """
@@ -81,11 +83,13 @@ class Publisher:
         extension = file_extension(source_path.name)
 
         try:
-            active, version = self._store.write_version(source_path, dest_folder, base, user)
+            active, version = self._store.write_version(source_path, dest_folder, base, user, element)
         except OSError as exc:
             log.error("File copy failed: %s", exc)
             raise PublishError(f"Copie de {source_path.name} impossible : {exc}") from exc
 
+        if element:
+            extension = f"_{element}{extension}"
         label = format_version(version)
         # The note sits in the publish folder: it spans every version and format.
         self._store.append_note(dest_folder, base, label, description, user)
