@@ -5,7 +5,7 @@
 # module serves the last two: compact menu items, and item/version -> file + the
 # facts (skeleton) the HDA needs to pick usdimport vs KineFX character import.
 # Library files are generated USD products (ADR 0097): {entity}/usd/{product}/{vNNN|live}/,
-# an assembled asset has no version: {asset}/usd/component/main/.
+# an assembled asset has no version: {asset}/usd/asset_<name>.usda.
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 
 from core.logger import get_logger
 from features.importer.usd_probe import probe_usd
-from flux_naming.constants import LIVE_LABEL, PRODUCT_COMPONENT
+from flux_naming.constants import LIVE_LABEL
 from flux_naming.naming import project_token
 
 log = get_logger(__name__)
@@ -83,7 +83,6 @@ def _item_entity(project: Path, kind: str, name: str) -> dict | None:
 def resolve_library_item(project_path: str | Path, key: str, version: str = "live") -> dict[str, Any]:
     """Return {"ok", "path", "kind", "has_skel", "prim_path"} or {"ok": False, "error"}.
     *version*: "live" (the ADR 0017 pointer layer) or a frozen vNNN; an asset has only "live"."""
-    from features.usd.component_file import component_file
     from flux_naming import layout
     from flux_naming.naming import is_version_label
 
@@ -97,7 +96,7 @@ def resolve_library_item(project_path: str | Path, key: str, version: str = "liv
         return {"ok": False, "error": f"Version invalide : {version!r}"}
     if kind == "component" and version != LIVE_LABEL:
         return {"ok": False, "error": f"{key} n'a pas de version {version} : un asset suit toujours live"}
-    path = (component_file(project, entity) if kind == "component"
+    path = (layout.usd_entry_file(project, entity) if kind == "component"
             else layout.product_file(project, entity, product, version))
     if not path.is_file():
         what = f"Stage du shot {name.replace('/', ' ')}" if kind == "shot" else f"Fichier de {key}"
@@ -120,7 +119,7 @@ def product_of_file(project_path: str | Path, file: str | Path) -> dict | None:
     project, target = Path(project_path), Path(file)
     asset = asset_of_component(project, target)
     if asset is not None:
-        return {"product": PRODUCT_COMPONENT, "name": asset, "version": LIVE_LABEL}
+        return {"product": "component", "name": asset, "version": LIVE_LABEL}
     parsed = parse_product_filename(target.name)
     if not parsed or parsed["project"] != project_token(project):
         return None

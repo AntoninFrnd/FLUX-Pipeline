@@ -77,7 +77,7 @@ class AssemblyV2(unittest.TestCase):
         ref = contents.GetPrimAtPath("/town/char/utah_01").referenceList.prependedItems[0]
         # from assets/set/town/usd/assembly/v002/ up to assets/, then down to the component
         self.assertEqual(ref.assetPath,
-                         "../../../../../char/utah/usd/component/main/proj_char_utah_component_main.usda")
+                         "../../../../../char/utah/usd/asset_utah.usda")
 
         lib = build_library(self.project)
         town = next(a for a in lib["assemblies"] if a["name"] == "town")

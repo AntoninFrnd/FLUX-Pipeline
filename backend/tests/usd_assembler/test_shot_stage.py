@@ -350,7 +350,7 @@ class CastingVersionPin(unittest.TestCase):
 
     def test_old_links_without_the_field_follow_live(self) -> None:
         res = self._write(_production([dict(_LINK)]))
-        self.assertIn("component/main/proj_char_dingo_component_main.usda", self._casting_ref(res))
+        self.assertIn("usd/asset_dingo.usda", self._casting_ref(res))
         self.assertEqual(ss.read_casting(_production([dict(_LINK)]), "010", "0010")[0]["version"], "")
 
     def _town(self) -> dict:
@@ -383,7 +383,7 @@ class CastingVersionPin(unittest.TestCase):
 
     def test_the_pin_of_an_asset_falls_back_on_live_with_a_warning(self) -> None:
         res = self._write(_production([{**_LINK, "version": "v009"}]))
-        self.assertIn("component/main/proj_char_dingo_component_main.usda", self._casting_ref(res))
+        self.assertIn("usd/asset_dingo.usda", self._casting_ref(res))
         self.assertTrue(any("v009" in w and "live" in w for w in res["warnings"]), res["warnings"])
 
     def test_changing_the_pin_writes_a_new_stage_version(self) -> None:

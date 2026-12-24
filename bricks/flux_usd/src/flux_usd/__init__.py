@@ -30,13 +30,14 @@ from flux_usd.core.shot_plan import SHOT_ORDER, Element, ShotPlan
 from flux_usd.services.assembly.assembly import build_assembly
 from flux_usd.services.assembly.component import build_component
 from flux_usd.services.assembly.render import RENDER_SETTINGS, build_render
-from flux_usd.services.assembly.shot import build_shot
+from flux_usd.services.assembly.shot import CASTING_FOLDER, build_shot
 from flux_usd.services.format.checking import Expected, check_file
 from flux_usd.services.format.cleaning import clean_file
 from flux_usd.services.format.inspection import inspect_file
 
 __all__ = [
     "AOVS",
+    "CASTING_FOLDER",
     "DEPARTMENTS",
     "RENDER_SETTINGS",
     "SHOT_ORDER",

@@ -45,8 +45,8 @@ class UsdPublishTestCase(UsdProjectTestCase):
         return publish_usd_department(self.request(department, **fields), export)
 
     def component(self):
-        folder = self.project / "assets" / "char" / "hero" / "usd" / "component" / "main"
-        return folder / "demo_char_hero_component_main.usda"
+        folder = self.project / "assets" / "char" / "hero" / "usd"
+        return folder / "asset_hero.usda"
 
     def points(self):
         stage = Usd.Stage.Open(str(self.component()))

@@ -7,7 +7,7 @@ from pathlib import Path
 from core.publish_store.publish_layout import publish_into_layout
 from core.tokens_store import load_tokens
 from features.usd.asset_component import assemble_asset
-from features.usd.component_file import asset_tokens, component_file
+from features.usd.component_file import asset_tokens
 from flux_naming import layout
 from flux_naming.naming import build_filename, get_base_name, project_token
 from flux_naming.tokens import default_task, type_of_name
@@ -78,4 +78,4 @@ def publish_asset(project: Path, name: str, step: str, text: str) -> Path:
 
 
 def component_of(project: Path, name: str) -> Path:
-    return component_file(project, asset_tokens(project, name))
+    return layout.usd_entry_file(project, asset_tokens(project, name))

@@ -37,18 +37,26 @@ usd-core in the backend, the one of the DCC inside Maya and Houdini. The departm
 ```
 python -m flux_usd clean export.usda hero_model.usd --department model --prim hero --fps 25
 python -m flux_usd check hero_model.usd --department model --prim hero --fps 25
-python -m flux_usd build-component hero.json asset/usd/component/main
+python -m flux_usd build-component hero.json hero/usd
 python -m flux_usd clean export.usda hero01.usd --department anim --prim /assets/char/hero01 --fps 25
 python -m flux_usd build-assembly street.json street/usd
-python -m flux_usd build-shot sh0020.json sh0020/usd/stage
+python -m flux_usd build-shot sh0020.json sh0020/usd
 python -m flux_usd build-render render.json sh0020/usd/render
 ```
+
+Each result has its own folder. The caller names the file to open, `<file_stem>.usda`; the brick names the files beside it:
+
+| Folder of | Beside the file to open |
+| --- | --- |
+| an asset | `payload.usda`, which stacks `mtl.usda`, `groom.usda`, `rig.usda`, `geo.usda`: one per published department |
+| a decor | `payload.usda`, which stacks the set dressing over `contents.usda`, the list of the copies |
+| a shot | `casting.usda`, which reads `casting/<file name of the asset>.usda`, one plain reference per cast asset; `animation.usda`, `simulation.usda`, `fx.usda` |
 
 `--prim` is the name of the asset, or for a file of a shot (anim, cfx, fx) the path of its element. An anim or cfx file
 only writes on an asset that the casting brings; an fx file brings its own geometry and materials.
 
 `hero.json`, its paths relative to itself:
-`{"name": "hero", "file_stem": "hero_component", "geometry": "model/live/hero.usd", "look": "look/live/hero.usd"}`.
+`{"name": "hero", "file_stem": "asset_hero", "geometry": "model/live/hero.usd", "look": "look/live/hero.usd"}`.
 `rig` and `groom` are the other departments; `geometry` is the retopo when there is one, the model otherwise. A path to
 `live/` follows the department, a path to a version freezes it. Another named assembly is another plan in another folder.
 
@@ -82,14 +90,14 @@ before loading are those of the last build.
 `street.json` and `sh0020.json`, their paths relative to themselves too:
 
 ```json
-{"name": "street", "file_stem": "street", "fps": 25,
- "copies": [{"name": "lamp01", "asset_type": "prop", "file": "lamp/usd/component/main/lamp.usda",
+{"name": "street", "file_stem": "set_street", "fps": 25,
+ "copies": [{"name": "lamp01", "asset_type": "prop", "file": "lamp/usd/asset_lamp.usda",
              "variants": {"lod": "low"}}],
  "layers": ["dressing/live/street.usd"]}
 ```
 ```json
-{"file_stem": "sh0020", "fps": 25, "frame_range": [1001, 1100],
- "copies": [{"name": "hero01", "asset_type": "char", "file": "hero/usd/component/main/hero_component.usda"}],
+{"file_stem": "shot_010_0020", "fps": 25, "frame_range": [1001, 1100],
+ "copies": [{"name": "hero01", "asset_type": "char", "file": "hero/usd/asset_hero.usda"}],
  "layers": {"layout": ["layout/live/sh0020.usd"], "sequence": ["light.usd", "decor.usd"]},
  "elements": {"animation": [{"prim": "/assets/char/hero01", "file": "anim/live/hero01.usd"}]},
  "removed": ["/sets/street"]}
@@ -99,7 +107,7 @@ before loading are those of the last build.
 holds what it changes, so an AOV added to the first one reaches the shots that have choices of their own:
 
 ```json
-{"file_stem": "sh0020_render", "shot": "sh0020/usd/stage/sh0020.usda",
+{"file_stem": "sh0020_render", "shot": "sh0020/usd/sh0020.usda",
  "output": "$JOB/shots/sh0020/render/v001/sh0020.$F4.exr",
  "levels": [
   {"settings": {"resolution": [1920, 1080]},
@@ -113,7 +121,7 @@ to take back one of the starting list (`AOVS`), or its description; `key` above 
 shot stacks the result as its `render` layer, and any machine with Houdini renders it, `JOB` being the root of the project:
 
 ```
-husk --settings /Render/karma --make-output-path -f 1001 -n 1 sh0020/usd/stage/sh0020.usda
+husk --settings /Render/karma --make-output-path -f 1001 -n 1 sh0020/usd/sh0020.usda
 ```
 
 `noCamera` blocks when nothing is under `/cameras`, `severalCameras` says which one was taken.
@@ -123,7 +131,7 @@ the look. The weights of the curves are kept, for the shots without a groom cach
 it replaces the points and turns those weights off.
 
 An element may have one file per image: `"file": "fx/v004/frames/smoke01.####.usd"`, each image cleaned like a single file. The
-shot reads them as value clips, `<file_stem>_fx_smoke01_topology.usda` and `..._manifest.usda` beside it; the images stay where
+shot reads them as value clips, `fx_smoke01_topology.usda` and `fx_smoke01_manifest.usda` beside it; the images stay where
 they are and USD opens only those it shows. Whole numbers only. A missing image blocks (`missingImage`). Three images are
 opened, whatever their number: `changingPrims` warns when they do not hold the same prims, `stillImages` when nothing in
 them has a time. Measured with 300 images of 200 000 points (720 MB): the shot is built in 0.03 s and opened in 0.01 s.

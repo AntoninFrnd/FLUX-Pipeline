@@ -50,7 +50,7 @@ class LoadTargets(unittest.TestCase):
         self.assertEqual(r["what"], "layer")
         self.assertEqual([t["primary"] for t in r["targets"]], [True, False])
         self.assertEqual(r["targets"][0]["rel_path"],
-                         "assets/char/dingo/usd/component/main/proj_char_dingo_component_main.usda")
+                         "assets/char/dingo/usd/asset_dingo.usda")
         self.assertEqual(r["targets"][1]["label"], "Couche seule")
 
     def test_an_older_version_of_a_step_proposes_the_same_asset(self) -> None:

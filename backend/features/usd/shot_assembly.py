@@ -15,8 +15,7 @@ from pathlib import Path
 from core.publish_store.live_pointer import utc_now
 from core.publish_store.usd_pointer import read_usd_root_info
 from flux_naming import layout
-from flux_naming.constants import PRODUCT_STAGE
-from flux_naming.naming import FileTokens, build_product_filename, get_base_name
+from flux_naming.naming import FileTokens
 from flux_usd import BuildReport, Element, Finding, Level, ShotPlan, UsdFileError, build_shot
 
 from features.usd import _assembling as assembling
@@ -118,21 +117,16 @@ def release_shot_version(project: Path, sequence: str, shot: str, line: str) -> 
 
 def shot_state(project: Path, sequence: str, shot: str) -> ShotState | None:
     """What the shot loads, what was chosen for it and what it waits for, None when it was never written."""
-    return _read_state(_shot_file(project, shot_tokens(project, sequence, shot)))
+    return _read_state(layout.usd_entry_file(project, shot_tokens(project, sequence, shot)))
 
 
 # ── What the shot loads ────────────────────────────────────────────────────────
 
 
-def _shot_file(project: Path, shot: FileTokens) -> Path:
-    base = get_base_name(build_product_filename(shot, PRODUCT_STAGE))
-    return layout.product_dir(project, shot, PRODUCT_STAGE) / f"{base}.usda"
-
-
 def _look_around(project: Path, shot: FileTokens) -> _Situation:
     lines = find_lines(project, shot)
     return _Situation(
-        state=_read_state(_shot_file(project, shot)),
+        state=_read_state(layout.usd_entry_file(project, shot)),
         casting=read_casting(project, shot["seq"], shot["shot"], SEQUENCE_DECOR in lines),
         lines=lines,
         live={key: line.publishes.live() for key, line in lines.items()},
@@ -189,7 +183,7 @@ def _same_place(lines: Mapping[str, ShotLine], one: str, other: str) -> bool:
 
 def _assemble(project: Path, shot: FileTokens, choose: Callable[[_Choices], _Choices]) -> BuildReport:
     """Build the shot with its choices changed by *choose*, until nothing has moved during the build."""
-    entry = _shot_file(project, shot)
+    entry = layout.usd_entry_file(project, shot)
     while True:
         situation = _look_around(project, shot)
         chosen = choose(situation.state.chosen if situation.state else {})
