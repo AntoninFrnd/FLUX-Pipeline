@@ -790,7 +790,8 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <tr><td><code>bricks/flux_publisher</code> (porte <code>features/publisher/api.py</code>)</td><td><code>publisher</code>, <code>destination</code>, <code>notes</code>, <code>texture_tx</code> ; dans <code>core/publish_store</code> : <code>publish_layout</code>, <code>resolve_publish_path</code>, <code>live_pointer</code> ; dans <code>features/usd</code> : <code>proxy</code>, <code>publish_hooks</code></td></tr>
 <tr><td><code>features/importer</code></td><td>navigation des publishs, <code>load_target</code>, <code>usd_probe</code></td></tr>
 <tr><td><code>bricks/flux_production</code> (porte <code>features/production/api.py</code>)</td><td><code>disk_sync</code>, <code>reconcile</code>, <code>disk_scan</code>, archive, <code>locks</code></td></tr>
-<tr><td><code>features/usd_assembler</code></td><td><code>assembly_v2</code>, <code>shot_stage</code>, <code>library</code>, <code>inspect</code>, <code>validate/publish_check</code></td></tr>
+<tr><td><code>features/usd_assembler</code></td><td><code>library</code>, <code>inspect</code>, <code>shot_light</code>, <code>shot_render</code>, <code>validate/publish_check</code></td></tr>
+<tr><td><code>features/usd</code></td><td><code>asset_component</code>, <code>asset_assembly</code>, <code>decor_edit</code>, <code>shot_assembly</code>, <code>shot_farm</code>, <code>reassembly</code> (assemblage par la brique <code>bricks/flux_usd</code>)</td></tr>
 <tr><td><code>features/usd_export</code></td><td>export léger d'un plan : anim d'un personnage, caméras, lumières</td></tr>
 <tr><td><code>features/activity</code>, <code>calendar</code></td><td>logs JSONL, chat, mentions, calendrier</td></tr>
 <tr><td><code>features/launcher</code>, <code>shelf_manager</code></td><td>lancement DCC, shelves / HDA</td></tr>
@@ -903,22 +904,21 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <section class="chap" id="b10">
 <h1>B10. USD dans FLUX</h1>
 <p><code>usd-core</code> (pip) est dans le backend, importé en lazy. Il ne doit jamais atteindre le Python de Houdini (crash) : d'où le package <code>flux.json</code> et l'interdiction de <code>houdini.env</code>.</p>
-<h3>Trois produits</h3>
-<pre>ASSET   assets/&lt;type&gt;/&lt;name&gt;/usd/component/main/&lt;p&gt;_&lt;type&gt;_&lt;name&gt;_component_main.usda   (ADR 0104)
-DECOR   assets/set/&lt;name&gt;/usd/assembly/live/&lt;p&gt;_set_&lt;name&gt;_assembly_live.usda
-SHOT    shots/&lt;seq&gt;/&lt;shot&gt;/usd/stage/live/&lt;p&gt;_sq&lt;seq&gt;_sh&lt;shot&gt;_stage_live.usda   (ADR 0020)</pre>
-<p>Le décor et le shot ont leurs versions : <code>usd/&lt;produit&gt;/vNNN/</code> + <code>usd/&lt;produit&gt;/live/</code> (ADR 0097). L'asset n'en a pas : un seul fichier, refait à chaque publish.</p>
+<h3>Trois fichiers assemblés</h3>
+<pre>ASSET   assets/&lt;type&gt;/&lt;name&gt;/usd/asset_&lt;name&gt;.usda
+DECOR   assets/set/&lt;name&gt;/usd/set_&lt;name&gt;.usda
+SHOT    shots/&lt;seq&gt;/&lt;shot&gt;/usd/shot_&lt;seq&gt;_&lt;shot&gt;.usda</pre>
+<p>Aucun n'a de version : leur chemin ne change jamais, ils lisent les départements par leurs <code>live/</code> et FLUX les réécrit à chaque publish (ADR 0104). La copie farm d'un plan, elle, est versionnée : <code>usd/stage/vNNN/</code>.</p>
 <h3>Couche de département</h3>
 <p>Un publish USD = un département (ADR 0019). Prim racine <code>/&lt;name&gt;</code>. Intérieur fixe : <code>geo/render/&lt;mesh&gt;</code>, <code>geo/proxy</code>, <code>mtl/&lt;Material&gt;</code>, <code>skel/Skeleton</code>, <code>skel/Anim</code>. Look = matériaux + <code>over</code> avec <code>material:binding</code>, sans géo. Variantes d'assign (ADR 0035) : <code>_mtl</code> + <code>_assign</code> (variantSet <code>assign</code>).</p>
 <h3>Component</h3>
-<p>Dans <code>assets/&lt;type&gt;/&lt;name&gt;/usd/component/main/</code>, <code>&lt;base&gt;</code> = <code>&lt;p&gt;_&lt;type&gt;_&lt;name&gt;_component_main</code> :</p>
-<pre>&lt;base&gt;.usda                  entrée : defaultPrim, kind=component, payload, extentsHint,
-                             customLayerData.flux (versions lues, départements en attente)
-&lt;base&gt;_payload.usda          départements empilés, chemins relatifs vers leur live/</pre>
+<pre>asset_&lt;name&gt;.usda     entrée : defaultPrim, kind=component, payload, extentsHint,
+                      customLayerData.flux (versions lues, départements en attente)
+payload.usda          un fichier par département (geo, rig, groom, mtl), chemins relatifs vers leur live/</pre>
 <h3>Décor</h3>
-<p><code>/&lt;set&gt;</code> kind=assembly → <code>/&lt;set&gt;/&lt;type&gt;</code> kind=group → <code>&lt;instance&gt;</code> kind=component, instanceable, référence le component.</p>
-<h3>Shot stage (<code>shot_stage.py</code>)</h3>
-<p>Entrée avec fps, plage, unités, sublayers de la plus forte à la plus faible : lighting 600 &gt; fx 500 &gt; simulation 400 &gt; animation 300 &gt; layout 200 &gt; _casting &gt; sequence. <code>_casting.usda</code> : <code>/assets/&lt;type&gt;/&lt;name&gt;_NN</code> (reference du component live), <code>/sets/&lt;set&gt;</code> ; kinds <code>group</code> sur <code>/assets</code>, <code>/assets/&lt;type&gt;</code>, <code>/sets</code>. <code>_animation.usda</code> : <code>over</code> de chaque instance → reference de l'anim.</p>
+<p><code>/&lt;set&gt;</code> kind=assembly → <code>/&lt;set&gt;/&lt;type&gt;</code> kind=group → <code>&lt;instance&gt;</code> kind=component, instanceable, référence le component. La liste des copies est dans le fichier du décor ; le set dressing ne porte que leurs matrices.</p>
+<h3>Plan</h3>
+<p>Départements de la plus forte opinion à la plus faible : render &gt; lighting &gt; overrides &gt; cullLod &gt; fx &gt; simulation &gt; crowd &gt; animation &gt; camera &gt; layout &gt; lod &gt; casting &gt; sequence (<code>SHOT_ORDER</code>, <code>bricks/flux_usd</code>). Casting : <code>/assets/&lt;type&gt;/&lt;name&gt;NN</code>, <code>/sets/&lt;set&gt;</code>. Pour chaque élément animé FLUX prend la tâche la plus avancée ; une autre version ou tâche se choisit ligne par ligne, avec qui et pourquoi.</p>
 <h3>Chemins et résolution (ADR 0025)</h3>
 <ol>
 <li>Chemins relatifs partout dans les layers FLUX (repli absolu seulement si autre lecteur, avec warning).</li>

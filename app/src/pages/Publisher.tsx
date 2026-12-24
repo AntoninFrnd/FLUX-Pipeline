@@ -264,7 +264,7 @@ type PublishMode = 'asset' | 'shot'
 
 // ADR 0097 slots: asset {type, name} or shot {seq, shot}, then step / task / variant.
 // A shot animation: task = the animated character ("dingo", a 2nd one "dingo2"),
-// variant = its stage (block / spline / polish), as shot_stage reads it.
+// variant = its stage (block / spline / polish), as the shot assembly reads it.
 interface ComposerSel {
   [key: string]: string
   type:    string   // asset
@@ -361,7 +361,7 @@ function shotStepsFor(dcc: string, stepShot: string[] | undefined): string[] {
   return dcc === 'Nuke' ? base : base.filter(s => s !== 'comp')
 }
 const DEFAULT_ASSET_STEPS = ['geo', 'shading', 'groom', 'rig', 'cfx', 'anim', 'ref']
-// Stages of a shot animation (shot_stage VARIANT_PREFERENCE), offered as its variants.
+// Stages of a shot animation, offered as its variants.
 const ANIM_STAGES = ['block', 'spline', 'polish']
 
 // Which step writes which USD department comes from the backend (GET /usd/departments,
