@@ -101,7 +101,10 @@ def asset_choices(project: Path, asset: str) -> dict[str, list[str]]:
         return {}
     stage = Usd.Stage.Open(str(file), Usd.Stage.LoadNone)  # Its prims die with it.
     sets = stage.GetDefaultPrim().GetVariantSets()
-    return {name: sets.GetVariantSet(name).GetVariantNames() for name in sets.GetNames()}
+    choices: dict[str, list[str]] = {}
+    for name in sets.GetNames():
+        choices[name] = sets.GetVariantSet(name).GetVariantNames()
+    return choices
 
 
 def publish_dressing(

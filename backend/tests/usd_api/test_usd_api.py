@@ -24,7 +24,7 @@ class UsdApiTests(unittest.TestCase):
             api.no_such_function
 
     def test_a_patch_on_the_real_function_is_seen(self) -> None:
-        with mock.patch("features.usd_assembler.shot_stage.write_stage", return_value="patched"):
+        with mock.patch("features.usd.shot_farm.write_farm_copy", return_value="patched"):
             self.assertEqual(api.write_stage(), "patched")
 
     def test_import_and_dcc_data_classes_need_no_pxr(self) -> None:

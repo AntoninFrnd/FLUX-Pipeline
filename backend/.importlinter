@@ -873,12 +873,14 @@ protected_modules =
     features.usd.asset_assembly
     features.usd.asset_component
     features.usd.component_file
+    features.usd.decor_edit
     features.usd.department_file
     features.usd.department_versions
     features.usd.proxy
     features.usd.publish_hooks
     features.usd.reassembly
     features.usd.shot_assembly
+    features.usd.shot_farm
     features.usd.shot_render
     features.usd.source_check
 allowed_importers =
@@ -886,9 +888,9 @@ allowed_importers =
     features.usd_assembler
     features.usd_export
     routers.usd_assembler
+    routers.usd_assembly
     features.importer.library_import
     features.importer.load_target
-    features.importer.shot_anim
 
 # Publisher calls USD, never the reverse: USD gets its folders from core.publish_store.
 [importlinter:contract:usd-does-not-import-publisher]
@@ -900,7 +902,6 @@ source_modules =
     features.usd_export
     features.importer.library_import
     features.importer.load_target
-    features.importer.shot_anim
 forbidden_modules =
     features.publisher
 allow_indirect_imports = true

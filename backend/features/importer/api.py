@@ -5,7 +5,7 @@ files for the file browser, and tells which scene imports are behind their publi
 FLUX knows, read at each call so test fixtures are followed: the publish store (core.publish_store), the project
 tokens (core.tokens_store), the projects folder (core.paths) and the modif logs.
 
-The USD load half (library_import, load_target, shot_anim, usd_probe) stays in this package, inside
+The USD load half (library_import, load_target, usd_probe) stays in this package, inside
 the quarantined USD block, until the USD rewrite; this door re-exports it unchanged.
 """
 
@@ -37,7 +37,6 @@ from features.importer.library_import import (
     resolve_library_item,
 )
 from features.importer.load_target import load_targets
-from features.importer.shot_anim import list_shot_anims
 from features.importer.usd_probe import USD_EXTS, probe_usd, reference_prim_path
 
 __all__ = [
@@ -54,7 +53,6 @@ __all__ = [
     "library_items",
     "list_files_immediate",
     "list_folders",
-    "list_shot_anims",
     "load_targets",
     "path_to_tokens",
     "plan_updates",

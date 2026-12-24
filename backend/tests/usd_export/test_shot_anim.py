@@ -141,19 +141,6 @@ class ShotAnimPublish(unittest.TestCase):
         self.assertEqual(list(joints), ["Root/Hip"])
         self.assertTrue(any("Skeleton" in w for w in res["warnings"]))
 
-    def test_the_anim_node_lists_it_by_tokens(self) -> None:
-        from features.importer.shot_anim import list_shot_anims
-
-        self._publish()
-        self._publish()
-        items = list_shot_anims(self.project)
-        self.assertEqual(len(items), 1)
-        item = items[0]
-        self.assertEqual((item["seq"], item["shot"], item["step"], item["character"], item["name"],
-                          item["variant"]), ("010", "0010", "anim", "dingo", "dingo", "main"))
-        self.assertEqual(list(item["versions"]), ["v001", "v002"])
-        self.assertEqual(Path(item["live"]), self.dest / "live" / f"{_SHOT_BASE}_live.usda")
-
     def test_no_motion_is_refused(self) -> None:
         with self.assertRaises(ValueError):
             publish_light_asset(_rig(None), self.project, fmt="usda", dest_dir=self.dest,
