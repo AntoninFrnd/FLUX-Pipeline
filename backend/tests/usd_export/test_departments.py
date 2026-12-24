@@ -3,13 +3,9 @@
 
 from __future__ import annotations
 
-import tempfile
 import unittest
-from pathlib import Path
 
-from core import tokens_store as tok
 from features.usd_export import departments as dp
-from flux_naming import tokens as naming_tokens
 
 
 class DepartmentTable(unittest.TestCase):
@@ -41,31 +37,17 @@ class Contribution(unittest.TestCase):
                          {"kind": "asset", "department": "model", "name": "utah",
                           "step": "geo", "task": "modeling", "variant": "main"})
         self.assertEqual(dp.contribution("proj_char_utah_anim_animation_walk")["kind"], "clip")
-        # Shot anim: the task slot is the character (2026-12-03).
-        shot = dp.contribution("proj_sq010_sh0010_anim_dingo2_main")
-        self.assertEqual((shot["kind"], shot["name"], shot["step"]), ("shot", "dingo2", "anim"))
-        self.assertTrue(dp.is_motion_only(shot))
         cam = dp.contribution("proj_sq010_sh0010_layout_layout_main")
         self.assertEqual((cam["name"], dp.is_motion_only(cam)), (None, False))
         self.assertIsNone(dp.contribution("CHAR_GEO_UTAH_null"))
-
-    def test_character_name_is_a_project_name(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp) / "proj"
-            project.mkdir()
-            tokens = naming_tokens.build_default_tokens()
-            tokens["name"]["dingo"] = "char"
-            tok.save_tokens(project, tokens)
-            for task, expected in (("dingo", "dingo"), ("dingo2", "dingo"), ("blocking", "")):
-                contrib = dp.contribution(f"proj_sq010_sh0010_anim_{task}_main")
-                self.assertEqual(dp.character_name(contrib, project), expected, task)
 
     def test_light_export_refuses_other_steps(self) -> None:
         from features.usd_export import LightAsset, SkeletonData
 
         asset = LightAsset(asset="x", skeleton=SkeletonData([], [], []))
         for base, step in (("proj_char_utah_shading_lookdev_main", "shading"),
-                           ("proj_char_utah_geo_modeling_main", "geo"), ("proj_sq010_sh0010_fx_fx_main", "fx")):
+                           ("proj_char_utah_geo_modeling_main", "geo"), ("proj_sq010_sh0010_fx_fx_main", "fx"),
+                           ("proj_sq010_sh0010_anim_dingo_main", "anim")):
             with self.assertRaisesRegex(ValueError, f"step {step} non publiable"):
                 dp.restrict_light_asset(asset, dp.contribution(base))
 

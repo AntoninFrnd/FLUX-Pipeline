@@ -1,7 +1,5 @@
-# A skeleton animation is published per shot and per character (2026-09-18, ADR 0097):
-# proj_sq{seq}_sh{shot}_anim_{character}_{variant}, the task slot is the character.
-# Motion only (moving joints + frame range + fps), it animates the asset it is
-# referenced onto. Naming rules themselves: test_departments.
+# The animation clip of an asset: motion only (moving joints + frame range + fps), it animates the asset it is
+# referenced onto. The animation of a shot is published by its elements, elsewhere.
 
 from __future__ import annotations
 
@@ -21,7 +19,7 @@ from tests.usd_assembler._assets import component_of, model_text, publish_asset,
 
 _ID = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
 _JOINTS = ["Root", "Root/Hip"]
-_SHOT_BASE = "proj_sq010_sh0010_anim_dingo_main"
+_BASE = "proj_char_dingo_anim_animation_main"
 
 
 def _rig(anim: AnimData | None = None) -> LightAsset:
@@ -43,7 +41,7 @@ def _anim(joints=("Root/Hip",)) -> AnimData:
                     scales=[[(1, 1, 1)] * n] * 3, fps=25.0)
 
 
-class ShotAnimPublish(unittest.TestCase):
+class AnimClipPublish(unittest.TestCase):
     def setUp(self) -> None:
         env = mock.patch.dict(os.environ, {"FLUX_PROXY_USD": "1"})
         env.start()
@@ -54,21 +52,16 @@ class ShotAnimPublish(unittest.TestCase):
         self.project.mkdir()
         tokens = naming_tokens.build_default_tokens()
         tokens["name"].update({"dingo": "char", "marie": "char"})
-        tokens["seq"]["010"] = None
-        tokens["shot"]["010/0010"] = {}
         tok.save_tokens(self.project, tokens)
         publish_asset(self.project, "dingo", "geo", model_text("dingo"))
         publish_asset(self.project, "dingo", "rig", rig_text("dingo"))
         self.dest = layout.variant_dir(self.project, {
-            "is_shot": True, "project": "proj", "seq": "010", "shot": "0010", "step": "anim",
-            "task": "dingo", "variant": "main"})
+            "project": "proj", "type": "char", "name": "dingo", "step": "anim", "task": "animation",
+            "variant": "main"})
 
     def _publish(self, anim: AnimData | None = None) -> dict:
         return publish_light_asset(_rig(anim or _anim()), self.project, fmt="usda",
-                                   dest_dir=self.dest, base_name=_SHOT_BASE, user="adam")
-
-    def test_the_shot_dest_is_the_shot_layout(self) -> None:
-        self.assertEqual(self.dest, self.project / "shots" / "010" / "0010" / "anim" / "dingo" / "main")
+                                   dest_dir=self.dest, base_name=_BASE, user="adam")
 
     def test_only_the_motion_is_published(self) -> None:
         res = self._publish()
@@ -83,25 +76,14 @@ class ShotAnimPublish(unittest.TestCase):
         root = Sdf.Layer.FindOrOpen(str(res["version_root"]))
         self.assertEqual((root.startTimeCode, root.endTimeCode, root.timeCodesPerSecond),
                          (1001.0, 1003.0, 25.0))
-        self.assertEqual(res["root"], self.dest / "live" / f"{_SHOT_BASE}_live.usda")
+        self.assertEqual(res["root"], self.dest / "live" / f"{_BASE}_live.usda")
         # No proxy for a motion (no render mesh): no stub file either.
         self.assertEqual(list(res["folder"].glob("*.proxy.usda")), [])
 
-    def test_a_shot_that_did_not_follow_is_in_the_warnings(self) -> None:
+    def test_an_assembly_that_did_not_follow_is_in_the_warnings(self) -> None:
         hooked = {"asset": None, "asset_problem": "file held open"}
         with mock.patch("features.usd.publish_hooks.after_usd_publish", return_value=hooked):
             self.assertIn("file held open", self._publish()["warnings"])
-
-    def test_a_second_character_of_the_same_asset_is_numbered(self) -> None:
-        dest = self.dest.parent.parent / "dingo2" / "main"
-        res = publish_light_asset(_rig(_anim()), self.project, fmt="usda", dest_dir=dest,
-                                  base_name="proj_sq010_sh0010_anim_dingo2_main")
-        self.assertEqual(Sdf.Layer.FindOrOpen(str(res["layers"]["anim"])).defaultPrim, "dingo")
-
-    def test_a_task_that_is_no_asset_is_refused(self) -> None:
-        with self.assertRaises(ValueError):
-            publish_light_asset(_rig(_anim()), self.project, fmt="usda", dest_dir=self.dest,
-                                base_name="proj_sq010_sh0010_anim_nobody_main")
 
     def test_referenced_on_the_asset_it_animates_it(self) -> None:
         res = self._publish()
@@ -125,15 +107,6 @@ class ShotAnimPublish(unittest.TestCase):
         self.assertIsNone(info["assembly"])
         self.assertIsNone(asset_usd(self.project, "nobody")["component"])
 
-    def test_an_asset_clip_is_checked_against_the_rig(self) -> None:
-        toks = {"project": "proj", "type": "char", "name": "dingo", "step": "anim", "task": "animation",
-                "variant": "smooth"}
-        res = publish_light_asset(_rig(_anim(joints=("Root/Tail",))), self.project, fmt="usda",
-                                  dest_dir=layout.variant_dir(self.project, toks),
-                                  base_name="proj_char_dingo_anim_animation_smooth")
-        self.assertFalse([w for w in res["warnings"] if "non verifie" in w], res["warnings"])
-        self.assertTrue(any("Root/Tail" in w for w in res["warnings"]), res["warnings"])
-
     def test_joints_missing_from_the_rig_are_reported(self) -> None:
         res = self._publish(_anim(joints=("Root/Tail",)))
         self.assertTrue(any("absent" in w and "Root/Tail" in w for w in res["warnings"]), res["warnings"])
@@ -149,7 +122,7 @@ class ShotAnimPublish(unittest.TestCase):
     def test_no_motion_is_refused(self) -> None:
         with self.assertRaises(ValueError):
             publish_light_asset(_rig(None), self.project, fmt="usda", dest_dir=self.dest,
-                                base_name=_SHOT_BASE)
+                                base_name=_BASE)
 
 
 if __name__ == "__main__":
