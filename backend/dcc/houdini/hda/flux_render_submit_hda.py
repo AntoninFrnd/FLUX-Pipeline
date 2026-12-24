@@ -107,13 +107,23 @@ def _project_folder(node):
             return root
     raise RuntimeError("dossier du projet %s introuvable depuis cette scene" % project)
 
+def _shot_folder(node, seq, shot):
+    """The folder of the shot: the one that holds its assembled file, else the usual place."""
+    project = _project_folder(node)
+    shot_node = _shot_node(node)
+    shot_file = _pval(shot_node, "resolved_path") if shot_node is not None else ""
+    folder = os.path.dirname(os.path.dirname(hou.text.expandString(shot_file))).replace("\\\\", "/")
+    if folder.startswith(project + "/") and folder.endswith("/%s" % shot):
+        return folder
+    return "%s/shots/%s/%s" % (project, seq, shot)
+
 def _write_input_stage(node):
     """The input stage as a new file of the shot (ADR 0055 layout), never overwritten."""
     src = node.inputs()[0] if node.inputs() else None
     if src is None:
         raise RuntimeError("Rien n'est branche en entree")
     seq, shot = _pval(node, "seq"), _pval(node, "shot")
-    folder = "%s/shot/%s/%s/render/_stages" % (_project_folder(node), seq, shot)
+    folder = "%s/render/_stages" % _shot_folder(node, seq, shot)
     # Asked before writing: without FLUX the file would stay there for nothing.
     _ask_again()
     if _get("/health").get("_offline"):

@@ -19,6 +19,9 @@ _PUBLIC: dict[str, tuple] = {
         "assemble_asset",
         "component_state",
     ),
+    "features.usd._assembling": (
+        "project_settings",
+    ),
     "features.usd.department_file": (
         "prepare_department",
     ),

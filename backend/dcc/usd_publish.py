@@ -59,9 +59,17 @@ def export_from_maya(
 
 
 def export_from_houdini(
-    department: str, nodes: list[str], frame_range: list[float] | None, file: Path, port: int | None
+    department: str,
+    nodes: list[str],
+    frame_range: list[float] | None,
+    file: Path,
+    port: int | None,
+    meters_per_unit: float,
 ) -> DepartmentExport:
-    """Like `export_from_maya`, from the Houdini on *port*, None for the one chosen in FLUX."""
+    """Like `export_from_maya`, from the Houdini on *port*, None for the one chosen in FLUX.
+
+    Houdini has no unit of its own: the file says the one of the project, *meters_per_unit*.
+    """
 
     def send(code: str) -> str:
         client = HoudiniClient(port=port)
@@ -69,7 +77,7 @@ def export_from_houdini(
             raise SoftwareSilentError("Houdini ne répond pas : ouvre Houdini avec le bridge FLUX actif.")
         return str(client.run(code, timeout=_TIMEOUT).get("error", ""))
 
-    return _export("houdini", send, department, nodes, frame_range, file)
+    return _export("houdini", send, department, nodes, frame_range, file, meters_per_unit=meters_per_unit)
 
 
 def _export(
@@ -79,10 +87,11 @@ def _export(
     nodes: list[str],
     frame_range: list[float] | None,
     file: Path,
+    **more: float,
 ) -> DepartmentExport:
     with tempfile.TemporaryDirectory(prefix="flux_usd_", ignore_cleanup_errors=True) as folder:
         request, answer = Path(folder, "request.json"), Path(folder, "answer.json")
-        asked = {"department": department, "nodes": nodes, "frame_range": frame_range, "file": file.as_posix()}
+        asked = {"department": department, "nodes": nodes, "frame_range": frame_range, "file": file.as_posix(), **more}
         request.write_text(json.dumps(asked), encoding="utf-8")
 
         said = send(_code(software, request, answer))

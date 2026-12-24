@@ -30,7 +30,9 @@ def answer_export(request: str, answer: str) -> None:
     asked = json.loads(Path(request).read_text(encoding="utf-8"))
     nodes = asked["nodes"] or [node.path() for node in hou.selectedNodes()]
     try:
-        export = export_department(asked["department"], nodes, asked["file"], asked["frame_range"])
+        export = export_department(
+            asked["department"], nodes, asked["file"], asked["frame_range"], asked["meters_per_unit"]
+        )
         reply = {"warnings": export.warnings, "loaded": _loaded_files()}
     except NativeUsdError as exc:
         reply = {"error": str(exc)}
