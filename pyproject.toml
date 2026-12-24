@@ -130,6 +130,7 @@ paths = [
     "backend/features/usd/department_file.py",
     "backend/features/usd/department_versions.py",
     "backend/features/usd/shot_assembly.py",
+    "backend/features/usd/shot_render.py",
     "backend/features/usd/source_check.py",
     "backend/features/render/api.py",
     "backend/features/roles/api.py",
