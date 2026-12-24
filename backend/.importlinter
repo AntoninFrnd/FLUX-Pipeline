@@ -867,12 +867,19 @@ type = protected
 protected_modules =
     features.usd_assembler
     features.usd_export
+    features.usd._assembling
+    features.usd._shot_casting
+    features.usd._shot_lines
+    features.usd.asset_assembly
     features.usd.asset_component
     features.usd.component_file
     features.usd.department_file
     features.usd.department_versions
     features.usd.proxy
     features.usd.publish_hooks
+    features.usd.reassembly
+    features.usd.shot_assembly
+    features.usd.shot_render
     features.usd.source_check
 allowed_importers =
     features.usd

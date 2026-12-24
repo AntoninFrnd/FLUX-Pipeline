@@ -43,7 +43,15 @@ _PUBLIC: dict[str, tuple] = {
         "after_usd_publish",
         "generate_proxy_layer",
         "proxy_sibling",
-        "refresh_asset",
+        "follow_publish",
+        ("refresh_asset", "follow_publish"),
+    ),
+    "features.usd._shot_casting": (
+        "find_changed_shots",
+    ),
+    "features.usd.reassembly": (
+        "not_followed",
+        "refresh_shot",
     ),
     "features.usd.source_check": (
         "usd_source_problem",
