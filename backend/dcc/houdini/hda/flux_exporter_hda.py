@@ -249,7 +249,8 @@ def on_change(node):
     fmt = _pval(node, "flux_format")
     p = node.parm("preview")
     if p is not None:
-        ext = "usd" if base and _usd().department_of(node) else fmt
+        usd = _usd()
+        ext = "usd" if base and usd and usd.department_of(node) else fmt
         p.set((base + "_vNNN." + ext) if base else why)
 
 def on_kind_change(node):
@@ -271,16 +272,22 @@ def _source(node):
 _busy = set()
 
 def _usd():
-    """The USD publish of an asset lives in the backend of the running FLUX."""
+    """The USD publish of an asset lives in the FLUX backend: None on a machine without it."""
     import importlib, sys
     if __BACKEND__ not in sys.path:
         sys.path.insert(0, __BACKEND__)
-    return importlib.import_module("dcc.houdini.houdini_publish_button")
+    try:
+        return importlib.import_module("dcc.houdini.houdini_publish_button")
+    except ImportError:
+        return None
 
 def export_geo(node):
-    department = _usd().department_of(node)
+    usd = _usd()
+    if usd is None:
+        _status(node, "Il faut FLUX sur ce poste pour publier."); return
+    department = usd.department_of(node)
     if department:
-        _usd().publish(node, department)
+        usd.publish(node, department)
         return
     project = _pval(node, "project")
     fmt = _pval(node, "flux_format")
@@ -339,7 +346,9 @@ def on_created(node):
     fmts = _FORMATS.get(_context(node), _FORMATS["Sop"])
     if _pval(node, "flux_format") not in fmts:
         node.parm("flux_format").set(fmts[0])
-    _usd().fill_from_scene(node)
+    usd = _usd()
+    if usd:
+        usd.fill_from_scene(node)
     on_change(node)
     _prefetch(node)
 
