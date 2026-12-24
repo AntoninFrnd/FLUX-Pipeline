@@ -429,6 +429,7 @@ def _simulate_publish_file(ctx: NodeContext, inputs: Values, params: Values) -> 
     doc_en="Publishes a file into the FLUX layout (new vNNN and live), like the Publisher.",
 )
 def publish_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
+    from features.publisher.api import hearing_warnings  # noqa: PLC0415
     from flux_actions.runner import run_publish_action  # noqa: PLC0415
 
     source, target, user, project, project_path = _publish_args(ctx, inputs, params)
@@ -436,12 +437,15 @@ def publish_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         raise NodeError(f"Fichier a publier introuvable : {source}")
     description = text_of(params.get("description"))
     logger = cast("logging.Logger", NodeLogger(ctx))
-    dest = run_publish_action(source, project_path, description, user, project, target, logger=logger)
+    with hearing_warnings() as warnings:
+        dest = run_publish_action(source, project_path, description, user, project, target, logger=logger)
     if dest is None:
         raise NodeError(f"Le publish de {source.name} a echoue (voir le journal du node)")
     context = ctx.context or {}
     record = publish_record(dest, user=user, date=context.get("date"), time=context.get("time"))
     ctx.log(f"publie : {source} -> {dest}")
+    for warning in warnings:
+        ctx.log(f"attention : {warning}")
     return {"publish": record, "path": str(dest)}
 
 

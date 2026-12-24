@@ -1657,12 +1657,15 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
             log.error("Export Maya échoué, fichier absent : %s%s", tmp_path, reason)
             raise HTTPException(status_code=503, detail=f"Export Maya échoué, fichier absent : {tmp_path}{reason}")
 
-        pub_result = await loop.run_in_executor(
-            None,
-            lambda: publisher_api.publish_file(
-                Path(tmp_path), project_path, req.description, user, req.project_name, soft="maya"
-            ),
-        )
+        def publish_export() -> Path | None:
+            with publisher_api.hearing_warnings() as heard:
+                written = publisher_api.publish_file(
+                    Path(tmp_path), project_path, req.description, user, req.project_name, soft="maya"
+                )
+            warnings.extend(heard)
+            return written
+
+        pub_result = await loop.run_in_executor(None, publish_export)
         if pub_result is None:
             raise HTTPException(status_code=500, detail="publish_core a échoué")
 
@@ -2292,12 +2295,13 @@ def _ingest_file(req: FilePublishRequest, soft: str) -> JsonDict:
     project_path = paths.get_project_path(req.project_name)
     if not project_path.exists():
         return {"ok": False, "error": f"Projet introuvable : {req.project_name}"}
-    dest = publisher_api.publish_file(
-        source, project_path, req.description or "", user, req.project_name, req.target_name, soft=soft.lower()
-    )
+    with publisher_api.hearing_warnings() as warnings:
+        dest = publisher_api.publish_file(
+            source, project_path, req.description or "", user, req.project_name, req.target_name, soft=soft.lower()
+        )
     if dest is None:
         return {"ok": False, "error": f"Publish {soft} échoué (nom FLUX invalide ?)"}
-    return {"ok": True, "path": str(dest)}
+    return {"ok": True, "path": str(dest), "warnings": warnings}
 
 
 @router.post("/designer/publish")

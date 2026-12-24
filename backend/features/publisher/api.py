@@ -74,7 +74,8 @@ _heard: ContextVar[list[str] | None] = ContextVar("publish_warnings", default=No
 
 @contextmanager
 def hearing_warnings() -> Generator[list[str], None, None]:
-    """Why an asset or a shot did not follow the publishes made inside the block, on this thread.
+    """What went wrong after the publishes made inside the block, on this thread: a proxy not made, an asset or a shot
+    that did not follow.
 
     A block and not a return value: a publish may go through the action engine, which only hands a path back.
     """
@@ -204,8 +205,11 @@ def _after_usd_publish(dest_folder: Path, base: str, ext: str, version_file: Pat
     hooked = usd_api.after_usd_publish(dest_folder, base, ext, version_file, user=user)
 
     warnings = _heard.get()
-    did_assemble = hooked["asset"] is not None or bool(hooked["asset_problem"])
-    if warnings is not None and did_assemble:
+    if warnings is None:
+        return hooked
+    if hooked["proxy_problem"]:
+        warnings.append(f"proxy USD non fait : {hooked['proxy_problem']}")
+    if hooked["asset"] is not None or hooked["asset_problem"]:
         warnings.extend(usd_api.not_followed(hooked["asset"], hooked["asset_problem"]))
     return hooked
 
