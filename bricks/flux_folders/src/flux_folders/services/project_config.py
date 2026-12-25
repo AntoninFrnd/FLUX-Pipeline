@@ -4,7 +4,7 @@ Holds the project_id (base of the logical keys, ADR 0004) and the settings (fps,
 storage, texturing, work profiles). Created by create_project and at the first open of an existing project.
 Creation is exclusive (O_EXCL) then re-read, so two machines opening the same synced project at once end up with one
 project_id. OneDrive conflict copies ("project-PC.json") are detected: the oldest project_id wins and is reported.
-An unreadable file is moved aside as project.corrupt-<stamp>.json, never lost.
+A broken file is moved aside as project.corrupt-<stamp>.json, never lost; one another program holds is left alone.
 """
 
 from __future__ import annotations
@@ -70,6 +70,16 @@ class ProjectConfigs:
 
         data = self.read(project_path)
         if data is None:
+            try:
+                data = cast("JsonObject", json_files.read_json_for_update(path))
+            except json_files.BrokenJsonError as exc:
+                log.warning("%s: %s", project_path.name, exc)
+            except OSError as exc:
+                # Held by another program for now: taken for a broken file, the project would lose its identity.
+                warnings.append(f"project.json tenu par un autre programme, laisse tel quel : {exc}")
+                return default_project_config(), warnings
+
+        if not data:
             # Present but empty or corrupt: keep the bad file aside, never lose it.
             backup = path.with_name(f"{path.stem}.corrupt-{_stamp()}{path.suffix}")
             try:

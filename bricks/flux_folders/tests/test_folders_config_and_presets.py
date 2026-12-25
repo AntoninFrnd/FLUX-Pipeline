@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from flux_folders import Locks, ProjectConfigs, preset_library, relative_path
 from flux_folders.core.project_schema import (
@@ -72,6 +73,20 @@ class ProjectConfigsTest(unittest.TestCase):
         self.assertTrue(any("illisible" in warning for warning in warnings))
         self.assertEqual(len(list(path.parent.glob("project.corrupt-*.json"))), 1)
 
+    def test_a_file_held_by_another_program_keeps_its_identity(self):
+        path = self.configs.path(self.project)
+        self.configs.ensure(self.project)
+        written = path.read_text(encoding="utf-8")
+
+        with mock.patch("flux_runtime.json_files.read_shared_text", side_effect=PermissionError("held")):
+            _config, warnings = self.configs.ensure(self.project)
+            with self.assertRaises(OSError):
+                self.configs.write_settings(self.project, {"fps": 25})
+
+        self.assertIn("autre programme", warnings[0])
+        self.assertEqual(path.read_text(encoding="utf-8"), written)
+        self.assertEqual(list(path.parent.glob("project.corrupt-*.json")), [])
+
     def test_the_oldest_conflict_copy_wins(self):
         config, _ = self.configs.ensure(self.project)
         copy = self.configs.path(self.project).with_name("project-PC.json")
@@ -116,6 +131,14 @@ class PresetLibraryTest(unittest.TestCase):
         registry.parent.mkdir()
         registry.write_text("[]", encoding="utf-8")
         self.assertEqual(preset_library.list_presets(self.project), [])
+
+    def test_a_registry_that_could_not_be_read_is_not_written_over(self):
+        registry = self.project / "template" / "presets.json"
+        registry.parent.mkdir()
+        registry.write_text('{"presets": [{"id": "preset_1"', encoding="utf-8")
+
+        self.assertFalse(preset_library.add_preset_slot(self.project)["ok"])
+        self.assertEqual(registry.read_text(encoding="utf-8"), '{"presets": [{"id": "preset_1"')
 
 
 class RelativePathAndLocksTest(unittest.TestCase):

@@ -10,14 +10,12 @@ from __future__ import annotations
 import base64
 import binascii
 import ctypes
-import json
-import os
 import sys
 import threading
 from pathlib import Path
 from typing import Any
 
-from flux_runtime.files import retry_refused
+from flux_runtime.json_files import read_json, write_json
 from flux_runtime.logs import get_logger
 
 from flux_notify.core.json_shapes import entry
@@ -68,17 +66,12 @@ class TokenVault:
         return sorted(self._load())
 
     def _load(self) -> dict[str, Any]:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return entry(data)
+        return entry(read_json(self.path))
 
     def _save(self, data: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data), encoding="utf-8")
-        retry_refused(lambda: os.replace(temporary, self.path))
+        # Refused too when the file could not be read: the tokens of the other projects would be erased.
+        if not write_json(self.path, data):
+            raise OSError(f"{self.path.name} : ecriture impossible")
 
 
 def protect(text: str) -> str:

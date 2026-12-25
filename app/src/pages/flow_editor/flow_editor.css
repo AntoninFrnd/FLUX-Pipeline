@@ -40,6 +40,7 @@
 .flow-menu-sep { height: 1px; background: var(--rule); margin: 4px 0; }
 
 .flow-tool {
+  flex-shrink: 0; white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 5px;

@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from flux_runtime.files import retry_refused
+from flux_runtime.files import read_shared_text, retry_refused
 from flux_runtime.json_files import JsonEntry
 from flux_runtime.logs import get_logger
 
@@ -72,14 +72,19 @@ class OutboxFile:
         self.path = path
 
     def load(self) -> list[JsonEntry]:
-        """Every readable item; a torn line is skipped, the rest survives."""
+        """Every readable item; a torn line is skipped, the rest survives. Empty when the file stays refused."""
+        try:
+            return self.read()
+        except OSError as exc:
+            log.warning("notify queue unreadable: %s", exc)
+            return []
+
+    def read(self) -> list[JsonEntry]:
+        """The items of the queue; OSError when the file stays refused."""
         with QUEUE_LOCK:
             try:
-                lines = self.path.read_text(encoding="utf-8").splitlines()
+                lines = read_shared_text(self.path).splitlines()
             except FileNotFoundError:
-                return []
-            except OSError as exc:
-                log.warning("notify queue unreadable: %s", exc)
                 return []
         items: list[JsonEntry] = []
         for line in lines:
@@ -111,7 +116,12 @@ class OutboxFile:
         if not new:
             return True
         with QUEUE_LOCK:
-            return self.save([*self.load(), *new])
+            try:
+                waiting = self.read()
+            except OSError as exc:
+                log.warning("notify queue unreadable, nothing added: %s", exc)
+                return False
+            return self.save([*waiting, *new])
 
 
 class SentIds:

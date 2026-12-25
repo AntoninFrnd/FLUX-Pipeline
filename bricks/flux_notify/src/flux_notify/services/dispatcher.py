@@ -95,7 +95,13 @@ class Dispatcher:
         at = time.time() if now is None else now
         stats: dict[str, int] = dict.fromkeys(OUTCOMES, 0)
         with QUEUE_LOCK:
-            items, stats["expired"] = queue_rules.expire(self.outbox.load(), at)
+            try:
+                queued = self.outbox.read()
+            except OSError as exc:
+                # Taken for an empty queue, it would be written back empty: the next flush tries again.
+                log.warning("notify queue unreadable, nothing sent: %s", exc)
+                return stats
+            items, stats["expired"] = queue_rules.expire(queued, at)
             groups: dict[tuple[str, str], list[JsonEntry]] = {}
             for item in items:
                 if queue_rules.ready(item, at):

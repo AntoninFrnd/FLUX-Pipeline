@@ -35,6 +35,10 @@ LOCK_RETRY_S = 0.01
 EMPTY_FILE_BYTES = 4  # "{}" or "[]" and a line end
 
 
+class BrokenJsonError(OSError):
+    """The file is there and readable, but it is not valid JSON."""
+
+
 # ── Reading ────────────────────────────────────────────────────────────────────
 
 
@@ -48,7 +52,7 @@ def read_json(path: Path | str) -> JsonDocument:
 
 
 def read_json_for_update(path: Path | str) -> JsonDocument:
-    """The parsed JSON file, or {} when it is missing or empty; OSError when it stays refused or is broken.
+    """The parsed JSON file, {} when missing or empty; OSError when it stays refused, BrokenJsonError when broken.
 
     For a caller that writes the document back: an unreadable file taken for an empty one would be erased.
     """
@@ -60,7 +64,7 @@ def read_json_for_update(path: Path | str) -> JsonDocument:
     except FileNotFoundError:
         pass
     except ValueError as exc:
-        raise OSError(f"{Path(path).name} est abime : il n'est ni lu ni remplace") from exc
+        raise BrokenJsonError(f"{Path(path).name} est abime : il n'est ni lu ni remplace") from exc
 
     _unread_paths().discard(str(path))
     return data

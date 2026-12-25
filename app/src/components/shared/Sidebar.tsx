@@ -116,6 +116,8 @@ function NavGroup({ title, children, defaultOpen = true }: {
 
 // Softwares whose FLUX bridge is installed from the launcher menu.
 const PLUG_KEYS = ['houdini', 'zbrush', 'maya', 'nuke', 'substance_painter', 'mari', 'substance_designer', 'marvelous', 'unreal', 'blender']
+// The software whose connection is told by a message.
+const ANNOUNCED_BRIDGES = { houdini: 'Houdini', zbrush: 'ZBrush', maya: 'Maya' }
 const LS_PRODUCTION_PINNED = 'flux.sidebar.productionPinned'
 
 export function Sidebar({ dccStatus }: Props) {
@@ -154,16 +156,8 @@ export function Sidebar({ dccStatus }: Props) {
   const [autostartInstalled, setAutostartInstalled] = useState<Record<string, boolean>>({})
   const [autostartLoading, setAutostartLoading]     = useState<Set<string>>(new Set())
   const [reapingMaya, setReapingMaya]               = useState(false)
-  const [houdiniServerOk, setHoudiniServerOk]       = useState<boolean | null>(null)
-  const [zbrushServerOk,  setZbrushServerOk]        = useState<boolean | null>(null)
-  const [mayaServerOk,    setMayaServerOk]          = useState<boolean | null>(null)
-  const [nukeServerOk,    setNukeServerOk]          = useState<boolean | null>(null)
-  const [painterServerOk, setPainterServerOk]       = useState<boolean | null>(null)
-  const [mariServerOk,    setMariServerOk]          = useState<boolean | null>(null)
-  const [designerServerOk, setDesignerServerOk]     = useState<boolean | null>(null)
-  const [marvelousServerOk, setMarvelousServerOk]   = useState<boolean | null>(null)
-  const [unrealServerOk,  setUnrealServerOk]        = useState<boolean | null>(null)
-  const [blenderServerOk, setBlenderServerOk]       = useState<boolean | null>(null)
+  // Whether the bridge of each software answers; no entry until its first answer.
+  const [bridgeOk, setBridgeOk]                     = useState<Record<string, boolean | null>>({})
   const [unrealBusy,      setUnrealBusy]            = useState(false)
   // Photoshop (COM, no plugin): reason drives the row control state.
   const [psReason, setPsReason]                     = useState<'ok' | 'lib_missing' | 'not_running' | null>(null)
@@ -220,157 +214,34 @@ export function Sidebar({ dccStatus }: Props) {
 
   useEffect(() => {
     api.installedDccs().then(r => setDccPaths(r.installed)).catch(() => {})
-    api.getDccAutostart('houdini').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, houdini: r.installed }))
-      if (r.installed) {
-        api.pingDcc('houdini').then(p => setHoudiniServerOk(p.connected)).catch(() => setHoudiniServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('zbrush').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, zbrush: r.installed }))
-      if (r.installed) {
-        api.pingDcc('zbrush').then(p => setZbrushServerOk(p.connected)).catch(() => setZbrushServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('maya').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, maya: r.installed }))
-      if (r.installed) {
-        api.pingDcc('maya').then(p => setMayaServerOk(p.connected)).catch(() => setMayaServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('nuke').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, nuke: r.installed }))
-      if (r.installed) {
-        api.pingDcc('nuke').then(p => setNukeServerOk(p.connected)).catch(() => setNukeServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('substance_painter').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, substance_painter: r.installed }))
-      if (r.installed) {
-        api.pingDcc('substance_painter').then(p => setPainterServerOk(p.connected)).catch(() => setPainterServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('mari').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, mari: r.installed }))
-      if (r.installed) {
-        api.pingDcc('mari').then(p => setMariServerOk(p.connected)).catch(() => setMariServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('substance_designer').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, substance_designer: r.installed }))
-      if (r.installed) {
-        api.pingDcc('substance_designer').then(p => setDesignerServerOk(p.connected)).catch(() => setDesignerServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('marvelous').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, marvelous: r.installed }))
-      if (r.installed) {
-        api.pingDcc('marvelous').then(p => setMarvelousServerOk(p.connected)).catch(() => setMarvelousServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('unreal').then(r => {
-      setAutostartInstalled(prev => ({ ...prev, unreal: r.installed }))
-      if (r.installed) {
-        api.pingDcc('unreal').then(p => setUnrealServerOk(p.connected)).catch(() => setUnrealServerOk(false))
-      }
-    }).catch(() => {})
-    api.getDccAutostart('blender').then(r => setAutostartInstalled(prev => ({ ...prev, blender: r.installed }))).catch(() => {})
-  }, [])
-
-  // "Installer tous les bridges" (Settings) changed the bridges: refresh the plug icons.
-  useEffect(() => {
-    const onBridges = () => {
+    // "Installer tous les bridges" (Settings) changes the bridges: the plug icons are read again.
+    const readInstalled = () => {
       for (const key of PLUG_KEYS) {
         api.getDccAutostart(key)
           .then(r => setAutostartInstalled(prev => ({ ...prev, [key]: r.installed })))
           .catch(() => {})
       }
     }
-    window.addEventListener('flux:bridges-changed', onBridges)
-    return () => window.removeEventListener('flux:bridges-changed', onBridges)
+    readInstalled()
+    window.addEventListener('flux:bridges-changed', readInstalled)
+    return () => window.removeEventListener('flux:bridges-changed', readInstalled)
   }, [])
 
-  // Poll Houdini server every 5 s when autostart is installed
+  // Every installed bridge is asked at once, then every 5 s. ZBrush has its own faster poll below.
+  const polledBridges = PLUG_KEYS.filter(key => key !== 'zbrush' && autostartInstalled[key]).join(' ')
   useEffect(() => {
-    if (!autostartInstalled.houdini) { setHoudiniServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('houdini').then(p => setHoudiniServerOk(p.connected)).catch(() => setHoudiniServerOk(false))
+    if (!polledBridges) return
+    let cancelled = false
+    const answer = (key: string, ok: boolean) => { if (!cancelled) setBridgeOk(prev => ({ ...prev, [key]: ok })) }
+    const poll = () => {
+      for (const key of polledBridges.split(' ')) {
+        api.pingDcc(key).then(p => answer(key, p.connected)).catch(() => answer(key, false))
+      }
+    }
+    poll()
     const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.houdini])
-
-  // Poll Maya commandPort every 5 s when autostart is installed
-  useEffect(() => {
-    if (!autostartInstalled.maya) { setMayaServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('maya').then(p => setMayaServerOk(p.connected)).catch(() => setMayaServerOk(false))
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.maya])
-
-  // Poll Nuke bridge every 5 s when autostart is installed
-  useEffect(() => {
-    if (!autostartInstalled.nuke) { setNukeServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('nuke').then(p => setNukeServerOk(p.connected)).catch(() => setNukeServerOk(false))
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.nuke])
-
-  // Poll Painter bridge every 5 s when the plugin is installed
-  useEffect(() => {
-    if (!autostartInstalled.substance_painter) { setPainterServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('substance_painter').then(p => setPainterServerOk(p.connected)).catch(() => setPainterServerOk(false))
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.substance_painter])
-
-  // Poll Mari bridge every 5 s when the plugin is installed
-  useEffect(() => {
-    if (!autostartInstalled.mari) { setMariServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('mari').then(p => setMariServerOk(p.connected)).catch(() => setMariServerOk(false))
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.mari])
-
-  // Poll Designer bridge every 5 s when the plugin is installed
-  useEffect(() => {
-    if (!autostartInstalled.substance_designer) { setDesignerServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('substance_designer').then(p => setDesignerServerOk(p.connected)).catch(() => setDesignerServerOk(false))
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.substance_designer])
-
-  // Poll the Blender bridge at once then every 5 s when it is installed
-  useEffect(() => {
-    if (!autostartInstalled.blender) { setBlenderServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('blender').then(p => setBlenderServerOk(p.connected)).catch(() => setBlenderServerOk(false))
-    void poll()
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.blender])
-
-  // Poll Marvelous bridge every 5 s when the script is written
-  useEffect(() => {
-    if (!autostartInstalled.marvelous) { setMarvelousServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('marvelous').then(p => setMarvelousServerOk(p.connected)).catch(() => setMarvelousServerOk(false))
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.marvelous])
-
-  // Poll the Unreal bridge every 5 s when the host project plugin is installed
-  useEffect(() => {
-    if (!autostartInstalled.unreal) { setUnrealServerOk(null); return }
-    const poll = () =>
-      api.pingDcc('unreal').then(p => setUnrealServerOk(p.connected)).catch(() => setUnrealServerOk(false))
-    const id = setInterval(poll, 5000)
-    return () => clearInterval(id)
-  }, [autostartInstalled.unreal])
+    return () => { cancelled = true; clearInterval(id) }
+  }, [polledBridges])
 
   // Poll Photoshop COM state every 5 s (no plugin; state = lib/running/ok).
   useEffect(() => {
@@ -406,23 +277,23 @@ export function Sidebar({ dccStatus }: Props) {
   // without touching ZBrush, and an Export FLUX click must open the Publisher quickly.
   const [zbrushPublishing, setZbrushPublishing] = useState(false)
   useEffect(() => {
-    if (!autostartInstalled.zbrush) { setZbrushServerOk(null); setZbrushPublishing(false); return }
+    if (!autostartInstalled.zbrush) { setZbrushPublishing(false); return }
     let cancelled = false
     let timer: ReturnType<typeof setTimeout>
+    const answer = (ok: boolean, publishing: boolean) => {
+      if (cancelled) return
+      setBridgeOk(prev => ({ ...prev, zbrush: ok }))
+      setZbrushPublishing(publishing)
+    }
     const poll = () => {
       api.pingDcc('zbrush')
-        .then(p  => { if (!cancelled) { setZbrushServerOk(p.connected); setZbrushPublishing(!!p.publishing) } })
-        .catch(() => { if (!cancelled) { setZbrushServerOk(false); setZbrushPublishing(false) } })
+        .then(p => answer(p.connected, !!p.publishing))
+        .catch(() => answer(false, false))
         .finally(() => { if (!cancelled) timer = setTimeout(poll, 1500) })
     }
     poll()
     return () => { cancelled = true; clearTimeout(timer) }
   }, [autostartInstalled.zbrush])
-
-  // Toast transition refs — undefined = initial render sentinel (no toast on first load)
-  const prevHoudiniOkToast = useRef<boolean | null | undefined>(undefined)
-  const prevZbrushOkToast  = useRef<boolean | null | undefined>(undefined)
-  const prevMayaOkToast    = useRef<boolean | null | undefined>(undefined)
 
   // Auto-navigate to the Publisher (ZBrush selected) when Export FLUX is clicked in
   // ZBrush: the bridge answers "publishing" while it waits in its freeze loop.
@@ -434,36 +305,18 @@ export function Sidebar({ dccStatus }: Props) {
     prevZbrushPublishing.current = zbrushPublishing
   }, [zbrushPublishing, navigate])
 
-  // Server status toasts — only on transitions, skip very first render
+  // Says when a bridge starts or stops answering.
+  const announced = useRef<Record<string, boolean | null>>({})
   useEffect(() => {
-    const prev = prevHoudiniOkToast.current
-    prevHoudiniOkToast.current = houdiniServerOk
-    if (prev === undefined) return
-    if (houdiniServerOk === false && prev !== false)
-      toast(trNow('Houdini · non connecté', 'Houdini · not connected'), { duration: 3000 })
-    else if (houdiniServerOk === true && prev !== true)
-      toast.success(trNow('Houdini · serveur connecté', 'Houdini · server connected'), { duration: 3000 })
-  }, [houdiniServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const prev = prevZbrushOkToast.current
-    prevZbrushOkToast.current = zbrushServerOk
-    if (prev === undefined) return
-    if (zbrushServerOk === false && prev !== false)
-      toast(trNow('ZBrush · non connecté', 'ZBrush · not connected'), { duration: 3000 })
-    else if (zbrushServerOk === true && prev !== true)
-      toast.success(trNow('ZBrush · bridge actif', 'ZBrush · bridge active'), { duration: 3000 })
-  }, [zbrushServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const prev = prevMayaOkToast.current
-    prevMayaOkToast.current = mayaServerOk
-    if (prev === undefined) return
-    if (mayaServerOk === false && prev !== false)
-      toast(trNow('Maya · non connecté', 'Maya · not connected'), { duration: 3000 })
-    else if (mayaServerOk === true && prev !== true)
-      toast.success(trNow('Maya · commandPort connecté', 'Maya · commandPort connected'), { duration: 3000 })
-  }, [mayaServerOk]) // eslint-disable-line react-hooks/exhaustive-deps
+    const before = announced.current
+    announced.current = bridgeOk
+    for (const [key, name] of Object.entries(ANNOUNCED_BRIDGES)) {
+      const ok = bridgeOk[key] ?? null
+      if (ok === null || ok === before[key]) continue
+      if (ok) toast.success(trNow(`${name} · connecté`, `${name} · connected`), { duration: 3000 })
+      else toast(trNow(`${name} · non connecté`, `${name} · not connected`), { duration: 3000 })
+    }
+  }, [bridgeOk])
 
   // "Installer tous les bridges" (2026-10-09), same endpoint as the Settings button.
   const [installingAll, setInstallingAll] = useState(false)
@@ -483,19 +336,6 @@ export function Sidebar({ dccStatus }: Props) {
     }
   }
 
-  const _setServerOk = (key: string, value: boolean | null) => {
-    if (key === 'houdini') setHoudiniServerOk(value)
-    if (key === 'zbrush')  setZbrushServerOk(value)
-    if (key === 'maya')    setMayaServerOk(value)
-    if (key === 'nuke')    setNukeServerOk(value)
-    if (key === 'substance_painter') setPainterServerOk(value)
-    if (key === 'mari')    setMariServerOk(value)
-    if (key === 'substance_designer') setDesignerServerOk(value)
-    if (key === 'marvelous') setMarvelousServerOk(value)
-    if (key === 'unreal')  setUnrealServerOk(value)
-    if (key === 'blender') setBlenderServerOk(value)
-  }
-
   const handleToggleAutostart = async (key: string) => {
     if (!PLUG_KEYS.includes(key)) return
     setAutostartLoading(prev => new Set(prev).add(key))
@@ -503,7 +343,7 @@ export function Sidebar({ dccStatus }: Props) {
       if (autostartInstalled[key]) {
         await api.removeDccAutostart(key)
         setAutostartInstalled(prev => ({ ...prev, [key]: false }))
-        _setServerOk(key, null)
+        setBridgeOk(prev => ({ ...prev, [key]: null }))
       } else {
         await api.installDccAutostart(key)
         setAutostartInstalled(prev => ({ ...prev, [key]: true }))
@@ -517,10 +357,10 @@ export function Sidebar({ dccStatus }: Props) {
         const name = SOFTWARE.find(x => x.key === key)?.name ?? key
         try {
           const pong = await api.pingDcc(key)
-          _setServerOk(key, pong.connected)
+          setBridgeOk(prev => ({ ...prev, [key]: pong.connected }))
           if (key !== 'houdini') toast.success(`${name} · ${pong.connected ? trNow('bridge connecté', 'bridge connected') : trNow('bridge installé', 'bridge installed')}`, { duration: 3000 })
         } catch {
-          _setServerOk(key, false)
+          setBridgeOk(prev => ({ ...prev, [key]: false }))
           if (key !== 'houdini') toast.success(`${name} · ${trNow('bridge installé', 'bridge installed')}`, { duration: 3000 })
         }
       }
@@ -632,10 +472,7 @@ export function Sidebar({ dccStatus }: Props) {
     const statusKey = DCC_STATUS_KEYS[soft] ?? soft
     const connected = dccDot(dccStatus, soft) === 'ok'
     const installed = !!autostartInstalled[soft]
-    const plugOk = installed && (soft === 'houdini' ? houdiniServerOk : soft === 'zbrush' ? zbrushServerOk : soft === 'maya' ? mayaServerOk
-      : soft === 'nuke' ? nukeServerOk : soft === 'substance_painter' ? painterServerOk : soft === 'mari' ? mariServerOk
-      : soft === 'substance_designer' ? designerServerOk : soft === 'marvelous' ? marvelousServerOk
-      : soft === 'unreal' ? unrealServerOk : soft === 'blender' ? blenderServerOk : null) === true
+    const plugOk = installed && bridgeOk[soft] === true
     const instances = dccStatus[statusKey]?.instances ?? []
     const mayaStuck = soft === 'maya' && !!dccStatus[statusKey]?.stuck
     const canDisconnect = soft === 'maya' || soft === 'houdini'
@@ -858,7 +695,7 @@ export function Sidebar({ dccStatus }: Props) {
     const launcherState = entries.some(e => e?.stuck) ? 'err' as const
       : entries.some(e => e?.busy) ? 'warn' as const
       : entries.some(e => e?.connected) ? 'ok' as const : '' as const
-    return <NavRail sections={sections} launcher={launcherRows} launcherState={launcherState} />
+    return <NavRail sections={sections.filter(section => section.length > 0)} launcher={launcherRows} launcherState={launcherState} />
   }
 
   return (
@@ -881,12 +718,12 @@ export function Sidebar({ dccStatus }: Props) {
         {(productionPinned || productionExpanded) && <div className="production-nav-children" aria-label={t('nav.production.modes')}>{(['asset', 'shot'] as const).map(mode => <button key={mode} className={`nav production-mode${pathname === '/production' && productionMode === mode ? ' active' : ''}`} style={{ paddingLeft: 14, width: '100%', border: 0, textAlign: 'left' }} onClick={() => navigate(`/production?mode=${mode}`)}>{t(mode === 'asset' ? 'prod.mode.asset' : 'prod.mode.shot')}</button>)}</div>}
       </NavGroup>
 
-      <NavGroup title="TEAM">
+      {(usesBrick('calendar') || toolVisible) && <NavGroup title="TEAM">
         {usesBrick('calendar') && <NavItem icon={CalendarDays} label={t('nav.calendar')} active={pathname === '/calendar'} indent route="/calendar" onClick={() => navigate('/calendar')} />}
         {/* P7 (04 §6): TOOL shows once a page exists, or for a Team TD who can create the first one.
             The board stays a TOOL widget, no entry of its own (2026-11-06). */}
         {toolVisible && <NavItem icon={Wrench} label={t('nav.tool')} active={pathname === '/tool' || pathname.startsWith('/tool/')} indent route="/tool" onClick={() => navigate('/tool')} />}
-      </NavGroup>
+      </NavGroup>}
 
       <NavGroup title={tr('FICHIERS', 'FILES')}>
         <NavItem icon={FolderOpen} label={t('nav.folderManager')} active={pathname === '/projects'}  indent route="/projects" onClick={() => navigate('/projects')} />
