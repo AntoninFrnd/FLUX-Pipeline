@@ -57,6 +57,21 @@ class RenameAsset(unittest.TestCase):
         self.assertIn("dino", names)
         self.assertNotIn("raptor", names)
 
+    def test_a_folder_that_flux_did_not_make_is_left_as_it_is(self) -> None:
+        note = self.project / "mes_refs/raptor/note.txt"
+        note.parent.mkdir(parents=True)
+        note.write_text("mine", encoding="utf-8")
+        planning = _planning()
+
+        prod.rename_asset_in_production(planning, "char", "raptor", "dino")
+        prod.archive_renamed_asset(self.project, "char", "raptor")
+        prod.sync_production_to_disk(self.project, planning)
+        prod.archive_folder(self.project, "assets/char/dino")
+
+        kept = list((self.project / "mes_refs").rglob("*"))
+        self.assertEqual(sorted(path.name for path in kept), ["note.txt", "raptor"])
+        self.assertEqual(note.read_text(encoding="utf-8"), "mine")
+
     def test_a_taken_or_invalid_name_is_refused(self) -> None:
         for name in ("nest", "", "../"):
             with self.subTest(name=name), self.assertRaises(ValueError):
