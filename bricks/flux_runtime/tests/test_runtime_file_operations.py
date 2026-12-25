@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,6 +34,20 @@ class FileOperations(unittest.TestCase):
         with self.assertRaises(ValueError):
             file_operations.move_path(self.source, self.shelf)
         self.assertTrue(self.source.exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "only Windows refuses to move a file in use")
+    def test_a_folder_with_an_open_file_does_not_move_at_all(self):
+        shot = file_operations.make_dir(self.root / "shot")
+        for name in ("a.ma", "held.ma"):
+            (shot / name).write_text("x", encoding="utf-8")
+
+        with (shot / "held.ma").open(), self.assertRaisesRegex(PermissionError, "held.ma est ouvert"):
+            file_operations.move_path(shot, self.shelf)
+        self.assertEqual(sorted(path.name for path in shot.iterdir()), ["a.ma", "held.ma"])
+        self.assertFalse((self.shelf / "shot").exists())
+
+        file_operations.move_path(shot, self.shelf)
+        self.assertTrue((self.shelf / "shot" / "held.ma").exists())
 
     def test_list_by_kind_and_name(self):
         def listed(**options):

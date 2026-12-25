@@ -13,6 +13,7 @@ from typing import Any, cast
 from flux_runtime.files import (
     force_remove,
     force_rmtree,
+    move_whole,
     path_exists_safe,
     read_shared_text,
     replace_text,
@@ -38,6 +39,7 @@ from core.project_setup import setup_path
 __all__ = [
     "force_remove",
     "force_rmtree",
+    "move_whole",
     "path_exists_safe",
 ]
 

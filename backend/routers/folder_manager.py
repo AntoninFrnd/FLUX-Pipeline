@@ -9,7 +9,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
-from core.paths import force_remove, force_rmtree, get_flux_root, get_project_path, get_projects_dir, is_subpath
+from core.paths import (
+    force_remove,
+    force_rmtree,
+    get_flux_root,
+    get_project_path,
+    get_projects_dir,
+    is_subpath,
+    move_whole,
+)
 from core.publish_store.publish_layout import holds_publish
 from core.tokens_store import load_tokens
 from fastapi import APIRouter, BackgroundTasks, HTTPException
@@ -507,7 +515,9 @@ async def patch_item(req: ItemPatch) -> dict[str, Any]:
 
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        await loop.run_in_executor(None, lambda: shutil.move(str(src_path), str(dst_path)))
+        await loop.run_in_executor(None, lambda: move_whole(src_path, dst_path))
+    except PermissionError as exc:
+        raise HTTPException(status_code=423, detail=str(exc)) from exc
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
