@@ -22,10 +22,10 @@ class ReferenceImport(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def _run(self, name: str) -> dict[str, Any]:
+    def _run(self, name: str, mode: str = "reference") -> dict[str, Any]:
         with tempfile.TemporaryDirectory() as folder:
             result = Path(folder) / "result.json"
-            maya_import.run_import(f"C:/p/{name}", str(result), mode="reference", tag_json='{"project": "P"}')
+            maya_import.run_import(f"C:/p/{name}", str(result), mode=mode, tag_json='{"project": "P"}')
             return json.loads(result.read_text(encoding="utf-8"))
 
     def test_each_format_is_referenced_in_a_namespace(self) -> None:
@@ -37,6 +37,13 @@ class ReferenceImport(unittest.TestCase):
             self.assertEqual((asked["reference"], asked["type"], asked["namespace"]), (True, file_type, "hero_v001"))
             self.assertNotIn("i", asked)
         self.cmds.addAttr.assert_not_called()
+
+    def test_a_usd_file_is_read_with_its_animation_and_its_materials(self) -> None:
+        for mode in ("import", "reference"):
+            self._run("hero.usd", mode)
+            options = self.cmds.file.call_args.kwargs["options"]
+            self.assertIn("readAnimData=1", options, mode)
+            self.assertIn("preferredMaterial=standardSurface", options, mode)
 
     def test_a_namespace_never_starts_with_a_digit(self) -> None:
         self._run("010_hero.ma")
