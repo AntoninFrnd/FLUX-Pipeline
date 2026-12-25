@@ -177,7 +177,7 @@ class MariScript(_FakeModules):
 
         projects = types.SimpleNamespace(
             current=lambda: Proj() if state["open"] else None,
-            close=lambda: (calls.append(("close",)), state.update(open=False)),
+            close=lambda ask=True: (calls.append(("close", ask)), state.update(open=False)),
             open=lambda key: (calls.append(("open", key)), state.update(open=True)),
             create=lambda name, mesh, a, b: (calls.append(("create", name, mesh)), state.update(open=True)),
             extract=lambda path: (calls.append(("extract", path)), types.SimpleNamespace(uuid=lambda: "u2"))[1],
@@ -186,7 +186,7 @@ class MariScript(_FakeModules):
         mari = types.ModuleType("mari")
         mari.projects = projects
         mari.geo = types.SimpleNamespace(current=lambda: Geo(), load=lambda p: calls.append(("geo.load", p)))
-        mari.images = types.SimpleNamespace(load=lambda p: calls.append(("images.load", p)))
+        mari.images = types.SimpleNamespace(open=lambda p: calls.append(("images.open", p)))
         mari.app = types.SimpleNamespace(version=lambda: types.SimpleNamespace(string=lambda: "test"))
         # The script starts its server on import inside Mari: the "already started" guard skips it.
         import builtins
@@ -201,22 +201,22 @@ class MariScript(_FakeModules):
         self.assertEqual(d({"action": "open", "path": "other"})["status"], "error")
         self.assertEqual(self.calls, [])
         self.assertEqual(d({"action": "open", "path": "C:/p/a.mra", "discard": True})["status"], "ok")
-        self.assertEqual(self.calls, [("close",), ("extract", "C:/p/a.mra"), ("open", "u2")])
+        self.assertEqual(self.calls, [("close", False), ("extract", "C:/p/a.mra"), ("open", "u2")])
         self.calls.clear()
         self.state["modified"] = False
         self.assertEqual(d({"action": "open", "mesh": "C:/p/chair.obj"})["status"], "ok")
-        self.assertEqual(self.calls, [("close",), ("create", "chair", "C:/p/chair.obj")])
+        self.assertEqual(self.calls, [("close", False), ("create", "chair", "C:/p/chair.obj")])
 
     def test_save_as_archives_then_reopens(self) -> None:
         d = self.bridge._dispatch
         self.assertEqual(d({"action": "save_as", "path": "C:/p/a.spp"})["status"], "error")
         target = str(self.tmp / "a.mra")
         self.assertEqual(d({"action": "save_as", "path": target})["status"], "ok")
-        self.assertEqual(self.calls, [("save", True), ("close",), ("archive", "chair_tex", target), ("open", "u1")])
+        self.assertEqual(self.calls, [("save", True), ("close", True), ("archive", "chair_tex", target), ("open", "u1")])
 
     def test_imports(self) -> None:
         d = self.bridge._dispatch
-        for kind, call in (("image", "images.load"), ("object", "geo.load"), ("version", "addVersion")):
+        for kind, call in (("image", "images.open"), ("object", "geo.load"), ("version", "addVersion")):
             self.assertEqual(d({"action": "import", "kind": kind, "path": "C:/p/chair_v2.obj"})["status"], "ok")
             self.assertEqual(self.calls[-1][0], call)
         self.assertEqual(d({"action": "import", "kind": "nope", "path": "C:/p/x"})["status"], "error")

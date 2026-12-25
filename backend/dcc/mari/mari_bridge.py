@@ -876,7 +876,8 @@ def _do_open(cmd: dict[str, Any]) -> dict[str, Any]:
                     "status": "error",
                     "msg": "projet modifie non enregistre : enregistre-le ou coche discard_changes",
                 }
-            mari.projects.close()
+            # Asked above already: Mari's own question would wait on screen and block every later request.
+            mari.projects.close(False)
         if mesh:
             _create_from_mesh(mesh)
         elif path.lower().endswith(".mra"):

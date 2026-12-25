@@ -75,8 +75,7 @@ def publish_mari(
 
     files = [f for f in _exported_files(export_dir, result.get("files", [])) if "$UDIM" not in f.name]
     if not files:
-        problem = "L'objet courant de Mari n'a aucun channel : choisis dans Mari l'objet que tu peins"
-        return {"ok": False, "error": problem}
+        return {"ok": False, "error": _nothing_to_publish(result)}
 
     from dcc.texture_convert import convert_maps  # noqa: PLC0415  loaded on use
 
@@ -117,3 +116,10 @@ def publish_mari(
         "warnings": warnings,
         "timings": ", ".join(timings),
     }
+
+
+def _nothing_to_publish(result: dict[str, Any]) -> str:
+    """Why Mari gave no map. A file still named $UDIM comes from an object without UVs, which Mari paints in Ptex."""
+    if result.get("files"):
+        return "L'objet courant de Mari n'a pas d'UV (Ptex), donc pas de tuiles à publier : importe-le avec ses UV"
+    return "L'objet courant de Mari n'a aucun channel : choisis dans Mari l'objet que tu peins"
