@@ -25,7 +25,7 @@ _KINDS: dict[str, dict[str, tuple[str, ...]]] = {
     "substance_painter": {"mesh": (".fbx", ".obj", ".abc", ".gltf", ".glb", ".ply", *_USD), "resource": _IMAGES},
     "substance_designer": {"mesh": (".fbx", ".obj", ".abc", *_USD), "bitmap": _IMAGES},
     "mari": {"object": (".obj", ".abc", ".fbx", *_USD), "image": _IMAGES},
-    "zbrush": {"mesh": (".obj", ".fbx", ".stl", ".ply", ".ma"), "tool": (".ztl",)},
+    "zbrush": {"mesh": (".obj", ".fbx", ".ply"), "tool": (".ztl",)},
 }
 
 

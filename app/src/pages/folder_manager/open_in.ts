@@ -37,7 +37,7 @@ const BRIDGE_IMPORTS = [
   { soft: 'Mari', software: 'mari', label: 'Mari',
     exts: new Set(['.obj', '.abc', '.fbx', ...USD_MESH_EXTS, ...IMAGE_EXTS]) },
   { soft: 'ZBrush', software: 'zbrush', label: 'ZBrush',
-    exts: new Set(['.obj', '.fbx', '.stl', '.ply', '.ma', '.ztl']) },
+    exts: new Set(['.obj', '.fbx', '.ply', '.ztl']) },
 ]
 // Marvelous import_api: meshes, its own project / garment / avatar / fabric files, DXF patterns.
 const MARVELOUS_IMPORT_EXTS = new Set(['.obj', '.fbx', '.abc', '.glb', '.gltf', '.zprj', '.zpac', '.avt', '.zfab', '.dxf'])
