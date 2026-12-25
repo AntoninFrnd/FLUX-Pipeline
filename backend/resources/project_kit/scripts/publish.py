@@ -6,8 +6,9 @@
 
 FOLDER is the one that holds `v001/`, `v002/` and `live/`. A USD of a department is cleaned and checked first, like
 FLUX does; another USD keeps all it holds, only its paths follow it; any other file is copied as it is. A folder of
-numbered images is one publish; rendered straight into the next version folder, it is not copied again. The version is written once, then `live/` follows it, unless somebody
-locked it. Runs in any Python 3.11 or newer that has `pxr`: `pip install usd-core`, hython or mayapy.
+numbered images is one publish; rendered straight into the next version folder, it is not copied again.
+The version is written once, then `live/` follows it, unless somebody locked it. Runs in any Python 3.11 or newer that
+has `pxr`: `pip install usd-core`, hython or mayapy.
 """
 
 # pxr ships no type stubs.
