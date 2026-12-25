@@ -1526,7 +1526,8 @@ export interface UsdTaskContribution {
   include: { geo: boolean; skel: boolean; anim: boolean; weights: boolean; uv: boolean }
 }
 export type UsdDepartment = 'model' | 'look' | 'rig' | 'anim'
-export interface ShotElement { name: string; asset: string; prim: string }
+/** `decor`: the decor it is a part of, empty for an asset of the breakdown. */
+export interface ShotElement { name: string; asset: string; prim: string; decor: string }
 export interface UsdFinding { level: 'blocking' | 'warning'; code: string; where: string; message: string }
 export interface UsdPublishResult {
   success: boolean; dest_path: string; message: string; version: string

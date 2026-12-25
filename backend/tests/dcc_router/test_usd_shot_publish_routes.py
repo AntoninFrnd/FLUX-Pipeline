@@ -28,7 +28,8 @@ class UsdShotPublishRouteTests(UsdPublishRouteCase, ShotProjectTestCase):
 
     def test_elements_of_the_shot(self):
         answer = self.client.get(f"/usd-assembly/demo/shot/{SHOT[1]}/elements", params={"parent": SHOT[0]})
-        self.assertEqual(answer.json(), [{"name": "hero01", "asset": "hero", "prim": "/assets/char/hero01"}])
+        hero = {"name": "hero01", "asset": "hero", "prim": "/assets/char/hero01", "decor": ""}
+        self.assertEqual(answer.json(), [hero])
         missing = self.client.get("/usd-assembly/demo/shot/9990/elements", params={"parent": SHOT[0]})
         self.assertEqual(missing.status_code, 404)
 

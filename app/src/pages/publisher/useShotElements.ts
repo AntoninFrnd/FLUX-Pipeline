@@ -36,7 +36,7 @@ export function useShotElements(project: string, sequence: string, shot: string,
       const instances: Record<string, SceneInstance[]> = {}
       if (inMaya) {
         const port = readActiveInstancePort('Maya') ?? undefined
-        for (const asset of new Set(cast.map(element => element.asset))) {
+        for (const asset of new Set(cast.filter(element => !element.decor).map(element => element.asset))) {
           instances[asset] = (await api.getMayaCharacterInstances(asset, port)).items
         }
       }

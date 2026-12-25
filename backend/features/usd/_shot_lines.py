@@ -194,7 +194,7 @@ def element_paths(file: Path, element: str) -> list[str]:
     pending = list(layer.rootPrims)
     while pending:
         prim = pending.pop(0)
-        if _element_name(prim.path) == element or (not element and _is_element(prim.path)):
+        if element_name(str(prim.path)) == element or (not element and _is_element(prim.path)):
             found.append(str(prim.path))
         elif prim.path.pathElementCount < _DEEPEST_ELEMENT:
             pending.extend(prim.nameChildren)
@@ -216,9 +216,9 @@ def _open_layer(file: Path) -> Sdf.Layer:
 _DEEPEST_ELEMENT = 4
 
 
-def _element_name(path: Sdf.Path) -> str:
+def element_name(prim: str) -> str:
     """The name of an element, unique in the shot: that of its prim, after the one of its decor when it is in one."""
-    names = str(path).strip("/").split("/")
+    names = prim.strip("/").split("/")
     if names[0] == "sets" and len(names) == _DEEPEST_ELEMENT:
         # `streetLamp01`
         return f"{names[1]}{names[3][0].upper()}{names[3][1:]}"

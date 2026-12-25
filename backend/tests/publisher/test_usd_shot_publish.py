@@ -7,6 +7,7 @@ from unittest import mock
 
 import providers  # noqa: F401  (flux_contracts on sys.path)
 from features.publisher.api import SceneExport, UsdPublishRequest, publish_usd_department
+from features.usd.asset_assembly import DecorCopy, set_assembly_copies
 from features.usd.shot_elements import find_cast_elements
 from features.usd.shot_assembly import choose_shot_version
 from flux_naming import layout
@@ -52,13 +53,30 @@ class UsdShotPublishTests(ShotProjectTestCase):
         return round(moved.Get(1001)[0], 6)
 
     def test_elements_are_the_copies_of_the_breakdown(self):
-        self.publish_asset("street")
+        set_assembly_copies(self.project, "street", ())
         self.set_planning(shot_assets=[("char/hero", 2), "set/street", "props/lamp"])
         elements = find_cast_elements(self.project, *SHOT)
         found = [(element.name, element.asset, element.prim) for element in elements]
         self.assertEqual(
             found, [("hero01", "hero", "/assets/char/hero01"), ("hero02", "hero", "/assets/char/hero02")]
         )
+
+    def test_one_lamp_of_a_decor_moves_alone(self):
+        self.publish_asset("lamp")
+        set_assembly_copies(self.project, "street", (DecorCopy("lamp01", "lamp"), DecorCopy("lamp02", "lamp")))
+        self.set_planning(shot_assets=["set/street"])
+        elements = find_cast_elements(self.project, *SHOT)
+        self.assertEqual([element.name for element in elements], ["streetLamp01", "streetLamp02"])
+        self.assertEqual((elements[0].prim, elements[0].decor), ("/sets/street/props/lamp01", "street"))
+
+        text = animated_root(5).replace("hero", "lamp")
+        result = self.publish("anim", text, element="streetLamp01")
+        self.assertEqual((result.problem, result.warnings), ("", []))
+        shot = self.open(layout.usd_entry_file(self.project, {"seq": SHOT[0], "shot": SHOT[1], "ep": None}))
+        moved = shot.GetPrimAtPath("/sets/street/props/lamp01").GetAttribute("xformOp:translate")
+        self.assertAlmostEqual(moved.Get(1001)[0], 5)
+        still = shot.GetPrimAtPath("/sets/street/props/lamp02").GetAttribute("xformOp:translate")
+        self.assertFalse(still.GetTimeSamples())
 
     def test_animation_moves_its_copy_only(self):
         result = self.publish("anim", animated_root(5))
