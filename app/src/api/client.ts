@@ -1145,6 +1145,11 @@ export const api = {
     return apiCall<UsdComposition>('GET', `/usd/composition?${qs}`)
   },
 
+  // The 3D window: built ahead out of sight, then shown on a file of the project.
+  prepareSceneView: () => apiCall<{ ready: boolean }>('POST', '/usd/view/prepare'),
+  openSceneView: (project: string, file: string) =>
+    apiCall<{ opened: boolean }>('POST', '/usd/view', { project, file }),
+
   // Read instance placements from the open DCC: layout vNNN + live, then a new assembly version.
   publishUsdLayout: (project: string, name: string, dcc: 'houdini' | 'maya') =>
     apiCall<UsdAssemblyEditResult & { layout_version: string; placements: number }>(

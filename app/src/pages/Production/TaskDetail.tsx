@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
-  Clapperboard, Copy, Download, Film, FolderOpen, FolderTree, Heart, History,
+  Box, Clapperboard, Copy, Download, Film, FolderOpen, FolderTree, Heart, History,
   Image as ImageIcon, MoreHorizontal, RotateCcw, Trash2, UploadCloud, X,
 } from 'lucide-react'
 import { api, tasksOfStep, type FluxTokens, type RefVersion } from '../../api/client'
@@ -39,6 +39,7 @@ import { OpenInMenu } from '../../components/shared/OpenInMenu'
 import { OutsideBadge } from '../../components/shared/OutsideBadge'
 import { WorkFiles } from './WorkFiles'
 import { TaskUsd, usdReadiness, useUsd } from './TaskUsd'
+import { seeIn3d, usePreparedSceneView } from '../../lib/sceneView'
 
 type TaskTab = 'task' | 'retakes' | 'versions' | 'usd' | 'advanced'
 
@@ -93,6 +94,8 @@ export function TaskDetail({
     : entityKind === 'asset' ? makeRef(project, 'asset', asset.name)
     : makeRef(project, 'shot', asset.name, makeRef(project, 'sequence', asset.type))
   const usd = useUsd(entity)
+  const scene = usd.assembly?.files[0]
+  usePreparedSceneView(!!scene)
   const work = project ? workTask(project, task.name, entityKind, asset.type, asset.name) : null
   const usdState = usdReadiness(usd.assembly, tr)
   const usdTab: { key: TaskTab; label: string; state?: string } = { key: 'usd', label: 'USD', state: usdState }
@@ -216,6 +219,12 @@ export function TaskDetail({
             </button>
           ))}
         </div>
+        {scene && (
+          <button type="button" className="task-btn" onClick={() => void seeIn3d(project || '', scene)}
+            title={entityKind === 'shot' ? tr('Le plan animé, vu par sa caméra', 'The animated shot, through its camera') : tr('L’asset, à tourner à la souris', 'The asset, to turn with the mouse')}>
+            <Box size={13} strokeWidth={1.75} />{tr('Voir en 3D', 'View in 3D')}
+          </button>
+        )}
         <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />
       </div>
 
