@@ -69,10 +69,9 @@ def publish_mari(
         return {"ok": False, "error": result.get("error", "Mari export failed")}
 
     from dcc.substance_painter.substance_export import (  # noqa: PLC0415  loaded on use
-        _conform_published,  # pyright: ignore[reportPrivateUsage]
         _exported_files,  # pyright: ignore[reportPrivateUsage]
     )
-    from dcc.texture_publish import convert_to_tx, publish_maps  # noqa: PLC0415  loaded on use
+    from dcc.texture_publish import conform_published, convert_to_tx, publish_maps  # noqa: PLC0415  loaded on use
 
     files = [f for f in _exported_files(export_dir, result.get("files", [])) if "$UDIM" not in f.name]
     if not files:
@@ -101,7 +100,7 @@ def publish_mari(
         log.warning("Mari publish: %s", w)
     timings.append(f"copie {time.monotonic() - t0:.0f} s")
     t0 = time.monotonic()
-    tx_paths = _conform_published(published, "Mari") if (conform_tx and published and not tx_only) else []
+    tx_paths = conform_published(published, "Mari") if (conform_tx and published and not tx_only) else []
     if tx_only:
         tx_paths = published
     elif conform_tx:

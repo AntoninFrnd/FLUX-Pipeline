@@ -211,7 +211,7 @@ def publish_painter(
     if not files:
         return {"ok": False, "error": "Painter export produced no maps"}
 
-    from dcc.texture_publish import convert_to_tx, publish_maps  # noqa: PLC0415  loaded on use
+    from dcc.texture_publish import conform_published, convert_to_tx, publish_maps  # noqa: PLC0415  loaded on use
 
     tx_warnings: list[str] = []
     if tx_only:
@@ -222,7 +222,7 @@ def publish_painter(
         log.warning("Painter publish: %s", w)
     if not published:
         return {"ok": False, "error": "No Painter map could be published"}
-    tx_paths = published if tx_only else _conform_published(published, "Painter") if conform_tx else []
+    tx_paths = published if tx_only else conform_published(published, "Painter") if conform_tx else []
     return {"ok": True, "published": published, "tx": tx_paths or None, "warnings": warnings}
 
 
@@ -237,28 +237,3 @@ def _exported_files(export_dir: Path, reported: list[str]) -> list[Path]:
         if Path(f).is_file():
             files.append(Path(f))
     return files
-
-
-def _conform_published(published: list[str], label: str) -> list[str]:
-    """.tx conform of each published map (a UDIM version folder as a <UDIM> pattern)."""
-    from flux_actions.runner import run_conform_texture_action  # noqa: PLC0415  loaded on use
-
-    from dcc.texture_publish import UDIM_TOKEN  # noqa: PLC0415  loaded on use
-
-    tx_paths: list[str] = []
-    for dest in published:
-        p = Path(dest)
-        source = p
-        if p.is_dir():
-            tiles = sorted(p.iterdir())
-            if not tiles:
-                continue
-            first = tiles[0]
-            stem = first.name.split(".")[0]
-            source = p / f"{stem}.{UDIM_TOKEN}{first.suffix}"
-        try:
-            res = run_conform_texture_action(source, out_dir=p if p.is_dir() else p.parent)
-            tx_paths.extend((res or {}).get("tx_paths") or [])
-        except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
-            log.warning("%s .tx conform failed for %s: %s", label, p.name, exc)
-    return tx_paths
