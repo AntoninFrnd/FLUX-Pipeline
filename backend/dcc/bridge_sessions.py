@@ -53,14 +53,15 @@ class BridgeSession:
     replaces_project: bool = True  # False: opening adds to what is open, nothing can be lost
 
     def state(self) -> SceneState:
-        """The open project. A bridge that does not tell its path leaves it empty."""
+        """The open project. A bridge that does not tell its path or its changes leaves them unknown."""
         found = _checked(self.bridge.ping())
         info = self.bridge.verb({"action": "info"}, 20.0)
+        modified = info.get("modified") if self.replaces_project else False
         return SceneState(
             path=str(info.get("path") or ""),
             ext=self.ext,
             software_version=str(found.get("version") or ""),
-            modified=None if self.replaces_project else False,
+            modified=modified,
         )
 
     def save_as(self, path: str, ref: WorkRef, version: str) -> None:

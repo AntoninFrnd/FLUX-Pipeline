@@ -45,6 +45,7 @@ paths = [
     "backend/core/tokens_store.py",
     "backend/dcc/api.py",
     "backend/dcc/__init__.py",
+    "backend/dcc/bridge_import.py",
     "backend/dcc/bridge_secret.py",
     "backend/dcc/flux_client.py",
     "backend/dcc/flux_window",

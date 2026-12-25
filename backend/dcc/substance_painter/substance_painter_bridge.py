@@ -49,6 +49,7 @@ HOST = "127.0.0.1"
 # Base of Painter's assigned range (DCC_PORT_RANGES["SubstanceP"]); env override
 # for multi-instance. Must match the backend client / status scan port.
 PORT = int(os.environ.get("FLUX_SUBSTANCE_PORT", "7030"))
+_LOAD_TIMEOUT_S = 600.0
 
 _server_sock: socket.socket | None = None
 
@@ -248,6 +249,9 @@ def _do_info() -> dict[str, Any]:
 
         if not _project.is_open():
             return {"status": "ok", "project": "", "texture_sets": []}
+        busy = _guard_busy(_project)
+        if busy:
+            return busy
         sets = []
         for ts in _ts.all_texture_sets():
             item = {"name": ts.name()}
@@ -265,6 +269,7 @@ def _do_info() -> dict[str, Any]:
             "status": "ok",
             "project": os.path.basename(path),
             "path": path,
+            "modified": bool(_project.needs_saving()),
             "texture_sets": sets,
             "presets": _presets(),
             "channels": _channels(_ts),
@@ -479,6 +484,45 @@ def _do_import(cmd: dict[str, Any]) -> dict[str, Any]:
         return _api(fn)
     if kind != "mesh":
         return {"status": "error", "msg": f"import : kind inconnu {kind} (mesh, resource)"}
+    return _import_mesh(path)
+
+
+def _unwrap_options(_project: Any) -> dict[str, Any]:
+    """Painter refuses a model without UVs: it makes the missing ones, as its New project window does.
+    Older versions do not have the option."""
+    settings = getattr(_project, "AutoUnwrapSettings", None)
+    if settings is None:
+        return {}
+    # Its defaults would also throw away the UVs the artist made.
+    only_missing = settings(recompute_seams=False, recompute_uv_islands=False, recompute_packing=False)
+    return {"auto_unwrap_settings": only_missing}
+
+
+def _create_from_mesh(path: str) -> dict[str, Any]:
+    """A new project on the model *path*; Painter loads it after the call, so its end is awaited here."""
+
+    def create(_project: Any) -> Any:
+        _project.create(mesh_file_path=path, settings=_project.Settings(**_unwrap_options(_project)))
+        return {"status": "ok"}
+
+    def progress(_project: Any) -> Any:
+        return {"status": "ok", "ready": _project.is_in_edition_state(), "open": _project.is_open()}
+
+    created = _api(create)
+    if created.get("status") != "ok":
+        return created
+    for _ in range(int(_LOAD_TIMEOUT_S)):
+        _time.sleep(1.0)
+        found = _api(progress)
+        if found.get("ready"):
+            return {"status": "ok"}
+        if not found.get("open"):
+            break
+    return {"status": "error", "msg": "Painter n'a pas pu charger ce modele : regarde son journal"}
+
+
+def _import_mesh(path: str) -> dict[str, Any]:
+    """The model of the open project becomes *path*; without a project, it starts one."""
     # reload_mesh is asynchronous: started on the main thread, its callback ends the wait here.
     done, box = threading.Event(), {}
 
@@ -487,22 +531,24 @@ def _do_import(cmd: dict[str, Any]) -> dict[str, Any]:
         done.set()
 
     def start(_project: Any) -> Any:
-        if not _project.is_open():
-            return {"status": "error", "msg": "Aucun projet ouvert dans Painter"}
         busy = _guard_busy(_project)
         if busy:
             return busy
-        _project.reload_mesh(path, _project.MeshReloadingSettings(), on_status)
+        if not _project.is_open():
+            return {"status": "ok", "empty": True}
+        _project.reload_mesh(path, _project.MeshReloadingSettings(**_unwrap_options(_project)), on_status)
         return {"status": "ok"}
 
     started = _api(start)
     if started.get("status") != "ok":
         return started
-    if not done.wait(600.0):
+    if started.get("empty"):
+        return _create_from_mesh(path)
+    if not done.wait(_LOAD_TIMEOUT_S):
         return {"status": "error", "msg": "rechargement du mesh : pas de reponse de Painter (10 min)"}
     status = box.get("status")
     if "SUCCESS" not in str(status).upper():
-        return {"status": "error", "msg": f"rechargement du mesh : {status}"}
+        return {"status": "error", "msg": "Painter a refuse ce modele et garde l'ancien : regarde son journal"}
     return {"status": "ok"}
 
 

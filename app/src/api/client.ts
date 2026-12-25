@@ -782,6 +782,9 @@ export const api = {
     apiCall<{ ok: boolean; project: string; path?: string; formats: string[];
               patterns?: number | null; avatars?: number | null }>(
       'GET', '/dcc/marvelous/info', undefined, 25000),
+  // A model or an image into the open Painter, Designer, Mari or ZBrush.
+  importInBridge: (project_name: string, rel_path: string, software: string) =>
+    apiCall<{ ok: boolean }>('POST', '/dcc/import-file', { project_name, rel_path, software }, 1800000),
   // Import a project file into the open Marvelous scene (Folder Manager "Ouvrir dans").
   importInMarvelous: (project_name: string, rel_path: string) =>
     apiCall<{ ok: boolean; function?: string; path?: string }>(

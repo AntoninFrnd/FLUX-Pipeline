@@ -953,6 +953,7 @@ source_modules =
 forbidden_modules =
     dcc.bridge_secret
     dcc.flux_client
+    dcc.bridge_import
     dcc.bridge_sessions
     dcc.flux_window
     dcc.houdini

@@ -19,14 +19,14 @@ from collections.abc import Callable, Coroutine
 from dataclasses import asdict
 from pathlib import Path
 from types import ModuleType
-from typing import Annotated, Any, ParamSpec, cast
+from typing import Annotated, Any, Literal, ParamSpec, cast
 
 from core import config, dcc_identity, dcc_instances, dcc_process, paths
 from core.constants import DCC_COLORS, DCC_PORT_RANGES, DCC_PORTS
 from core.dcc_context import instance_context
 from core.dcc_instances import scan_instances
 from core.publish_store import publish_layout, resolve
-from dcc import texture_convert, usd_publish
+from dcc import bridge_import, texture_convert, usd_publish
 from dcc.houdini import autostart as _houdini_autostart
 from dcc.houdini import client as houdini_bridge
 from dcc.houdini import houdini_export, houdini_import, scene_import
@@ -100,6 +100,8 @@ _AUTOSTART_MODULES: JsonDict = {
 
 log = get_logger(__name__)
 router = APIRouter()
+
+_BRIDGE_NAMES = {"substance_painter": "Painter", "substance_designer": "Designer", "mari": "Mari", "zbrush": "ZBrush"}
 
 _Arguments = ParamSpec("_Arguments")
 # Where the publish routes answer the files they wrote.
@@ -2531,6 +2533,26 @@ async def marvelous_import(req: MarvelousImportRequest) -> JsonDict:
             detail=_bridge_error(res.get("error"), "Marvelous import failed", _marvelous_autostart, "Marvelous"),
         )
     return res
+
+
+class BridgeImportRequest(BaseModel):
+    project_name: str
+    rel_path: str  # project-relative file (Folder Manager)
+    software: Literal["substance_painter", "substance_designer", "mari", "zbrush"]
+
+
+@router.post("/import-file")
+def import_file_into_bridge(req: BridgeImportRequest) -> JsonDict:
+    """Bring a project file (a model or an image) into the open Painter, Designer, Mari or ZBrush."""
+    file_path = paths.get_project_path(req.project_name) / req.rel_path
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail=f"fichier introuvable : {req.rel_path}")
+    try:
+        bridge_import.import_file(req.software, file_path)
+    except bridge_import.ImportFailedError as exc:
+        detail = _bridge_error(str(exc), "", _AUTOSTART_MODULES[req.software], _BRIDGE_NAMES[req.software])
+        raise HTTPException(status_code=503, detail=detail) from exc
+    return {"ok": True}
 
 
 # ── Unreal bridge: open a FLUX USD stage, reload changed layers ───

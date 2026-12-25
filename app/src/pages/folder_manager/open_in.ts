@@ -26,6 +26,19 @@ const MAYA_IMPORT_EXTS = new Set(['.obj', '.fbx', '.ma', '.mb', '.abc', '.usd', 
 // Nuke Read supports image/plate formats; Photoshop opens raster/PSD files.
 const NUKE_IMPORT_EXTS = new Set(['.exr', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.dpx', '.mov', '.psd', '.hdr', '.tga'])
 const PS_OPEN_EXTS     = new Set(['.psd', '.psb', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.gif'])
+// Mirrors backend/dcc/bridge_import.py, which decides how each file comes in.
+const IMAGE_EXTS = ['.exr', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.tga', '.hdr', '.psd']
+const USD_MESH_EXTS = ['.usd', '.usda', '.usdc', '.usdz']
+const BRIDGE_IMPORTS = [
+  { soft: 'SubstanceP', software: 'substance_painter', label: 'Painter',
+    exts: new Set(['.fbx', '.obj', '.abc', '.gltf', '.glb', '.ply', ...USD_MESH_EXTS, ...IMAGE_EXTS]) },
+  { soft: 'SubstanceD', software: 'substance_designer', label: 'Designer',
+    exts: new Set(['.fbx', '.obj', '.abc', ...USD_MESH_EXTS, ...IMAGE_EXTS]) },
+  { soft: 'Mari', software: 'mari', label: 'Mari',
+    exts: new Set(['.obj', '.abc', '.fbx', ...USD_MESH_EXTS, ...IMAGE_EXTS]) },
+  { soft: 'ZBrush', software: 'zbrush', label: 'ZBrush',
+    exts: new Set(['.obj', '.fbx', '.stl', '.ply', '.ma', '.ztl']) },
+]
 // Marvelous import_api: meshes, its own project / garment / avatar / fabric files, DXF patterns.
 const MARVELOUS_IMPORT_EXTS = new Set(['.obj', '.fbx', '.abc', '.glb', '.gltf', '.zprj', '.zpac', '.avt', '.zfab', '.dxf'])
 
@@ -136,6 +149,16 @@ async function importInNuke(project: string, rel_path: string, name: string) {
   }
 }
 
+async function importInBridge(project: string, rel_path: string, name: string, software: string, label: string) {
+  const id = toast.loading(trNow(`Import de ${name} dans ${label}…`, `Importing ${name} into ${label}…`))
+  try {
+    await api.importInBridge(project, rel_path, software)
+    toast.success(trNow(`${name} importé dans ${label}`, `${name} imported into ${label}`), { id })
+  } catch (e) {
+    toast.error(trNow(`Import ${label} échoué : ${errMsg(e)}`, `${label} import failed: ${errMsg(e)}`), { id })
+  }
+}
+
 async function importInMarvelous(project: string, rel_path: string, name: string) {
   const id = toast.loading(trNow(`Import de ${name} dans Marvelous…`, `Importing ${name} into Marvelous…`))
   try {
@@ -183,6 +206,13 @@ export function importTargets({ project, rel, dccStatus, loadTargets }: {
     }
   }
 
+  const addBridges = (path: string) => {
+    for (const bridge of BRIDGE_IMPORTS) {
+      if (!connected(bridge.soft) || !bridge.exts.has(ext)) continue
+      add(bridge.soft, bridge.label, () => importInBridge(project, path, name, bridge.software, bridge.label))
+    }
+  }
+
   // V4 (ADR 0019 points 5 and 7): a USD file loads what the pipeline loads (the asset,
   // the decor or the shot), the department layer alone comes second.
   if (USD_EXTS.has(ext) && loadTargets) {
@@ -196,6 +226,7 @@ export function importTargets({ project, rel, dccStatus, loadTargets }: {
       }
     }
     addLops()
+    addBridges(loadTargets.targets.find(t => t.primary)?.rel_path ?? rel)
     return targets
   }
 
@@ -208,6 +239,7 @@ export function importTargets({ project, rel, dccStatus, loadTargets }: {
   }
   if (connected('Nuke') && NUKE_IMPORT_EXTS.has(ext)) add('Nuke', 'Nuke', () => importInNuke(project, rel, name))
   if (connected('Marvelous') && MARVELOUS_IMPORT_EXTS.has(ext)) add('Marvelous', 'Marvelous', () => importInMarvelous(project, rel, name))
+  addBridges(rel)
   // Photoshop is external COM (no scan entry); offer it for raster/PSD files.
   if (PS_OPEN_EXTS.has(ext)) add('Photoshop', 'Photoshop', () => openInPhotoshop(project, rel, name))
   return targets
