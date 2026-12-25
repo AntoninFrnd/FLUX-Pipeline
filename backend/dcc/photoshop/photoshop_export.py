@@ -1,3 +1,5 @@
+# The objects of Photoshop come from COM, which has no types.
+# ruff: noqa: ANN401
 # photoshop_export.py — publish the active Photoshop document into FLUX (V6 B6).
 #
 # Level 2, backend-driven COM: Photoshop is scriptable from OUTSIDE via COM

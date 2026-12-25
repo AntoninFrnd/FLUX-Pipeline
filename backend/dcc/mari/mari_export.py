@@ -75,7 +75,8 @@ def publish_mari(
 
     files = [f for f in _exported_files(export_dir, result.get("files", [])) if "$UDIM" not in f.name]
     if not files:
-        return {"ok": False, "error": "Mari export produced no channels"}
+        problem = "L'objet courant de Mari n'a aucun channel : choisis dans Mari l'objet que tu peins"
+        return {"ok": False, "error": problem}
 
     from dcc.texture_convert import convert_maps  # noqa: PLC0415  loaded on use
 

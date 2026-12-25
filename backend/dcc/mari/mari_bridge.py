@@ -937,7 +937,7 @@ def _do_import(cmd: dict[str, Any]) -> dict[str, Any]:
                 return {"status": "error", "msg": "Aucun projet ouvert dans Mari : importe d'abord un modele"}
             _create_from_mesh(path)
         elif kind == "image":
-            mari.images.load(path)
+            mari.images.open(path)
         elif kind == "object":
             mari.geo.load(path)
         elif kind == "version":
