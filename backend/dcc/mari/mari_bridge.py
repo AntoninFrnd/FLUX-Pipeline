@@ -858,6 +858,11 @@ def _is_modified(proj: Any) -> bool:
     return True if fn is None else bool(fn())
 
 
+def _create_from_mesh(mesh: str) -> None:
+    """A new project on the model, named after its file."""
+    mari.projects.create(os.path.splitext(os.path.basename(mesh))[0], mesh, [], [])
+
+
 def _do_open(cmd: dict[str, Any]) -> dict[str, Any]:
     path, mesh, discard = str(cmd.get("path") or ""), str(cmd.get("mesh") or ""), bool(cmd.get("discard"))
     if not path and not mesh:
@@ -873,8 +878,7 @@ def _do_open(cmd: dict[str, Any]) -> dict[str, Any]:
                 }
             mari.projects.close()
         if mesh:
-            name = os.path.splitext(os.path.basename(mesh))[0]
-            mari.projects.create(name, mesh, [], [])
+            _create_from_mesh(mesh)
         elif path.lower().endswith(".mra"):
             info = mari.projects.extract(path)
             mari.projects.open(info.uuid() if hasattr(info, "uuid") else info.name())
@@ -929,8 +933,10 @@ def _do_import(cmd: dict[str, Any]) -> dict[str, Any]:
 
     def fn() -> dict[str, Any]:
         if _project() is None:
-            return {"status": "error", "msg": "Aucun projet ouvert dans Mari"}
-        if kind == "image":
+            if kind != "object":
+                return {"status": "error", "msg": "Aucun projet ouvert dans Mari : importe d'abord un modele"}
+            _create_from_mesh(path)
+        elif kind == "image":
             mari.images.load(path)
         elif kind == "object":
             mari.geo.load(path)

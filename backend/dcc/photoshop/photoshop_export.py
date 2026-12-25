@@ -15,6 +15,9 @@
 from __future__ import annotations
 
 import contextlib
+import json
+from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 
 from core.constants import DEFAULT_PADDING
@@ -30,13 +33,29 @@ _SAVE_OPTIONS: dict[str, tuple[str, dict[str, Any]]] = {
     ".psb": ("PhotoshopSaveOptions", {"maximizeCompatibility": True}),
     ".png": ("PNGSaveOptions", {}),
     ".jpg": ("JPEGSaveOptions", {"quality": 12}),
-    ".jpeg": ("JPEGSaveOptions", {"quality": 12}),
     ".tif": ("TiffSaveOptions", {}),
-    ".tiff": ("TiffSaveOptions", {}),
     ".gif": ("GIFSaveOptions", {}),
     ".bmp": ("BMPSaveOptions", {}),
     ".tga": ("TargaSaveOptions", {}),
 }
+
+# These formats hold 8 bits per channel; a deeper document is reduced on a copy.
+_EIGHT_BIT_ONLY = (".tga", ".bmp", ".gif")
+
+# Values of the Photoshop constants (PsBitsPerChannelType, PsSaveOptions, PsDialogModes).
+_EIGHT_BITS = 8
+_CLOSE_WITHOUT_SAVING = 2
+_NO_DIALOGS = 3
+
+_SAVE_PSB = """
+var format = new ActionDescriptor();
+format.putBoolean(stringIDToTypeID("maximizeCompatibility"), %(compatible)s);
+var save = new ActionDescriptor();
+save.putObject(charIDToTypeID("As  "), stringIDToTypeID("largeDocumentFormat"), format);
+save.putPath(charIDToTypeID("In  "), new File(%(path)s));
+save.putBoolean(charIDToTypeID("Cpy "), true);
+executeAction(charIDToTypeID("save"), save, DialogModes.NO);
+"""
 
 
 def _norm_ext(extension: str) -> str:
@@ -68,6 +87,38 @@ def save_options_for_ext(extension: str, options: dict[str, Any] | None = None) 
     return cls, kwargs
 
 
+@contextlib.contextmanager
+def _without_dialogs(app: Any) -> Generator[None]:
+    """A question of Photoshop would leave FLUX waiting for an answer nobody sees."""
+    before = app.displayDialogs
+    app.displayDialogs = _NO_DIALOGS
+    try:
+        yield
+    finally:
+        app.displayDialogs = before
+
+
+def _write_copy(app: Any, dest_path: str, options: Any) -> None:
+    """Write the active document to *dest_path*; the open document stays as it is."""
+    document = app.activeDocument
+    extension = Path(dest_path).suffix.lower()
+    if extension == ".psb":
+        # The save options of Photoshop only know the PSD: the large format goes through its script.
+        target = json.dumps(Path(dest_path).as_posix())
+        compatible = json.dumps(bool(options.maximizeCompatibility))
+        app.doJavaScript(_SAVE_PSB % {"compatible": compatible, "path": target})
+        return
+    if extension not in _EIGHT_BIT_ONLY or document.bitsPerChannel == _EIGHT_BITS:
+        document.saveAs(dest_path, options, asCopy=True)
+        return
+    reduced = document.duplicate()
+    try:
+        reduced.bitsPerChannel = _EIGHT_BITS
+        reduced.saveAs(dest_path, options, asCopy=True)
+    finally:
+        reduced.close(_CLOSE_WITHOUT_SAVING)
+
+
 def save_active_document(dest_path: str, extension: str, options: dict[str, Any] | None) -> dict[str, Any]:
     """Drive Photoshop over COM to save the active document to *dest_path*.
 
@@ -83,15 +134,14 @@ def save_active_document(dest_path: str, extension: str, options: dict[str, Any]
     try:
         with com_apartment():  # executor thread: COM must be initialised here
             app = ps.Application()
-            doc = app.activeDocument
-            opts_cls = getattr(ps, cls_name)
-            opts = opts_cls()
+            opts = getattr(ps, cls_name)()
             for key, value in kwargs.items():
                 with contextlib.suppress(Exception):  # an unknown field never aborts the save
                     setattr(opts, key, value)
-            doc.saveAs(str(dest_path), opts, asCopy=True)
+            with _without_dialogs(app):
+                _write_copy(app, dest_path, opts)
             version = str(getattr(app, "version", ""))
-            del doc, opts, app
+            del opts, app
         return {"ok": True, "version": version}
     except Exception as exc:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
         return {"ok": False, "error": f"Photoshop save failed: {exc}"}

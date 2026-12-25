@@ -16,7 +16,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any
 
 from flux_runtime.logs import get_logger
@@ -25,6 +25,10 @@ log = get_logger(__name__)
 
 # The pip requirement, kept in one place so the install path and the user hint match.
 _PIP_PACKAGE = "photoshop-python-api"
+
+_COM_NAME = "Photoshop.Application"
+# Photoshop 2020 is 130, 2027 is 210: ten more each year, the newest asked first.
+_COM_VERSIONS = range(300, 120, -10)
 
 
 # MK_E_UNAVAILABLE: no running Photoshop registered in COM, the normal state when it is
@@ -76,15 +80,15 @@ def com_apartment() -> Generator[None]:
 def _active_photoshop() -> Any:
     """Attach to a running Photoshop (never launches it). Raises when not running.
 
-    photoshop-python-api is built on comtypes; pywin32 is only a fallback.
+    Each version has its own COM name and the plain one only means the last version registered: with several
+    versions installed, they are all asked, the newest first.
     """
-    try:
-        import comtypes.client  # noqa: PLC0415  optional Windows library
-    except Exception:  # noqa: BLE001  any failure of the host API or COM is reported, never raised
-        import win32com.client  # noqa: PLC0415  optional Windows library
+    import comtypes.client  # noqa: PLC0415  optional Windows library
 
-        return win32com.client.GetActiveObject("Photoshop.Application")
-    return comtypes.client.GetActiveObject("Photoshop.Application", dynamic=True)
+    for version in _COM_VERSIONS:
+        with suppress(OSError):
+            return comtypes.client.GetActiveObject(f"{_COM_NAME}.{version}", dynamic=True)
+    return comtypes.client.GetActiveObject(_COM_NAME, dynamic=True)
 
 
 def status() -> dict[str, Any]:

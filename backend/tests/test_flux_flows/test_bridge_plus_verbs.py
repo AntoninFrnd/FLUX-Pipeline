@@ -207,6 +207,13 @@ class MariScript(_FakeModules):
             self.assertEqual(self.calls[-1][0], call)
         self.assertEqual(d({"action": "import", "kind": "nope", "path": "C:/p/x"})["status"], "error")
 
+    def test_a_model_starts_the_project_when_none_is_open(self) -> None:
+        dispatch = self.bridge._dispatch
+        self.state["open"] = False
+        self.assertIn("modele", dispatch({"action": "import", "kind": "image", "path": "C:/p/a.exr"})["msg"])
+        self.assertEqual(dispatch({"action": "import", "kind": "object", "path": "C:/p/chair.obj"})["status"], "ok")
+        self.assertEqual(self.calls, [("create", "chair", "C:/p/chair.obj")])
+
     def test_run_needs_the_secret(self) -> None:
         self.check_run("mari.projects.current().name()", "chair_tex")
 
