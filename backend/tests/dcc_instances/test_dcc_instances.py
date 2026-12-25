@@ -84,7 +84,7 @@ class ScanInstances(unittest.TestCase):
         self.assertEqual(got, [])
 
     def test_unknown_dcc_returns_empty(self):
-        self.assertEqual(dcc_instances.scan_instances("Blender", probe=lambda p, t=0.3: True), [])
+        self.assertEqual(dcc_instances.scan_instances("Cinema4D", probe=lambda p, t=0.3: True), [])
 
     def test_scan_all_covers_every_dcc(self):
         allinst = dcc_instances.scan_all_instances(probe=lambda p, t=0.3: False)

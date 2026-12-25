@@ -14,6 +14,7 @@ import { NewProjectDialog } from '../Production/CreateMenu'
 import { allowFileDrop, carriesFiles, droppedItems } from '../../lib/droppedFiles'
 import { api } from '../../api/client'
 import type { FluxEntityTokens, LoadTargets } from '../../api/client'
+import { OutsideBadge } from '../../components/shared/OutsideBadge'
 import { TaskFolderDialog } from '../../components/shared/TaskFolderDialog'
 import { useProject } from '../../ProjectContext'
 import { useSessionState } from '../../hooks/useSessionState'
@@ -195,7 +196,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
         const d = await api.browseProject(nav.project, subpath || undefined, fm.showSetup)
         next = [
           ...d.folders.map(f => ({ name: f.name, isDir: true })),
-          ...(d.files ?? []).map(f => ({ name: f.name, isDir: false, legacy: !!f.legacy })),
+          ...(d.files ?? []).map(f => ({ name: f.name, isDir: false, legacy: !!f.legacy, outside: f.outside })),
         ]
       }
       listingCache.set(navKey(nav), next)
@@ -885,6 +886,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
                     <div title={item.name} style={{ fontSize: tile.font, textAlign: 'center', color: isSel ? 'var(--ink)' : 'var(--ink-2)', fontWeight: isSel ? 500 : 400, wordBreak: 'break-all', lineHeight: 1.3, maxWidth: '100%' }}>
                       {item.name}
                     </div>
+                    <OutsideBadge kinds={item.outside} />
                     {item.legacy && (
                       <span title={tr("Ancien fichier du Constructeur : plus proposé à l'import (clic droit pour le supprimer)", 'Old Builder file: no longer offered for import (right-click to delete it)')}
                         style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 999, border: '1px solid var(--rule-2)', color: 'var(--ink-3)', background: 'var(--paper-2)' }}>

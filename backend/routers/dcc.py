@@ -12,6 +12,7 @@ import base64
 import functools
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -19,14 +20,17 @@ from collections.abc import Callable, Coroutine
 from dataclasses import asdict
 from pathlib import Path
 from types import ModuleType
-from typing import Annotated, Any, ParamSpec, cast
+from typing import Annotated, Any, Literal, ParamSpec, cast
 
 from core import config, dcc_identity, dcc_instances, dcc_process, paths
 from core.constants import DCC_COLORS, DCC_PORT_RANGES, DCC_PORTS
 from core.dcc_context import instance_context
 from core.dcc_instances import scan_instances
 from core.publish_store import publish_layout, resolve
-from dcc import texture_convert, usd_publish
+from dcc import bridge_import, texture_convert, usd_publish
+from dcc.blender import autostart as _blender_autostart
+from dcc.blender import blender_export
+from dcc.blender.client import BlenderClient
 from dcc.houdini import autostart as _houdini_autostart
 from dcc.houdini import client as houdini_bridge
 from dcc.houdini import houdini_export, houdini_import, scene_import
@@ -96,10 +100,19 @@ _AUTOSTART_MODULES: JsonDict = {
     "substance_designer": _designer_autostart,
     "marvelous": _marvelous_autostart,
     "unreal": _unreal_autostart,
+    "blender": _blender_autostart,
 }
 
 log = get_logger(__name__)
 router = APIRouter()
+
+_BRIDGE_NAMES = {
+    "substance_painter": "Painter",
+    "substance_designer": "Designer",
+    "mari": "Mari",
+    "zbrush": "ZBrush",
+    "blender": "Blender",
+}
 
 _Arguments = ParamSpec("_Arguments")
 # Where the publish routes answer the files they wrote.
@@ -328,6 +341,26 @@ def _project_file(project: str, rel_path: str) -> Path:
     return target
 
 
+def _picked_rel_path(project: str, rel_path: str) -> str:
+    """*rel_path*, or the file a .link names today: no software reads a link."""
+    if not rel_path.endswith(".link"):
+        return rel_path
+    project_path = _existing_project(project)
+    found = importer_api.picked_file(project_path / rel_path)
+    if not found.get("ok"):
+        raise HTTPException(status_code=404, detail=found.get("error"))
+    return Path(str(found["path"])).relative_to(project_path).as_posix()
+
+
+def _houdini_sequence(file: Path, written: str) -> str:
+    """*written*, the path Houdini gets for *file*, with $F in place of the number when it is one frame of several."""
+    found = importer_api.picked_file(file)
+    if found.get("first") == found.get("last"):
+        return written
+    pattern = Path(str(found["frame_pattern"])).name
+    return str(Path(written).with_name(re.sub(r"%0(\d+)d", r"$F\1", pattern)))
+
+
 class ActiveInstanceRequest(BaseModel):
     dcc: str
     port: int | None = None
@@ -427,6 +460,7 @@ _PING_PROBES: dict[str, Callable[[], JsonDict]] = {
     "substance_designer": lambda: designer_bridge.designer_client.ping(),
     "marvelous": lambda: marvelous_bridge.marvelous_client.ping(),
     "unreal": lambda: unreal_bridge.unreal_client.ping(),
+    "blender": lambda: BlenderClient().ping(),
 }
 
 # The Sidebar and the Publisher poll the same DCCs every few seconds: one probe per
@@ -625,7 +659,7 @@ async def houdini_import_lop(req: HoudiniLopImportRequest) -> JsonDict:
 
     if req.mode not in ("reference", "payload", "sublayer"):
         raise HTTPException(status_code=400, detail=f"Mode inconnu : {req.mode}")
-    target = _project_file(req.project, req.rel_path)
+    target = _project_file(req.project, _picked_rel_path(req.project, req.rel_path))
 
     file_value = str(target)
     from flux_actions import switch as actions_switch  # noqa: PLC0415  loads pxr
@@ -690,6 +724,7 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
     # picks a default format/version and can land on another file.
     selected_file = ""
     if req.rel_path and req.project:
+        req.rel_path = _picked_rel_path(req.project, req.rel_path)
         pp = paths.get_project_path(req.project)
         cand = (pp / req.rel_path).resolve()
         if paths.is_subpath(cand, pp.resolve()) and cand.exists():
@@ -728,9 +763,9 @@ async def houdini_importer_create_node(req: HoudiniFluxImporterCreateRequest) ->
         if req.rel_path.endswith(".bgeo.sc"):
             ext = ".bgeo.sc"
         if ext not in importer_api.USD_EXTS:
-            resp = await loop.run_in_executor(
-                None, lambda: houdini_import.create_native_import_in_context(selected_file)
-            )
+            picked = paths.get_project_path(req.project) / req.rel_path
+            native_file = _houdini_sequence(picked, selected_file)
+            resp = await loop.run_in_executor(None, lambda: houdini_import.create_native_import_in_context(native_file))
             if not resp.get("ok"):
                 raise HTTPException(status_code=503, detail=resp.get("error", "Import natif echoue"))
             return resp
@@ -1181,6 +1216,7 @@ async def maya_import_file(req: MayaImportRequest) -> JsonDict:
     The logic lives in dcc/maya/maya_hub.py (shared with the Flows node mayImport).
     """
 
+    req.rel_path = _picked_rel_path(req.project_name, req.rel_path)
     ext = Path(req.rel_path).suffix.lower()
     if ext not in _MAYA_IMPORT_EXTS:
         raise HTTPException(status_code=400, detail=f"Format non supporté pour l'import Maya : {ext}")
@@ -1679,6 +1715,46 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
         await loop.run_in_executor(None, lambda: shutil.rmtree(tmp_dir, ignore_errors=True))
 
 
+# ── Blender endpoints ─────────────────────────────────────────────────────────
+
+
+class BlenderPublishRequest(BaseModel):
+    project_name: str
+    filename: str
+    extension: str
+    selected: bool = False  # only what is selected in Blender
+    frames: tuple[int, int] | None = None  # None: the current frame alone
+    description: str = ""
+    user: str | None = None
+
+
+@router.post("/blender/publish")
+@_says_live_lock
+async def blender_publish(req: BlenderPublishRequest) -> JsonDict:
+    """Publish the scene open in Blender, or what is selected in it."""
+    request = blender_export.BlenderPublish(
+        project_path=_existing_project(req.project_name, status=400),
+        project_name=req.project_name,
+        filename=req.filename,
+        extension=req.extension,
+        user=req.user or config.get_current_user() or "unknown",
+        description=req.description,
+        selected=req.selected,
+        frames=req.frames,
+    )
+    try:
+        published = await asyncio.to_thread(blender_export.publish_blender, request, BlenderClient())
+    except blender_export.BlenderPublishError as exc:
+        detail = _bridge_error(str(exc), "", _blender_autostart, "Blender")
+        raise HTTPException(status_code=503, detail=detail) from exc
+    return {
+        "ok": True,
+        "path": str(published.path),
+        "version": published.version,
+        "version_str": published.version_name,
+    }
+
+
 # ── ZBrush endpoints ──────────────────────────────────────────────────────────
 
 
@@ -1835,7 +1911,7 @@ class NukeImportPathRequest(BaseModel):
 
 @router.post("/nuke/import_path")
 async def nuke_import_path(req: NukeImportPathRequest) -> JsonDict:
-    """Create a Read node in Nuke from a project-relative file (Folder Manager)."""
+    """Import into Nuke the file picked in the Folder Manager, given relative to the project."""
 
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(
@@ -1982,7 +2058,7 @@ class PhotoshopOpenRequest(BaseModel):
 async def photoshop_open(req: PhotoshopOpenRequest) -> JsonDict:
     """Open a project-relative file in Photoshop over COM (Folder Manager)."""
 
-    file_path = paths.get_project_path(req.project_name) / req.rel_path.replace("/", "\\")
+    file_path = paths.get_project_path(req.project_name) / _picked_rel_path(req.project_name, req.rel_path)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(None, lambda: photoshop_bridge.open_document(str(file_path)))
     if not result.get("ok"):
@@ -2531,6 +2607,26 @@ async def marvelous_import(req: MarvelousImportRequest) -> JsonDict:
             detail=_bridge_error(res.get("error"), "Marvelous import failed", _marvelous_autostart, "Marvelous"),
         )
     return res
+
+
+class BridgeImportRequest(BaseModel):
+    project_name: str
+    rel_path: str  # project-relative file (Folder Manager)
+    software: Literal["substance_painter", "substance_designer", "mari", "zbrush", "blender"]
+
+
+@router.post("/import-file")
+def import_file_into_bridge(req: BridgeImportRequest) -> JsonDict:
+    """Bring a project file (a model or an image) into the open Painter, Designer, Mari, ZBrush or Blender."""
+    file_path = paths.get_project_path(req.project_name) / _picked_rel_path(req.project_name, req.rel_path)
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail=f"fichier introuvable : {req.rel_path}")
+    try:
+        bridge_import.import_file(req.software, file_path)
+    except bridge_import.ImportFailedError as exc:
+        detail = _bridge_error(str(exc), "", _AUTOSTART_MODULES[req.software], _BRIDGE_NAMES[req.software])
+        raise HTTPException(status_code=503, detail=detail) from exc
+    return {"ok": True}
 
 
 # ── Unreal bridge: open a FLUX USD stage, reload changed layers ───

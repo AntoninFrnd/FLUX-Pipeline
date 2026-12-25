@@ -8,6 +8,7 @@ export const DCC_STATUS_KEYS: Record<string, string> = {
   substance_painter:  'SubstanceP',
   substance_designer: 'SubstanceD',
   zbrush:             'ZBrush',
+  blender:            'Blender',
   marvelous:          'Marvelous',
   photoshop:          'Photoshop',
   mari:               'Mari',
@@ -23,6 +24,7 @@ export const SOFTWARE = [
   { name: 'Designer',  key: 'substance_designer' },
   { name: 'Mari',      key: 'mari' },
   { name: 'ZBrush',    key: 'zbrush' },
+  { name: 'Blender',   key: 'blender' },
   { name: 'Photoshop', key: 'photoshop' },
   { name: 'Unreal',    key: 'unreal' },
 ]

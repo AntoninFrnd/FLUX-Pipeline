@@ -19,14 +19,16 @@ from tests.test_flux_flows import _flow_helpers as h
 from tests.test_flux_flows._fake_bridges import FakeTcpJson
 from tests.test_flux_flows.test_nodes_softs import run_node
 
-setUpModule = h.setUpModule        # noqa: N816
+setUpModule = h.setUpModule  # noqa: N816
 tearDownModule = h.tearDownModule  # noqa: N816
 
 # soft -> (prefix, open extension (None = new project from a mesh), save_as extension, import kind or None)
-TCP_SOFTS = {"mari": ("mari", None, ".mra", "version"),
-             "zbrush": ("zb", ".zpr", ".zpr", "mesh"),
-             "designer": ("sd", ".sbs", ".sbs", "bitmap")}
-NO_DISCARD = {"designer"}   # open adds a package, nothing is replaced
+TCP_SOFTS = {
+    "mari": ("mari", None, ".mra", "version"),
+    "zbrush": ("zb", ".zpr", ".zpr", "mesh"),
+    "designer": ("sd", ".sbs", ".sbs", "bitmap"),
+}
+NO_DISCARD = {"designer"}  # open adds a package, nothing is replaced
 
 
 def _handler(requests):
@@ -46,6 +48,7 @@ def _handler(requests):
                 return {"ok": False, "status": "error", "error": "secret du bridge refuse"}
             return {"ok": True, "status": "ok", "result": 7, "trace": ""}
         return {"status": "error", "msg": f"unknown action: {action}"}
+
     return handler
 
 
@@ -73,27 +76,37 @@ class Nodes(unittest.TestCase):
                 mesh.write_text("x", encoding="utf-8")
                 source = {"mesh": str(mesh)} if open_ext is None else {"path": str(self.tmp / f"chair{open_ext}")}
                 discard = soft not in NO_DISCARD
-                rec, _ = run_node(soft, f"dcc.{prefix}_open_scene", self.srv.port,
-                                  {"discard_changes": True} if discard else {}, source)
+                rec, _ = run_node(
+                    soft,
+                    f"dcc.{prefix}_open_scene",
+                    self.srv.port,
+                    {"discard_changes": True} if discard else {},
+                    source,
+                )
                 self.assertEqual(rec["status"], "ok", rec.get("error"))
                 req = self._last("open")
-                self.assertEqual((Path(req["mesh"] or req["path"]), req["discard"]),
-                                 (Path(list(source.values())[0]), discard))
+                self.assertEqual(
+                    (Path(req["mesh"] or req["path"]), req["discard"]), (Path(list(source.values())[0]), discard)
+                )
                 rec, _ = run_node(soft, f"dcc.{prefix}_save_scene", self.srv.port)
                 self.assertEqual(rec["status"], "ok", rec.get("error"))
                 target = self.tmp / f"chair{ext}"
-                rec, value = run_node(soft, f"dcc.{prefix}_save_as", self.srv.port, {"increment": True},
-                                      {"path": str(target)}, "path")
+                rec, value = run_node(
+                    soft, f"dcc.{prefix}_save_as", self.srv.port, {"increment": True}, {"path": str(target)}, "path"
+                )
                 self.assertEqual(rec["status"], "ok", rec.get("error"))
                 self.assertTrue(Path(value).name.startswith("chair_v"), value)
-                rec, _ = run_node(soft, f"dcc.{prefix}_save_as", self.srv.port, inputs={"path": str(self.tmp / "x.bad")})
+                rec, _ = run_node(
+                    soft, f"dcc.{prefix}_save_as", self.srv.port, inputs={"path": str(self.tmp / "x.bad")}
+                )
                 self.assertEqual(rec["status"], "error")
                 if kind:
                     rec, _ = run_node(soft, f"dcc.{prefix}_import", self.srv.port, {"kind": kind}, {"path": str(mesh)})
                     self.assertEqual(rec["status"], "ok", rec.get("error"))
                     self.assertEqual(self._last("import")["kind"], kind)
-                rec, value = run_node(soft, f"dcc.{prefix}_run_script", self.srv.port, inputs={"code": "result = 7"},
-                                      out="result")
+                rec, value = run_node(
+                    soft, f"dcc.{prefix}_run_script", self.srv.port, inputs={"code": "result = 7"}, out="result"
+                )
                 self.assertEqual((rec["status"], value), ("ok", 7), rec.get("error"))
 
     def test_zbrush_is_released_at_the_end_of_the_run_not_between_verbs(self) -> None:
@@ -164,15 +177,16 @@ class MariScript(_FakeModules):
 
         projects = types.SimpleNamespace(
             current=lambda: Proj() if state["open"] else None,
-            close=lambda: (calls.append(("close",)), state.update(open=False)),
+            close=lambda ask=True: (calls.append(("close", ask)), state.update(open=False)),
             open=lambda key: (calls.append(("open", key)), state.update(open=True)),
             create=lambda name, mesh, a, b: (calls.append(("create", name, mesh)), state.update(open=True)),
             extract=lambda path: (calls.append(("extract", path)), types.SimpleNamespace(uuid=lambda: "u2"))[1],
-            archive=lambda name, path: calls.append(("archive", name, path)))
+            archive=lambda name, path: calls.append(("archive", name, path)),
+        )
         mari = types.ModuleType("mari")
         mari.projects = projects
         mari.geo = types.SimpleNamespace(current=lambda: Geo(), load=lambda p: calls.append(("geo.load", p)))
-        mari.images = types.SimpleNamespace(load=lambda p: calls.append(("images.load", p)))
+        mari.images = types.SimpleNamespace(open=lambda p: calls.append(("images.open", p)))
         mari.app = types.SimpleNamespace(version=lambda: types.SimpleNamespace(string=lambda: "test"))
         # The script starts its server on import inside Mari: the "already started" guard skips it.
         import builtins
@@ -187,25 +201,32 @@ class MariScript(_FakeModules):
         self.assertEqual(d({"action": "open", "path": "other"})["status"], "error")
         self.assertEqual(self.calls, [])
         self.assertEqual(d({"action": "open", "path": "C:/p/a.mra", "discard": True})["status"], "ok")
-        self.assertEqual(self.calls, [("close",), ("extract", "C:/p/a.mra"), ("open", "u2")])
+        self.assertEqual(self.calls, [("close", False), ("extract", "C:/p/a.mra"), ("open", "u2")])
         self.calls.clear()
         self.state["modified"] = False
         self.assertEqual(d({"action": "open", "mesh": "C:/p/chair.obj"})["status"], "ok")
-        self.assertEqual(self.calls, [("close",), ("create", "chair", "C:/p/chair.obj")])
+        self.assertEqual(self.calls, [("close", False), ("create", "chair", "C:/p/chair.obj")])
 
     def test_save_as_archives_then_reopens(self) -> None:
         d = self.bridge._dispatch
         self.assertEqual(d({"action": "save_as", "path": "C:/p/a.spp"})["status"], "error")
         target = str(self.tmp / "a.mra")
         self.assertEqual(d({"action": "save_as", "path": target})["status"], "ok")
-        self.assertEqual(self.calls, [("save", True), ("close",), ("archive", "chair_tex", target), ("open", "u1")])
+        self.assertEqual(self.calls, [("save", True), ("close", True), ("archive", "chair_tex", target), ("open", "u1")])
 
     def test_imports(self) -> None:
         d = self.bridge._dispatch
-        for kind, call in (("image", "images.load"), ("object", "geo.load"), ("version", "addVersion")):
+        for kind, call in (("image", "images.open"), ("object", "geo.load"), ("version", "addVersion")):
             self.assertEqual(d({"action": "import", "kind": kind, "path": "C:/p/chair_v2.obj"})["status"], "ok")
             self.assertEqual(self.calls[-1][0], call)
         self.assertEqual(d({"action": "import", "kind": "nope", "path": "C:/p/x"})["status"], "error")
+
+    def test_a_model_starts_the_project_when_none_is_open(self) -> None:
+        dispatch = self.bridge._dispatch
+        self.state["open"] = False
+        self.assertIn("modele", dispatch({"action": "import", "kind": "image", "path": "C:/p/a.exr"})["msg"])
+        self.assertEqual(dispatch({"action": "import", "kind": "object", "path": "C:/p/chair.obj"})["status"], "ok")
+        self.assertEqual(self.calls, [("create", "chair", "C:/p/chair.obj")])
 
     def test_run_needs_the_secret(self) -> None:
         self.check_run("mari.projects.current().name()", "chair_tex")
@@ -238,7 +259,7 @@ class ZBrushScript(unittest.TestCase):
 
         def press(button):
             calls.append((button, state["next"]))
-            if button in ("File:Save As", "Tool:Save"):
+            if button in ("File:Save As", "Tool:Save As"):
                 Path(state["next"]).write_text("x", encoding="utf-8")
             if button in ("File:Save As", "File:Open"):
                 state["last"] = state["next"]
@@ -253,6 +274,12 @@ class ZBrushScript(unittest.TestCase):
         zbc.update = lambda redraw_ui=True: None
         self.ns = _load_zbrush_plugin(zbc)
         self.ns["_ZBRUSH_AVAILABLE"] = True
+
+        def press_with_path(button: str, path: str) -> None:
+            state["next"] = path
+            press(button)
+
+        self.ns["_press_with_path"] = press_with_path
         self.state = state
 
     def tearDown(self) -> None:
@@ -276,13 +303,13 @@ class ZBrushScript(unittest.TestCase):
         self.assertEqual(d({"action": "save_as", "path": zpr, "copy": True})["status"], "error")
         self.assertEqual(d({"action": "save_as", "path": zpr})["status"], "ok")
         self.assertEqual(d({"action": "save_as", "path": ztl})["status"], "ok")
-        self.assertEqual(self.calls[-1][0], "Tool:Save")
+        self.assertEqual(self.calls[-1][0], "Tool:Save As")
         mesh = self.tmp / "retopo.obj"
         mesh.write_text("x", encoding="utf-8")
         self.assertEqual(d({"action": "import", "kind": "mesh", "path": str(mesh)})["status"], "ok")
         self.assertEqual(self.calls[-1], ("Tool:Import", str(mesh)))
         self.assertEqual(d({"action": "import", "kind": "tool", "path": str(mesh)})["status"], "ok")
-        self.assertEqual(self.calls[-1][0], "Tool:Load")
+        self.assertEqual(self.calls[-1][0], "Tool:Load Tool")
 
     def test_run_needs_the_secret(self) -> None:
         d = self.ns["_dispatch"]
@@ -318,9 +345,11 @@ class DesignerScript(_FakeModules):
             loadUserPackage=lambda p: (calls.append(("load", p)), Pkg(p))[1],
             savePackage=lambda k: calls.append(("save", k.path)),
             savePackageAs=lambda k, p: calls.append(("save_as", k.path, p)),
-            getUserPackages=lambda: [pkg])
-        app = types.SimpleNamespace(getPackageMgr=lambda: mgr,
-                                    getQtForPythonUIMgr=lambda: types.SimpleNamespace(getCurrentGraph=lambda: graph))
+            getUserPackages=lambda: [pkg],
+        )
+        app = types.SimpleNamespace(
+            getPackageMgr=lambda: mgr, getQtForPythonUIMgr=lambda: types.SimpleNamespace(getCurrentGraph=lambda: graph)
+        )
         sd = types.ModuleType("sd")
         sd.getContext = lambda: types.SimpleNamespace(getSDApplication=lambda: app)
         api = types.ModuleType("sd.api")
@@ -328,12 +357,21 @@ class DesignerScript(_FakeModules):
         res.EmbedMethod = types.SimpleNamespace(Linked="linked")
         bitmap = types.ModuleType("sd.api.sdresourcebitmap")
         bitmap.SDResourceBitmap = types.SimpleNamespace(
-            sNewFromFile=lambda k, p, m: calls.append(("bitmap", k.path, p, m)))
+            sNewFromFile=lambda k, p, m: calls.append(("bitmap", k.path, p, m))
+        )
         scene = types.ModuleType("sd.api.sdresourcescene")
         scene.SDResourceScene = types.SimpleNamespace(
-            sNewFromFile=lambda k, p, m: calls.append(("scene", k.path, p, m)))
-        self.load({"sd": sd, "sd.api": api, "sd.api.sdresource": res, "sd.api.sdresourcebitmap": bitmap,
-                   "sd.api.sdresourcescene": scene})
+            sNewFromFile=lambda k, p, m: calls.append(("scene", k.path, p, m))
+        )
+        self.load(
+            {
+                "sd": sd,
+                "sd.api": api,
+                "sd.api.sdresource": res,
+                "sd.api.sdresourcebitmap": bitmap,
+                "sd.api.sdresourcescene": scene,
+            }
+        )
 
     def test_open_save_save_as_import(self) -> None:
         d = self.bridge._dispatch
@@ -342,8 +380,10 @@ class DesignerScript(_FakeModules):
         self.assertEqual(d({"action": "save"})["project"], "C:/p/current.sbs")
         target = str(self.tmp / "out" / "wood_v2.sbs")
         self.assertEqual(d({"action": "save_as", "path": target})["status"], "ok")
-        self.assertEqual(self.calls[:3], [("load", str(self.sbs)), ("save", "C:/p/current.sbs"),
-                                          ("save_as", "C:/p/current.sbs", target)])
+        self.assertEqual(
+            self.calls[:3],
+            [("load", str(self.sbs)), ("save", "C:/p/current.sbs"), ("save_as", "C:/p/current.sbs", target)],
+        )
         self.assertEqual(d({"action": "import", "kind": "bitmap", "path": str(self.sbs)})["status"], "ok")
         self.assertEqual(self.calls[-1], ("bitmap", "C:/p/current.sbs", str(self.sbs), "linked"))
         self.assertEqual(d({"action": "import", "kind": "mesh", "path": str(self.sbs)})["status"], "ok")
@@ -365,8 +405,9 @@ class MarvelousNodes(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="flux_mvd_plus_"))
         box = self.tmp / "flux_marvelous_bridge"
         box.mkdir()
-        self._env = mock.patch.dict(os.environ, {"FLUX_MD_MAILBOX_ROOT": str(self.tmp),
-                                                 "FLUX_BRIDGE_SECRET_FILE": str(self.tmp / "secret.txt")})
+        self._env = mock.patch.dict(
+            os.environ, {"FLUX_MD_MAILBOX_ROOT": str(self.tmp), "FLUX_BRIDGE_SECRET_FILE": str(self.tmp / "secret.txt")}
+        )
         self._env.start()
         self.requests, self.stop = [], threading.Event()
 
@@ -375,7 +416,7 @@ class MarvelousNodes(unittest.TestCase):
             tmp.write_text(json.dumps({"time": time.time(), "pid": os.getpid(), "version": "MD"}), encoding="utf-8")
             try:
                 os.replace(tmp, box / "alive.json")
-            except PermissionError:     # Windows: the client is reading it, skip a beat like the real bridge
+            except PermissionError:  # Windows: the client is reading it, skip a beat like the real bridge
                 pass
 
         def serve():
@@ -440,13 +481,16 @@ class MarvelousScript(unittest.TestCase):
         d = self.ns["_dispatch"]
         self.assertEqual(d({"action": "open", "path": "C:/p/a.zprj"})["status"], "error")
         self.assertEqual(self.calls, [])
-        self.assertEqual(d({"action": "open", "config": {"path": "C:/p/a.zprj"}, "discard": True})["project"],
-                         "C:/p/a.zprj")
+        self.assertEqual(
+            d({"action": "open", "config": {"path": "C:/p/a.zprj"}, "discard": True})["project"], "C:/p/a.zprj"
+        )
         self.assertEqual(d({"action": "save"})["project"], "C:/p/dress_v003.zprj")
         target = str(self.tmp / "out" / "dress.zprj").replace(chr(92), "/")
         self.assertEqual(d({"action": "save_as", "path": target})["status"], "ok")
-        self.assertEqual(self.calls, [("import", "C:/p/a.zprj"), ("export", "zprj", "C:/p/dress_v003.zprj"),
-                                      ("export", "zprj", target)])
+        self.assertEqual(
+            self.calls,
+            [("import", "C:/p/a.zprj"), ("export", "zprj", "C:/p/dress_v003.zprj"), ("export", "zprj", target)],
+        )
         self.ns["_project"] = lambda: ("", "")
         self.assertIn("mvdSaveAs", d({"action": "save"})["msg"])
 

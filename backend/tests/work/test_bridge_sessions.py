@@ -78,12 +78,12 @@ class BridgeSessions(unittest.TestCase):
         save.assert_called_once_with("P:/w001.psd", ".psd", None)
 
     def test_every_software_with_a_bridge_has_a_session_of_its_scene_type(self) -> None:
-        for software in set(SOFTWARE_EXTS) - {"maya", "houdini", "blender", "nuke", "photoshop"}:
+        for software in set(SOFTWARE_EXTS) - {"maya", "houdini", "nuke", "photoshop"}:
             session = bridge_session(software)
             assert isinstance(session, BridgeSession)
             self.assertEqual(session.ext, SOFTWARE_EXTS[software][0], software)
         with self.assertRaises(SessionError):
-            bridge_session("blender")
+            bridge_session("cinema4d")
 
     def test_an_empty_project_is_made_in_the_software(self) -> None:
         with self.assertRaises(SessionError):

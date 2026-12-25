@@ -21,6 +21,11 @@ test('a file no software reads, or with nothing open, has no target', () => {
   assert.deepEqual(softs('a.ma', {}), [])
 })
 
+test('a link is offered like the file it names', () => {
+  assert.deepEqual(softs('a_live.abc.link'), softs('a_live.abc'))
+  assert.deepEqual(softs('a_live.png.link', { Blender: { connected: true } }), ['Blender', 'Photoshop'])
+})
+
 test('exchange formats go to both', () => {
   for (const ext of ['fbx', 'abc', 'obj']) {
     assert.deepEqual([...new Set(softs(`a.${ext}`))], ['Houdini', 'Maya'])

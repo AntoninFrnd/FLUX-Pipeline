@@ -34,6 +34,7 @@ import { flowsApi } from '../api/flows'
 import { GeneratedPublishPanel } from './tool_pages/GeneratedPublishPanel'
 import { TextureMapTable, mapParams as buildMapParams } from './publisher/TextureMapTable'
 import { PublishDestination } from './publisher/PublishDestination'
+import { PublishSteps } from './publisher/PublishSteps'
 import { publishedMessage } from './publisher/publishedMessage'
 import { ShotElementPicker } from './publisher/ShotElementPicker'
 import { useShotElements } from './publisher/useShotElements'
@@ -223,6 +224,7 @@ const EXPORT_FORMATS_BY_DCC: Record<string, string[]> = {
   Painter:   ['.png', '.exr', '.tga', '.tif', '.jpg'],
   Mari:      ['.tif', '.exr', '.png', '.tga', '.jpg'],
   ZBrush:    ['.ztl', '.obj', '.fbx'],
+  Blender:   ['.blend', '.usd', '.abc', '.fbx', '.obj', '.glb'],
   // Designer: the format of the graph output maps (.sbsar / .sbs are options).
   Designer:  ['.png', '.exr', '.tif', '.tga', '.jpg'],
   Marvelous: ['.abc', '.obj', '.fbx', '.usd', '.glb', '.zprj'],
@@ -246,6 +248,7 @@ const DCC_PING_KEY: Record<string, string> = {
   Photoshop: 'photoshop',
   Designer:  'substance_designer',
   Marvelous: 'marvelous',
+  Blender:   'blender',
 }
 
 // Designer: one graph = "<package path>::<graph id>", one output = "<graph key>::<output id>".
@@ -795,6 +798,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const [zbrushVersion, setZbrushVersion]     = useState<string | null>(null)
   const [zbrushChecking, setZbrushChecking]   = useState(false)
   const [zbrushPluginInstalled, setZbrushPluginInstalled] = useState<boolean | null>(null)
+  const [blenderScope, setBlenderScope] = useSessionState<'all' | 'selected'>(PUB + 'blenderScope', 'all')
   // Per-format ZBrush export options, rendered via <ExportOptions> in the right
   // panel like Maya/Houdini. Reset to the format defaults when the format changes.
   const [zbrushExportOpts, setZbrushExportOpts] = useSessionState<Record<string, unknown>>(PUB + 'zbrushExportOpts',
@@ -907,7 +911,10 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   }, [])
   const usdContribution = mode === 'asset' ? usdDepartments[sel.step] : usdShotDepartments[sel.step]
   // FLUX writes the layered USD by default for a step that has a department.
-  const usdLayers = (fluxWriter ?? !!usdContribution) && !!usdContribution
+  // In a shot, Houdini writes the lights and the cameras itself: the chosen node, below its last Layer Break.
+  const isHoudiniNode = dcc === 'Houdini' && mode === 'shot' && sel.step !== 'anim'
+  const usdLayers = (fluxWriter ?? !!usdContribution) && !!usdContribution && !isHoudiniNode
+  const isPresetChosen = usdLayers || (isHoudiniNode && !!usdContribution && fluxWriter !== false)
   const usdInclude = usdContribution?.include
     ?? { geo: true, skel: true, anim: true, weights: true, uv: true }
   // USD preset FLUX writes for this task (ADR 0034): its own options, its own listing.
@@ -1259,7 +1266,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
   const ANIM_EXTS = ['.abc', '.fbx', '.usd', '.usda', '.usdc']
   // model / rig / look presets are a rest state: no frame range (2026-09-26).
-  const animCapable = (dcc === 'Maya' || dcc === 'Houdini') && ANIM_EXTS.includes(exportExt)
+  const animCapable = (dcc === 'Maya' || dcc === 'Houdini' || dcc === 'Blender') && ANIM_EXTS.includes(exportExt)
     && !(usdPreset && !ANIMATED_PRESETS.has(usdPreset))
   const seqCapable = (dcc === 'Houdini' && !animCapable && !['.hip', '.hiplc', '.hipnc'].includes(exportExt))
     || (dcc === 'Nuke' && exportExt !== '.nk')
@@ -1448,11 +1455,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         if (department === 'anim') { await publishElements('houdini', selected); return }
         if (department) { await publishDepartment('houdini', department, selected); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
-          // The cameras and the lights of a shot are named after their step.
-          const assetName = mode === 'shot' ? sel.step : formatToken(sel.name)
           const res = await api.exportHoudiniLightUsd({
             project_name: project,
-            asset:        assetName,
+            asset:        formatToken(sel.name),
             filename,
             fmt:          exportExt.replace('.', ''),
             frame_start:  animOn ? frameStart : undefined,
@@ -1503,6 +1508,22 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         setZbrushConnected(false)
         setZbrushVersion(null)
         window.electronAPI?.windowMinimize()
+      } else if (dcc === 'Blender') {
+        if (!bridgeStatus.connected) {
+          toast.error(tr('Blender non connecté : installe le bridge (bouton Plug de Blender dans la barre de gauche), puis relance Blender',
+                         'Blender not connected: install the bridge (Plug button of Blender in the left bar), then restart Blender'))
+          return
+        }
+        const res = await api.publishBlender({
+          project_name: project,
+          filename,
+          extension:    exportExt,
+          selected:     blenderScope === 'selected',
+          frames:       animOn ? [frameStart, frameEnd] : undefined,
+          description:  description || undefined,
+          user:         settings?.username ?? undefined,
+        })
+        toast.success(publishedMessage(tr, filename, exportExt, res.version_str))
       } else if (dcc === 'Nuke') {
         if (!bridgeStatus.connected) {
           toast.error(tr('Nuke non connecté : lance le serveur FLUX dans Nuke (menu FLUX)', 'Nuke not connected: start the FLUX server in Nuke (FLUX menu)'))
@@ -1721,7 +1742,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     project, mode, buildFilename, createNewTokens, dcc,
     exportExt, ropNodePath, isSequence, animRange, animCapable, seqCapable, frameStart, frameEnd, frameStep,
     description, settings?.username, sourcePath, localFiles, autoGroup, txOnly, nameOverride,
-    zbrushConnected, zbrushExportOpts,
+    zbrushConnected, zbrushExportOpts, blenderScope,
     bridgeStatus.connected, nukeExportOpts, psExportOpts, painterOpts, mariOpts, texItems, texChecked,
     designerOpts, designerGraphs, graphChecked, outputChecked, marvelousOpts, marvelousFormats,
     mapRows, mapChecked, mapOpts, painterChannels, channelRows,
@@ -2118,7 +2139,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
               </div>
             )}
 
-            {/* Source: only what the artist has to act on (instance, ROP node, local file). */}
+            <PublishSteps software={dcc} />
+
+            {/* Source: only what the artist has to act on (instance, Houdini node, local file). */}
             {(dcc === 'Maya' && mayaConnected) && instanceChooser}
             {dcc === 'Houdini' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -2126,8 +2149,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 <input
                   value={ropNodePath}
                   onChange={e => setRopNodePath(e.target.value)}
-                  placeholder={tr('Node ROP (rempli depuis la sélection)', 'ROP node (filled from the selection)')}
-                  title={tr('Node ROP exporté, ex. /out/rop_alembic1', 'Exported ROP node, e.g. /out/rop_alembic1')}
+                  placeholder={tr('Node à publier (rempli depuis la sélection)', 'Node to publish (filled from the selection)')}
+                  title={tr('Le node publié, ex. /obj/geo1/OUT', 'The published node, e.g. /obj/geo1/OUT')}
                   style={{
                     width: '100%', height: 28,
                     background: 'var(--bg-deep)', border: '1px solid var(--rule-2)',
@@ -2351,7 +2374,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {presetEntries(mode === 'asset' ? usdDepartments : usdShotDepartments).map(([task, info]) => (
                   <Pill key={task}
-                    active={usdLayers && sel.step === task
+                    active={isPresetChosen && sel.step === task
                       && ['.usd', '.usda', '.usdc'].includes(exportExt)}
                     style={{ cursor: 'pointer' }}>
                     <span title={tr(info.what, info.whatEn ?? info.what)}
@@ -2364,7 +2387,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   </Pill>
                 ))}
                 {/* custom: the DCC writes the file with every one of its USD options. */}
-                <Pill active={!usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)} style={{ cursor: 'pointer' }}>
+                <Pill active={!isPresetChosen && ['.usd', '.usda', '.usdc'].includes(exportExt)} style={{ cursor: 'pointer' }}>
                   <span title={tr(`${dcc} écrit le fichier avec toutes ses options d'export USD (animation comprise)`, `${dcc} writes the file with all of its USD export options (animation included)`)}
                     onClick={() => { setExportExt('.usd'); setFluxWriter(false) }}>
                     custom
@@ -2494,6 +2517,21 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 values={zbrushExportOpts}
                 onChange={(k, v) => setZbrushExportOpts(prev => ({ ...prev, [k]: v }))}
               />
+            </div>
+          )}
+
+          {/* A .blend is always the whole scene. */}
+          {dcc === 'Blender' && exportExt !== '.blend' && (
+            <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
+              <SecTitle>{tr('CONTENU', 'CONTENT')}</SecTitle>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <Pill active={blenderScope === 'all'} style={{ cursor: 'pointer' }}>
+                  <span onClick={() => setBlenderScope('all')}>{tr('Toute la scène', 'Whole scene')}</span>
+                </Pill>
+                <Pill active={blenderScope === 'selected'} style={{ cursor: 'pointer' }}>
+                  <span onClick={() => setBlenderScope('selected')}>{tr('Sélection', 'Selection')}</span>
+                </Pill>
+              </div>
             </div>
           )}
 

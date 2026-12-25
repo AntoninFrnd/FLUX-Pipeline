@@ -369,7 +369,7 @@ def publish_houdini_rop(
     if not is_scene and rop_node_path is None:
         selected = (client or houdini_client).state().get("selected_nodes", [])
         if not selected:
-            return {"ok": False, "error": "No ROP node selected in Houdini"}
+            return {"ok": False, "error": "Sélectionne dans Houdini le node à publier"}
         rop_node_path = selected[0]
     is_sequence = is_sequence and not is_scene
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from flux_naming.constants import LIVE_LABEL
 from flux_naming.naming import get_base_name
 from flux_runtime.logs import get_logger
 
@@ -13,6 +14,7 @@ from flux_importer.infrastructure.project_files import is_inside
 log = get_logger(__name__)
 
 INFO_KEYS = ("version", "date", "time", "modification", "user")
+_USD_SUFFIXES = (".usd", ".usda", ".usdc")
 
 
 class FileBrowser:
@@ -50,6 +52,7 @@ class FileBrowser:
         newest = entries[0]
         for key in INFO_KEYS:
             info[key] = newest.get(key, "")
+        info["outside"] = _outside_edits(file_path.name, entries)
         return info
 
     def _entries_of(self, folder: Path, base: str, logs_cache: LogsCache | None) -> list[ModifLogEntry]:
@@ -64,3 +67,17 @@ class FileBrowser:
             if str(entry.get("name", "")).startswith(base):
                 matching.append(entry)
         return matching
+
+
+def _outside_edits(file_name: str, entries: list[ModifLogEntry]) -> object:
+    """What a USD file touches outside its department: the note of its version, the newest one for a live file."""
+    path = Path(file_name)
+    if path.suffix not in _USD_SUFFIXES:
+        return []
+    version = path.stem.rpartition("_")[2]
+    if version == LIVE_LABEL:
+        return entries[0].get("outside", [])
+    for entry in entries:
+        if entry.get("version") == version:
+            return entry.get("outside", [])
+    return []

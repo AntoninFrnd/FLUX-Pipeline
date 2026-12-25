@@ -59,10 +59,12 @@ class PortBusyAtStartupTest(unittest.TestCase):
         self.assertIsNone(self.mod._server_sock)
         self.zbc.add_subpalette.assert_any_call("ZPlugin:FLUX Bridge", title_mode=0)
 
-        with mock.patch.object(self.mod, "_start_bg_responder"), \
-             mock.patch.object(self.mod, "_autosave_ztl"), \
-             mock.patch.object(self.mod, "_focus_flux_window"), \
-             mock.patch.object(self.mod, "_focus_zbrush_window"):
+        with (
+            mock.patch.object(self.mod, "_start_bg_responder"),
+            mock.patch.object(self.mod, "_autosave_ztl"),
+            mock.patch.object(self.mod, "_focus_flux_window"),
+            mock.patch.object(self.mod, "_focus_zbrush_window"),
+        ):
             # Still busy: a clear note, no freeze.
             self.mod._on_publish_click()
             self.zbc.show_note.assert_called_once()
@@ -79,6 +81,7 @@ class PortBusyAtStartupTest(unittest.TestCase):
         # ping says "publishing" so FLUX opens its Publisher page.
         import json
         import tempfile
+
         tmp = tempfile.mkdtemp()
         self.addCleanup(__import__("shutil").rmtree, tmp, True)
         out = os.path.join(tmp, "a_FLUX_TMP.ztl")
@@ -86,8 +89,10 @@ class PortBusyAtStartupTest(unittest.TestCase):
         tool = {"path": "C:/art/John_Sculpt_v003.ztl"}
         self.zbc.get_tool_path.side_effect = lambda tid: tool["path"]
         self.zbc.set_tool_path.side_effect = lambda tid, p: tool.__setitem__("path", p)
+        self.zbc.set_next_filename.side_effect = lambda p: tool.__setitem__("path", p)
         self.zbc.press.side_effect = lambda item: (
-            open(tool["path"], "wb").write(b"ztl") if item == "Tool:Save" and tool["path"].startswith(tmp) else None)
+            open(tool["path"], "wb").write(b"ztl") if item == "Tool:Save As" else None
+        )
         for payload, expected in (
             ({"action": "ping"}, {"status": "ok", "version": "ZBrush 2026", "publishing": True}),
             ({"action": "export_ztl", "path": out}, {"status": "ok", "path": out}),
@@ -107,16 +112,31 @@ class PortBusyAtStartupTest(unittest.TestCase):
         # The artist's own tool path is restored after the export.
         self.assertEqual(tool["path"], "C:/art/John_Sculpt_v003.ztl")
 
-    def test_fbx_export_goes_through_native_tool_export(self):
-        # The FBX plugin's own Export button opens a Windows dialog: never pressed.
+    def test_fbx_export_answers_the_dialog_of_the_plugin(self):
         import itertools
-        with mock.patch("time.time", side_effect=itertools.count(0, 5)):
-            resp = self.mod._dispatch({"action": "export_fbx", "path": "C:/nowhere/x.fbx", "options": {}})
-        self.zbc.set_next_filename.assert_called_with("C:/nowhere/x.fbx")
-        self.zbc.press.assert_any_call("Tool:Export")
-        self.assertNotIn(mock.call("Zplugin:FBX ExportImport:Export"), self.zbc.press.call_args_list)
-        self.assertEqual(resp["status"], "error")      # nothing written -> clear error
+
+        with (
+            mock.patch.object(self.mod, "_press_with_path") as press,
+            mock.patch("time.time", side_effect=itertools.count(0, 5)),
+        ):
+            resp = self.mod._dispatch(
+                {"action": "export_fbx", "path": "C:/nowhere/x.fbx", "options": {"scope": "visible", "triangles": True}}
+            )
+        press.assert_called_once_with("Zplugin:FBX ExportImport:Export", "C:/nowhere/x.fbx")
+        self.zbc.press.assert_any_call("Zplugin:FBX ExportImport:Visible")
+        self.zbc.set.assert_any_call("Zplugin:FBX ExportImport:Tris", 1)
+        self.assertEqual(resp["status"], "error")  # nothing written -> clear error
         self.assertIn("FBX", resp["msg"])
+
+    def test_fbx_import_uses_the_plugin_and_obj_the_native_button(self):
+        with (
+            mock.patch.object(self.mod, "_press_with_path") as press,
+            mock.patch("os.path.isfile", return_value=True),
+        ):
+            self.mod._dispatch({"action": "import", "path": "C:/in/a.fbx"})
+            self.mod._dispatch({"action": "import", "path": "C:/in/a.obj"})
+        press.assert_called_once_with("Zplugin:FBX ExportImport:Import", "C:/in/a.fbx")
+        self.zbc.press.assert_called_with("Tool:Import")
 
 
 if __name__ == "__main__":

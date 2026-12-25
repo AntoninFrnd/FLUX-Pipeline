@@ -61,7 +61,7 @@ class CloseInstance(unittest.TestCase):
         with self.assertRaises(ValueError):
             dcc_process.close_instance("Maya", 48884)
         with self.assertRaises(ValueError):
-            dcc_process.close_instance("Blender", 7001)
+            dcc_process.close_instance("Cinema4D", 7001)
 
 
 if __name__ == "__main__":

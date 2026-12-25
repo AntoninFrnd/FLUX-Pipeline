@@ -111,58 +111,89 @@ _log(f"sys.version={sys.version!r}")
 _log(f"current thread={threading.current_thread().name}  pid={os.getpid()}")
 
 
-# ── OBJ export helpers ────────────────────────────────────────────────────────
+# ── FBX plugin ────────────────────────────────────────────────────────────────
+# FBX goes through ZBrush's own FBX ExportImport plugin. The native Tool:Export and
+# Tool:Import wait for an options panel nobody answers. The plugin asks for the file in
+# a Windows dialog instead: the bridge types the path there and confirms.
 
+_FBX_PALETTE = "Zplugin:FBX ExportImport"
+_FBX_SCOPES = {"all": "All", "selected": "Selected", "visible": "Visible"}
+_FBX_SWITCHES = {"smooth_normals": "SNormals", "triangles": "Tris", "layers": "Layers"}
 
-def _apply_obj_options(options: dict[str, Any]) -> None:
-    if "uvs" in options:
-        with contextlib.suppress(Exception):
-            zbc.set_slider("Tool:Export:Mrg", 1 if options["uvs"] else 0)
-    if "flip_v" in options:
-        with contextlib.suppress(Exception):
-            zbc.set_slider("Tool:Export:Flp", 1 if options["flip_v"] else 0)
-    if "groups" in options:
-        with contextlib.suppress(Exception):
-            zbc.set_slider("Tool:Export:Grp", 1 if options["groups"] else 0)
-    if "materials" in options:
-        with contextlib.suppress(Exception):
-            zbc.set_slider("Tool:Export:Mat", 1 if options["materials"] else 0)
-    scope = options.get("scope", "selected")
-    if scope == "all":
-        with contextlib.suppress(Exception):
-            zbc.press("Tool:Export:All")
-    elif scope == "visible":
-        with contextlib.suppress(Exception):
-            zbc.press("Tool:Export:Visible")
-    # "selected" is ZBrush's default — no button press needed
-
-
-# ── FBX export helpers ────────────────────────────────────────────────────────
-
-_FBX_VERSION_MAP = {"2019": 1, "2020": 2, "2022": 3}
+_DIALOG_CLASS = "#32770"
+_DIALOG_POLL_MS = 300
+_WM_SETTEXT = 0x000C
+_WM_COMMAND = 0x0111
+_OK_BUTTON = 1
+_NO_BUTTON = 7
 
 
 def _apply_fbx_options(options: dict[str, Any]) -> None:
-    if "fbx_version" in options:
-        ver_idx = _FBX_VERSION_MAP.get(str(options["fbx_version"]), 1)
-        with contextlib.suppress(Exception):
-            zbc.set_slider("FBXExportImport:FBXVersion", ver_idx)
-    if "animation" in options:
-        with contextlib.suppress(Exception):
-            zbc.set_slider("FBXExportImport:AnimExportGrp:ExportAnim", 1 if options["animation"] else 0)
-    if "materials" in options:
-        with contextlib.suppress(Exception):
-            zbc.set_slider("FBXExportImport:MatExportGrp:ExportMat", 1 if options["materials"] else 0)
-    scope = options.get("scope", "all")
-    _FBX_SCOPE_BUTTONS = {
-        "all": f"{_FBX_PALETTE}:All",
-        "selected": f"{_FBX_PALETTE}:Selected",
-        "visible": f"{_FBX_PALETTE}:Visible",
-    }
-    btn = _FBX_SCOPE_BUTTONS.get(scope)
-    if btn:
-        with contextlib.suppress(Exception):
-            zbc.press(btn)
+    zbc.press(f"{_FBX_PALETTE}:{_FBX_SCOPES.get(str(options.get('scope')), 'All')}")
+    for key, item in _FBX_SWITCHES.items():
+        if key in options:
+            zbc.set(f"{_FBX_PALETTE}:{item}", 1 if options[key] else 0)
+
+
+def _press_with_path(button: str, path: str) -> None:
+    """Press a button that asks questions in Windows dialogs, and answer them: *path* where a
+    file is asked, no to "save changes?" (FLUX asked the artist before).
+
+    press() only returns once the dialogs are closed, so a timer of the same thread answers."""
+    if sys.platform != "win32":
+        raise RuntimeError("cette action de ZBrush passe par FLUX sous Windows seulement")
+    import ctypes  # noqa: PLC0415  Windows only
+    from ctypes import wintypes  # noqa: PLC0415  Windows only
+
+    user32 = ctypes.WinDLL("user32")
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPCWSTR]
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
+    user32.SetTimer.restype = ctypes.c_size_t
+    user32.KillTimer.argtypes = [wintypes.HWND, ctypes.c_size_t]
+    window_callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    timer_callback = ctypes.WINFUNCTYPE(None, wintypes.HWND, wintypes.UINT, ctypes.c_size_t, wintypes.DWORD)
+    thread_id = ctypes.WinDLL("kernel32").GetCurrentThreadId()
+    answered: set[int] = set()
+
+    def visible(windows: list[int], class_name: str) -> list[int]:
+        kept: list[int] = []
+        name = ctypes.create_unicode_buffer(64)
+        for window in windows:
+            user32.GetClassNameW(wintypes.HWND(window), name, 64)
+            if name.value == class_name and user32.IsWindowVisible(wintypes.HWND(window)):
+                kept.append(window)
+        return kept
+
+    def listed(enumerate_windows: Any, parent: Any) -> list[int]:
+        windows: list[int] = []
+
+        def add(window: int, _param: int) -> bool:
+            windows.append(window)
+            return True
+
+        enumerate_windows(parent, window_callback(add), 0)
+        return windows
+
+    def answer(*_timer: Any) -> None:
+        for dialog in visible(listed(user32.EnumThreadWindows, thread_id), _DIALOG_CLASS):
+            if dialog in answered:
+                continue
+            fields = visible(listed(user32.EnumChildWindows, wintypes.HWND(dialog)), "Edit")
+            if fields:
+                answered.add(dialog)
+                user32.SendMessageW(fields[0], _WM_SETTEXT, 0, os.path.normpath(path))
+                user32.PostMessageW(dialog, _WM_COMMAND, _OK_BUTTON, 0)
+            elif user32.GetDlgItem(wintypes.HWND(dialog), _NO_BUTTON):
+                answered.add(dialog)
+                user32.PostMessageW(dialog, _WM_COMMAND, _NO_BUTTON, 0)
+
+    on_timer = timer_callback(answer)
+    timer = user32.SetTimer(None, 0, _DIALOG_POLL_MS, on_timer)
+    try:
+        zbc.press(button)
+    finally:
+        user32.KillTimer(None, timer)
 
 
 # ── Command dispatcher ────────────────────────────────────────────────────────
@@ -246,7 +277,7 @@ def _zb_press_file(button: str, path: str) -> None:
 
 
 def _do_open(cmd: dict[str, Any]) -> dict[str, Any]:
-    """.zpr = the whole project (File:Open, replaces the scene); .ztl = a tool added (Tool:Load).
+    """.zpr = the whole project (File:Open, replaces the scene); .ztl = a tool added (Tool:Load Tool).
     ZBrush does not tell whether the project is modified: a .zpr needs discard_changes."""
     global _last_project
     path, discard = str(cmd.get("path") or ""), bool(cmd.get("discard"))
@@ -265,10 +296,11 @@ def _do_open(cmd: dict[str, Any]) -> dict[str, Any]:
     def fn() -> dict[str, Any]:
         global _last_project
         if low.endswith(".zpr"):
-            _zb_press_file("File:Open", path)
+            zbc.set_next_filename(path)
+            _press_with_path("File:Open", path)
             _last_project = path.replace("\\", "/")
         else:
-            _zb_press_file("Tool:Load", path)
+            _zb_press_file("Tool:Load Tool", path)
         return {"status": "ok", "project": path}
 
     return _verb(fn)
@@ -320,7 +352,10 @@ def _do_import(cmd: dict[str, Any]) -> dict[str, Any]:
         return {"status": "error", "msg": f"import : kind inconnu {kind} (mesh, tool)"}
 
     def fn() -> dict[str, Any]:
-        _zb_press_file("Tool:Import" if kind == "mesh" else "Tool:Load", path)
+        if path.lower().endswith(".fbx"):
+            _press_with_path(f"{_FBX_PALETTE}:Import", path)
+        else:
+            _zb_press_file("Tool:Import" if kind == "mesh" else "Tool:Load Tool", path)
         return {"status": "ok"}
 
     return _verb(fn)
@@ -371,13 +406,10 @@ def _dispatch(cmd: dict[str, Any]) -> dict[str, Any]:
 
     elif action == "export_obj":
         path = cmd.get("path", "")
-        options = cmd.get("options", {})
         if not path:
             return {"status": "error", "msg": "Missing path"}
         try:
-            _apply_obj_options(options)
-            zbc.set_next_filename(path)
-            zbc.press("Tool:Export")
+            _zb_press_file("Tool:Export", path)
             return _written(path, "OBJ")
         except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"status": "error", "msg": str(exc)}
@@ -388,22 +420,13 @@ def _dispatch(cmd: dict[str, Any]) -> dict[str, Any]:
         if not path:
             return {"status": "error", "msg": "Missing path"}
         try:
-            # Native Tool:Export picks the exporter from the extension
-            # (ZData/3DFileFormats/EXP_FBX_fbx.zsc) and honours set_next_filename.
-            # The FBX ExportImport plugin's own Export button asks for a path in a
-            # Windows dialog instead, so the publish never ran by itself.
             _apply_fbx_options(options)
-            zbc.set_next_filename(path)
-            zbc.press("Tool:Export")
+            _press_with_path(f"{_FBX_PALETTE}:Export", path)
             return _written(path, "FBX", wait=15.0)
         except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
             return {"status": "error", "msg": str(exc)}
 
     return {"status": "error", "msg": f"Unknown action: {action}"}
-
-
-# FBX export options live in the FBX ExportImport plugin (Zplugin palette).
-_FBX_PALETTE = "Zplugin:FBX ExportImport"
 
 
 def _written(path: str, label: str, wait: float = 3.0) -> dict[str, Any]:
@@ -419,26 +442,19 @@ def _written(path: str, label: str, wait: float = 3.0) -> dict[str, Any]:
 
 
 def _save_tool_to(path: str) -> None:
-    """Save the active tool as .ztl at *path* (official SDK pattern: set_tool_path
-    then Tool:Save). set_next_filename is ignored by Tool:Save once the tool has a
-    path: ZBrush then overwrote the artist's own .ztl. The tool path is restored
-    afterwards so the artist's next save still goes to their own file."""
-    tid = zbc.get_active_tool_index()
-    old = zbc.get_tool_path(tid)
+    """Save the active tool as .ztl at *path*. Tool:Save would overwrite the artist's own
+    file or stop on a message, only Tool:Save As takes a new path. The tool then gets its
+    own path back, so the artist's next save still goes to their file."""
+    tool = zbc.get_active_tool_index()
+    artist_path = zbc.get_tool_path(tool)
     try:
-        for candidate in (path, path.replace("\\", "/")):
-            zbc.set_tool_path(tid, candidate)
-            zbc.press("Tool:Save")
-            if os.path.isfile(path):
-                return
-            _log(f"Tool:Save did not write {candidate!r}")
+        _zb_press_file("Tool:Save As", path)
     finally:
         try:
-            if old:
-                zbc.set_tool_path(tid, old)
+            zbc.set_tool_path(tool, artist_path)
             zbc.update(redraw_ui=True)
         except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
-            _log(f"Restoring tool path {old!r} failed: {exc!r}")
+            _log(f"Restoring tool path {artist_path!r} failed: {exc!r}")
 
 
 # ── Server socket singleton ───────────────────────────────────────────────────

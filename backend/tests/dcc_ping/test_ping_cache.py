@@ -46,7 +46,7 @@ class PingCache(unittest.TestCase):
     def test_unknown_dcc_is_400(self):
         from fastapi import HTTPException
         with self.assertRaises(HTTPException):
-            asyncio.run(dcc_router.ping_dcc("blender"))
+            asyncio.run(dcc_router.ping_dcc("cinema4d"))
 
 
 if __name__ == "__main__":

@@ -102,9 +102,9 @@ class LegacyDccNameApi(unittest.TestCase):
             self.assertFalse(self.mgr.is_connected("Maya"))
 
     def test_unknown_dcc_name_is_safe(self):
-        self.assertFalse(self.mgr.connect("Blender"))
-        self.assertFalse(self.mgr.is_connected("Blender"))
-        self.assertIsNone(self.mgr.send_command_safe("Blender", "x"))
+        self.assertFalse(self.mgr.connect("Cinema4D"))
+        self.assertFalse(self.mgr.is_connected("Cinema4D"))
+        self.assertIsNone(self.mgr.send_command_safe("Cinema4D", "x"))
 
     def test_known_dccs_reverse_maps_ports(self):
         port = self.server.port

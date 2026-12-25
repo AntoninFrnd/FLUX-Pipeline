@@ -23,6 +23,7 @@ INSTALL_NAMES: dict[str, str] = {
     "photoshop": "Photoshop",
     "mari": "Mari",
     "unreal": "Unreal",
+    "blender": "Blender",
 }
 
 LAUNCHER_KEYS: frozenset[str] = frozenset(INSTALL_NAMES)
@@ -39,6 +40,7 @@ EXE_OVERRIDE_VARIABLES: dict[str, str] = {
     "Photoshop": "FLUX_PHOTOSHOP_EXE",
     "Mari": "FLUX_MARI_EXE",
     "Unreal": "FLUX_UNREAL_EXE",
+    "Blender": "FLUX_BLENDER_EXE",
 }
 
 _NUMBERS = re.compile(r"\d+")
@@ -147,6 +149,13 @@ def _pattern_templates(program_files_x86: str, local_app_data: str) -> dict[str,
             [r"{pf}\Adobe\Adobe Photoshop*\Photoshop.exe", rf"{local_app_data}\Adobe\Adobe Photoshop*\Photoshop.exe"]
         ],
         "Mari": [[r"{pf}\Mari*\Bundle\bin\Mari*.exe"]],
+        # blender-launcher.exe opens the same Blender without its console window.
+        "Blender": [
+            [
+                r"{pf}\Blender Foundation\Blender*\blender-launcher.exe",
+                r"{pf}\Blender Foundation\Blender*\blender.exe",
+            ]
+        ],
         # Epic Games Launcher default folder; other drives come from its LauncherInstalled.dat.
         "Unreal": [[r"{pf}\Epic Games\UE_*\Engine\Binaries\Win64\UnrealEditor.exe"]],
     }

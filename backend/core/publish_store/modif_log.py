@@ -26,7 +26,7 @@ def append_log(folder_path: Path, name: str, version: str, modification: str, us
     Returns True on success.
     """
     now = datetime.now()
-    entry = {
+    entry: dict[str, Any] = {
         "name": name,
         "date": now.strftime("%Y-%m-%d"),
         "time": now.strftime("%H:%M"),
@@ -34,6 +34,18 @@ def append_log(folder_path: Path, name: str, version: str, modification: str, us
         "modification": modification,
         "user": user,
     }
+    return _append(folder_path, entry)
+
+
+def mark_outside(folder_path: Path, name: str, version: str, outside: list[str]) -> bool:
+    """Say that *version* touches things outside its department, `["light"]`. Returns True on success.
+
+    A line of its own: a software may write its note after the publish. `read_logs` joins both.
+    """
+    return _append(folder_path, {"name": name, "version": version, "outside": outside})
+
+
+def _append(folder_path: Path, entry: dict[str, Any]) -> bool:
     doc_id = str(folder_path)
     with _append_lock:
         entries = get_repository().get(_COLLECTION, doc_id)
@@ -47,11 +59,24 @@ def append_log(folder_path: Path, name: str, version: str, modification: str, us
 
 
 def read_logs(folder_path: Path) -> list[dict[str, Any]]:
-    """Return all log entries sorted by date/time descending."""
+    """Return all log entries sorted by date/time descending, with `outside` on the versions that were marked."""
     raw = get_repository().get(_COLLECTION, str(folder_path))
     if not isinstance(raw, list):
         return []
-    return sorted(raw, key=_date_and_time, reverse=True)
+
+    marks: dict[tuple[str, str], list[str]] = {}
+    notes: list[dict[str, Any]] = []
+    for entry in raw:
+        if "outside" in entry:
+            marks[entry["name"], entry["version"]] = entry["outside"]
+        else:
+            notes.append(dict(entry))
+
+    for note in notes:
+        outside = marks.get((note.get("name", ""), note.get("version", "")))
+        if outside:
+            note["outside"] = outside
+    return sorted(notes, key=_date_and_time, reverse=True)
 
 
 def get_logs_for_file(folder_path: Path, base_name: str) -> list[dict[str, Any]]:

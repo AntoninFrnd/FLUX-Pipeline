@@ -34,6 +34,7 @@ PROCESS_NAMES: dict[str, tuple[str, ...]] = {
     "Mari": ("mari",),
     "Unreal": ("unrealeditor",),
     "ZBrush": ("zbrush",),
+    "Blender": ("blender",),
 }
 
 

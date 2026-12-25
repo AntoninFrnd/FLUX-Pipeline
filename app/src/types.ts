@@ -83,6 +83,7 @@ export interface FileEntry {
   modified: string
   is_dir: boolean
   legacy?: boolean               // old flat Constructor file of usd/assembly (V4): never imported
+  outside?: string[]             // what a USD file touches outside its department, see OutsideBadge
 }
 
 // Template library preset (RETAKES-3): a reusable model file the team links once
@@ -214,6 +215,16 @@ export interface ZBrushPublishPayload {
   export_options?: Record<string, unknown>
   description?:   string
   user?:          string
+}
+
+export interface BlenderPublishPayload {
+  project_name: string
+  filename:     string
+  extension:    string
+  selected:     boolean
+  frames?:      [number, number]
+  description?: string
+  user?:        string
 }
 
 export interface ZBrushPublishResult {
@@ -359,6 +370,7 @@ export interface ProductionPublish {
   step?: string
   task?: string          // "" when the file name gave none
   description?: string   // publish comment, from the folder's modif log
+  outside?: string[]     // what a USD file touches outside its department, see OutsideBadge
 }
 
 export interface ProductionPayload {

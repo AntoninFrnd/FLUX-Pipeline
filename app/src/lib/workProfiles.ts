@@ -76,7 +76,7 @@ export const START_PAGES: { value: StartPage; label: string; labelEn?: string }[
   { value: '/calendar', label: 'Calendar' },
 ]
 
-export const PUBLISHER_SOFTS = ['Maya', 'Houdini', 'Nuke', 'Marvelous', 'Painter', 'Designer', 'Mari', 'ZBrush', 'Photoshop', 'Fichier local']
+export const PUBLISHER_SOFTS = ['Maya', 'Houdini', 'Nuke', 'Marvelous', 'Painter', 'Designer', 'Mari', 'ZBrush', 'Blender', 'Photoshop', 'Fichier local']
 
 export const DEFAULT_PREFS: WorkPrefs = {
   startPage: '/',

@@ -51,7 +51,7 @@ class UserDirTests(unittest.TestCase):
 
 class PortEnvTests(unittest.TestCase):
     DEFAULTS = {"Maya": (7001, 8), "SubstanceP": (7030, 8), "SubstanceD": (7040, 8),
-                "Mari": (7070, 8), "ZBrush": (9876, 8)}
+                "Mari": (7070, 8), "ZBrush": (9876, 8), "Blender": (7090, 8)}
 
     def test_unset_keeps_ranges(self):
         with _clean_env():

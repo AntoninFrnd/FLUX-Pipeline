@@ -29,7 +29,7 @@ class ResolveTargetPort(unittest.TestCase):
 
     def test_unknown_dcc_rejected(self):
         with self.assertRaises(HTTPException) as ctx:
-            dcc_router._resolve_target_port("Blender", None)
+            dcc_router._resolve_target_port("Cinema4D", None)
         self.assertEqual(ctx.exception.status_code, 400)
 
 

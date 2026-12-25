@@ -44,7 +44,7 @@ def usable_proxy(version_path: Path) -> Path | None:
         from pxr import Sdf
 
         layer = Sdf.Layer.FindOrOpen(str(proxy))
-    except Exception:           # noqa: BLE001 - unreadable = unusable
+    except Exception:  # noqa: BLE001 - unreadable = unusable
         return None
     return proxy if layer is not None and layer.defaultPrim else None
 
@@ -66,9 +66,8 @@ def generate_proxy_layer(version_path: Path | None) -> tuple[str | None, str]:
     try:
         from flux_actions.runner import run_generate_proxy_action
 
-        result = run_generate_proxy_action(Path(version_path),
-                                           target_reduction=proxy_usd_reduction())
-    except Exception as exc:    # noqa: BLE001 - a proxy failure never breaks a publish
+        result = run_generate_proxy_action(Path(version_path), target_reduction=proxy_usd_reduction())
+    except Exception as exc:  # noqa: BLE001 - a proxy failure never breaks a publish
         # A rig, an anim or a shot layer has no render mesh: nothing to proxy, not a
         # failure worth a traceback.
         if "no render mesh" in str(exc).lower():
@@ -80,8 +79,13 @@ def generate_proxy_layer(version_path: Path | None) -> tuple[str | None, str]:
         return None, "the proxy action did not finish"
     if result.get("status") != "converted":
         return None, ""
-    log.info("USD proxy: %s -> %s (%s tris -> %s)", Path(version_path).name,
-             result.get("proxy_path"), result.get("tris_in"), result.get("tris_out"))
+    log.info(
+        "USD proxy: %s -> %s (%s tris -> %s)",
+        Path(version_path).name,
+        result.get("proxy_path"),
+        result.get("tris_in"),
+        result.get("tris_out"),
+    )
     return result.get("proxy_path"), ""
 
 
@@ -101,12 +105,11 @@ def _has_render_geometry(base: str) -> bool:
     if is_motion_only(contrib):
         return False
     if contrib["kind"] == "shot" and contrib["step"] in ("anim", "light", "layout"):
-        return False    # motion, lights, cameras: the proxy would duplicate the assets
+        return False  # motion, lights, cameras: the proxy would duplicate the assets
     return not (contrib["kind"] == "asset" and contrib["department"] in ("look", "rig"))
 
 
-def check_publish(dest_folder: Path, base: str, version_path: Path | None,
-                  *, user: str = "") -> list[dict]:
+def check_publish(dest_folder: Path, base: str, version_path: Path | None, *, user: str = "") -> list[dict]:
     """USD contract check of the published version (USD strategy R3), warn only.
 
     Findings are logged and appended to the folder's modif_logs.json (visible in the
@@ -118,7 +121,7 @@ def check_publish(dest_folder: Path, base: str, version_path: Path | None,
         from features.usd_assembler.validate.publish_check import check_published_usd
 
         issues = check_published_usd(version_path, base)
-    except Exception as exc:    # noqa: BLE001 - a check never breaks a publish
+    except Exception as exc:  # noqa: BLE001 - a check never breaks a publish
         log.warning("USD publish check skipped for %s: %s", base, exc)
         return []
     if not issues:
@@ -126,14 +129,20 @@ def check_publish(dest_folder: Path, base: str, version_path: Path | None,
     for issue in issues:
         log.warning("USD check %s: %s%s", base, issue.msg, f" [{issue.prim}]" if issue.prim else "")
     match = re.search(r"_(v\d{3,})", Path(version_path).name) or re.search(
-        r"_(v\d{3,})", Path(version_path).parent.name)
+        r"_(v\d{3,})", Path(version_path).parent.name
+    )
     try:
         from core.publish_store.modif_log import append_log
 
         summary = " ; ".join(i.msg for i in issues[:3]) + (" ..." if len(issues) > 3 else "")
-        append_log(Path(dest_folder), base, match.group(1) if match else "",
-                   f"controle USD : {len(issues)} avertissement(s) : {summary}", user or "flux")
-    except Exception as exc:    # noqa: BLE001
+        append_log(
+            Path(dest_folder),
+            base,
+            match.group(1) if match else "",
+            f"controle USD : {len(issues)} avertissement(s) : {summary}",
+            user or "flux",
+        )
+    except Exception as exc:  # noqa: BLE001
         log.debug("USD check log not written for %s: %s", base, exc)
     return [{"level": i.level, "msg": i.msg, "prim": i.prim} for i in issues]
 
@@ -156,6 +165,7 @@ def after_usd_publish(
         out["proxy"], out["proxy_problem"] = generate_proxy_layer(version_path)
     out["asset"], out["asset_problem"] = follow_publish(dest_folder, base)
     _say_not_followed(dest_folder, base, version_path, out["asset"], out["asset_problem"], user)
+    _mark_outside(dest_folder, base, version_path)
     return out
 
 
@@ -172,8 +182,26 @@ def follow_publish(folder: Path, base: str) -> tuple[BuildReport | None, str]:
     return refresh_readers(folder, base)
 
 
-def _say_not_followed(folder: Path, base: str, version_path: Path | None, report: BuildReport | None, problem: str,
-                      user: str) -> None:
+def _mark_outside(folder: Path, base: str, version_path: Path | None) -> None:
+    """Mark the version that touches things outside its department; the publish stands whatever happens here."""
+    if version_path is None:
+        return
+    from core.publish_store.modif_log import mark_outside
+
+    try:
+        # Heavy: it loads pxr, which some machines do not have.
+        from features.usd.outside_department import find_outside_edits
+
+        outside = find_outside_edits(Path(folder), base, Path(version_path))
+        if outside:
+            mark_outside(Path(folder), base, Path(version_path).parent.name, outside)
+    except Exception as exc:  # noqa: BLE001 - a file that pxr cannot read is still published
+        log.warning("Department edits of %s not read: %s", base, exc)
+
+
+def _say_not_followed(
+    folder: Path, base: str, version_path: Path | None, report: BuildReport | None, problem: str, user: str
+) -> None:
     """Write in the note of the version why the asset or the shot does not show it."""
     if report is None and not problem:
         return
@@ -188,8 +216,13 @@ def _say_unread(folder: Path, base: str, ext: str, version_path: Path | None, us
     """An alembic of a shot is a good publish for Maya and Houdini, but the USD shot does not read it."""
     slots = parse_filename(base)
     if str(ext).lower() == ".abc" and slots is not None and slots["is_shot"]:
-        _add_note(folder, base, version_path,
-                  "le plan USD ne lit pas l'alembic : publier aussi en .usd pour le voir dans le plan", user)
+        _add_note(
+            folder,
+            base,
+            version_path,
+            "le plan USD ne lit pas l'alembic : publier aussi en .usd pour le voir dans le plan",
+            user,
+        )
 
 
 def _add_note(folder: Path, base: str, version_path: Path | None, text: str, user: str) -> None:

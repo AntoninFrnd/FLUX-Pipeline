@@ -45,6 +45,7 @@ RUN_EXTENSIONS: dict[str, str] = {
     ".zpac": "marvelous",
     ".psd": "photoshop",
     ".uproject": "unreal",
+    ".blend": "blender",
 }
 
 # Soft ids of the Flows params (02_NODES §1) -> launcher keys.
@@ -61,6 +62,7 @@ RUN_SOFTS: dict[str, str] = {
     "mari": "mari",
     "photoshop": "photoshop",
     "unreal": "unreal",
+    "blender": "blender",
 }
 RUN_SOFT_CHOICES: tuple[str, ...] = ("auto", *RUN_SOFTS)
 

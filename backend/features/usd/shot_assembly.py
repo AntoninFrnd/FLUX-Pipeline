@@ -227,7 +227,7 @@ def _build(project: Path, stem: str, situation: _Situation, chosen: _Choices, st
             file_stem=stem,
             frame_range=frame_range,
             copies=situation.casting.copies,
-            layers={"render": situation.render, **_layers(situation.lines, used)},
+            layers=_layers(situation.lines, used, situation.render),
             elements=elements,
             **settings,
         )
@@ -259,8 +259,11 @@ def _instead(situation: _Situation, key: str, broken: Published) -> tuple[str, P
     return None
 
 
-def _layers(lines: Mapping[str, ShotLine], used: Mapping[str, Published]) -> dict[str, tuple[Path, ...]]:
-    layers: dict[str, tuple[Path, ...]] = {}
+def _layers(
+    lines: Mapping[str, ShotLine], used: Mapping[str, Published], render_settings: tuple[Path, ...]
+) -> dict[str, tuple[Path, ...]]:
+    """The files of each department about the whole shot, the render settings over all of them."""
+    layers = {"render": render_settings}
     for key, published in used.items():
         line = lines[key]
         if line.department not in ELEMENT_DEPARTMENTS:

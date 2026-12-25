@@ -36,6 +36,7 @@ import { publishOfVersion, publishVersion, sortPublishes } from './taskPublishes
 import { LiveVersionsOfFiles } from '../../components/shared/LiveVersion'
 import { makeRef, type EntityRef } from '../../lib/contracts'
 import { OpenInMenu } from '../../components/shared/OpenInMenu'
+import { OutsideBadge } from '../../components/shared/OutsideBadge'
 import { WorkFiles } from './WorkFiles'
 import { TaskUsd, usdReadiness, useUsd } from './TaskUsd'
 
@@ -378,6 +379,7 @@ function PublishRow({ p, onOpen, onCopy, onExplorer }: {
         <div style={{ fontSize: 10, color: 'var(--ink-4)', marginTop: 1 }}>
           {p.user} · {p.date} {p.time}
         </div>
+        <OutsideBadge kinds={p.outside} />
         {comment && (
           <div style={{ fontSize: 10, color: 'var(--ink-2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {comment}
