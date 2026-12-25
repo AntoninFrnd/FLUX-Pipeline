@@ -13,6 +13,7 @@ import { DCC_STATUS_KEYS } from '../../lib/dccs'
 import { launchSoftware, softwareReady } from '../../lib/launchSoftware'
 import { softwareOfTask } from '../../lib/taskSoftware'
 import { errorText, saveOpenScene, WORK_SOFTWARES, workPort, workQuestionText, workSoftwareLabel } from '../../lib/workScenes'
+import { importTargets } from '../folder_manager/open_in'
 import { ago } from '../tool_pages/links'
 
 // The softwares FLUX has a starting scene for.
@@ -21,8 +22,11 @@ const STARTABLE: WorkSoftware[] = ['maya', 'houdini']
 const LOOKDEV = 'lookdev'
 
 /** The button to work on the task; with *history*, the list of its saved scenes instead.
- *  *published*: the published files of the task, newest first, they tell its software while it has no saved scene. */
-export function WorkFiles({ work, published = [], history = false }: { work: WorkTask; published?: string[]; history?: boolean }) {
+ *  *published*: the published files of the task, newest first, they tell its software while it has no saved scene.
+ *  *assembledUsd*: the USD of the shot or asset, offered for import once a new scene is open. */
+export function WorkFiles({ work, published = [], assembledUsd, history = false }: {
+  work: WorkTask; published?: string[]; assembledUsd?: string; history?: boolean
+}) {
   const { tr, lang } = useTr()
   const dcc = useDccStatus()
   const [versions, setVersions] = useState<WorkVersion[] | null>(null)
@@ -40,7 +44,8 @@ export function WorkFiles({ work, published = [], history = false }: { work: Wor
     return () => { current = false }
   }, [workKey, reload])
 
-  const openScene = async (loading: string, call: (confirmed: boolean) => Promise<OpenedWork>, confirmed = false): Promise<void> => {
+  /** False when the artist gives up or when it fails: the reason is then on screen. */
+  const openScene = async (loading: string, call: (confirmed: boolean) => Promise<OpenedWork>, confirmed = false): Promise<boolean> => {
     setBusy(true)
     const id = toast.loading(loading)
     try {
@@ -48,13 +53,15 @@ export function WorkFiles({ work, published = [], history = false }: { work: Wor
       if (!answer.opened) {
         toast.dismiss(id)
         const reasons = answer.questions.map(question => workQuestionText(tr, question)).join('\n')
-        if (window.confirm(`${reasons}\n\n${tr('Continuer quand même ?', 'Go on anyway?')}`)) await openScene(loading, call, true)
-        return
+        if (window.confirm(`${reasons}\n\n${tr('Continuer quand même ?', 'Go on anyway?')}`)) return await openScene(loading, call, true)
+        return false
       }
       toast.success(tr(`Tu travailles dans ${answer.version}`, `You are working in ${answer.version}`), { id })
       setReload(n => n + 1)
+      return true
     } catch (e) {
       toast.error(errorText(e), { id, duration: 10000 })
+      return false
     } finally {
       setBusy(false)
     }
@@ -81,12 +88,26 @@ export function WorkFiles({ work, published = [], history = false }: { work: Wor
     return ready
   }
 
+  /** The new scene is empty: one click brings in what the pipeline loads for this shot or asset. */
+  const offerImport = async (software: WorkSoftware, usdFile: string) => {
+    const { project } = work
+    const rel = projectRelPath(project, usdFile)
+    const dccStatus = { [DCC_STATUS_KEYS[software]]: { connected: true, port: workPort(software) ?? 0, color: '' } }
+    const [usual] = importTargets({ project, rel, dccStatus, loadTargets: await api.getLoadTargets(project, rel) })
+    if (!usual) return
+    toast(work.shot ? tr('Importer le plan dans ta scène ?', 'Import the shot into your scene?')
+      : tr("Importer l'asset dans ta scène ?", 'Import the asset into your scene?'),
+      { duration: 30000, action: { label: tr('Importer', 'Import'), onClick: usual.run } })
+  }
+
   const start = async (software: WorkSoftware, scenesOf = work) => {
     setBusy(true)
     try {
       if (!await openSoftware(software) || !STARTABLE.includes(software)) return
-      await openScene(tr('Préparation de la scène…', 'Preparing the scene…'),
+      const isOpen = await openScene(tr('Préparation de la scène…', 'Preparing the scene…'),
         confirmed => api.startWorkScene({ ...scenesOf, software, port: workPort(software), confirmed }))
+      // The look test already shows it.
+      if (isOpen && assembledUsd && scenesOf.task !== LOOKDEV) await offerImport(software, assembledUsd)
     } catch (e) {
       toast.error(errorText(e), { duration: 10000 })
     } finally {
