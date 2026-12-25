@@ -243,6 +243,53 @@ def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[
     return result, warnings
 
 
+def conform_published(published: list[str], label: str) -> list[str]:
+    """The .tx of each published map, a UDIM version folder giving one per tile. *label*: the software, for the log."""
+    tx_paths: list[str] = []
+    for dest in published:
+        path = Path(dest)
+        tx_paths.extend(_conform_tiles(path, label) if path.is_dir() else _conform_map(path, label))
+    return tx_paths
+
+
+def _conform_tiles(folder: Path, label: str) -> list[str]:
+    tiles = sorted(folder.iterdir())
+    if not tiles:
+        return []
+    stem = tiles[0].name.split(".")[0]
+    return _write_tx(folder / f"{stem}.{UDIM_TOKEN}{tiles[0].suffix}", label)
+
+
+def _conform_map(dest: Path, label: str) -> list[str]:
+    """Written beside the version, never in live/: a lock or a return to an older version then moves both together."""
+    from core.publish_store import live_texture  # noqa: PLC0415  loaded on use
+
+    published = live_texture.version_of(dest)
+    if published is None:
+        return _write_tx(dest, label)
+
+    folder, base, version_file = published
+    written = _write_tx(version_file, label)
+    # Also after a failure: the LIVE .tx of the version before has to go.
+    try:
+        live_texture.follow_texture(folder, base, dest.suffix)
+    except OSError as exc:
+        log.warning("%s live .tx of %s not moved: %s", label, dest.name, exc)
+    live_tx = dest.with_suffix(live_texture.TX_EXT)
+    return [str(live_tx)] if written and live_tx.is_file() else written
+
+
+def _write_tx(source: Path, label: str) -> list[str]:
+    from flux_actions.runner import run_conform_texture_action  # noqa: PLC0415  loaded on use
+
+    try:
+        result = run_conform_texture_action(source, out_dir=source.parent) or {}
+    except Exception as exc:  # noqa: BLE001  a conversion that fails is reported, the publish stays
+        log.warning("%s .tx conform failed for %s: %s", label, source.name, exc)
+        return []
+    return result.get("tx_paths") or []
+
+
 def texture_target(project: str, asset: dict[str, Any], task: str, variant: str) -> str:
     """Publish name (no version, no extension) of one texture output of *asset*
     ({type, name, step}): the map, or "sbsar" / "sbs", is the task slot."""

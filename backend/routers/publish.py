@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from core import config
 from core.paths import get_project_path
@@ -128,7 +127,7 @@ async def publish(req: PublishRequest) -> PublishResult:
     #   texture -> mipped/tiled .tx so Karma stops re-mipmapping at render time.
     #   USD asset -> decimated purpose=proxy geometry for lighter viewports.
     tx_paths = [str(dest)] if tx_only_done else await _maybe_conform_texture(Path(dest), loop)
-    proxy_path = await _maybe_generate_proxy(Path(dest), loop)
+    proxy_path = await loop.run_in_executor(None, _proxy_of, Path(dest))
 
     live_lock = live_lock_of([dest])
     return PublishResult(
@@ -218,33 +217,12 @@ def _conform_texture(source: Path) -> list[str] | None:
     return tx_paths
 
 
-async def _maybe_generate_proxy(dest: Path, loop: asyncio.AbstractEventLoop) -> str | None:
-    """Proxy layer of this publish (purpose=proxy), or None when the flag is off.
+def _proxy_of(dest: Path) -> str | None:
+    """The proxy layer the publish wrote beside the version of *dest*, None when it made none."""
+    from features.usd.api import is_usd_asset, proxy_sibling  # noqa: PLC0415 - loads pxr
 
-    Authored beside the IMMUTABLE version, never beside LIVE: the asset
-    references the proxy layer, and a LIVE pointer must stay a pointer. The publish
-    hook (features/usd/publish_hooks) usually wrote it already, in which
-    case this only reports its path back to the UI.
-    """
-    from core.publish_store import live_pointer as lp  # noqa: PLC0415 - loaded on use
-    from features.usd.api import generate_proxy_layer, is_usd_asset, proxy_sibling  # noqa: PLC0415 - loads pxr
-    from flux_actions.switch import proxy_usd_enabled  # noqa: PLC0415 - loads pxr
-
-    dest = Path(dest)
-    if not proxy_usd_enabled() or not is_usd_asset(dest):
+    if not is_usd_asset(dest):
         return None
-    # A LIVE pointer layer is not a source: follow it to the version it targets.
-    source = dest
-    stem, ext, _role = lp.parse_published_name(dest.name)
-    # The pointer module is not typed yet (USD rewrite), hence the cast.
-    read_live = cast("Callable[[Path, str, str], dict[str, Any] | None]", lp.read_live)  # pyright: ignore[reportUnknownMemberType]
-    info = await loop.run_in_executor(None, lambda: read_live(dest.parent, stem.rsplit("_", 1)[0], ext))
-    if info and info.get("target"):
-        target = dest.parent / str(info["target"])
-        if target.is_file():
-            source = target
-    existing = proxy_sibling(source)
-    if existing.is_file():
-        return str(existing)
-    path, _problem = await loop.run_in_executor(None, lambda: generate_proxy_layer(source))
-    return path
+    published = live_texture.version_of(dest)
+    proxy = proxy_sibling(published[2] if published else dest)
+    return str(proxy) if proxy.is_file() else None

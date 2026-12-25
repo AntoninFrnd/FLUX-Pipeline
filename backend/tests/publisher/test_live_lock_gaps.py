@@ -18,6 +18,7 @@ from core.publish_store.publish_layout import (
 )
 from dcc.nuke import nuke_publish
 from features.publisher.api import is_texture_source, live_lock_of
+from dcc.texture_publish import conform_published
 from routers import publish
 
 from tests.publisher.test_live_lock import BASE, _Task
@@ -224,14 +225,19 @@ class Conformed(_Task):
             tx.write_text(f"tx of {Path(source).read_text(encoding='utf-8')}", encoding="utf-8")
             return {"tx_paths": [str(tx)]}
 
-        async def after_publish() -> list[str] | None:
-            return await publish._maybe_conform_texture(dest, asyncio.get_running_loop())
-
         with (
             mock.patch("flux_actions.runner.run_conform_texture_action", side_effect=convert),
             mock.patch("flux_actions.switch.conform_tx_enabled", return_value=True),
         ):
-            return asyncio.run(after_publish())
+            return self.conform(dest)
+
+    def conform(self, dest: Path) -> list[str] | None:
+        """What the publish route does after its publish."""
+
+        async def after_publish() -> list[str] | None:
+            return await publish._maybe_conform_texture(dest, asyncio.get_running_loop())
+
+        return asyncio.run(after_publish())
 
     def live_text(self, ext: str) -> str | None:
         path = lp.live_path(self.dest, BASE, ext)
@@ -310,6 +316,14 @@ class Conformed(_Task):
 
         self.assertEqual(live_texture.TEXTURE_EXTS, IMAGE_EXTENSIONS)
         self.assertFalse(is_texture_source(Path("map.tx")))
+
+
+class ConformedByATexturingBridge(Conformed):
+    """The same .tx, made by the Painter, Mari and Designer publishes."""
+
+    def conform(self, dest: Path) -> list[str] | None:
+        return conform_published([str(dest)], "Painter") or None
+
 
 
 if __name__ == "__main__":
