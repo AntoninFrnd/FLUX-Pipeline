@@ -14,7 +14,7 @@
 //
 // .mov has no options here: its codec knob name varies a lot across Nuke versions,
 // so we leave it at the node default rather than show controls that may not apply.
-// .nk saves the whole comp (scriptSaveAs) and takes no options either.
+// .nk saves a copy of the whole comp and takes no options either.
 
 import type { ExportOption } from './mayaExportOptions'
 
@@ -30,6 +30,7 @@ const COLORSPACE: ExportOption = {
     { value: 'rendering',     label: 'rendering' },
     { value: 'scene_linear',  label: 'scene_linear' },
     { value: 'raw',           label: 'raw' },
+    { value: 'default',       label: 'Choix de Nuke', labelEn: "Nuke's choice" },
   ],
 }
 

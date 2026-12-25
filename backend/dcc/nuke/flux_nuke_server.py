@@ -29,11 +29,14 @@ _DEFAULT_PORT = 7003
 _server_sock: socket.socket | None = None
 
 
-def _run_code(code: str) -> object:
-    g = {"nuke": nuke}
-    loc: dict[str, Any] = {}
-    exec(code, g, loc)
-    return loc.get("result")
+def _run_code(code: str) -> dict[str, Any]:
+    """Answers with the error itself: Nuke turns an exception of its main thread into None."""
+    namespace: dict[str, Any] = {"nuke": nuke}
+    try:
+        exec(code, namespace)
+    except Exception as exc:  # noqa: BLE001  whatever the code raises goes back to FLUX
+        return {"ok": False, "error": str(exc) or repr(exc)}
+    return {"ok": True, "result": namespace.get("result")}
 
 
 def _handle(conn: socket.socket) -> None:
@@ -54,8 +57,9 @@ def _handle(conn: socket.socket) -> None:
             resp = {"ok": True, "version": ver}
         elif cmd == "run":
             code = req.get("code", "")
-            res = nuke.executeInMainThreadWithResult(_run_code, (code,)) if nuke is not None else _run_code(code)
-            resp = {"ok": True, "result": res}
+            resp = nuke.executeInMainThreadWithResult(_run_code, (code,)) if nuke is not None else _run_code(code)
+            if resp is None:
+                resp = {"ok": False, "error": "Nuke n'a pas pu faire l'action"}
         else:
             resp = {"ok": False, "error": f"unknown cmd: {cmd!r}"}
     except Exception as exc:  # noqa: BLE001  never let a bad request kill the server

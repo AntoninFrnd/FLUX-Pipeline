@@ -40,7 +40,9 @@ def build_read_node_code(
     cs = json.dumps(colorspace)
     lines = [
         f"_r = nuke.nodes.Read(file={fp})",
-        f"_r['colorspace'].setValue({cs})",
+        # A Nuke without the colour roles of the project keeps its own default.
+        "_spaces = [_v.split('\\t')[0] for _v in _r['colorspace'].values()]",
+        f"if {cs} in _spaces: _r['colorspace'].setValue({cs})",
     ]
     if first is not None and last is not None:
         lines.append(f"_r['first'].setValue({int(first)})")

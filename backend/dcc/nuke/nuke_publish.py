@@ -98,31 +98,47 @@ def build_write_export_code(
     lines = [
         f"_src = {src}",
         "if _src is None:",
-        "    raise RuntimeError('Aucun node sélectionné dans Nuke')",
+        "    raise RuntimeError('Sélectionne dans Nuke le node à publier')",
+        "_modified = nuke.modified()",
         f"_w = nuke.nodes.Write(inputs=[_src], file={fp})",
-        f"_w['colorspace'].setValue({cs})",
+        "try:",
+        # A Nuke without the colour roles of the project keeps its own default.
+        "    _spaces = [_v.split('\\t')[0] for _v in _w['colorspace'].values()]",
+        f"    if {cs} in _spaces: _w['colorspace'].setValue({cs})",
     ]
     # Apply requested format options straight onto the Write knobs. Unknown or
     # unsettable knobs are skipped so a bad option never aborts the export.
     for key, value in opts.items():
         if key in ("colorspace", "file", "scope"):
             continue
-        lines.append(f"try: _w[{json.dumps(key)}].setValue({json.dumps(value)})")
-        lines.append("except Exception: pass")
+        lines.append(f"    try: _w[{json.dumps(key)}].setValue({json.dumps(value)})")
+        lines.append("    except Exception: pass")
     if first is not None and last is not None:
-        lines.append(f"nuke.execute(_w, {int(first)}, {int(last)})")
+        lines.append(f"    nuke.execute(_w, {int(first)}, {int(last)})")
     else:
-        lines.append("_f = int(nuke.frame())")
-        lines.append("nuke.execute(_w, _f, _f)")
-    lines.append("nuke.delete(_w)")
+        lines.append("    _f = int(nuke.frame())")
+        lines.append("    nuke.execute(_w, _f, _f)")
+    lines.append("finally:")
+    lines.append("    nuke.delete(_w)")
+    lines.append("    nuke.root().setModified(_modified)")
     lines.append(f"result = {fp}")
     return "\n".join(lines)
 
 
 def build_script_save_code(file_path: str) -> str:
-    """Return Nuke Python that saves the whole comp script to *file_path*."""
+    """Return Nuke Python that writes a copy of the comp script to *file_path*. The open script
+    keeps its own name, so the artist's next save never touches the published version."""
     fp = json.dumps(str(file_path).replace("\\", "/"))
-    return f"nuke.scriptSaveAs({fp}, overwrite=1)\nresult = {fp}"
+    lines = [
+        "_name, _modified = nuke.root()['name'].value(), nuke.modified()",
+        "try:",
+        f"    nuke.scriptSaveAs({fp}, overwrite=1)",
+        "finally:",
+        "    nuke.root()['name'].setValue(_name)",
+        "    nuke.root().setModified(_modified)",
+        f"result = {fp}",
+    ]
+    return "\n".join(lines)
 
 
 # ── orchestration ─────────────────────────────────────────────────────────────
