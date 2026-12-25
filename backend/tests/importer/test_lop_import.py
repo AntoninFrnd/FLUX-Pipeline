@@ -95,6 +95,10 @@ class ChecksInHoudini(unittest.TestCase):
         for call in client.run.call_args_list:
             self.assertTrue(call.args[0].endswith(hi._CHECK_CODE))
 
+    def test_every_format_a_lop_reads_also_opens_as_geometry(self) -> None:
+        for extension in sorted(hi.LOP_FILE_EXTS):
+            self.assertIn(extension, hi._EXT_MAP)
+
     def test_flux_changes_only_for_another_workspace(self) -> None:
         for current, changed in (("D:/old", True), ("D:/new", False)):
             client = mock.Mock()

@@ -1075,7 +1075,7 @@ export const api = {
 
   // Body = the entity keys + version (getFluxTokensFromPath output passed as is), or rel_path.
   createFluxImporterNode: (params: Partial<FluxEntityTokens> & { project?: string; rel_path?: string }) =>
-    apiCall<{ ok: boolean; result?: { node_path?: string; resolved_path?: string; mode?: string } }>(
+    apiCall<{ ok: boolean; result?: { node_path?: string; resolved_path?: string; mode?: string; is_empty?: boolean } }>(
       'POST', '/dcc/houdini/importer/create_node', params,
     ),
 

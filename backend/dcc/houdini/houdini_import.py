@@ -64,6 +64,8 @@ _EXT_MAP: dict[str, tuple[str, str]] = {
     ".ply": ("file", "file"),
     ".stl": ("file", "file"),
     ".vdb": ("file", "file"),
+    ".gltf": ("gltf", "gltffile"),
+    ".glb": ("gltf", "gltffile"),
     ".fbx": ("kinefx::fbxcharacterimport", ""),  # handled via create_character_import_node
 }
 
@@ -676,7 +678,8 @@ def create_usd_context_import(
       ``usdimport``. /obj gets a new Geometry node to hold the SOP.
     *probe* comes from features.importer.usd_probe (backend pxr). *file_path* may be
     a portable ``$FLUX/...`` token: both node types expand variables.
-    Returns {"ok", "result": {"node_path", "mode", "resolved_path"}} or {"ok": False, "error"}.
+    Returns {"ok", "result": {"node_path", "mode", "resolved_path", "is_empty"}} or {"ok": False, "error"}; a look, a
+    rig or an animation alone gives an empty geometry.
     Without the FLUX Import HDA of the context and *allow_fallback* off, nothing is
     created and the error starts with NEED_HDA + the Houdini version (2026-09-26:
     the plain Reference LOP fallback replaced FLUX Import silently); the caller installs
@@ -708,6 +711,7 @@ def create_usd_context_import(
             if _hda_cat is not None and _hda_cat.nodeType("flux_importer") is None:
                 _v = hou.applicationVersion()
                 raise RuntimeError({NEED_HDA!r} + " %d.%d" % (_v[0], _v[1]))
+        _is_empty = False
         if _cat == hou.lopNodeTypeCategory():
             _sel = [n for n in hou.selectedNodes() if n.parent() == _pwd]
             _prev = _sel[0] if _sel else _pwd.displayNode()
@@ -760,13 +764,16 @@ def create_usd_context_import(
             _node.setDisplayFlag(True)
             if hasattr(_node, "setRenderFlag"):
                 _node.setRenderFlag(True)
+            _geometry = _node.geometry()
+            _is_empty = _geometry is not None and not _geometry.intrinsicValue("pointcount")
         else:
             raise RuntimeError(
                 "Contexte '" + _pwd.path() + "' incompatible avec un import USD : "
                 "place-toi dans /stage (LOP), /obj ou un reseau SOP."
             )
         _node.setSelected(True, clear_all_selected=True)
-        result = {{"node_path": _node.path(), "mode": _mode, "resolved_path": {file_str!r}}}
+        result = {{"node_path": _node.path(), "mode": _mode, "resolved_path": {file_str!r},
+                  "is_empty": _is_empty}}
     """)
     resp = _run_import(code, file_path, client)
     if resp.get("ok"):

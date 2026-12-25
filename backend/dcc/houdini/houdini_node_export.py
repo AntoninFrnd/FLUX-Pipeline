@@ -24,10 +24,13 @@ import hou
 _Node = Any
 
 _USD_EXTS = (".usd", ".usda", ".usdc")
+_IMAGE_EXTS = (".exr", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".rat")
 _CAMERA_EXTS = (".abc", ".fbx", *_USD_EXTS)
 # A SOP may carry the name of a ROP (`alembic` reads a file): only these SOP and LOP types write one.
-_WRITER_NODES = ("rop_geometry", "rop_alembic", "rop_fbx", "usdexport", "usd_rop", "rop_comp")
+_WRITER_NODES = ("rop_geometry", "rop_alembic", "rop_fbx", "usdexport", "usd_rop", "rop_comp", "rop_image")
 _OUTPUT_PARMS = ("sopoutput", "outputfilepath", "filename", "lopoutput", "file", "picture")
+# Where a shot keeps its cameras.
+_CAMERA_FOLDER = "/cameras"
 _PASS_THROUGH = ("null", "output")
 # Rest geometry, capture pose, animated pose.
 _CHARACTER_INPUTS = 3
@@ -118,11 +121,14 @@ def _find_writer(
     if category == "Object" and type_name == "cam":
         return _camera_writer(node, extension, frame_range, temporary)
 
+    if category == "Cop":
+        return _image_writer(node, extension, temporary)
+
     if category == "Sop":
         return _sop_writer(node, extension, frame_range, attr_filter, temporary)
 
     if child_category is None or child_category.name() != "Sop":
-        raise _RefusedError(f"Choisis un SOP, un objet geo ou une caméra ({node.path()} est un {type_name}).")
+        raise _RefusedError(f"Choisis un SOP, un objet geo, une caméra ou une image Copernicus ({node.path()} est un {type_name}).")
 
     shown = node.renderNode() or node.displayNode()
     if shown is None:
@@ -145,6 +151,16 @@ def _lop_writer(node: _Node, extension: str, temporary: list[_Node]) -> _Writer:
     rop = _create(source.parent(), "usd_rop", temporary)
     rop.setFirstInput(source)
     return _Writer(rop, "lopoutput")
+
+
+def _image_writer(cop: _Node, extension: str, temporary: list[_Node]) -> _Writer:
+    """A Copernicus node: an image ROP wired to it."""
+    if extension not in _IMAGE_EXTS:
+        raise _RefusedError(f"Une image ne tient pas dans un {extension} : choisis exr, png, jpg ou tif.")
+
+    rop = _create(cop.parent(), "rop_image", temporary)
+    rop.setFirstInput(cop)
+    return _Writer(rop, "copoutput")
 
 
 def _camera_writer(
@@ -171,6 +187,7 @@ def _camera_writer(
     network = _create(hou.node("/obj"), "lopnet", temporary)
     imported = _create(network, "sceneimport", temporary)
     imported.parm("objects").set(camera.path())
+    imported.parm("objdestpath").set(_CAMERA_FOLDER)
     rop = _create(network, "usd_rop", temporary)
     rop.setInput(0, imported)
     return _Writer(rop, "lopoutput")

@@ -150,8 +150,22 @@ class NodeExportTest(unittest.TestCase):
     def test_a_camera_is_written_as_a_camera_and_no_temporary_rop_is_returned(self):
         said = self._export(self._camera(), ".usd", (1, 24, 1))
 
-        self.assertIn("sceneimport", self.created)
+        imported = self.created["sceneimport"][0]
+        imported.parms_by_name["objdestpath"].set.assert_called_with("/cameras")
         self.assertIsNone(said["rop"])
+
+    def test_a_copernicus_node_is_written_by_an_image_rop_wired_to_it(self):
+        image = _node("Cop", "constant", self._network("Object", "copnet"))
+
+        self._export(image, ".exr")
+
+        self.created["rop_image"][0].setFirstInput.assert_called_with(image)
+
+    def test_an_image_in_a_geometry_format_is_refused(self):
+        image = _node("Cop", "constant", self._network("Object", "copnet"))
+
+        with self.assertRaisesRegex(Exception, "image"):
+            self._export(image, ".abc")
 
     def test_the_alembic_of_a_camera_is_written_from_the_root_of_obj(self):
         camera = self._camera()

@@ -224,7 +224,7 @@ def export_geo(node):
     except Exception:
         pass
     if node.parm("anim") is not None and node.evalParm("anim"):
-        payload["frame_range"] = [int(node.evalParm("frange1")), int(node.evalParm("frange2")), 1]
+        payload["frame_range"] = [*node.evalParmTuple("frange"), 1]
     _busy.add(node.path())
     _status(node, "Publication en cours...")
     path = node.path()

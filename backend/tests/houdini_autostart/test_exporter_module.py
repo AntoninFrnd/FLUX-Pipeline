@@ -40,3 +40,8 @@ class TestExporterModule(unittest.TestCase):
         served = set(_defs(exporter.MODULE_FUNCTIONS))
         self.assertFalse({"menu_class", "menu_instance", "_filename"} & served)
         self.assertNotIn('"CLASS"', exporter.MODULE_FUNCTIONS)
+
+    def test_the_frame_range_is_read_whatever_houdini_names_its_two_values(self):
+        served = exporter.MODULE_FUNCTIONS
+        self.assertIn('evalParmTuple("frange")', served)
+        self.assertNotIn('evalParm("frange', served)
