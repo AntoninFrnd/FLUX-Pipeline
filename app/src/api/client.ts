@@ -1,7 +1,6 @@
 // client.ts — HTTP client vers FastAPI Python backend (127.0.0.1:8765).
 
 import { toast } from 'sonner'
-import type { FolderTokens } from '../lib/folderDrop'
 import type { ProfileResponse } from '../lib/profile'
 import type {
   ActionFormResponse,
@@ -980,10 +979,6 @@ export const api = {
       project, subpath: subpath.join('/'), name,
       dst_subpath: dstSubpath.join('/'), new_name: newName ?? '',
     }),
-
-  /** What the project template reads in a folder: asset or shot, step, task, variant. */
-  tokensOfFolder: (project: string, folder: string[]) =>
-    apiCall<FolderTokens>('GET', `/houdini/importer/path-to-tokens?${new URLSearchParams({ project, rel_path: folder.join('/') })}`),
 
   /** Copies a file or folder of the computer into a folder of the project; the name is made free when taken. */
   bringInItem: (project: string, source: string, dstSubpath: string[]) =>

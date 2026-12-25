@@ -20,9 +20,8 @@ import { openInKeyframe } from '../../lib/keyframe'
 import { useI18n, useTr } from '../../i18n'
 import { useProject } from '../../ProjectContext'
 import { RetakeBox, TaskThread, useRoles } from './TaskThread'
-import { carriesFiles, droppedFilePaths } from '../../lib/droppedFiles'
-import { softwareOfScene } from '../../lib/taskSoftware'
-import { addSceneFiles, workTask } from '../../lib/workScenes'
+import { workTask } from '../../lib/workScenes'
+import { useTaskDrop, type DropTarget } from './useTaskDrop'
 import { taskThread } from './threadParts'
 import { assigneeIncludes } from './tracking'
 import { useSettings } from '../../hooks/useSettings'
@@ -181,41 +180,12 @@ export function TaskDetail({
     navigate('/projects', { state: { openPath: taskFolderAbs } })
   }
 
-  // Open the Publisher with the composer pre-filled from this step / task, ready to
-  // publish (ADR 0097 slots). Assets → asset mode; shots / seqs → shot mode.
-  const goPublishHere = (files: string[] = []) => {
-    const step = sel.task || task.step_tokens[0] || task.name || ''
-    const taskTok = subtaskFilter || ''      // empty: the Publisher takes the step's default task
-    if (entityKind === 'asset') {
-      navigate('/publisher', { state: { prefill: {
-        project, mode: 'asset',
-        sel: { type: asset.type, name: asset.name, step, task: taskTok, variant: '' }, files,
-      } } })
-    } else {
-      // shot: type = seq name, name = shot name; seq: name = seq name (shot left blank)
-      const seq  = entityKind === 'shot' ? asset.type : asset.name
-      const shot = entityKind === 'shot' ? asset.name : ''
-      navigate('/publisher', { state: { prefill: {
-        project, mode: 'shot',
-        sel: { seq, shot, step, task: taskTok, variant: '' }, files,
-      } } })
-    }
-  }
-
-  // Files or folders dropped from Windows: a scene is the next work version, anything else goes to the Publisher.
-  const [dropping, setDropping] = useState(false)
+  // Files dropped on the panel, or the publish button, for exactly this task.
+  const { publishHere, dropZone } = useTaskDrop(project)
   const [droppedScenes, setDroppedScenes] = useState(0)
-  const takeDrop = async (e: React.DragEvent) => {
-    const paths = await droppedFilePaths(e)
-    if (!paths.length) { toast.info(tr('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
-
-    const scenes = work ? paths.filter(softwareOfScene) : []
-    const others = paths.filter(path => !scenes.includes(path))
-    if (work && scenes.length) {
-      await addSceneFiles(tr, work, scenes, '')
-      setDroppedScenes(count => count + scenes.length)
-    }
-    if (others.length) goPublishHere(others)
+  const here: DropTarget = {
+    kind: entityKind, type: asset.type, name: asset.name, taskName: task.name,
+    step: sel.task || task.step_tokens[0] || task.name || '', subtask: subtaskFilter || '',
   }
 
   const artist = (subtaskFilter ? asset.step_details?.[`${task.name}|${subtaskFilter}`]?.assignee : undefined)
@@ -227,10 +197,8 @@ export function TaskDetail({
   }
 
   return (
-    <section className="task-panel" aria-label={title} data-dropping={dropping || undefined}
-      onDragOver={e => { if (carriesFiles(e)) { e.preventDefault(); setDropping(true) } }}
-      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false) }}
-      onDrop={e => { setDropping(false); if (carriesFiles(e)) { e.preventDefault(); void takeDrop(e) } }}>
+    <section className="task-panel" aria-label={title}
+      {...dropZone(here, () => setDroppedScenes(count => count + 1))}>
       {header && <header className="task-head">
         <h3 title={title}>{title}</h3>
         {header}
@@ -259,7 +227,7 @@ export function TaskDetail({
             : <button type="button" className="task-btn" onClick={takeTask}>{tr('Je prends cette tâche', 'I take this task')}</button>}
           {work && <WorkFiles key={droppedScenes} work={work} published={sortedPublishes.map(publish => publish.path ?? '')} />}
           <div className="task-actions">
-            <button onClick={() => goPublishHere()} className="task-btn"><UploadCloud size={13} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
+            <button onClick={() => publishHere(here)} className="task-btn"><UploadCloud size={13} strokeWidth={1.75} />{tr('Publier', 'Publish')}</button>
             {selPublish && <OpenInMenu project={project || ''} relPath={selPublish.path ?? ''} label={`${tr('Importer', 'Import')} ${selVersion}`.trim()} />}
           </div>
           {detail.notes?.trim() && <p className="task-note" title={detail.notes}>{detail.notes}</p>}

@@ -606,7 +606,7 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 
 /* Task panel: under the row of the task. Its image, what to do, the life of the task. */
 .task-panel { position: relative; height: 300px; display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; box-sizing: border-box; background: var(--paper-2); font-size: 12px; color: var(--ink); }
-.task-panel[data-dropping] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.task-panel[data-dropping], .tracking-task-slot[data-dropping], .tracking-status-cell[data-dropping], .tree-row[data-dropping], tr[data-dropping] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .task-panel :is(button, select, textarea):focus-visible { outline: 2px solid color-mix(in oklch, var(--accent) 45%, transparent); outline-offset: 1px; }
 .task-panel h3 { margin: 0; font: 600 15px/20px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-panel h4 { margin: 0 0 2px; font: 600 12px/18px var(--sans); }

@@ -814,7 +814,7 @@ export function Projects() {
   const bringIn = useCallback(async ({ paths, files }: Dropped, dest: TransferDest) => {
     if (!paths.length) { toast.info(trNow('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
     try {
-      const drop = folderDrop(dest.project, dest.subpath, await api.tokensOfFolder(dest.project, dest.subpath))
+      const drop = folderDrop(dest.project, dest.subpath, await api.getFluxTokensFromPath(dest.project, dest.subpath.join('/')))
       if (drop.kind === 'publish') {
         navigate('/publisher', { state: { prefill: { ...drop.prefill, files: await files } } })
         return
