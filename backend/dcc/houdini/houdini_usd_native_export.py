@@ -19,6 +19,8 @@ from typing import Any
 
 import hou
 
+from dcc.houdini.houdini_usd_materials import complete_materials
+
 DEPARTMENTS = ("model", "look", "rig", "groom", "anim", "cfx", "camera")
 
 # hou ships no type stubs.
@@ -88,6 +90,8 @@ def export_department(
             if department != "camera":
                 warnings += _root_warnings(stage_node)
             _write(stage_node, file, frame_range if settings.is_animated else None)
+            if department == "look":
+                complete_materials(file, stage_node.stage())
     except hou.Error as exc:
         raise NativeUsdError(f"Houdini could not export {department}: {exc.instanceMessage()}") from exc
 

@@ -22,7 +22,11 @@ _TIMEOUT = 600.0
 # Read again at each publish: an open software would keep the code of the FLUX it started with.
 _RELOADED = {
     "maya": ("dcc.maya.maya_usd_publish", "dcc.maya.maya_usd_native_export"),
-    "houdini": ("dcc.houdini.houdini_usd_publish", "dcc.houdini.houdini_usd_native_export"),
+    "houdini": (
+        "dcc.houdini.houdini_usd_publish",
+        "dcc.houdini.houdini_usd_native_export",
+        "dcc.houdini.houdini_usd_materials",
+    ),
 }
 
 
