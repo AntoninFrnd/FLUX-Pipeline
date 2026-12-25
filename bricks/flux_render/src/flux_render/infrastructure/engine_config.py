@@ -15,6 +15,8 @@ import urllib.request
 from collections.abc import Mapping
 from pathlib import Path
 
+from flux_runtime.files import retry_refused
+
 from flux_render.core.limits_config import (
     LIMITS_FILE,
     LimitsError,
@@ -101,7 +103,7 @@ def write_shares(
     shutil.copy2(path, backup)
     temp = path.with_name(f".{LIMITS_FILE}.flux_tmp")
     temp.write_bytes(new.encode("utf-8"))
-    os.replace(temp, path)
+    retry_refused(lambda: os.replace(temp, path))
     with _lock:
         _cache.clear()
     return {"path": str(path), "backup": str(backup), "shares": parse_shares(new)}

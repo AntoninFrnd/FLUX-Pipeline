@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 from flux_runtime import json_files
+from flux_runtime.files import retry_refused
 from flux_runtime.logs import get_logger
 
 from flux_folders.core.ports import IdentityCreated, JsonObject, ProjectSetup
@@ -83,7 +84,7 @@ class ProjectConfigs:
             # Present but empty or corrupt: keep the bad file aside, never lose it.
             backup = path.with_name(f"{path.stem}.corrupt-{_stamp()}{path.suffix}")
             try:
-                os.replace(path, backup)
+                retry_refused(lambda: os.replace(path, backup))
                 warnings.append(f"project.json illisible, sauvegarde : {backup.name}")
             except OSError as exc:
                 warnings.append(f"project.json illisible et non deplacable : {exc}")
