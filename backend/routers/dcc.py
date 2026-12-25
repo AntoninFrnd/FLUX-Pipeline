@@ -42,6 +42,7 @@ from dcc.marvelous import client as marvelous_bridge
 from dcc.marvelous import marvelous_export
 from dcc.maya import autostart as _maya_autostart
 from dcc.maya import import_prep, maya_connection, maya_hub, port_guard
+from dcc.maya.maya_answer import read_answer
 from dcc.maya.maya_export_client import ANIM_EXTS as MAYA_ANIM_EXTS
 from dcc.nuke import autostart as _nuke_autostart
 from dcc.nuke import client as nuke_bridge
@@ -1418,30 +1419,9 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
         if result is None:
             raise HTTPException(status_code=503, detail="Maya ne répond pas. Ouvre Maya avec le bridge FLUX actif.")
 
-        # Read the envelope; mirror Maya's logs into the Flux console.
-        maya_errors: list[str] = []
-        envelope = None
-        if os.path.exists(result_path):
-            try:
-                with open(result_path, encoding="utf-8") as _fh:
-                    envelope = json.load(_fh)
-            except (OSError, ValueError):
-                envelope = None
-        if envelope:
-            for rec in envelope.get("logs", []):
-                lvl = str(rec.get("level", "INFO")).upper()
-                text = f"[Maya] {rec.get('msg', '')}"
-                if lvl in ("ERROR", "CRITICAL"):
-                    log.error(text)
-                    maya_errors.append(str(rec.get("msg", "")))
-                elif lvl == "WARNING":
-                    log.warning(text)
-                else:
-                    log.info(text)
-
-        if not envelope or not envelope.get("ok") or not envelope.get("asset"):
-            reason = f" ({' | '.join(maya_errors)})" if maya_errors else ""
-            raise HTTPException(status_code=500, detail=f"Export USD léger échoué{reason}")
+        answer = read_answer(Path(result_path))
+        if not answer.values.get("ok") or not answer.values.get("asset"):
+            raise HTTPException(status_code=500, detail=f"Export USD léger échoué{answer.reason}")
 
         # Author + publish with pxr, backend-side (Maya stays pxr-free). The destination is
         # the publish's {variant} folder: an immutable vNNN/ folder + a live/ pointer layer
@@ -1456,7 +1436,7 @@ async def maya_export_usd(req: MayaLightExportRequest) -> JsonDict:
             raise HTTPException(status_code=400, detail=f"Chemin de publish introuvable pour {req.filename}")
         base_name = naming.get_base_name(full)
 
-        light = light_asset_from_dict(envelope["asset"])
+        light = light_asset_from_dict(answer.values["asset"])
         user = req.user or config.get_current_user() or "unknown"
         try:
             pub = await loop.run_in_executor(
@@ -1663,33 +1643,12 @@ async def maya_publish(req: MayaPublishRequest) -> JsonDict:
                 ),
             )
 
-        # Read the envelope Maya wrote; mirror its logs into the hub logger so they
-        # appear in the Flux console, and keep any error lines for the failure detail.
-        maya_errors: list[str] = []
-        if os.path.exists(result_path):
-            try:
-                with open(result_path, encoding="utf-8") as _fh:
-                    envelope = json.load(_fh)
-            except (OSError, ValueError) as exc:
-                log.warning("Could not read Maya export envelope: %s", exc)
-                envelope = None
-            if envelope:
-                for rec in envelope.get("logs", []):
-                    lvl = str(rec.get("level", "INFO")).upper()
-                    text = f"[Maya] {rec.get('msg', '')}"
-                    if lvl in ("ERROR", "CRITICAL"):
-                        log.error(text)
-                        maya_errors.append(str(rec.get("msg", "")))
-                    elif lvl == "WARNING":
-                        log.warning(text)
-                        warnings.append(str(rec.get("msg", "")))
-                    else:
-                        log.info(text)
-
+        answer = read_answer(Path(result_path))
+        warnings.extend(answer.warnings)
         if not os.path.exists(tmp_path):
-            reason = f" ({' | '.join(maya_errors)})" if maya_errors else ""
-            log.error("Export Maya échoué, fichier absent : %s%s", tmp_path, reason)
-            raise HTTPException(status_code=503, detail=f"Export Maya échoué, fichier absent : {tmp_path}{reason}")
+            log.error("Export Maya échoué, fichier absent : %s%s", tmp_path, answer.reason)
+            detail = f"Export Maya échoué, fichier absent : {tmp_path}{answer.reason}"
+            raise HTTPException(status_code=503, detail=detail)
 
         def publish_export() -> Path | None:
             with publisher_api.hearing_warnings() as heard:
