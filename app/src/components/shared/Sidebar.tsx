@@ -18,6 +18,7 @@ import { DCC_STATUS_KEYS, SOFTWARE } from '../../lib/dccs'
 import { useMentions } from '../../hooks/useMentions'
 import { useProject } from '../../ProjectContext'
 import { usePageList } from '../../hooks/usePages'
+import { usePipe } from '../../hooks/usePipe'
 import { useI18n, useTr } from '../../i18n'
 import { trNow } from '../../pages/folder_manager/shared'
 import { DccLogo } from './DccLogo'
@@ -171,7 +172,10 @@ export function Sidebar({ dccStatus }: Props) {
   // New Scene: the active project's presets drive the per-soft menu + button colour.
   const { project: activeProject } = useProject()
   const { list: toolPages } = usePageList(activeProject)
-  const toolVisible = !!toolPages && (toolPages.pages.some(p => !p.shadowed) || toolPages.can_edit.team || toolPages.can_edit.project)
+  // A page of a brick the project does not use is not offered. Unknown (no answer yet) = shown.
+  const { pipe } = usePipe(activeProject)
+  const usesBrick = (brick: string) => !pipe?.bricks || pipe.bricks.includes(brick)
+  const toolVisible = usesBrick('flows') && !!toolPages && (toolPages.pages.some(p => !p.shadowed) || toolPages.can_edit.team || toolPages.can_edit.project)
   const [presets, setPresets] = useState<Preset[]>([])
 
   // Multi-instance (cluster C): which instance each DCC targets, chosen in the launcher menu.
@@ -804,7 +808,7 @@ export function Sidebar({ dccStatus }: Props) {
     })}
     {/* Tractor farm render (ADR 0015): not a DCC (not in SOFTWARE), but the row looks like one.
         Play opens Tractor in its own window (single instance); the gear opens it in this window. */}
-    <div className="dcc-row">
+    {usesBrick('render') && <div className="dcc-row">
       <button type="button" className="dcc-play" title={tr('Ouvrir Tractor dans sa fenêtre', 'Open Tractor in its own window')}
         onClick={() => { if (window.electronAPI?.detachPage) window.electronAPI.detachPage('/render'); else navigate('/render') }}>
         <span className="dcc-logo-slot"><DccLogo dcc="tractor" size={18} title="Tractor" /></span>
@@ -822,7 +826,7 @@ export function Sidebar({ dccStatus }: Props) {
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
-    </div>
+    </div>}
   </>
 
   if (railEnabled) {
@@ -841,13 +845,13 @@ export function Sidebar({ dccStatus }: Props) {
         })),
       ],
       [
-        item('calendar', CalendarDays, t('nav.calendar'), 'Team', '/calendar'),
+        ...(usesBrick('calendar') ? [item('calendar', CalendarDays, t('nav.calendar'), 'Team', '/calendar')] : []),
         ...(toolVisible ? [item('tool', Wrench, t('nav.tool'), 'Team', '/tool', { active: pathname === '/tool' || pathname.startsWith('/tool/') })] : []),
       ],
       [
         item('folders', FolderOpen, t('nav.folderManager'), tr('Fichiers', 'Files'), '/projects'),
-        item('publisher', Upload, t('nav.publisher'), tr('Fichiers', 'Files'), '/publisher'),
-        item('shelf', BookOpen, t('nav.shelfManager'), tr('Fichiers', 'Files'), '/shelf'),
+        ...(usesBrick('publisher') ? [item('publisher', Upload, t('nav.publisher'), tr('Fichiers', 'Files'), '/publisher')] : []),
+        ...(usesBrick('shelves') ? [item('shelf', BookOpen, t('nav.shelfManager'), tr('Fichiers', 'Files'), '/shelf')] : []),
       ],
     ]
     const entries = SOFTWARE.filter(s => isDccEnabled(s.key)).map(s => dccStatus[DCC_STATUS_KEYS[s.key] ?? s.key])
@@ -878,7 +882,7 @@ export function Sidebar({ dccStatus }: Props) {
       </NavGroup>
 
       <NavGroup title="TEAM">
-        <NavItem icon={CalendarDays}   label={t('nav.calendar')}       active={pathname === '/calendar'}  indent route="/calendar" onClick={() => navigate('/calendar')} />
+        {usesBrick('calendar') && <NavItem icon={CalendarDays} label={t('nav.calendar')} active={pathname === '/calendar'} indent route="/calendar" onClick={() => navigate('/calendar')} />}
         {/* P7 (04 §6): TOOL shows once a page exists, or for a Team TD who can create the first one.
             The board stays a TOOL widget, no entry of its own (2026-11-06). */}
         {toolVisible && <NavItem icon={Wrench} label={t('nav.tool')} active={pathname === '/tool' || pathname.startsWith('/tool/')} indent route="/tool" onClick={() => navigate('/tool')} />}
@@ -886,10 +890,10 @@ export function Sidebar({ dccStatus }: Props) {
 
       <NavGroup title={tr('FICHIERS', 'FILES')}>
         <NavItem icon={FolderOpen} label={t('nav.folderManager')} active={pathname === '/projects'}  indent route="/projects" onClick={() => navigate('/projects')} />
-        <NavItem icon={Upload}    label={t('nav.publisher')}     active={pathname === '/publisher'} indent route="/publisher" onClick={() => navigate('/publisher')} />
+        {usesBrick('publisher') && <NavItem icon={Upload} label={t('nav.publisher')} active={pathname === '/publisher'} indent route="/publisher" onClick={() => navigate('/publisher')} />}
         {/* Action engine test bench (Phase 2): route kept at /action-publish, hidden
             from the menu on purpose. It is NOT a replacement for the Publisher. */}
-        <NavItem icon={BookOpen}       label={t('nav.shelfManager')}   active={pathname === '/shelf'}     indent route="/shelf" onClick={() => navigate('/shelf')} />
+        {usesBrick('shelves') && <NavItem icon={BookOpen} label={t('nav.shelfManager')} active={pathname === '/shelf'} indent route="/shelf" onClick={() => navigate('/shelf')} />}
       </NavGroup>
 
       <NavGroup title="LAUNCHER">

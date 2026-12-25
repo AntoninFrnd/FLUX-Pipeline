@@ -409,6 +409,7 @@ export interface PipeInfo {
   project: string
   manifest: boolean
   providers: { entities: string; profile: string; locations: string }
+  bricks: string[]   // the bricks this project uses
   native: boolean
   kitsu: { url: string; token_env: string; token_set: boolean } | null
   error: string | null

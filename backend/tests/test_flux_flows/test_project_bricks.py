@@ -73,6 +73,21 @@ class ProjectBricks(unittest.TestCase):
         self.assertEqual(self._catalog("OTHER"), everything)
         self.assertEqual(self._catalog(None), everything)
 
+    def test_shipped_flows_that_cannot_run_here_are_not_listed(self) -> None:
+        everything = self._shipped("DEMO")
+        shipped = Path(store.__file__).parents[1] / "shipped"
+        self.assertEqual(len(everything), len(list(shipped.glob("*.flow.yml"))))
+        self._without("publisher")
+        self.assertIn("publish_maya", everything - self._shipped("DEMO"))
+        self.assertEqual(self._shipped("OTHER"), everything)
+
+    def _shipped(self, project: str) -> set[str]:
+        app = FastAPI()
+        app.include_router(router, prefix="/flows")
+        answer = TestClient(app).get("/flows", params={"project": project})
+        self.assertEqual(answer.status_code, 200, answer.text)
+        return {flow["name"] for flow in answer.json() if flow["scope"] == "shipped"}
+
     def test_a_dcc_node_needs_the_bricks_of_the_nodes_inside(self) -> None:
         self._without("publisher")
         gone = self._catalog(None) - self._catalog("DEMO")
