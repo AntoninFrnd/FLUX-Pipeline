@@ -153,6 +153,27 @@ class CachedLodTests(ShotOfAHeroTestCase):
         self.assertEqual([tuple(points.Get(frame)[1]) for frame in (1, 10)], [(0, 1, 0), (0, 9, 0)])
 
 
+class StillHairTests(ShotOfAHeroTestCase):
+    def setUp(self):
+        super().setUp()
+        made_on = {"geometry": self.version("model")}
+        groom = self.publish("groom", GROOM)
+        self.plan = replace(self.plan, groom=groom, made_on={**self.plan.made_on, "groom": made_on})
+        joints = 'uniform token[] joints = ["root"]'
+        animation = ANIMATION.format(
+            joints=joints, rotations=[(1, 0, 0, 0)], scales=[(1, 1, 1)], first=[(0, 0, 0)], last=[(5, 0, 0)]
+        )
+        self.animation = self.cleaned(animation, "anim")
+
+    def test_moving_character_without_a_groom_cache(self):
+        problems, _ = self.shoot(animation=(self.animation,))
+        self.assertEqual(problems, [("stillHair", str(self.animation.file))])
+
+    def test_groom_cache_of_the_shot(self):
+        problems, _ = self.shoot(animation=(self.animation,), simulation=(self.cleaned(HAIR_CACHE, "cfx"),))
+        self.assertEqual(problems, [])
+
+
 class JointTests(ShotOfAHeroTestCase):
     def setUp(self):
         super().setUp()

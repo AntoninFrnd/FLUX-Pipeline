@@ -40,7 +40,7 @@ from flux_usd.services.assembly.sequences import (
     play_images,
     sequence_warnings,
 )
-from flux_usd.services.assembly.shot_fitting import check_cached_lods
+from flux_usd.services.assembly.shot_fitting import check_cached_lods, check_still_hair
 from flux_usd.services.assembly.shot_skeletons import check_joints, connect_to_rig, release_cached_points
 
 # The files of the cast assets, beside the shot.
@@ -253,6 +253,7 @@ def _connect_and_check(plan: ShotPlan, generated: dict[str, Sdf.Layer], stages: 
         *_missing_elements(plan, shot),
         *check_cached_lods(entry, shot, stages),
         *check_joints(entry, shot, stages, connected),
+        *check_still_hair(entry, plan.elements.get("animation", ()), stages),
     ]
 
 
