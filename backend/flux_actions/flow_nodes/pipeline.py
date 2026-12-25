@@ -1,5 +1,5 @@
 """pipeline.py — the Flows nodes that act on the pipe through the v1 actions (02_NODES §7): legacy_command,
-publish_file, resolve_path, call_function, conform, proxy, USD check / flatten, refresh, refuse_publish.
+resolve_path, call_function, conform, proxy, USD check / flatten, refresh, refuse_publish.
 A node pack of the FLUX backend (node_packs.py): it may import core and the feature doors, Flows never
 imports it. What Flows itself knows of a publish is in flux_flows/core/publish_records.py.
 
@@ -15,7 +15,7 @@ refresh_*) or the v1 runner (publish, conform, proxy); v2 adds on top: never
 overwrite by default, containment of overwrite (common.check_destructive_target),
 a simulate() that writes nothing. publish_core is not touched (zone a risque).
 
-The other nodes of the family are in the packs of their bricks (production, activity, calendar).
+The other nodes of the family are in the packs of their bricks (publisher: publish_file.py, production, activity, calendar).
 """
 
 from __future__ import annotations
@@ -200,8 +200,8 @@ def _run_v1(ctx: NodeContext, key: str, values: Values) -> Values:
 
 # -- P3 helpers -----------------------------------------------------------------
 
-_EXEC = port("exec", "exec", required=True)
-_EXITS = [
+EXEC = port("exec", "exec", required=True)
+EXITS = [
     port("then", "exec", "Suite si reussi", "Next step on success"),
     port("on_error", "exec", "Suite en cas d'erreur", "Next step on error"),
 ]
@@ -217,7 +217,8 @@ _OPT_THEN = port("then", "exec", "Suite (si exec est relie)", "Next step (when e
 _VERSION_PARAM_RE = re.compile(r"^(live|v\d+)$")
 
 
-def _line(kind: str, text: str, path: object = None) -> Values:
+def plan_line(kind: str, text: str, path: object = None) -> Values:
+    """One line of a dry run: what the node would do, and to which file."""
     return {"kind": kind, "text_fr": text, "path": str(path) if path is not None else None}
 
 
@@ -358,97 +359,6 @@ def resolve_path(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     return {"path": str(found) if found else None, "dir": str(folder), "exists": bool(found and found.exists())}
 
 
-# -- flux.publish_file --------------------------------------------------------------
-
-
-def _publish_args(ctx: NodeContext, inputs: Values, params: Values) -> tuple[Path, str | None, str, str, Path]:
-    """(source file, FLUX name asked, user, project name, project folder) of a publish node."""
-    source = as_path(ctx, inputs.get("source"), "fichier a publier")
-    target = text_of(params.get("target_name")) or None
-    context = ctx.context or {}
-    project, project_path = flow_project(ctx, None)
-    return source, target, text_of(context.get("user")) or "unknown", project, project_path
-
-
-def _simulate_publish_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
-    from core.publish_store.live_pointer import live_path  # noqa: PLC0415
-    from core.publish_store.publish_layout import next_publish_version  # noqa: PLC0415
-
-    from flux_actions.runner import preview_publish_action  # noqa: PLC0415
-
-    source, target, user, project, project_path = _publish_args(ctx, inputs, params)
-    logger = cast("logging.Logger", NodeLogger(ctx))
-    dest = preview_publish_action(source, project_path, user, project, target, logger=logger)
-    if dest is None:
-        raise NodeError(f"`{target or source.name}` ne se resout pas dans le projet (nom non conforme aux tokens)")
-    rec = publish_record(Path(dest) / (target or source.name))
-    ext = rec["ext"] or source.suffix
-    version = next_publish_version(Path(dest), rec["name"], ext) if Path(dest).is_dir() else 1
-    path = live_path(Path(dest), rec["name"], ext)
-    lines = [_line("publish", f"publierait {source} comme {rec['name']} v{version:03d} dans {dest}", path)]
-    if not source.exists():
-        lines.append(_line("warn", f"{source} n'existe pas encore", source))
-    return {"lines": lines, "outputs": {"publish": publish_record(path, user=user), "path": str(path)}}
-
-
-@flow_node(
-    "flux.publish_file",
-    "PublishFile",
-    icon="PackagePlus",
-    inputs=[
-        _EXEC,
-        port(
-            "source",
-            "path",
-            "Fichier a publier",
-            "File to publish",
-            "work/demo_char_hero_geo_modeling_main.usd",
-            required=True,
-        ),
-    ],
-    outputs=[
-        *_EXITS,
-        port("publish", "publish", "Le publish cree", "The publish made"),
-        port("path", "path", "Fichier live publie", "Published live file"),
-    ],
-    params=[
-        port(
-            "target_name",
-            "str",
-            "Nom FLUX du publish (vide : nom du fichier)",
-            "FLUX name of the publish (empty: file name)",
-            "demo_char_hero_geo_modeling_main.usd",
-        ),
-        port("description", "str", "Description du publish", "Publish description", "Retake lumiere", default=""),
-    ],
-    effect=True,
-    simulate=_simulate_publish_file,
-    shelf=82,
-    aliases=["publier", "publish", "version"],
-    doc_fr="Publie un fichier dans le layout FLUX (nouvelle vNNN et live), comme le Publisher.",
-    doc_en="Publishes a file into the FLUX layout (new vNNN and live), like the Publisher.",
-)
-def publish_file(ctx: NodeContext, inputs: Values, params: Values) -> Values:
-    from features.publisher.api import hearing_warnings  # noqa: PLC0415
-    from flux_actions.runner import run_publish_action  # noqa: PLC0415
-
-    source, target, user, project, project_path = _publish_args(ctx, inputs, params)
-    if not source.is_file():
-        raise NodeError(f"Fichier a publier introuvable : {source}")
-    description = text_of(params.get("description"))
-    logger = cast("logging.Logger", NodeLogger(ctx))
-    with hearing_warnings() as warnings:
-        dest = run_publish_action(source, project_path, description, user, project, target, logger=logger)
-    if dest is None:
-        raise NodeError(f"Le publish de {source.name} a echoue (voir le journal du node)")
-    context = ctx.context or {}
-    record = publish_record(dest, user=user, date=context.get("date"), time=context.get("time"))
-    ctx.log(f"publie : {source} -> {dest}")
-    for warning in warnings:
-        ctx.log(f"attention : {warning}")
-    return {"publish": record, "path": str(dest)}
-
-
 # -- flux.call_function -------------------------------------------------------------
 
 
@@ -475,7 +385,7 @@ def _simulate_call_function(ctx: NodeContext, inputs: Values, params: Values) ->
     module, name = _function_ref(params)
     args = _call_args(inputs)
     return {
-        "lines": [_line("call", f"appellerait {module}:{name}({', '.join(sorted(args))}) (non execute)")],
+        "lines": [plan_line("call", f"appellerait {module}:{name}({', '.join(sorted(args))}) (non execute)")],
         "outputs": {"result": None},
     }
 
@@ -484,8 +394,8 @@ def _simulate_call_function(ctx: NodeContext, inputs: Values, params: Values) ->
     "flux.call_function",
     "CallFunction",
     icon="SquareFunction",
-    inputs=[_EXEC, port("args", "dict", "Arguments de la fonction", "Function arguments", {"project_name": "DEMO"})],
-    outputs=[*_EXITS, port("result", "any", "Ce que la fonction renvoie", "What the function returns")],
+    inputs=[EXEC, port("args", "dict", "Arguments de la fonction", "Function arguments", {"project_name": "DEMO"})],
+    outputs=[*EXITS, port("result", "any", "Ce que la fonction renvoie", "What the function returns")],
     params=[
         port(
             "function",
@@ -582,9 +492,9 @@ def _simulate_conform(ctx: NodeContext, inputs: Values, params: Values) -> Value
         tx.append(str(folder / f"{source.stem}.tx"))
 
     where = args["out_dir"] or "a cote des sources"
-    lines = [_line("conform", f"convertirait {len(sources)} textures en .tx ({where})", args["source"])]
+    lines = [plan_line("conform", f"convertirait {len(sources)} textures en .tx ({where})", args["source"])]
     if not sources:
-        lines.append(_line("warn", f"aucune texture trouvee pour {args['source']}", args["source"]))
+        lines.append(plan_line("warn", f"aucune texture trouvee pour {args['source']}", args["source"]))
     return {"lines": lines, "outputs": {"tx_paths": tx, "converted": len(sources), "skipped": 0}}
 
 
@@ -593,7 +503,7 @@ def _simulate_conform(ctx: NodeContext, inputs: Values, params: Values) -> Value
     "ConformTexture",
     icon="Palette",
     inputs=[
-        _EXEC,
+        EXEC,
         port(
             "source",
             "path",
@@ -604,7 +514,7 @@ def _simulate_conform(ctx: NodeContext, inputs: Values, params: Values) -> Value
         ),
     ],
     outputs=[
-        *_EXITS,
+        *EXITS,
         port("tx_paths", "list[path]", "Fichiers .tx", ".tx files"),
         port("converted", "int", "Textures converties", "Textures converted", 4),
         port("skipped", "int", "Textures deja a jour", "Textures already up to date", 0),
@@ -691,9 +601,9 @@ def _proxy_args(ctx: NodeContext, inputs: Values, params: Values) -> Values:
 
 def _simulate_proxy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     args = _proxy_args(ctx, inputs, params)
-    lines = [_line("proxy", f"genererait le proxy de {args['source']} vers {args['out']}", args["out"])]
+    lines = [plan_line("proxy", f"genererait le proxy de {args['source']} vers {args['out']}", args["out"])]
     if not args["source"].is_file():
-        lines.append(_line("warn", f"{args['source']} n'existe pas encore", args["source"]))
+        lines.append(plan_line("warn", f"{args['source']} n'existe pas encore", args["source"]))
     return {"lines": lines, "outputs": {"proxy_path": str(args["out"]), "mesh_count": 0, "tri_count": 0}}
 
 
@@ -702,7 +612,7 @@ def _simulate_proxy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     "GenerateProxy",
     icon="Shrink",
     inputs=[
-        _EXEC,
+        EXEC,
         port(
             "source",
             "path",
@@ -713,7 +623,7 @@ def _simulate_proxy(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         ),
     ],
     outputs=[
-        *_EXITS,
+        *EXITS,
         port("proxy_path", "path", "Layer proxy ecrit", "Written proxy layer"),
         port("mesh_count", "int", "Meshes traites", "Meshes processed", 12),
         port("tri_count", "int", "Triangles du proxy", "Proxy triangles", 4800),
@@ -769,7 +679,7 @@ _USD_EXTS = (".usd", ".usda", ".usdc")
     "UsdCheck",
     icon="ShieldCheck",
     inputs=[
-        _EXEC,
+        EXEC,
         port(
             "source",
             "path",
@@ -780,7 +690,7 @@ _USD_EXTS = (".usd", ".usda", ".usdc")
         ),
     ],
     outputs=[
-        *_EXITS,
+        *EXITS,
         port("issues", "list[str]", "Ce qui ne va pas", "What is wrong"),
         port("count", "int", "Nombre de problemes", "Number of issues", 0),
         port("ok", "bool", "Aucun probleme", "No issue", True),
@@ -838,13 +748,13 @@ def _unresolved(source: Path) -> list[str]:
 def _simulate_flatten(ctx: NodeContext, inputs: Values, params: Values) -> Values:
     source, dest, _overwrite = _flatten_args(ctx, inputs, params)
     text = f"aplatirait {source} vers {dest}" + (" (ecrase l'existant)" if dest.exists() else "")
-    lines = [_line("flatten", text, dest)]
+    lines = [plan_line("flatten", text, dest)]
     missing: list[str] = []
     if not source.is_file():
-        lines.append(_line("warn", f"{source} n'existe pas encore", source))
+        lines.append(plan_line("warn", f"{source} n'existe pas encore", source))
     else:
         missing = _unresolved(source)
-        lines += [_line("warn", f"reference introuvable, absente du fichier aplati : {m}", m) for m in missing]
+        lines += [plan_line("warn", f"reference introuvable, absente du fichier aplati : {m}", m) for m in missing]
     return {"lines": lines, "outputs": {"path": str(dest), "missing": missing, "complete": not missing}}
 
 
@@ -853,7 +763,7 @@ def _simulate_flatten(ctx: NodeContext, inputs: Values, params: Values) -> Value
     "UsdFlatten",
     icon="Layers",
     inputs=[
-        _EXEC,
+        EXEC,
         port(
             "source",
             "path",
@@ -872,7 +782,7 @@ def _simulate_flatten(ctx: NodeContext, inputs: Values, params: Values) -> Value
         ),
     ],
     outputs=[
-        *_EXITS,
+        *EXITS,
         port("path", "path", "Fichier ecrit", "Written file"),
         port(
             "missing",
@@ -918,7 +828,7 @@ def _refresh_node(key: str, verb_fr: str) -> tuple[NodeFunction, NodeFunction]:
     def simulate(ctx: NodeContext, inputs: Values, params: Values) -> Values:
         folder, base, ext = _refresh_args(ctx, inputs, params)
         return {
-            "lines": [_line("refresh", f"{verb_fr} depuis {folder} ({base}{ext})", folder)],
+            "lines": [plan_line("refresh", f"{verb_fr} depuis {folder} ({base}{ext})", folder)],
             "outputs": {"updated": True},
         }
 
@@ -934,12 +844,12 @@ def _refresh_node(key: str, verb_fr: str) -> tuple[NodeFunction, NodeFunction]:
 
 _REFRESH_PORTS: dict[str, Any] = dict(
     inputs=[
-        _EXEC,
+        EXEC,
         port(
             "folder", "dir", "Dossier du publish", "Publish folder", "assets/char/hero/geo/modeling/main", required=True
         ),
     ],
-    outputs=[*_EXITS, port("updated", "bool", "Quelque chose a ete mis a jour", "Something was updated", True)],
+    outputs=[*EXITS, port("updated", "bool", "Quelque chose a ete mis a jour", "Something was updated", True)],
     params=[
         port(
             "base",
@@ -997,7 +907,7 @@ def _refuse_message(inputs: Values) -> str:
 
 
 def _simulate_refuse(ctx: NodeContext, inputs: Values, params: Values) -> Values:
-    return {"lines": [_line("refuse", f"refuserait le publish : {_refuse_message(inputs)}")], "outputs": {}}
+    return {"lines": [plan_line("refuse", f"refuserait le publish : {_refuse_message(inputs)}")], "outputs": {}}
 
 
 @flow_node(
@@ -1005,7 +915,7 @@ def _simulate_refuse(ctx: NodeContext, inputs: Values, params: Values) -> Values
     "RefusePublish",
     icon="ShieldX",
     inputs=[
-        _EXEC,
+        EXEC,
         port(
             "message",
             "str",

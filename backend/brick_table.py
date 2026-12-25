@@ -46,7 +46,12 @@ def _route(name: str, tag: str, prefix: str = "", module: str = "") -> Router:
 BRICKS: tuple[Brick, ...] = (
     Brick("dcc", routers=(_route("dcc", "DCC"), _route("dcc_window", "DccWindow", "/dcc-window"))),
     Brick("work", "flux_work", (_route("work", "Work"),)),
-    Brick("publisher", "flux_publisher", (_route("publish", "Publisher"),), ("flux_actions.flow_nodes.dcc_publish",)),
+    Brick(
+        "publisher",
+        "flux_publisher",
+        (_route("publish", "Publisher"),),
+        ("flux_actions.flow_nodes.dcc_publish", "flux_actions.flow_nodes.publish_file"),
+    ),
     Brick(
         "actions",
         "",

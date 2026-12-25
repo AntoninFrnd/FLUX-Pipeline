@@ -135,7 +135,7 @@ class ExtensionFlows(unittest.TestCase):
                       ["ev.then->inst.exec", "inst.then->pub.exec", "inst.session->pub.session",
                        "pub.then->rec.exec", "pub.path->rec.value"])
         with mock.patch("flux_actions.runner.run_publish_action", side_effect=fake_publish), \
-                mock.patch("flux_actions.flow_nodes.pipeline._publish_args",
+                mock.patch("flux_actions.flow_nodes.publish_file._publish_args",
                            side_effect=lambda ctx, inputs, params: (Path(inputs["source"]), "SCENE.max", "ADAM",
                                                                    "DEMO", self.ext.tmp)):
             rec = h.run_flow(flow, checked=False)

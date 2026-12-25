@@ -341,7 +341,8 @@ _YAML_WORDS = frozenset(["true", "false", "yes", "no", "on", "off", "null", "y",
 _BARE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.]*$")
 
 
-def _scalar(value: object) -> str:
+def scalar(value: object) -> str:
+    """One YAML value on one line, quoted only when YAML would read it as something else."""
     if value is None:
         return "null"
     if isinstance(value, bool):
@@ -362,15 +363,16 @@ def _scalar(value: object) -> str:
     return json.dumps(text, ensure_ascii=False)
 
 
-def _flow_style(value: object) -> str:
+def flow_style(value: object) -> str:
+    """A value written the short YAML way: ``{key: value}`` and ``[a, b]``, on one line."""
     if isinstance(value, dict):
         entries: list[str] = []
         for key, item in cast("dict[object, object]", value).items():
-            entries.append(f"{_scalar(key)}: {_flow_style(item)}")
+            entries.append(f"{scalar(key)}: {flow_style(item)}")
         return "{" + ", ".join(entries) + "}"
     if isinstance(value, list | tuple):
-        return "[" + ", ".join(_flow_style(v) for v in cast("list[object]", value)) + "]"
-    return _scalar(value)
+        return "[" + ", ".join(flow_style(v) for v in cast("list[object]", value)) + "]"
+    return scalar(value)
 
 
 def _drop_none(doc: dict[str, Any], keep: tuple[str, ...] = ()) -> dict[str, Any]:
@@ -399,14 +401,14 @@ def _emit_network(out: list[str], nodes: dict[str, Node], links: list[Link], ind
     out.append(f"{pad}nodes:" + ("" if nodes else " {}"))
     for node_id, node in nodes.items():
         if node.type != SUBNET_TYPE:
-            out.append(f"{pad}  {node_id}: {_flow_style(_node_doc(node))}")
+            out.append(f"{pad}  {node_id}: {flow_style(_node_doc(node))}")
             continue
         out.append(f"{pad}  {node_id}:")
         for key, value in _node_doc(node).items():
-            out.append(f"{pad}    {key}: {_flow_style(value)}")
+            out.append(f"{pad}    {key}: {flow_style(value)}")
         _emit_network(out, node.nodes or {}, node.links or [], indent + 4)
     out.append(f"{pad}links:" + ("" if links else " []"))
-    out += [f"{pad}  - {_flow_style(link)}" for link in _link_docs(links)]
+    out += [f"{pad}  - {flow_style(link)}" for link in _link_docs(links)]
 
 
 def dump_flow(flow: Flow, *, scope: str | None = None, version: int | None = None, active: bool | None = None) -> str:
@@ -414,19 +416,19 @@ def dump_flow(flow: Flow, *, scope: str | None = None, version: int | None = Non
     used to decide whether an increment changes anything."""
     out = [f"flux_flow: {FORMAT_VERSION}", f"name: {flow.name}"]
     if flow.label:
-        out.append(f"label: {_scalar(flow.label)}")
+        out.append(f"label: {scalar(flow.label)}")
     if flow.description:
-        out.append(f"description: {_scalar(flow.description)}")
+        out.append(f"description: {scalar(flow.description)}")
     for key, value in (("scope", scope), ("version", version), ("active", active)):
         if value is not None:
-            out.append(f"{key}: {_scalar(value)}")
+            out.append(f"{key}: {scalar(value)}")
     out.append(f"run_policy: {flow.run_policy}")
     if flow.origin:
         origin: dict[str, object] = {}
         for key, value in flow.origin.model_dump().items():
             if value not in (None, {}):
                 origin[key] = value
-        out.append(f"origin: {_flow_style(origin)}")
+        out.append(f"origin: {flow_style(origin)}")
     if flow.node_type:
         out.append(f"node_type: {flow.node_type}")
     inputs: list[dict[str, Any]] = []
@@ -434,26 +436,26 @@ def dump_flow(flow: Flow, *, scope: str | None = None, version: int | None = Non
         inputs.append(_drop_none(declared.model_dump(), keep=("default",)))
     if flow.interface.outputs:
         out += ["interface:", "  inputs:"] if inputs else ["interface:", "  inputs: []"]
-        out += [f"    - {_flow_style(i)}" for i in inputs]
+        out += [f"    - {flow_style(i)}" for i in inputs]
         out.append("  outputs:")
         for output in flow.interface.outputs:
-            out.append(f"    - {_flow_style(output.model_dump())}")
+            out.append(f"    - {flow_style(output.model_dump())}")
     elif inputs:
         out.append("interface:")
-        out += [f"  - {_flow_style(i)}" for i in inputs]
+        out += [f"  - {flow_style(i)}" for i in inputs]
     if flow.variables:
         out.append("variables:")
         for variable in flow.variables:
-            out.append(f"  - {_flow_style(_drop_none(variable.model_dump()))}")
+            out.append(f"  - {flow_style(_drop_none(variable.model_dump()))}")
     _emit_network(out, flow.nodes, flow.links, 0)
     if flow.groups:
         out.append("groups:")
         for group in flow.groups:
-            out.append(f"  - {_flow_style(_drop_none(group.model_dump()))}")
+            out.append(f"  - {flow_style(_drop_none(group.model_dump()))}")
     if flow.notes:
         out.append("notes:")
         for note in flow.notes:
-            out.append(f"  - {_flow_style({'id': note.id, 'pos': list(note.pos), 'text': note.text})}")
+            out.append(f"  - {flow_style({'id': note.id, 'pos': list(note.pos), 'text': note.text})}")
     return "\n".join(out) + "\n"
 
 
