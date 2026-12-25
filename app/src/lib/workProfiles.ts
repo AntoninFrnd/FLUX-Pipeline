@@ -16,7 +16,7 @@
 // Values stay scalar (project.json only keeps str/bool/number): department lists are
 // comma separated upper-case names, '' = every department.
 
-export type StartPage = '/' | '/production?mode=shot' | '/production?mode=asset' | '/publisher' | '/projects' | '/usd' | '/calendar'
+export type StartPage = '/' | '/production?mode=shot' | '/production?mode=asset' | '/publisher' | '/projects' | '/calendar'
 export type LauncherMode = 'compact' | 'full'
 
 export interface WorkPrefs {
@@ -72,7 +72,6 @@ export const START_PAGES: { value: StartPage; label: string; labelEn?: string }[
   { value: '/production?mode=asset', label: 'Production · Assets' },
   { value: '/publisher', label: 'Publisher' },
   { value: '/projects', label: 'Folder Manager' },
-  { value: '/usd', label: 'USD' },
   { value: '/calendar', label: 'Calendar' },
 ]
 

@@ -12,8 +12,9 @@ import { LiveVersion } from '../../components/shared/LiveVersion'
 import { useEntities, useTasks, useVersions, type ContractError } from '../../hooks/useContracts'
 import { useProfile } from '../../hooks/useProfile'
 import { useTr } from '../../i18n'
-import { parentParam, refId, sameRef, type Entity, type EntityRef, type Task } from '../../lib/contracts'
+import { makeRef, parentParam, refId, sameRef, type Entity, type EntityRef, type Task } from '../../lib/contracts'
 import type { PipeInfo } from '../../types'
+import { EntityTabs, type EntityTab } from '../usd/EntityTabs'
 import { description, groupAssets, groupShots, providerName, taskStatus, taskSteps } from './contractView'
 
 type Mode = 'asset' | 'shot'
@@ -26,6 +27,7 @@ export function ProductionContracts({ project, pipe }: { project: string; pipe: 
   const [mode, setMode] = useState<Mode>(() => opened ? (opened.kind === 'entity:asset' ? 'asset' : 'shot')
     : localStorage.getItem('flux.production.mode') === 'asset' ? 'asset' : 'shot')
   const [selected, setSelected] = useState<EntityRef | null>(opened)
+  const [entityTab, setEntityTab] = useState<EntityTab>('tasks')
   const assets = useEntities(mode === 'asset' ? project : null, 'asset')
   const sequences = useEntities(mode === 'shot' ? project : null, 'sequence')
   const shots = useEntities(mode === 'shot' ? project : null, 'shot')
@@ -40,6 +42,17 @@ export function ProductionContracts({ project, pipe }: { project: string; pipe: 
     const all = [...(assets.data ?? []), ...(sequences.data ?? []), ...(shots.data ?? [])]
     return all.find(e => sameRef(e.ref, selected)) ?? null
   }, [assets.data, sequences.data, shots.data, selected])
+
+  const openAsset = (name: string) => {
+    if (mode !== 'asset') switchMode('asset')
+    setSelected(makeRef(project, 'asset', name))
+  }
+  // A sequence has tasks but no USD of its own.
+  const hasAssembly = selectedEntity !== null && selectedEntity.ref.kind !== 'entity:sequence'
+  const detail = <div style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: 14 }}>
+    {selectedEntity ? <EntityDetail key={refId(selectedEntity.ref)} entity={selectedEntity} project={project} />
+      : <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Choisis une entité à gauche.', 'Pick an entity on the left.')}</div>}
+  </div>
 
   return <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, zoom: 0.9 }}>
     <PipeBanner pipe={pipe} />
@@ -65,10 +78,9 @@ export function ProductionContracts({ project, pipe }: { project: string; pipe: 
           {g.shots.map(e => <Row key={refId(e.ref)} entity={e} selected={sameRef(e.ref, selected)} onClick={() => setSelected(e.ref)} />)}
         </Group>)}
       </div>
-      <div style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: 14 }}>
-        {selectedEntity ? <EntityDetail key={refId(selectedEntity.ref)} entity={selectedEntity} project={project} />
-          : <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Choisis une entité à gauche.', 'Pick an entity on the left.')}</div>}
-      </div>
+      {hasAssembly && selectedEntity
+        ? <EntityTabs key={refId(selectedEntity.ref)} entity={selectedEntity.ref} tasks={detail} tab={entityTab} onTab={setEntityTab} onOpenAsset={openAsset} />
+        : detail}
     </div>
   </div>
 }

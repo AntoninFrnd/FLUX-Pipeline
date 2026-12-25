@@ -1,7 +1,6 @@
 // What the Assembly tab says, pure part (no React): a line's name, its state by word and colour,
-// why something waits in plain words, and the entity named by the tab's own address.
+// and why something waits in plain words.
 
-import { bareKind, makeRef, type EntityRef } from '../../lib/contracts'
 import type { AssemblyLine, AssemblyProblem, LineState } from '../../api/usdAssembly'
 
 type Tr = (fr: string, en: string) => string
@@ -60,19 +59,3 @@ export function assetsText(assets: Record<string, number>): string {
   return Object.entries(assets).map(([name, count]) => count > 1 ? `${name} x${count}` : name).join(', ')
 }
 
-/** The entity of "?project=&kind=asset|shot&name=&parent=SQ010" (parent: "EP01/SQ010" in a series), null if incomplete. */
-export function entityOfAddress(search: string): EntityRef | null {
-  const params = new URLSearchParams(search)
-  const project = params.get('project')
-  const kind = params.get('kind')
-  const name = params.get('name')
-  if (!project || !name || (kind !== 'asset' && kind !== 'shot')) return null
-
-  let parent: EntityRef | null = null
-  const chain = (params.get('parent') ?? '').split('/').filter(Boolean)
-  for (const [index, ancestor] of chain.entries()) {
-    const level = index === chain.length - 1 ? 'sequence' : 'episode'
-    parent = makeRef(project, level, ancestor, parent)
-  }
-  return makeRef(project, bareKind(kind), name, parent)
-}

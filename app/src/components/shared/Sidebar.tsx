@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
-  Home, Upload, Layers,
+  Home, Upload,
   BookOpen, FolderOpen,
   ChevronDown, ChevronRight,
   Play, Settings, Loader, Search, Plug, ArrowDownToLine, FilePlus2, Unplug,
@@ -873,7 +873,6 @@ export function Sidebar({ dccStatus }: Props) {
       [
         item('folders', FolderOpen, t('nav.folderManager'), tr('Fichiers', 'Files'), '/projects'),
         item('publisher', Upload, t('nav.publisher'), tr('Fichiers', 'Files'), '/publisher'),
-        item('usd', Layers, t('nav.usd'), tr('Fichiers', 'Files'), '/usd'),
         item('shelf', BookOpen, t('nav.shelfManager'), tr('Fichiers', 'Files'), '/shelf'),
       ],
     ]
@@ -916,7 +915,6 @@ export function Sidebar({ dccStatus }: Props) {
         <NavItem icon={Upload}    label={t('nav.publisher')}     active={pathname === '/publisher'} indent route="/publisher" onClick={() => navigate('/publisher')} />
         {/* Action engine test bench (Phase 2): route kept at /action-publish, hidden
             from the menu on purpose. It is NOT a replacement for the Publisher. */}
-        <NavItem icon={Layers}     label={t('nav.usd')}  active={pathname === '/usd'}       indent route="/usd" onClick={() => navigate('/usd')} />
         <NavItem icon={BookOpen}       label={t('nav.shelfManager')}   active={pathname === '/shelf'}     indent route="/shelf" onClick={() => navigate('/shelf')} />
       </NavGroup>
 

@@ -234,6 +234,7 @@ body {
   box-shadow: var(--shadow-inset);
   transition: border-color 0.12s;
 }
+.usd-field { height: 24px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--rule-2); background: var(--bg-deep); color: var(--ink); font-size: 11px; }
 .field:focus-within { border-color: var(--rule-3); }
 .field .placeholder { color: var(--ink-4); font-style: italic; }
 .field.tinted { background: var(--paper-2); border-color: var(--rule-3); }

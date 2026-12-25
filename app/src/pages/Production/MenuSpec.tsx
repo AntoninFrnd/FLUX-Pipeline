@@ -18,16 +18,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { readSession, writeSession } from '../../hooks/useSessionState'
-import { Pin, X, Layers, RefreshCw, Heart } from 'lucide-react'
-import { useFavoriteBinding } from '../../hooks/useFavorites'
-import { useNavigate } from 'react-router-dom'
+import { Pin, X } from 'lucide-react'
 import { api } from '../../api/client'
-import type { UsdAssetInfo } from '../../api/client'
-import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { useProject } from '../../ProjectContext'
 import { useTaskPanelPlace } from '../../hooks/useTaskPanelPlace'
 import { useProfile } from '../../hooks/useProfile'
-import { useI18n, useTr } from '../../i18n'
+import { useTr } from '../../i18n'
 import type {
   ProductionAsset as Asset, ProductionPublish, ProductionSequence,
   ProductionShot, ProductionState, ProductionStep, ProductionStepDetail,
@@ -37,7 +33,6 @@ import { OpenTaskContext, type OpenTask } from './openTask'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
-import { taskColorFromName } from './util'
 import type { Selection } from './Production'
 
 interface Props {
@@ -45,11 +40,11 @@ interface Props {
   setState:           (patch: (prev: ProductionState) => ProductionState) => void
   selection:          Selection
   publishesByTask:    Record<string, ProductionPublish[]>
-  main?:              React.ReactNode
+  main:               React.ReactNode
   workspaceMode?:     'asset' | 'shot'
   timeline?:          React.ReactNode
   settingsPane?:      React.ReactNode
-  entityView?:        (entityId: string) => React.ReactNode | null
+  entityView:         (entityId: string) => React.ReactNode | null
   loading?:           boolean
   initialOpen?:       { step: string; task?: string; version?: string } | null
   onInitialOpenApplied?: () => void
@@ -161,7 +156,6 @@ const specSessionKey = (project: string) => `prod.specTabs:${project}`
 
 export function MenuSpec({ state, setState, selection, publishesByTask, loading, initialOpen, onInitialOpenApplied, main, timeline, workspaceMode, settingsPane, entityView }: Props) {
   const { tr } = useTr()
-  const { t } = useI18n()
   const { project } = useProject()
 
   // Session snapshot (U3): open tabs come back when returning to Production.
@@ -283,14 +277,6 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
       onInitialOpenApplied?.()
       return
     }
-    // "USD": the asset's tasks landing with its "USD assemble" task open (USD page link).
-    if (initialOpen.step === 'USD') {
-      try { sessionStorage.setItem(USD_OPEN_KEY, selectedRes.entity.name) } catch { /* blocked */ }
-      if (main) openEntityRootTab(selectedRes.entity.id)
-      else setActiveKey('root')
-      onInitialOpenApplied?.()
-      return
-    }
     const target = selectedRes.entity.steps.find(x => x.name === initialOpen.step)
     if (!target) return
     setTaskPanel({ entityId: selectedRes.entity.id, taskId: target.id, subtask: initialOpen.task ?? null, version: initialOpen.version })
@@ -298,8 +284,6 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
   }, [initialOpen, selectedRes])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tab management helpers
-  const openTaskTab = (entityId: string, taskId: string) => setTaskPanel({ entityId, taskId, subtask: null })
-  const openSubtaskTab = (entityId: string, taskId: string, subtask: string) => setTaskPanel({ entityId, taskId, subtask })
   const openEntityRootTab = (entityId: string) => {
     const key = entityRootKey(entityId)
     setTabs(prev => (prev.some(x => x.key === key) ? prev : [...prev, { key, kind: 'entityRoot', entityId }]))
@@ -365,7 +349,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
     const thumbnail = res.kind === 'seq' ? undefined : res.entity.thumbnail
     const close = () => setTaskPanel(null)
     // The tables have no row for a sequence: its panel stays under the view.
-    const inTable = panelPlace === 'row' && Boolean(main) && res.kind !== 'seq'
+    const inTable = panelPlace === 'row' && res.kind !== 'seq'
     const panel = (
       <TaskDetail
         key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
@@ -418,22 +402,10 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
       </div>}
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
-      {main && <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>
+      <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>
         <OpenTaskContext.Provider value={active.kind === 'root' && opened ? opened.row : null}>{main}</OpenTaskContext.Provider>
-      </div>}
+      </div>
       {timeline && <div style={{ display: active.kind === 'timeline' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{timeline}</div>}
-      {active.kind === 'root' && !main && (
-        selectedRes
-          ? <TasksLanding
-              res={selectedRes}
-              state={state}
-              setState={setState}
-              publishesByTask={publishesByTask}
-              onOpenTask={(taskId) => openTaskTab(selectedRes.entity.id, taskId)}
-              onOpenSubtask={(taskId, sub) => openSubtaskTab(selectedRes.entity.id, taskId, sub)}
-            />
-          : <div style={_hint}>{t('prod.selectEntity')}</div>
-      )}
       {active.kind === 'assets' && selectedRes && (selectedRes.kind === 'shot' || selectedRes.kind === 'seq') && (
         <AssetsLanding
           state={state}
@@ -446,19 +418,9 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
       {displayedTabs.some(tab => tab.kind === 'settings') && <div style={{ display: active.kind === 'settings' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{settingsPane}</div>}
       {active.kind === 'entityRoot' && (() => {
         const res = resolveEntity(state, active.entityId)
-        if (!res) return <div style={_hint}>{tr('Entité introuvable', 'Entity not found')}</div>
-        const view = entityView?.(active.entityId)
-        if (view) return <OpenTaskContext.Provider value={opened?.row ?? null}>{view}</OpenTaskContext.Provider>
-        return (
-          <TasksLanding
-            res={res}
-            state={state}
-            setState={setState}
-            publishesByTask={publishesByTask}
-            onOpenTask={(taskId) => openTaskTab(res.entity.id, taskId)}
-            onOpenSubtask={(taskId, sub) => openSubtaskTab(res.entity.id, taskId, sub)}
-          />
-        )
+        const view = res && entityView(active.entityId)
+        if (!view) return <div style={_hint}>{tr('Entité introuvable', 'Entity not found')}</div>
+        return <OpenTaskContext.Provider value={opened?.row ?? null}>{view}</OpenTaskContext.Provider>
       })()}
       </div>
       </div>
@@ -665,409 +627,6 @@ function AssetsLanding({ state, entity, entityKind, seqOfShot, onOpenAsset }: {
   )
 }
 
-// ── tasks landing (chips with hover-expand) ─────────────────────────────────
-function TasksLanding({ res, setState, publishesByTask, onOpenTask, onOpenSubtask }: {
-  res:             ResolvedEntity
-  state:           ProductionState
-  setState:        (patch: (prev: ProductionState) => ProductionState) => void
-  publishesByTask: Record<string, ProductionPublish[]>
-  onOpenTask:      (taskId: string) => void
-  onOpenSubtask:   (taskId: string, subtask: string) => void
-}) {
-  // For a shot with inherit_steps, mirror the seq's tasks into shot.tasks as
-  // fresh independent copies (idempotent — only adds missing ones by name).
-  // Once copied, each task lives on the shot and behaves like any other task.
-  useEffect(() => {
-    if (res.kind !== 'shot' || !res.entity.inherit_steps || !res.seq) return
-    const shot = res.entity; const seq = res.seq
-    const ownNames = new Set(shot.steps.map(t => t.name))
-    const missing = seq.steps.filter(t => !ownNames.has(t.name))
-    if (missing.length === 0) return
-    setState(prev => ({
-      ...prev,
-      shots: prev.shots.map(s => s.id !== shot.id ? s : {
-        ...s,
-        steps: [
-          ...s.steps,
-          ...missing.map((t, i) => ({
-            id: `t_${Math.random().toString(36).slice(2, 12)}`,
-            name: t.name,
-            order: s.steps.length + i,
-            step_tokens: [...(t.step_tokens || [])],
-            known_tasks: [...(t.known_tasks || [])],
-            origin: 'auto' as const,
-          })),
-        ],
-      }),
-    }))
-  }, [res.kind === 'shot' ? res.entity.id : null, res.kind === 'shot' ? res.entity.inherit_steps : null, res.kind === 'shot' ? res.seq?.steps.length : null])   // eslint-disable-line react-hooks/exhaustive-deps
-
-  const shim = toAssetShim(res)
-  return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px' }}>
-      {res.entity.steps.length === 0 && (
-        <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>—</div>
-      )}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
-        {[...res.entity.steps].sort((a, b) => a.order - b.order).map(task => (
-          <TaskNode
-            key={task.id}
-            task={task}
-            asset={shim}
-            publishCount={(publishesByTask[`${res.entity.id}|${task.id}`] || []).length}
-            onOpenHeader={() => onOpenTask(task.id)}
-            onOpenSubtask={(sub) => onOpenSubtask(task.id, sub)}
-            completion={shim.step_details?.[task.name]?.completion ?? 0}
-            subtaskCompletions={Object.fromEntries(
-              task.known_tasks.map(s => [s, shim.step_details?.[`${task.name}|${s}`]?.completion ?? 0])
-            )}
-            inherited={false}
-          />
-        ))}
-        {/* The assembled USD of the asset (component / assembly), 2026-09-26. */}
-        {res.kind === 'asset' && <UsdAssembledNode name={res.entity.name} />}
-      </div>
-    </div>
-  )
-}
-
-// ── "USD assemblé" task: the component or the assembly of the asset ─────────────
-const USD_OPEN_KEY = 'flux.production.openUsd'
-
-function UsdAssembledNode({ name }: { name: string }) {
-  const { tr } = useTr()
-  const { project } = useProject()
-  const navigate = useNavigate()
-  const [info, setInfo] = useState<UsdAssetInfo | null>(null)
-  const [err, setErr] = useState('')
-  // Opened unfolded when the USD page sent us here for this asset.
-  const [open, setOpen] = useState(() => {
-    try {
-      if (sessionStorage.getItem(USD_OPEN_KEY) === name) {
-        sessionStorage.removeItem(USD_OPEN_KEY)
-        return true
-      }
-    } catch { /* blocked */ }
-    return false
-  })
-  const [busy, setBusy] = useState(false)
-
-  const load = useMemo(() => async () => {
-    if (!project || !name) return
-    setBusy(true)
-    try {
-      setInfo(await api.getUsdAsset(project, name))
-      setErr('')
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }, [project, name])
-  useEffect(() => { void load() }, [load])
-  useEffect(() => {
-    const h = () => { void load() }
-    window.addEventListener('flux:refresh', h)
-    return () => window.removeEventListener('flux:refresh', h)
-  }, [load])
-
-  const comp = info?.component ?? null
-  const asm = info?.assembly ?? null
-  const badge = comp || asm ? 'live' : null
-  const stateLabel = comp
-    ? (comp.state === 'waiting' ? tr('un département attend', 'a department is waiting') : tr('à jour', 'up to date'))
-    : asm ? (asm.broken ? tr(`${asm.broken} lien(s) cassé(s)`, `${asm.broken} broken link(s)`) : tr('à jour', 'up to date')) : tr('non créé', 'not created')
-  const color = 'var(--accent)'
-  const line: React.CSSProperties = {
-    display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
-    fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-2)', lineHeight: '18px',
-  }
-  const dim: React.CSSProperties = { color: 'var(--ink-4)', flexShrink: 0 }
-  const cut: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 }
-
-  return (
-    <div style={{
-      minWidth: open ? 300 : 160, maxWidth: 420, borderRadius: 8,
-      border: `1px solid ${open ? color : 'var(--rule-2)'}`,
-      background: 'var(--paper-2)', boxShadow: 'var(--shadow-xs)', fontFamily: 'var(--sans)',
-      transition: 'min-width 0.22s ease',
-    }}>
-      <div
-        onClick={() => setOpen(o => !o)}
-        title={tr('Component / assembly USD de l\'asset', 'USD component / assembly of the asset')}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', cursor: 'pointer' }}
-      >
-        <Layers size={12} strokeWidth={2} style={{ color, flexShrink: 0 }} />
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>{tr('USD assemblé', 'USD assembled')}</span>
-        <span style={{ flex: 1 }} />
-        <span style={{
-          fontFamily: 'var(--mono)', fontSize: 10.5, fontWeight: 600, padding: '1px 6px', borderRadius: 3,
-          background: badge ? 'var(--accent-soft)' : 'var(--paper)', color: badge ? 'var(--accent-hi)' : 'var(--ink-4)',
-        }}>{badge ?? '—'}</span>
-      </div>
-      {open && (
-        <div style={{ padding: '0 14px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {err && <div style={{ fontSize: 11, color: 'var(--err)' }}>{err}</div>}
-          {!err && info && !comp && !asm && (
-            <div style={{ fontSize: 11, color: 'var(--ink-4)', lineHeight: 1.5 }}>
-              {tr('Rien d\'assemblé pour', 'Nothing assembled yet for')} {name} {tr(': publie un département en USD.', ': publish a department as USD.')}
-            </div>
-          )}
-          {comp && (
-            <div>
-              <div style={{ ...line, color: 'var(--ink-3)' }}>
-                <span style={{ fontWeight: 600 }}>Component</span>
-                <span style={dim}>{stateLabel}</span>
-              </div>
-              {comp.departments.map(d => (
-                <div key={d.department} style={{ ...line, paddingLeft: 10 }}>
-                  <span style={{ ...cut, color: 'var(--accent-hi)' }}>{d.department}</span>
-                  <span style={dim}>{d.version}</span>
-                </div>
-              ))}
-              {comp.waiting.map(w => (
-                <div key={w} title={w} style={{ ...line, paddingLeft: 10, color: 'var(--warn, var(--ink-3))' }}>
-                  <span style={cut}>{w}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {asm && (
-            <div>
-              <div style={{ ...line, color: 'var(--ink-3)' }}>
-                <span style={{ fontWeight: 600 }}>Assembly</span>
-                <span style={dim}>{asm.instances.length} instance(s) · {stateLabel}</span>
-              </div>
-            </div>
-          )}
-          {info && info.used_by.length > 0 && (
-            <div style={line}>
-              <span style={{ fontWeight: 600, color: 'var(--ink-3)', flexShrink: 0 }}>{tr('Utilisé dans', 'Used in')}</span>
-              <span style={cut}>{info.used_by.join(', ')}</span>
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {project && (comp?.live || asm?.file) && (
-              <OpenInMenu project={project} relPath={projectRelPath(project, (comp?.live || asm?.file) as string)} />
-            )}
-            <button onClick={() => navigate('/usd', { state: { openUsd: name } })} style={_miniBtn}>{tr('Ouvrir la page USD', 'Open the USD page')}</button>
-            <button onClick={() => { void load() }} disabled={busy} style={{ ..._miniBtn, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <RefreshCw size={10} strokeWidth={2} />{busy ? tr('Lecture…', 'Reading…') : tr('Relire', 'Reload')}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-const _miniBtn: React.CSSProperties = {
-  padding: '4px 10px', borderRadius: 6, border: '1px solid var(--rule-2)', background: 'var(--paper)',
-  color: 'var(--ink-2)', fontFamily: 'var(--sans)', fontSize: 11, cursor: 'pointer',
-}
-
-// ── one task node ────────────────────────────────────────────────────────────
-function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, completion, subtaskCompletions, inherited }: {
-  task:               ProductionStep
-  asset:              Asset
-  publishCount:       number
-  onOpenHeader:       () => void
-  onOpenSubtask:      (sub: string) => void
-  completion:         number
-  subtaskCompletions: Record<string, number>
-  inherited?:         boolean
-}) {
-  const { tr } = useTr()
-  const [expanded, setExpanded] = useState(false)
-  const [hoveredSub, setHoveredSub] = useState<string | null>(null)
-  // Collapsed footprint kept in the row while the card is open: the open card floats
-  // over its neighbours instead of growing in the flow (2026-09-26: the last card
-  // of a full row wrapped to the next line, lost the hover, closed, came back: jitter).
-  const [slot, setSlot] = useState<{ w: number; h: number; alignRight: boolean } | null>(null)
-  // Right click: whole-task favorite (notifications), 2026-09-26.
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const fav = useFavoriteBinding(asset, task, null)
-  const color = taskColorFromName(task.name)
-  const hasSubs = task.known_tasks.length > 0
-  const floating = expanded && !!slot
-  const isOpen = expanded
-
-  useEffect(() => {
-    if (!menu) return
-    const off = () => setMenu(null)
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null) }
-    const scrolled = (e: Event) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(null) }
-    window.addEventListener('click', off)
-    window.addEventListener('keydown', key)
-    window.addEventListener('scroll', scrolled, true)
-    return () => {
-      window.removeEventListener('click', off)
-      window.removeEventListener('keydown', key)
-      window.removeEventListener('scroll', scrolled, true)
-    }
-  }, [menu])
-
-  const onClickBody: React.MouseEventHandler = (e) => {
-    if (inherited) return
-    if (!hasSubs) { e.stopPropagation(); onOpenHeader() }
-  }
-
-  function open(e: React.MouseEvent<HTMLDivElement>) {
-    const r = e.currentTarget.getBoundingClientRect()
-    const box = e.currentTarget.parentElement?.getBoundingClientRect()
-    // Open towards the left when the widest open card would leave the row on the right.
-    setSlot({ w: r.width, h: r.height, alignRight: !!box && r.left + 360 > box.right })
-    setExpanded(true)
-  }
-  function close() { setExpanded(false); setSlot(null) }
-
-  return (
-    <div
-      onMouseEnter={open}
-      onMouseLeave={close}
-      onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }) }}
-      style={{ position: 'relative', flexShrink: 0,
-               ...(floating && slot ? { width: slot.w, height: slot.h, zIndex: 20 } : {}),
-               ...(menu ? { zIndex: 30 } : {}) }}
-    >
-    {menu && (
-      <div
-        ref={menuRef}
-        onClick={e => e.stopPropagation()}
-        style={{
-          position: 'fixed', left: menu.x, top: menu.y, zIndex: 1000, minWidth: 220,
-          padding: 4, borderRadius: 8, border: '1px solid var(--rule-2)', background: 'var(--paper-2)',
-          boxShadow: 'var(--shadow-md)', fontFamily: 'var(--sans)',
-        }}>
-        <button style={_menuItem} onClick={() => { void fav.toggle(); setMenu(null) }}>
-          <Heart size={12} strokeWidth={1.75} color={fav.isFavorite ? 'var(--accent-hi)' : 'var(--ink-3)'}
-                 fill={fav.isFavorite ? 'var(--accent)' : 'none'} />
-          {fav.isFavorite ? tr('Retirer des favoris', 'Remove from favorites') : tr('Ajouter aux favoris (notifications)', 'Add to favorites (notifications)')}
-        </button>
-        {!inherited && (
-          <button style={_menuItem} onClick={() => { setMenu(null); onOpenHeader() }}>
-            <Layers size={12} strokeWidth={1.75} color="var(--ink-3)" />
-            {tr('Ouvrir la tâche', 'Open the task')}
-          </button>
-        )}
-      </div>
-    )}
-    <div
-      onClick={onClickBody}
-      style={{
-        ...(floating && slot ? { position: 'absolute', top: 0, ...(slot.alignRight ? { right: 0 } : { left: 0 }) } : {}),
-        minWidth: isOpen ? Math.max(220, slot?.w ?? 0) : 160,
-        maxWidth: 360,
-        padding: isOpen ? '10px 12px 12px' : '9px 14px',
-        borderRadius: 8,
-        border: `1px solid color-mix(in oklch, ${color} 70%, black 20%)`,
-        // Solid fill but visibly duller than the subtask chips below.
-        background: `color-mix(in oklch, ${color} 58%, var(--paper-2) 42%)`,
-        color: 'var(--paper)',
-        opacity: inherited && !isOpen ? 0.85 : 1,
-        boxShadow: floating ? 'var(--shadow-md)' : 'var(--shadow-xs)',
-        cursor: inherited ? 'default' : (hasSubs ? 'default' : 'pointer'),
-        transition: 'min-width 0.22s ease, padding 0.22s ease',
-        fontFamily: 'var(--sans)',
-      }}
-    >
-      <div
-        onClick={(e) => { if (inherited) return; e.stopPropagation(); onOpenHeader() }}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 8,
-          cursor: inherited ? 'default' : 'pointer',
-          paddingBottom: isOpen ? 6 : 0,
-        }}
-        title={inherited ? tr('Hérité de la séquence', 'Inherited from the sequence') : tr('Ouvrir la tâche (tous les subtasks). Clic droit : favoris', 'Open the task (all subtasks). Right-click: favorites')}
-      >
-        <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--paper)', flexShrink: 0, opacity: 0.9 }} />
-        <span style={{ fontFamily: 'var(--sans)', fontSize: 12, fontWeight: 600, color: 'var(--paper)' }}>{task.name}</span>
-        {inherited && (
-          <span style={{
-            fontFamily: 'var(--sans)', fontSize: 10.5, fontWeight: 500,
-            padding: '1px 6px', borderRadius: 3,
-            background: 'rgba(255,255,255,0.18)', color: 'var(--paper)',
-          }}>{tr('hérité', 'inherited')}</span>
-        )}
-        <span style={{ flex: 1 }} />
-        {fav.isFavorite && (
-          <Heart size={11} strokeWidth={1.75} color="var(--paper)" fill="var(--paper)" style={{ flexShrink: 0 }} />
-        )}
-        {publishCount > 0 && (
-          <span style={{
-            fontFamily: 'var(--sans)', fontSize: 10.5, fontWeight: 600,
-            padding: '1px 6px', borderRadius: 3,
-            background: 'rgba(0,0,0,0.3)', color: 'var(--paper)',
-          }}>{publishCount}</span>
-        )}
-      </div>
-
-      <div style={{
-        height: isOpen ? 5 : 3, marginTop: isOpen ? 8 : 6, borderRadius: 3,
-        background: 'rgba(0,0,0,0.28)',
-        overflow: 'hidden', transition: 'height 0.2s',
-      }}>
-        <div style={{
-          width: `${Math.max(0, Math.min(100, completion))}%`, height: '100%',
-          background: 'var(--accent)', transition: 'width 0.25s',
-        }} />
-      </div>
-
-      {isOpen && hasSubs && (
-        <div style={{
-          marginTop: 10,
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          gap: 8,
-        }}>
-          {task.known_tasks.map(sub => {
-            const subDone = subtaskCompletions[sub] ?? 0
-            const isHovered = hoveredSub === sub
-            return (
-              <div
-                key={sub}
-                onMouseEnter={() => setHoveredSub(sub)}
-                onMouseLeave={() => setHoveredSub(prev => (prev === sub ? null : prev))}
-                style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}
-              >
-                <button
-                  onClick={(e) => { if (inherited) return; e.stopPropagation(); onOpenSubtask(sub) }}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
-                    padding: '5px 10px', borderRadius: 6,
-                    border: `1px solid color-mix(in oklch, ${color} 75%, black 25%)`,
-                    background: color, color: 'var(--paper)',
-                    fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600,
-                    cursor: inherited ? 'default' : 'pointer',
-                    transition: 'filter 0.12s',
-                    minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}
-                >
-                  {sub}
-                </button>
-                <div style={{
-                  height: 3, borderRadius: 2, width: '100%',
-                  background: 'color-mix(in oklch, var(--paper) 60%, transparent)',
-                  overflow: 'hidden',
-                  opacity: isHovered ? 1 : 0,
-                  transition: 'opacity 0.15s',
-                }}>
-                  <div style={{
-                    width: `${Math.max(0, Math.min(100, subDone))}%`, height: '100%',
-                    background: color, transition: 'width 0.25s',
-                  }} />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-    </div>
-  )
-}
-
 // Status shown for a task or a subtask of the panel; undefined lets the badge read the task itself.
 function panelStatus(shim: ReturnType<typeof toAssetShim>, task: ProductionStep, department: ReturnType<typeof trackingDepartments>[number] | undefined, subtask: string): string | undefined {
   if (!department) return undefined
@@ -1076,12 +635,6 @@ function panelStatus(shim: ReturnType<typeof toAssetShim>, task: ProductionStep,
   if (detail?.status === '') return ''
   const started = department.fixed || detail?.status || (detail?.completion ?? 0) > 0
   return started ? detailStatus(detail) : ''
-}
-
-const _menuItem: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 10px',
-  border: 'none', borderRadius: 5, background: 'transparent', color: 'var(--ink)',
-  fontFamily: 'var(--sans)', fontSize: 11, textAlign: 'left', cursor: 'pointer',
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────

@@ -114,7 +114,7 @@ th { background:var(--soft); color:#fff; }
 <a class="" href="#a8" data-id="a8"><span>A8</span>Publisher</a>
 <a class="" href="#a9" data-id="a9"><span>A9</span>Versions : vNNN et live</a>
 <a class="" href="#a10" data-id="a10"><span>A10</span>Importer dans un logiciel</a>
-<a class="" href="#a11" data-id="a11"><span>A11</span>Page USD : components, décors, shots</a>
+<a class="" href="#a11" data-id="a11"><span>A11</span>USD : assets, décors, shots</a>
 <a class="" href="#a12" data-id="a12"><span>A12</span>Production</a>
 <a class="" href="#a13" data-id="a13"><span>A13</span>Calendrier et Activité</a>
 <a class="" href="#a14" data-id="a14"><span>A14</span>Shelf Manager et Template Editor</a>
@@ -172,7 +172,7 @@ th { background:var(--soft); color:#fff; }
 <a class="tile" href="#a8"><span>A8</span>Publisher</a>
 <a class="tile" href="#a9"><span>A9</span>Versions : vNNN et live</a>
 <a class="tile" href="#a10"><span>A10</span>Importer dans un logiciel</a>
-<a class="tile" href="#a11"><span>A11</span>Page USD : components, décors, shots</a>
+<a class="tile" href="#a11"><span>A11</span>USD : assets, décors, shots</a>
 <a class="tile" href="#a12"><span>A12</span>Production</a>
 <a class="tile" href="#a13"><span>A13</span>Calendrier et Activité</a>
 <a class="tile" href="#a14"><span>A14</span>Shelf Manager et Template Editor</a>
@@ -494,27 +494,33 @@ th { background:var(--soft); color:#fff; }
 </section>
 
 <section class="chap" id="a11">
-<h1>A11. Page USD : components, décors, shots</h1>
-<p>La page <b>USD</b> ouvre la <b>Bibliothèque</b> : assets (components), décors (assemblies), et l'état des shots.</p>
+<h1>A11. USD : assets, décors, shots</h1>
+<p>Tout est dans <b>Production</b> : ouvre un asset ou un shot, puis l'onglet <b>Assemblage</b>. Il montre ce que l'USD assemblé charge, version par version, et ce qui attend.</p>
 <h3>Component (un asset prêt à charger)</h3>
 <ol>
 <li>Rien à créer : publier un modèle, un look ou un rig en USD depuis Maya ou Houdini assemble l'asset.</li>
 <li>FLUX vérifie le fichier avant de publier : une erreur bloque, un avertissement demande une raison.</li>
 <li>Le component lit toujours le <b>live</b> de chaque département. Verrouiller un live sur une version le fait suivre.</li>
-<li>La page montre les départements lus, leur version, et ce qui attend (par exemple un rig fait sur un autre modèle).</li>
+<li>L'onglet montre les départements lus, leur version, et ce qui attend (par exemple un rig fait sur un autre modèle).</li>
 </ol>
 <h3>Décor</h3>
-<p>Un décor (<code>SET</code>) regroupe des instances de components : <code>/&lt;set&gt;/&lt;type&gt;/&lt;instance&gt;</code>, instanciables, avec une variante par instance. Le layout est publié depuis le logiciel.</p>
+<ol>
+<li>Crée un asset de type <code>set</code> dans Production, ouvre son onglet <b>Assemblage</b> et clique « Composer ce décor » (vide, ou copie d'un autre décor).</li>
+<li>Ajoute des assets avec leur nombre. Chaque copie se renomme, se duplique, se retire, change d'asset ou de variante ; tout est enregistré aussitôt.</li>
+<li>Place les copies dans Maya ou Houdini, puis « Reprendre celles de la scène ouverte dans » Maya ou Houdini.</li>
+</ol>
 <h3>Shot</h3>
 <p>Le stage du shot est généré par FLUX depuis Production (casting, plage) et les publishs du shot. Ordre des couches, de la plus forte à la plus faible :</p>
 <div class="stack">
-<div class="layer o"><div class="k">lighting</div><div class="v">light rig du shot, publish LIGHT</div></div>
+<div class="layer o"><div class="k">render</div><div class="v">dernières retouches du rendu</div></div>
+<div class="layer"><div class="k">lighting</div><div class="v">light rig du shot, publish LIGHT</div></div>
 <div class="layer"><div class="k">fx, simulation</div><div class="v">caches FX / CFX</div></div>
-<div class="layer"><div class="k">animation</div><div class="v">anim de chaque perso sur son instance</div></div>
-<div class="layer"><div class="k">layout</div><div class="v">caméra, placement</div></div>
+<div class="layer"><div class="k">animation, camera</div><div class="v">anim de chaque perso sur son instance, caméra du plan</div></div>
+<div class="layer"><div class="k">layout</div><div class="v">placement</div></div>
 <div class="layer"><div class="k">casting</div><div class="v">les components et décors du plan</div></div>
 <div class="layer"><div class="k">sequence</div><div class="v">light rig de séquence</div></div>
 </div>
+<p>Un département peut publier ce qui n'est pas de son métier (une lumière depuis les FX par exemple) : l'ordre ci-dessus décide, et le fichier porte « Hors département » dans le Folder Manager et dans Production.</p>
 <p>Rien n'a changé = pas de nouvelle version. Une version peut être <b>figée</b>.</p>
 </section>
 
@@ -776,7 +782,7 @@ React renderer (app/src)      --HTTP + X-Flux-Token-->  routers/*
 <tr><td><code>Hub.tsx</code></td><td>Accueil</td></tr>
 <tr><td><code>Projects.tsx</code> + <code>folder_manager/</code></td><td>Folder Manager (<code>ExplorerPane.tsx</code> = une vue, <code>FolderManagerContext</code> = état partagé : favoris, presse-papier, undo, transferts, <code>fsTick</code>)</td></tr>
 <tr><td><code>Publisher.tsx</code> + <code>publisher/</code></td><td>Publisher (<code>TextureMapTable.tsx</code>)</td></tr>
-<tr><td><code>usd/UsdPage.tsx</code>, <code>UsdLibrary.tsx</code></td><td>USD</td></tr>
+<tr><td><code>usd/AssemblyTab.tsx</code>, <code>DecorEditor.tsx</code></td><td>Assemblage USD et décors (onglet de Production)</td></tr>
 <tr><td><code>Production/</code></td><td>Production (asset, shot, tâche, menus)</td></tr>
 <tr><td><code>Calendar.tsx</code>, <code>Activity.tsx</code></td><td>Calendrier, Activité</td></tr>
 <tr><td><code>ShelfManager.tsx</code>, <code>TemplateEditor.tsx</code>, <code>DiskUsage.tsx</code> + <code>disk/</code></td><td>Outils</td></tr>

@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadSrc } = require('./_ts_loader.cjs')
 
-const { stateWord, problemText, sourceText, assetsText, entityOfAddress, STATE_COLOR } = loadSrc('pages/usd/assemblyText')
+const { stateWord, problemText, sourceText, assetsText, STATE_COLOR } = loadSrc('pages/usd/assemblyText')
 const en = (_fr, text) => text
 
 test('every state has a word and a colour', () => {
@@ -27,12 +27,3 @@ test('a line says where it comes from, and a shot what it holds', () => {
   assert.equal(assetsText({ hero: 1, lamp: 2 }), 'hero, lamp x2')
 })
 
-test('the own address of the tab names an asset or a shot with its parents', () => {
-  const shot = entityOfAddress('?project=Demo&kind=shot&name=0010&parent=EP01/010')
-  assert.equal(shot.kind, 'entity:shot')
-  assert.equal(shot.parent.kind, 'entity:sequence')
-  assert.equal(shot.parent.parent.name, 'EP01')
-  assert.equal(entityOfAddress('?project=Demo&kind=asset&name=hero').parent, null)
-  assert.equal(entityOfAddress('?project=Demo&kind=sequence&name=010'), null)
-  assert.equal(entityOfAddress('?kind=asset&name=hero'), null)
-})
