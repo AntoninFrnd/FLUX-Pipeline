@@ -4,8 +4,9 @@ The export is the raw material: the flux_usd brick cleans and checks it afterwar
 cannot show any more is checked here, before writing. The selection and the time of the artist are left as they were.
 """
 
-# maya.cmds ships no type stubs.
-# pyright: reportMissingImports=false, reportUnknownMemberType=false
+# maya.cmds and pxr ship no type stubs.
+# pyright: reportMissingImports=false, reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportAttributeAccessIssue=false
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from __future__ import annotations
