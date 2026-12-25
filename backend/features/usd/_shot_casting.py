@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -10,7 +10,7 @@ from typing import Any
 from core.tokens_store import shot_keys
 from flux_naming import layout
 from flux_naming.constants import DECOR_TYPE
-from flux_usd import AssetCopy, Finding, Level
+from flux_usd import AssetCopy, Finding
 
 from features.production import api as production
 from features.usd import _assembling as assembling
@@ -32,8 +32,6 @@ class Casting:
 class _CastAsset:
     asset_type: str
     count: int
-    version: str = ""
-    """The version asked by the breakdown."""
 
 
 @dataclass(frozen=True)
@@ -53,8 +51,7 @@ def read_casting(project: Path, sequence: str, shot: str, has_sequence_decor: bo
     """
     breakdown = _read_breakdown(production.load_production(project.name), sequence, shot, not has_sequence_decor)
     copies, missing = _copies(project, breakdown.cast)
-    findings = (*missing, *_ignored_versions(breakdown.cast))
-    return Casting(copies, breakdown.frame_range, breakdown.uses_sequence, findings)
+    return Casting(copies, breakdown.frame_range, breakdown.uses_sequence, missing)
 
 
 def find_changed_shots(project: Path, before: dict[str, Any], after: dict[str, Any]) -> list[tuple[str, str]]:
@@ -116,7 +113,7 @@ def _cast_assets(
         asset_type, name = _linked_asset(planning, link)
         if name and (with_decors or asset_type != DECOR_TYPE):
             count = max(1, int(link.get("count") or 1))
-            cast[name] = _CastAsset(asset_type, count, str(link.get("version") or ""))
+            cast[name] = _CastAsset(asset_type, count)
     return cast
 
 
@@ -144,16 +141,6 @@ def _copies(project: Path, cast: Mapping[str, _CastAsset]) -> tuple[tuple[AssetC
             else:
                 missing.append(assembling.not_assembled(copy, file))
     return tuple(copies), tuple(missing)
-
-
-def _ignored_versions(cast: Mapping[str, _CastAsset]) -> Iterator[Finding]:
-    """An assembled asset is one file that follows its departments: it has no version to freeze."""
-    for name, asset in cast.items():
-        if asset.version:
-            message = (
-                f"the breakdown asks for {asset.version}, an assembled asset has no version: the live one is shown"
-            )
-            yield Finding(Level.WARNING, "assetVersionIgnored", name, message)
 
 
 def _frame_range(shot_entry: dict[str, Any]) -> tuple[float, float] | None:
