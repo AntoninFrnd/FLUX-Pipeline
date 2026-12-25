@@ -85,7 +85,7 @@ def export_department(
     try:
         chosen = _find_nodes(nodes)
         with _scene_kept(), _temporary_network("lopnet") as lops, _temporary_network("geo") as sops:
-            source = _bring_into_lops(department, settings, chosen, lops, sops)
+            source = _bring_into_lops(department, settings, chosen, lops, sops, frame_range)
             if source.type().name() == _CHARACTER_IMPORT and frame_range:
                 _cover_frames(source, frame_range)
             stage_node = _set_stage_metrics(source, meters_per_unit)
@@ -143,7 +143,14 @@ def _temporary_network(node_type: str) -> Generator[_Node]:
         network.destroy()
 
 
-def _bring_into_lops(department: str, settings: _Department, chosen: list[_Node], lops: _Node, sops: _Node) -> _Node:
+def _bring_into_lops(
+    department: str,
+    settings: _Department,
+    chosen: list[_Node],
+    lops: _Node,
+    sops: _Node,
+    frame_range: tuple[float, float] | None,
+) -> _Node:
     """The LOP node whose stage holds what is exported."""
     if chosen[0].type().category().name() == "Lop":
         return _fetch(chosen, lops)
@@ -154,7 +161,7 @@ def _bring_into_lops(department: str, settings: _Department, chosen: list[_Node]
     if not settings.takes_geometry:
         expected = "a KineFX character" if settings.takes_character else "LOP nodes"
         raise NativeUsdError(f"{department} is exported from {expected}")
-    return _import_geometry(chosen, lops, sops)
+    return _import_geometry(chosen, lops, sops, frame_range if settings.is_animated else None)
 
 
 def _is_character(node: _Node) -> bool:
@@ -176,18 +183,19 @@ def _fetch(chosen: list[_Node], lops: _Node) -> _Node:
     return merge
 
 
-def _import_geometry(chosen: list[_Node], lops: _Node, sops: _Node) -> _Node:
+def _import_geometry(chosen: list[_Node], lops: _Node, sops: _Node, frame_range: tuple[float, float] | None) -> _Node:
     merge = sops.createNode("object_merge")
     merge.parm("numobj").set(len(chosen))
     # "Into This Object": the transform of each object is kept.
     _set_parms(merge, xformtype="local")
     for index, node in enumerate(chosen, start=1):
         merge.parm(f"objpath{index}").set(node.path())
+    geometry = _with_moving_normals(merge, frame_range) if frame_range else merge
 
     imported = lops.createNode("sopimport")
     _set_parms(
         imported,
-        soppath=merge.path(),
+        soppath=geometry.path(),
         primpath=_ROOT,
         pathprefix=_ROOT,
         parentprimtype="UsdGeomXform",
@@ -198,6 +206,45 @@ def _import_geometry(chosen: list[_Node], lops: _Node, sops: _Node) -> _Node:
     )
     imported.parm("enable_savepath").set(False)
     return imported
+
+
+def _with_moving_normals(geometry: _Node, frame_range: tuple[float, float]) -> _Node:
+    """Compute the normals again when the points move without them, as after a Point Deform.
+
+    Left as they are, the shot would be lit with the normals of the rest pose: those of the cache, or those of the
+    model when the cache has none.
+    """
+    if not geometry.isTimeDependent() or not _normals_stay_behind(geometry, frame_range):
+        return geometry
+
+    on_points = geometry.geometry().findPointAttrib("N") is not None
+    normals = geometry.parent().createNode("normal")
+    normals.setInput(0, geometry)
+    # Curves have no side: only the closed polygons get normals.
+    _set_parms(normals, group="@intrinsic:closed=1", grouptype="prims", type="typepoint" if on_points else "typevertex")
+    return normals
+
+
+def _normals_stay_behind(geometry: _Node, frame_range: tuple[float, float]) -> bool:
+    start, end = frame_range
+    points: set[bytes] = set()
+    normals: set[bytes] = set()
+    # The middle too: a cycle ends where it starts.
+    for frame in (start, (start + end) // 2, end):
+        moment = geometry.geometryAtFrame(frame)
+        points.add(moment.pointFloatAttribValuesAsString("P"))
+        if moment.findVertexAttrib("N") is not None:
+            normals.add(moment.vertexFloatAttribValuesAsString("N"))
+        elif moment.findPointAttrib("N") is not None:
+            normals.add(moment.pointFloatAttribValuesAsString("N"))
+        elif _has_curves(moment):
+            # New normals would also be written on the curves, as zeros.
+            return False
+    return len(points) > 1 and len(normals) < len(points)
+
+
+def _has_curves(geometry: hou.Geometry) -> bool:
+    return bool(geometry.globPrims("@intrinsic:closed=0"))
 
 
 def _import_character(chosen: list[_Node], is_animated: bool, lops: _Node, sops: _Node) -> _Node:

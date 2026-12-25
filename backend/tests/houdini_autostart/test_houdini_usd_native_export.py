@@ -63,6 +63,7 @@ class NativeExportTest(unittest.TestCase):
         node.parms_set = parms
         node.parent.return_value.createNode.side_effect = self._create
         node.geometry.return_value.findPrimAttrib.return_value = self.path_attribute
+        node.geometryAtFrame.side_effect = self.at_frame
         node.errors.return_value = self.rop_errors if node_type == "usd_rop" else ()
         prim = mock.MagicMock()
         prim.GetName.return_value = "asset"
@@ -72,6 +73,7 @@ class NativeExportTest(unittest.TestCase):
 
     rop_errors = ()
     path_attribute = None
+    at_frame = None
 
     def _types(self):
         return [node_type for node_type, _ in self.created]
@@ -91,6 +93,21 @@ class NativeExportTest(unittest.TestCase):
         self.assertEqual(result.warnings, [])
         for network in self.networks:
             network.destroy.assert_called_once()
+
+    def _moment(self, points, normals):
+        moment = mock.MagicMock()
+        moment.pointFloatAttribValuesAsString.return_value = points
+        moment.vertexFloatAttribValuesAsString.return_value = normals
+        return moment
+
+    def test_normals_left_behind_by_a_moving_cache_are_computed_again(self):
+        self.scene = {"/obj/a/OUT": _node("Sop")}
+        for normals_at, expected in ((lambda _frame: b"rest", True), (lambda frame: b"%d" % frame, False)):
+            self.created.clear()
+            self.at_frame = lambda frame, normals_at=normals_at: self._moment(b"%d" % frame, normals_at(frame))
+            with self.subTest(recomputed=expected):
+                self.module.export_department("cfx", list(self.scene), "C:/x/cfx.usd", (1.0, 10.0))
+                self.assertEqual("normal" in self._types(), expected)
 
     def test_character_animation_reads_the_given_pose_over_the_frame_range(self):
         self.scene = {"/obj/c/char": _node("Sop", outputs=3), "/obj/c/pose": _node("Sop")}
