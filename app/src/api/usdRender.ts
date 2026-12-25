@@ -20,6 +20,7 @@ export interface ImageSettings {
   engine: string
   motion_blur: boolean
   camera: string            // '' for the one that the shot assembles
+  overscan: number          // percent of the image, on each side
 }
 
 export interface RenderChoices {

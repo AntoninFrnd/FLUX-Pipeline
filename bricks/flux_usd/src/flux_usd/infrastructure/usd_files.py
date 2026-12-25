@@ -79,6 +79,13 @@ def external_files(layer: Sdf.Layer, folder: Path) -> list[ExternalFile]:
     return files
 
 
+def tiles_of(file: Path) -> list[Path]:
+    """The files on disk that *file* names: one, or the tiles of a UDIM texture. Empty when there is none."""
+    if _UDIM in file.name:
+        return sorted(file.parent.glob(file.name.replace(_UDIM, "[0-9]" * 4)))
+    return [file] if file.exists() else []
+
+
 def define_group(layer: Sdf.Layer, path: Sdf.Path, kind: str = "group") -> None:
     """A prim that sorts others. Without a kind on every group, no asset below counts as a model."""
     prim = Sdf.CreatePrimInLayer(layer, path)
@@ -139,6 +146,4 @@ def _is_absolute(path: str) -> bool:
 
 
 def _exists(file: Path) -> bool:
-    if _UDIM in file.name:
-        return any(file.parent.glob(file.name.replace(_UDIM, "[0-9]" * 4)))
-    return file.exists()
+    return bool(tiles_of(file))

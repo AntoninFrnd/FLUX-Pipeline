@@ -114,6 +114,9 @@ def _define_settings(
 
     render = UsdRender.Settings.Define(stage, path)
     render.CreateResolutionAttr(Gf.Vec2i(*settings.resolution))
+    margin = settings.overscan / 100
+    # The camera is not touched: the image file says which part of it is the frame.
+    render.CreateDataWindowNDCAttr(Gf.Vec4f(-margin, -margin, 1 + margin, 1 + margin))
     render.CreateCameraRel().SetTargets([camera])
     render.CreateProductsRel().SetTargets([product.GetPath()])
     # Without it USD leaves out the geometry made for the render.

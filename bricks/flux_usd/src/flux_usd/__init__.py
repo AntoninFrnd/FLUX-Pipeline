@@ -34,6 +34,7 @@ from flux_usd.services.assembly.render import RENDER_SETTINGS, RENDERMAN_SETTING
 from flux_usd.services.assembly.shot import CASTING_FOLDER, build_shot
 from flux_usd.services.format.checking import Expected, check_file
 from flux_usd.services.format.cleaning import clean_file
+from flux_usd.services.format.embedding import embed_files
 from flux_usd.services.format.inspection import inspect_file
 
 __all__ = [
@@ -70,6 +71,7 @@ __all__ = [
     "build_shot",
     "check_file",
     "clean_file",
+    "embed_files",
     "find_cameras",
     "inspect_file",
     "merge_levels",

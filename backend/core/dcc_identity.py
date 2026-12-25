@@ -50,7 +50,8 @@ SESSION_NAMES: dict[str, tuple[str, ...]] = {
     "ZBrush": ("zbrush",),
     "Blender": ("blender",),
 }
-_EXCLUDED = ("hython", "hbatch", "hserver", "mayapy", "mayabatch", "mayabatch", "husk", "hescape", "unrealeditor-cmd")
+# "mcp": assistant servers named after their software (fxhoudinimcp.exe) run without any session open.
+_EXCLUDED = ("hython", "hbatch", "hserver", "mayapy", "mayabatch", "husk", "hescape", "unrealeditor-cmd", "mcp")
 
 
 def _run(args: list[str]) -> str:

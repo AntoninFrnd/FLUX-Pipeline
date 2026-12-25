@@ -83,6 +83,9 @@ class LevelTests(unittest.TestCase):
             {"settings": {"engine": "arnold"}},
             {"settings": {"motion_blur": "no"}},
             {"settings": {"camera": "main"}},
+            {"settings": {"overscan": 51}},
+            {"settings": {"overscan": -1}},
+            {"settings": {"overscan": True}},
             {"aovs": {"unknown": True}},
             {"aovs": {"key": {"source": "C"}}},
             {"aovs": {"key": {**KEY, "source_type": "light"}}},
@@ -132,6 +135,7 @@ class RenderLayerTests(RenderTestCase):
         self.assertEqual(settings.GetResolutionAttr().Get(), Gf.Vec2i(64, 36))
         self.assertEqual([str(path) for path in settings.GetCameraRel().GetTargets()], ["/cameras/main"])
         self.assertTrue(settings.GetDisableMotionBlurAttr().Get())
+        self.assertEqual(settings.GetDataWindowNDCAttr().Get(), Gf.Vec4f(0, 0, 1, 1))
         self.assertEqual(settings.GetPrim().GetAttribute("husk:default_delegate").Get(), "BRAY_HdKarmaXPU")
 
         product = UsdRender.Product(stage.GetPrimAtPath(settings.GetProductsRel().GetTargets()[0]))
@@ -186,12 +190,13 @@ class HuskTests(RenderTestCase):
         light_file = self.write(light("(1, 0, 0)"), "light.usda")
         render_file = self.folder / "render" / "render.usda"
         self.write_shot(camera("main"), lighting=(light_file,))
-        changes = RenderChanges({"resolution": (64, 36), "samples": 4}, {"key": Aov(**KEY)})
+        changes = RenderChanges({"resolution": (64, 36), "samples": 4, "overscan": 25}, {"key": Aov(**KEY)})
         self.assertEqual(self.build(changes).files, [str(render_file)])
         shot = self.write_shot(camera("main"), lighting=(light_file,), render=(render_file,))
 
         size, red = self.render(shot)
-        self.assertEqual(size, (64, 36))
+        # A quarter more on each side.
+        self.assertEqual(size, (96, 54))
         self.assertTrue({"C", "albedo", "N", "depth", "key", "cryptoObject00", "cryptoMaterial00"} <= set(red), red)
         self.assertGreater(red["C"][0], 0.01)
         self.assertGreater(red["key"][0], 0.01)

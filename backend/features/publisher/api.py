@@ -230,6 +230,15 @@ class _FluxPublishStore:
         return publish_layout.last_problem(folder, base, extension, version)
 
     def write_version(self, source: Path, folder: Path, base: str, user: str, element: str) -> tuple[Path, int]:
+        if source.suffix.lower() not in usd_api.USD_EXTS:
+            return self._copy_version(source, folder, base, user, element)
+        try:
+            with usd_api.self_contained(source, folder) as ready:
+                return self._copy_version(ready, folder, base, user, element)
+        except usd_api.UsdFileError as exc:
+            raise PublishError(str(exc)) from exc
+
+    def _copy_version(self, source: Path, folder: Path, base: str, user: str, element: str) -> tuple[Path, int]:
         # publish_layout is legacy code whose untyped `settings: dict` parameter pyright strict flags.
         return publish_layout.publish_into_layout(  # pyright: ignore[reportUnknownMemberType]
             source, folder, base, user=user, element=element

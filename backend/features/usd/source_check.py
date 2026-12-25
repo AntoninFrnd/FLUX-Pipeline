@@ -1,4 +1,7 @@
-"""Is a USD file safe to publish alone? A publish copies one file: what it reads beside itself would be lost."""
+"""Is a USD file safe to publish alone? A publish copies one file: what it reads beside itself would be lost.
+
+What it reads outside the project is copied with it (`outside_files`), so only the files of the project count here.
+"""
 
 # pxr ships no type stubs.
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false, reportUnknownVariableType=false
@@ -10,6 +13,8 @@ import os
 from pathlib import Path
 
 from flux_runtime.logs import get_logger
+
+from features.usd.outside_files import find_project, is_outside
 
 log = get_logger(__name__)
 
@@ -39,9 +44,11 @@ def usd_source_problem(source: Path, version_folder: Path) -> str:
 
     sublayers, references, payloads = UsdUtils.ExtractExternalReferences(str(source))
     paths: list[str] = [*sublayers, *references, *payloads]
+    project = find_project(version_folder)
     lost: list[str] = []
     for path in paths:
-        if _is_left_behind(path, source.parent, version_folder):
+        is_embedded = project is not None and is_outside(project, _resolve(source.parent, path))
+        if not is_embedded and _is_left_behind(path, source.parent, version_folder):
             lost.append(path)
     if not lost:
         return ""
@@ -66,9 +73,13 @@ def _is_left_behind(path: str, source_folder: Path, version_folder: Path) -> boo
     return _exists(source_folder, path) and not _exists(version_folder, path)
 
 
+def _resolve(folder: Path, path: str) -> Path:
+    # normpath: Windows refuses "missing_folder/../file" although the file is there.
+    return Path(os.path.normpath(folder / path))
+
+
 def _exists(folder: Path, path: str) -> bool:
-    # normpath first: Windows refuses "missing_folder/../file" although the file is there.
-    target = Path(os.path.normpath(folder / path))
+    target = _resolve(folder, path)
     if _UDIM_TOKEN in target.name:
         return any(target.parent.glob(target.name.replace(_UDIM_TOKEN, "[0-9]" * 4)))
     return target.exists()
