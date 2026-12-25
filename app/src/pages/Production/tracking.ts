@@ -8,6 +8,7 @@ const department = (scope: 'asset' | 'shot', id: string, name: string, tokens: s
 export const DEFAULT_DEPARTMENTS: ProductionDepartment[] = [
   department('shot', 'layout', 'Layout', ['layout', 'cam'], true),
   department('shot', 'anim', 'Animation', ['anim', 'animation'], true),
+  department('shot', 'cfx', 'CFX', ['cfx']),
   department('shot', 'fx', 'FX', ['fx']),
   department('shot', 'lighting', 'Lighting', ['light', 'lighting'], true),
   department('shot', 'render', 'Rendering', ['render', 'rendering']),

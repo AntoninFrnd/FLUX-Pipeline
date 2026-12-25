@@ -16,7 +16,7 @@ const dep = id => m.DEFAULT_DEPARTMENTS.find(d => d.id === id)
 
 test('empty and legacy projects get department columns without mutating their metadata', () => {
   const s = { version: 1, assets: [], shots: [], sequences: [], asset_groups: [] }
-  assert.equal(m.trackingDepartments(s, 'shot').length, 6)
+  assert.equal(m.trackingDepartments(s, 'shot').length, 7)
   assert.equal(m.trackingDepartments(s, 'asset').length, 4)
   assert.equal(s.tracking, undefined)
 })
