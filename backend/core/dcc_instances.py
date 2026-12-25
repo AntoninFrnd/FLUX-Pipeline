@@ -146,13 +146,6 @@ def _port_of(instance: Instance) -> int:
     return instance["port"]
 
 
-def scan_all_instances(
-    *, probe: PortProbe | None = None, timeout: float = _SCAN_TIMEOUT_S
-) -> dict[str, list[Instance]]:
-    """Discover instances for every known DCC. Returns {dcc: [instance, ...]}."""
-    return {dcc: scan_instances(dcc, probe=probe, timeout=timeout) for dcc in DCC_PORT_RANGES}
-
-
 # ── Active instance (which one a publish / import talks to) ─────────────────
 # Chosen in the launcher menu and pushed here, so backend
 # clients with a single entry point (houdini_client) follow the same choice as the

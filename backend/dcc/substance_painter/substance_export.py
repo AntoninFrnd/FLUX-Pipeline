@@ -141,17 +141,6 @@ def _size_log2(size: int | str) -> int:
     return max(7, min(13, int(size).bit_length() - 1))
 
 
-def map_token_from_filename(filename: str) -> str:
-    """Map token (the publish task slot) of a map file name.
-
-    Painter names maps like ``TextureSet_BaseColor.png`` / ``..._Roughness.1001.png``:
-    the canonical token (bcol, rough...), else the last alpha segment, lowercase.
-    """
-    from dcc.texture_publish import canonical_map_token, split_map_name  # noqa: PLC0415  loaded on use
-
-    return canonical_map_token(filename) or split_map_name(filename)[0]
-
-
 def publish_painter(
     project: str,
     asset: dict[str, Any],

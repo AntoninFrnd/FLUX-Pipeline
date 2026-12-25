@@ -88,10 +88,6 @@ class ExportConfigAndTokens(unittest.TestCase):
         self.assertEqual(br._map_label("$mesh_$textureSet_Normal(_$colorSpace)"), "Normal")
         self.assertEqual(br._map_label("$textureSet_Height.$udim"), "Height")
 
-    def test_map_token_from_filename(self):
-        self.assertEqual(se.map_token_from_filename("HeroBody_BaseColor.png"), "bcol")
-        self.assertEqual(se.map_token_from_filename("HeroBody_Roughness.1001.exr"), "rough")
-
 
 class PublishPainter(unittest.TestCase):
     def test_exports_then_ingests_each_map(self):

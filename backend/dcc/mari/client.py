@@ -94,11 +94,6 @@ def _count_files(folder: str | None, stem: str = "") -> int:
         return 0
 
 
-def busy_since() -> float | None:
-    """time.monotonic() at which the running export started, None when idle."""
-    return _busy_since
-
-
 class MariClient:
     """*port* = one instance of the range (Flows session, P6b); None = the base port. The
     "one export at a time" guard stays module wide (one Mari export on this backend)."""

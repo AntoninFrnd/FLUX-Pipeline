@@ -78,7 +78,6 @@ class TestFilenames(unittest.TestCase):
             "p_char_a_geo_modeling_main.proxy.usda",
         ):
             self.assertIsNone(naming.parse_filename(bad), bad)
-            self.assertIsNotNone(naming.validate_filename(bad))
 
     def test_base_name(self):
         self.assertEqual(naming.get_base_name("p_char_a_rig_rigging_main_v003.ma"), "p_char_a_rig_rigging_main")

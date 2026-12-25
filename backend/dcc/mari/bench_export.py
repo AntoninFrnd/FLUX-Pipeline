@@ -469,22 +469,6 @@ def _cached(channel: Any, fmt: str, results: list) -> None:
         _try("uncacheUpToHere", lambda: top.uncacheUpToHere())
 
 
-def _call_first(obj: Any, names: list, args_options: list) -> str:
-    """Call the first method of *names* that accepts one of *args_options*; what worked."""
-    errors = []
-    for name in names:
-        fn = getattr(obj, name, None)
-        if not callable(fn):
-            continue
-        for args in args_options:
-            try:
-                fn(*args)
-                return f"{name}{args!r}"
-            except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
-                errors.append(f"{name}{args!r}: {exc}")
-    raise RuntimeError(" | ".join(errors[:4]) or f"aucune de {names}")
-
-
 def _em_remover() -> Any:
     """(name, fn) of the Export Manager call that removes an item, or None."""
     for name in ("removeExportItem", "removeExportItems", "deleteExportItem", "deleteExportItems"):

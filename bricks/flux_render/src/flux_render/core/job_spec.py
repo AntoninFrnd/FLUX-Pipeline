@@ -84,11 +84,6 @@ def is_drive_letter_path(path: str) -> bool:
     return bool(_DRIVE_LETTER.match(path or ""))
 
 
-def is_unc_path(path: str) -> bool:
-    """True for //server/share/... or \\\\server\\share\\... paths."""
-    return (path or "").startswith(("\\\\", "//"))
-
-
 def validate_farm_path(path: str, what: str, strict: bool = True) -> str:
     """The path with forward slashes; drive letters refused unless not strict (simulation)."""
     if not path:

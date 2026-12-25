@@ -410,14 +410,3 @@ def is_reserved_name(name: str, reserved: frozenset[str]) -> bool:
 def is_token_folder(name: str, reserved: frozenset[str]) -> bool:
     """True when a folder found on disk can be a step, a task or a variant: a valid value FLUX does not reserve."""
     return validate_token(name) is None and not is_reserved_name(name, reserved)
-
-
-def validate_filename(filename: str) -> str | None:
-    """Return an error message if *filename* cannot be parsed, else None."""
-    if parse_filename(filename) is None:
-        return (
-            f"Cannot parse '{filename}'. Expected: "
-            "project_type_name_step_task_variant_version[.ext] or "
-            "project[_epNNN]_sqNNN_shNNNN_step_task_variant_version[.ext]"
-        )
-    return None

@@ -176,12 +176,6 @@ def scene_key_times(start: float, end: float) -> list[float]:
 
 # ── low level reads ──────────────────────────────────────────────────────────────
 
-def _dag(node: str):
-    sel = om.MSelectionList()
-    sel.add(node)
-    return sel.getDagPath(0)
-
-
 def _shape(mesh: str) -> str:
     shapes = cmds.listRelatives(mesh, shapes=True, type="mesh", noIntermediate=True, fullPath=True) or []
     return shapes[0] if shapes else mesh

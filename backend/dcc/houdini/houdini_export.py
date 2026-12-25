@@ -10,7 +10,7 @@ Two usage modes:
   2. ROP publish workflow — publish_houdini_rop()
      Builds a versioned pipeline path from tokens, sets it on the user's selected
      ROP node, triggers the cook, and archives the previous version.
-     Reuses publish_core / version_resolver — no duplication.
+     Reuses publish_core — no duplication.
 
 Supported formats:
     Geometry  : .bgeo  .bgeo.sc  .geo  .obj  .abc
