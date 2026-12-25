@@ -25,6 +25,7 @@ import { api } from '../../api/client'
 import type { UsdAssetInfo } from '../../api/client'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { useProject } from '../../ProjectContext'
+import { useTaskPanelPlace } from '../../hooks/useTaskPanelPlace'
 import { useProfile } from '../../hooks/useProfile'
 import { useI18n, useTr } from '../../i18n'
 import type {
@@ -168,6 +169,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
   // A snapshot taken before the panel can still hold task tabs: they are ignored.
   const [tabs, setTabs]           = useState<Tab[]>(() => (snap?.tabs ?? [ROOT_TAB]).filter(tab => !['task', 'subtask'].includes(tab.kind)))
   const [activeKey, setActiveKey] = useState<string>(snap?.activeKey ?? 'root')
+  const [panelPlace] = useTaskPanelPlace()
   const [taskPanel, setTaskPanel] = useState<TaskPanelRef | null>(snap?.panel ?? null)
   const previousTab = useRef(activeKey)
   useEffect(() => {
@@ -349,7 +351,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 
   const active = displayedTabs.find(x => x.key === activeKey) ?? ROOT_TAB
 
-  const openTask = (): (OpenTask & { inTable: boolean }) | null => {
+  const openTask = (): { row: OpenTask; outside: React.ReactNode } | null => {
     // An entity or a task removed meanwhile simply closes the panel.
     const res = taskPanel && resolveEntity(state, taskPanel.entityId)
     const task = res?.entity.steps.find(step => step.id === taskPanel?.taskId)
@@ -363,7 +365,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
     const thumbnail = res.kind === 'seq' ? undefined : res.entity.thumbnail
     const close = () => setTaskPanel(null)
     // The tables have no row for a sequence: its panel stays under the view.
-    const inTable = Boolean(main) && res.kind !== 'seq'
+    const inTable = panelPlace === 'row' && Boolean(main) && res.kind !== 'seq'
     const panel = (
       <TaskDetail
         key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
@@ -383,12 +385,16 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         onRetake={() => setState(prev => sendToRetake(prev, res.entity, task, subtask, department?.statuses))}
       />
     )
-    return { entityId: res.entity.id, taskName: task.name, subtask, panel, close, inTable }
+    return {
+      row: { entityId: res.entity.id, taskName: task.name, subtask, panel: inTable ? panel : null, close },
+      outside: inTable ? null : panel,
+    }
   }
   const opened = openTask()
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: panelPlace === 'right' ? 'row' : 'column', minHeight: 0, minWidth: 0 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
       {/* One tab alone says nothing: the bar shows from the second one. */}
       {displayedTabs.length > 1 && <div className="page-toolbar" style={{ flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }}>
       <div role="tablist" className="page-tabs" style={{ minWidth: 0, flex: 1 }} aria-label={tr('Onglets de production', 'Production tabs')}>
@@ -413,7 +419,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
       {main && <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>
-        <OpenTaskContext.Provider value={active.kind === 'root' ? opened : null}>{main}</OpenTaskContext.Provider>
+        <OpenTaskContext.Provider value={active.kind === 'root' && opened ? opened.row : null}>{main}</OpenTaskContext.Provider>
       </div>}
       {timeline && <div style={{ display: active.kind === 'timeline' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{timeline}</div>}
       {active.kind === 'root' && !main && (
@@ -442,7 +448,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         const res = resolveEntity(state, active.entityId)
         if (!res) return <div style={_hint}>{tr('Entité introuvable', 'Entity not found')}</div>
         const view = entityView?.(active.entityId)
-        if (view) return <OpenTaskContext.Provider value={opened}>{view}</OpenTaskContext.Provider>
+        if (view) return <OpenTaskContext.Provider value={opened?.row ?? null}>{view}</OpenTaskContext.Provider>
         return (
           <TasksLanding
             res={res}
@@ -455,7 +461,8 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         )
       })()}
       </div>
-      {opened && !opened.inTable && opened.panel}
+      </div>
+      {opened?.outside && (panelPlace === 'right' ? <aside className="task-side">{opened.outside}</aside> : opened.outside)}
     </div>
   )
 }

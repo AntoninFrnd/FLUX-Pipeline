@@ -14,6 +14,7 @@ import { ACCENT_PRESETS, applyAccentPreset, isCustomAccent } from '../../lib/acc
 import { SOFTWARE } from '../../lib/dccs'
 import { useEnabledDccs } from '../../hooks/useEnabledDccs'
 import { useNavRail } from '../../hooks/useNavRail'
+import { useTaskPanelPlace } from '../../hooks/useTaskPanelPlace'
 import { useWorkProfile } from '../../WorkProfileContext'
 import { useProject } from '../../ProjectContext'
 import { openWorkProfile } from '../../components/shared/WorkProfileDialog'
@@ -50,6 +51,7 @@ export function UserSettings({ username }: { username: string }) {
   const { isEnabled: isDccEnabled, setEnabled: setEnabledDccs } = useEnabledDccs()
   const workProfile = useWorkProfile()
   const [navRail, setNavRail] = useNavRail()
+  const [taskPanelPlace, setTaskPanelPlace] = useTaskPanelPlace()
 
   useEffect(() => {
     api.getSettings().then(s => {
@@ -144,6 +146,18 @@ export function UserSettings({ username }: { username: string }) {
           <input type="checkbox" checked={navRail} onChange={e => setNavRail(e.target.checked)} style={{ margin: 0 }} />
           {t('settings.navRail')}
         </label>
+        <div role="radiogroup" aria-label={tr('Tâche ouverte dans Production', 'Open task in Production')}
+          style={{ ...row, gap: 14, fontSize: 11, color: 'var(--ink-2)' }}>
+          <span>{tr('Tâche ouverte dans Production', 'Open task in Production')}</span>
+          <label style={{ ...row, cursor: 'pointer' }}>
+            <input type="radio" name="task-panel-place" checked={taskPanelPlace === 'row'} onChange={() => setTaskPanelPlace('row')} />
+            {tr('sous sa ligne', 'under its row')}
+          </label>
+          <label style={{ ...row, cursor: 'pointer' }}>
+            <input type="radio" name="task-panel-place" checked={taskPanelPlace === 'right'} onChange={() => setTaskPanelPlace('right')} />
+            {tr('à droite', 'on the right')}
+          </label>
+        </div>
       </div>
 
       <SecTitle>{t('settings.logColors')}</SecTitle>

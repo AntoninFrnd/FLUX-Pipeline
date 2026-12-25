@@ -231,8 +231,8 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           const expanded = openTask?.entityId === entity.id
           const entryTask = taskToOpen(entity)
           const openSubtask = expanded && subRows.find(row => isOpen(entity, row.task, row.subtask))
-          const panelRow = expanded && <TaskPanelRow key="panel" columns={columnCount} zoom={zoom}>{openTask.panel}</TaskPanelRow>
-          return <Fragment key={entity.id}><tr data-selected={isSelected || undefined} data-open={(expanded && !openSubtask) || undefined}>
+          const panelRow = expanded && openTask.panel && <TaskPanelRow key="panel" columns={columnCount} zoom={zoom}>{openTask.panel}</TaskPanelRow>
+          return <Fragment key={entity.id}><tr data-selected={isSelected || undefined} data-open={(panelRow && !openSubtask) ? true : undefined}>
             <td className="tracking-identity"><div className="tracking-name-cell">
               <button className="tracking-row-expand" disabled={!expanded && !entryTask} aria-expanded={expanded}
                 aria-label={`${expanded ? t('prod.table.collapse') : t('prod.table.expand')} ${entity.name}`}
@@ -288,7 +288,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           {!openSubtask && panelRow}
           {expanded && subRows.map(row => {
             const editable = !trackingLocked(state, entity) || entity.steps.some(own => own.name === row.task.name)
-            return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr className="tracking-subtask-row" data-open={row === openSubtask || undefined}>
+            return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr className="tracking-subtask-row" data-open={(panelRow && row === openSubtask) ? true : undefined}>
               <td className="tracking-identity"><div className="tracking-subtask-name"><span className="tracking-muted">{row.task.name}</span><span>{row.subtask}</span></div></td>
               {otherColumns > 0 && <td colSpan={otherColumns} />}
               {departments.map(dep => <td key={dep.id} className="tracking-status-cell">{dep.id === row.departmentId &&

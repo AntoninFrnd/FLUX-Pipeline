@@ -6,7 +6,7 @@ export interface OpenTask {
   entityId: string
   taskName: string
   subtask:  string          // '' = the task itself
-  panel:    React.ReactNode
+  panel:    React.ReactNode // null when it shows outside the table
   close:    () => void
 }
 

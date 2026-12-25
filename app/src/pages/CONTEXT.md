@@ -133,6 +133,7 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   Un badge fixe efface ne suffit pas a faire passer le shot en Done.
 * Tache (ADR 0088) : `MenuSpec.taskPanel` ouvre `TaskDetail` sous la ligne du shot ou de l'asset, plus d'onglet de tache. La fleche de la ligne ouvre (ma tache, sinon la premiere) et referme ; elle montre aussi les sous-taches.
   Le panneau passe a `ProductionTracking` par `OpenTaskContext` ; une vue sans tableau (et une sequence) le garde en bas.
+  Preference utilisateur `useTaskPanelPlace` : sous la ligne (defaut) ou en colonne a droite (`.task-side`, meme contenu empile).
   Onglets Tache (image, actions, retakes de la derniere version), Retakes (`TaskThread.tsx`), Versions (publishs, scenes de travail), USD (`TaskUsd.tsx`), Avance.
   L'onglet choisi reste d'une tache a l'autre (`production.taskTab`). `PathBrowser` reste monte cache : il resout le dossier.
   Clic droit d'une entite : "Ouvrir une version" (`initialOpen.version`).

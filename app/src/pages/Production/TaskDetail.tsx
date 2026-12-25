@@ -95,10 +95,10 @@ export function TaskDetail({
   const usd = useUsd(entity)
   const work = project ? workTask(project, task.name, entityKind, asset.type, asset.name) : null
   const usdState = usdReadiness(usd.assembly, tr)
-  const usdTab: { key: TaskTab; label: string } = { key: 'usd', label: usdState ? `USD · ${usdState}` : 'USD' }
+  const usdTab: { key: TaskTab; label: string; state?: string } = { key: 'usd', label: 'USD', state: usdState }
   const title = `${asset.name} · ${taskLabel}`
   const messages = detail.comments?.length ?? 0
-  const tabs: { key: TaskTab; label: string }[] = [
+  const tabs: { key: TaskTab; label: string; state?: string }[] = [
     { key: 'task', label: taskLabel },
     { key: 'retakes', label: messages ? `Retakes · ${messages}` : 'Retakes' },
     { key: 'versions', label: 'Versions' },
@@ -241,8 +241,10 @@ export function TaskDetail({
       </header>}
       <div className="task-bar">
         <div role="tablist" className="task-tabs">
-          {tabs.map(({ key, label }) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+          {tabs.map(({ key, label, state }) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} title={state}>
+              {label}{state && <span> · {state}</span>}
+            </button>
           ))}
         </div>
         <TaskMenu asset={asset} task={task} subtask={subtaskFilter} onCopyPath={copyTaskFolder} onOpenFolder={openTaskFolder} />

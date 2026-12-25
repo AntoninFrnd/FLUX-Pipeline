@@ -634,6 +634,15 @@ textarea::placeholder { color: var(--ink-4); font-style: italic; }
 .task-loaded > em { font-style: normal; }
 .task-loaded > strong { font: 11px/18px var(--mono); }
 .task-body[hidden] { display: none; }
+/* The task in a column on the right (user preference): the same content, one block under the other. */
+.task-side { display: flex; width: clamp(370px, 30%, 440px); flex-shrink: 0; border-left: 1px solid var(--rule); }
+.task-side .task-panel { flex: 1; height: 100%; }
+.task-side .task-tabs > button { flex-shrink: 0; padding: 0 5px; }
+.task-side .task-tabs > button:first-child { flex-shrink: 1; }
+.task-side .task-tabs span { display: none; }
+.task-side .task-body:not([hidden]) { display: flex; flex-direction: column; gap: 16px; overflow: hidden auto; }
+.task-side .task-body > * { flex-shrink: 0; overflow: visible; }
+.task-side .task-media { height: 210px; }
 .task-note, .task-empty { margin: 0; line-height: 1.5; white-space: pre-wrap; }
 .task-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .task-empty { color: var(--ink-3); }
