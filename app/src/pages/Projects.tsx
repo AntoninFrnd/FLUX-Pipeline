@@ -1,16 +1,19 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ProjectPicker } from '../components/shared/ProjectPicker'
 import { toast } from 'sonner'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Star, LayoutGrid, Clock, Archive,
-  HardDrive, X, Trash2, Copy, RotateCcw,
-  Grid3x3, Grid2x2, Square, FileDown, Rows2, Columns2, ChevronDown, Check,
+  X, Trash2, Copy, RotateCcw,
+  Grid3x3, Grid2x2, Square, FileDown, Rows2, Columns2, ChevronDown, Check, Settings2,
 } from 'lucide-react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { FolderIcon } from '../components/shared/ui'
 import { PublishNote } from '../components/shared/PublishNote'
 import { api, type FluxTokens } from '../api/client'
+import type { Dropped } from '../lib/droppedFiles'
+import { folderDrop } from '../lib/folderDrop'
+import { softwareOfScene } from '../lib/taskSoftware'
+import { addSceneFiles, errorText, workTask } from '../lib/workScenes'
 import type { Preset } from '../types'
 import { useProject } from '../ProjectContext'
 import { useSettings } from '../hooks/useSettings'
@@ -19,6 +22,7 @@ import { useSessionState } from '../hooks/useSessionState'
 import { useTr } from '../i18n'
 import { FileSvg, FolderSvg, getExt } from './folder_manager/icons'
 import { ExplorerPane } from './folder_manager/ExplorerPane'
+import { FolderTree } from './folder_manager/FolderTree'
 import { TeamArchive } from './tool_pages/TeamArchive'
 import type { PaneHandle } from './folder_manager/ExplorerPane'
 import {
@@ -78,8 +82,8 @@ interface TokenSel { type: string; name: string; seq: string; shot: string; step
 const EMPTY_TOKEN_SEL: TokenSel = { type: '', name: '', seq: '', shot: '', step: '', task: '', variant: '', mode: 'asset' }
 
 const SIDEBAR_TABS: { id: SidebarTab; label: string; labelEn: string; icon: typeof Star }[] = [
+  { id: 'tous',     label: 'Projets',  labelEn: 'Projects',  icon: LayoutGrid },
   { id: 'favoris',  label: 'Favoris',  labelEn: 'Favorites', icon: Star },
-  { id: 'tous',     label: 'Home',     labelEn: 'Home',      icon: LayoutGrid },
   { id: 'recents',  label: 'Récents',  labelEn: 'Recent',    icon: Clock },
   { id: 'archives', label: 'Archivés', labelEn: 'Archived',  icon: Archive },
 ]
@@ -455,7 +459,7 @@ function ArchivesBrowser({ project, onOpen }: { project: string; onOpen: (projec
               checked={isSel}
               onClick={e => e.stopPropagation()}
               onChange={() => toggle(it.name)}
-              style={{ flexShrink: 0, accentColor: 'var(--accent)', cursor: 'pointer' }}
+              style={{ flexShrink: 0, cursor: 'pointer' }}
             />
             {it.isDir ? <FolderSvg size={22} /> : <div style={{ width: 22, textAlign: 'center', color: 'var(--ink-4)', fontSize: 12 }}>·</div>}
             <span style={{ flex: 1, fontSize: 11, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</span>
@@ -578,6 +582,7 @@ export function Projects() {
   // project (in the active view) makes it the active project everywhere.
   const { project: activeProject, projects, setProject: setActiveProject, refreshProjects } = useProject()
   const { settings } = useSettings()
+  const navigate = useNavigate()
   const dccStatus = useDccStatus()
   const location = useLocation()
   const { tr } = useTr()
@@ -646,7 +651,6 @@ export function Projects() {
   // Token Finder
   const [tokenSel, setTokenSel]           = useState<TokenSel>(EMPTY_TOKEN_SEL)
   const [projectTokens, setProjectTokens] = useState<Partial<FluxTokens>>({})
-  const [findLoading, setFindLoading]     = useState(false)
 
   // Clipboard, undo, drag payload and disk refresh, shared by every view
   const [clipboard, setClipboard] = useState<Clip | null>(null)
@@ -805,14 +809,48 @@ export function Projects() {
     return ok
   }, [forgetSaved, pushUndo, bumpFs])
 
+  // Files or folders dropped from Windows. On an asset, a shot or a step they go to the Publisher; a scene on a work folder is
+  // its next version; anywhere else they are copied.
+  const bringIn = useCallback(async ({ paths, files }: Dropped, dest: TransferDest) => {
+    if (!paths.length) { toast.info(trNow('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+    try {
+      const drop = folderDrop(dest.project, dest.subpath, await api.tokensOfFolder(dest.project, dest.subpath))
+      if (drop.kind === 'publish') {
+        navigate('/publisher', { state: { prefill: { ...drop.prefill, files: await files } } })
+        return
+      }
+      if (drop.kind === 'work' && paths.every(softwareOfScene)) {
+        await addSceneFiles(trNow, workTask(dest.project, drop.step, drop.entity, drop.type, drop.name), paths, '')
+        bumpFs()
+        return
+      }
+    } catch (e) {
+      toast.error(errorText(e))
+      return
+    }
+    const actions: UndoAction[] = []
+    for (const path of paths) {
+      try {
+        const { name } = await api.bringInItem(dest.project, path, dest.subpath)
+        actions.push({ kind: 'copy', project: dest.project, sub: dest.subpath, name })
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : trNow('Copie échouée', 'Copy failed'))
+      }
+    }
+    if (!actions.length) return
+    pushUndo({ label: trNow(`copie (${actions.length})`, `copy (${actions.length})`), actions })
+    toast.success(trNow(`${actions.length} élément(s) copié(s)`, `${actions.length} item(s) copied`))
+    bumpFs()
+  }, [pushUndo, bumpFs, navigate])
+
   const shared: FolderManagerShared = useMemo(() => ({
     workspace: settings?.workspace,
     tileSize, dccStatus, favorites, archived,
     toggleFavorite, toggleArchived, addToRecents, forgetSaved, renameSaved,
     clipboard, setClipboard, pushUndo, undoLast,
-    fsTick, bumpFs, dragRef, transfer, showSetup,
+    fsTick, bumpFs, dragRef, transfer, bringIn, showSetup,
   }), [settings?.workspace, tileSize, dccStatus, favorites, archived, toggleFavorite, toggleArchived, addToRecents,
-       forgetSaved, renameSaved, clipboard, pushUndo, undoLast, fsTick, bumpFs, transfer, showSetup])
+       forgetSaved, renameSaved, clipboard, pushUndo, undoLast, fsTick, bumpFs, transfer, bringIn, showSetup])
 
   // ── Presets (quick-drop into the active view's folder) ──────────────────────
   // Reload the project's presets when entering a project, and whenever the
@@ -857,7 +895,6 @@ export function Projects() {
     const pane = paneRefs.current[activeIdx]
     if (!proj || !pane) return
     const label = tokenSel.mode === 'shot' ? 'Shot Finder' : 'Finder'
-    setFindLoading(true)
     pane.showFind(label, [], true)
     const results: FindResult[] = []
 
@@ -892,8 +929,15 @@ export function Projects() {
     }
 
     pane.showFind(label, results, false)
-    setFindLoading(false)
   }, [tokenSel, navProject, activeProject, projectTokens, activeIdx])
+
+  // The search follows the picked slots, no button to press.
+  const findRef = useRef(handleFind)
+  findRef.current = handleFind
+  useEffect(() => {
+    const { mode: _mode, ...slots } = tokenSel
+    if (Object.values(slots).some(Boolean)) void findRef.current()
+  }, [tokenSel])
 
   // Hard-delete a whole project from the Archives view (after typed confirmation).
   const handleDeleteProject = useCallback(async (s: SavedItem) => {
@@ -922,7 +966,6 @@ export function Projects() {
   const onMyProjects = (s: SavedItem) => projects.includes(s.project)
   const shownFavorites = favorites.filter(onMyProjects)
   const shownRecents = recents.filter(onMyProjects)
-  const recentSidebarItems = shownRecents.slice(0, 5)
   const navBtn = (ok: boolean): React.CSSProperties => ({ width: 24, height: 24, border: '1px solid var(--rule-2)', borderRadius: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ok ? 'var(--ink-2)' : 'var(--ink-4)', boxShadow: 'var(--shadow-xs)', cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : 0.4, flexShrink: 0 })
   const twoCols = layout === 'side' || layout === 'quad'
   const twoRows = layout === 'stacked' || layout === 'quad'
@@ -932,19 +975,12 @@ export function Projects() {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
 
       {/* Barre commune : annuler + Token Finder (résultats dans la vue active) + presse-papier */}
-      <div style={{ padding: '6px 10px 7px', borderBottom: '1px solid var(--rule)', background: 'var(--paper-2)', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div className="page-toolbar" style={{ gap: 6 }}>
         <ProjectPicker width={170} />
         <div onClick={undoStack.length > 0 ? () => void undoLast() : undefined} title={tr('Annuler (Ctrl+Z)', 'Undo (Ctrl+Z)')} style={navBtn(undoStack.length > 0)}>
           <RotateCcw size={12} strokeWidth={2} />
         </div>
         <TokenFinder project={navProject || activeProject} onChange={setTokenSel} />
-        <div
-          onClick={() => void handleFind()}
-          className="btn primary"
-          style={{ height: 30, padding: '0 14px', flexShrink: 0, display: 'flex', alignItems: 'center', fontSize: 11, cursor: findLoading ? 'wait' : 'pointer' }}
-        >
-          {findLoading ? '…' : 'Find'}
-        </div>
         {clipboard && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '0 8px', height: 30, border: '1px solid var(--rule-2)', borderRadius: 5, background: 'var(--bg-deep)', fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-3)', boxShadow: 'var(--shadow-inset)' }}>
             <Copy size={10} strokeWidth={1.75} color="var(--ink-4)" />
@@ -953,13 +989,10 @@ export function Projects() {
           </div>
         )}
         <div style={{ flex: 1 }} />
-        <label className="fm-setup-toggle" title={tr('Afficher le dossier _flux_setup et les fichiers de configuration du projet', 'Show the _flux_setup folder and the project configuration files')}>
-          <input type="checkbox" checked={showSetup} onChange={e => setShowSetupValue(e.target.checked ? 'shown' : 'hidden')} />
-          <span>Setup files</span>
-        </label>
         <ViewMenu
           layout={layout} onLayout={changeLayout}
           tileSize={tileSize} onTileSize={changeTileSize}
+          showSetup={showSetup} onShowSetup={shown => setShowSetupValue(shown ? 'shown' : 'hidden')}
         />
       </div>
 
@@ -967,7 +1000,7 @@ export function Projects() {
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
 
         {/* Sidebar gauche */}
-        <div style={{ width: 170, borderRight: '1px solid var(--rule)', display: 'flex', flexDirection: 'column', background: 'var(--paper-2)', flexShrink: 0 }}>
+        <div className="side-col" style={{ width: 230 }}>
           <div style={{ padding: '8px 0 4px' }}>
             {SIDEBAR_TABS.map(({ id, label, labelEn, icon: Icon }) => {
               const active = sidebarTab === id
@@ -1021,36 +1054,8 @@ export function Projects() {
             </>
           )}
 
-          {/* Récents rapides */}
-          <div style={{ padding: '2px 12px 0' }}>
-            <div className="cap" style={{ marginBottom: 6 }}>{tr('RÉCENTS', 'RECENT')}</div>
-            {recentSidebarItems.length === 0 ? (
-              <div style={{ fontSize: 11, color: 'var(--ink-4)', fontStyle: 'italic', padding: '3px 0' }}>{tr('Aucun', 'None')}</div>
-            ) : recentSidebarItems.map((s, i) => (
-              <div
-                key={i}
-                onClick={() => navigateToSaved(s)}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', fontSize: 11, color: s.project === activeProject ? 'var(--accent-hi)' : 'var(--ink-3)', cursor: 'pointer' }}
-              >
-                <FolderIcon size={11} color={s.project === activeProject ? 'var(--accent)' : 'var(--ink-4)'} />
-                <span title={s.label} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.label}</span>
-              </div>
-            ))}
-          </div>
-
-          <div style={{ height: 1, background: 'var(--rule)', margin: '10px 0 0' }} />
-
-          <div style={{ flex: 1 }} />
-          <div style={{ padding: '10px 12px 12px', borderTop: '1px solid var(--rule)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8 }}>
-              <HardDrive size={10} strokeWidth={1.75} color="var(--ink-4)" />
-              <div className="cap">WORKSPACE</div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-              <span style={{ color: 'var(--ink-3)' }}>{tr('Projets', 'Projects')}</span>
-              <span style={{ fontFamily: 'var(--mono)', color: 'var(--ink-2)', fontSize: 11 }}>{projects.length}</span>
-            </div>
-          </div>
+          <FolderTree projects={projects} nav={nav}
+            onOpen={level => { setSidebarTab('tous'); navigateActive(level) }} />
         </div>
 
         {/* Zone centrale */}
@@ -1131,9 +1136,10 @@ export function Projects() {
 
 // "Affichage" menu of the Folder Manager header (ADR 0042, page prefs per ADR 0043): views, tile size and the
 // creation forms in one place instead of seven always-visible buttons.
-function ViewMenu({ layout, onLayout, tileSize, onTileSize }: {
+function ViewMenu({ layout, onLayout, tileSize, onTileSize, showSetup, onShowSetup }: {
   layout: PaneLayout; onLayout: (l: PaneLayout) => void
   tileSize: TileSize; onTileSize: (s: TileSize) => void
+  showSetup: boolean; onShowSetup: (shown: boolean) => void
 }) {
   const Current = LAYOUTS.find(l => l.id === layout)?.icon ?? Square
   const { tr } = useTr()
@@ -1165,6 +1171,12 @@ function ViewMenu({ layout, onLayout, tileSize, onTileSize }: {
               </Menu.RadioItem>
             ))}
           </Menu.RadioGroup>
+          <Menu.Separator className="launcher-menu-separator" />
+          <Menu.CheckboxItem className="launcher-menu-item" checked={showSetup} onCheckedChange={onShowSetup}
+            title={tr('Afficher le dossier _flux_setup et les fichiers de configuration du projet', 'Show the _flux_setup folder and the project configuration files')}>
+            <Settings2 size={13} strokeWidth={1.75} />{tr('Fichiers de réglage', 'Setup files')}
+            <Menu.ItemIndicator style={{ marginLeft: 'auto', display: 'inline-flex' }}><Check size={13} /></Menu.ItemIndicator>
+          </Menu.CheckboxItem>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>

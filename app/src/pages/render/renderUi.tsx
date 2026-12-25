@@ -23,7 +23,7 @@ export const btn = (primary = false, danger = false): CSSProperties => ({
   border: `1px solid ${danger ? 'var(--err)' : primary ? 'var(--accent)' : 'var(--rule-2)'}`,
   background: primary && !danger ? 'var(--accent)' : 'var(--paper-2)',
   fontWeight: primary && !danger ? 700 : undefined,
-  color: danger ? 'var(--err)' : primary ? 'var(--on-accent)' : 'var(--accent-hi)',
+  color: danger ? 'var(--err)' : primary ? 'var(--on-accent)' : 'var(--ink-2)',
 })
 export const disabledIf = (off: boolean): CSSProperties => (off ? { opacity: 0.45, pointerEvents: 'none' } : {})
 export const input: CSSProperties = {
@@ -50,7 +50,7 @@ export const BLADE_COLOR: Record<RenderBladeState, string> = {
 
 export function bladeStateLabel(state: RenderBladeState, tr: Tr): string {
   const l: Record<RenderBladeState, [string, string]> = {
-    free: ['Libre', 'Free'], busy: ['Occupe', 'Busy'], nimby: ['Poste utilise', 'In use (NIMBY)'], offline: ['Eteint', 'Offline'],
+    free: ['Libre', 'Free'], busy: ['Occupé', 'Busy'], nimby: ['Poste utilisé', 'In use (NIMBY)'], offline: ['Éteint', 'Offline'],
   }
   return tr(...l[state])
 }
@@ -129,7 +129,7 @@ export function Toggle({ value, options, onChange }: {
 
 export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--ink-2)', cursor: 'pointer' }}>
+    <label className="check-label">
       <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />{label}
     </label>
   )

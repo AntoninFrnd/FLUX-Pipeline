@@ -4,6 +4,8 @@ import { Trash2, FolderOpen, X, RefreshCw, ChevronRight, ChevronDown, Info, Rota
 import { SoftwareSelector } from '../components/shared/SoftwareSelector'
 import { ExpandPicker } from '../components/shared/ExpandPicker'
 import { ProjectPicker } from '../components/shared/ProjectPicker'
+import { carriesFiles, droppedFilePaths } from '../lib/droppedFiles'
+import type { PublishPrefill } from '../lib/folderDrop'
 import { ConnectionPill } from '../components/shared/ConnectionPill'
 import { Btn, SecTitle, Pill, Select, SelectTrigger, SelectContent, SelectItem, Popover, PopoverTrigger, PopoverContent } from '../components/shared/ui'
 import { ExportOptions } from '../components/shared/ExportOptions'
@@ -886,7 +888,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
   // Maya-specific
   const [mayaConnected, setMayaConnected]           = useState(false)
-  const [mayaScope, setMayaScope]                   = useSessionState<'scene' | 'selection'>(PUB + 'mayaScope', 'selection')
+  const [mayaScope, setMayaScope]                   = useSessionState<'scene' | 'selection'>(PUB + 'mayaScope', 'scene')
   // Several Maya / Houdini open (2026-09-26): each one's scene and selection, the
   // artist picks which one publishes (and, in Houdini, which selected node).
   const [openInstances, setOpenInstances] = useState<{ port: number; pid?: number | null; label: string; scene: string | null; selection?: string[] }[]>([])
@@ -973,15 +975,20 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     window.dispatchEvent(new Event('flux:refresh'))
   }, [project, tokenArchive, reloadTokens, tr])
 
+  const publishLocalFiles = (paths: string[]) => {
+    changeDcc('Fichier local')
+    setLocalFiles(paths)
+    setSourcePath(paths[0])
+  }
+
   // "Publish here" from Production — prefill project + mode + composer once.
   useEffect(() => {
-    const prefill = (location.state as {
-      prefill?: { project?: string; mode?: PublishMode; sel?: Record<string, string> }
-    } | null)?.prefill
+    const prefill = (location.state as { prefill?: Partial<PublishPrefill> } | null)?.prefill
     if (!prefill) return
     if (prefill.project && prefill.project !== project) setProject(prefill.project)
     if (prefill.mode) setMode(prefill.mode)
     if (prefill.sel) setSel({ ...EMPTY_SEL, ...prefill.sel })
+    if (prefill.files?.length) publishLocalFiles(prefill.files)
   }, [location.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sequences (shot mode)
@@ -1324,7 +1331,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
     const filename = buildFilename()
     if (!filename) {
-      toast.error(mode === 'asset' ? tr('Complète Type, Name et Step', 'Fill in Type, Name and Step') : tr('Complète Sequence, Shot et Step', 'Fill in Sequence, Shot and Step'))
+      toast.error(mode === 'asset' ? tr('Complète Type, Name et Step', 'Fill in Type, Name and Step') : tr('Complète Séquence, Shot et Step', 'Fill in Sequence, Shot and Step'))
       return
     }
 
@@ -2019,10 +2026,19 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       />
     ) : <ConnectionPill state="warn" label={tr('Depuis le logiciel', 'From the software')} detail={tr(`La publication depuis ${dcc} se déclenche dans le logiciel`, `Publishing from ${dcc} is triggered inside the software`)} />
 
+  // Files dropped anywhere on the page become the local files to publish.
+  const publishDropped = async (e: React.DragEvent) => {
+    const paths = await droppedFilePaths(e)
+    if (!paths.length) { toast.info(tr('Déposer un fichier : seulement dans FLUX (Electron).', 'Dropping a file: only in the FLUX app.')); return }
+    publishLocalFiles(paths)
+  }
+
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+      onDragOver={e => { if (carriesFiles(e)) e.preventDefault() }}
+      onDrop={e => { if (carriesFiles(e)) { e.preventDefault(); void publishDropped(e) } }}>
 
       {/* Toolbar: software (expand picker), project, connection. No page title (ADR 0044). */}
       <div className="page-toolbar">
@@ -2133,7 +2149,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   <input
                     value={sourcePath}
                     onChange={e => setSourcePath(e.target.value)}
-                    placeholder={tr('Fichier à publier (tout type)', 'File to publish (any type)')}
+                    placeholder={tr('Fichier à publier, ou glisse-le ici', 'File to publish, or drop it here')}
                     style={{
                       flex: 1, minWidth: 0, height: 28,
                       background: 'var(--bg-deep)', border: '1px solid var(--rule-2)',
@@ -2199,7 +2215,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 {(localFiles.length ? localFiles : [sourcePath]).some(isTextureFile) && (
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, cursor: 'pointer', fontSize: 11, color: 'var(--ink-2)' }}
                          title={tr('Publie seulement le .tx (sans la texture source) : publish plus léger', 'Publish only the .tx (no source image): lighter publish')}>
-                    <input type="checkbox" checked={txOnly} onChange={e => setTxOnly(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
+                    <input type="checkbox" checked={txOnly} onChange={e => setTxOnly(e.target.checked)} />
                     {tr('Export .tx seulement', 'Export .tx only')}
                   </label>
                 )}
@@ -2213,7 +2229,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                       <span className="cap">{localFiles.length} {tr('FICHIERS', 'FILES')}</span>
                       <span style={{ flex: 1 }} />
                       <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', fontSize: 11, color: 'var(--ink-2)' }}>
-                        <input type="checkbox" checked={autoGroup} onChange={e => setAutoGroup(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
+                        <input type="checkbox" checked={autoGroup} onChange={e => setAutoGroup(e.target.checked)} />
                         {tr('Autogroup par map', 'Autogroup by map')}
                       </label>
                       <span
@@ -2905,16 +2921,17 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       )}
 
       {/* Bottom bar: where it lands + actions */}
-      <div style={{ borderTop: '1px solid var(--rule)', padding: '9px 20px', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
+      <div className="page-foot">
         <div title={tr('Fichier publié', 'Published file')} style={{ flex: 1, minWidth: 0, fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {!project ? tr('Choisis un projet pour publier', 'Choose a project to publish')
+            : !filename ? tr('Complète le nom pour publier', 'Complete the name to publish')
             : dcc === 'Fichier local' && localFiles.length > 1
             ? tr(`${localFiles.length} fichiers`, `${localFiles.length} files`)
             : (seqCapable && isSequence && !layeredUsd) ? `${filename}.$F4${exportExt}` : `${filename}_${LIVE_LABEL}${dcc === 'Fichier local' ? '' : exportExt}`}
         </div>
         {publishing && queueWaiting > 0 && (
           <span style={{ fontSize: 11, color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>
-            {tr(`En attente : ${queueWaiting} publish(s) avant le vôtre sur ce poste`,
+            {tr(`En attente : ${queueWaiting} publish(s) avant le tien sur ce poste`,
                 `Waiting: ${queueWaiting} publish(es) ahead of yours on this machine`)}
           </span>
         )}
@@ -2928,7 +2945,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             {tr('Sauver la scène de travail', 'Save the work scene')}
           </Btn>
         )}
-        <Btn primary disabled={!project} onClick={() => void requestPublish()}>
+        <Btn primary disabled={!project || !filename} onClick={() => void requestPublish()}>
           {publishing ? tr('Publication…', 'Publishing…') : 'Publish'}
         </Btn>
       </div>

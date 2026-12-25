@@ -10,7 +10,8 @@ import {
   Box, Clapperboard,
 } from 'lucide-react'
 import type { DccStatusMap, Preset } from '../../types'
-import { api, type LaunchResult } from '../../api/client'
+import { api } from '../../api/client'
+import { guardMayaPort, launchSoftware, reportLaunch } from '../../lib/launchSoftware'
 import { useActiveInstances } from '../../hooks/useActiveInstances'
 import { useVisibleDccs } from '../../hooks/useVisibleDccs'
 import { DCC_STATUS_KEYS, SOFTWARE } from '../../lib/dccs'
@@ -555,32 +556,6 @@ export function Sidebar({ dccStatus }: Props) {
     setDccPaths(prev => ({ ...prev, [key]: path }))
   }
 
-  // Before launching Maya, check for a stuck ("zombie") Maya still holding the
-  // commandPort (port 7001). A close-before-ready or force-killed session can leave
-  // a headless maya.exe holding the port so every new Maya fails to bind it. When
-  // detected we don't launch silently — we ask first (a toast with a "close it &
-  // launch" action), then reap and proceed. For non-Maya, or a free port, launch now.
-  const guardMayaPort = async (key: string, proceed: () => Promise<void>): Promise<void> => {
-    if (key !== 'maya') { await proceed(); return }
-    let stuck = false
-    try { stuck = (await api.getMayaPortStatus()).stuck } catch { stuck = false }
-    if (!stuck) { await proceed(); return }
-    toast.warning(trNow('Une instance Maya bloquée occupe le port 7001', 'A stuck Maya instance holds port 7001'), {
-      description: trNow('Ferme-la pour pouvoir lancer une nouvelle session Maya connectée à FLUX.', 'Close it to start a new Maya session connected to FLUX.'),
-      duration: 12000,
-      action: {
-        label: trNow('La fermer et lancer', 'Close it and launch'),
-        onClick: () => { void (async () => {
-          try {
-            const r = await api.reapMayaPort()
-            if (r.killed) { toast.success(trNow('Instance Maya bloquée fermée', 'Stuck Maya instance closed')); await proceed() }
-            else toast.error(trNow('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 })
-          } catch { toast.error(trNow('Impossible de fermer l’instance bloquée', 'Could not close the stuck instance'), { duration: 6000 }) }
-        })() },
-      },
-    })
-  }
-
   // Reap a stuck Maya from the persistent row indicator (independent of any launch).
   // The status monitor surfaces `stuck` continuously, so this can be triggered even
   // when Maya was launched outside FLUX or the user never relaunches from here.
@@ -598,26 +573,11 @@ export function Sidebar({ dccStatus }: Props) {
     }
   }
 
-  // Says how a launch went. The project's version missing here: nothing started, launching another one is the artist's choice.
-  const reportLaunch = (name: string, res: LaunchResult, launchVersion: (version: string) => Promise<void>, detail = '') => {
-    if (res.launched) { toast.success(`${name} ${trNow('lancé', 'launched')}${detail}`, { duration: 4000 }); return }
-    if (!res.missing_version) { toast.error(`${name} · ${trNow('introuvable', 'not found')}`, { duration: 6000 }); return }
-    const installed = res.installed ?? []
-    const other = installed[0]
-    toast.error(trNow(`${name} ${res.missing_version} n’est pas installé sur ce PC`, `${name} ${res.missing_version} is not installed on this PC`), {
-      description: `${trNow('C’est la version du projet. Installées ici :', 'It is the project’s version. Installed here:')} ${installed.join(', ') || trNow('aucune', 'none')}`,
-      duration: 15000,
-      action: other ? { label: trNow(`Lancer ${other} cette fois`, `Launch ${other} this time`), onClick: () => void launchVersion(other) } : undefined,
-    })
-  }
-
   const handleLaunch = async (key: string, version?: string) => {
     setLaunching(prev => new Set(prev).add(key))
     const name = SOFTWARE.find(s => s.key === key)?.name ?? key
     try {
-      await guardMayaPort(key, async () => {
-        reportLaunch(name, await api.launchDcc(key, version), other => handleLaunch(key, other))
-      })
+      await launchSoftware(key, name, version)
     } catch {
       toast.error(`${name} · ${trNow('erreur de lancement', 'launch error')}`, { duration: 6000 })
     } finally {
@@ -822,29 +782,28 @@ export function Sidebar({ dccStatus }: Props) {
         : statusNoBridge && !connected ? tr('Ouvert sans le bridge FLUX', 'Open without the FLUX bridge')
         : connected ? `${tr('Connecté', 'Connected')}${instances.length === 1 && instances[0].scene != null ? ` · ${instances[0].label}` : ''}`
         : tr('Fermé', 'Closed')
-      const flag = mayaStuck ? 'err' : (!hasPath || findOk === false) ? 'warn' : ''
+      const shortState = mayaStuck ? tr('Bloqué', 'Stuck')
+        : statusBusy ? tr('Occupé', 'Busy')
+        : connected ? (instances.length > 1 ? tr(`${instances.length} ouverts`, `${instances.length} open`) : tr('Ouvert', 'Open'))
+        : statusNoBridge ? tr('Sans FLUX', 'Without FLUX')
+        : !hasPath || findOk === false ? tr('Non trouvé', 'Not found') : ''
       const open = launcherMenu?.soft === s.key
       return (
         <div key={s.key} className="dcc-row"
           onContextMenu={e => { e.preventDefault(); setLauncherMenu({ soft: s.key, x: e.clientX, y: e.clientY }) }}>
-          <span className="dcc-logo-slot" title={`${s.name} · ${stateText}`} style={{ opacity: connected ? 1 : 0.62 }}>
-            <DccLogo dcc={s.key} size={18} title={s.name} />
-            {state && <span className={`dcc-state ${state}`} />}
-          </span>
-          {/* Launch = starts the software at once; the gear opens every other action. */}
-          <button type="button" className={`dcc-play${connected ? ' live' : ''}`} disabled={isLoading}
-            aria-label={`${tr('Lancer', 'Launch')} ${s.name}`} title={`${connected ? tr('Nouvelle instance', 'New instance') : tr('Lancer', 'Launch')} · ${stateText}`}
+          <button type="button" className="dcc-play" disabled={isLoading}
+            title={connected ? tr(`Ouvrir un autre ${s.name} (${stateText})`, `Open another ${s.name} (${stateText})`) : tr(`Lancer ${s.name}`, `Launch ${s.name}`)}
             onClick={() => void handleLaunch(s.key)}>
+            <span className="dcc-logo-slot"><DccLogo dcc={s.key} size={18} title={s.name} /></span>
+            <b>{s.name}</b>
             {isLoading
-              ? <Loader size={11} strokeWidth={2} style={{ animation: 'spin 1s linear infinite' }} />
-              : <Play size={11} strokeWidth={2} fill="currentColor" />}
-            {instances.length > 1 && <span className="dcc-count">×{instances.length}</span>}
+              ? <Loader size={12} strokeWidth={2} style={{ animation: 'spin 1s linear infinite' }} />
+              : shortState && <small className={state}>{shortState}</small>}
           </button>
           <Menu.Root open={open} onOpenChange={o => setLauncherMenu(o ? { soft: s.key, x: 0, y: 0 } : null)} modal={false}>
             <Menu.Trigger asChild>
               <button type="button" className="dcc-gear" aria-label={tr(`${s.name} : actions`, `${s.name}: actions`)} title={tr("Plus d'actions", 'More actions')}>
                 <Settings size={13} strokeWidth={1.8} />
-                {flag && <span className={`dcc-flag ${flag}`} />}
               </button>
             </Menu.Trigger>
             <Menu.Portal>
@@ -859,12 +818,10 @@ export function Sidebar({ dccStatus }: Props) {
     {/* Tractor farm render (ADR 0015): not a DCC (not in SOFTWARE), but the row looks like one.
         Play opens Tractor in its own window (single instance); the gear opens it in this window. */}
     <div className="dcc-row">
-      <span className="dcc-logo-slot" title="Tractor" style={{ opacity: pathname === '/render' ? 1 : 0.62 }}>
-        <DccLogo dcc="tractor" size={18} title="Tractor" />
-      </span>
-      <button type="button" className="dcc-play" aria-label={tr('Lancer Tractor', 'Launch Tractor')} title={tr('Ouvrir Tractor dans sa fenêtre', 'Open Tractor in its own window')}
+      <button type="button" className="dcc-play" title={tr('Ouvrir Tractor dans sa fenêtre', 'Open Tractor in its own window')}
         onClick={() => { if (window.electronAPI?.detachPage) window.electronAPI.detachPage('/render'); else navigate('/render') }}>
-        <Play size={11} strokeWidth={2} fill="currentColor" />
+        <span className="dcc-logo-slot"><DccLogo dcc="tractor" size={18} title="Tractor" /></span>
+        <b>Tractor</b>
       </button>
       <Menu.Root modal={false}>
         <Menu.Trigger asChild>
@@ -889,12 +846,12 @@ export function Sidebar({ dccStatus }: Props) {
     const sections: RailItem[][] = [
       [item('home', Home, t('nav.home'), '', '/', { notif: unreadMentions, onClick: goHome })],
       [
-        item('production', ClipboardList, t('nav.production'), 'Production', '/production', { active: onProduction }),
-        // Assets / Shots only exist in the wide bar otherwise: shown here while on Production.
-        ...(onProduction ? (['asset', 'shot'] as const).map((mode): RailItem => ({
+        item('production', ClipboardList, t('nav.production'), '', '/production', { active: onProduction }),
+        // Always shown: the icons below must not move when the page opens.
+        ...(['asset', 'shot'] as const).map((mode): RailItem => ({
           id: `production-${mode}`, icon: mode === 'asset' ? Box : Clapperboard, label: t(mode === 'asset' ? 'prod.mode.asset' : 'prod.mode.shot'),
-          group: 'Production', child: true, active: productionMode === mode, onClick: () => navigate(`/production?mode=${mode}`),
-        })) : []),
+          group: 'Production', child: true, active: onProduction && productionMode === mode, onClick: () => navigate(`/production?mode=${mode}`),
+        })),
       ],
       [
         item('calendar', CalendarDays, t('nav.calendar'), 'Team', '/calendar'),

@@ -1,9 +1,9 @@
-// ProjectSettingsDialog - advanced settings of a project, shown right after its creation
-// (creating) or later from Production > Settings. Closing it never touches the project.
+// ProjectSettingsDialog - advanced settings of a project, opened from Production > Settings.
+// Closing it never touches the project.
 // The form is generated from project.json and its schema (backend PROJECT_SCHEMA): every
 // property shows up with its "title", except those flagged "x-flux-hidden". A key present
 // in project.json but missing from the schema still shows up, its field inferred from the
-// value. The values start on the project defaults; "Passer" keeps them untouched.
+// value.
 // Two exceptions: the software versions are lists of what this PC has, the Rez packages sit in Advanced.
 
 import { useEffect, useState } from 'react'
@@ -136,8 +136,7 @@ function SoftwareVersions({ value, installed, onChange }: { value: Record<string
   </fieldset>
 }
 
-// creating: the project was just made, the wording says its default values can be kept.
-export function ProjectSettingsDialog({ project, onClose, creating = false }: { project: string; onClose: () => void; creating?: boolean }) {
+export function ProjectSettingsDialog({ project, onClose }: { project: string; onClose: () => void }) {
   const { tr } = useTr()
   const [schema, setSchema] = useState<Schema | null>(null)
   const [draft, setDraft] = useState<Json>({})
@@ -163,7 +162,7 @@ export function ProjectSettingsDialog({ project, onClose, creating = false }: { 
     <Dialog.Root open onOpenChange={open => { if (!open && !busy) onClose() }}><Dialog.Portal><Dialog.Overlay className="production-dialog-overlay" /><Dialog.Content className="production-dialog project-settings-dialog"
       onPointerDownOutside={e => e.preventDefault()}>
       <div className="production-dialog-heading"><Dialog.Title>{tr('Paramètres avancés ·', 'Advanced settings ·')} {project}</Dialog.Title><Dialog.Close disabled={busy} aria-label={tr('Fermer', 'Close')} title={tr('Fermer', 'Close')}><X size={16} /></Dialog.Close></div>
-      <Dialog.Description>{creating ? tr('Valeurs par défaut du projet. Modifiez ce qui doit changer ou passez pour les garder.', 'Project default values. Change what needs to or skip to keep them.') : tr('Réglages partagés par toute l’équipe du projet.', 'Settings shared by the whole project team.')}</Dialog.Description>
+      <Dialog.Description>{tr('Réglages partagés par toute l’équipe du projet.', 'Settings shared by the whole project team.')}</Dialog.Description>
       <div className="project-settings-form">
         {!schema && !error && <span style={{ color: 'var(--ink-3)' }}>{tr('Chargement...', 'Loading...')}</span>}
         {keys.filter(k => k !== 'rez_packages').map(k => k === 'software_versions'
@@ -174,7 +173,7 @@ export function ProjectSettingsDialog({ project, onClose, creating = false }: { 
       {error && <div role="alert" style={{ marginTop: 10 }}>{error}</div>}
       <div className="project-settings-actions">
         <button className="btn primary" disabled={busy || !schema} onClick={() => void save()}>{tr('Enregistrer', 'Save')}</button>
-        <button disabled={busy} onClick={onClose}>{creating ? tr('Passer', 'Skip') : tr('Fermer', 'Close')}</button>
+        <button disabled={busy} onClick={onClose}>{tr('Fermer', 'Close')}</button>
       </div>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
   )

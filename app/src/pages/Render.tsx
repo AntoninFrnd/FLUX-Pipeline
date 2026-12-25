@@ -18,8 +18,10 @@ import { AdvancedTab } from './render/AdvancedTab'
 import { FarmTab } from './render/FarmTab'
 import { ImageTab } from './render/ImageTab'
 import { JobsTab } from './render/JobsTab'
+import { DenoiseForm } from './render/DenoiseForm'
 import { LaunchTab } from './render/LaunchTab'
-import { Banner, Toggle, errMsg, hint, openDir, useTr } from './render/renderUi'
+import { PageTabs } from '../components/shared/ui'
+import { Banner, errMsg, hint, openDir, useTr } from './render/renderUi'
 
 const JOBS_POLL_MS = 15_000
 const FARM_POLL_MS = 30_000
@@ -101,7 +103,7 @@ export function Render() {
   }
 
   const mineRunning = jobs.filter(j => j.state === 'active').length
-  const tabs = [
+  const tabs: { id: Tab; label: string }[] = [
     { id: 'launch', label: tr('Lancer', 'Launch') },
     { id: 'image', label: 'Image' },
     { id: 'jobs', label: `Jobs${scope === 'mine' && mineRunning ? ` (${mineRunning})` : ''}` },
@@ -111,9 +113,8 @@ export function Render() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <div style={{ padding: '14px 16px 0', fontSize: 15, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--ink)' }}>TRACTOR</div>
-      <div className="page-toolbar" style={{ gap: 6 }}>
-        <Toggle value={tab} options={tabs} onChange={id => setTab(id as Tab)} />
+      <div className="page-toolbar">
+        <PageTabs value={tab} tabs={tabs} onChange={setTab} />
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -134,8 +135,11 @@ export function Render() {
             )}
             {tab === 'farm' && <FarmTab farm={farm} project={project} shares={farmShares} />}
             {tab === 'advanced' && (
-              <AdvancedTab project={project} settings={settings} warning={warning} farm={farm} farmTeams={farmTeams}
-                onSaved={r => { applySettings(r); void loadFarm() }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <DenoiseForm project={project} settings={settings} onSubmitted={() => { void loadJobs() }} />
+                <AdvancedTab project={project} settings={settings} warning={warning} farm={farm} farmTeams={farmTeams}
+                  onSaved={r => { applySettings(r); void loadFarm() }} />
+              </div>
             )}
           </>
         )}

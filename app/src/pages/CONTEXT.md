@@ -31,8 +31,12 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   vient de `POST /folder/task-folder` (`preview`), jamais recompose ici.
 * `WorkFiles.tsx` (dans `TaskDetail`) : versions du step, tous logiciels (`POST /work/versions`), import dans la scene ouverte,
   bouton de sauvegarde (`POST /work/save`) qui montre les questions du backend avant de confirmer.
-  Un seul bouton principal : `Reprendre w012` si la tache a une version (`/work/resume`, demarre le logiciel s'il est ferme),
-  sinon `Demarrer dans Maya / Houdini` (`/work/start-scene`).
+  Un seul bouton principal : `Reprendre ma scene` si la tache a une version (`/work/resume`), sinon `Ouvrir <logiciel>`, qui demarre le
+  logiciel s'il est ferme puis cree la scene (`/work/start-scene`). Le logiciel vient des fichiers de la tache, sinon du step
+  (`lib/taskSoftware.ts`) ; les autres logiciels sont sous « … ».
+* `TaskThread.tsx` + `threadParts.ts` : un seul fil. Le mot de l'artiste au publish, puis les retakes et les reponses sous leur version.
+  Ce qu'ecrit l'artiste assigne est une reponse, tout le reste est un retake (`kind: 'retake'`) ; la couleur est le role de l'auteur.
+* `trackingColumns.ts` : colonnes du tableau. Les departements d'abord ; Casting puis Timing disparaissent quand la place manque.
 * Production est a 90% par defaut ; boutons de zoom retires, Ctrl+molette reste disponible.
 * `NewProductionDialog.tsx` : creation asset/groupe ou sequence/shots, choix de sequence,
   creation multiple validee avant sauvegarde. Assets/Shots sont sous Production dans la sidebar.
@@ -92,7 +96,7 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   libelles Chara/Enviro/Props, FXRIG affiche sous Chara et plus cree depuis Production, tokens disque inchanges,
   2026-11-06), groupes repliables. Chevron d'une ligne asset = une ligne
   par sous-tache (known_subtasks + cles `TASK|SUB` de task_details) sous la colonne de sa
-  tache, badge editable (TaskStatusBadge avec `subtask`). Bouton "Deadline + Me concerne"
+  tache, badge editable (TaskStatusBadge avec `subtask`). "Mes taches en premier" du menu Afficher
   (localStorage `flux.production.sort.deadlineMine`) : lignes avec une tache assignee
   d'abord, puis deadline Calendar la plus proche (`entityDeadline`). Clic droit sur la
   miniature d'un shot : source de l'apercu (Auto, Tout, etapes), partagee avec la Timeline
@@ -127,8 +131,11 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
   Cette valeur explicite cache meme un badge fixe sans retirer la tache, les sous-taches,
   l'artiste ou les notes ; le clic droit de la cellule permet de choisir un nouveau statut.
   Un badge fixe efface ne suffit pas a faire passer le shot en Done.
-* Tache (ADR 0088) : `MenuSpec.taskPanel` ouvre `TaskDetail` en panneau a droite, plus d'onglet de tache. Sections repliables
-  (`Fold`, etat par poste), `PathBrowser` reste monte replie car il resout le dossier. `taskPublishes.ts` : versions et tri.
+* Tache (ADR 0088) : `MenuSpec.taskPanel` ouvre `TaskDetail` sous la ligne du shot ou de l'asset, plus d'onglet de tache. La fleche de la ligne ouvre (ma tache, sinon la premiere) et referme ; elle montre aussi les sous-taches.
+  Le panneau passe a `ProductionTracking` par `OpenTaskContext` ; une vue sans tableau (et une sequence) le garde en bas.
+  Preference utilisateur `useTaskPanelPlace` : sous la ligne (defaut) ou en colonne a droite (`.task-side`, meme contenu empile).
+  Onglets Tache (image, actions, retakes de la derniere version), Retakes (`TaskThread.tsx`), Versions (publishs, scenes de travail), USD (`TaskUsd.tsx`), Avance.
+  L'onglet choisi reste d'une tache a l'autre (`production.taskTab`). `PathBrowser` reste monte cache : il resout le dossier.
   Clic droit d'une entite : "Ouvrir une version" (`initialOpen.version`).
 * Retakes : `TaskDetail.renderHeader` insere le statut et les actions dans le seul bandeau
   colore `TaskStrip`. Aucune suppression de tache/sous-tache depuis cette page.
@@ -158,6 +165,8 @@ Pages geantes = dette connue, ne pas les decouper sans demande.
 * `folder_manager/ExplorerPane.tsx` : une vue (historique, barre de chemin, recherche, grille, selection, menu clic
   droit, modales). Memoire de session par vue (`fm.navStack` pour la vue 0, `fm.paneN.*` pour les autres). Glisser
   d'une vue a l'autre : Ctrl = copie, sinon deplacement, meme projet seulement.
+* `folder_manager/FolderTree.tsx` : arbre des dossiers a gauche (un dossier est lu quand on le deplie, suit la vue active,
+  accepte les depots). Touches haut / bas : `lib/treeKeys.ts`, partage avec `ProductionTree`. Lignes `.tree-row` dans `globals.css`.
 * `folder_manager/shared.ts` (types, helpers, contexte), `open_in.ts` (import dans un DCC : liste des cibles, double-clic, menu), `ItemModals.tsx`,
   `icons.tsx`.
 

@@ -519,14 +519,14 @@ export function ProductionShot({ state, setState, selection, setSelection, onEnt
           <ArrowDownUp size={11} strokeWidth={1.75} color="var(--ink-3)" style={{ transform: 'rotate(90deg)' }} />
           <span className="cap" style={{ fontSize: 10.5, letterSpacing: '0.08em', color: 'var(--ink-3)' }}>H</span>
           <input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={1} value={pxPerBlock}
-                 onChange={e => setZoom(Number(e.target.value))} style={{ width: 140, accentColor: 'var(--accent)' }} />
+                 onChange={e => setZoom(Number(e.target.value))} style={{ width: 140 }} />
           <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)', minWidth: 34 }}>{pxPerBlock}px</span>
         </div>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <MoveVertical size={11} strokeWidth={1.75} color="var(--ink-3)" />
           <span className="cap" style={{ fontSize: 10.5, letterSpacing: '0.08em', color: 'var(--ink-3)' }}>V</span>
           <input type="range" min={VZOOM_MIN} max={VZOOM_MAX} step={0.05} value={vZoom}
-                 onChange={e => setVZ(Number(e.target.value))} style={{ width: 140, accentColor: 'var(--accent)' }} />
+                 onChange={e => setVZ(Number(e.target.value))} style={{ width: 140 }} />
           <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)', minWidth: 34 }}>{Math.round(vZoom * 100)}%</span>
         </div>
 

@@ -226,9 +226,9 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
       <div className="card" style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <Workflow size={14} strokeWidth={1.75} color="var(--ink-3)" />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 11, color: 'var(--ink)' }}>Flows (graph YAML)</div>
+          <div style={{ fontSize: 11, color: 'var(--ink)' }}>Flows</div>
           <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 1 }}>
-            {tr('Éditeur de flows. Publish par les flows : Paramètres avancés du projet, Publish en v2 (ADR 0070).', 'Flow editor. Publish through the flows: advanced project settings, Publish in v2 (ADR 0070).')}
+            {tr('Automatise des suites d’actions : publier, importer, prévenir, rendre.', 'Automate chains of actions: publish, import, notify, render.')}
           </div>
         </div>
         <Btn sm ghost disabled={!flowRights?.td} title={flowRights?.td ? undefined : tr('Coche TD dans ton profil', 'Tick TD in your profile')} onClick={() => {

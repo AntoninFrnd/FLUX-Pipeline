@@ -32,6 +32,8 @@ from flux_production import (
     Document,
     DocumentStore,
     EntityArchive,
+    ImageExport,
+    ImageOwner,
     LockedError,
     Plannings,
     RefMedia,
@@ -77,6 +79,7 @@ __all__ = [
     "ARCHIVED_KEY",
     "LOCK_KEY",
     "SCHEMA_VERSION",
+    "ImageOwner",
     "LockedError",
     "StaleProductionError",
     "add_asset",
@@ -351,6 +354,11 @@ def rename_on_disk(project_path: Path, kind: str, seq: str, shot: str, new: str)
 def ref_media() -> RefMedia:
     """The /ref zones of the projects (deposit, versions, previews, streaming)."""
     return RefMedia(FluxTokens(), FluxModifLog(), project_setup.resolve_project_rel)
+
+
+def image_export() -> ImageExport:
+    """Copy of the thumbnails and references of assets and shots to a folder."""
+    return ImageExport(FluxTokens(), project_setup.resolve_project_rel)
 
 
 def export_montage(

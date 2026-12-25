@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ClipboardList, Trash2, Users } from 'lucide-react'
-import { Btn, SecTitle } from '../../components/shared/ui'
+import { Btn, PageTabs, SecTitle } from '../../components/shared/ui'
 import { ExpandPicker } from '../../components/shared/ExpandPicker'
 import { openWorkProfile } from '../../components/shared/WorkProfileDialog'
 import { useSettings } from '../../hooks/useSettings'
@@ -60,9 +60,8 @@ export function SettingsPage() {
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div className="page-toolbar" style={{ gap: 6 }}>
-        {TABS.map(t => (
-          <Btn key={t.key} sm primary={tab === t.key} ghost={tab !== t.key} title={tr(t.hint, t.hintEn)} onClick={() => go(t.key)}>{tr(t.label, t.labelEn)}</Btn>
-        ))}
+        <PageTabs value={tab} onChange={go}
+          tabs={TABS.map(t => ({ id: t.key, label: tr(t.label, t.labelEn), title: tr(t.hint, t.hintEn) }))} />
         {tab === 'advanced' && unlocked && <>
           <div style={{ width: 1, height: 18, background: 'var(--rule-2)', margin: '0 6px' }} />
           <ExpandPicker title="Section" value={sub} options={SUBS.map(s => ({ value: s.key, label: tr(s.label, s.labelEn) }))} onChange={v => go('advanced', v as Sub)} />

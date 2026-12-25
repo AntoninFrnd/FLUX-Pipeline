@@ -1177,13 +1177,13 @@ function ShotSection({ project, shot, state, setState, setSelection, shotStepTok
         <label style={{ ..._lbl, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', marginBottom: 6 }}>
           <input type="checkbox" checked={shot.inherit_steps}
                  onChange={e => patchShot({ inherit_steps: e.target.checked })}
-                 style={{ accentColor: 'var(--accent)' }} />
+                 />
           <span>{t('prod.inheritTasks')}</span>
         </label>
         <label style={{ ..._lbl, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
           <input type="checkbox" checked={shot.inherit_assets}
                  onChange={e => patchShot({ inherit_assets: e.target.checked })}
-                 style={{ accentColor: 'var(--accent)' }} />
+                 />
           <span>{t('prod.inheritAssets')}</span>
         </label>
       </div>

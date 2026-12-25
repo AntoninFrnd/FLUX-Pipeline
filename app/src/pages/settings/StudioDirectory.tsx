@@ -99,7 +99,7 @@ function NewArtist({ project, busy, run }: { project: string; busy: boolean; run
       <div style={{ flex: 1, minWidth: 0 }}>
         <NewArtistFields compact value={value} onChange={setValue} onSubmit={() => void create()} />
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 11, color: 'var(--ink-2)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={onProject} onChange={e => setOnProject(e.target.checked)} style={{ accentColor: 'var(--accent)', margin: 0 }} />
+          <input type="checkbox" checked={onProject} onChange={e => setOnProject(e.target.checked)} style={{ margin: 0 }} />
           {tr(`L'ajouter à ${project}`, `Add them to ${project}`)}
         </label>
       </div>

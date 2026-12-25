@@ -10,9 +10,9 @@ import { ProductionShot } from './ProductionShot'
 import { MenuEdit } from './MenuEdit'
 import { MenuSpec } from './MenuSpec'
 import { ProductionTracking } from './ProductionTracking'
+import { ProductionTree } from './ProductionTree'
 import { NewProductionDialog } from './NewProductionDialog'
 import { ProductionSettings } from './ProductionSettings'
-import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import type { CreateKind } from './CreateMenu'
 import { usePipe } from '../../hooks/usePipe'
 import { ProductionContracts } from './ProductionContracts'
@@ -80,7 +80,9 @@ function ProductionNative() {
     setPendingSpec({ step: 'ENTITY' })
   }
   if (!project) return <NoProject />
-  return <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, zoom: 0.9 }}>
+  return <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0, zoom: 0.9 }}>
+    <ProductionTree project={project} state={prod.state} setState={prod.setState} selection={selection} onOpen={openEntity}
+      onEditGroup={id => { setSelection({ kind: 'group', id }); setDialog('edit') }} />
     <MenuSpec state={prod.state} setState={prod.setState} selection={selection} publishesByTask={prod.publishesByTask} loading={prod.loading} workspaceMode={mode}
       initialOpen={pendingSpec} onInitialOpenApplied={() => setPendingSpec(null)}
       main={<ProductionTracking key={`${project}:${mode}`} project={project} mode={mode} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} loading={prod.loading} publishesByTask={prod.publishesByTask}
@@ -115,7 +117,6 @@ function NoProject() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [created, setCreated] = useState('')
   const create = async () => {
     const clean = name.trim()
     if (!clean) return
@@ -123,15 +124,14 @@ function NoProject() {
     try {
       const r = await api.createProject(clean)
       await refreshProjects()
-      setCreated(r.name)   // advanced settings first, the project opens when they close
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+      setProject(r.name)
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false) }
   }
-  if (created) return <ProjectSettingsDialog project={created} creating onClose={() => setProject(created)} />
   return <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
     <div style={{ width: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{projects.length ? tr('Aucun projet actif', 'No active project') : tr('Aucun projet', 'No project')}</div>
       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-        {projects.length ? tr('Choisissez un projet dans la barre latérale ou créez-en un nouveau.', 'Choose a project in the sidebar or create a new one.') : tr('Créez votre premier projet, ou demandez au Lead d\'une équipe de vous ajouter au sien.', 'Create your first project, or ask the Lead of a team to add you to theirs.')}
+        {projects.length ? tr('Choisis un projet dans la barre latérale ou crées-en un nouveau.', 'Choose a project in the sidebar or create a new one.') : tr('Crée ton premier projet, ou demande au Lead d\'une équipe de vous ajouter au sien.', 'Create your first project, or ask the Lead of a team to add you to theirs.')}
       </div>
       <input autoFocus style={{ padding: '6px 8px', borderRadius: 5, border: '1px solid var(--rule-2)', background: 'var(--bg-deep)', color: 'var(--ink)', fontSize: 12 }} value={name} placeholder={tr('Nom du projet', 'Project name')} onChange={e => setName(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') void create() }} />

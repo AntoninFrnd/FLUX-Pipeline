@@ -107,7 +107,7 @@ export function NavRail({ sections, launcher, launcherState }: Props) {
       )}
       {open && (
         <div ref={flyout} role="dialog" aria-label="Launcher" className="nav-rail-flyout">
-          <div className="cap" style={{ padding: '2px 14px 6px' }}>LAUNCHER</div>
+          <div className="cap" style={{ padding: '2px 14px 6px' }}>{tr('Logiciels', 'Software')}</div>
           {launcher}
         </div>
       )}

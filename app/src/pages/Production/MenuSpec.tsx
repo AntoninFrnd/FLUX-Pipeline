@@ -25,6 +25,7 @@ import { api } from '../../api/client'
 import type { UsdAssetInfo } from '../../api/client'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { useProject } from '../../ProjectContext'
+import { useTaskPanelPlace } from '../../hooks/useTaskPanelPlace'
 import { useProfile } from '../../hooks/useProfile'
 import { useI18n, useTr } from '../../i18n'
 import type {
@@ -32,6 +33,7 @@ import type {
   ProductionShot, ProductionState, ProductionStep, ProductionStepDetail,
 } from '../../types'
 import { TaskDetail } from './TaskDetail'
+import { OpenTaskContext, type OpenTask } from './openTask'
 import { TaskStatusBadge } from './TaskStatusBadge'
 import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
@@ -167,6 +169,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
   // A snapshot taken before the panel can still hold task tabs: they are ignored.
   const [tabs, setTabs]           = useState<Tab[]>(() => (snap?.tabs ?? [ROOT_TAB]).filter(tab => !['task', 'subtask'].includes(tab.kind)))
   const [activeKey, setActiveKey] = useState<string>(snap?.activeKey ?? 'root')
+  const [panelPlace] = useTaskPanelPlace()
   const [taskPanel, setTaskPanel] = useState<TaskPanelRef | null>(snap?.panel ?? null)
   const previousTab = useRef(activeKey)
   useEffect(() => {
@@ -348,20 +351,59 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
 
   const active = displayedTabs.find(x => x.key === activeKey) ?? ROOT_TAB
 
+  const openTask = (): { row: OpenTask; outside: React.ReactNode } | null => {
+    // An entity or a task removed meanwhile simply closes the panel.
+    const res = taskPanel && resolveEntity(state, taskPanel.entityId)
+    const task = res?.entity.steps.find(step => step.id === taskPanel?.taskId)
+    if (!taskPanel || !res || !task) return null
+
+    const shim = toAssetShim(res)
+    const subtask = taskPanel.subtask ?? ''
+    const detailKey = subtask ? `${task.name}|${subtask}` : task.name
+    const bucket = publishesByTask[`${res.entity.id}|${task.id}`] || []
+    const department = trackingDepartments(state, res.kind === 'asset' ? 'asset' : 'shot').find(d => taskMatchesDepartment(task, d))
+    const thumbnail = res.kind === 'seq' ? undefined : res.entity.thumbnail
+    const close = () => setTaskPanel(null)
+    // The tables have no row for a sequence: its panel stays under the view.
+    const inTable = panelPlace === 'row' && Boolean(main) && res.kind !== 'seq'
+    const panel = (
+      <TaskDetail
+        key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
+        asset={shim} task={task}
+        entityKind={res.kind}
+        taskLabel={[department?.name ?? task.name, subtask].filter(Boolean).join(' · ')}
+        header={inTable ? null : <TaskStatusBadge project={project || ''} state={state} setState={setState} entity={res.entity} task={task} subtask={subtask}
+          statuses={department?.statuses} status={panelStatus(shim, task, department, subtask)} />}
+        fallbackImage={thumbnail && project ? api.refFileUrl(project, thumbnail.rel_path, thumbnail.file) : ''}
+        subtaskFilter={taskPanel.subtask}
+        detailKey={detailKey}
+        publishes={subtask ? bucket.filter(p => publishMatchesSubtask(p, subtask)) : bucket}
+        initialVersion={taskPanel.version}
+        onClose={close}
+        onPatchTask={patch => patchEntityTask(setState, res, task.id, patch)}
+        onPatchDetail={patch => patchEntityDetail(setState, res, detailKey, patch)}
+        onRetake={() => setState(prev => sendToRetake(prev, res.entity, task, subtask, department?.statuses))}
+      />
+    )
+    return {
+      row: { entityId: res.entity.id, taskName: task.name, subtask, panel: inTable ? panel : null, close },
+      outside: inTable ? null : panel,
+    }
+  }
+  const opened = openTask()
+
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
-      <div role="tablist" aria-label={tr('Onglets de production', 'Production tabs')} style={{
-        display: 'flex', alignItems: 'flex-end',
-        padding: '2px 6px 0',
-        borderBottom: '1px solid var(--rule)', background: 'var(--paper)',
-        overflowX: 'auto', flexShrink: 0,
-      }}>
-        {displayedTabs.map((tab, i) => (
+    <div style={{ flex: 1, display: 'flex', flexDirection: panelPlace === 'right' ? 'row' : 'column', minHeight: 0, minWidth: 0 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
+      {/* One tab alone says nothing: the bar shows from the second one. */}
+      {displayedTabs.length > 1 && <div className="page-toolbar" style={{ flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }}>
+      <div role="tablist" className="page-tabs" style={{ minWidth: 0, flex: 1 }} aria-label={tr('Onglets de production', 'Production tabs')}>
+        {displayedTabs.map(tab => (
           <TabChip
             key={tab.key}
             tab={tab}
             entityTable={Boolean(entityView)}
-            rootLabel={main ? 'Main' : undefined}
+            rootLabel={main ? tr('Tableau', 'Table') : undefined}
             state={state}
             selectedRes={selectedRes}
             active={tab.key === activeKey}
@@ -370,14 +412,15 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
             onClose={() => closeTab(tab.key)}
             onTogglePin={() => togglePin(tab)}
             onReorder={(fromKey, toKey) => reorderTab(fromKey, toKey)}
-            index={i}
           />
         ))}
       </div>
+      </div>}
 
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0 }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
-      {main && <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{main}</div>}
+      {main && <div style={{ display: active.kind === 'root' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>
+        <OpenTaskContext.Provider value={active.kind === 'root' && opened ? opened.row : null}>{main}</OpenTaskContext.Provider>
+      </div>}
       {timeline && <div style={{ display: active.kind === 'timeline' ? 'flex' : 'none', flex: 1, minHeight: 0, minWidth: 0, flexDirection: 'column' }}>{timeline}</div>}
       {active.kind === 'root' && !main && (
         selectedRes
@@ -405,7 +448,7 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         const res = resolveEntity(state, active.entityId)
         if (!res) return <div style={_hint}>{tr('Entité introuvable', 'Entity not found')}</div>
         const view = entityView?.(active.entityId)
-        if (view) return view
+        if (view) return <OpenTaskContext.Provider value={opened?.row ?? null}>{view}</OpenTaskContext.Provider>
         return (
           <TasksLanding
             res={res}
@@ -418,54 +461,14 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
         )
       })()}
       </div>
-      {taskPanel && (() => {
-        // An entity or a task removed meanwhile simply closes the panel.
-        const res = resolveEntity(state, taskPanel.entityId)
-        const task = res?.entity.steps.find(x => x.id === taskPanel.taskId)
-        if (!res || !task) return null
-        const shim = toAssetShim(res)
-        const bucket = publishesByTask[`${res.entity.id}|${task.id}`] || []
-        const department = trackingDepartments(state, res.kind === 'asset' ? 'asset' : 'shot').find(d => taskMatchesDepartment(task, d))
-        const subtask = taskPanel.subtask ?? ''
-        const subdetail = shim.step_details?.[`${task.name}|${subtask}`]
-        const status = department ? subtask
-          ? subdetail?.status === '' ? '' : department.fixed || subdetail?.status || (subdetail?.completion ?? 0) > 0 ? detailStatus(subdetail) : ''
-          : trackingTaskStatus(shim, task, department) : undefined
-        const statusBadge = <TaskStatusBadge project={project || ''} state={state} setState={setState} entity={res.entity} task={task} subtask={subtask} statuses={department?.statuses} status={status} />
-        const renderHeader = (actions: React.ReactNode) => <TaskStrip
-          task={task} asset={shim}
-          activeSub={taskPanel.subtask}
-          publishCount={bucket.length}
-          onOpenTask={() => openTaskTab(res.entity.id, task.id)}
-          onOpenSubtask={sub => openSubtaskTab(res.entity.id, task.id, sub)}
-          actions={actions}
-        />
-        const detailKey = subtask ? `${task.name}|${subtask}` : task.name
-        return (
-          <TaskDetail
-            key={`${res.entity.id}|${task.id}|${subtask}|${taskPanel.version ?? ''}`}
-            asset={shim} task={task}
-            entityKind={res.kind}
-            headerActions={statusBadge}
-            renderHeader={renderHeader}
-            subtaskFilter={taskPanel.subtask}
-            detailKey={detailKey}
-            publishes={subtask ? bucket.filter(p => publishMatchesSubtask(p, subtask)) : bucket}
-            initialVersion={taskPanel.version}
-            onClose={() => setTaskPanel(null)}
-            onPatchTask={patch => patchEntityTask(setState, res, task.id, patch)}
-            onPatchDetail={patch => patchEntityDetail(setState, res, detailKey, patch)}
-            onRetake={() => setState(prev => sendToRetake(prev, res.entity, task, subtask, department?.statuses))}
-          />
-        )
-      })()}
       </div>
+      {opened?.outside && (panelPlace === 'right' ? <aside className="task-side">{opened.outside}</aside> : opened.outside)}
     </div>
   )
 }
 
 // ── tab chip ────────────────────────────────────────────────────────────────
-function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, onTogglePin, onReorder, index, rootLabel, entityTable }: {
+function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, onTogglePin, onReorder, rootLabel, entityTable }: {
   entityTable?:   boolean
   rootLabel?:     string
   tab:            Tab
@@ -477,58 +480,56 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
   onClose:        () => void
   onTogglePin:    () => void
   onReorder:      (fromKey: string, toKey: string) => void
-  index:          number
 }) {
   const { tr } = useTr()
-  const { label, color, sub } = useMemo(() => {
-    if (tab.kind === 'settings') return { label: tr('Paramètres', 'Settings'), color: 'var(--accent)', sub: '' }
-    if (tab.kind === 'timeline') return { label: 'Timeline', color: 'var(--accent)', sub: '' }
+  const { label, sub } = useMemo(() => {
+    if (tab.kind === 'settings') return { label: tr('Paramètres', 'Settings'), sub: '' }
+    if (tab.kind === 'timeline') return { label: 'Timeline', sub: '' }
     if (tab.kind === 'root') {
-      if (rootLabel) return { label: rootLabel, color: 'var(--accent)', sub: '' }
-      if (!selectedRes) return { label: tr('Tâches', 'Tasks'), color: 'var(--accent)', sub: '' }
+      if (rootLabel) return { label: rootLabel, sub: '' }
+      if (!selectedRes) return { label: tr('Tâches', 'Tasks'), sub: '' }
       const shim = toAssetShim(selectedRes)
       return {
-        label: `${shim.type}${shim.type ? ' · ' : ''}${shim.name}`,
-        color: 'var(--accent)', sub: '',
+        label: `${shim.type}${shim.type ? ' · ' : ''}${shim.name}`, sub: '',
       }
     }
     if (tab.kind === 'assets') {
       const n = selectedRes && (selectedRes.kind === 'shot' || selectedRes.kind === 'seq')
         ? (selectedRes.entity.assets?.length ?? 0) : 0
-      return { label: tr(`ASSETS LIÉS · ${n}`, `LINKED ASSETS · ${n}`), color: 'var(--prod-shot)', sub: '' }
+      return { label: tr(`ASSETS LIÉS · ${n}`, `LINKED ASSETS · ${n}`), sub: '' }
     }
     if (tab.kind === 'entityRoot') {
       const res = resolveEntity(state, tab.entityId)
       const shim = res ? toAssetShim(res) : null
       return {
         label: shim ? `${shim.type}${shim.type ? ' · ' : ''}${shim.name}` : '—',
-        color: 'var(--accent)', sub: entityTable && res && res.kind !== 'seq' ? res.kind : 'tasks',
+        sub: entityTable && res && res.kind !== 'seq' ? res.kind : 'tasks',
       }
     }
-    return { label: '—', color: 'var(--accent)', sub: '' }
+    return { label: '—', sub: '' }
   }, [tab, state, selectedRes, rootLabel, entityTable])
 
-  const draggable = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && tab.kind !== 'settings'
-  const closable = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline'
-  const pinnable = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && tab.kind !== 'settings'
+  const ofEntity = tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && tab.kind !== 'settings'
+  const closable = ofEntity || tab.kind === 'settings'
   const [dragOver, setDragOver] = useState(false)
 
   return (
     <div
       role="tab"
+      className={dragOver ? 'page-tab drop' : 'page-tab'}
       aria-selected={active}
       tabIndex={0}
       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect() } }}
       onClick={onSelect}
-      draggable={draggable}
+      draggable={ofEntity}
       onDragStart={e => {
-        if (!draggable) return
+        if (!ofEntity) return
         e.dataTransfer.effectAllowed = 'move'
         e.dataTransfer.setData('text/flux-tab-key', tab.key)
       }}
       onDragOver={e => {
         if (!e.dataTransfer.types.includes('text/flux-tab-key')) return
-        if (!draggable) return
+        if (!ofEntity) return
         e.preventDefault(); e.dataTransfer.dropEffect = 'move'
         setDragOver(true)
       }}
@@ -536,75 +537,29 @@ function TabChip({ tab, state, selectedRes, active, pinned, onSelect, onClose, o
       onDrop={e => {
         setDragOver(false)
         const from = e.dataTransfer.getData('text/flux-tab-key')
-        if (from && from !== tab.key && draggable) {
+        if (from && from !== tab.key && ofEntity) {
           e.preventDefault(); e.stopPropagation()
           onReorder(from, tab.key)
         }
       }}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: '6px 12px 5px',
-        marginRight: 2, marginBottom: -1,
-        borderTopLeftRadius: 8, borderTopRightRadius: 8,
-        borderTop: `3px solid ${active ? color : 'transparent'}`,
-        borderLeft: '1px solid var(--rule)',
-        borderRight: '1px solid var(--rule)',
-        borderBottom: active ? '1px solid var(--paper-2)' : '1px solid var(--rule)',
-        background: active
-          ? 'var(--paper-2)'
-          : dragOver ? 'color-mix(in oklch, var(--accent) 12%, transparent)' : 'var(--paper)',
-        color: active ? 'var(--ink)' : 'var(--ink-3)',
-        cursor: draggable ? 'grab' : 'pointer',
-        userSelect: 'none',
-        fontFamily: 'var(--sans)', fontSize: 11, fontWeight: active ? 600 : 500,
-        flex: (tab.kind === 'root' || tab.kind === 'assets' || tab.kind === 'timeline' || tab.kind === 'settings') ? '0 0 auto' : '1 1 100px',
-        minWidth: (tab.kind === 'root' || tab.kind === 'assets' || tab.kind === 'timeline' || tab.kind === 'settings') ? undefined : 70,
-        maxWidth: (tab.kind === 'root' || tab.kind === 'assets' || tab.kind === 'timeline' || tab.kind === 'settings') ? undefined : 200,
-        minHeight: 0, overflow: 'hidden',
-        position: 'relative', zIndex: active ? 2 : 1,
-      }}
       title={label + (sub ? ` · ${sub}` : '')}
     >
-      {tab.kind !== 'root' && tab.kind !== 'assets' && tab.kind !== 'timeline' && (
-        <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, flexShrink: 0 }} />
-      )}
-      <span style={{
-        fontFamily: 'var(--sans)', fontSize: 11, letterSpacing: '0.02em',
-        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        flex: '1 1 auto', minWidth: 0,
-      }}>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', flex: '1 1 auto', minWidth: 0 }}>
         {label}{sub ? ` · ${sub}` : ''}
       </span>
-      {pinnable && (
-        <button
+      {ofEntity && (
+        <button type="button" className={pinned ? 'on' : ''}
           onClick={e => { e.stopPropagation(); onTogglePin() }}
           title={pinned ? tr('Désépingler', 'Unpin') : tr('Épingler', 'Pin')}
-          style={{
-            width: 15, height: 15, borderRadius: 3, border: 'none',
-            background: 'transparent',
-            color: pinned ? 'var(--accent-hi)' : 'var(--ink-4)',
-            cursor: 'pointer', flexShrink: 0,
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          }}
         >
-          <Pin size={9} strokeWidth={2} fill={pinned ? 'var(--accent)' : 'none'} />
+          <Pin size={10} strokeWidth={2} fill={pinned ? 'currentColor' : 'none'} />
         </button>
       )}
       {closable && (
-        <button
-          onClick={e => { e.stopPropagation(); onClose() }}
-          title={tr('Fermer', 'Close')}
-          style={{
-            width: 15, height: 15, borderRadius: 3, border: 'none',
-            background: 'transparent', color: 'var(--ink-3)', cursor: 'pointer',
-            flexShrink: 0,
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          <X size={9} strokeWidth={2} />
+        <button type="button" onClick={e => { e.stopPropagation(); onClose() }} title={tr('Fermer', 'Close')}>
+          <X size={11} strokeWidth={2} />
         </button>
       )}
-      <span style={{ display: 'none' }}>{index}</span>
     </div>
   )
 }
@@ -1113,54 +1068,14 @@ function TaskNode({ task, asset, publishCount, onOpenHeader, onOpenSubtask, comp
   )
 }
 
-// ── task strip: thin bar on top of a task tab ───────────────────────────────
-function TaskStrip({ task, activeSub, publishCount, onOpenTask, onOpenSubtask, actions }: {
-  task:          ProductionStep
-  asset:         Asset
-  actions:       React.ReactNode
-  activeSub:     string | null
-  publishCount:  number
-  onOpenTask:    () => void
-  onOpenSubtask: (sub: string) => void
-}) {
-  const { tr } = useTr()
-  const color = taskColorFromName(task.name)
-  const chip = (label: string, on: boolean, onClick: () => void, title?: string) => (
-    <button key={label} onClick={onClick} title={title}
-      style={{
-        flexShrink: 0, padding: '3px 9px', borderRadius: 5, cursor: 'pointer',
-        fontFamily: 'var(--sans)', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
-        border: on ? '1px solid var(--paper)' : `1px solid color-mix(in oklch, ${color} 70%, black 25%)`,
-        background: on ? color : `color-mix(in oklch, ${color} 45%, var(--paper-2) 55%)`,
-        color: 'var(--paper)',
-      }}>{label}</button>
-  )
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
-      padding: '6px 14px', flexWrap: 'wrap', borderBottom: '1px solid var(--rule)',
-      background: `color-mix(in oklch, ${color} 14%, var(--paper) 86%)`,
-    }}>
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, flexShrink: 0 }} />
-      <span style={{ fontFamily: 'var(--sans)', fontSize: 12, fontWeight: 600, color: 'var(--ink)', flexShrink: 0 }}>{task.name}</span>
-      {publishCount > 0 && (
-        <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-3)', flexShrink: 0 }}>{publishCount}</span>
-      )}
-      {task.known_tasks.length > 0 && (
-        <>
-          <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--rule-2)', flexShrink: 0 }} />
-          <div
-            onWheel={e => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += e.deltaY }}
-            className="chip-row" style={{ gap: 5, flex: 1 }}>
-            {chip(tr('Tout', 'All'), activeSub === null, onOpenTask, tr('La tâche entière', 'The whole task'))}
-            {task.known_tasks.map(sub => chip(sub, sub === activeSub, () => onOpenSubtask(sub)))}
-          </div>
-        </>
-      )}
-      <span style={{ flex: 1 }} />
-      {actions}
-    </div>
-  )
+// Status shown for a task or a subtask of the panel; undefined lets the badge read the task itself.
+function panelStatus(shim: ReturnType<typeof toAssetShim>, task: ProductionStep, department: ReturnType<typeof trackingDepartments>[number] | undefined, subtask: string): string | undefined {
+  if (!department) return undefined
+  if (!subtask) return trackingTaskStatus(shim, task, department)
+  const detail = shim.step_details?.[`${task.name}|${subtask}`]
+  if (detail?.status === '') return ''
+  const started = department.fixed || detail?.status || (detail?.completion ?? 0) > 0
+  return started ? detailStatus(detail) : ''
 }
 
 const _menuItem: React.CSSProperties = {

@@ -31,7 +31,7 @@ export function DestructiveDialog({ nodes, params, onGoTo, onConfirm, onCancel }
             <Dialog.Close aria-label={tr('Fermer', 'Close')}><X size={15} /></Dialog.Close>
           </div>
           <div style={{ fontSize: 12, color: 'var(--ink-2)', marginBottom: 6 }}>
-            {tr('Ces nodes effacent, écrasent ou déplacent des fichiers. Verifie-les avant d\'enregistrer.',
+            {tr('Ces nodes effacent, écrasent ou déplacent des fichiers. Vérifie-les avant d\'enregistrer.',
                 'These nodes erase, overwrite or move files. Check them before saving.')}
           </div>
           <div style={{ maxHeight: 280, overflowY: 'auto' }}>

@@ -28,7 +28,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
 import { flowsApi } from '../../api/flows'
@@ -862,13 +862,13 @@ export function FlowEditor() {
   if (rights === undefined) return null
   if (!rights?.td) {
     return (
-      <div style={{ flex: 1, padding: 24, display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--paper)' }}>
-        <div style={{ fontSize: 13, color: 'var(--ink)' }}>{tr('Accès refusé', 'Access denied')}</div>
-        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-          {rights === null
-            ? tr('Droits illisibles : le backend ne répond pas.', 'Rights unreadable: the backend does not answer.')
-            : tr('Coche TD dans ton profil (Paramètres > User > Flows).', 'Tick TD in your profile (Settings > User > Flows).')}
-        </div>
+      <div className="page-empty">
+        {rights === null
+          ? tr('Droits illisibles : le backend ne répond pas.', 'Rights unreadable: the backend does not answer.')
+          : <>
+              {tr('Les flows sont réservés aux TD : coche TD dans ton profil.', 'Flows are for TDs: tick TD in your profile.')}
+              <Link to="/settings?tab=user" className="btn">{tr('Ouvrir mon profil', 'Open my profile')}</Link>
+            </>}
       </div>
     )
   }

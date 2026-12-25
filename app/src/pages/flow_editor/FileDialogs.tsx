@@ -99,7 +99,7 @@ export function NameDialog({ open, title, initialName, choices, initialScope, as
               <label key={c.scope} title={c.disabled} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12,
                 color: c.disabled ? 'var(--ink-4)' : 'var(--ink-2)', cursor: c.disabled ? 'default' : 'pointer' }}>
                 <input type="radio" name="flow-scope" disabled={!!c.disabled} checked={scope === c.scope}
-                  onChange={() => setScope(c.scope)} style={{ accentColor: 'var(--accent)', margin: 0 }} />
+                  onChange={() => setScope(c.scope)} style={{ margin: 0 }} />
                 {c.label}<span style={{ fontSize: 11, color: 'var(--ink-4)' }}> · {c.disabled ?? c.hint}</span>
               </label>
             ))}
@@ -111,7 +111,7 @@ export function NameDialog({ open, title, initialName, choices, initialScope, as
               {startChoices(tr).map(c => (
                 <label key={c.kind} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--ink-2)', cursor: 'pointer' }}>
                   <input type="radio" name="flow-start" checked={start === c.kind} onChange={() => setStart(c.kind)}
-                         style={{ accentColor: 'var(--accent)', margin: 0 }} />
+                         style={{ margin: 0 }} />
                   {c.label}<span style={{ fontSize: 11, color: 'var(--ink-4)' }}> · {c.hint}</span>
                 </label>
               ))}

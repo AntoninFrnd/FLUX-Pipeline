@@ -67,7 +67,7 @@ export function ProductionContracts({ project, pipe }: { project: string; pipe: 
       </div>
       <div style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: 14 }}>
         {selectedEntity ? <EntityDetail key={refId(selectedEntity.ref)} entity={selectedEntity} project={project} />
-          : <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Choisissez une entité à gauche.', 'Pick an entity on the left.')}</div>}
+          : <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Choisis une entité à gauche.', 'Pick an entity on the left.')}</div>}
       </div>
     </div>
   </div>

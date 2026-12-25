@@ -3,7 +3,7 @@
 // (/usd-assembly), without Production.
 
 import { useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { chooseVersion, readAssembly, releaseVersion, loadLiveVersions, type AssemblyLine } from '../../api/usdAssembly'
 import { LiveVersion } from '../../components/shared/LiveVersion'
@@ -16,13 +16,16 @@ import { assetsText, entityOfAddress, problemText, sourceText, STATE_COLOR, stat
 export function AssemblyPage() {
   const { tr } = useTr()
   const entity = entityOfAddress(useLocation().search)
-  return <div style={{ flex: 1, overflow: 'auto', padding: 14 }}>
+  return <div style={{ flex: 1, overflow: 'auto', padding: 14, display: 'flex', flexDirection: 'column' }}>
     {entity
       ? <>
           <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)', marginBottom: 10 }}>{entity.name}</div>
           <AssemblyTab entity={entity} />
         </>
-      : <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Adresse incomplète : projet, type et nom.', 'Incomplete address: project, kind and name.')}</div>}
+      : <div className="page-empty">
+          {tr('Choisis un asset ou un shot dans la page USD.', 'Pick an asset or a shot in the USD page.')}
+          <Link to="/usd" className="btn">{tr('Ouvrir la page USD', 'Open the USD page')}</Link>
+        </div>}
   </div>
 }
 

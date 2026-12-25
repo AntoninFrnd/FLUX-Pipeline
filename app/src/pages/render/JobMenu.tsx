@@ -60,7 +60,7 @@ export function JobMenu({ job, pinned, x, y, onPick, onClose }: {
       style={{ position: 'fixed', left: Math.min(x, window.innerWidth - 230), top: Math.min(y, window.innerHeight - items.length * 28 - 16),
         zIndex: 50, width: 220, padding: 4, background: 'var(--paper)', border: '1px solid var(--rule-2)', borderRadius: 6,
         boxShadow: '0 2px 10px rgba(0,0,0,.18)' }}>
-      {!mine && <div style={{ padding: '4px 8px', fontSize: 10.5, color: 'var(--ink-3)' }}>{tr("Pas un de vos jobs FLUX : lecture seule", 'Not one of your FLUX jobs: read only')}</div>}
+      {!mine && <div style={{ padding: '4px 8px', fontSize: 10.5, color: 'var(--ink-3)' }}>{tr("Pas un de tes jobs FLUX : lecture seule", 'Not one of your FLUX jobs: read only')}</div>}
       {items.map(it => (
         <button key={it.id} type="button" onClick={() => { onClose(); onPick(it.id) }}
           style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', border: 'none', borderRadius: 4,

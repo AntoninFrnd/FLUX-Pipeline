@@ -26,8 +26,8 @@ export function Hub() {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
 
       {/* header: one line */}
-      <div style={{ padding: '14px 22px 12px', borderBottom: '1px solid var(--rule)', flexShrink: 0, display: 'flex', alignItems: 'baseline', gap: 12 }}>
-        <div style={{ fontSize: 17, fontWeight: 600, color: 'var(--ink)' }}>
+      <div className="page-toolbar" style={{ gap: 12 }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>
           {t('hub.hello')}, <span style={{ color: 'var(--accent-hi)' }}>{user}</span>
         </div>
         <div style={{ fontSize: 11, color: 'var(--ink-3)', textTransform: 'capitalize' }}>{dateStr}</div>
@@ -50,7 +50,7 @@ function HubNative({ project, username }: { project: string | null; username: st
 // Two columns: tes tâches | tes retakes, each scrolls.
 function HubColumns({ left, right }: { left: React.ReactNode; right: React.ReactNode }) {
   return <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0, borderRight: '1px solid var(--rule)' }}>{left}</div>
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0, borderRight: '1px solid var(--rule-2)' }}>{left}</div>
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>{right}</div>
   </div>
 }

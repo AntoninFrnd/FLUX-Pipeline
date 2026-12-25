@@ -63,7 +63,7 @@ export function MyRetakes({ project, username, prod }: { project: string | null 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
-      <div style={{ padding: '7px 14px', borderBottom: '1px solid var(--rule)', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+      <div className="list-head">
         <div className="cap">{t('hub.yourRetakes')}</div>
         {retakes.length > 0 && <span className="lbl" style={{ color: 'var(--ink-3)' }}>{unread}{unread !== retakes.length ? ` / ${retakes.length}` : ''}</span>}
       </div>

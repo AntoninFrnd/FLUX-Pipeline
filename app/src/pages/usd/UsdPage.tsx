@@ -7,11 +7,11 @@ import { UsdLibrary } from './UsdLibrary'
 import { useProject } from '../../ProjectContext'
 
 export function UsdPage() {
-  const { project, projects, setProject } = useProject()
+  const { project } = useProject()
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <UsdLibrary project={project} projects={projects} onProject={setProject} />
+      <UsdLibrary project={project} />
     </div>
   )
 }

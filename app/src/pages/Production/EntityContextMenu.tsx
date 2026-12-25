@@ -17,6 +17,7 @@ import { useI18n, useTr } from '../../i18n'
 import { trackingLocked, type TrackingEntity } from './tracking'
 import { viewportRect } from '../../components/shared/tooltipPosition'
 import { openProductionJson } from './openProductionJson'
+import { exportImages } from './entityImages'
 import { shotFollowKey, useFavorites } from '../../hooks/useFavorites'
 
 export function EntityContextMenu({ project, state, entity, setState, setSelection, onEdit, publishesByTask, onOpenVersion }: {
@@ -99,6 +100,7 @@ export function EntityContextMenu({ project, state, entity, setState, setSelecti
         {isShot && <Dropdown.Item className="production-menu-item" onSelect={() => navigate(`/calendar?${new URLSearchParams({ seq: seq?.name ?? '', shot: entity.name, project })}`)}>{tr('Calendrier', 'Calendar')}</Dropdown.Item>}
         {isShot && <Dropdown.Item disabled={busy || inherited} className="production-menu-item" onSelect={() => { if (locked) setUnlock(true); else void lock(true) }}>{locked ? tr('Déverrouiller', 'Unlock') : tr('Verrouiller', 'Lock')}{inherited ? ` · ${seq?.name}` : ''}</Dropdown.Item>}
         <Dropdown.Item disabled={locked} className="production-menu-item" onSelect={() => setNewFolder(true)}>{tr('Nouveau dossier', 'New folder')}</Dropdown.Item>
+        <Dropdown.Item className="production-menu-item" onSelect={() => void exportImages(project, state, [entity], tr)}>{tr('Exporter les images', 'Export the images')}</Dropdown.Item>
         <Dropdown.Item className="production-menu-item" onSelect={() => void openProductionJson(project)}>{tr('Ouvrir le JSON', 'Open the JSON')}</Dropdown.Item>
         <Dropdown.Item disabled={locked} className="production-menu-item production-menu-delete" onSelect={() => void remove()}>{tr('Supprimer', 'Delete')}</Dropdown.Item>
       </Dropdown.Content></Dropdown.Portal>

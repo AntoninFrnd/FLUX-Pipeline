@@ -1,6 +1,7 @@
 // client.ts — HTTP client vers FastAPI Python backend (127.0.0.1:8765).
 
 import { toast } from 'sonner'
+import type { FolderTokens } from '../lib/folderDrop'
 import type { ProfileResponse } from '../lib/profile'
 import type {
   ActionFormResponse,
@@ -177,7 +178,7 @@ function saveProduction(project: string, production: ProductionState) {
       if (revision && (error as { status?: number }).status === 409) {
         // No message for an unchanged copy (the save that follows every load).
         if (sent !== revision.synced) {
-          toast.warning(trNow('Production modifiée ailleurs (Discord ou autre fenêtre). Vos derniers changements ', 'Production changed elsewhere (Discord or another window). Your latest changes ')
+          toast.warning(trNow('Production modifiée ailleurs (Discord ou autre fenêtre). Tes derniers changements ', 'Production changed elsewhere (Discord or another window). Your latest changes ')
             + trNow('ne sont pas enregistrés : la page est rechargée, refaites-les.', 'were not saved: the page is reloaded, redo them.'),
             { id: 'production-stale', duration: 15000 })
         }
@@ -248,7 +249,7 @@ export interface RenderEnvState {
 // Last launch form of the artist (backend <project>/_flux_setup/render_last/<user>.json).
 export interface RenderLastForm {
   source: 'shot' | 'usd'; seq: string; shot: string; usd_path: string; renderer: 'karma' | 'renderman'
-  freeze: boolean; limit_job: boolean; share_percent: number; share_of: RenderShareBase
+  freeze: boolean
   target: 'any' | 'pick'; hosts: string[]; groups: string[]; freeze_when?: RenderFreezeWhen
   denoise?: boolean; denoise_crossframe?: boolean
 }
@@ -318,7 +319,12 @@ export type WorkQuestion =
 
 export type OpenedWork = { opened: true; version: string; scene: string } | { opened: false; questions: WorkQuestion[] }
 
+/** An asset (type, name) or a shot (seq, name) whose images are exported. */
+export interface ImageOwner { id: string; kind: 'asset' | 'shot'; name: string; type?: string; seq?: string }
+
 export const api = {
+  getHealth: () =>
+    apiCall<{ bricks: Record<string, { state: 'up' | 'down'; error: string | null }> }>('GET', '/health'),
   // Settings
   getSettings: () =>
     apiCall<Settings>('GET', '/settings', undefined, 10000),   // fail fast on a wedged backend
@@ -975,6 +981,14 @@ export const api = {
       dst_subpath: dstSubpath.join('/'), new_name: newName ?? '',
     }),
 
+  /** What the project template reads in a folder: asset or shot, step, task, variant. */
+  tokensOfFolder: (project: string, folder: string[]) =>
+    apiCall<FolderTokens>('GET', `/houdini/importer/path-to-tokens?${new URLSearchParams({ project, rel_path: folder.join('/') })}`),
+
+  /** Copies a file or folder of the computer into a folder of the project; the name is made free when taken. */
+  bringInItem: (project: string, source: string, dstSubpath: string[]) =>
+    apiCall<{ name: string; path: string }>('POST', '/folder/bring-in', { project, source, dst_subpath: dstSubpath.join('/') }),
+
   getLocks: (project: string) =>
     apiCall<{ locked: string[] }>('GET', `/folder/projects/${encodeURIComponent(project)}/locks`),
 
@@ -1405,6 +1419,9 @@ export const api = {
     apiCall<{ ok: boolean; version: string; file: string }>(
       'POST', `/production/${encodeURIComponent(project)}/ref/restore`, { rel_path: relPath, name }),
 
+  exportImages: (project: string, owners: ImageOwner[], destDir: string) =>
+    apiCall<{ folder: string; count: number }>(
+      'POST', `/production/${encodeURIComponent(project)}/images/export`, { owners, dest_dir: destDir }),
   exportRef: (project: string, relPath: string, name: string, destPath: string) =>
     apiCall<{ ok: boolean; dest: string }>(
       'POST', `/production/${encodeURIComponent(project)}/ref/export`,

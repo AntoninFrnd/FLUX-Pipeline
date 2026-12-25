@@ -5,6 +5,7 @@ import { moveDepartment, STATUS_TOKENS, trackingDepartments } from './tracking'
 import { ProjectSettingsDialog } from './ProjectSettingsDialog'
 import { formatToken } from '../../lib/fluxNaming'
 import { useTr } from '../../i18n'
+import { exportImages } from './entityImages'
 
 interface Props {
   project: string
@@ -37,9 +38,9 @@ export function ProductionSettings({ project, state, mode, setState }: Props) {
     setError(''); setSaved(true)
   }
   return <div className="production-tracking production-settings-page">
-    <div className="tracking-settings-heading"><h2>{tr('Paramètres', 'Settings')} · {mode === 'shot' ? 'Shots' : 'Assets'}</h2><button onClick={() => setAdvanced(true)}>{tr('Paramètres avancés du projet', 'Advanced project settings')}</button><button onClick={save}>{tr('Enregistrer', 'Save')}</button></div>
+    <div className="tracking-settings-heading"><h2>{tr('Paramètres', 'Settings')} · {mode === 'shot' ? 'Shots' : 'Assets'}</h2><button onClick={() => void exportImages(project, state, mode === 'shot' ? state.shots : state.assets, tr)}>{tr('Exporter les images', 'Export the images')}</button><button onClick={() => setAdvanced(true)}>{tr('Paramètres avancés du projet', 'Advanced project settings')}</button><button onClick={save}>{tr('Enregistrer', 'Save')}</button></div>
     {advanced && <ProjectSettingsDialog project={project} onClose={() => setAdvanced(false)} />}
-    <p>{tr('Fixe : TODO par défaut. Optionnel : vide jusqu’à la première review. Glissez les trois barres pour réordonner les colonnes.', 'Fixed: TODO by default. Optional: empty until the first review. Drag the three bars to reorder the columns.')}</p>
+    <p>{tr('Fixe : TODO par défaut. Optionnel : vide jusqu’à la première review. Glisse les trois barres pour réordonner les colonnes.', 'Fixed: TODO by default. Optional: empty until the first review. Drag the three bars to reorder the columns.')}</p>
     <p>{tr('Ajouter ou supprimer un département ici ne crée ni ne supprime de dossier sur disque. Ses tâches et reviews sont conservées.', 'Adding or removing a department here neither creates nor deletes a folder on disk. Its tasks and reviews are kept.')}</p>
     <div className="tracking-config-list"><div className="tracking-config-row tracking-config-labels"><span /><span>{tr('Département', 'Department')}</span><span>Mode</span><span>{tr('Tokens de tâche', 'Task tokens')}</span><span>{tr('Statuts', 'Statuses')}</span><span>{tr('Dépendances', 'Dependencies')}</span><span /></div>
       {draft.map((d, index) => <div key={d.id} className="tracking-config-row" data-department={d.id} onDragOver={e => { if (dragged) e.preventDefault() }} onDrop={e => { e.preventDefault(); setDraft(prev => moveDepartment(prev, dragged, d.id)); setDragged(''); setSaved(false) }}>

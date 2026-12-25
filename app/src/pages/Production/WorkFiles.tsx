@@ -2,27 +2,27 @@
 // itself: resuming opens its copy, named as the next version. The software saves its own open scene.
 
 import { useEffect, useState } from 'react'
-import { Play, Save } from 'lucide-react'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { MoreHorizontal, Play } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type OpenedWork, type WorkSoftware, type WorkTask, type WorkVersion } from '../../api/client'
 import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { useDccStatus } from '../../hooks/useDccStatus'
 import { useTr } from '../../i18n'
 import { DCC_STATUS_KEYS } from '../../lib/dccs'
+import { launchSoftware, softwareReady } from '../../lib/launchSoftware'
+import { softwareOfTask } from '../../lib/taskSoftware'
 import { errorText, saveOpenScene, WORK_SOFTWARES, workPort, workQuestionText, workSoftwareLabel } from '../../lib/workScenes'
 import { ago } from '../tool_pages/links'
 
 // The softwares FLUX has a starting scene for.
 const STARTABLE: WorkSoftware[] = ['maya', 'houdini']
+// The step whose starting scene, in Houdini, shows the assembled USD framed and lit.
+const LOOKDEV = 'lookdev'
 
-/** The work a task panel shows: an asset (type, name), a shot (seq, shot) or a sequence (seq). */
-export function workTask(project: string, task: string, kind: 'asset' | 'shot' | 'seq', type: string, name: string): WorkTask {
-  if (kind === 'asset') return { project, task, type, name }
-  if (kind === 'shot') return { project, task, seq: type, shot: name }
-  return { project, task, seq: name }
-}
-
-export function WorkFiles({ work }: { work: WorkTask }) {
+/** The button to work on the task; with *history*, the list of its saved scenes instead.
+ *  *published*: the published files of the task, newest first, they tell its software while it has no saved scene. */
+export function WorkFiles({ work, published = [], history = false }: { work: WorkTask; published?: string[]; history?: boolean }) {
   const { tr, lang } = useTr()
   const dcc = useDccStatus()
   const [versions, setVersions] = useState<WorkVersion[] | null>(null)
@@ -60,15 +60,65 @@ export function WorkFiles({ work }: { work: WorkTask }) {
     }
   }
 
-  const resume = ({ software, version }: WorkVersion) => {
+  const isConnected = (software: WorkSoftware) => !!dcc[DCC_STATUS_KEYS[software]]?.connected
+
+  const resume = ({ software, version }: WorkVersion, scenesOf = work) => {
     const launch = !isConnected(software)
     return openScene(tr(`Ouverture d'une copie de ${version}…`, `Opening a copy of ${version}…`),
-      confirmed => api.resumeWork({ ...work, software, port: workPort(software), version, launch, confirmed }))
+      confirmed => api.resumeWork({ ...scenesOf, software, port: workPort(software), version, launch, confirmed }))
   }
 
-  const start = (software: WorkSoftware) =>
-    openScene(tr('Préparation de la scène…', 'Preparing the scene…'),
-      confirmed => api.startWorkScene({ ...work, software, port: workPort(software), confirmed }))
+  /** The software, open or started now. False when it does not start. */
+  const openSoftware = async (software: WorkSoftware): Promise<boolean> => {
+    if (isConnected(software)) return true
+    const label = workSoftwareLabel(software)
+    if (!await launchSoftware(software, label)) return false
+    if (!STARTABLE.includes(software)) return true
+    const id = toast.loading(tr(`${label} démarre, ta scène arrive ensuite…`, `${label} is starting, your scene comes next…`))
+    const ready = await softwareReady(software)
+    toast.dismiss(id)
+    if (!ready) toast.error(tr(`${label} ne répond pas à FLUX`, `${label} does not answer FLUX`))
+    return ready
+  }
+
+  const start = async (software: WorkSoftware, scenesOf = work) => {
+    setBusy(true)
+    try {
+      if (!await openSoftware(software) || !STARTABLE.includes(software)) return
+      await openScene(tr('Préparation de la scène…', 'Preparing the scene…'),
+        confirmed => api.startWorkScene({ ...scenesOf, software, port: workPort(software), confirmed }))
+    } catch (e) {
+      toast.error(errorText(e), { duration: 10000 })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const latestIn = (software: WorkSoftware) => versions?.find(version => version.software === software)
+
+  /** Work on the task in *software*: its last scene there, else a new one. */
+  const workIn = (software: WorkSoftware) => {
+    const scene = latestIn(software)
+    return scene ? resume(scene) : start(software)
+  }
+
+  /** Look at the asset or the shot in Houdini: the last look test, else a new one. */
+  const testLook = async () => {
+    const lookdev = { ...work, task: LOOKDEV }
+    try {
+      const { versions: tests } = await api.getWorkVersions(lookdev)
+      const last = tests.find(version => version.software === 'houdini')
+      await (last ? resume(last, lookdev) : start('houdini', lookdev))
+    } catch (e) {
+      toast.error(errorText(e), { duration: 10000 })
+    }
+  }
+
+  const whatOpens = (software: WorkSoftware): string => {
+    const scene = latestIn(software)
+    if (scene) return [scene.version, ago(scene.date, lang)].filter(Boolean).join(' · ')
+    return STARTABLE.includes(software) ? tr('nouvelle scène', 'new scene') : tr('vide', 'empty')
+  }
 
   const save = async (software: WorkSoftware) => {
     setBusy(true)
@@ -79,74 +129,93 @@ export function WorkFiles({ work }: { work: WorkTask }) {
     setBusy(false)
   }
 
-  const isConnected = (software: WorkSoftware) => !!dcc[DCC_STATUS_KEYS[software]]?.connected
   const connected = WORK_SOFTWARES.filter(software => isConnected(software.key))
   const latest = versions?.[0]
+  const usual = latest?.software ?? softwareOfTask(work.task, published)
+  const others = WORK_SOFTWARES.filter(software => software.key !== usual)
+  // The software of the last scene when it is open, else every open one.
+  const ofLatest = connected.filter(software => software.key === latest?.software)
+  const savable = ofLatest.length ? ofLatest : connected
 
+  if (history) {
+    if (!versions?.length) return <p className="task-empty">{error || tr('Aucune scène sauvée', 'No saved scene')}</p>
+    return versions.map(v => (
+      <div key={`${v.software}-${v.version}`} title={v.comment || v.scene} style={_row}>
+        <strong style={{ fontFamily: 'var(--mono)' }}>{v.version}</strong>
+        <span>{workSoftwareLabel(v.software)}</span>
+        <span style={_details}>{[v.author, (v.date ?? '').slice(0, 10), v.comment].filter(Boolean).join(' · ')}</span>
+        <button className="task-btn" disabled={busy} onClick={() => void resume(v)}>{tr('Reprendre', 'Resume')}</button>
+        <OpenInMenu compact project={work.project} relPath={projectRelPath(work.project, v.scene)} label={tr('Importer', 'Import')} />
+      </div>
+    ))
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {error && <div style={_hint}>{error}</div>}
-      {latest && (
-        <button className="task-panel-btn primary" disabled={busy} onClick={() => void resume(latest)}
-          title={tr('Ouvre une copie, nommée comme la version suivante', 'Opens a copy, named as the next version')}>
-          <Play size={11} strokeWidth={1.75} />
-          {tr('Reprendre', 'Resume')} {[latest.version, ago(latest.date, lang), workSoftwareLabel(latest.software)].filter(Boolean).join(' · ')}
-        </button>
-      )}
-      {versions?.length === 0 && connected.filter(({ key }) => STARTABLE.includes(key)).map(({ key, label }) => (
-        <button key={key} className="task-panel-btn primary" disabled={busy} onClick={() => void start(key)}
-          title={tr('Scène neuve aux images du projet, sauvée tout de suite', 'New scene on the project frames, saved right away')}>
-          <Play size={11} strokeWidth={1.75} />{tr(`Démarrer dans ${label}`, `Start in ${label}`)}
-        </button>
-      ))}
-      {!!versions?.length && (
-        <div style={{ maxHeight: 190, overflowY: versions.length > 6 ? 'auto' : 'visible' }}>
-          {versions.map(v => (
-            <div key={`${v.software}-${v.version}`} title={v.comment || v.scene} style={_row}>
-              <strong style={{ fontFamily: 'var(--mono)' }}>{v.version}</strong>
-              <span>{workSoftwareLabel(v.software)}</span>
-              <span style={_details}>{[v.author, (v.date ?? '').slice(0, 10), v.comment].filter(Boolean).join(' · ')}</span>
-              {v !== latest && (
-                <button className="task-panel-btn" disabled={busy} onClick={() => void resume(v)}>{tr('Reprendre', 'Resume')}</button>
-              )}
-              <OpenInMenu compact project={work.project} relPath={projectRelPath(work.project, v.scene)} label={tr('Importer', 'Import')} />
-            </div>
-          ))}
+      {versions && (
+        <div className="task-open">
+          <button className="task-go" disabled={busy} onClick={() => void workIn(usual)}
+            title={latest
+              ? tr('Ouvre une copie, nommée comme la version suivante', 'Opens a copy, named as the next version')
+              : tr('Scène neuve aux images du projet, sauvée tout de suite', 'New scene on the project frames, saved right away')}>
+            <Play size={15} strokeWidth={1.75} />
+            <span>
+              <strong>{latest ? tr('Reprendre ma scène', 'Resume my scene') : tr(`Ouvrir ${workSoftwareLabel(usual)}`, `Open ${workSoftwareLabel(usual)}`)}</strong>
+              <small>{latest ? `${workSoftwareLabel(usual)} · ${whatOpens(usual)}` : whatOpens(usual)}</small>
+            </span>
+          </button>
+          <Menu.Root modal={false}>
+            <Menu.Trigger className="task-go" disabled={busy} title={tr('Ouvrir avec…', 'Open with…')} aria-label={tr('Ouvrir avec un autre logiciel', 'Open with another software')}>
+              <MoreHorizontal size={15} strokeWidth={1.75} />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content className="production-context-menu" align="end" sideOffset={4} collisionPadding={10}>
+                <Menu.Label style={_menuTitle}>{tr('Ouvrir avec', 'Open with')}</Menu.Label>
+                {others.map(({ key, label }) => (
+                  <Menu.Item key={key} className="production-menu-item" onSelect={() => void workIn(key)}>
+                    <span style={{ flex: 1 }}>{label}</span>
+                    <small style={{ color: 'var(--ink-3)' }}>{whatOpens(key)}</small>
+                  </Menu.Item>
+                ))}
+                {(work.name || work.shot) && (
+                  <>
+                    <Menu.Separator className="production-menu-separator" />
+                    <Menu.Item className="production-menu-item" onSelect={() => void testLook()}
+                      title={tr("L'USD assemblé, cadré et éclairé", 'The assembled USD, framed and lit')}>
+                      <span style={{ flex: 1 }}>{tr('Test lookdev', 'Look test')}</span>
+                      <small style={{ color: 'var(--ink-3)' }}>Houdini</small>
+                    </Menu.Item>
+                  </>
+                )}
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu.Root>
         </div>
       )}
 
-      {connected.length === 0
-        ? (
-          <div style={_hint}>
-            {latest
-              ? tr('Ouvre ton logiciel depuis FLUX pour sauver une version', 'Open your software from FLUX to save a version')
-              : tr('Ouvre Maya ou Houdini depuis FLUX pour démarrer la tâche', 'Open Maya or Houdini from FLUX to start the task')}
-          </div>
-        )
-        : (
-          <>
-            <input value={comment} onChange={e => setComment(e.target.value)} style={_comment}
-              placeholder={tr('Commentaire de la version (facultatif)', 'Version comment (optional)')}
-              aria-label={tr('Commentaire de la version', 'Version comment')} />
-            <div className="task-panel-actions">
-              {connected.map(({ key, label }) => (
-                <button key={key} className="task-panel-btn" disabled={busy} onClick={() => void save(key)}>
-                  <Save size={11} strokeWidth={1.75} />{tr(`Sauver la scène ${label}`, `Save the ${label} scene`)}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+      {savable.length > 0 && (
+        <div className="task-actions">
+          <input value={comment} onChange={e => setComment(e.target.value)} style={_comment}
+            placeholder={tr('Commentaire', 'Comment')} aria-label={tr('Commentaire de la version sauvée', 'Comment of the saved version')} />
+          {savable.map(({ key, label }) => (
+            <button key={key} className="task-btn" disabled={busy} onClick={() => void save(key)}
+              title={tr(`Sauver la scène ouverte dans ${label} en nouvelle version`, `Save the scene open in ${label} as a new version`)}>
+              {tr(`Sauver ${label}`, `Save ${label}`)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
+const _menuTitle: React.CSSProperties = { padding: '4px 8px', fontSize: 11, color: 'var(--ink-3)' }
 const _hint: React.CSSProperties = { fontSize: 11, color: 'var(--ink-4)', lineHeight: 1.45 }
 const _row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 11, color: 'var(--ink-2)' }
 const _details: React.CSSProperties = {
   flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--ink-4)',
 }
 const _comment: React.CSSProperties = {
-  height: 26, padding: '0 8px', borderRadius: 6, border: '1px solid var(--rule-2)', background: 'var(--paper)',
+  height: 30, boxSizing: 'border-box', padding: '0 8px', borderRadius: 6, border: '1px solid var(--rule-2)', background: 'var(--paper)',
   color: 'var(--ink)', fontFamily: 'var(--sans)', fontSize: 11,
 }

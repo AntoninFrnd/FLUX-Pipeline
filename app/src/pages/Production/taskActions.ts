@@ -56,7 +56,7 @@ export function taskPublisherPrefill(project: string, state: ProductionState, en
 
 export function createShotBatch(state: ProductionState, seqId: string, count: number, main: string, secondary: string, label: string, id: () => string): ProductionState {
   const seq = state.sequences.find(s => s.id === seqId)
-  if (!seq || seq.locked) throw new Error(trNow('Choisissez une séquence non verrouillée.', 'Choose an unlocked sequence.'))
+  if (!seq || seq.locked) throw new Error(trNow('Choisis une séquence non verrouillée.', 'Choose an unlocked sequence.'))
   if (!Number.isInteger(count) || count < 1 || count > 1000) throw new Error(trNow('Le nombre de shots doit être compris entre 1 et 1000.', 'The number of shots must be between 1 and 1000.'))
   const siblings = state.shots.filter(s => s.seq_id === seqId)
   const numbers = siblings.map(s => Number(s.name)).filter(Number.isFinite)

@@ -11,12 +11,13 @@ const mono = 'var(--mono)'
 const okSoft = 'color-mix(in oklch, var(--ok) 14%, transparent)'
 
 function Badge({ kind }: { kind: 'new' | 'upd' }) {
+  const { tr } = useTr()
   const isNew = kind === 'new'
   if (isNew) return (
     <span style={{
       flexShrink: 0, padding: '1px 6px', borderRadius: 4, fontSize: 9, fontWeight: 700,
       letterSpacing: '0.06em', background: 'var(--accent)', color: 'var(--on-accent)',
-    }}>NEW</span>
+    }}>{tr('À créer', 'New')}</span>
   )
   const Icon = RefreshCw
   return (
