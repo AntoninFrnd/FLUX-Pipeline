@@ -79,7 +79,8 @@ on the part, or on a group above it. A new part put in such a group follows its 
 
 A variant is retired by the department that owns its set, on the root prim:
 `customData = { dictionary retiredVariants = { string[] model = ["damaged"] } }`. The variant stays in the file. The
-component no longer lists it, a shot that already picked it still loads it and gets a `retiredVariant` warning, and it
+plan can retire more of them, `"retired": {"model": ["damaged"]}`, without a new publish. The component
+no longer lists it, a shot that already picked it still loads it and gets a `retiredVariant` warning, and it
 never makes the asset wait. Once the payload is loaded, USD itself lists the name again: a menu made from a loaded asset
 must hide the names of `retiredVariants`, which the component repeats on its root.
 

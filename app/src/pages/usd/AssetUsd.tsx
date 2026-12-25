@@ -7,6 +7,7 @@ import { api, type UsdAssetInfo, type UsdLibrary } from '../../api/client'
 import { Btn, Pill, SecTitle } from '../../components/shared/ui'
 import { useTr } from '../../i18n'
 import type { EntityRef } from '../../lib/contracts'
+import { AssetVariants } from './AssetVariants'
 import { DecorEditor } from './DecorEditor'
 import { UsdComposition } from './UsdComposition'
 
@@ -60,7 +61,7 @@ export function AssetUsd({ entity, onOpenAsset }: { entity: EntityRef; onOpenAss
         ))}
       </div>
     </>}
-    {file && <Advanced project={project} file={file} />}
+    {file && <Advanced project={project} file={file} asset={asset.component ? entity : null} />}
   </>
 }
 
@@ -96,11 +97,12 @@ function NewDecor({ project, name, decors, onCreated }: {
   </div>
 }
 
-function Advanced({ project, file }: { project: string; file: string }) {
+function Advanced({ project, file, asset }: { project: string; file: string; asset: EntityRef | null }) {
   const { tr } = useTr()
   const [open, setOpen] = useState(false)
   return <details onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary style={{ cursor: 'pointer', color: 'var(--ink-3)' }}>{tr('Avancé : ce que contient le fichier', 'Advanced: what the file holds')}</summary>
+    <summary style={{ cursor: 'pointer', color: 'var(--ink-3)' }}>{tr('Avancé', 'Advanced')}</summary>
+    {open && asset && <AssetVariants asset={asset} />}
     {open && <UsdComposition project={project} file={file} />}
   </details>
 }

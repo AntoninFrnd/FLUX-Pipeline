@@ -138,6 +138,7 @@ paths = [
     "backend/features/usd/assembly_view.py",
     "backend/features/usd/asset_assembly.py",
     "backend/features/usd/asset_component.py",
+    "backend/features/usd/asset_variants.py",
     "backend/features/usd/component_file.py",
     "backend/features/usd/decor_edit.py",
     "backend/features/usd/department_file.py",

@@ -44,6 +44,8 @@ class ComponentState:
     """The version of each department, the last time they all went together."""
     waiting: list[str] = field(default_factory=list[str])
     """Why the component is held on these versions, empty when it follows `live/`."""
+    retired: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    """The variants that somebody retired in FLUX, by variant set; those marked by a department are not here."""
 
 
 @dataclass(frozen=True)
@@ -62,7 +64,7 @@ def assemble_asset(project: Path, name: str) -> BuildReport:
     asset = asset_tokens(project, name)
     while True:
         live = _live_departments(project, asset)
-        report = _assemble(project, asset, live, use_now=False)
+        report = _assemble(project, asset, live, _retired(project, asset), use_now=False)
         # Two departments may publish at the same time: the last to write must have seen the work of the other.
         if _live_departments(project, asset) == live:
             return report
@@ -74,7 +76,23 @@ def use_live_versions(project: Path, name: str) -> BuildReport:
     The next publish is checked as usual. Raises like `assemble_asset`.
     """
     asset = asset_tokens(project, name)
-    return _assemble(project, asset, _live_departments(project, asset), use_now=True)
+    return _assemble(project, asset, _live_departments(project, asset), _retired(project, asset), use_now=True)
+
+
+def set_retired_variants(project: Path, name: str, retired: dict[str, list[str]]) -> BuildReport:
+    """Write the component again with these variants retired, on the versions it shows now.
+
+    Raises like `assemble_asset`, and ValueError when the asset is not assembled yet.
+    """
+    asset = asset_tokens(project, name)
+    state = _read_state(layout.usd_entry_file(project, asset))
+    if state is None:
+        raise ValueError(f"l'asset {name} n'est pas encore assemblé")
+
+    live = _live_departments(project, asset)
+    # Somebody may have decided to show live versions that do not go together: this keeps that decision.
+    shows_live = not state.waiting and state.versions == _versions(live)
+    return _assemble(project, asset, live, retired, use_now=shows_live)
 
 
 def component_state(project: Path, name: str) -> ComponentState | None:
@@ -98,25 +116,37 @@ def _live_departments(project: Path, asset: FileTokens) -> dict[str, _Published]
     return live
 
 
+def _versions(live: dict[str, _Published]) -> dict[str, str]:
+    return {department: published.version for department, published in live.items()}
+
+
+def _retired(project: Path, asset: FileTokens) -> dict[str, list[str]]:
+    """What somebody retired in FLUX: every new build keeps it."""
+    state = _read_state(layout.usd_entry_file(project, asset))
+    return state.retired if state else {}
+
+
 # ── Build ──────────────────────────────────────────────────────────────────────
 
 
-def _assemble(project: Path, asset: FileTokens, live: dict[str, _Published], *, use_now: bool) -> BuildReport:
+def _assemble(
+    project: Path, asset: FileTokens, live: dict[str, _Published], retired: dict[str, list[str]], *, use_now: bool
+) -> BuildReport:
     if "geometry" not in live:
         message = "no model is published yet: there is nothing to assemble"
         return BuildReport([], [Finding(Level.WARNING, "noGeometry", asset["name"], message)])
 
     component = layout.usd_entry_file(project, asset)
     files = {department: published.file for department, published in live.items()}
-    versions = {department: published.version for department, published in live.items()}
-    plan = _plan(asset, component, files, _made_on(project, asset, versions), use_now=use_now)
-    report = _write_component(plan, component, ComponentState(versions))
+    versions = _versions(live)
+    plan = _plan(asset, component, files, _made_on(project, asset, versions), retired, use_now=use_now)
+    report = _write_component(plan, component, ComponentState(versions, retired=retired))
     if report.files:
         return report
-    return _hold(project, asset, report.findings)
+    return _hold(project, asset, report.findings, retired)
 
 
-def _hold(project: Path, asset: FileTokens, findings: list[Finding]) -> BuildReport:
+def _hold(project: Path, asset: FileTokens, findings: list[Finding], retired: dict[str, list[str]]) -> BuildReport:
     """Write the component with the versions that last went together; *findings* say why the live ones do not."""
     component = layout.usd_entry_file(project, asset)
     state = _read_state(component)
@@ -133,8 +163,8 @@ def _hold(project: Path, asset: FileTokens, findings: list[Finding]) -> BuildRep
 
     waiting = [f"{finding.code}: {finding.message}" for finding in findings if finding.level is Level.BLOCKING]
     # These versions did go together: a check added since then must not leave the broken ones on screen.
-    plan = _plan(asset, component, files, _made_on(project, asset, state.versions), use_now=True)
-    held = _write_component(plan, component, ComponentState(state.versions, waiting))
+    plan = _plan(asset, component, files, _made_on(project, asset, state.versions), retired, use_now=True)
+    held = _write_component(plan, component, ComponentState(state.versions, waiting, retired))
     return BuildReport(held.files, findings)
 
 
@@ -160,6 +190,7 @@ def _plan(
     component: Path,
     files: dict[str, Path],
     made_on: dict[str, dict[str, Path]],
+    retired: dict[str, list[str]],
     *,
     use_now: bool,
 ) -> ComponentPlan:
@@ -172,6 +203,7 @@ def _plan(
         look=files.get("look"),
         made_on=made_on,
         use_now=use_now,
+        retired=retired,
     )
 
 
@@ -191,7 +223,9 @@ def _write_component(plan: ComponentPlan, component: Path, state: ComponentState
 
 
 def _write_state(component: Path, state: ComponentState) -> None:
-    assembling.write_notes(component, {"versions": state.versions, "waiting": Vt.StringArray(state.waiting)})
+    retired = {set_name: Vt.StringArray(names) for set_name, names in state.retired.items()}
+    notes = {"versions": state.versions, "waiting": Vt.StringArray(state.waiting), "retired": retired}
+    assembling.write_notes(component, notes)
 
 
 def _read_state(component: Path) -> ComponentState | None:
@@ -205,4 +239,6 @@ def _read_state(component: Path) -> ComponentState | None:
     flux = layer.customLayerData.get("flux")
     if not flux:
         return None
-    return ComponentState(dict(flux["versions"]), list(flux["waiting"]))
+    # A component written before variants could be retired here has no such note.
+    retired = {set_name: list(names) for set_name, names in flux.get("retired", {}).items()}
+    return ComponentState(dict(flux["versions"]), list(flux["waiting"]), retired)
