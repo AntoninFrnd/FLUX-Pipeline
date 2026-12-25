@@ -11,6 +11,7 @@ the quarantined USD block, until the USD rewrite; this door re-exports it unchan
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -59,6 +60,9 @@ __all__ = [
     "source_stamp",
 ]
 
+# Where a link writes the number of a frame (printf or Houdini) or of a UDIM tile.
+_FILE_NUMBER = re.compile(r"%0?\d*d|\$F\d*|<UDIM>")
+
 # Menu scans of every resolver built here, kept a few seconds (one cache for the whole backend).
 _CACHE = TtlCache()
 
@@ -85,10 +89,11 @@ def picked_file(file: Path) -> dict[str, object]:
 
 
 def _first_frame(link_file: Path, folder: Path) -> Path:
+    """The first frame, or the first UDIM tile, of the files a link names."""
     link = live_pointer.read_link(link_file) or {}
-    stem, _, extension = str(link.get("pattern", "")).partition(".%")
-    frames = sorted(folder.glob(f"{stem}.*{Path(extension).suffix}"))
-    return frames[0] if frames else folder / stem
+    pattern = str(link.get("pattern", ""))
+    files = sorted(folder.glob(_FILE_NUMBER.sub("*", pattern)))
+    return files[0] if files else folder / pattern
 
 
 def get_import_tokens(project_path: Path) -> dict[str, object]:

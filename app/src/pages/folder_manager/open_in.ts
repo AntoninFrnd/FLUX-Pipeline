@@ -39,6 +39,8 @@ const BRIDGE_IMPORTS = [
     exts: new Set(['.obj', '.abc', '.fbx', ...USD_MESH_EXTS, ...IMAGE_EXTS]) },
   { soft: 'ZBrush', software: 'zbrush', label: 'ZBrush',
     exts: new Set(['.obj', '.fbx', '.ply', '.ztl']) },
+  { soft: 'Blender', software: 'blender', label: 'Blender',
+    exts: new Set(['.blend', '.fbx', '.obj', '.abc', '.gltf', '.glb', '.ply', '.stl', '.vdb', ...USD_MESH_EXTS, ...IMAGE_EXTS]) },
 ]
 // Marvelous import_api: meshes, its own project / garment / avatar / fabric files, DXF patterns.
 const MARVELOUS_IMPORT_EXTS = new Set(['.obj', '.fbx', '.abc', '.glb', '.gltf', '.zprj', '.zpac', '.avt', '.zfab', '.dxf'])
@@ -193,7 +195,8 @@ export function importTargets({ project, rel, dccStatus, loadTargets }: {
   loadTargets: LoadTargets | null
 }): ImportTarget[] {
   const name = rel.split('/').pop() || rel
-  const ext = fileExt(name)
+  // A .link names the version in use: it is offered like the file it names.
+  const ext = fileExt(name.replace(/\.link$/, ''))
   const connected = (soft: string) => !!dccStatus[soft]?.connected
   const targets: ImportTarget[] = []
   const add = (soft: string, label: string, run: () => Promise<void>) => targets.push({ soft, label, run: () => void run() })

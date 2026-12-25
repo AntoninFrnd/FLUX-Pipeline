@@ -113,6 +113,8 @@ function NavGroup({ title, children, defaultOpen = true }: {
   )
 }
 
+// Softwares whose FLUX bridge is installed from the launcher menu.
+const PLUG_KEYS = ['houdini', 'zbrush', 'maya', 'nuke', 'substance_painter', 'mari', 'substance_designer', 'marvelous', 'unreal', 'blender']
 const LS_PRODUCTION_PINNED = 'flux.sidebar.productionPinned'
 
 export function Sidebar({ dccStatus }: Props) {
@@ -161,6 +163,7 @@ export function Sidebar({ dccStatus }: Props) {
   const [designerServerOk, setDesignerServerOk]     = useState<boolean | null>(null)
   const [marvelousServerOk, setMarvelousServerOk]   = useState<boolean | null>(null)
   const [unrealServerOk,  setUnrealServerOk]        = useState<boolean | null>(null)
+  const [blenderServerOk, setBlenderServerOk]       = useState<boolean | null>(null)
   const [unrealBusy,      setUnrealBusy]            = useState(false)
   // Photoshop (COM, no plugin): reason drives the row control state.
   const [psReason, setPsReason]                     = useState<'ok' | 'lib_missing' | 'not_running' | null>(null)
@@ -268,12 +271,13 @@ export function Sidebar({ dccStatus }: Props) {
         api.pingDcc('unreal').then(p => setUnrealServerOk(p.connected)).catch(() => setUnrealServerOk(false))
       }
     }).catch(() => {})
+    api.getDccAutostart('blender').then(r => setAutostartInstalled(prev => ({ ...prev, blender: r.installed }))).catch(() => {})
   }, [])
 
   // "Installer tous les bridges" (Settings) changed the bridges: refresh the plug icons.
   useEffect(() => {
     const onBridges = () => {
-      for (const key of ['houdini', 'zbrush', 'maya', 'nuke', 'substance_painter', 'mari', 'substance_designer', 'marvelous', 'unreal']) {
+      for (const key of PLUG_KEYS) {
         api.getDccAutostart(key)
           .then(r => setAutostartInstalled(prev => ({ ...prev, [key]: r.installed })))
           .catch(() => {})
@@ -336,6 +340,16 @@ export function Sidebar({ dccStatus }: Props) {
     const id = setInterval(poll, 5000)
     return () => clearInterval(id)
   }, [autostartInstalled.substance_designer])
+
+  // Poll the Blender bridge at once then every 5 s when it is installed
+  useEffect(() => {
+    if (!autostartInstalled.blender) { setBlenderServerOk(null); return }
+    const poll = () =>
+      api.pingDcc('blender').then(p => setBlenderServerOk(p.connected)).catch(() => setBlenderServerOk(false))
+    void poll()
+    const id = setInterval(poll, 5000)
+    return () => clearInterval(id)
+  }, [autostartInstalled.blender])
 
   // Poll Marvelous bridge every 5 s when the script is written
   useEffect(() => {
@@ -497,9 +511,8 @@ export function Sidebar({ dccStatus }: Props) {
     if (key === 'substance_designer') setDesignerServerOk(value)
     if (key === 'marvelous') setMarvelousServerOk(value)
     if (key === 'unreal')  setUnrealServerOk(value)
+    if (key === 'blender') setBlenderServerOk(value)
   }
-
-  const PLUG_KEYS = ['houdini', 'zbrush', 'maya', 'nuke', 'substance_painter', 'mari', 'substance_designer', 'marvelous', 'unreal']
 
   const handleToggleAutostart = async (key: string) => {
     if (!PLUG_KEYS.includes(key)) return
@@ -640,7 +653,7 @@ export function Sidebar({ dccStatus }: Props) {
     const plugOk = installed && (soft === 'houdini' ? houdiniServerOk : soft === 'zbrush' ? zbrushServerOk : soft === 'maya' ? mayaServerOk
       : soft === 'nuke' ? nukeServerOk : soft === 'substance_painter' ? painterServerOk : soft === 'mari' ? mariServerOk
       : soft === 'substance_designer' ? designerServerOk : soft === 'marvelous' ? marvelousServerOk
-      : soft === 'unreal' ? unrealServerOk : null) === true
+      : soft === 'unreal' ? unrealServerOk : soft === 'blender' ? blenderServerOk : null) === true
     const instances = dccStatus[statusKey]?.instances ?? []
     const mayaStuck = soft === 'maya' && !!dccStatus[statusKey]?.stuck
     const canDisconnect = soft === 'maya' || soft === 'houdini'

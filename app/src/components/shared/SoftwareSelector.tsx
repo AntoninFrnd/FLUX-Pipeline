@@ -3,7 +3,7 @@ import { DccLogo } from './DccLogo'
 import { ExpandPicker, type PickOption } from './ExpandPicker'
 
 // Supported DCCs (detection is version-agnostic: install patterns of bricks/flux_launcher).
-const SW_DCC = ['Maya', 'Houdini', 'Nuke', 'Marvelous', 'Painter', 'Designer', 'Mari', 'ZBrush', 'Photoshop']
+const SW_DCC = ['Maya', 'Houdini', 'Nuke', 'Marvelous', 'Painter', 'Designer', 'Mari', 'ZBrush', 'Blender', 'Photoshop']
 
 interface Props {
   active?: string

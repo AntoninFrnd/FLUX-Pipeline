@@ -224,6 +224,7 @@ const EXPORT_FORMATS_BY_DCC: Record<string, string[]> = {
   Painter:   ['.png', '.exr', '.tga', '.tif', '.jpg'],
   Mari:      ['.tif', '.exr', '.png', '.tga', '.jpg'],
   ZBrush:    ['.ztl', '.obj', '.fbx'],
+  Blender:   ['.blend', '.usd', '.abc', '.fbx', '.obj', '.glb'],
   // Designer: the format of the graph output maps (.sbsar / .sbs are options).
   Designer:  ['.png', '.exr', '.tif', '.tga', '.jpg'],
   Marvelous: ['.abc', '.obj', '.fbx', '.usd', '.glb', '.zprj'],
@@ -247,6 +248,7 @@ const DCC_PING_KEY: Record<string, string> = {
   Photoshop: 'photoshop',
   Designer:  'substance_designer',
   Marvelous: 'marvelous',
+  Blender:   'blender',
 }
 
 // Designer: one graph = "<package path>::<graph id>", one output = "<graph key>::<output id>".
@@ -796,6 +798,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const [zbrushVersion, setZbrushVersion]     = useState<string | null>(null)
   const [zbrushChecking, setZbrushChecking]   = useState(false)
   const [zbrushPluginInstalled, setZbrushPluginInstalled] = useState<boolean | null>(null)
+  const [blenderScope, setBlenderScope] = useSessionState<'all' | 'selected'>(PUB + 'blenderScope', 'all')
   // Per-format ZBrush export options, rendered via <ExportOptions> in the right
   // panel like Maya/Houdini. Reset to the format defaults when the format changes.
   const [zbrushExportOpts, setZbrushExportOpts] = useSessionState<Record<string, unknown>>(PUB + 'zbrushExportOpts',
@@ -1263,7 +1266,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
   const ANIM_EXTS = ['.abc', '.fbx', '.usd', '.usda', '.usdc']
   // model / rig / look presets are a rest state: no frame range (2026-09-26).
-  const animCapable = (dcc === 'Maya' || dcc === 'Houdini') && ANIM_EXTS.includes(exportExt)
+  const animCapable = (dcc === 'Maya' || dcc === 'Houdini' || dcc === 'Blender') && ANIM_EXTS.includes(exportExt)
     && !(usdPreset && !ANIMATED_PRESETS.has(usdPreset))
   const seqCapable = (dcc === 'Houdini' && !animCapable && !['.hip', '.hiplc', '.hipnc'].includes(exportExt))
     || (dcc === 'Nuke' && exportExt !== '.nk')
@@ -1505,6 +1508,22 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         setZbrushConnected(false)
         setZbrushVersion(null)
         window.electronAPI?.windowMinimize()
+      } else if (dcc === 'Blender') {
+        if (!bridgeStatus.connected) {
+          toast.error(tr('Blender non connecté : installe le bridge (bouton Plug de Blender dans la barre de gauche), puis relance Blender',
+                         'Blender not connected: install the bridge (Plug button of Blender in the left bar), then restart Blender'))
+          return
+        }
+        const res = await api.publishBlender({
+          project_name: project,
+          filename,
+          extension:    exportExt,
+          selected:     blenderScope === 'selected',
+          frames:       animOn ? [frameStart, frameEnd] : undefined,
+          description:  description || undefined,
+          user:         settings?.username ?? undefined,
+        })
+        toast.success(publishedMessage(tr, filename, exportExt, res.version_str))
       } else if (dcc === 'Nuke') {
         if (!bridgeStatus.connected) {
           toast.error(tr('Nuke non connecté : lance le serveur FLUX dans Nuke (menu FLUX)', 'Nuke not connected: start the FLUX server in Nuke (FLUX menu)'))
@@ -1723,7 +1742,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
     project, mode, buildFilename, createNewTokens, dcc,
     exportExt, ropNodePath, isSequence, animRange, animCapable, seqCapable, frameStart, frameEnd, frameStep,
     description, settings?.username, sourcePath, localFiles, autoGroup, txOnly, nameOverride,
-    zbrushConnected, zbrushExportOpts,
+    zbrushConnected, zbrushExportOpts, blenderScope,
     bridgeStatus.connected, nukeExportOpts, psExportOpts, painterOpts, mariOpts, texItems, texChecked,
     designerOpts, designerGraphs, graphChecked, outputChecked, marvelousOpts, marvelousFormats,
     mapRows, mapChecked, mapOpts, painterChannels, channelRows,
@@ -2498,6 +2517,21 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 values={zbrushExportOpts}
                 onChange={(k, v) => setZbrushExportOpts(prev => ({ ...prev, [k]: v }))}
               />
+            </div>
+          )}
+
+          {/* A .blend is always the whole scene. */}
+          {dcc === 'Blender' && exportExt !== '.blend' && (
+            <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
+              <SecTitle>{tr('CONTENU', 'CONTENT')}</SecTitle>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <Pill active={blenderScope === 'all'} style={{ cursor: 'pointer' }}>
+                  <span onClick={() => setBlenderScope('all')}>{tr('Toute la scène', 'Whole scene')}</span>
+                </Pill>
+                <Pill active={blenderScope === 'selected'} style={{ cursor: 'pointer' }}>
+                  <span onClick={() => setBlenderScope('selected')}>{tr('Sélection', 'Selection')}</span>
+                </Pill>
+              </div>
             </div>
           )}
 

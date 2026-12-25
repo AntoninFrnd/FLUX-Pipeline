@@ -48,6 +48,7 @@ SESSION_NAMES: dict[str, tuple[str, ...]] = {
     "Mari": ("mari",),
     "Unreal": ("unrealeditor.exe",),
     "ZBrush": ("zbrush",),
+    "Blender": ("blender",),
 }
 _EXCLUDED = ("hython", "hbatch", "hserver", "mayapy", "mayabatch", "mayabatch", "husk", "hescape", "unrealeditor-cmd")
 

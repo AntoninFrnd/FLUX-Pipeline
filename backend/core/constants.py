@@ -53,6 +53,7 @@ _DEFAULT_PORT_RANGES: dict[str, tuple[int, int]] = {
     "Photoshop": (7060, 8),  # 7060..7067
     "Mari": (7070, 8),  # 7070..7077
     "Unreal": (7080, 8),  # 7080..7087 — FluxBridge plugin of the FLUX host project
+    "Blender": (7090, 8),  # 7090..7097
     "ZBrush": (9876, 8),  # 9876..9883 — flux ZBrush bridge plugin port
     "Houdini": (48884, 8),  # 48884..48891 — flux_houdini_server HTTP port
 }
@@ -65,6 +66,7 @@ DCC_PORT_ENV: dict[str, str] = {
     "SubstanceP": "FLUX_SUBSTANCE_PORT",
     "SubstanceD": "FLUX_DESIGNER_PORT",
     "Mari": "FLUX_MARI_PORT",
+    "Blender": "FLUX_BLENDER_PORT",
 }
 
 
@@ -116,6 +118,7 @@ DCC_COLORS: dict[str, str] = {
     "Photoshop": "#00bcd4",  # cyan
     "Mari": "#c17a3a",  # amber
     "Unreal": "#d0d0d0",  # light grey
+    "Blender": "#5a8fd6",  # light blue, its orange is too close to Houdini
     "disconnected": "#9a9a9a",  # grey
 }
 

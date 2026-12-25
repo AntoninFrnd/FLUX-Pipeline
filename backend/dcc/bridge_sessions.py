@@ -1,17 +1,19 @@
 """The softwares FLUX reaches through a bridge, as flux_work asks for them to save or open a work scene.
 
-Maya and Houdini have their own sessions (dcc.work_sessions): they alone can start a scene on the frames of a shot.
+Maya and Houdini have their own sessions (dcc.work_sessions). With them, only Blender can start a scene on the frames
+of a shot.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path
 from flux_work import SceneSetup, SceneState, Session, SessionError, WorkRef
 
+from dcc.blender.client import BlenderClient
 from dcc.mari.client import MariClient
 from dcc.marvelous.client import marvelous_client
 from dcc.nuke.client import NukeClient
@@ -73,8 +75,17 @@ class BridgeSession:
         _checked(self.bridge.verb({"action": "open", "path": path, "discard": True}, SAVE_TIMEOUT_S))
 
     def new(self, setup: SceneSetup) -> None:
-        """No bridge makes an empty project."""
+        """Most bridges cannot make an empty project."""
         raise SessionError("Cree le projet dans le logiciel, puis sauve-le depuis FLUX")
+
+
+@dataclass(frozen=True)
+class BlenderSession(BridgeSession):
+    """Blender can also start a scene."""
+
+    def new(self, setup: SceneSetup) -> None:
+        """Replace the open scene by the template of the step, or an empty one, with the subject to look at if any."""
+        _checked(self.bridge.verb({"action": "new", **asdict(setup)}, SAVE_TIMEOUT_S))
 
 
 @dataclass(frozen=True)
@@ -157,6 +168,8 @@ def bridge_session(software: str, port: int | None = None) -> Session:
         return BridgeSession(SubstancePainterClient(port), ".spp")
     if software == "substance_designer":
         return BridgeSession(SubstanceDesignerClient(port), ".sbs", replaces_project=False)
+    if software == "blender":
+        return BlenderSession(BlenderClient(port), ".blend")
     if software == "mari":
         return BridgeSession(MariClient(port), ".mra")
     if software == "marvelous":

@@ -1,4 +1,4 @@
-"""Send a project file into the open Painter, Designer, Mari or ZBrush.
+"""Send a project file into the open Painter, Designer, Mari, ZBrush or Blender.
 
 The kind of import follows the extension, so the artist only picks the file. Maya, Houdini, Nuke, Photoshop and
 Marvelous have their own import: they do more than bring a file in.
@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Protocol
 
+from dcc.blender.client import BlenderClient
 from dcc.mari.client import MariClient
 from dcc.substance_designer.client import SubstanceDesignerClient
 from dcc.substance_painter.client import SubstancePainterClient
@@ -26,6 +27,11 @@ _KINDS: dict[str, dict[str, tuple[str, ...]]] = {
     "substance_designer": {"mesh": (".fbx", ".obj", ".abc", *_USD), "bitmap": _IMAGES},
     "mari": {"object": (".obj", ".abc", ".fbx", *_USD), "image": _IMAGES},
     "zbrush": {"mesh": (".obj", ".fbx", ".ply"), "tool": (".ztl",)},
+    "blender": {
+        "mesh": (".fbx", ".obj", ".abc", ".gltf", ".glb", ".ply", ".stl", ".vdb", *_USD),
+        "image": _IMAGES,
+        "scene": (".blend",),
+    },
 }
 
 
@@ -72,4 +78,6 @@ def _bridge(software: str) -> Bridge:
         return SubstanceDesignerClient()
     if software == "mari":
         return MariClient()
+    if software == "blender":
+        return BlenderClient()
     return zbrush_client

@@ -603,6 +603,9 @@ def create_native_import_in_context(file_path: str | Path, *, client: HoudiniCli
         # KineFX divides an FBX by 100 by default: keep the numbers of the file, as abc and obj do.
         if _node.parm("convertunits") is not None:
             _node.parm("convertunits").set(0)
+        # A sequence often starts later than the current frame: outside its frames the node is empty, not in error.
+        if "$F" in {file_str!r} and _node.parm("missingframe") is not None:
+            _node.parm("missingframe").set("empty")
         _set = False
         for _pn in {candidates}:
             if _pn and _node.parm(_pn) is not None:

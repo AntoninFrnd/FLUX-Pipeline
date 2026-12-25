@@ -217,6 +217,16 @@ export interface ZBrushPublishPayload {
   user?:          string
 }
 
+export interface BlenderPublishPayload {
+  project_name: string
+  filename:     string
+  extension:    string
+  selected:     boolean
+  frames?:      [number, number]
+  description?: string
+  user?:        string
+}
+
 export interface ZBrushPublishResult {
   ok:          boolean
   path:        string

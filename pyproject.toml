@@ -62,6 +62,7 @@ paths = [
     "backend/dcc/marvelous",
     "backend/dcc/zbrush",
     "backend/dcc/mari",
+    "backend/dcc/blender",
     "backend/dcc/houdini/houdini_import.py",
     "backend/dcc/houdini/autostart.py",
     "backend/dcc/houdini/houdini_export.py",

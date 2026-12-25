@@ -1,7 +1,7 @@
 // DccLogo.tsx - software marks for the launcher, the Publisher and the status bar.
 // Maya, Houdini, Nuke and Photoshop are the official marks (path data from Simple Icons,
 // CC0, simpleicons.org). Mari, ZBrush, Marvelous and Tractor use FLUX-drawn marks. Painter,
-// Designer and Unreal have no mark yet: they get a monogram tile in the same weight. Every mark is drawn in currentColor so the
+// Designer, Unreal and Blender have no mark yet: they get a monogram tile in the same weight. Every mark is drawn in currentColor so the
 // caller tints it (accent by default).
 
 import type { CSSProperties } from 'react'
@@ -23,11 +23,12 @@ const DRAWN: Record<string, string> = {
 }
 
 // Monogram tiles: Adobe Substance style (rounded square, two letters) for Painter and
-// Designer, a ring for Unreal.
+// Designer, a ring for Unreal and Blender.
 const MONOGRAM: Record<string, { text: string; shape: 'square' | 'ring' }> = {
   substance_painter:  { text: 'Pt', shape: 'square' },
   substance_designer: { text: 'Ds', shape: 'square' },
   unreal:             { text: 'UE', shape: 'ring' },
+  blender:            { text: 'Bl', shape: 'ring' },
 }
 
 // Display names used by the Publisher / Shelf (SoftwareSelector) -> launcher keys.
@@ -35,7 +36,7 @@ const NAME_TO_KEY: Record<string, string> = {
   maya: 'maya', houdini: 'houdini', nuke: 'nuke', photoshop: 'photoshop',
   painter: 'substance_painter', designer: 'substance_designer',
   'substance painter': 'substance_painter', 'substance designer': 'substance_designer',
-  mari: 'mari', zbrush: 'zbrush', marvelous: 'marvelous', 'marvelous designer': 'marvelous',
+  mari: 'mari', zbrush: 'zbrush', blender: 'blender', marvelous: 'marvelous', 'marvelous designer': 'marvelous',
   unreal: 'unreal', 'unreal engine': 'unreal',
 }
 

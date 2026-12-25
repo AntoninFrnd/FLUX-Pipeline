@@ -24,6 +24,7 @@ import type {
   PublishDestination,
   PublishResult,
   Settings,
+  BlenderPublishPayload,
   ZBrushPublishPayload,
   ZBrushPublishResult,
 } from '../types'
@@ -644,6 +645,9 @@ export const api = {
   cancelZBrush: () =>
     apiCall<{ cancelled: boolean }>('POST', '/dcc/zbrush/cancel'),
 
+  publishBlender: (payload: BlenderPublishPayload) =>
+    apiCall<ZBrushPublishResult>('POST', '/dcc/blender/publish', payload),
+
   // Nuke — publish acts on the selected node: FLUX builds a Write with the chosen
   // options, renders it into the versioned layout, removes it (.nk = scriptSaveAs).
   publishNuke: (payload: {
@@ -782,7 +786,7 @@ export const api = {
     apiCall<{ ok: boolean; project: string; path?: string; formats: string[];
               patterns?: number | null; avatars?: number | null }>(
       'GET', '/dcc/marvelous/info', undefined, 25000),
-  // A model or an image into the open Painter, Designer, Mari or ZBrush.
+  // A model or an image into the open Painter, Designer, Mari, ZBrush or Blender.
   importInBridge: (project_name: string, rel_path: string, software: string) =>
     apiCall<{ ok: boolean }>('POST', '/dcc/import-file', { project_name, rel_path, software }, 1800000),
   // Import a project file into the open Marvelous scene (Folder Manager "Ouvrir dans").

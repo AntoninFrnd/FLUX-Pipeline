@@ -955,6 +955,7 @@ forbidden_modules =
     dcc.flux_client
     dcc.bridge_import
     dcc.bridge_sessions
+    dcc.blender
     dcc.flux_window
     dcc.houdini
     dcc.json_bridge

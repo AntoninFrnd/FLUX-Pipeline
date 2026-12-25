@@ -35,6 +35,11 @@ const STEPS: Record<string, readonly Text[]> = {
      'Pick your tool, then click "Export FLUX" in the FLUX menu of ZBrush.'],
     ["ZBrush attend FLUX : publie d'ici, il se libère ensuite.", 'ZBrush waits for FLUX: publish from here, it is released after.'],
   ],
+  Blender: [
+    ['Rien à sélectionner : toute la scène est publiée. Pour un seul objet, sélectionne-le et choisis « Sélection » ici.',
+     'Nothing to select: the whole scene is published. For one object, select it and pick "Selection" here.'],
+    ['Pour une animation, active « Animation » ici et donne les frames.', 'For an animation, turn on "Animation" here and give the frames.'],
+  ],
   Nuke: [
     ["Sélectionne le node à sortir : FLUX crée le Write, rend et l'enlève.",
      'Select the node to output: FLUX makes the Write, renders and removes it.'],
