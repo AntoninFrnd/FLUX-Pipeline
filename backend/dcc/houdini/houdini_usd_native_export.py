@@ -198,6 +198,8 @@ def _import_character(chosen: list[_Node], is_animated: bool, lops: _Node, sops:
         raise NativeUsdError("export one character at a time")
     character = chosen[0]
     rest_geometry = _copy_output(character, 0, sops)
+    if rest_geometry.geometry().findPrimAttrib("path") is not None:
+        rest_geometry = _name_after_path(rest_geometry)
     capture_pose = _copy_output(character, 1, sops)
 
     # The rig never carries the motion of the scene.
@@ -232,6 +234,24 @@ def _copy_output(node: _Node, output: int, sops: _Node) -> _Node:
     code = f"geo = hou.pwd().geometry()\ngeo.clear()\ngeo.merge(hou.node({node.path()!r}).geometry({output}))\n"
     copy.parm("python").set(code)
     return copy
+
+
+def _name_after_path(geometry: _Node) -> _Node:
+    """A SOP where `name` holds the `path` of each part.
+
+    The geometry import reads both attributes, the character import only `name`: without it, every part of the
+    character lands in one mesh.
+    """
+    renamed = geometry.parent().createNode("python")
+    renamed.setInput(0, geometry)
+    renamed.parm("python").set(
+        "geo = hou.pwd().geometry()\n"
+        "names = [path.lstrip('/') for path in geo.primStringAttribValues('path')]\n"
+        "if geo.findPrimAttrib('name') is None:\n"
+        "    geo.addAttrib(hou.attribType.Prim, 'name', '')\n"
+        "geo.setPrimStringAttribValues('name', names)\n"
+    )
+    return renamed
 
 
 def _set_stage_metrics(source: _Node, meters_per_unit: float) -> _Node:
