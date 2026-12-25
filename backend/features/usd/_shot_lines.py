@@ -32,6 +32,8 @@ SEQUENCE_DECOR = "sequence/layout"
 
 # The step where each department of the shot publishes. Who wins over whom is `SHOT_ORDER` of the brick.
 STEPS = {
+    # What the render artist adds or moves, a light for instance, over every other department.
+    "render": "render",
     "lighting": "light",
     "fx": "fx",
     "simulation": "cfx",
@@ -44,7 +46,7 @@ ELEMENT_DEPARTMENTS = frozenset({"fx", "simulation", "animation"})
 # The camera has a task of its own in the layout step: fixing it does not publish the layout again.
 _CAMERA = "camera"
 
-# The render settings of a shot, written by FLUX: no department publishes them.
+# The render settings of a shot, written by FLUX, apart from what the render step publishes.
 PRODUCT_RENDER = "render"
 
 

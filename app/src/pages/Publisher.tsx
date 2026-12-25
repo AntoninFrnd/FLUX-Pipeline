@@ -907,7 +907,10 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   }, [])
   const usdContribution = mode === 'asset' ? usdDepartments[sel.step] : usdShotDepartments[sel.step]
   // FLUX writes the layered USD by default for a step that has a department.
-  const usdLayers = (fluxWriter ?? !!usdContribution) && !!usdContribution
+  // In a shot, Houdini writes the lights and the cameras itself: the chosen node, below its last Layer Break.
+  const isHoudiniNode = dcc === 'Houdini' && mode === 'shot' && sel.step !== 'anim'
+  const usdLayers = (fluxWriter ?? !!usdContribution) && !!usdContribution && !isHoudiniNode
+  const isPresetChosen = usdLayers || (isHoudiniNode && !!usdContribution && fluxWriter !== false)
   const usdInclude = usdContribution?.include
     ?? { geo: true, skel: true, anim: true, weights: true, uv: true }
   // USD preset FLUX writes for this task (ADR 0034): its own options, its own listing.
@@ -1448,11 +1451,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         if (department === 'anim') { await publishElements('houdini', selected); return }
         if (department) { await publishDepartment('houdini', department, selected); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
-          // The cameras and the lights of a shot are named after their step.
-          const assetName = mode === 'shot' ? sel.step : formatToken(sel.name)
           const res = await api.exportHoudiniLightUsd({
             project_name: project,
-            asset:        assetName,
+            asset:        formatToken(sel.name),
             filename,
             fmt:          exportExt.replace('.', ''),
             frame_start:  animOn ? frameStart : undefined,
@@ -2351,7 +2352,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {presetEntries(mode === 'asset' ? usdDepartments : usdShotDepartments).map(([task, info]) => (
                   <Pill key={task}
-                    active={usdLayers && sel.step === task
+                    active={isPresetChosen && sel.step === task
                       && ['.usd', '.usda', '.usdc'].includes(exportExt)}
                     style={{ cursor: 'pointer' }}>
                     <span title={tr(info.what, info.whatEn ?? info.what)}
@@ -2364,7 +2365,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                   </Pill>
                 ))}
                 {/* custom: the DCC writes the file with every one of its USD options. */}
-                <Pill active={!usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)} style={{ cursor: 'pointer' }}>
+                <Pill active={!isPresetChosen && ['.usd', '.usda', '.usdc'].includes(exportExt)} style={{ cursor: 'pointer' }}>
                   <span title={tr(`${dcc} écrit le fichier avec toutes ses options d'export USD (animation comprise)`, `${dcc} writes the file with all of its USD export options (animation included)`)}
                     onClick={() => { setExportExt('.usd'); setFluxWriter(false) }}>
                     custom

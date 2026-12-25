@@ -23,7 +23,7 @@ export const TILE_SIZES: Record<TileSize, { col: number; folder: number; file: n
   lg: { col: 116, folder: 58, file: 50, font: 12, gap: 6 },
 }
 
-export interface ExplorerItem { name: string; isDir: boolean; legacy?: boolean }
+export interface ExplorerItem { name: string; isDir: boolean; legacy?: boolean; outside?: string[] }
 
 export const USD_EXTS = new Set(['.usd', '.usda', '.usdc', '.usdz'])
 

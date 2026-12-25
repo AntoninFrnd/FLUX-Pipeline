@@ -108,9 +108,7 @@ class WholeShotTests(ShotTestCase):
         casting = self.folder / "casting"
         self.assertEqual(sorted(os.listdir(casting)), ["asset_hero.usda", "asset_lamp.usda", "set_street.usda"])
         hero = Sdf.Layer.OpenAsAnonymous(str(casting / "asset_hero.usda"))
-        self.assertEqual(
-            list(hero.GetExternalReferences()), ["../../../../../assets/char/hero/usd/asset_hero.usda"]
-        )
+        self.assertEqual(list(hero.GetExternalReferences()), ["../../../../../assets/char/hero/usd/asset_hero.usda"])
         for number in (1, 2, 3):
             self.assertEqual(point_count(self.prim(f"/assets/char/hero0{number}")), 3)
 
@@ -170,6 +168,22 @@ class TaskTests(ShotTestCase):
         self.publish_shot(effect("spark01"), "fx", "sparks", "spark01")
         self.assertEqual(self.assemble(), [])
         self.assertTrue(self.prim("/fx/smoke01/ball") and self.prim("/fx/spark01/ball"))
+
+    def test_a_department_may_publish_a_light_of_its_own(self) -> None:
+        body = 'def Scope "fx" {\ndef Xform "boom01" {\ndef Sphere "ball" {}\n}\n}\ndef Scope "lights" {\ndef SphereLight "%s" {}\n}'
+        self.publish_shot(layer(body % "flash", "fx"), "fx", "fx", "boom01")
+        self.publish_shot(layer('def Scope "lights" {\ndef SphereLight "glow" {}\n}', "fx"), "fx", "glow", "glow")
+        self.assemble()
+        self.assertTrue(self.prim("/fx/boom01/ball") and self.prim("/lights/flash"))
+        self.assertTrue(self.prim("/lights/glow"))
+
+    def test_the_render_moves_a_light_and_adds_one(self) -> None:
+        key = 'def Scope "lights" {\n%s SphereLight "key" {\nfloat inputs:intensity = %d\n}\n%s}'
+        self.publish_shot(layer(key % ("def", 1, ""), "light"), "lighting", "lighting")
+        self.publish_shot(layer(key % ("over", 7, 'def SphereLight "rim" {}\n'), "render"), "render", "render")
+        self.assemble()
+        self.assertEqual(self.prim("/lights/key").GetAttribute("inputs:intensity").Get(), 7)
+        self.assertTrue(self.prim("/lights/rim"))
 
     def test_element_inside_a_decor(self):
         set_assembly_copies(self.project, "street", (DecorCopy("lamp01", "lamp"),))

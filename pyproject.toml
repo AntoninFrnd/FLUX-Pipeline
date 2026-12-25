@@ -139,6 +139,7 @@ paths = [
     "backend/features/usd/decor_edit.py",
     "backend/features/usd/department_file.py",
     "backend/features/usd/department_versions.py",
+    "backend/features/usd/outside_department.py",
     "backend/features/usd/project_kit.py",
     "backend/features/usd/reassembly.py",
     "backend/features/usd/shot_assembly.py",

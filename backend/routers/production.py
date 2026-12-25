@@ -201,6 +201,9 @@ def _attach_publish_comments(project_path: Path, publishes_by_step: dict[str, li
                 ver = _VERSION_IN_FILE.search(fname)
                 exact = _log_of_publish(logs, ev, ver.group(1) if ver else None)
                 # No match: leave it unset rather than borrow another version's note.
+                note = exact if ver else exact or logs[0]
+                if note and note.get("outside") and Path(fname).suffix in (".usd", ".usda", ".usdc"):
+                    ev["outside"] = note["outside"]
                 desc = (
                     (exact or {}).get("modification", "") if ver else (exact or logs[0]).get("modification", "")
                 ) or ""
