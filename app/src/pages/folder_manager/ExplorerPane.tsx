@@ -11,7 +11,7 @@ import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Copy, Lock, Plus, Search, X } from 'lucide-react'
 import { NewProjectDialog } from '../Production/CreateMenu'
-import { carriesFiles, droppedItems } from '../../lib/droppedFiles'
+import { allowFileDrop, carriesFiles, droppedItems } from '../../lib/droppedFiles'
 import { api } from '../../api/client'
 import type { FluxEntityTokens, LoadTargets } from '../../api/client'
 import { TaskFolderDialog } from '../../components/shared/TaskFolderDialog'
@@ -550,7 +550,8 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
   }
 
   const acceptDrag = (e: React.DragEvent): boolean => {
-    const fromWindows = !fm.dragRef.current && carriesFiles(e)
+    const fromWindows = carriesFiles(e)
+    if (fromWindows) fm.dragRef.current = null   // left by a drag whose view closed before its end
     if (nav.kind !== 'inside' || (!fm.dragRef.current && !fromWindows)) return false
     e.preventDefault()
     e.dataTransfer.dropEffect = fromWindows || e.ctrlKey ? 'copy' : 'move'
@@ -574,9 +575,16 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
 
   // Dropping on the view itself = into the folder it shows (from another view or from Windows).
   const fromOtherPlace = (e: React.DragEvent) => {
+    if (carriesFiles(e)) return true
     const p = fm.dragRef.current
-    if (!p) return carriesFiles(e)
+    if (!p) return false
     return nav.kind === 'inside' && !(p.project === nav.project && sameSub(p.subpath, nav.subpath))
+  }
+
+  const askForProject = (e: React.DragEvent) => {
+    if (!carriesFiles(e)) return
+    e.preventDefault()
+    toast.info(trNow('Ouvre un projet, puis dépose dedans', 'Open a project, then drop inside it'))
   }
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -722,9 +730,9 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
       <div
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, outline: dragOverPane ? '1px dashed var(--rule-3)' : 'none', outlineOffset: -3 }}
         onClick={() => { if (searchResults === null) setSelectedNames(new Set()) }}
-        onDragOver={e => { if (fromOtherPlace(e) && acceptDrag(e) && !dragOverPane) setDragOverPane(true) }}
+        onDragOver={e => { if (nav.kind !== 'inside') { allowFileDrop(e); return } if (fromOtherPlace(e) && acceptDrag(e) && !dragOverPane) setDragOverPane(true) }}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOverPane(false) }}
-        onDrop={e => { setDragOverPane(false); if (fromOtherPlace(e) && nav.kind === 'inside') dropInto(e, nav.subpath) }}
+        onDrop={e => { setDragOverPane(false); if (nav.kind !== 'inside') askForProject(e); else if (fromOtherPlace(e)) dropInto(e, nav.subpath) }}
       >
         {searchResults !== null ? (
           <>

@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { api } from '../../api/client'
 import { useSessionState } from '../../hooks/useSessionState'
 import { useTr } from '../../i18n'
-import { carriesFiles, droppedItems } from '../../lib/droppedFiles'
+import { allowFileDrop, droppedItems } from '../../lib/droppedFiles'
 import { moveTreeFocus } from '../../lib/treeKeys'
 import { useFolderManager, type NavLevel } from './shared'
 
@@ -105,7 +105,8 @@ function useFolderDrop(project: string, subpath: string[]) {
   const [over, setOver] = useState(false)
 
   const onDragOver = (e: React.DragEvent) => {
-    if (!fm.dragRef.current && !carriesFiles(e)) return
+    if (allowFileDrop(e)) fm.dragRef.current = null   // left by a drag whose view closed before its end
+    else if (!fm.dragRef.current) return
     e.preventDefault()
     setOver(true)
   }

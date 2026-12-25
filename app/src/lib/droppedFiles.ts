@@ -6,6 +6,14 @@ export function carriesFiles(e: DragEvent): boolean {
   return e.dataTransfer.types.includes('Files')
 }
 
+/** Lets the page take the dragged files, copied and never moved from where they are. False when none is dragged. */
+export function allowFileDrop(e: DragEvent): boolean {
+  if (!carriesFiles(e)) return false
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'copy'
+  return true
+}
+
 export interface Dropped {
   paths: string[]            // what was dropped, folders kept as folders; empty outside the FLUX app
   files: Promise<string[]>   // every file, the content of the folders included

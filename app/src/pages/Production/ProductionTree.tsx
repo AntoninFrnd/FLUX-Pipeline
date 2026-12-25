@@ -11,6 +11,7 @@ import type { Selection } from './Production'
 import { productionRowGroups } from './tableRows'
 import { trackingLocked, type TrackingEntity } from './tracking'
 import { assetTreeTypes, moveToGroup } from './treeGroups'
+import { entityDropTarget, useTaskDrop } from './useTaskDrop'
 
 export function ProductionTree({ project, state, setState, selection, onOpen, onEditGroup }: {
   project: string
@@ -22,6 +23,7 @@ export function ProductionTree({ project, state, setState, selection, onOpen, on
 }) {
   const { tr } = useTr()
   const profile = useProfile(project)
+  const { dropZone } = useTaskDrop(project)
   const [closed, setClosed] = useSessionState<string[]>('prod.tree.closed', [])
   const [dragged, setDragged] = useState<string | null>(null)
 
@@ -36,7 +38,7 @@ export function ProductionTree({ project, state, setState, selection, onOpen, on
   const row = (kind: 'shot' | 'asset', entity: TrackingEntity) => {
     const active = selection.kind === kind && selection.id === entity.id
     return (
-      <button key={entity.id} className={active ? 'tree-row active' : 'tree-row'} aria-current={active || undefined} title={entity.name}
+      <button key={entity.id} {...dropZone(entityDropTarget(state, entity))} className={active ? 'tree-row active' : 'tree-row'} aria-current={active || undefined} title={entity.name}
         draggable={kind === 'asset' && !trackingLocked(state, entity)}
         onDragStart={() => setDragged(entity.id)} onDragEnd={() => setDragged(null)}
         onClick={() => onOpen({ kind, id: entity.id })}>

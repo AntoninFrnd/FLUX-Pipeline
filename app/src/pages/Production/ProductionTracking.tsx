@@ -31,6 +31,7 @@ import { visibleDepartments } from '../../lib/workProfiles'
 import { emptyTaskSelection, pruneTaskSelection, selectProductionTask, taskSelectionKey, trackingCellTasks, type TaskActionTarget } from './taskSelection'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/shared/ui'
 import { lastVersion } from './taskPublishes'
+import { entityDropTarget, useTaskDrop } from './useTaskDrop'
 import './tracking.css'
 
 interface Props {
@@ -54,6 +55,7 @@ const LS_SORT_DEADLINE_MINE = 'flux.production.sort.deadlineMine'
 
 export function ProductionTracking({ project, mode, state, setState, selection, setSelection, onOpenDetail, publishesByTask, onEdit, onNew, onSettings, onOpenEntity, onlyEntityId, loading }: Props) {
   const [query, setQuery] = useState('')
+  const { dropZone } = useTaskDrop(project)
   const [filter, setFilter] = useProductionShow(project, mode, onlyEntityId)
   const profile = useProfile(project)
   const [sort, setSort] = useState<DepartmentSort>(null)
@@ -232,7 +234,8 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           const entryTask = taskToOpen(entity)
           const openSubtask = expanded && subRows.find(row => isOpen(entity, row.task, row.subtask))
           const panelRow = expanded && openTask.panel && <TaskPanelRow key="panel" columns={columnCount} zoom={zoom}>{openTask.panel}</TaskPanelRow>
-          return <Fragment key={entity.id}><tr data-selected={isSelected || undefined} data-open={(panelRow && !openSubtask) ? true : undefined}>
+          const dropOn = (task?: ProductionStep, subtask = '') => dropZone(entityDropTarget(state, entity, task, subtask))
+          return <Fragment key={entity.id}><tr {...dropOn()} data-selected={isSelected || undefined} data-open={(panelRow && !openSubtask) ? true : undefined}>
             <td className="tracking-identity"><div className="tracking-name-cell">
               <button className="tracking-row-expand" disabled={!expanded && !entryTask} aria-expanded={expanded}
                 aria-label={`${expanded ? t('prod.table.collapse') : t('prod.table.expand')} ${entity.name}`}
@@ -252,7 +255,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
             {departments.map(dep => {
               const visible = trackingCellTasks(state, entity, dep, filter.kind === 'mine', username)
               const blocked = blockers(state, entity, dep, allDepartments)
-              return <td key={dep.id} className="tracking-status-cell" onClick={event => {
+              return <td key={dep.id} {...dropOn(visible.length === 1 ? visible[0] : undefined)} className="tracking-status-cell" onClick={event => {
                 if (!event.currentTarget.contains(event.target as Node) || (event.target as HTMLElement).closest('button')) return
                 const additive = event.ctrlKey || event.metaKey
                 if (!additive && !event.shiftKey) setTaskSelection(emptyTaskSelection())
@@ -263,7 +266,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
                 const version = lastVersion(publishesByTask[`${entity.id}|${task.id}`])
                 const taskKey = taskSelectionKey({ entity, task })
                 const taskSelected = selectedKeys.has(taskKey)
-                return <div key={task.name} className="tracking-task-slot" data-task-selected={taskSelected || undefined} data-open={isOpen(entity, task) || undefined}
+                return <div key={task.name} {...dropOn(task)} className="tracking-task-slot" data-task-selected={taskSelected || undefined} data-open={isOpen(entity, task) || undefined}
                   onMouseDownCapture={event => { if (event.button === 0 && event.shiftKey) { event.preventDefault(); dragSelect.current = { moved: false, start: taskKey, base: taskSelection.keys } } }}
                   onMouseEnter={() => dragTo(taskKey)}>
                   <div className="tracking-task-meta">{visible.length > 1 && <span className="tracking-muted">{task.name}</span>}
@@ -288,7 +291,7 @@ export function ProductionTracking({ project, mode, state, setState, selection, 
           {!openSubtask && panelRow}
           {expanded && subRows.map(row => {
             const editable = !trackingLocked(state, entity) || entity.steps.some(own => own.name === row.task.name)
-            return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr className="tracking-subtask-row" data-open={(panelRow && row === openSubtask) ? true : undefined}>
+            return <Fragment key={`${entity.id}|${row.task.name}|${row.subtask}`}><tr {...dropOn(row.task, row.subtask)} className="tracking-subtask-row" data-open={(panelRow && row === openSubtask) ? true : undefined}>
               <td className="tracking-identity"><div className="tracking-subtask-name"><span className="tracking-muted">{row.task.name}</span><span>{row.subtask}</span></div></td>
               {otherColumns > 0 && <td colSpan={otherColumns} />}
               {departments.map(dep => <td key={dep.id} className="tracking-status-cell">{dep.id === row.departmentId &&

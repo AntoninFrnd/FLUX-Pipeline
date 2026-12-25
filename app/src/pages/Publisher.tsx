@@ -4,7 +4,7 @@ import { Trash2, FolderOpen, X, RefreshCw, ChevronRight, ChevronDown, Info, Rota
 import { SoftwareSelector } from '../components/shared/SoftwareSelector'
 import { ExpandPicker } from '../components/shared/ExpandPicker'
 import { ProjectPicker } from '../components/shared/ProjectPicker'
-import { carriesFiles, droppedFilePaths } from '../lib/droppedFiles'
+import { allowFileDrop, carriesFiles, droppedFilePaths } from '../lib/droppedFiles'
 import type { PublishPrefill } from '../lib/folderDrop'
 import { ConnectionPill } from '../components/shared/ConnectionPill'
 import { Btn, SecTitle, Pill, Select, SelectTrigger, SelectContent, SelectItem, Popover, PopoverTrigger, PopoverContent } from '../components/shared/ui'
@@ -2037,7 +2037,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
-      onDragOver={e => { if (carriesFiles(e)) e.preventDefault() }}
+      onDragOver={allowFileDrop}
       onDrop={e => { if (carriesFiles(e)) { e.preventDefault(); void publishDropped(e) } }}>
 
       {/* Toolbar: software (expand picker), project, connection. No page title (ADR 0044). */}
