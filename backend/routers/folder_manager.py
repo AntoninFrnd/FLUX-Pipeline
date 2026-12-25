@@ -456,7 +456,7 @@ class ItemPatch(BaseModel):
     subpath: str  # current parent, relative from project root
     name: str  # current item name
     new_name: str = ""  # desired new name  (empty = keep)
-    new_subpath: str = ""  # desired new parent (empty = keep)
+    new_subpath: str | None = None  # desired new parent: "" = project root, None = keep
 
 
 @router.patch("/items")
@@ -473,7 +473,7 @@ async def patch_item(req: ItemPatch) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"Introuvable : {req.name}")
 
     new_name = req.new_name.strip() or req.name
-    new_subpath = req.new_subpath.strip() if req.new_subpath.strip() != "" else req.subpath
+    new_subpath = req.subpath if req.new_subpath is None else req.new_subpath.strip()
     dst_path = (project_path / new_subpath / new_name) if new_subpath else (project_path / new_name)
 
     # A locked item cannot be MOVED (parent change). Pure rename stays allowed.
@@ -830,20 +830,21 @@ async def delete_item(req: ItemDelete) -> dict[str, Any]:
         raise HTTPException(status_code=423, detail=f"Élément verrouillé : {req.name}")
 
     loop = asyncio.get_running_loop()
+    archived_as = None  # where Ctrl+Z finds it again
     try:
         if archived:
             # force_remove clears read-only bits first: archived publishes are often
             # read-only, so a plain rmtree/unlink fails with WinError 5 on Windows.
             await loop.run_in_executor(None, lambda: force_remove(item_path))
         else:
-            await loop.run_in_executor(None, lambda: archive_folder(project_path, rel))
+            archived_as = await loop.run_in_executor(None, lambda: archive_folder(project_path, rel))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     log.info("%s %s", "Deleted" if archived else "Archived", item_path)
-    return {"deleted": req.name}
+    return {"deleted": req.name, "archived_as": archived_as}
 
 
 # ── Houdini backups cleaning (Disque page) ─────────────────────────

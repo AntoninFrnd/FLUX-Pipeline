@@ -9,6 +9,7 @@ import { OpenInMenu, projectRelPath } from '../../components/shared/OpenInMenu'
 import { useTr } from '../../i18n'
 import type { EntityRef } from '../../lib/contracts'
 import type { ProductionPublish } from '../../types'
+import type { FavoriteOpenTarget } from './Production'
 import { problemText, STATE_COLOR, stateWord } from '../usd/assemblyText'
 
 const USD_FILE = /\.usd[ac]?$/i
@@ -68,6 +69,10 @@ export function TaskUsd({ entity, usd, publishes }: { entity: EntityRef; usd: Us
   const layer = publishes.find(publish => USD_FILE.test(publish.file))
   const loaded = (assembly?.lines ?? []).filter(line => line.version)
 
+  const openAssembly = () => {
+    const target: FavoriteOpenTarget = { project: entity.project, type: '', name: entity.name, step: 'ASSEMBLY' }
+    navigate('/production', { state: { openFavorite: target } })
+  }
   const assemble = async () => {
     setBusy(true)
     await usd.assemble()
@@ -85,8 +90,8 @@ export function TaskUsd({ entity, usd, publishes }: { entity: EntityRef; usd: Us
             ? <button type="button" className="task-btn" disabled={busy} onClick={() => void assemble()}>
                 {busy ? tr('Assemblage…', 'Assembling…') : tr('Réassembler', 'Assemble again')}
               </button>
-            : <button type="button" className="task-btn" onClick={() => navigate('/usd', { state: { openUsd: entity.name } })}>
-                {tr('Ouvrir l’USD Assembler', 'Open the USD Assembler')}
+            : <button type="button" className="task-btn" onClick={openAssembly}>
+                {tr('Ouvrir l’assemblage', 'Open the assembly')}
               </button>}
         </div>
         {assembly?.waiting.map(problem => <p key={`${problem.code}|${problem.where}`} className="task-warn">{problemText(tr, problem)}</p>)}

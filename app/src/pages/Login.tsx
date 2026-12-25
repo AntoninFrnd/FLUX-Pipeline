@@ -1,6 +1,6 @@
 // Login.tsx — popover de sélection d'utilisateur (déclenché depuis la TitleBar).
 // Créer / renommer / supprimer les artistes : Paramètres > Projet > Artistes ; son propre
-// compte : Paramètres > User. Le champ de création ne reste ici que si aucun artiste n'existe.
+// compte : Paramètres > Utilisateur. Le champ de création ne reste ici que si aucun artiste n'existe.
 
 import { useEffect, useState } from 'react'
 import { Lock, UserPlus, X } from 'lucide-react'

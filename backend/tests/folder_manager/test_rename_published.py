@@ -54,6 +54,14 @@ class RenamePublished(unittest.TestCase):
         self.assertEqual(answer.status_code, 409)
         self.assertFalse((self.project / "assets/prop").exists())
 
+    def test_a_deleted_file_comes_back_even_at_the_project_root(self) -> None:
+        self._write("notes.txt")
+        body = {"project": "PROJ", "subpath": "", "name": "notes.txt"}
+        archived = self.client.request("DELETE", "/folder/items", json=body).json()["archived_as"]
+        self.assertFalse((self.project / "notes.txt").exists())
+        self.assertEqual(self._patch(archived, new_subpath="").status_code, 200)
+        self.assertTrue((self.project / "notes.txt").exists())
+
     def test_a_folder_without_publish_is_renamed(self) -> None:
         self._write("assets/char/cat/model/main/work/w001/cat_w001.ma")
         (self.project / "assets/char/cat/model/main/v001").mkdir()

@@ -20,7 +20,7 @@ Version par projet : `launch_dcc` lit `software_versions` du project.json du pro
 projet). Absente du poste : `VersionNotInstalledError`, rien n'est lance, les routes repondent `missing_version` et
 `installed`. `find_next_to` et `resolve_exe` (sbscooker) suivent la meme version et levent la meme erreur. Une install
 sans version dans son dossier (Painter, Designer, Marvelous) prend celle des proprietes de l'exe. Sans choix : exe de la
-config, puis la plus recente. `find_dcc_exe` ne remplace jamais un exe choisi valide.
+config, puis la plus recente. La detection se refait a chaque demande, rien n'est enregistre sauf un exe choisi a la main.
 
 Lancement : `start "" "<exe>" ...` (cmd, chaque argument cite et verifie, S4) pour que fermer FLUX ne tue pas le DCC.
 Un Maya / Houdini lance sans scene demarre sur 1001-1050 (script en ligne de commande + `FLUX_FRAME_START/END`, rien a

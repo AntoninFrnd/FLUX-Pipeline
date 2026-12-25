@@ -48,11 +48,12 @@ export interface FindResult {
 export interface Clip { op: 'copy' | 'cut'; project: string; subpath: string[]; items: ExplorerItem[] }
 
 // Reversible file operations, for Ctrl+Z. One user action pushes one UndoOp
-// (which may bundle several items). Delete is destructive → never recorded.
+// (which may bundle several items). Emptying the ARCHIVE is final → never recorded.
 export type UndoAction =
   | { kind: 'move';   project: string; fromSub: string[]; toSub: string[]; name: string }
   | { kind: 'rename'; project: string; sub: string[]; oldName: string; newName: string }
   | { kind: 'copy';   project: string; sub: string[]; name: string }   // undo = delete the created copy
+  | { kind: 'delete'; project: string; sub: string[]; name: string; archivedAs: string }
 export interface UndoOp { label: string; actions: UndoAction[] }
 
 // Items being dragged, shared by every view so a drop can land in another one.

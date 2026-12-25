@@ -25,7 +25,7 @@ import {
   TILE_SIZES, USD_EXTS, currentItemKey, resolveOpenPath, sameNav, savedKey, trNow, useFolderManager,
 } from './shared'
 import { useTr } from '../../i18n'
-import type { ExplorerItem, FindResult, NavLevel, PaneReport } from './shared'
+import type { ExplorerItem, FindResult, NavLevel, PaneReport, UndoAction } from './shared'
 
 interface CtxMenu { x: number; y: number; items: ExplorerItem[] }
 
@@ -428,15 +428,18 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
     if (nav.kind !== 'inside') return
     setDeleteConfirm(null)
     setDeleteError('')
+    const actions: UndoAction[] = []
     try {
       for (const item of targets) {
-        await api.deleteItem(nav.project, nav.subpath, item.name)
+        const { archived_as: archivedAs } = await api.deleteItem(nav.project, nav.subpath, item.name)
+        if (archivedAs) actions.push({ kind: 'delete', project: nav.project, sub: nav.subpath, name: item.name, archivedAs })
         fm.forgetSaved([currentItemKey(item, nav)], true)
       }
       setSelectedNames(new Set())
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : trNow('Erreur lors de la suppression', 'Delete failed'))
     } finally {
+      if (actions.length > 0) fm.pushUndo({ label: trNow(`suppression de ${actions.length} élément(s)`, `delete of ${actions.length} item(s)`), actions })
       fm.bumpFs()
     }
   }, [nav, fm])

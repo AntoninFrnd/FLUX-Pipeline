@@ -24,7 +24,7 @@ Composants communs : `Sidebar`, `TitleBar` (tiroir console), `StatusBar` (DCC co
 * `Sidebar` Launcher : le choix de l'instance se fait dans le menu du logiciel (coche, fermer, Deconnecter pour Maya / Houdini ; une seule = connectee seule, plusieurs sans choix = pas de cible ; regles `lib/activeInstance.ts`, tests `active-instance.test.cjs`, 2026-11-06). Le Publisher l'affiche et refuse de publier sans choix valide. Mode compact par defaut. Lancer reste visible ; chemin, bridge, Photoshop et
   New Scene au survol / focus et dans le clic droit de la ligne (aussi touche Menu / Shift+F10,
   Entree lance). Restent toujours visibles : chemin manquant, Maya bloque, plusieurs instances,
-  chargements. "Auto-detecter" n'apparait que s'il manque un chemin. Mode complet par profil.
+  chargements. Les logiciels installes sont trouves seuls. Mode complet par profil.
 * `SoftwareSelector` : `isVisible` replie derriere `+N` les logiciels non actives par l'utilisateur
   (le logiciel actif reste affiche). Utilise par Publisher et Shelf Manager.
 * `TitleBar` / Parametres : resume du profil actif (et "modifie"), couleurs de console repliees.

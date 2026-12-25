@@ -1,0 +1,47 @@
+flux_flow: 2
+name: example_images_semaine
+label: "Exemple : images de la semaine"
+description: "Chaque lundi à 08:00, copie les images et vidéos publiées la semaine passée dans images_semaine/<date du lundi>, à la racine du projet, puis prévient l'équipe. Exemple livré : clic droit > Dupliquer dans Fichier > Ouvrir pour l'utiliser dans ton projet."
+run_policy: skip_if_running
+nodes:
+  lundi: {type: event.schedule, pos: [0, 160], params: {days: mon, time: "08:00"}}
+  ctx: {type: data.context, pos: [0, 520], params: {}}
+  debut: {type: operator.date_add, pos: [320, 520], params: {days: -7}}
+  fin: {type: operator.date_add, pos: [320, 680], params: {days: -1}}
+  nom_dossier: {type: operator.date_format, pos: [640, 520], params: {fmt: "%Y-%m-%d"}}
+  chemin: {type: operator.path_join, pos: [960, 520], params: {a: images_semaine}}
+  images: {type: flux.find_publishes, pos: [640, 160], params: {type: capture}}
+  dossier: {type: action.make_dir, pos: [960, 160], params: {}}
+  chaque: {type: operator.foreach_begin, pos: [1280, 160], params: {mode: sequential}}
+  publish: {type: flux.publish_fields, pos: [1280, 420], params: {}}
+  existe: {type: logic.exists, pos: [1600, 420], params: {}}
+  si_existe: {type: logic.if, pos: [1600, 160], params: {}}
+  copie: {type: action.copy, pos: [1920, 160], params: {overwrite: true}}
+  suivante: {type: operator.foreach_end, pos: [2240, 160], params: {begin: chaque}}
+  message: {type: flux.notify, pos: [2560, 160], params: {text: "Les images de la semaine sont prêtes", level: info, where: both}}
+links:
+  - {from: chaque.item, to: publish.publish}
+  - {from: chaque.loop, to: si_existe.exec}
+  - {from: chemin.path, to: dossier.path}
+  - {from: copie.then, to: suivante.exec}
+  - {from: ctx.project_path, to: chemin.base}
+  - {from: debut.iso, to: images.date}
+  - {from: debut.iso, to: nom_dossier.iso}
+  - {from: dossier.dir, to: copie.dest}
+  - {from: dossier.dir, to: message.path}
+  - {from: dossier.then, to: chaque.exec}
+  - {from: existe.result, to: si_existe.condition}
+  - {from: fin.iso, to: images.date_to}
+  - {from: images.items, to: chaque.list}
+  - {from: images.then, to: dossier.exec}
+  - {from: lundi.fired_at, to: debut.iso}
+  - {from: lundi.fired_at, to: fin.iso}
+  - {from: lundi.then, to: images.exec}
+  - {from: nom_dossier.text, to: chemin.b}
+  - {from: publish.path, to: copie.source}
+  - {from: publish.path, to: existe.path}
+  - {from: si_existe.else, to: suivante.exec}
+  - {from: si_existe.then, to: copie.exec}
+  - {from: suivante.done, to: message.exec}
+notes:
+  - {id: k1, pos: [0, 860], text: "Change le jour et l'heure dans Schedule.\nFLUX fermé le lundi : la copie se fait au prochain lancement, avec les mêmes dates.\nUne image supprimée depuis son publish est passée."}

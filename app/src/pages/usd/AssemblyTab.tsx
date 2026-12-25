@@ -1,9 +1,7 @@
 // AssemblyTab — which version and task of each element the assembled USD of an asset, a decor
-// or a shot loads, against live, and the version chosen for a shot. Also a page of its own
-// (/usd-assembly), without Production.
+// or a shot loads, against live, and the version chosen for a shot. A decor is edited here too.
 
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { chooseVersion, readAssembly, releaseVersion, loadLiveVersions, type AssemblyLine } from '../../api/usdAssembly'
 import { LiveVersion } from '../../components/shared/LiveVersion'
@@ -11,43 +9,30 @@ import { Btn } from '../../components/shared/ui'
 import { useContractQuery } from '../../hooks/useContracts'
 import { useTr } from '../../i18n'
 import { bareKind, refId, type EntityRef } from '../../lib/contracts'
-import { assetsText, entityOfAddress, problemText, sourceText, STATE_COLOR, stateWord } from './assemblyText'
+import { AssetUsd } from './AssetUsd'
+import { assetsText, problemText, sourceText, STATE_COLOR, stateWord } from './assemblyText'
 
-export function AssemblyPage() {
-  const { tr } = useTr()
-  const entity = entityOfAddress(useLocation().search)
-  return <div style={{ flex: 1, overflow: 'auto', padding: 14, display: 'flex', flexDirection: 'column' }}>
-    {entity
-      ? <>
-          <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)', marginBottom: 10 }}>{entity.name}</div>
-          <AssemblyTab entity={entity} />
-        </>
-      : <div className="page-empty">
-          {tr('Choisis un asset ou un shot dans la page USD.', 'Pick an asset or a shot in the USD page.')}
-          <Link to="/usd" className="btn">{tr('Ouvrir la page USD', 'Open the USD page')}</Link>
-        </div>}
-  </div>
-}
-
-export function AssemblyTab({ entity }: { entity: EntityRef }) {
+export function AssemblyTab({ entity, onOpenAsset }: { entity: EntityRef; onOpenAsset?: (name: string) => void }) {
   const { tr } = useTr()
   const assembly = useContractQuery(`assembly|${entity.project}|${refId(entity)}`, () => readAssembly(entity))
 
   if (assembly.error) return <div style={{ fontSize: 12, color: 'var(--err)' }}>{assembly.error.message}</div>
   if (!assembly.data) return <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{tr('Chargement…', 'Loading…')}</div>
   const { lines, waiting, assets } = assembly.data
+  const isAsset = bareKind(entity.kind) === 'asset'
   const held = assetsText(assets)
   // Without a place, it is the asset itself that waits: its departments do not go together.
-  const isHeld = bareKind(entity.kind) === 'asset' && waiting.some(problem => !problem.where)
+  const isHeld = isAsset && waiting.some(problem => !problem.where)
 
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 900, fontSize: 12 }}>
     {held && <div style={{ color: 'var(--ink-2)' }}>{tr('Contient', 'Holds')} : {held}</div>}
     {waiting.map(problem => <div key={`${problem.where}|${problem.code}`} title={problem.message} style={{ color: 'var(--warn)' }}>{problemText(tr, problem)}</div>)}
     {isHeld && <HeldAsset asset={entity} />}
-    {!lines.length && !waiting.length && <div style={{ color: 'var(--ink-3)' }}>{tr('Rien de publié pour l’instant.', 'Nothing published yet.')}</div>}
+    {!held && !lines.length && !waiting.length && <div style={{ color: 'var(--ink-3)' }}>{tr('Rien de publié pour l’instant.', 'Nothing published yet.')}</div>}
     {lines.length > 0 && <div style={{ border: '1px solid var(--rule)', borderRadius: 6, overflow: 'hidden' }}>
       {lines.map(line => <Line key={line.key} entity={entity} line={line} />)}
     </div>}
+    {isAsset && <AssetUsd key={entity.name} entity={entity} onOpenAsset={onOpenAsset} />}
   </div>
 }
 

@@ -34,7 +34,7 @@ import { useTr } from '../../i18n'
 type Tab = 'user' | 'project' | 'advanced' | 'doc'
 type Sub = 'settings' | 'disk' | 'templates'
 const TABS: { key: Tab; label: string; labelEn: string; hint: string; hintEn: string }[] = [
-  { key: 'user',     label: 'User',   labelEn: 'User',     hint: 'Toi et ce poste', hintEn: 'You and this machine' },
+  { key: 'user',     label: 'Utilisateur', labelEn: 'User',     hint: 'Toi et ce poste', hintEn: 'You and this machine' },
   { key: 'project',  label: 'Projet', labelEn: 'Project',  hint: 'Le projet actif, pour tous ses artistes', hintEn: 'The active project, for all its artists' },
   { key: 'advanced', label: 'Avancé', labelEn: 'Advanced', hint: 'Réglages à risque (confirmation)', hintEn: 'Risky settings (confirmation)' },
   { key: 'doc',      label: 'Doc',    labelEn: 'Doc',      hint: 'Manuels de FLUX et des Flows', hintEn: 'FLUX and Flows manuals' },

@@ -88,7 +88,7 @@ Couches : `core/` (pur), `infrastructure/` (disque, bus, verrou), `services/`, `
 ## Droits (01 §7) : garde-fou, PAS une securite
 
 `flows_td`, `flows_team_td` a la racine de `user_spec/<NOM>/UserSettings/User.json` (pas dans `work_profile`), cochees dans
-Parametres > User > Flows. Team TD implique TD. Utilisateur = celui de la config locale. N'importe qui peut cocher les cases ;
+Parametres > Utilisateur > Flows. Team TD implique TD. Utilisateur = celui de la config locale. N'importe qui peut cocher les cases ;
 la seule vraie barriere sont les droits NTFS de `config/extensions/` sur le partage.
 
 | Action (`rights.py`) | perso | team | project | shipped |

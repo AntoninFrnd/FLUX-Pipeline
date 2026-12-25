@@ -65,7 +65,6 @@ from features.folder_manager import api as folders_api
 from features.importer import api as importer_api
 from features.launcher.api import (
     VersionNotInstalledError,
-    find_dcc_exe,
     get_installed_dccs,
     install_all_bridges,
     launch_dcc,
@@ -414,12 +413,11 @@ async def close_dcc_instance(dcc_key: str, req: CloseInstanceRequest) -> JsonDic
     return cast("JsonDict", res)
 
 
-@router.get("/find/{dcc_key}")
-async def auto_find_dcc(dcc_key: str) -> JsonDict:
-    """Glob-scan default install paths for dcc_key, save if found."""
+@router.get("/installed")
+async def installed_dccs() -> JsonDict:
+    """{launcher key: exe} of every DCC of this machine, the exe chosen by hand first."""
     loop = asyncio.get_running_loop()
-    path = await loop.run_in_executor(None, lambda: find_dcc_exe(dcc_key))
-    return {"dcc": dcc_key, "path": path, "found": path is not None}
+    return {"installed": await loop.run_in_executor(None, get_installed_dccs)}
 
 
 @router.post("/launch")

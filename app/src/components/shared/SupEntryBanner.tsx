@@ -32,7 +32,7 @@ export function SupEntryBanner({ entry }: { entry: NonNullable<Settings['sup_ent
     }}>
       <UserRound size={13} strokeWidth={1.75} aria-hidden />
       <span style={{ flex: 1 }}>
-        {tr('Connecté en tant que', 'Signed in as')} <strong>{entry.user}</strong>{tr(', ouvert par', ', opened by')} {entry.by} {tr('sur le projet', 'on the project')} {entry.project} seulement.
+        {tr('Connecté en tant que', 'Signed in as')} <strong>{entry.user}</strong>{tr(', ouvert par', ', opened by')} {entry.by} {tr('sur le projet', 'on the project')} {entry.project}{tr(' seulement.', ' only.')}
         {error && <span style={{ color: 'var(--err)', marginLeft: 8 }}>{error}</span>}
       </span>
       <button type="button" className="btn" disabled={busy} onClick={() => void leave()}>

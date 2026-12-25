@@ -57,6 +57,9 @@ export function Render() {
   const [farm, setFarm] = useState<RenderFarm | null>(null)
 
   const [farmTeams, setFarmTeams] = useState<string[]>([])
+  // Kept on the page: both are polled, a message at each poll would pile up.
+  const [jobsProblem, setJobsProblem] = useState('')
+  const [farmProblem, setFarmProblem] = useState('')
   const [teamWarning, setTeamWarning] = useState<string | null>(null)
   const [farmShares, setFarmShares] = useState<Record<string, RenderShareRule> | null>(null)
 
@@ -81,18 +84,21 @@ export function Render() {
       const r = await api.renderJobs(project, scope, days)
       setJobs(r.jobs ?? [])
       setJobsDry(!!r.dry_run)
+      setJobsProblem('')
       for (const f of r.finished ?? []) {
         toast.success(`${tr('Rendu terminé', 'Render finished')} : ${f.title}`, {
           action: f.output ? { label: tr('Ouvrir', 'Open'), onClick: () => openDir(f.output!) } : undefined,
         })
       }
-    } catch (e) { toast.error(`${tr('Jobs indisponibles', 'Jobs unavailable')} : ${errMsg(e)}`) }
+    } catch (e) { setJobsProblem(`${tr('Jobs indisponibles', 'Jobs unavailable')} : ${errMsg(e)}`) }
   }, [project, scope, days]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadFarm = useCallback(async () => {
     if (!project) return
-    try { setFarm(await api.renderFarm(project)) }
-    catch (e) { toast.error(`${tr('Farm indisponible', 'Farm unavailable')} : ${errMsg(e)}`) }
+    try {
+      setFarm(await api.renderFarm(project))
+      setFarmProblem('')
+    } catch (e) { setFarmProblem(`${tr('Farm indisponible', 'Farm unavailable')} : ${errMsg(e)}`) }
   }, [project]) // eslint-disable-line react-hooks/exhaustive-deps
 
   usePoll('render-jobs', JOBS_POLL_MS, loadJobs)
@@ -121,6 +127,7 @@ export function Render() {
         {settings?.dry_run && (
           <Banner color="var(--warn)">{tr('Simulation : rien n\'est envoyé à la farm', 'Simulation: nothing is sent to the farm')}</Banner>
         )}
+        {(farmProblem || jobsProblem) && <Banner color="var(--warn)">{farmProblem || jobsProblem}</Banner>}
         {teamWarning && <Banner color="var(--warn)">{teamWarning}</Banner>}
         {!settings ? <div style={hint}>{tr('Chargement...', 'Loading...')}</div> : (
           <>

@@ -18,12 +18,12 @@ import { usePipe } from '../../hooks/usePipe'
 import { ProductionContracts } from './ProductionContracts'
 import { useTr } from '../../i18n'
 import { makeRef } from '../../lib/contracts'
-import { EntityTabs } from '../usd/EntityTabs'
+import { EntityTabs, type EntityTab } from '../usd/EntityTabs'
 
 export type Selection = { kind: 'none' } | { kind: 'asset' | 'group' | 'seq' | 'shot'; id: string }
-// What to open in Production (favorite, home lists, USD page). A shot is given as
-// type = seq name, name = shot name. step is a step token or a panel: 'ENTITY' | 'USD' |
-// 'SETTINGS' (upper case, so it never collides with a lowercase token value).
+// What to open in Production (favorite, home lists, assembly of an asset). A shot is given as
+// type = seq name, name = shot name; an asset may leave its type empty. step is a step token or a
+// panel: 'ENTITY' | 'ASSEMBLY' | 'SETTINGS' (upper case, so it never collides with a token value).
 export interface FavoriteOpenTarget {
   project: string
   type:    string
@@ -61,23 +61,30 @@ function ProductionNative() {
   const [createKind, setCreateKind] = useState<CreateKind | undefined>(undefined)
   const openCreate = (kind?: CreateKind) => { setCreateKind(kind); setDialog('new') }
   const [pendingSpec, setPendingSpec] = useState<{ step: string; task?: string; version?: string } | null>(null)
+  const [entityTab, setEntityTab] = useState<EntityTab>('tasks')
   const favorite = (location.state as { openFavorite?: FavoriteOpenTarget } | null)?.openFavorite
   useEffect(() => {
     if (!favorite || favorite.project !== project) return
-    const asset = prod.state.assets.find(a => a.type === favorite.type && a.name === favorite.name)
+    const asset = prod.state.assets.find(a => a.name === favorite.name && (!favorite.type || a.type === favorite.type))
     // A shot target (home "Mes tâches", retake 07): type = sequence name, name = shot name.
     const seq = asset ? undefined : prod.state.sequences.find(s => s.name === favorite.type)
     const shot = seq ? prod.state.shots.find(s => s.seq_id === seq.id && s.name === favorite.name) : undefined
     if (!asset && !shot) return
     const kind = asset ? 'asset' : 'shot'
     setStoredMode(kind); setSelection({ kind, id: (asset ?? shot)!.id })
-    setPendingSpec({ step: favorite.step, task: favorite.task })
+    const opensAssembly = favorite.step === 'ASSEMBLY'
+    if (opensAssembly) setEntityTab('assembly')
+    setPendingSpec({ step: opensAssembly ? 'ENTITY' : favorite.step, task: favorite.task })
     navigate(`/production?mode=${kind}`, { replace: true, state: null })
   }, [favorite, project, prod.state.assets, prod.state.shots, prod.state.sequences])
   const openEntity = (sel: Selection) => {
     setSelection(sel)
     if (sel.kind === 'asset' || sel.kind === 'shot') navigate(`/production?mode=${sel.kind}`, { replace: true })
     setPendingSpec({ step: 'ENTITY' })
+  }
+  const openAsset = (name: string) => {
+    const asset = prod.state.assets.find(a => a.name === name)
+    if (asset) openEntity({ kind: 'asset', id: asset.id })
   }
   if (!project) return <NoProject />
   return <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0, zoom: 0.9 }}>
@@ -97,7 +104,7 @@ function ProductionNative() {
         const sequence = prod.state.sequences.find(s => s.id === shot?.seq_id)
         const entity = asset ? makeRef(project, 'asset', asset.name)
           : makeRef(project, 'shot', shot!.name, sequence ? makeRef(project, 'sequence', sequence.name) : null)
-        return <EntityTabs key={id} entity={entity} tasks={<ProductionTracking key={`${project}:entity:${id}`} project={project} mode={asset ? 'asset' : 'shot'} onlyEntityId={id} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} loading={prod.loading} publishesByTask={prod.publishesByTask}
+        return <EntityTabs key={id} entity={entity} tab={entityTab} onTab={setEntityTab} onOpenAsset={openAsset} tasks={<ProductionTracking key={`${project}:entity:${id}`} project={project} mode={asset ? 'asset' : 'shot'} onlyEntityId={id} state={prod.state} setState={prod.setState} selection={selection} setSelection={setSelection} loading={prod.loading} publishesByTask={prod.publishesByTask}
           onEdit={() => setDialog('edit')} onNew={openCreate} onSettings={() => setPendingSpec({ step: 'SETTINGS' })} onOpenEntity={openEntity}
           onOpenDetail={(sel, task, subtask, version) => { setSelection(sel); setPendingSpec({ step: task.name, task: subtask, version }) }} />} />
       }}
