@@ -45,6 +45,7 @@ import { isInstanceDisconnected, readActiveInstance, readActiveInstancePort, wri
 import { useSessionState, readSession, writeSession, clearSession } from '../hooks/useSessionState'
 import { toast } from 'sonner'
 import { useTr } from '../i18n'
+import { ResizableColumn } from '../components/shared/ResizableColumn'
 
 type Tr = (fr: string, en: string) => string
 
@@ -57,19 +58,6 @@ function useStableTr(): Tr {
   return useCallback((fr: string, en: string) => ref.current(fr, en), [])
 }
 
-
-// ── Resizable right panel (per-viewer UI pref) ────────────────────────────────
-const RIGHT_WIDTH_KEY = 'flux.ui.publisherRightWidth'
-const RIGHT_WIDTH_DEFAULT = 460
-const RIGHT_WIDTH_MIN = 320
-
-function readStoredWidth(): number {
-  try {
-    const v = parseInt(localStorage.getItem(RIGHT_WIDTH_KEY) || '', 10)
-    if (!Number.isNaN(v)) return v
-  } catch { /* private mode / blocked storage */ }
-  return RIGHT_WIDTH_DEFAULT
-}
 
 // The best-known Houdini point attributes, proposed when adding an attribute row.
 const COMMON_HOU_ATTRS = [
@@ -720,48 +708,12 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const [houAttrMode, setHouAttrMode] = useSessionState<'none' | 'keep' | 'remove'>(PUB + 'houAttrMode', 'none')
   const [houAttrNames, setHouAttrNames] = useSessionState<string[]>(PUB + 'houAttrNames', [])
 
-  // Resizable right panel (draggable splitter). Width persists per viewer; a
-  // "Reset interface" action in the settings fires 'flux:reset-ui' to restore it.
-  const splitContainerRef = useRef<HTMLDivElement>(null)
-  const [rightWidth, setRightWidth] = useState<number>(() => readStoredWidth())
   // Node path we last auto-suggested a format for, so the Houdini poll suggests a
   // format once per newly-selected node instead of clobbering a manual override
   // (e.g. rop_geometry → .obj) on every 3s tick.
   // Starts on the node restored from the session: coming back to the page must not
   // re-suggest its format over the artist's choice.
   const autoExtForNodeRef = useRef<string | null>(readSession<string>(PUB + 'ropNodePath') || null)
-
-  useEffect(() => {
-    try { localStorage.setItem(RIGHT_WIDTH_KEY, String(rightWidth)) } catch { /* blocked storage */ }
-  }, [rightWidth])
-
-  useEffect(() => {
-    const onReset = () => setRightWidth(RIGHT_WIDTH_DEFAULT)
-    window.addEventListener('flux:reset-ui', onReset)
-    return () => window.removeEventListener('flux:reset-ui', onReset)
-  }, [])
-
-  const startSplitDrag = useCallback((e: React.MouseEvent) => {
-    e.preventDefault()
-    const startX = e.clientX
-    const startW = rightWidth
-    const rect = splitContainerRef.current?.getBoundingClientRect()
-    const maxW = rect ? Math.max(360, rect.width - 360) : 900
-    const onMove = (ev: MouseEvent) => {
-      const dx = ev.clientX - startX
-      setRightWidth(Math.min(Math.max(startW - dx, RIGHT_WIDTH_MIN), maxW))
-    }
-    const onUp = () => {
-      document.removeEventListener('mousemove', onMove)
-      document.removeEventListener('mouseup', onUp)
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-    }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-  }, [rightWidth])
 
   // Source / description / state
   const [sourcePath, setSourcePath]   = useSessionState(PUB + 'sourcePath', '')
@@ -2071,7 +2023,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
       {/* P7 (04 §7): a software added as an extension gets its generated panel, the rest stays as is. */}
       {extSoft ? <GeneratedPublishPanel soft={extSoft.soft} label={extSoft.label} project={project || undefined} /> : <>
-      <div ref={splitContainerRef} style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+      <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
 
         {/* ── Left: Composer + source + description ── */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
@@ -2335,17 +2287,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
         </div>
 
-        {/* draggable splitter — resizes the right panel */}
-        <div
-          onMouseDown={startSplitDrag}
-          title={tr('Glisser pour redimensionner', 'Drag to resize')}
-          style={{ width: 6, flexShrink: 0, cursor: 'col-resize', background: 'var(--rule)', transition: 'background 0.12s' }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent)' }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'var(--rule)' }}
-        />
-
         {/* ── Right: Format + Séquence + Aperçu (shared for all DCCs) ── */}
-        <div style={{ width: rightWidth, flexShrink: 0, display: 'flex', flexDirection: 'column', minWidth: 0, overflowY: 'auto', paddingBottom: 24 }}>
+        <ResizableColumn id="publisher" side="right" start={460} min={320} keep={360} style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflowY: 'auto', paddingBottom: 24 }}>
 
           {/* FORMAT + SCOPE: one picker each (ADR 0044). Hidden for a local file: the format is
               the picked file's own extension (backend infers it from source_path). */}
@@ -2929,7 +2872,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             )
           })()}
 
-        </div>
+        </ResizableColumn>
       </div>
 
       {refusal && (

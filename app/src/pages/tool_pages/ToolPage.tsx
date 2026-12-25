@@ -19,6 +19,7 @@ import { useTr } from '../flow_editor/useTr'
 import { DataWidget } from './DataWidgets'
 import { pageIcon } from './icons'
 import { PageRenderer } from './PageRenderer'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 const LAST_KEY = 'flux.tool.last'
 const OTHERS_KEY = 'flux.tool.others_open'
@@ -54,7 +55,7 @@ function Rail({ pages, current, onPick }: { pages: PageListItem[]; current: stri
     )
   }
   return (
-    <aside style={{ width: 200, flexShrink: 0, borderRight: '1px solid var(--rule)', padding: '10px 8px', overflowY: 'auto' }}>
+    <ResizableColumn id="toolPages" side="left" start={200} min={140} style={{ padding: '10px 8px', overflowY: 'auto' }}>
       {pages.length > 8 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
           <Search size={12} style={{ color: 'var(--ink-4)' }} />
@@ -79,7 +80,7 @@ function Rail({ pages, current, onPick }: { pages: PageListItem[]; current: stri
           {othersOpen && others.map(item)}
         </div>
       )}
-    </aside>
+    </ResizableColumn>
   )
 }
 

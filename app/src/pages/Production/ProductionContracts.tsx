@@ -16,6 +16,7 @@ import { makeRef, parentParam, refId, sameRef, type Entity, type EntityRef, type
 import type { PipeInfo } from '../../types'
 import { EntityTabs, type EntityTab } from '../usd/EntityTabs'
 import { description, groupAssets, groupShots, providerName, taskStatus, taskSteps } from './contractView'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 type Mode = 'asset' | 'shot'
 
@@ -65,7 +66,7 @@ export function ProductionContracts({ project, pipe }: { project: string; pipe: 
       <button className="btn" onClick={reload} title={tr('Relire le pipe', 'Read the pipe again')} aria-label={tr('Relire', 'Reload')}><RefreshCw size={13} /></button>
     </div>
     <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-      <div style={{ width: 340, flexShrink: 0, overflow: 'auto', borderRight: '1px solid var(--rule)', padding: '6px 0' }}>
+      <ResizableColumn id="contractList" side="left" start={340} min={200} style={{ overflow: 'auto', padding: '6px 0' }}>
         {error && <ErrorLine error={error} />}
         {!error && !loading && (mode === 'asset' ? assetGroups.length === 0 : shotGroups.length === 0) &&
           <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--ink-3)' }}>{tr('Rien dans ce projet.', 'Nothing in this project.')}</div>}
@@ -77,7 +78,7 @@ export function ProductionContracts({ project, pipe }: { project: string; pipe: 
           onTitleClick={g.sequence ? () => setSelected(g.sequence!.ref) : undefined} titleSelected={!!g.sequence && sameRef(g.sequence.ref, selected)}>
           {g.shots.map(e => <Row key={refId(e.ref)} entity={e} selected={sameRef(e.ref, selected)} onClick={() => setSelected(e.ref)} />)}
         </Group>)}
-      </div>
+      </ResizableColumn>
       {hasAssembly && selectedEntity
         ? <EntityTabs key={refId(selectedEntity.ref)} entity={selectedEntity.ref} tasks={detail} tab={entityTab} onTab={setEntityTab} onOpenAsset={openAsset} />
         : detail}

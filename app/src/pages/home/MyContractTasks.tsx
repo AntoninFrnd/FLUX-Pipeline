@@ -26,7 +26,7 @@ export function MyContractTasks({ project, username }: { project: string; userna
   const q = useContractQuery(`mytasks|${project}|${username}`, () => loadMine(project, username))
   const tasks = useMemo(() => q.data ?? [], [q.data])
   return <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
-    <div style={{ padding: '7px 14px', borderBottom: '1px solid var(--rule)', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+    <div className="list-head">
       <div className="cap">{tr('Tes tâches', 'Your tasks')}</div>
       <span className="lbl" style={{ color: 'var(--ink-3)' }}>{tasks.length}</span>
     </div>
@@ -54,7 +54,7 @@ export function MyContractTasks({ project, username }: { project: string; userna
 export function NoContractRetakes() {
   const { tr } = useTr()
   return <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
-    <div style={{ padding: '7px 14px', borderBottom: '1px solid var(--rule)' }}><div className="cap">{tr('Tes retakes', 'Your retakes')}</div></div>
+    <div className="list-head"><div className="cap">{tr('Tes retakes', 'Your retakes')}</div></div>
     <Line text={tr('Les retakes ne passent pas encore par ce pipe.', 'Retakes do not go through this pipe yet.')} />
   </div>
 }

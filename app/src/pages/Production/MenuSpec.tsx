@@ -34,6 +34,7 @@ import { TaskStatusBadge } from './TaskStatusBadge'
 import { sendToRetake } from './taskActions'
 import { detailStatus, taskMatchesDepartment, trackingDepartments, trackingTaskStatus } from './tracking'
 import type { Selection } from './Production'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 interface Props {
   state:              ProductionState
@@ -424,7 +425,9 @@ export function MenuSpec({ state, setState, selection, publishesByTask, loading,
       })()}
       </div>
       </div>
-      {opened?.outside && (panelPlace === 'right' ? <aside className="task-side">{opened.outside}</aside> : opened.outside)}
+      {opened?.outside && (panelPlace === 'right'
+        ? <ResizableColumn id="taskPanel" side="right" start="clamp(370px, 30%, 440px)" min={370} className="task-side">{opened.outside}</ResizableColumn>
+        : opened.outside)}
     </div>
   )
 }
