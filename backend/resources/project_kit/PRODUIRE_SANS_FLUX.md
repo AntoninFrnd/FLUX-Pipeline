@@ -86,9 +86,17 @@ python -m flux_usd build-component <projet>/assets/char/hero/hero.json <projet>/
       {"prim": "/assets/char/hero01",
        "file": "anim/blocking/main/live/demo_sq010_sh0020_anim_blocking_main_live_hero01.usd"}
     ]
+  },
+  "layers": {
+    "camera": ["layout/camera/main/live/demo_sq010_sh0020_layout_camera_main_live.usd"],
+    "lighting": ["lighting/light/main/live/demo_sq010_sh0020_lighting_light_main_live.usd"]
   }
 }
 ```
+
+- `elements` : un fichier par copie ou par effet (`animation`, `simulation`, `fx`).
+- `layers` : un fichier pour tout le plan (`camera`, `layout`, `lighting`, `render`).
+- Enlève ce que le plan n'a pas encore, et relance la commande quand il arrive.
 
 ```
 python -m flux_usd build-shot <projet>/shots/010/0020/shot.json <projet>/shots/010/0020/usd
@@ -98,8 +106,29 @@ Un décor : `build-assembly`, avec `name`, `file_stem`, `fps` et `copies`.
 
 ## 5. Rendre
 
+Un plan que FLUX a monté a déjà ses réglages de rendu : passe directement à `husk`. Pour un nouveau plan, écris
+`render.json` à côté de `shot.json`, une fois la caméra dans le plan :
+
+```json
+{
+  "file_stem": "render_010_0020",
+  "shot": "usd/shot_010_0020.usda",
+  "output": "render/beauty/main/v001/plan.$F4.exr",
+  "levels": [{"settings": {"resolution": [1920, 1080], "samples": 128}}]
+}
 ```
-husk --renderer BRAY_HdKarma --frame 1001 --frame-count 50 --make-output-path --output <sortie>/plan.$F4.exr <projet>/shots/010/0020/usd/shot_010_0020.usda
+
+```
+python -m flux_usd build-render <projet>/shots/010/0020/render.json <projet>/shots/010/0020/usd/render
+```
+
+Ajoute la ligne `"render": ["usd/render/render_010_0020.usda"]` dans `layers` de `shot.json`, puis relance `build-shot`.
+
+Crée ensuite le dossier de sortie, car `husk` refuse de partir s'il n'existe pas :
+
+```
+mkdir <sortie>
+husk --settings /Render/karma --frame 1001 --frame-count 50 --output <sortie>/plan.$F4.exr <projet>/shots/010/0020/usd/shot_010_0020.usda
 ```
 
 Sur la ferme, c'est la commande à mettre dans le job Tractor. Rends vers un nouveau dossier `v002/` de

@@ -120,10 +120,11 @@ holds what it changes, so an AOV added to the first one reaches the shots that h
 
 The settings are `resolution`, `samples`, `engine` (`cpu`, `xpu`), `motion_blur` and `camera`. An AOV is `false` to turn it off, `true`
 to take back one of the starting list (`AOVS`), or its description; `key` above is the light whose `karma:light:lpetag` is `key`. The
-shot stacks the result as its `render` layer, and any machine with Houdini renders it, `JOB` being the root of the project:
+shot stacks the result as its `render` layer, and any machine with Houdini renders it, `JOB` being the root of the project.
+The output folder has to be there, even with `--make-output-path`, which Houdini 22 only reads after its disk check:
 
 ```
-husk --settings /Render/karma --make-output-path -f 1001 -n 1 sh0020/usd/sh0020.usda
+husk --settings /Render/karma -f 1001 -n 1 sh0020/usd/sh0020.usda
 ```
 
 `noCamera` blocks when nothing is under `/cameras`, `severalCameras` says which one was taken.
