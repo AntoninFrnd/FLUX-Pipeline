@@ -17,13 +17,14 @@ from __future__ import annotations
 
 import base64
 import json
-import logging
 import re
 from pathlib import Path
 from typing import Any, cast
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
 from flux_runtime.logs import get_logger
+
+from dcc.maya.log_collector import LogCollector
 
 log = get_logger(__name__)
 
@@ -171,20 +172,9 @@ def run_publish_export(
     *options_b64* is base64(JSON) of the per-format option dict (empty = defaults).
     """
 
-    records: list[dict[str, Any]] = []
-
-    class _Collector(logging.Handler):
-        def emit(self, record: logging.LogRecord) -> None:
-            try:
-                msg = record.getMessage()
-            except Exception:  # noqa: BLE001 - a Maya command can raise anything; reported to the caller
-                msg = str(record.msg)
-            records.append({"level": record.levelname, "msg": msg})
-
-    collector = _Collector()
-    collector.setLevel(logging.INFO)
-    flux_root = logging.getLogger("flux")
-    flux_root.addHandler(collector)
+    collector = LogCollector()
+    records = collector.records
+    collector.start()
 
     # Decode per-format options (base64(JSON)). Never let a bad payload abort the export.
     options: dict[str, Any] | None = None
@@ -211,7 +201,7 @@ def run_publish_export(
     except Exception as exc:  # noqa: BLE001 - defensive, the export already guards
         records.append({"level": "ERROR", "msg": f"export raised: {exc!r}"})
     finally:
-        flux_root.removeHandler(collector)
+        collector.stop()
 
     envelope = {
         "ok": result is not None,

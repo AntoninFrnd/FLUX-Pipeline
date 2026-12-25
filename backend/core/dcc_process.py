@@ -6,9 +6,6 @@
 #   * force: kill the process (unsaved work is lost), only when the user asks for it.
 # Never touches a process whose name is not the DCC's, nor the backend itself.
 
-# port_guard keeps its process helpers private until the Maya package is rewritten.
-# pyright: reportPrivateUsage=false
-
 from __future__ import annotations
 
 import os
@@ -18,6 +15,7 @@ from typing import TypedDict
 from flux_runtime.logs import get_logger
 
 from core.constants import DCC_PORT_RANGES
+from core.port_process import listener_pids, process_name, run_command
 
 log = get_logger(__name__)
 
@@ -47,8 +45,6 @@ class CloseReport(TypedDict):
 
 def close_instance(dcc: str, port: int, force: bool = False) -> CloseReport:
     """Close the instance of *dcc* on *port*, killing it only when *force* is set."""
-    from dcc.maya.port_guard import _run_rc  # noqa: PLC0415 - tests patch it
-
     if dcc not in DCC_PORT_RANGES:
         raise ValueError(f"DCC inconnu : {dcc}")
     if not _port_in_range(dcc, port):
@@ -61,7 +57,7 @@ def close_instance(dcc: str, port: int, force: bool = False) -> CloseReport:
         message = f"le port {port} n'est pas tenu par {dcc} : rien n'est ferme"
         return CloseReport(closed=False, pid=None, needs_force=False, message=message)
 
-    return_code, output = _run_rc(_kill_command(pid, force))
+    return_code, output = run_command(_kill_command(pid, force))
     log.info("close %s :%d pid %s (%s, force=%s): rc=%s %s", dcc, port, pid, name, force, return_code, output.strip())
 
     if _wait_port_free(port, pid, 4.0 if force else 3.0):
@@ -90,24 +86,20 @@ def _port_in_range(dcc: str, port: int) -> bool:
 
 def _dcc_pid(dcc: str, port: int) -> tuple[int | None, str]:
     """(pid, exe name) of the DCC process listening on *port*, else (None, reason)."""
-    from dcc.maya.port_guard import _listener_pids, _proc_name  # noqa: PLC0415 - tests patch them
-
-    pids = [pid for pid in _listener_pids(port) if pid != os.getpid()]
+    pids = [pid for pid in listener_pids(port) if pid != os.getpid()]
     if not pids:
         return None, "free"
     for pid in pids:
-        name = _proc_name(pid)
+        name = process_name(pid)
         if any(piece in name.lower() for piece in PROCESS_NAMES.get(dcc, ())):
             return pid, name
     return None, "other"
 
 
 def _wait_port_free(port: int, pid: int, seconds: float) -> bool:
-    from dcc.maya.port_guard import _listener_pids  # noqa: PLC0415 - tests patch it
-
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        if pid not in _listener_pids(port):
+        if pid not in listener_pids(port):
             return True
         time.sleep(0.25)
-    return pid not in _listener_pids(port)
+    return pid not in listener_pids(port)
