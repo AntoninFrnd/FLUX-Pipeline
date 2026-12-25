@@ -697,53 +697,14 @@ def _focus_flux_window() -> None:
         if candidates:
             candidates.sort(reverse=True)
             _, hwnd, title, proc_path = candidates[0]
-            _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            if _u32.IsIconic(hwnd):  # on a maximized window SW_RESTORE would shrink it
+                _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
             _u32.SetForegroundWindow(hwnd)
             _log(f"FLUX window focused hwnd={hwnd} title={title!r} proc={proc_path!r}")
         else:
             _log("FLUX window not found — is FLUX running?")
     except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
         _log(f"_focus_flux_window error: {exc!r}")
-
-
-def _focus_zbrush_window() -> None:
-    """Bring ZBrush's own main window to the foreground (Windows only).
-    Runs inside ZBrush's process so we locate the window by matching our own PID."""
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes  # noqa: PLC0415  loaded on use
-        import ctypes.wintypes as _wt  # noqa: PLC0415  loaded on use
-
-        _u32 = ctypes.windll.user32
-
-        cur_pid = os.getpid()
-        found: list[int] = []  # [hwnd] — mutable container avoids nonlocal in callback
-
-        @ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
-        def _enum(hwnd: int, _: int) -> bool:
-            if not _u32.IsWindowVisible(hwnd):
-                return True
-            pid = _wt.DWORD(0)
-            _u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            if pid.value != cur_pid:
-                return True
-            buf = ctypes.create_unicode_buffer(512)
-            _u32.GetWindowTextW(hwnd, buf, 512)
-            if buf.value:
-                found.append(hwnd)
-            return True
-
-        _u32.EnumWindows(_enum, 0)
-        if found:
-            hwnd = found[0]
-            _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
-            _u32.SetForegroundWindow(hwnd)
-            _log(f"ZBrush window refocused hwnd={hwnd}")
-        else:
-            _log("ZBrush main window not found")
-    except Exception as exc:  # noqa: BLE001  a host API failure is reported or skipped, never raised
-        _log(f"_focus_zbrush_window error: {exc!r}")
 
 
 def _on_publish_click(*args: object, **kwargs: object) -> None:
@@ -780,7 +741,6 @@ def _on_publish_click(*args: object, **kwargs: object) -> None:
     finally:
         _in_freeze = False
         _log("zbc.freeze() returned — ZBrush UI restored")
-        _focus_zbrush_window()
 
 
 _VERSION_RE = re.compile(r"^(?P<stem>.*?)(?P<num>\d+)(?P<ext>\.zpr)$", re.IGNORECASE)

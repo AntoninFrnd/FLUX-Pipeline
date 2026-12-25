@@ -63,7 +63,6 @@ class PortBusyAtStartupTest(unittest.TestCase):
             mock.patch.object(self.mod, "_start_bg_responder"),
             mock.patch.object(self.mod, "_autosave_ztl"),
             mock.patch.object(self.mod, "_focus_flux_window"),
-            mock.patch.object(self.mod, "_focus_zbrush_window"),
         ):
             # Still busy: a clear note, no freeze.
             self.mod._on_publish_click()
