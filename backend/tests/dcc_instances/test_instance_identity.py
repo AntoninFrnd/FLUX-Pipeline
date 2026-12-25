@@ -20,6 +20,7 @@ TASKLIST = '''"maya.exe","1200","Console","1","900 000 Ko"
 "mayapy.exe","1250","Console","1","90 000 Ko"
 "houdinifx.exe","4400","Console","1","2 000 000 Ko"
 "hython.exe","4500","Console","1","300 000 Ko"
+"fxhoudinimcp.exe","4600","Console","1","40 000 Ko"
 "Nuke16.0.exe","5100","Console","1","800 000 Ko"
 '''
 
@@ -31,7 +32,7 @@ class Parsing(unittest.TestCase):
     def test_sessions_skip_flux_helpers(self) -> None:
         procs = dcc_identity.parse_tasklist(TASKLIST)
         self.assertEqual(dcc_identity.running_pids("Maya", procs), [1200])          # not mayapy
-        self.assertEqual(dcc_identity.running_pids("Houdini", procs), [4400])       # not hython
+        self.assertEqual(dcc_identity.running_pids("Houdini", procs), [4400])       # not hython, not an MCP server
         self.assertEqual(dcc_identity.running_pids("Nuke", procs), [5100])
         self.assertEqual(dcc_identity.running_pids("Photoshop", procs), [])         # COM, no bridge port
 
