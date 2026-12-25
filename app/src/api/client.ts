@@ -979,7 +979,7 @@ export const api = {
   }) => apiCall<{ rel_path: string; step: string; exists: boolean }>('POST', '/folder/task-folder', req),
 
   deleteItem: (project: string, subpath: string[], name: string) =>
-    apiCall<{ deleted: string }>('DELETE', '/folder/items', { project, subpath: subpath.join('/'), name }),
+    apiCall<{ deleted: string; archived_as: string | null }>('DELETE', '/folder/items', { project, subpath: subpath.join('/'), name }),
 
   copyItem: (project: string, subpath: string[], name: string, dstSubpath: string[], newName?: string) =>
     apiCall<{ name: string; path: string }>('POST', '/folder/copy', {
@@ -1002,7 +1002,7 @@ export const api = {
   patchItem: (project: string, subpath: string[], name: string, newName?: string, newSubpath?: string[]) =>
     apiCall<{ name: string; path: string }>('PATCH', '/folder/items', {
       project, subpath: subpath.join('/'), name,
-      new_name: newName ?? '', new_subpath: newSubpath !== undefined ? newSubpath.join('/') : '',
+      new_name: newName ?? '', new_subpath: newSubpath?.join('/'),
     }),
 
   // Presets (template library — RETAKES-3)

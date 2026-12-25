@@ -741,6 +741,10 @@ export function Projects() {
         if (a.kind === 'move')        await api.patchItem(a.project, a.toSub, a.name, undefined, a.fromSub)
         else if (a.kind === 'rename') await api.patchItem(a.project, a.sub, a.newName, a.oldName)
         else if (a.kind === 'copy')   await api.deleteItem(a.project, a.sub, a.name)
+        else {
+          const archived = a.archivedAs.split('/')
+          await api.patchItem(a.project, archived.slice(0, -1), archived[archived.length - 1], a.name, a.sub)
+        }
         ok++
       } catch (e) {
         toast.error(trNow(`Annulation : ${e instanceof Error ? e.message : 'échec'}`, `Undo: ${e instanceof Error ? e.message : 'failed'}`))
@@ -756,11 +760,6 @@ export function Projects() {
     const srcKey  = src.subpath.join('/')
     const destKey = dest.subpath.join('/')
     if (op === 'move' && srcKey === destKey) return 0   // same folder → no-op
-    // The backend reads an empty destination as "keep the parent": no move to the project root.
-    if (op === 'move' && dest.subpath.length === 0) {
-      toast.error(trNow('Déplacer à la racine du projet : pas encore possible (copier fonctionne)', 'Moving to the project root is not possible yet (copy works)'))
-      return 0
-    }
     const into = src.names.find(n => (destKey + '/').startsWith([...src.subpath, n].join('/') + '/'))
     if (into) { toast.error(trNow(`"${into}" ne peut pas aller dans son propre dossier`, `"${into}" cannot go into its own folder`)); return 0 }
     let names = src.names
