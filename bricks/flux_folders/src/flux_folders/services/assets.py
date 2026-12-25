@@ -31,7 +31,7 @@ class Assets:
         """Create assets/{type}/{name}/ and register the name token; returns the asset root.
 
         *type_* must be a type token of the project; *asset_name* is formatted (camelCase). ValueError (bad token,
-        unknown type, name of another type) or FileExistsError (asset already there).
+        name starting with a digit, unknown type, name of another type) or FileExistsError (asset already there).
         """
         type_ = format_token(type_)
         name = format_token(asset_name)
@@ -39,6 +39,8 @@ class Assets:
             error = validate_token(value)
             if error:
                 raise ValueError(f"Invalid {label} {value!r}: {error}")
+        if name[0].isdigit():
+            raise ValueError(f"Asset name {name!r} starts with a digit: USD refuses it")
 
         tokens = self._tokens.load(project_path)
         if type_ not in tokens.get("type", []):

@@ -61,6 +61,8 @@ class TreeTest(unittest.TestCase):
         assets.create(self.root, type_, "oldTree")
         with self.assertRaises(ValueError):
             assets.create(self.root, type_, "oldtree")
+        with self.assertRaises(ValueError):
+            assets.create(self.root, type_, "3dLogo")
         (self.root / "shots" / "010" / "0020").mkdir(parents=True)
         self.assertEqual(assets.heal_from_disk(self.root), 2)
         self.assertEqual(assets.names(self.root, type_), ["oldTree"])
