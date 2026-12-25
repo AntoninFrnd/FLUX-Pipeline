@@ -56,4 +56,5 @@ files:
   # icon. These land in app.asar/packaging/ where main.ts already resolves them.
   - packaging/icon.ico
   - packaging/icon.png
-  - "!**/{.git,.github,node_modules/__tests__}"
+  # The interface is bundled by Vite and the main process uses only Electron and Node.
+  - "!node_modules/**"
