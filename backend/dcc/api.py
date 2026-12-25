@@ -258,7 +258,8 @@ def nuke_read_node_code(*args: object, **kwargs: object) -> str:
 
 def maya_export_envelope(result_path: Path) -> tuple[list[dict[str, Any]], list[str]]:
     """(logs, errors) written by a Maya export at result_path."""
-    return _driver("maya.maya_export_client")._read_envelope(result_path)
+    answer = _driver("maya.maya_answer").read_answer(result_path)
+    return answer.logs, answer.errors
 
 
 def maya_hub_error() -> type[Exception]:

@@ -4,12 +4,14 @@ The export is the raw material: the flux_usd brick cleans and checks it afterwar
 cannot show any more is checked here, before writing. The selection and the time of the artist are left as they were.
 """
 
-# maya.cmds ships no type stubs.
-# pyright: reportMissingImports=false, reportUnknownMemberType=false
+# maya.cmds and pxr ship no type stubs.
+# pyright: reportMissingImports=false, reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportAttributeAccessIssue=false
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from __future__ import annotations
 
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -51,7 +53,8 @@ _SETTINGS: dict[str, dict[str, Any]] = {
     },
     "rig": {**_GEOMETRY, **_SKEL, **_NO_MATERIAL},
     "groom": {**_GEOMETRY, **_NO_SKEL, **_NO_MATERIAL},
-    "anim": {**_GEOMETRY, **_SKEL, **_NO_MATERIAL, "eulerFilter": True},
+    # No blend shape: what they do goes in the points, like every deformation USD cannot carry.
+    "anim": {**_GEOMETRY, **_SKEL, **_NO_MATERIAL, "exportBlendShapes": False, "eulerFilter": True},
     "cfx": {**_GEOMETRY, **_NO_SKEL, **_NO_MATERIAL},
     "camera": {**_COMMON, **_NO_MATERIAL, "eulerFilter": True},
 }
@@ -59,6 +62,8 @@ _SETTINGS: dict[str, dict[str, Any]] = {
 _MOTION_DEPARTMENTS = ("anim", "cfx")
 _TIMED_DEPARTMENTS = (*_MOTION_DEPARTMENTS, "camera")
 _SKINNED_DEPARTMENTS = ("rig", "anim")
+# What a deformation changes on a mesh.
+_DEFORMED = ("points", "normals", "primvars:normals", "extent")
 
 # What UsdSkel carries from a mesh. A tweak only holds moved vertices.
 _CARRIED_DEFORMERS = ("skinCluster", "tweak")
@@ -93,13 +98,15 @@ def export_department(
     _require_nodes(nodes)
     _require_distinct_names(nodes)
 
-    warnings = _find_deformation_warnings(nodes) if department in _SKINNED_DEPARTMENTS else []
+    reasons = _find_uncarried_deformations(nodes) if department in _SKINNED_DEPARTMENTS else {}
 
     settings = dict(_SETTINGS[department])
     if frame_range is not None and department in _TIMED_DEPARTMENTS:
         settings["frameRange"] = frame_range
     _run_export(nodes, Path(file), settings)
-    return NativeExport(file, warnings)
+    if department == "anim" and frame_range is not None and reasons:
+        _write_deformed_points(list(reasons), Path(file), frame_range)
+    return NativeExport(file, [f"{reason}: the anim writes its points at each frame" for reason in reasons.values()])
 
 
 def require_usd() -> None:
@@ -136,25 +143,56 @@ def _require_distinct_names(nodes: list[str]) -> None:
             )
 
 
-def _find_deformation_warnings(nodes: list[str]) -> list[str]:
-    """One sentence for each mesh that would not move in USD as it does in Maya."""
-    warnings: list[str] = []
+def _find_uncarried_deformations(nodes: list[str]) -> dict[str, str]:
+    """The meshes that a skeleton alone would not move as Maya does, by transform, with the reason."""
+    reasons: dict[str, str] = {}
     meshes = cmds.ls(nodes, dag=True, long=True, type="mesh", noIntermediate=True) or []
     for mesh in meshes:
         # Stopping at DAG nodes keeps the deformers of a wrap driver out of the wrapped mesh.
         history = cmds.listHistory(mesh, pruneDagObjects=True) or []
         if not history:
             continue
-        name = mesh.split("|")[-2]
+        transform = mesh.rsplit("|", 1)[0]
+        name = transform.rsplit("|", 1)[-1]
         for deformer in cmds.ls(history, type="geometryFilter") or []:
             kind = cmds.nodeType(deformer)
             if kind not in _CARRIED_DEFORMERS:
-                warnings.append(f"{name}: USD does not carry the {kind} {deformer}, the mesh will not move as in Maya")
+                reasons[transform] = f"{name}: USD does not carry the {kind} {deformer}"
             elif kind == "skinCluster" and cmds.getAttr(f"{deformer}.skinningMethod") == _WEIGHT_BLENDED:
-                warnings.append(
-                    f"{name}: USD has no weight blended skinning ({deformer}), use classic linear or dual quaternion"
-                )
-    return warnings
+                reasons[transform] = f"{name}: USD has no weight blended skinning ({deformer})"
+    return reasons
+
+
+def _write_deformed_points(transforms: list[str], file: Path, frame_range: tuple[float, float]) -> None:
+    """Put in *file* the points that Maya computes for these meshes, at each frame."""
+    # Only there once the USD plugin is loaded.
+    from pxr import Sdf  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory(prefix="flux_points_") as folder:
+        cache_file = Path(folder) / "points.usdc"
+        _run_export(transforms, cache_file, {**_SETTINGS["cfx"], "frameRange": frame_range})
+        cache = Sdf.Layer.OpenAsAnonymous(cache_file.as_posix())
+
+    layer = Sdf.Layer.FindOrOpen(file.as_posix())
+    for transform in transforms:
+        mesh = _usd_path(transform)
+        if not cache.GetPrimAtPath(mesh) or not layer.GetPrimAtPath(mesh):
+            raise NativeUsdError(f"{transform} did not get its deformed points in the USD")
+        for name in _DEFORMED:
+            path = f"{mesh}.{name}"
+            attribute = cache.GetAttributeAtPath(path)
+            if not attribute:
+                continue
+            Sdf.CopySpec(cache, path, layer, path)
+            # A pose held for the whole shot is written once: without a frame it would pass for the rest pose.
+            if not layer.ListTimeSamplesForPath(path):
+                layer.SetTimeSample(path, frame_range[0], attribute.default)
+    layer.Save()
+
+
+def _usd_path(transform: str) -> str:
+    """Where the export writes *transform*, once the namespaces are removed."""
+    return "/".join(part.rsplit(":", 1)[-1] for part in transform.split("|"))
 
 
 def _run_export(nodes: list[str], file: Path, settings: dict[str, Any]) -> None:

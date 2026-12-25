@@ -93,6 +93,7 @@ paths = [
     "backend/dcc/maya/maya_bonecapture.py",
     "backend/dcc/maya/maya_connection.py",
     "backend/dcc/maya/maya_export.py",
+    "backend/dcc/maya/maya_answer.py",
     "backend/dcc/maya/maya_export_client.py",
     "backend/dcc/maya/maya_hub.py",
     "backend/dcc/maya/maya_import.py",

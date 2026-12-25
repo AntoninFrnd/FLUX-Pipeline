@@ -19,6 +19,7 @@ from typing import Any
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
 from flux_runtime.logs import get_logger
 
+from dcc.maya.maya_answer import read_answer
 from dcc.maya.maya_connection import send_command_direct
 
 log = get_logger(__name__)
@@ -66,13 +67,12 @@ def run_maya_export(
         log.error("Maya did not respond on the commandPort (export aborted)")
         return None, [{"level": "ERROR", "msg": "Maya ne répond pas sur le commandPort"}]
 
-    logs, errors = _read_envelope(result_path)
+    answer = read_answer(result_path)
     if not out_path.exists():
-        reason = f" ({' | '.join(errors)})" if errors else ""
-        log.error("Maya export failed, file missing: %s%s", out_path, reason)
-        return None, logs
+        log.error("Maya export failed, file missing: %s%s", out_path, answer.reason)
+        return None, answer.logs
 
-    return out_path, logs
+    return out_path, answer.logs
 
 
 def export_warnings(logs: list[dict[str, Any]]) -> list[str]:
@@ -113,33 +113,6 @@ def _build_command(
         call += f"options_b64='{opts_b64}')"
 
     return f"{prefix}; {call}"
-
-
-def _read_envelope(result_path: Path) -> tuple[list[dict[str, Any]], list[str]]:
-    """Return (all log records, error messages) from the JSON envelope Maya wrote."""
-    logs: list[dict[str, Any]] = []
-    errors: list[str] = []
-    if not result_path.exists():
-        return logs, errors
-    try:
-        envelope = json.loads(result_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        log.warning("Could not read Maya export envelope: %s", exc)
-        return logs, errors
-    for rec in envelope.get("logs", []):
-        lvl = str(rec.get("level", "INFO")).upper()
-        msg = str(rec.get("msg", ""))
-        logs.append({"level": lvl, "msg": msg})
-        # Mirror into the hub logger so Maya's own logs reach the Flux console.
-        text = f"[Maya] {msg}"
-        if lvl in ("ERROR", "CRITICAL"):
-            log.error(text)
-            errors.append(msg)
-        elif lvl == "WARNING":
-            log.warning(text)
-        else:
-            log.info(text)
-    return logs, errors
 
 
 def _maya_port() -> int:

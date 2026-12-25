@@ -104,6 +104,29 @@ class MayaExportTest(unittest.TestCase):
 
         self.assertIn("particules", logs.output[0])
 
+    def test_a_fluid_keeps_only_its_surface_even_in_abc(self):
+        self.held["fluidShape"] = ["|smoke|smokeShape"]
+
+        with self.assertLogs("flux", level="WARNING") as logs:
+            self._export(".abc")
+
+        self.assertIn("fluide", logs.output[0])
+
+    def test_two_copies_of_an_asset_are_refused_without_their_namespaces(self):
+        self.cmds.ls.side_effect = lambda *args, **kwargs: [] if "type" in kwargs else ["|a:hero", "|b:hero"]
+
+        for extension, option in ((".usd", "stripNamespaces"), (".abc", "strip_namespaces")):
+            with self.subTest(extension), self.assertLogs("flux", level="ERROR") as logs:
+                written = self._export(extension, options={option: True})
+
+                self.assertIsNone(written)
+                self.assertIn("|a:hero et |b:hero", logs.output[0])
+
+    def test_two_copies_of_an_asset_go_out_with_their_namespaces(self):
+        self.cmds.ls.side_effect = lambda *args, **kwargs: [] if "type" in kwargs else ["|a:hero", "|b:hero"]
+
+        self.assertIsNotNone(self._export(".usd"))
+
     def test_an_obj_without_surface_is_refused(self):
         self.held = {}
 

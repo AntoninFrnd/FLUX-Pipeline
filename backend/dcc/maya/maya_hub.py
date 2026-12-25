@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -21,6 +20,7 @@ import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys
 from flux_runtime.logs import get_logger
 
 from dcc.maya.import_prep import ascii_path, call_maya_update, is_only_a_layer, usd_source_for_maya
+from dcc.maya.maya_answer import read_answer
 
 log = get_logger(__name__)
 
@@ -120,35 +120,11 @@ def import_into_maya(
         if result is None:
             raise MayaHubError(503, "Maya ne répond pas. Assure-toi que Maya est ouvert et le commandPort actif.")
 
-        # Read the envelope; mirror Maya's logs into the hub logger (Flux console) and
-        # keep error lines for the failure detail.
-        ok = False
-        nodes: list[str] = []
-        maya_errors: list[str] = []
-        if os.path.exists(result_path):
-            try:
-                with open(result_path, encoding="utf-8") as fh:
-                    envelope = json.load(fh)
-            except (OSError, ValueError):
-                envelope = None
-            if envelope:
-                ok = bool(envelope.get("ok"))
-                nodes = envelope.get("nodes", [])
-                for rec in envelope.get("logs", []):
-                    lvl = str(rec.get("level", "INFO")).upper()
-                    text = f"[Maya] {rec.get('msg', '')}"
-                    if lvl in ("ERROR", "CRITICAL"):
-                        log.error(text)
-                        maya_errors.append(str(rec.get("msg", "")))
-                    elif lvl == "WARNING":
-                        log.warning(text)
-                    else:
-                        log.info(text)
-        if not ok:
-            reason = f" ({' | '.join(maya_errors)})" if maya_errors else ""
-            log.error("Import Maya échoué : %s%s", fp_fwd, reason)
-            raise MayaHubError(500, f"Import Maya échoué : {Path(fp_fwd).name}{reason}")
-        return {"ok": True, "file": fp_fwd, "nodes": nodes}
+        answer = read_answer(Path(result_path))
+        if not answer.values.get("ok"):
+            log.error("Import Maya échoué : %s%s", fp_fwd, answer.reason)
+            raise MayaHubError(500, f"Import Maya échoué : {Path(fp_fwd).name}{answer.reason}")
+        return {"ok": True, "file": fp_fwd, "nodes": answer.values.get("nodes", [])}
     finally:
         shutil.rmtree(result_dir, ignore_errors=True)
 

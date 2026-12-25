@@ -15,6 +15,8 @@ _MAYA_SIDE = (
     "dcc.maya.maya_import", "dcc.maya.maya_update", "dcc.maya.maya_export",
     "dcc.maya.maya_usd_light_export", "dcc.maya.maya_layout",
     "dcc.maya.maya_usd_presets", "dcc.maya.maya_usd_preview", "dcc.maya.maya_keys",
+    "dcc.maya.maya_usd_native_export", "dcc.maya.maya_usd_native_import", "dcc.maya.maya_usd_publish",
+    "dcc.maya.maya_bonecapture", "dcc.maya.maya_rigs", "dcc.maya.maya_playblast", "dcc.maya.work_save",
     "dcc.maya.maya_connection", "features.usd_export", "features.usd_export.contract",
     "features.usd_assembler.structure.naming", "core.constants",
 )
