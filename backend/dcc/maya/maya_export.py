@@ -284,8 +284,10 @@ def _lost_by_format(ext: str, selection_only: bool) -> bool:
     if ext == ".obj" and not cmds.ls(exported, dag=True, type=("mesh", "nurbsSurface")):
         log.error("Un OBJ ne garde que des surfaces, rien à écrire ici : choisis abc, usd ou fbx.")
         return False
-    if ext != ".abc" and cmds.ls(exported, dag=True, type=("particle", "fluidShape")):
-        log.warning("Un %s ne garde ni particules ni fluides : choisis abc ou usd, ou publie un cache.", ext)
+    if ext != ".abc" and cmds.ls(exported, dag=True, type="particle"):
+        log.warning("Un %s ne garde pas les particules : choisis abc ou usd, ou publie un cache.", ext)
+    if cmds.ls(exported, dag=True, type="fluidShape"):
+        log.warning("Un %s ne garde pas le volume d'un fluide, au mieux sa surface : publie un cache.", ext)
 
     surfaces = cmds.ls(exported, dag=True, type=("mesh", "nurbsSurface"), noIntermediate=True, long=True)
     if ext == ".fbx" and surfaces:
@@ -293,6 +295,27 @@ def _lost_by_format(ext: str, selection_only: bool) -> bool:
         if lost:
             names = ", ".join(lost)
             log.warning("Un FBX n'emporte pas ces déformeurs, le mesh sort figé : %s. Choisis abc.", names)
+    return True
+
+
+def _names_stay_distinct(ext: str, selection_only: bool, options: dict[str, Any] | None) -> bool:
+    """False when removing the namespaces gives two objects the same name: Maya would stop or lose one of them."""
+    option = "strip_namespaces" if ext == ".abc" else "stripNamespaces"
+    if ext not in _USD_EXTS | {".abc"} or not _b(options, option, False):
+        return True
+
+    exported: list[str] = cmds.ls(selection=True, long=True) if selection_only else cmds.ls(assemblies=True, long=True)
+    seen: dict[str, str] = {}
+    for path in cmds.ls(exported, dag=True, long=True, noIntermediate=True) or []:
+        name = "|".join(part.rsplit(":", 1)[-1] for part in path.split("|"))
+        other = seen.setdefault(name, path)
+        if other != path:
+            log.error(
+                "%s et %s auraient le même nom sans namespace : décoche « Strip namespaces » ou renomme l'un d'eux.",
+                other,
+                path,
+            )
+            return False
     return True
 
 
@@ -625,7 +648,7 @@ def _do_export(
     out.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        if not _lost_by_format(ext, selection_only):
+        if not _lost_by_format(ext, selection_only) or not _names_stay_distinct(ext, selection_only, options):
             return None
 
         if ext == ".abc":
