@@ -133,19 +133,6 @@ class Candidates(unittest.TestCase):
             detector.installed()
         self.assertEqual(sum(missing in line for line in logs.output), 1)
 
-    def test_find_and_remember_saves_the_best(self):
-        exe = touch(self.root / "PF" / "Autodesk" / "Maya2025" / "bin" / "maya.exe")
-        paths = MemoryPaths()
-        self.assertEqual(Detector(paths, self.environ, lambda key: []).find_and_remember("maya"), exe)
-        self.assertEqual(paths.chosen, {"maya": exe})
-
-    def test_detecting_again_keeps_the_chosen_exe(self):
-        older = touch(self.root / "PF" / "Autodesk" / "Maya2025" / "bin" / "maya.exe")
-        touch(self.root / "PF" / "Autodesk" / "Maya2026" / "bin" / "maya.exe")
-        paths = MemoryPaths({"maya": older})
-        self.assertEqual(Detector(paths, self.environ, lambda key: []).find_and_remember("maya"), older)
-        self.assertEqual(paths.chosen, {"maya": older})
-
     def test_versions_and_the_one_asked_for(self):
         older = touch(self.root / "PF" / "Autodesk" / "Maya2025" / "bin" / "maya.exe")
         newer = touch(self.root / "PF" / "Autodesk" / "Maya2026" / "bin" / "maya.exe")
@@ -233,11 +220,6 @@ class ExeOverride(unittest.TestCase):
     def test_unset_keeps_detection(self):
         for key, _variable in self.CASES:
             self.assertEqual(self.detector({}).candidates(key), [self.detected], key)
-
-    def test_forced_exe_is_not_remembered(self):
-        paths = MemoryPaths()
-        self.assertEqual(self.detector({"FLUX_MAYA_EXE": self.forced}, paths).find_and_remember("maya"), self.forced)
-        self.assertEqual(paths.chosen, {})
 
 
 class Registry(unittest.TestCase):

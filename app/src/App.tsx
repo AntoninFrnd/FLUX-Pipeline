@@ -182,6 +182,8 @@ function AppShell({ settings }: { settings: Settings }) {
               <Route path="/settings"  element={<SettingsPage />} />
               <Route path="/advanced"  element={<Navigate to="/settings?tab=advanced" replace />} />
               <Route path="/disk"      element={<Navigate to="/settings?tab=advanced&sub=disk" replace />} />
+              {/* An old link to a page that is gone opens Home, never a blank window. */}
+              <Route path="*"          element={<Navigate to="/" replace />} />
             </Routes>
             </PageErrorBoundary>
           </main>

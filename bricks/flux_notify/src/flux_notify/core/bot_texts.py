@@ -53,7 +53,7 @@ def link_reply(code: str) -> str:
     """The /link answer that shows *code*."""
     return (
         f"Ton code : **{code}** (valable 10 minutes, une seule fois).\n"
-        f"Colle-le dans FLUX : Parametres > User > Notifications Discord > Lier."
+        f"Colle-le dans FLUX : Parametres > Utilisateur > Notifications Discord > Lier."
     )
 
 

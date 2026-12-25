@@ -41,7 +41,7 @@ client cote backend. Remonter cette echelle, du plus leger au plus lourd, en s'a
      `publish_<soft>` est en cause : **Revenir au defaut** dans l'editeur supprime la copie.
    * Ca ne remarche pas : le probleme n'est pas P8 seul, etape 2.
 2. **Le bridge repond-il ?** Launcher : pastille d'etat du logiciel ; console FLUX (icone terminal de la barre du haut)
-   pour l'erreur du client. Pas de reponse : relancer le logiciel depuis FLUX ; puis Parametres > User > Logiciels >
+   pour l'erreur du client. Pas de reponse : relancer le logiciel depuis FLUX ; puis Parametres > Utilisateur > Logiciels >
    **Installer tous les bridges** (recopie le bridge du FLUX installe dans les prefs du logiciel), relancer le logiciel.
 3. **Moteur v1 en cause** (Maya, Houdini) : variable d'environnement `FLUX_LEGACY_PUBLISH=<soft>` (liste separee par
    des virgules, ou `all`) : code legacy d'avant le moteur, relu a chaque publish (`flux_actions/switch.py`).

@@ -423,8 +423,8 @@ export const api = {
     apiCall<PipeInfo>('GET', `/pipe/${encodeURIComponent(project)}`, undefined, 10000),
 
   // DCC
-  findDccExe: (dcc: string) =>
-    apiCall<{ dcc: string; path: string | null; found: boolean }>('GET', `/dcc/find/${dcc}`),
+  installedDccs: () =>
+    apiCall<{ installed: Record<string, string> }>('GET', '/dcc/installed'),
 
   // version: for this launch only, instead of the one the project asks for.
   launchDcc: (dcc: string, version?: string) =>

@@ -131,7 +131,7 @@ les **variables** : valeurs locales a un run, lues par `GetVariable` ou `${nom}`
 
 Parametres > Avance > carte "Actions (YAML)" > **Ouvrir le graph**. La fenetre s'ouvre a part.
 
-* Il faut la **case TD** (Parametres > User > Flows) pour editer et lancer ; la **case Team TD** pour ecrire un flow
+* Il faut la **case TD** (Parametres > Utilisateur > Flows) pour editer et lancer ; la **case Team TD** pour ecrire un flow
   d'equipe ou de projet, un node Python, ou migrer les actions v1. Ces cases sont un garde-fou, pas une securite.
 * L'ancien editeur d'actions v1 reste joignable depuis Parametres avances (lecture et edition des actions v1) jusqu'a P8.
 

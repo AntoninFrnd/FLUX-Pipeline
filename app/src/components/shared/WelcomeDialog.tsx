@@ -1,7 +1,7 @@
 // WelcomeDialog.tsx - first run of an artist on a project: name, work profile, Discord link.
 // Shown once per project and artist (User.json "welcome.projects", follows the artist on every PC),
 // for a new account as for an existing one opening a project for the first time. Closing it counts
-// as seen; Paramètres > User > Revoir l'accueil opens it again (openWelcome()).
+// as seen; Paramètres > Utilisateur > Revoir l'accueil opens it again (openWelcome()).
 
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -144,7 +144,7 @@ export function WelcomeDialog() {
               <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr("Règle ta page d'accueil, tes colonnes et tes notifications. Généraliste si tu touches à tout.", 'Sets your home page, your columns and your notifications. Pick Generalist if you do a bit of everything.')}</div>
               <ProfileChips profiles={BUILTIN_PROFILES} source="builtin" active={wp.active} onApply={wp.applyProfile} />
               <ProfileChips title={tr(`Projet ${project}`, `Project ${project}`)} profiles={wp.projectProfiles} source="project" active={wp.active} onApply={wp.applyProfile} />
-              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Modifiable à tout moment : Paramètres > User > Profil de travail.', 'You can change it at any time: Settings > User > Work profile.')}</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>{tr('Modifiable à tout moment : Paramètres > Utilisateur > Profil de travail.', 'You can change it at any time: Settings > User > Work profile.')}</div>
             </div>
           )}
 

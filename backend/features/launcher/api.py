@@ -36,7 +36,6 @@ __all__ = [
     "DCC_FRONTEND_KEYS",
     "VersionNotInstalledError",
     "clean_environment",
-    "find_dcc_exe",
     "find_next_to",
     "get_installed_dccs",
     "install_all_bridges",
@@ -97,11 +96,6 @@ def resolve_exe(dcc_name: str) -> str | None:
     if version:
         return _detector().resolve_version(dcc_name, version)
     return _detector().resolve(dcc_name)
-
-
-def find_dcc_exe(dcc_key: str) -> str | None:
-    """The best install of *dcc_key*, saved in the settings as its chosen exe; None when nothing is found."""
-    return _detector().find_and_remember(dcc_key)
 
 
 def set_custom_exe_path(dcc_name: str, path: str) -> None:

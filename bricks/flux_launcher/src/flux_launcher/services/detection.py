@@ -117,32 +117,6 @@ class Detector:
 
         return ordered
 
-    def find_and_remember(self, launcher_key: str) -> str | None:
-        """The exe of *launcher_key*, remembered as its chosen one; None when nothing is found.
-
-        An exe already chosen stays: detecting again must not replace Maya 2025 by the newest install.
-        An exe forced by FLUX_<NAME>_EXE is not remembered: it stops applying with the variable.
-        """
-        install_name = INSTALL_NAMES.get(launcher_key)
-        if install_name is None:
-            log.warning("Unknown DCC key: %s", launcher_key)
-            return None
-
-        chosen = self._chosen_exe(launcher_key)
-        if chosen:
-            return chosen
-
-        candidates = self.candidates(launcher_key)
-        if not candidates:
-            log.info("No install found for %s", launcher_key)
-            return None
-
-        best = candidates[0]
-        if not self._override_exe(install_name):
-            self._custom_paths.set(launcher_key, best)
-        log.info("Found %s: %s (other installs: %s)", launcher_key, best, candidates[1:])
-        return best
-
     def choose(self, launcher_key: str, exe: str) -> None:
         """Remember *exe* as the exe of *launcher_key*."""
         self._custom_paths.set(launcher_key, exe)

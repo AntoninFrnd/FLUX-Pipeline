@@ -1,4 +1,4 @@
-// DiscordSettings.tsx - Discord notifications (ADR 0062, 0073, 0091), Parametres > User and > Projet.
+// DiscordSettings.tsx - Discord notifications (ADR 0062, 0073, 0091), Parametres > Utilisateur and > Projet.
 // User: Discord on / off, account linked by /link (DiscordLink.tsx) or an ID typed by hand when the
 // project has no bot (webhook only), test.
 // Project: the bot (token on the host PCs, invite), the webhook (fallback while the bot is offline,
@@ -262,7 +262,7 @@ export function DiscordProjectSettings({ project }: { project: string }) {
         </div>
         {showMissing && missing > 0 && (
           <div style={{ ...hint, paddingLeft: 21 }}>
-            {data.without_channel.join(', ')}{tr('. Chacun active Discord dans Paramètres > User (avec le bot :', '. Each one enables Discord in Settings > User (with the bot:')} <b>/link</b> {tr('dans Discord).', 'in Discord).')}
+            {data.without_channel.join(', ')}{tr('. Chacun active Discord dans Paramètres > Utilisateur (avec le bot :', '. Each one enables Discord in Settings > User (with the bot:')} <b>/link</b> {tr('dans Discord).', 'in Discord).')}
           </div>
         )}
       </div>

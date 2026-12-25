@@ -5,7 +5,7 @@ import {
   Home, Upload,
   BookOpen, FolderOpen,
   ChevronDown, ChevronRight,
-  Play, Settings, Loader, Search, Plug, ArrowDownToLine, FilePlus2, Unplug,
+  Play, Settings, Loader, Plug, ArrowDownToLine, FilePlus2, Unplug,
   ClipboardList, AlertTriangle, Check, X, CalendarDays, Pin, UserRound, RefreshCw, ServerCog, Wrench,
   Box, Clapperboard,
 } from 'lucide-react'
@@ -148,9 +148,8 @@ export function Sidebar({ dccStatus }: Props) {
   const [railEnabled] = useNavRail()
   const [launcherMenu, setLauncherMenu] = useState<{ soft: string; x: number; y: number } | null>(null)
   const [launching, setLaunching]             = useState<Set<string>>(new Set())
+  // Exe of each software of this machine: the one chosen by hand, else the best one found.
   const [dccPaths, setDccPaths]               = useState<Record<string, string>>({})
-  const [findingAll, setFindingAll]           = useState(false)
-  const [findResult, setFindResult]           = useState<Record<string, boolean | null>>({})
   const [autostartInstalled, setAutostartInstalled] = useState<Record<string, boolean>>({})
   const [autostartLoading, setAutostartLoading]     = useState<Set<string>>(new Set())
   const [reapingMaya, setReapingMaya]               = useState(false)
@@ -216,7 +215,7 @@ export function Sidebar({ dccStatus }: Props) {
   }, [activeProject])
 
   useEffect(() => {
-    api.getSettings().then(s => setDccPaths(s.dcc_paths ?? {})).catch(() => {})
+    api.installedDccs().then(r => setDccPaths(r.installed)).catch(() => {})
     api.getDccAutostart('houdini').then(r => {
       setAutostartInstalled(prev => ({ ...prev, houdini: r.installed }))
       if (r.installed) {
@@ -478,27 +477,6 @@ export function Sidebar({ dccStatus }: Props) {
     } finally {
       setInstallingAll(false)
     }
-  }
-
-  const handleAutoFindAll = async () => {
-    setFindingAll(true)
-    await Promise.allSettled(
-      SOFTWARE.map(async s => {
-        try {
-          const res = await api.findDccExe(s.key)
-          if (res.found && res.path) {
-            setDccPaths(prev => ({ ...prev, [s.key]: res.path! }))
-            setFindResult(prev => ({ ...prev, [s.key]: true }))
-          } else {
-            setFindResult(prev => ({ ...prev, [s.key]: false }))
-          }
-        } catch {
-          setFindResult(prev => ({ ...prev, [s.key]: false }))
-        }
-      })
-    )
-    setFindingAll(false)
-    setTimeout(() => setFindResult({}), 3000)
   }
 
   const _setServerOk = (key: string, value: boolean | null) => {
@@ -764,9 +742,6 @@ export function Sidebar({ dccStatus }: Props) {
           <span className="launcher-menu-hint">{plugOk ? '' : tr('à coller', 'to paste')}</span>
         </Menu.Item>
       )}
-      <Menu.Item className="launcher-menu-item" disabled={findingAll} onSelect={() => void handleAutoFindAll()}>
-        <Search size={13} />{tr('Auto-détecter les chemins', 'Find the paths automatically')}
-      </Menu.Item>
       <Menu.Item className="launcher-menu-item" disabled={installingAll} onSelect={() => void handleInstallAllBridges()}>
         <Plug size={13} />{installingAll ? tr('Installation des bridges…', 'Installing the bridges…') : t('settings.bridges.all')}
       </Menu.Item>
@@ -784,7 +759,6 @@ export function Sidebar({ dccStatus }: Props) {
       const connected      = dccDot(dccStatus, s.key) === 'ok'
       const isLoading      = launching.has(s.key)
       const hasPath        = !!dccPaths[s.key]
-      const findOk         = findResult[s.key]
       const mayaStuck      = s.key === 'maya' && !!dccStatus[statusKey]?.stuck
       const instances      = dccStatus[statusKey]?.instances ?? []
       const statusBusy     = !!dccStatus[statusKey]?.busy
@@ -799,7 +773,7 @@ export function Sidebar({ dccStatus }: Props) {
         : statusBusy ? tr('Occupé', 'Busy')
         : connected ? (instances.length > 1 ? tr(`${instances.length} ouverts`, `${instances.length} open`) : tr('Ouvert', 'Open'))
         : statusNoBridge ? tr('Sans FLUX', 'Without FLUX')
-        : !hasPath || findOk === false ? tr('Non trouvé', 'Not found') : ''
+        : !hasPath ? tr('Non trouvé', 'Not found') : ''
       const open = launcherMenu?.soft === s.key
       return (
         <div key={s.key} className="dcc-row"
