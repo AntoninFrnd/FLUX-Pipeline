@@ -238,7 +238,7 @@ def convert_to_tx(files: list[Path], label: str = "") -> tuple[list[Path], list[
         if tx.is_file():
             result.append(tx)
         else:
-            warnings.append(f"{f.name} : conversion .tx echouee, image source publiee a la place")
+            warnings.append(f"{f.name} : conversion .tx échouée, image source publiée à la place")
             result.append(f)
     return result, warnings
 

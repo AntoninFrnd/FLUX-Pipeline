@@ -82,5 +82,17 @@ class MaybeConformTextureTests(unittest.TestCase):
                 self.assertIsNone(_run_maybe_conform(src))
 
 
+class TxWarningTests(unittest.TestCase):
+    def test_a_tx_is_expected_when_asked_or_set(self):
+        plain = publish.PublishRequest(source_path="rock.png", project_name="demo")
+        asked = publish.PublishRequest(source_path="rock.png", project_name="demo", tx_only=True)
+        with mock.patch.dict("os.environ", {"FLUX_CONFORM_TX": "0"}):
+            self.assertFalse(publish._is_tx_expected(Path("rock.png"), plain))
+            self.assertTrue(publish._is_tx_expected(Path("rock.png"), asked))
+            self.assertFalse(publish._is_tx_expected(Path("rock.tx"), asked))
+        with mock.patch.dict("os.environ", {"FLUX_CONFORM_TX": "1"}):
+            self.assertTrue(publish._is_tx_expected(Path("rock.png"), plain))
+
+
 if __name__ == "__main__":
     unittest.main()
