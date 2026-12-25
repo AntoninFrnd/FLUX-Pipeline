@@ -8,6 +8,7 @@ import time
 import uuid
 from pathlib import Path
 
+from flux_runtime.files import retry_refused
 from flux_runtime.logs import get_logger
 
 from flux_system.core.pipeline_index import INDEX_NAME, VERSION, FileRow, IndexData, parse_index
@@ -67,7 +68,7 @@ class PipelineIndexes:
 
         try:
             temporary.write_text(json.dumps(index, separators=(",", ":")), encoding="utf-8")
-            os.replace(temporary, target)
+            retry_refused(lambda: os.replace(temporary, target))
         finally:
             temporary.unlink(missing_ok=True)
 
