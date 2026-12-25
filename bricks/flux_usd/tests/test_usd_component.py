@@ -537,6 +537,17 @@ class RetiredVariantTests(ComponentTestCase):
         select(asset, model="damaged", lod="low")
         self.assertEqual(body_points(asset), 3)
 
+    def test_the_plan_retires_a_variant_without_a_new_publish(self):
+        plan = replace(self.publish_hero(), retired={"model": ["damaged", "gone"], "nothing": ["here"]})
+        self.assertEqual(self.build(plan)[1], [])
+        menu = self.open(load=Usd.Stage.LoadNone).GetVariantSet("model").GetVariantNames()
+        self.assertEqual(menu, ["clean"])
+        asset = self.open()
+        marks = {name: list(names) for name, names in asset.GetCustomDataByKey("retiredVariants").items()}
+        self.assertEqual(marks, {"model": ["damaged"]})
+        select(asset, model="damaged", lod="low")
+        self.assertEqual(body_points(asset), 3)
+
     def test_look_retires_its_own_variants(self):
         plan = self.publish_hero()
         mark = self.MARK.replace("model", "color").replace("damaged", "blue")

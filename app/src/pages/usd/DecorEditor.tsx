@@ -96,6 +96,9 @@ function CopyRow({ copy, assets, busy, onEdit, onOpenAsset }: {
         onChange={e => onEdit({ op: 'set_choice', name, set, choice: e.target.value })}>
         <option value="">{tr(`${set} : comme l’asset`, `${set}: as the asset`)}</option>
         {variants.map(variant => <option key={variant} value={variant}>{variant}</option>)}
+        {copy.choices[set] && !variants.includes(copy.choices[set]) && (
+          <option value={copy.choices[set]}>{tr(`${copy.choices[set]} (retirée)`, `${copy.choices[set]} (retired)`)}</option>
+        )}
       </select>
     ))}
     {copy.broken && <span style={{ color: 'var(--warn)' }}>{tr('pas encore publié', 'not published yet')}</span>}

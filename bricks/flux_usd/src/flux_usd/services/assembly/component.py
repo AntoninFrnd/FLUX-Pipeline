@@ -56,12 +56,16 @@ def build_component(plan: ComponentPlan, folder: Path) -> BuildReport:
     selections = variant_selections(stage, asset)
     # The geometry comes last: a set that the rig repeats to write its weights in it stays a set of the geometry.
     retired = retired_variants(departments.values(), asset)
+    menus = variant_menus(selections)
+    for set_name, names in retired.items():
+        # A name that the set no longer has is not kept: nothing would load behind it.
+        names.update(set(plan.retired.get(set_name, ())).intersection(menus[set_name]))
     findings = check_fit(plan, departments, stage, selections, retired)
     if any(finding.level is Level.BLOCKING for finding in findings):
         return BuildReport([], findings)
 
     findings += other_drive_files(plan.departments.values(), folder)
-    entry = _component_layer(plan, departments["geometry"], variant_menus(selections), retired)
+    entry = _component_layer(plan, departments["geometry"], menus, retired)
     return BuildReport(_write_component(plan, entry, departments["geometry"], folder), findings)
 
 

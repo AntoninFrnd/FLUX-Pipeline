@@ -103,7 +103,7 @@ def _parser() -> argparse.ArgumentParser:
 
     component = commands.add_parser("build-component", help="assemble an asset from its department files")
     component.add_argument(
-        "plan", type=Path, help="JSON: name, file_stem, geometry, and rig, groom, look, made_on, use_now if any"
+        "plan", type=Path, help="JSON: name, file_stem, geometry; rig, groom, look, made_on, use_now, retired if any"
     )
     component.add_argument("folder", type=Path, help="where the component is written")
 

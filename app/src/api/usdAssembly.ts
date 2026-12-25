@@ -47,6 +47,19 @@ export const readAssembly = (entity: EntityRef) => apiCall<Assembly>('GET', addr
 /** Load the live versions of an asset that waits, although its departments do not go together. */
 export const loadLiveVersions = (asset: EntityRef) => apiCall<Assembly>('POST', address(asset, '/use-live'))
 
+/** One variant of an asset. A retired one is no longer offered; a shot that already picked it still loads it. */
+export interface AssetVariant {
+  set: string
+  name: string
+  is_default: boolean
+  retired: '' | 'flux' | 'department'   // who retired it; a department takes it back by publishing
+}
+
+export const listVariants = (asset: EntityRef) => apiCall<AssetVariant[]>('GET', address(asset, '/variants'))
+
+export const retireVariant = (asset: EntityRef, variant: AssetVariant, retired: boolean) =>
+  apiCall<AssetVariant[]>('POST', address(asset, '/variants'), { set: variant.set, name: variant.name, retired })
+
 export const assembleShot = (shot: EntityRef) => apiCall<Assembly>('POST', address(shot, '/assemble'))
 
 /** Keep *line* of the shot on *version*; 'live' shows this task and still follows its publishes. */

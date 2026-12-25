@@ -16,8 +16,6 @@ from typing import Any, cast
 
 from flux_dispatcher import DispatchError, DispatchJob
 
-from features.dispatcher import api
-
 RENDERERS = ("karma", "renderman")
 
 
@@ -117,6 +115,7 @@ def plan(
     dry: bool = False,
 ) -> tuple[DispatchJob, dict[str, Any]]:
     """The job and what it renders (usd, output folder, frames, warnings)."""
+    from features.dispatcher import api  # noqa: PLC0415 - the door imports this module
     from features.render import api as render_api  # noqa: PLC0415 - loaded on use
 
     renderer = (renderer or "karma").strip().lower()

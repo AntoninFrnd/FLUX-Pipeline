@@ -3,6 +3,8 @@
 GET    /usd-assembly/{project}/{kind}/{name}?parent=
 GET    /usd-assembly/{project}/shot/{name}/elements?parent=       -> [{"name", "asset", "prim"}] to publish one by one
 POST   /usd-assembly/{project}/asset/{name}/use-live              the live versions, although they do not go together
+GET    /usd-assembly/{project}/asset/{name}/variants              -> [{"set", "name", "is_default", "retired"}]
+POST   /usd-assembly/{project}/asset/{name}/variants              {"set", "name", "retired"} -> the same list
 POST   /usd-assembly/{project}/shot/{name}/assemble?parent=
 POST   /usd-assembly/{project}/shot/{name}/choice?parent=         {"line", "version", "reason"}
 DELETE /usd-assembly/{project}/shot/{name}/choice?parent=&line=
@@ -26,7 +28,7 @@ from pydantic import BaseModel
 
 # isort: split
 from features.roles import api as roles
-from features.usd import assembly_view, asset_component, shot_assembly, shot_elements
+from features.usd import assembly_view, asset_component, asset_variants, shot_assembly, shot_elements
 from features.usd.assembly_view import AssemblyView
 from features.usd.reassembly import not_followed
 from flux_contracts import Entities
@@ -41,6 +43,12 @@ class ChoiceRequest(BaseModel):
     version: str
     """`vNNN`, or `live` to show this task and still follow its publishes."""
     reason: str
+
+
+class RetireRequest(BaseModel):
+    set: str
+    name: str
+    retired: bool
 
 
 @router.get("/{project}/{kind}/{name}")
@@ -68,6 +76,24 @@ def use_live_versions(project: str, name: str) -> dict[str, Any]:
     folder = get_project_path(project)
     _write(project, lambda: asset_component.use_live_versions(folder, name))
     return _answer(assembly_view.view_asset(folder, name))
+
+
+@router.get("/{project}/asset/{name}/variants")
+def read_variants(project: str, name: str) -> list[dict[str, Any]]:
+    _require_project(project)
+    try:
+        return [asdict(variant) for variant in asset_variants.list_variants(get_project_path(project), name)]
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{project}/asset/{name}/variants")
+def retire_variant(project: str, name: str, request: RetireRequest) -> list[dict[str, Any]]:
+    _require_project(project)
+    folder = get_project_path(project)
+    change = asset_variants.retire_variant if request.retired else asset_variants.restore_variant
+    _write(project, lambda: change(folder, name, request.set, request.name))
+    return read_variants(project, name)
 
 
 @router.get("/{project}/shot/{name}/elements")

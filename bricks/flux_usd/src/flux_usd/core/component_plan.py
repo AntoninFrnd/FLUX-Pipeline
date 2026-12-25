@@ -6,7 +6,7 @@ version freezes it: a test look is another path here, not another kind of compon
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
@@ -35,6 +35,8 @@ class ComponentPlan:
     use_now: bool = False
     """Build although the departments do not fit together, to see a new model before the rig is redone. The caller keeps
     who asked and why."""
+    retired: Mapping[str, Collection[str]] = field(default_factory=dict[str, Collection[str]])
+    """The variants to retire on top of those that the departments marked, `{"model": ["damaged"]}`."""
 
     @property
     def departments(self) -> dict[str, Path]:
@@ -68,7 +70,19 @@ def read_component_plan(document: Mapping[str, object], folder: Path) -> Compone
         look=file("look"),
         made_on=_read_made_on(document.get("made_on") or {}, folder),
         use_now=document.get("use_now") is True,
+        retired=_read_retired(document.get("retired") or {}),
     )
+
+
+def _read_retired(document: object) -> dict[str, list[str]]:
+    if not isinstance(document, dict):
+        raise ValueError(f"retired holds {document!r}, expected an object")
+    retired: dict[str, list[str]] = {}
+    for set_name, names in cast("dict[str, object]", document).items():
+        if not isinstance(names, list):
+            raise ValueError(f"retired {set_name} holds {names!r}, expected a list")
+        retired[set_name] = [str(name) for name in cast("list[object]", names)]
+    return retired
 
 
 def _read_made_on(document: object, folder: Path) -> dict[str, dict[str, Path]]:

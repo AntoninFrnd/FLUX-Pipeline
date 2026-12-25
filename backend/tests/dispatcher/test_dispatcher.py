@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -110,6 +111,13 @@ class TractorBackendTest(_Case):
 
 
 class RenderShotPlanTest(_Case):
+    def test_the_planner_can_be_imported_first(self) -> None:
+        # In a fresh Python: here the door is already loaded, which would hide a circular import.
+        command = [sys.executable, "-c", "import features.dispatcher.render_shot"]
+        backend = Path(__file__).parents[2]
+        result = subprocess.run(command, cwd=backend, capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_usd_plan_one_task_per_chunk(self) -> None:
         folder = self.tmp / "PROJ" / "shot"
         usd = folder / "live" / "light_live.usd"
