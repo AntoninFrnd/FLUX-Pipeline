@@ -44,6 +44,10 @@ python publish.py C:/export/hero.usd <projet>/assets/char/hero/geo/modeling/main
 - Projet en centimètres (l'unité de Maya) : ajoute `--meters-per-unit 0.01`.
 - Première version d'une tâche : ajoute `--name`, par exemple `--name demo_char_hero_geo_modeling_main`.
 - Animation d'un personnage dans un plan : `--department anim --prim /assets/char/hero01 --element hero01`.
+- Lumière, rendu, layout ou tout autre USD d'un plan : `python publish.py FICHIER DOSSIER`, sans `--department`. Rien
+  n'est enlevé du fichier. Dans Houdini, pose un *Layer Break* sous l'import : ce qui est au-dessus n'est pas publié.
+  Garde l'extension du `live/` que le plan lit déjà (`.usd` ou `.usda`).
+- Suite d'images : `python publish.py DOSSIER_DES_IMAGES DOSSIER`, une seule suite par dossier.
 - Autre fichier (`.abc`, `.ma`, `.hip`) : `python publish.py FICHIER DOSSIER`, il est copié tel quel.
 - Les départements : `model`, `look`, `rig`, `groom`, `anim`, `cfx`, `fx`, `camera`.
 
@@ -99,7 +103,13 @@ husk --renderer BRAY_HdKarma --frame 1001 --frame-count 50 --make-output-path --
 ```
 
 Sur la ferme, c'est la commande à mettre dans le job Tractor. Rends vers un nouveau dossier `v002/` de
-`shots/<seq>/<shot>/render/<tâche>/main/` : au retour de FLUX, l'onglet *Lancer* de la page Tractor le publie.
+`shots/<seq>/<shot>/render/<tâche>/main/`, puis publie-le sur place, sans copie :
+
+```
+python publish.py <main>/v002 <main>
+```
+
+Au retour de FLUX, l'onglet *Lancer* de la page Tractor publie aussi les rendus qui attendent.
 
 ## 6. En cas de doute
 
