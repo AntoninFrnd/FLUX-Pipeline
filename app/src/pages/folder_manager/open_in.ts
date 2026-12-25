@@ -48,6 +48,8 @@ async function importInHoudini(project: string, rel_path: string, name: string) 
       toast.info(trNow(`${name} est déjà dans ${res.result.node_path}`, `${name} is already in ${res.result.node_path}`), { id })
     } else if (res.result?.mode === 'replaced') {
       toast.success(trNow(`${name} : path mis à jour sur le node sélectionné`, `${name}: path updated on the selected node`), { id })
+    } else if (res.result?.is_empty) {
+      toast.warning(trNow(`${name} est importé mais vide : ce fichier complète un asset ou un plan. Importe l'USD de l'asset ou du plan.`, `${name} is imported but empty: this file completes an asset or a shot. Import the USD of the asset or the shot.`), { id, duration: 10000 })
     } else if (res.result?.resolved_path) {
       toast.success(trNow(`${name} importé dans Houdini`, `${name} imported into Houdini`), { id })
     } else {

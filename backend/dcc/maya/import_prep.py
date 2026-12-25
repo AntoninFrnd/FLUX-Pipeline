@@ -1,6 +1,7 @@
 """Backend side of the Maya imports (moved out of routers/dcc.py, V9-08).
 
 ascii_path            accented folder -> Windows short name (mayaUsd fails on accents)
+is_only_a_layer       a USD that shows nothing without its asset or its shot
 usd_source_for_maya   flatten a USD into one ASCII .usda Maya 2024 can read, proxy removed
 call_maya_update      run dcc.maya.maya_update.<func> in Maya, read its JSON answer (X4)
 """
@@ -49,6 +50,17 @@ def ascii_path(path: str | Path) -> str | None:
     if not short or not short.isascii():
         return None
     return (short.rstrip("\\/") + "/" + p.name).replace("\\", "/")
+
+
+def is_only_a_layer(file_path: str | Path) -> bool:
+    """Whether a USD file only completes another one, like a look, a rig or an animation: alone it shows nothing."""
+    from pxr import Tf, Usd  # noqa: PLC0415 - heavy optional dependency
+
+    try:
+        stage = Usd.Stage.Open(str(file_path))
+    except Tf.ErrorException:
+        return False  # Maya gives its own reason
+    return next(iter(stage.Traverse()), None) is None
 
 
 def usd_source_for_maya(file_path: str | Path, work_dir: str) -> str:

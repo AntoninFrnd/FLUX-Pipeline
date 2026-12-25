@@ -1,4 +1,5 @@
-"""Assemble again what reads a publish, once its live version has moved, or a shot whose breakdown has changed.
+"""Assemble again what reads a publish, once its live version has moved, a shot whose breakdown has changed, or
+the whole project once its frame rate or its units have changed.
 
 An assembled file reads its departments through `live/`, but only writing it again takes in a new department, holds a
 broken version, or brings back a file that waited. Nothing here raises: the change that asked for it already stands.
@@ -20,6 +21,7 @@ from flux_naming.tokens import names_of_type
 from flux_runtime.logs import get_logger
 from flux_usd import BuildReport, Level
 
+from features.usd._assembling import ProjectSettings, project_settings
 from features.usd._shot_lines import STEPS, find_shot_file, sequence_line, shot_tokens
 from features.usd.asset_assembly import assemble_assembly, assembly_state, dressing_line
 from features.usd.asset_component import assemble_asset
@@ -59,6 +61,20 @@ def refresh_readers(folder: Path, base: str) -> tuple[BuildReport | None, str]:
 def refresh_shot(project: Path, sequence: str, shot: str) -> tuple[BuildReport | None, str]:
     """Assemble one shot, whose breakdown has changed: the report, or None and why there is none."""
     return _assemble_all([_shot_reader(project, sequence, shot)])
+
+
+def refresh_project(project: Path, previous: ProjectSettings) -> None:
+    """Assemble the decors, then the shots, when the frame rate or the units are not *previous* any more.
+
+    An asset is not concerned: it has those of the files published for it.
+    """
+    if project_settings(project) == previous:
+        return
+    readers = [_asset_reader(project, name) for name in _assembled_decors(project)]
+    readers += [_shot_reader(project, sequence, shot) for sequence, shot in _assembled_shots(project)]
+    _, problem = _assemble_all(readers)
+    if problem:
+        log.warning("Not assembled with the new settings of %s: %s", project.name, problem)
 
 
 def _assemble_all(readers: list[_Reader]) -> tuple[BuildReport | None, str]:
@@ -155,6 +171,12 @@ def _waiting_readers(project: Path, name: str) -> Iterator[_Reader]:
         state = shot_state(project, sequence, shot)
         if state and any(map(copy_of_asset.fullmatch, state.waiting)):
             yield _shot_reader(project, sequence, shot)
+
+
+def _assembled_decors(project: Path) -> Iterator[str]:
+    for name in names_of_type(load_tokens(project), DECOR_TYPE):
+        if layout.usd_entry_file(project, {"type": DECOR_TYPE, "name": name}).is_file():
+            yield name
 
 
 def _assembled_shots(project: Path) -> Iterator[tuple[str, str]]:

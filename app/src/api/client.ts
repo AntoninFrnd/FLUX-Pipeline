@@ -1075,7 +1075,7 @@ export const api = {
 
   // Body = the entity keys + version (getFluxTokensFromPath output passed as is), or rel_path.
   createFluxImporterNode: (params: Partial<FluxEntityTokens> & { project?: string; rel_path?: string }) =>
-    apiCall<{ ok: boolean; result?: { node_path?: string; resolved_path?: string; mode?: string } }>(
+    apiCall<{ ok: boolean; result?: { node_path?: string; resolved_path?: string; mode?: string; is_empty?: boolean } }>(
       'POST', '/dcc/houdini/importer/create_node', params,
     ),
 
@@ -1526,7 +1526,8 @@ export interface UsdTaskContribution {
   include: { geo: boolean; skel: boolean; anim: boolean; weights: boolean; uv: boolean }
 }
 export type UsdDepartment = 'model' | 'look' | 'rig' | 'anim'
-export interface ShotElement { name: string; asset: string; prim: string }
+/** `decor`: the decor it is a part of, empty for an asset of the breakdown. */
+export interface ShotElement { name: string; asset: string; prim: string; decor: string }
 export interface UsdFinding { level: 'blocking' | 'warning'; code: string; where: string; message: string }
 export interface UsdPublishResult {
   success: boolean; dest_path: string; message: string; version: string

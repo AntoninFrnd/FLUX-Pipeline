@@ -1,7 +1,7 @@
 // The characters and props of a shot: the artist ticks the ones to publish, one USD animation each.
 
 import { RefreshCw } from 'lucide-react'
-import { Btn, SecTitle } from '../../components/shared/ui'
+import { Btn, SecTitle, Select, SelectContent, SelectItem, SelectTrigger } from '../../components/shared/ui'
 import { useTr } from '../../i18n'
 import type { PickableElement } from '../../lib/shotElements'
 import type { ShotElements } from './useShotElements'
@@ -9,6 +9,8 @@ import type { ShotElements } from './useShotElements'
 export function ShotElementPicker({ list }: { list: ShotElements }) {
   const { tr } = useTr()
   const { elements, ticked, isLoading, error } = list
+  const decorElements = elements.filter(element => element.decor)
+  const tickedInDecor = decorElements.find(element => ticked.includes(element.name))?.name ?? ''
 
   let summary = tr(`${ticked.length} / ${elements.length} coché(s) · un fichier par élément`,
                    `${ticked.length} / ${elements.length} ticked · one file per element`)
@@ -29,11 +31,19 @@ export function ShotElementPicker({ list }: { list: ShotElements }) {
         <div style={{ fontSize: 11, color: 'var(--ink-4)', minWidth: 0 }}>{isLoading ? '' : summary}</div>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {elements.map(element => (
+        {elements.filter(element => !element.decor).map(element => (
           <ElementChip key={element.name} element={element} isTicked={ticked.includes(element.name)}
             onToggle={() => list.toggle(element.name)} />
         ))}
       </div>
+      {decorElements.length > 0 && <div style={{ marginTop: 8, maxWidth: 320 }}>
+        <Select value={tickedInDecor} onValueChange={list.toggle}>
+          <SelectTrigger>{tickedInDecor ? null : tr('Un élément du décor…', 'One element of the set…')}</SelectTrigger>
+          <SelectContent>
+            {decorElements.map(element => <SelectItem key={element.name} value={element.name}>{element.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>}
     </div>
   )
 }

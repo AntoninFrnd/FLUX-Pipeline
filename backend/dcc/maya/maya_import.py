@@ -23,108 +23,63 @@ try:
 except ImportError:
     cmds = cast("Any", None)
 
-_IN_MAYA = cmds is not None
-
 _FILE_TYPES: dict[str, str] = {
     ".mb": "mayaBinary",
     ".ma": "mayaAscii",
     ".fbx": "FBX",
     ".obj": "OBJ",
+    ".abc": "Alembic",
+    ".usd": "USD Import",
+    ".usda": "USD Import",
+    ".usdc": "USD Import",
+    ".usdz": "USD Import",
 }
+_PLUGINS: dict[str, str] = {"FBX": "fbxmaya", "Alembic": "AbcImport", "USD Import": "mayaUsdPlugin"}
 
-# USD container extensions, imported via the mayaUsd "USD Import" translator.
-_USD_EXTS: frozenset[str] = frozenset({".usd", ".usda", ".usdc", ".usdz"})
-
-_REFERENCE_TYPES: dict[str, str] = {**_FILE_TYPES, ".abc": "Alembic", **dict.fromkeys(_USD_EXTS, "USD Import")}
-_REFERENCE_PLUGINS: dict[str, str] = {"FBX": "fbxmaya", "Alembic": "AbcImport", "USD Import": "mayaUsdPlugin"}
+# Without them Maya reads a USD file still, and every mesh on its grey material.
+_READ_OPTIONS: dict[str, str] = {
+    "USD Import": "readAnimData=1;shadingMode=[[useRegistry,UsdPreviewSurface]];preferredMaterial=standardSurface",
+}
 
 
 def import_file(file_path: str | Path) -> list[str] | None:
-    """Import *file_path* into the current Maya scene.
+    """Import *file_path* into the current Maya scene. Returns the new nodes, None on failure."""
+    return _read_file(Path(file_path), i=True)
 
-    Supported extensions: .mb .ma .abc .fbx .obj
-    Returns the list of created node names on success, None on failure.
+
+def reference_file(file_path: str | Path) -> list[str] | None:
+    """Reference *file_path* in the current scene, in a namespace named after the file.
+
+    Returns the new nodes, None on failure. Maya numbers the namespace when the file is referenced again.
     """
-    if not _IN_MAYA:
-        log.error("import_file: not running inside Maya")
-        return None
-
     src = Path(file_path)
-    ext = src.suffix.lower()
+    namespace = re.sub(r"[^A-Za-z0-9_]", "_", src.stem)
+    if namespace[0].isdigit():
+        namespace = f"_{namespace}"
+    return _read_file(src, reference=True, namespace=namespace)
 
-    try:
-        if ext == ".abc":
-            if not _ensure_plugin("AbcImport"):
-                return None
-            path_fwd = str(src).replace("\\", "/")
-            # cmds.file with type="Alembic" uses the registered file translator,
-            # the same path as File > Import in Maya. Both mel.eval('AbcImport ...')
-            # and cmds.AbcImport() reported empty groups because they share the same
-            # underlying MEL command; cmds.file goes through a different code path.
-            nodes: list[str] = (
-                cmds.file(
-                    path_fwd,
-                    i=True,
-                    type="Alembic",
-                    ignoreVersion=True,
-                    returnNewNodes=True,
-                )
-                or []
-            )
-            log.info("Imported (ABC) %s → %d nodes", src.name, len(nodes))
-            return nodes
 
-        if ext in _USD_EXTS:
-            if not _load_usd_plugin():
-                log.error("USD import: Maya USD plugin unavailable (tried mayaUsdPlugin)")
-                return None
-            try:
-                # Read the published look (UsdPreviewSurface -> standardSurface): the
-                # plain translator imports every mesh on the default grey material.
-                nodes = (
-                    cmds.mayaUSDImport(
-                        file=str(src),
-                        shadingMode=[["useRegistry", "UsdPreviewSurface"]],
-                        preferredMaterial="standardSurface",
-                        readAnimData=True,
-                    )
-                    or []
-                )
-            except (TypeError, RuntimeError) as exc:
-                log.warning("USD import with materials failed (%s), plain import", exc)
-                nodes = (
-                    cmds.file(
-                        str(src),
-                        i=True,
-                        type="USD Import",
-                        ignoreVersion=True,
-                        returnNewNodes=True,
-                    )
-                    or []
-                )
-            log.info("Imported (USD) %s → %d nodes", src.name, len(nodes))
-            return nodes
-
-        if ext == ".fbx":
-            _ensure_plugin("fbxmaya")
-
-        file_type = _FILE_TYPES.get(ext)
-        if file_type is None:
-            log.error("Unsupported import extension: %s", ext)
-            return None
-        nodes = cmds.file(
-            str(src),
-            i=True,
-            type=file_type,
-            ignoreVersion=True,
-            returnNewNodes=True,
-        )
-        nodes = nodes or []
-        log.info("Imported %s → %d nodes", src.name, len(nodes))
-        return nodes
-    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
-        log.error("import_file failed for %s: %s", src.name, exc)
+def _read_file(src: Path, **how: bool | str) -> list[str] | None:
+    """Maya's own file command, the same for every format: its Alembic and USD commands miss groups or whole shots."""
+    file_type = _FILE_TYPES.get(src.suffix.lower())
+    if file_type is None:
+        log.error("Maya cannot read this format: %s", src.suffix)
         return None
+
+    plugin = _PLUGINS.get(file_type)
+    if plugin and not _ensure_plugin(plugin):
+        return None
+
+    options = _READ_OPTIONS.get(file_type)
+    if options:
+        how["options"] = options
+    try:
+        nodes: list[str] = cmds.file(src.as_posix(), type=file_type, ignoreVersion=True, returnNewNodes=True, **how)
+    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
+        log.error("Maya could not read %s: %s", src.name, exc)
+        return None
+    log.info("Read %s -> %d nodes", src.name, len(nodes or []))
+    return nodes or []
 
 
 def open_proxy(file_path: str | Path) -> list[str] | None:
@@ -132,7 +87,7 @@ def open_proxy(file_path: str | Path) -> list[str] | None:
     variant sets stay switchable. *file_path* must be ASCII (the hub sends the Windows
     short path of an accented folder). Returns [transform, shape] or None."""
     src = Path(str(file_path))
-    if not _load_usd_plugin():
+    if not _ensure_plugin("mayaUsdPlugin"):
         log.error("proxy USD: plugin mayaUsdPlugin indisponible")
         return None
     try:
@@ -223,40 +178,6 @@ def _show_imported_range(nodes: list[str]) -> None:
     )
 
 
-def reference_file(file_path: str | Path) -> list[str] | None:
-    """Reference *file_path* in the current scene, in a namespace named after the file.
-
-    Returns the new nodes, None on failure. Maya numbers the namespace when the file is referenced again.
-    """
-    src = Path(file_path)
-    file_type = _REFERENCE_TYPES.get(src.suffix.lower())
-    if file_type is None:
-        log.error("Maya cannot reference this format: %s", src.suffix)
-        return None
-
-    plugin = _REFERENCE_PLUGINS.get(file_type)
-    if plugin and not _ensure_plugin(plugin):
-        return None
-
-    namespace = re.sub(r"[^A-Za-z0-9_]", "_", src.stem)
-    if namespace[0].isdigit():
-        namespace = f"_{namespace}"
-    try:
-        nodes: list[str] = cmds.file(
-            src.as_posix(),
-            reference=True,
-            type=file_type,
-            namespace=namespace,
-            ignoreVersion=True,
-            returnNewNodes=True,
-        )
-        log.info("Referenced %s -> %d nodes", src.name, len(nodes))
-        return nodes
-    except Exception as exc:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
-        log.error("reference_file failed for %s: %s", src.name, exc)
-        return None
-
-
 _LOADERS = {"import": import_file, "proxy": open_proxy, "reference": reference_file}
 
 
@@ -265,11 +186,6 @@ def open_importer() -> None:
     from dcc.maya.maya_connection import open_hub  # noqa: PLC0415 - only inside Maya
 
     open_hub()
-
-
-def _load_usd_plugin() -> bool:
-    """Load the Maya USD plugin (provides the 'USD Import' file translator)."""
-    return any(_ensure_plugin(plugin) for plugin in ("mayaUsdPlugin", "mayaUsdImport"))
 
 
 def _ensure_plugin(plugin: str) -> bool:

@@ -65,6 +65,7 @@ _ROP_PARM: dict[str, str] = {
     "karma_old": "picture",
     "opengl": "picture",
     "rop_comp": "copoutput",
+    "rop_image": "copoutput",  # Copernicus
     "filmboxcharacterimport": "fileName",
 }
 # Tried in order when node type is not in _ROP_PARM

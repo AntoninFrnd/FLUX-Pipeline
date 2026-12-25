@@ -54,7 +54,7 @@ class ImportIntoMaya(unittest.TestCase):
 
     def test_a_reference_is_asked_to_maya_on_the_file_itself(self) -> None:
         usd = self.tmp / "chair.usda"
-        usd.write_text("#usda 1.0\n", encoding="utf-8")
+        usd.write_text('#usda 1.0\ndef Xform "chair" {}\n', encoding="utf-8")
         for file in (self.file, usd):
             send, calls = self._send(True)
             maya_hub.import_into_maya(file, port=7001, project_name="P", rel_path=file.name, mode="reference", send=send)

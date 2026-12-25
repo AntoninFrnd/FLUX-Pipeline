@@ -57,6 +57,7 @@ _PUBLIC: dict[str, tuple] = {
     ),
     "features.usd.reassembly": (
         "not_followed",
+        "refresh_project",
         "refresh_shot",
     ),
     "features.usd._shot_lines": (
