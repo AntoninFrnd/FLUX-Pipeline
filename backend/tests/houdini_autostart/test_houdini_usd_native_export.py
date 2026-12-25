@@ -113,7 +113,7 @@ class NativeExportTest(unittest.TestCase):
             ("model", ["/obj/a/OUT", "/stage/a"], "only SOP nodes or only LOP nodes"),
             ("look", ["/obj/a/OUT"], "LOP nodes"),
             ("rig", ["/obj/a/OUT"], "KineFX character"),
-            ("groom", ["/obj/a/OUT"], "unknown department"),
+            ("lighting", ["/obj/a/OUT"], "unknown department"),
         ]
         for department, nodes, reason in refused:
             with self.subTest(reason=reason), self.assertRaisesRegex(self.module.NativeUsdError, reason):

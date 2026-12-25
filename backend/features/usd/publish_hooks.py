@@ -104,9 +104,9 @@ def _has_render_geometry(base: str) -> bool:
         return True
     if is_motion_only(contrib):
         return False
-    if contrib["kind"] == "shot" and contrib["step"] in ("anim", "light", "layout"):
+    if contrib["kind"] == "shot" and contrib["step"] in ("anim", "cfx", "light", "layout"):
         return False  # motion, lights, cameras: the proxy would duplicate the assets
-    return not (contrib["kind"] == "asset" and contrib["department"] in ("look", "rig"))
+    return not (contrib["kind"] == "asset" and contrib["department"] in ("look", "rig", "groom"))
 
 
 def check_publish(dest_folder: Path, base: str, version_path: Path | None, *, user: str = "") -> list[dict]:

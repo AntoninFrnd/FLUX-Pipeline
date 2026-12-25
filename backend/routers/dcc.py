@@ -1027,7 +1027,7 @@ async def houdini_export_usd(req: HoudiniLightExportRequest) -> JsonDict:
 class UsdPublishBody(BaseModel):
     project_name: str
     filename: str  # publish base, no version nor extension
-    department: str  # "model" | "look" | "rig", or "anim" in a shot
+    department: str  # "model" | "look" | "rig" | "groom", or "anim" | "cfx" in a shot
     element: str = ""  # in a shot, the copy of the breakdown: "hero01"
     nodes: list[str] = []  # empty = the selection of the software
     frame_range: list[float] | None = None  # first and last frame of the shot

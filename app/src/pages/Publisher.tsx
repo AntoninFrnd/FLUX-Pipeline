@@ -11,7 +11,7 @@ import { Btn, SecTitle, Pill, Select, SelectTrigger, SelectContent, SelectItem, 
 import { ExportOptions } from '../components/shared/ExportOptions'
 import { schemaForExt, defaultOptions } from '../lib/mayaExportOptions'
 import { houdiniSchemaForExt } from '../lib/houdiniExportOptions'
-import { ANIMATED_PRESETS, USD_PRESET_SCHEMAS, defaultPresetOptions, nativeDepartment, presetForStep, exportedAttrs } from '../lib/usdPresetOptions'
+import { ANIMATED_PRESETS, USD_PRESET_SCHEMAS, defaultPresetOptions, isListedInMaya, nativeDepartment, presetForStep, exportedAttrs } from '../lib/usdPresetOptions'
 import type { UsdPreset } from '../lib/usdPresetOptions'
 import { assetMessages } from '../lib/usdPublish'
 import { zbrushSchemaForExt, defaultZbrushOptions } from '../lib/zbrushExportOptions'
@@ -368,6 +368,8 @@ const USD_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
           include: { geo: true,  skel: true,  anim: false, weights: true,  uv: false } },
   anim: { department: 'clip',  label: 'anim', what: 'rotations des joints animés', whatEn: 'rotations of the animated joints', writer: 'light',
           include: { geo: false, skel: true,  anim: true,  weights: false, uv: false } },
+  groom: { department: 'groom', label: 'groom', what: 'courbes des poils et des cheveux, au repos', whatEn: 'curves of the fur and the hair, at rest', writer: 'native',
+           include: { geo: true, skel: false, anim: false, weights: false, uv: false } },
   shading: { department: 'look', label: 'look', what: 'matériaux et assignations (sans géométrie)', whatEn: 'materials and assignments (no geometry)', writer: 'native',
              include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
 }
@@ -375,6 +377,8 @@ const USD_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
 const USD_SHOT_DEPARTMENTS_FALLBACK: Record<string, UsdTaskContribution> = {
   anim: { department: 'animation', label: 'anim', what: 'animation des personnages et accessoires du plan, un fichier par élément', whatEn: 'animation of the characters and props of the shot, one file per element',
           writer: 'native', include: { geo: false, skel: true, anim: true, weights: false, uv: false } },
+  cfx: { department: 'simulation', label: 'cfx', what: 'points simulés des personnages du plan (muscles, peau, tissus), un fichier par élément', whatEn: 'simulated points of the characters of the shot (muscles, skin, cloth), one file per element',
+         writer: 'native', include: { geo: true, skel: false, anim: true, weights: false, uv: false } },
   layout: { department: 'layout', label: 'camera', what: 'caméras du plan (animées), sans géométrie ni lumière', whatEn: 'shot cameras (animated), no geometry or lights',
             writer: 'light', include: { geo: false, skel: false, anim: false, weights: false, uv: false } },
   light: { department: 'lighting', label: 'light', what: 'lumières du plan (animées), sans géométrie ni caméra', whatEn: 'shot lights (animated), no geometry or camera',
@@ -864,7 +868,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const usdContribution = mode === 'asset' ? usdDepartments[sel.step] : usdShotDepartments[sel.step]
   // FLUX writes the layered USD by default for a step that has a department.
   // In a shot, Houdini writes the lights and the cameras itself: the chosen node, below its last Layer Break.
-  const isHoudiniNode = dcc === 'Houdini' && mode === 'shot' && sel.step !== 'anim'
+  const isHoudiniNode = dcc === 'Houdini' && mode === 'shot' && sel.step !== 'anim' && sel.step !== 'cfx'
   const usdLayers = (fluxWriter ?? !!usdContribution) && !!usdContribution && !isHoudiniNode
   const isPresetChosen = usdLayers || (isHoudiniNode && !!usdContribution && fluxWriter !== false)
   const usdInclude = usdContribution?.include
@@ -1223,9 +1227,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const seqCapable = (dcc === 'Houdini' && !animCapable && !['.hip', '.hiplc', '.hipnc'].includes(exportExt))
     || (dcc === 'Nuke' && exportExt !== '.nk')
 
-  const isShotAnim = department === 'anim'
+  const movesElements = department === 'anim' || department === 'cfx'
   const shotElements = useShotElements(
-    isShotAnim ? project : '', seqLabelOf(sel.seq), shotLabelOf(sel.shot), dcc === 'Maya' && mayaConnected)
+    movesElements ? project : '', seqLabelOf(sel.seq), shotLabelOf(sel.shot), dcc === 'Maya' && mayaConnected)
 
   // Fill Start / End from the DCC (U1): first / last key of what is exported, else
   // the timeline. Runs when ANIMATION is switched on and when the Maya scope changes.
@@ -1261,7 +1265,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
 
   // What the preset will export (listing), read from Maya when the preset or the scope changes.
   const fetchUsdPreview = useCallback(async () => {
-    if (dcc !== 'Maya' || !usdPreset) { setUsdPreview(null); return }
+    if (dcc !== 'Maya' || !usdPreset || !isListedInMaya(usdPreset)) { setUsdPreview(null); return }
     setUsdPreviewBusy(true)
     setUsdPreviewErr('')
     try {
@@ -1279,9 +1283,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
   const previewRef = useRef(fetchUsdPreview)
   previewRef.current = fetchUsdPreview
   useEffect(() => {
-    if (dcc === 'Maya' && usdPreset && department !== 'anim' && mayaConnected) void previewRef.current()
+    if (dcc === 'Maya' && usdPreset && !movesElements && mayaConnected) void previewRef.current()
     else setUsdPreview(null)
-  }, [dcc, usdPreset, department, mayaScope, mayaConnected])
+  }, [dcc, usdPreset, movesElements, mayaScope, mayaConnected])
 
   const handlePublish = useCallback(async () => {
     if (!project) { toast.error(tr('Sélectionne un projet', 'Select a project')); return }
@@ -1327,14 +1331,14 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
       }
     }
 
-    const publishElements = async (software: 'maya' | 'houdini', selected: string[]) => {
-      if (!animOn) { toast.error(tr("Active la plage animée : l'anim a besoin des images du plan", 'Turn the animated range on: the anim needs the frames of the shot')); return }
+    const publishElements = async (software: 'maya' | 'houdini', name: 'anim' | 'cfx', selected: string[]) => {
+      if (!animOn) { toast.error(tr("Active la plage animée : il faut les images du plan", 'Turn the animated range on: this needs the frames of the shot')); return }
       const picked = shotElements.elements.filter(element => shotElements.ticked.includes(element.name))
       if (picked.length === 0) { toast.error(tr('Coche les éléments du plan à publier', 'Tick the shot elements to publish')); return }
       let done = 0
       try {
         for (const element of picked) {
-          const isPublished = await publishDepartment(software, 'anim', element.node ? [element.node] : selected, element.name)
+          const isPublished = await publishDepartment(software, name, element.node ? [element.node] : selected, element.name)
           if (!isPublished) return
           done += 1
         }
@@ -1354,7 +1358,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           toast.error(tr('Maya non connecté : ouvre Maya avec le bridge FLUX actif (commandPort 7001)', 'Maya not connected: open Maya with the FLUX bridge active (commandPort 7001)'))
           return
         }
-        if (department === 'anim') { await publishElements('maya', []); return }
+        if (department === 'anim' || department === 'cfx') { await publishElements('maya', department, []); return }
         if (department) { await publishDepartment('maya', department, []); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
           // The cameras and the lights of a shot are named after their step.
@@ -1404,7 +1408,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           return
         }
         const selected = ropNodePath ? [ropNodePath] : []
-        if (department === 'anim') { await publishElements('houdini', selected); return }
+        if (department === 'anim' || department === 'cfx') { await publishElements('houdini', department, selected); return }
         if (department) { await publishDepartment('houdini', department, selected); return }
         if (usdLayers && ['.usd', '.usda', '.usdc'].includes(exportExt)) {
           const res = await api.exportHoudiniLightUsd({
@@ -2400,10 +2404,10 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
             )
           })()}
 
-          {isShotAnim && <ShotElementPicker list={shotElements} />}
+          {movesElements && <ShotElementPicker list={shotElements} />}
 
           {/* OPTIONS du preset USD — Maya, FLUX writes: only what makes sense for it (ADR 0034). */}
-          {dcc === 'Maya' && usdPreset && department !== 'anim' && USD_PRESET_SCHEMAS[usdPreset].length > 0 && (
+          {dcc === 'Maya' && usdPreset && !movesElements && USD_PRESET_SCHEMAS[usdPreset].length > 0 && (
             <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
               <SecTitle>OPTIONS {usdPreset.toUpperCase()}</SecTitle>
               <ExportOptions
@@ -2415,7 +2419,7 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
           )}
 
           {/* À EXPORTER + ATTRIBUTS — Maya, a USD department: listing of what will be exported. */}
-          {dcc === 'Maya' && usdPreset && department !== 'anim' && (
+          {dcc === 'Maya' && usdPreset && !movesElements && isListedInMaya(usdPreset) && (
             <UsdPresetPanel
               preset={usdPreset}
               preview={usdPreview}

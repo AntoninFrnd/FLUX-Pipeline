@@ -10,7 +10,7 @@ from dataclasses import replace
 from .contract import LightAsset
 
 # Asset step -> department layer of the asset (component). Strength: higher = stronger
-# (AYON defaults). look (shading) and groom come from their own exporters.
+# (AYON defaults). look = the shading step.
 ASSET_DEPARTMENTS: dict[str, str] = {"geo": "model", "groom": "groom", "shading": "look", "rig": "rig"}
 DEPARTMENT_ORDER: dict[str, int] = {"model": 100, "groom": 175, "look": 200, "rig": 300}
 # Asset step published as a standalone skeleton animation (a clip), not in the asset.
@@ -26,21 +26,26 @@ ASSET_EXPORT_CONTENT: dict[str, dict] = {
              "include": {"geo": True, "skel": True, "anim": False, "weights": True, "uv": False}},
     "anim": {"what": "rotations des joints animes", "writer": "light",
              "include": {"geo": False, "skel": True, "anim": True, "weights": False, "uv": False}},
+    "groom": {"what": "courbes des poils et des cheveux, au repos", "writer": "native",
+              "include": {"geo": True, "skel": False, "anim": False, "weights": False, "uv": False}},
     "shading": {"what": "materiaux et assignations (sans geometrie)", "writer": "native",
                 "include": {"geo": False, "skel": False, "anim": False, "weights": False, "uv": False}},
 }
 
 # Name of each preset in the Publisher (the anim clip is shown "anim", 2026-09-26).
-PRESET_LABELS: dict[str, str] = {"geo": "model", "rig": "rig", "anim": "anim", "shading": "look"}
+PRESET_LABELS: dict[str, str] = {"geo": "model", "rig": "rig", "groom": "groom", "anim": "anim", "shading": "look"}
 
 
-# Shot steps FLUX writes itself: the motion of ONE character (2026-09-18), the
+# Shot steps FLUX writes itself: the motion of ONE character (2026-09-18), its simulation, the
 # shot cameras in layout and the shot lights in light (2026-09-27, Maya presets
 # "camera" / "light"). Prim root of a camera / light publish: /cameras, /lights.
 SHOT_EXPORT_CONTENT: dict[str, dict] = {
     "anim": {"department": "animation", "label": "anim", "writer": "native",
              "what": "animation des personnages et accessoires du plan, un fichier par élément",
              "include": {"geo": False, "skel": True, "anim": True, "weights": False, "uv": False}},
+    "cfx": {"department": "simulation", "label": "cfx", "writer": "native",
+            "what": "points simulés des personnages du plan (muscles, peau, tissus), un fichier par élément",
+            "include": {"geo": True, "skel": False, "anim": True, "weights": False, "uv": False}},
     "layout": {"department": "layout", "label": "camera", "writer": "light",
                "what": "cameras du plan (animees), sans geometrie ni lumiere",
                "include": {"geo": False, "skel": False, "anim": False, "weights": False, "uv": False}},

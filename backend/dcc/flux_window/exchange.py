@@ -11,7 +11,8 @@ Entity = dict[str, str]
 """{type, name} of an asset, or {[ep,] seq, shot} of a shot."""
 
 _ANIMATED = ("usd", "abc", "fbx", "bgeo.sc")
-_SHOT_DEPARTMENTS = {"anim": "anim"}
+# Step -> USD department, for the ones that move one element of the shot.
+_SHOT_DEPARTMENTS = {"anim": "anim", "cfx": "cfx"}
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ class ExportChoice:
     format: str
     variant: str = ""
     element: str = ""
-    """In a shot, the copy of the breakdown that is animated: "hero01"."""
+    """In a shot, the copy of the breakdown that moves: "hero01"."""
     frames: tuple[int, int] | None = None
     comment: str = ""
     reason: str = ""
@@ -112,6 +113,11 @@ def department_of(entity: Entity, step: str, asset_steps: dict[str, str]) -> str
     return ""
 
 
+def moves_an_element(department: str) -> bool:
+    """True when *department* is the motion of one element of a shot."""
+    return department in _SHOT_DEPARTMENTS.values()
+
+
 def can_be_animated(format_: str) -> bool:
     """True when *format_* holds a motion."""
     return format_ in _ANIMATED
@@ -121,7 +127,7 @@ def problem_of(software: str, choice: ExportChoice, department: str) -> str:
     """What the artist has to fix before publishing, "" when it can go."""
     if not choice.task:
         return "Choisis une tâche."
-    if department == "anim" and not choice.element:
+    if moves_an_element(department) and not choice.element:
         return "Ce plan n'a aucun élément assemblé : ajoute l'asset au breakdown du plan."
     if software == "houdini" and not choice.selection:
         return "Sélectionne le nœud à exporter."

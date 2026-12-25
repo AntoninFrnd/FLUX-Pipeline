@@ -19,7 +19,7 @@ from typing import Any
 
 import hou
 
-DEPARTMENTS = ("model", "look", "rig", "anim", "camera")
+DEPARTMENTS = ("model", "look", "rig", "groom", "anim", "cfx", "camera")
 
 # hou ships no type stubs.
 _Node = Any
@@ -43,7 +43,9 @@ _SETTINGS = {
     "model": _Department(takes_geometry=True, takes_character=True),
     "look": _Department(),
     "rig": _Department(takes_character=True),
+    "groom": _Department(takes_geometry=True),
     "anim": _Department(takes_geometry=True, takes_character=True, is_animated=True),
+    "cfx": _Department(takes_geometry=True, is_animated=True),
     "camera": _Department(is_animated=True),
 }
 

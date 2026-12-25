@@ -1,4 +1,4 @@
-"""Publish USD: a department of an asset, or the animation of one element of a shot.
+"""Publish USD: a department of an asset, or the motion of one element of a shot.
 
 Export, clean and check, store, then assemble the asset or the shot.
 
@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from flux_usd import Finding
 
 # The step where each department publishes.
-_STEPS = {"model": "geo", "look": "shading", "rig": "rig"}
-_SHOT_STEPS = {"anim": "anim"}
+_STEPS = {"model": "geo", "look": "shading", "rig": "rig", "groom": "groom"}
+_SHOT_STEPS = {"anim": "anim", "cfx": "cfx"}
 
 
 def steps_of_departments() -> dict[str, str]:
