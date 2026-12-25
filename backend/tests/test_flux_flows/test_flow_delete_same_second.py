@@ -1,4 +1,4 @@
-﻿# A flow deleted twice in the same second (deleted, saved again, deleted again) keeps both trashed copies:
+# A flow deleted twice in the same second (deleted, saved again, deleted again) keeps both trashed copies:
 # the second delete must not overwrite the first one's working file. The clock is frozen, the test never races it.
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 
 > Reecrit court le 2026-09-16 (V7-05). Ancienne fiche detaillee de mai 2026 retiree (lisible au tag `archive/pre-cleanup`).
 
-Build et outils : `build.cjs` (entree de `npm run build` : bump de version x.x.xxx + enchainement du build), `flux_version.nsh` (genere), `backend.spec` (PyInstaller), `electron-builder.yml` (NSIS, sortie `out/installers/`), `installer.nsh`, `icon.ico` / `icon.png` (build + icone runtime), (le script de reconstruction live des HDA, `rebuild_importer_hda.py`, est dans `tools/`).
+Build et outils : `build.cjs` (entree de `npm run build` : bump de version x.x.xxx + enchainement du build), `flux_version.nsh` (genere), `backend.spec` (PyInstaller), `electron-builder.yml` (NSIS, sortie `out/installers/`), `installer.nsh`, `icon.ico` / `icon.png` (build + icone runtime).
 
 
 Details : `docs/development/BUILD.md`.

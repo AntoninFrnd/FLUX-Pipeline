@@ -57,7 +57,7 @@ FLUX_Pipeline/
 │
 ├── packaging/                build.cjs (npm run build + version), backend.spec, electron-builder.yml, installer.nsh, flux_version.nsh, set_exe_icon.cjs (afterPack: logo dans FLUX.exe), icon.ico/png, BUILD_INSTALLER.bat (double-clic : npm run build),
 │
-├── tools/                    outils hors application (rebuild_importer_hda.py : reconstruction live des HDA ; cross_platform/ : audit des chemins Windows/Linux,
+├── tools/                    outils hors application (cross_platform/ : audit des chemins Windows/Linux,
 │                             module_map/ : mesure des imports entre features de backend/features,
 │                             publish/ : PUBLISH_GITHUB_PUBLIC.bat, publication + hook pre-push, voir publish/CONTEXT.md)
 │

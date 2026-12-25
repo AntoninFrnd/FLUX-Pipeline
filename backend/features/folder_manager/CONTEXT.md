@@ -1,4 +1,4 @@
-﻿# CONTEXT - `backend/features/folder_manager/`
+# CONTEXT - `backend/features/folder_manager/`
 
 > Reecrit court le 2026-09-16 (V7-05). Ancienne fiche detaillee de mai 2026 retiree (lisible au tag `archive/pre-cleanup`).
 
