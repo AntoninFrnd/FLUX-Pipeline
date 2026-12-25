@@ -286,8 +286,11 @@ def menu_variant(node, parm=None):
         return ["", "(asset absent)"]
     vs = prim.GetVariantSets().GetVariantSet(vset)
     out = ["", "(stage : %s)" % (vs.GetVariantSelection() or "-")]
+    # A loaded asset still lists the variants that its department retired.
+    retired = (prim.GetCustomDataByKey("retiredVariants") or {}).get(vset, ())
     for name in vs.GetVariantNames():
-        out += [name, name]
+        if name not in retired:
+            out += [name, name]
     return out
 
 def on_loaded(node):
