@@ -74,16 +74,16 @@ class DailyRenderExample(unittest.TestCase):
             p.stop()
         shutil.rmtree(self.root, ignore_errors=True)
 
-    def _run(self, mode):
+    def _run(self, mode, name="example_daily_render", payload=None):
         from flux_flows.infrastructure import locations
         from flux_flows.services import engine
         from flux_flows.core.model import load_flow_text
 
-        flow = load_flow_text((locations.shipped_dir() / "example_daily_render.flow.yml").read_text(encoding="utf-8"))
+        flow = load_flow_text((locations.shipped_dir() / f"{name}.flow.yml").read_text(encoding="utf-8"))
 
         async def scenario():
             mgr = engine.manager()
-            rec = await mgr.submit(engine.Run(flow, scope="team", project="DEMO", user="ADAM", mode=mode,
+            rec = await mgr.submit(engine.Run(flow, scope="team", project="DEMO", user="ADAM", mode=mode, payload=payload,
                                               folder=self.root / "runs"))
             return await mgr.wait(rec["run_id"])
 
@@ -99,6 +99,16 @@ class DailyRenderExample(unittest.TestCase):
         self.assertEqual(rec["status"], "ok", rec.get("error"))
         copied = [p.name for p in (self.root / "DAILY").rglob("*") if p.is_file()]
         self.assertEqual(copied, ["SEQ010_SHOT010_ANIM_null_v003.mov"])
+
+    def test_monday_gathers_the_images_of_the_week_before(self):
+        gone = {"id": "3", "date": "2026-10-24", "time": "10-00-00", "user": "ADAM", "file": "deleted_v001.png",
+                "dest_folder": str(self.pub)}
+        self.events.append(gone)
+        rec = self._run("real", "example_images_semaine", {"fired_at": "2026-10-26T08:00:00"})
+        self.assertEqual(rec["status"], "ok", rec.get("error"))
+
+        week = self.root / "DOSSIER_PROJETS" / "DEMO" / "images_semaine" / "2026-10-19"
+        self.assertEqual([p.name for p in week.iterdir()], ["SEQ010_SHOT010_ANIM_null_v003.mov"])
 
 
 PRODUCTION = {

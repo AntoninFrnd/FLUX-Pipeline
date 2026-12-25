@@ -21,7 +21,7 @@ dont **178 disponibles** aujourd'hui (liste dans [03_INDEX_NODES.md](03_INDEX_NO
 | Pages TOOL | Onglet TOOL (groupe ASSETS) : pages de l'equipe ou du projet, boutons qui lancent un flow actif avec les champs de la page, etat du dernier run, editeur de page (palette, arbre, proprietes, apercu, "Au clic" ajoute le node Bouton), modeles Daily render, Team (chat d'equipe par canaux, fils, reactions, epingles, fichiers joints, appels par lien, presence, membres, calendrier) et Board facon Miro (notes, cartes, formes, texte, images, liens fleches, selection multiple, copier / coller, undo local, groupes, verrou, mini-carte, recherche, cadres + presentation, stylo, images collees / deposees, cartes FLUX, modeles, commentaires, reactions, minuteur, export PNG / PDF) ; donnees partagees entre postes (`PageData`, `PageDataRead`, `PageDataWrite`) |
 | Publisher genere | Un logiciel ajoute en extension a son panneau Publisher, genere depuis l'interface de son flow `publish_<logiciel>` |
 | Dispatcher | Nodes `Submit`, `JobStatus`, `WaitJob`, `CancelJob`, `RenderShot` (husk Karma / RenderMan) et ForEach `mode: dispatch` : le backend (`local` ou `tractor`) vient de `config/dispatcher.json`, surchargeable par projet. Tractor reste en simulation tant que le spool n'est pas valide sur la farm |
-| Livres | 5 flows `legacy_*` (actions v1 en lecture seule), 4 exemples (`example_foreach`, `example_error`, `example_daily_render`, `example_rig_publish_notify`) |
+| Livres | 5 flows `legacy_*` (actions v1 en lecture seule), 5 exemples (`example_images_semaine`, `example_foreach`, `example_error`, `example_daily_render`, `example_rig_publish_notify`) |
 
 Limites actuelles a connaitre :
 
