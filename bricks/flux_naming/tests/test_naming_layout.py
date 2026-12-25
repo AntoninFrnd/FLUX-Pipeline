@@ -86,6 +86,12 @@ class TestFilenames(unittest.TestCase):
             naming.strip_version("p_char_a_rig_rigging_main_live.bgeo.sc"), "p_char_a_rig_rigging_main.bgeo.sc"
         )
 
+    def test_published_file_of_one_element_reads_like_its_version(self):
+        base = "demo_sq010_sh0100_anim_blocking_main_v001"
+        for name in (f"{base}_hero01.usd", f"{base}.usd"):
+            self.assertEqual(naming.parse_published_filename(name), naming.parse_filename(f"{base}.usd"))
+        self.assertIsNone(naming.parse_published_filename("notes_v001_hero01.usd"))
+
 
 class TestLayout(unittest.TestCase):
     root = Path("/proj/monprojet")

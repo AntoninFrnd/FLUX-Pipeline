@@ -306,6 +306,18 @@ def parse_filename(filename: str) -> FileTokens | None:
     return result
 
 
+def parse_published_filename(filename: str) -> FileTokens | None:
+    """parse_filename() for a file of a published version, which may end with the element of the shot it is for.
+
+    `..._anim_blocking_main_v001_hero01.usd` gives the slots of `..._anim_blocking_main_v001.usd`.
+    """
+    stem, extension = split_extension(filename)
+    base, _, _element = stem.rpartition("_")
+    if is_version_label(base.rpartition("_")[2]):
+        return parse_filename(f"{base}.{extension}" if extension else base)
+    return parse_filename(filename)
+
+
 def parse_product_filename(filename: str) -> FileTokens | None:
     """Inverse of build_product_filename.
 
