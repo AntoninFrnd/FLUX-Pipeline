@@ -183,6 +183,15 @@ def _assignees(stored: object) -> tuple[str, ...]:
     return tuple(names)
 
 
+def _people_on(details: dict[str, Row], task: str) -> tuple[str, ...]:
+    """Who works on *task*: its own assignees, then those of its subtasks (step_details["<task>|<subtask>"])."""
+    names = list(_assignees((details.get(task) or {}).get("assignee")))
+    for key, detail in details.items():
+        if key.startswith(f"{task}|"):
+            names += _assignees((detail or {}).get("assignee"))
+    return tuple(dict.fromkeys(names))
+
+
 def _task(ref: EntityRef, entity: Row, raw: Row, inherited: bool) -> Task | None:
     name = _token(raw.get("name"))
     if name is None:
@@ -204,7 +213,7 @@ def _task(ref: EntityRef, entity: Row, raw: Row, inherited: bool) -> Task | None
         id=str(raw.get("id") or ""),
         order=int(raw.get("order", 0) or 0),
         status=make_key("status", status) if status else None,
-        assignees=_assignees(detail.get("assignee")),
+        assignees=_people_on(details, name),
         attributes={
             "known_tasks": tuple(raw.get("known_tasks", [])),
             "origin": raw.get("origin", ""),
