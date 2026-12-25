@@ -25,6 +25,10 @@ _PUBLIC: dict[str, tuple] = {
     "features.usd.department_file": (
         "prepare_department",
     ),
+    "features.usd.outside_files": (
+        "embed_outside_files",
+        "self_contained",
+    ),
     "features.usd.component_file": (
         "find_component",
     ),

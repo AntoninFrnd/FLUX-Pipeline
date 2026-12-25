@@ -134,6 +134,7 @@ def publish_usd_department(
             made_on = usd_api.find_made_on(request.project_path, target.prim, request.department, scene.loaded)
             if made_on:
                 usd_api.write_made_on(prepared, made_on)
+        usd_api.embed_outside_files(request.project_path, prepared, folder, prepared)
         return _store(request, target, prepared, folder, scene, findings, store, journal)
     except usd_api.UsdFileError as exc:
         raise PublishError(str(exc)) from exc

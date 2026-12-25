@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import shutil
 import sys
 import unittest
 from contextlib import contextmanager
@@ -11,7 +12,13 @@ from pathlib import Path
 from unittest import mock
 
 import providers  # noqa: F401  (flux_contracts on sys.path)
-from features.publisher.api import SceneExport, UsdPublishRefusedError, UsdPublishRequest, publish_usd_department
+from features.publisher.api import (
+    SceneExport,
+    UsdPublishRefusedError,
+    UsdPublishRequest,
+    copy_publish,
+    publish_usd_department,
+)
 from flux_contracts import EntityRef, Traits
 from flux_naming.naming import build_filename, get_base_name
 from flux_naming.tokens import default_task
@@ -197,6 +204,37 @@ class PublishedDepartmentTests(UsdPublishTestCase):
         self.assertFalse(Path(written).is_absolute())
         self.assertEqual((result.file.parent / written).resolve(), texture)
 
+    def test_texture_outside_the_project_travels_with_the_publish(self):
+        texture = self.root / "desktop" / "skin.png"
+        texture.parent.mkdir()
+        texture.write_bytes(b"png")
+        text = textured_look(texture.as_posix(), 'token inputs:sourceColorSpace = "sRGB"')
+        first, second = self.publish_text("look", text), self.publish_text("look", text)
+
+        for result in (first, second):
+            layer = Sdf.Layer.OpenAsAnonymous(str(result.file))
+            written = layer.GetAttributeAtPath("/hero/mtl/skin/preview.inputs:file").default.path
+            self.assertRegex(written, r"^\.\./files/\w{16}/skin\.png$")
+            self.assertEqual((result.file.parent / written).read_bytes(), b"png")
+        self.assertEqual(len(list((first.file.parent.parent / "files").iterdir())), 1)
+
+    def test_plain_usd_travels_with_the_layers_it_reads_outside(self):
+        desktop = self.root / "desktop"
+        desktop.mkdir()
+        (desktop / "wood.png").write_bytes(b"png")
+        floor = '#usda 1.0\ndef Scope "floor" {\nasset wood = @./wood.png@\n}\n'
+        (desktop / "floor.usda").write_text(floor, encoding="utf-8")
+        source = desktop / "layout.usda"
+        source.write_text("#usda 1.0\n(\nsubLayers = [@./floor.usda@]\n)\n", encoding="utf-8")
+
+        folder = self.project / "assets" / "char" / "hero" / "geo" / "modeling" / "main"
+        copy_publish(source, folder, self.request("model").filename, "", "tester", "demo")
+        shutil.rmtree(desktop)
+
+        stage = Usd.Stage.Open(str(next(folder.glob("v001/*.usda"))))
+        wood = stage.GetAttributeAtPath("/floor.wood").Get().resolvedPath
+        self.assertEqual(Path(wood).read_bytes(), b"png")
+
 
 class RefusedPublishTests(UsdPublishTestCase):
     def test_warning_asks_for_a_reason_then_keeps_it_in_the_note(self):
@@ -209,16 +247,6 @@ class RefusedPublishTests(UsdPublishTestCase):
         result = self.publish_text("model", model(unit=0.01), description="first", override_reason="old scene")
         note = (result.file.parent.parent / "modif_logs.json").read_text(encoding="utf-8")
         self.assertIn("first (metersPerUnit accepté : old scene)", note)
-
-    def test_texture_outside_the_project_asks_for_a_reason(self):
-        texture = self.root / "desktop" / "skin.png"
-        texture.parent.mkdir()
-        texture.write_bytes(b"png")
-        text = textured_look(texture.as_posix(), 'token inputs:sourceColorSpace = "sRGB"')
-        with self.assertRaises(UsdPublishRefusedError) as refused:
-            self.publish_text("look", text)
-        self.assertTrue(refused.exception.needs_reason)
-        self.assertEqual([finding.code for finding in refused.exception.findings], ["outsideProject"])
 
     def test_blocking_problem_never_passes(self):
         with self.assertRaises(UsdPublishRefusedError) as refused:
