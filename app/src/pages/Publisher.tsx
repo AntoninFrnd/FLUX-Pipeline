@@ -1463,7 +1463,6 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
         res.warnings?.forEach(w => toast.warning(w))
         setZbrushConnected(false)
         setZbrushVersion(null)
-        window.electronAPI?.windowMinimize()
       } else if (dcc === 'Blender') {
         if (!bridgeStatus.connected) {
           toast.error(tr('Blender non connecté : installe le bridge (bouton Plug de Blender dans la barre de gauche), puis relance Blender',
