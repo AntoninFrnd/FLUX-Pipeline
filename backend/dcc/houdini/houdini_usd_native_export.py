@@ -19,6 +19,7 @@ from typing import Any
 
 import hou
 
+from dcc.houdini.houdini_moving_normals import with_moving_normals
 from dcc.houdini.houdini_usd_materials import complete_materials
 
 DEPARTMENTS = ("model", "look", "rig", "groom", "anim", "cfx", "camera")
@@ -85,7 +86,7 @@ def export_department(
     try:
         chosen = _find_nodes(nodes)
         with _scene_kept(), _temporary_network("lopnet") as lops, _temporary_network("geo") as sops:
-            source = _bring_into_lops(department, settings, chosen, lops, sops)
+            source = _bring_into_lops(department, settings, chosen, lops, sops, frame_range)
             if source.type().name() == _CHARACTER_IMPORT and frame_range:
                 _cover_frames(source, frame_range)
             stage_node = _set_stage_metrics(source, meters_per_unit)
@@ -143,7 +144,14 @@ def _temporary_network(node_type: str) -> Generator[_Node]:
         network.destroy()
 
 
-def _bring_into_lops(department: str, settings: _Department, chosen: list[_Node], lops: _Node, sops: _Node) -> _Node:
+def _bring_into_lops(
+    department: str,
+    settings: _Department,
+    chosen: list[_Node],
+    lops: _Node,
+    sops: _Node,
+    frame_range: tuple[float, float] | None,
+) -> _Node:
     """The LOP node whose stage holds what is exported."""
     if chosen[0].type().category().name() == "Lop":
         return _fetch(chosen, lops)
@@ -154,7 +162,7 @@ def _bring_into_lops(department: str, settings: _Department, chosen: list[_Node]
     if not settings.takes_geometry:
         expected = "a KineFX character" if settings.takes_character else "LOP nodes"
         raise NativeUsdError(f"{department} is exported from {expected}")
-    return _import_geometry(chosen, lops, sops)
+    return _import_geometry(chosen, lops, sops, frame_range if settings.is_animated else None)
 
 
 def _is_character(node: _Node) -> bool:
@@ -176,18 +184,19 @@ def _fetch(chosen: list[_Node], lops: _Node) -> _Node:
     return merge
 
 
-def _import_geometry(chosen: list[_Node], lops: _Node, sops: _Node) -> _Node:
+def _import_geometry(chosen: list[_Node], lops: _Node, sops: _Node, frame_range: tuple[float, float] | None) -> _Node:
     merge = sops.createNode("object_merge")
     merge.parm("numobj").set(len(chosen))
     # "Into This Object": the transform of each object is kept.
     _set_parms(merge, xformtype="local")
     for index, node in enumerate(chosen, start=1):
         merge.parm(f"objpath{index}").set(node.path())
+    geometry = with_moving_normals(merge, frame_range) if frame_range else merge
 
     imported = lops.createNode("sopimport")
     _set_parms(
         imported,
-        soppath=merge.path(),
+        soppath=geometry.path(),
         primpath=_ROOT,
         pathprefix=_ROOT,
         parentprimtype="UsdGeomXform",

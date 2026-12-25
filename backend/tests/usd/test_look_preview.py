@@ -1,4 +1,4 @@
-"""A RenderMan material gets a preview in the 3D view; the ones that already have a real-time look are left alone."""
+"""What the 3D view changes in the materials: a preview for RenderMan ones, no MaterialX over an own preview."""
 
 import tempfile
 import unittest
@@ -7,15 +7,15 @@ from pathlib import Path
 
 from pxr import Sdf, Usd, UsdShade
 
-_FILE = Path(__file__).resolve().parents[2] / "resources" / "usdview" / "renderman_preview.py"
-_spec = spec_from_file_location("renderman_preview", _FILE)
+_FILE = Path(__file__).resolve().parents[2] / "resources" / "usdview" / "look_preview.py"
+_spec = spec_from_file_location("look_preview", _FILE)
 assert _spec
 assert _spec.loader
-renderman_preview = module_from_spec(_spec)
-_spec.loader.exec_module(renderman_preview)
+look_preview = module_from_spec(_spec)
+_spec.loader.exec_module(look_preview)
 
 
-class RendermanPreviewTest(unittest.TestCase):
+class LookPreviewTest(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -29,7 +29,7 @@ class RendermanPreviewTest(unittest.TestCase):
         self.material.CreateSurfaceOutput("ri").ConnectToSource(output)
 
     def _preview(self) -> UsdShade.Shader:
-        self.assertEqual(renderman_preview.preview_renderman_looks(self.stage), 1)
+        self.assertEqual(look_preview.preview_looks(self.stage), 1)
         return self.material.ComputeSurfaceSource()[0]
 
     def test_the_colour_is_shown_and_the_file_untouched(self) -> None:
@@ -53,7 +53,24 @@ class RendermanPreviewTest(unittest.TestCase):
     def test_a_material_with_its_own_preview_is_left_alone(self) -> None:
         own = UsdShade.Shader.Define(self.stage, "/looks/skin/own")
         self.material.CreateSurfaceOutput().ConnectToSource(own.CreateOutput("surface", Sdf.ValueTypeNames.Token))
-        self.assertEqual(renderman_preview.preview_renderman_looks(self.stage), 0)
+        self.assertEqual(look_preview.preview_looks(self.stage), 0)
+
+    def test_an_own_preview_is_drawn_rather_than_the_materialx(self) -> None:
+        own = UsdShade.Shader.Define(self.stage, "/looks/skin/own")
+        own.CreateIdAttr("UsdPreviewSurface")
+        self.material.CreateSurfaceOutput().ConnectToSource(own.CreateOutput("surface", Sdf.ValueTypeNames.Token))
+        shader = UsdShade.Shader.Define(self.stage, "/looks/skin/mtlx")
+        out = shader.CreateOutput("out", Sdf.ValueTypeNames.Token)
+        self.material.CreateSurfaceOutput("mtlx").ConnectToSource(out)
+        self.material.CreateDisplacementOutput("mtlx").ConnectToSource(out)
+        before = self.stage.GetRootLayer().ExportToString()
+
+        self.assertEqual(look_preview.preview_looks(self.stage), 1)
+
+        self.assertFalse(self.material.GetSurfaceOutput("mtlx").HasConnectedSource())
+        self.assertFalse(self.material.GetDisplacementOutput("mtlx").HasConnectedSource())
+        self.assertTrue(self.material.GetSurfaceOutput().HasConnectedSource())
+        self.assertEqual(self.stage.GetRootLayer().ExportToString(), before)
 
 
 if __name__ == "__main__":

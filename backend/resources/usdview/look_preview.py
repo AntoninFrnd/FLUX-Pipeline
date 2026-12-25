@@ -1,7 +1,8 @@
-"""Give the materials written only for RenderMan a look that the 3D view can draw.
+"""Give the materials a look that the 3D view can draw, in the session of the view: no file is touched.
 
 The real-time renderer knows MaterialX and UsdPreviewSurface; a PxrSurface would come out grey. Its colour, roughness
-and colour texture are copied to a UsdPreviewSurface, in the session of the view: no file is touched.
+and colour texture are copied to a UsdPreviewSurface. A material that brings its own preview is drawn with it: the
+renderer would choose its MaterialX, which it does not always manage and then draws grey.
 """
 
 from __future__ import annotations
@@ -18,17 +19,35 @@ ROUGHNESS_INPUTS = ("specularRoughness", "roughness")
 READABLE = (".exr", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".tx")
 
 
-def preview_renderman_looks(stage: Usd.Stage) -> int:
-    """Complete the RenderMan materials of *stage* in its session layer, and count them.
+def preview_looks(stage: Usd.Stage) -> int:
+    """Change in the session layer of *stage* the materials that would be drawn grey, and count them.
 
-    A material inside an instance cannot be written over: it stays grey.
+    A material inside an instance cannot be written over: it stays as it is.
     """
     materials = [UsdShade.Material(prim) for prim in stage.Traverse() if prim.IsA(UsdShade.Material)]
     only_renderman = [material for material in materials if _is_only_renderman(material)]
+    with_preview = [material for material in materials if _has_preview_and_materialx(material)]
     with Usd.EditContext(stage, stage.GetSessionLayer()):
         for material in only_renderman:
             _add_preview(material)
-    return len(only_renderman)
+        for material in with_preview:
+            _leave_materialx(material)
+    return len(only_renderman) + len(with_preview)
+
+
+def _has_preview_and_materialx(material: UsdShade.Material) -> bool:
+    preview = material.GetSurfaceOutput()
+    materialx = material.GetSurfaceOutput("mtlx")
+    if not (preview and preview.HasConnectedSource() and materialx and materialx.HasConnectedSource()):
+        return False
+    return material.ComputeSurfaceSource("")[0].GetIdAttr().Get() == "UsdPreviewSurface"
+
+
+def _leave_materialx(material: UsdShade.Material) -> None:
+    # The displacement alone is enough for the renderer to leave the preview.
+    for output in (material.GetSurfaceOutput("mtlx"), material.GetDisplacementOutput("mtlx")):
+        if output:
+            output.GetAttr().SetConnections([])
 
 
 def _is_only_renderman(material: UsdShade.Material) -> bool:

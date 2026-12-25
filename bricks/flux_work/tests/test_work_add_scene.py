@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,6 +44,19 @@ class AddScene(unittest.TestCase):
             self.add(self.source)
 
         self.assertEqual(work_store.list_versions(self.folder), [])
+
+    def test_the_copy_of_a_frozen_scene_keeps_its_usd_versions(self) -> None:
+        frozen = Path(f"{self.source}.usd_versions.json")
+        frozen.write_text('{"pins": {"usd/live/a.usd": "usd/v001/a.usd"}}', encoding="utf-8")
+
+        scene = Path(self.add(self.source)["scene"])
+
+        copied = json.loads(Path(f"{scene}.usd_versions.json").read_text(encoding="utf-8"))["pins"]
+        found = {
+            (scene.parent / live).resolve(): (scene.parent / version).resolve() for live, version in copied.items()
+        }
+        usd = self.root.resolve() / "usd"
+        self.assertEqual(found, {usd / "live/a.usd": usd / "v001/a.usd"})
 
     def test_the_extension_tells_the_software(self) -> None:
         softwares = [software_of(name) for name in ("a.SPP", "b.ma", "c.hiplc", "d.zpr", "e.blend", "f.umap")]

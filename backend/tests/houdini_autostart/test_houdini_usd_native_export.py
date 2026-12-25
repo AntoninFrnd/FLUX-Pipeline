@@ -63,6 +63,7 @@ class NativeExportTest(unittest.TestCase):
         node.parms_set = parms
         node.parent.return_value.createNode.side_effect = self._create
         node.geometry.return_value.findPrimAttrib.return_value = self.path_attribute
+        node.isTimeDependent.return_value = False
         node.errors.return_value = self.rop_errors if node_type == "usd_rop" else ()
         prim = mock.MagicMock()
         prim.GetName.return_value = "asset"
