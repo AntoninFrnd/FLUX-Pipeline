@@ -9,10 +9,9 @@ from pathlib import Path
 
 from core.publish_store.publish_layout import (
     find_live_file, find_version_file, highest_flat_version,
-    highest_version_any, live_extensions, published_files, publish_into_layout,
+    highest_version_any, live_extensions, publish_into_layout,
     reserve_version, sequence_folder,
 )
-from core.publish_store.version_resolver import get_live_file, get_next_version
 
 _BASE = "proj_char_cecile_rig_rigging_main"
 
@@ -77,28 +76,17 @@ class LayoutReaders(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.dest = self.tmp / "main"
 
-    def test_get_live_and_find_version_file(self):
+    def test_find_live_and_version_file(self):
         publish_into_layout(_src(self.tmp, "a.abc", "1"), self.dest, _BASE)
         publish_into_layout(_src(self.tmp, "b.abc", "2"), self.dest, _BASE)
-        self.assertEqual(get_live_file(self.dest, _BASE).read_text(), "2")
         self.assertEqual(find_live_file(self.dest, _BASE, "abc").read_text(), "2")
         self.assertEqual(find_version_file(self.dest, _BASE, "v001").read_text(), "1")
         self.assertIsNone(find_version_file(self.dest, _BASE, "v999"))
 
-    def test_published_files_lists_live_and_versions_without_sidecars(self):
-        publish_into_layout(_src(self.tmp, "a.usda", "#usda 1.0\n"), self.dest, _BASE)
-        publish_into_layout(_src(self.tmp, "b.abc", "2"), self.dest, _BASE)
-        names = {p.name for p in published_files(self.dest, _BASE)}
-        self.assertIn(f"{_BASE}_live.usda", names)
-        self.assertIn(f"{_BASE}_v001.usda", names)
-        self.assertIn(f"{_BASE}_v001.abc", names)
-        self.assertNotIn(f"{_BASE}_live.abc.flux.json", names)
-
-    def test_get_next_version_counts_all_formats(self):
+    def test_highest_version_counts_all_formats(self):
         publish_into_layout(_src(self.tmp, "a.abc", "1"), self.dest, _BASE)
         publish_into_layout(_src(self.tmp, "b.abc", "2"), self.dest, _BASE)
         self.assertEqual(highest_version_any(self.dest, _BASE), 2)
-        self.assertEqual(get_next_version(self.dest, _BASE), 3)
 
 
 if __name__ == "__main__":

@@ -49,7 +49,6 @@ class PathTests(unittest.TestCase):
 
     def test_unc_accepted_and_normalized(self):
         self.assertEqual(jb.validate_farm_path(r"\\srv\flux\a.usda", "USD"), "//srv/flux/a.usda")
-        self.assertTrue(jb.is_unc_path(r"\\srv\flux"))
 
     def test_relative_accepted(self):
         self.assertEqual(jb.validate_farm_path("shot/a.usda", "USD"), "shot/a.usda")

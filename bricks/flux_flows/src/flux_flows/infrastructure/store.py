@@ -32,7 +32,7 @@ from typing import Any, cast
 from flux_runtime.files import read_shared_text, replace_text, retry_refused
 from flux_runtime.logs import get_logger
 
-from flux_flows.core.model import NAME_RE, Flow, FlowSchemaError, dump_flow, load_flow_text
+from flux_flows.core.model import NAME_RE, Flow, FlowSchemaError, dump_flow, iter_nodes, load_flow_text
 
 log = get_logger("flows.store")
 
@@ -265,12 +265,14 @@ def list_flows(roots: Mapping[str, Path | None]) -> list[dict[str, Any]]:
                 "origin": None,
                 "shadowed": name in winners,
                 "error": None,
+                "node_types": [],
             }
             try:
                 flow = load_flow_text(read_shared_text(path))
                 entry.update(
                     label=flow.label,
                     description=flow.description,
+                    node_types=sorted({node.type for _, node in iter_nodes(flow)}),
                     origin=flow.origin.model_dump() if flow.origin else None,
                 )
             except (OSError, FlowSchemaError) as exc:

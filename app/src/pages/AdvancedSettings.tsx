@@ -7,7 +7,7 @@
 //                      env, LIVE storage, actions graph, publish switches of this machine.
 // Both parts load and save the whole project.json, so neither drops the other's values.
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { AlertTriangle, ExternalLink, PackageCheck, RotateCcw, Save, Workflow } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
@@ -23,6 +23,10 @@ const inputStyle = {
   padding: '5px 8px', fontSize: 11, fontFamily: 'var(--mono)', background: 'var(--paper-2)', color: 'var(--ink)',
   border: '1px solid var(--rule-2)', borderRadius: 5, outline: 'none', boxSizing: 'border-box',
 } as const
+
+// A step the project added is read by the USD shots only when it has a place here.
+const FLUX_SHOT_STEPS = ['layout', 'anim', 'fx', 'cfx', 'light', 'comp', 'render']
+const STEP_PLACES = ['lighting', 'animation', 'layout']
 
 const SWITCH_LABELS: Record<string, { label: string; help: string }> = {
   conform_tx:              { label: 'Textures .tx au publish', help: 'Un publish de texture écrit aussi un .tx mippé (OpenImageIO).' },
@@ -87,6 +91,8 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
   const [resH, setResH] = useState('')
   const [mpu, setMpu] = useState('')
   const [upAxis, setUpAxis] = useState('Y')
+  const [ownSteps, setOwnSteps] = useState<string[]>([])
+  const [addedSteps, setAddedSteps] = useState<Record<string, string>>({})
   const [ocio, setOcio] = useState('')
   const [envText, setEnvText] = useState('')
   const [threshold, setThreshold] = useState('')
@@ -113,6 +119,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
     setFps(String(v.fps ?? ''))
     setResW(String(v.resolution?.[0] ?? '')); setResH(String(v.resolution?.[1] ?? ''))
     setMpu(String(v.usd.meters_per_unit ?? '')); setUpAxis(v.usd.up_axis || 'Y')
+    setAddedSteps(v.usd.added_steps)
     setOcio(v.ocio_config || '')
     setEnvText(linesOf(v.env || {}))
     setThreshold(String(v.storage.live_link_threshold_gb ?? ''))
@@ -120,6 +127,17 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
   }
 
   useEffect(load, [activeProject])
+  useEffect(() => {
+    setOwnSteps([])
+    if (!activeProject) return
+    api.getTokens(activeProject)
+      .then(r => setOwnSteps((r.tokens?.step_shot ?? []).filter(step => !FLUX_SHOT_STEPS.includes(step))))
+      .catch(e => setError(errMsg(e)))
+  }, [activeProject])
+
+  const placeStep = (step: string, place: string) => setAddedSteps(({ [step]: _former, ...others }) => (
+    place ? { ...others, [step]: place } : others
+  ))
 
   const saveProject = () => {
     if (!proj) return
@@ -127,7 +145,7 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
     const values = {
       fps: Number(fps),
       resolution: [Number(resW), Number(resH)],
-      usd: { meters_per_unit: Number(mpu), up_axis: upAxis },
+      usd: { meters_per_unit: Number(mpu), up_axis: upAxis, added_steps: addedSteps },
       ocio_config: ocio,
       env: parseLines(envText),
       storage: { live_link_threshold_gb: Number(threshold), live_mode: parseLines(modesText) },
@@ -186,6 +204,13 @@ export function AdvancedSettings({ part = 'advanced' }: { part?: 'project' | 'ad
             <option value="Y">Y</option>
             <option value="Z">Z</option>
           </select>
+          {ownSteps.map(step => <Fragment key={step}>
+            <span className="cap">{tr(`Étape ${step} dans le plan USD`, `Step ${step} in the USD shot`)}</span>
+            <select style={{ ...inputStyle, width: 160 }} value={addedSteps[step] ?? ''} onChange={e => placeStep(step, e.target.value)}>
+              <option value="">{tr('Non', 'No')}</option>
+              {STEP_PLACES.map(place => <option key={place} value={place}>{tr(`Oui, sous ${place}`, `Yes, under ${place}`)}</option>)}
+            </select>
+          </Fragment>)}
           <span className="cap">{tr('Config OCIO', 'OCIO config')}</span>
           <input style={inputStyle} value={ocio} onChange={e => setOcio(e.target.value)} placeholder={tr('vide = celle du logiciel', 'empty = the software one')} />
           <span className="cap">{tr('Variables d\'env (CLÉ=valeur)', 'Env variables (KEY=value)')}</span>

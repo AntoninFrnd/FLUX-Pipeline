@@ -12,7 +12,7 @@ from typing import cast
 PROJECT_KEYS = ("fps", "resolution", "usd", "ocio_config", "env", "storage")
 
 # Objects a change replaces whole: a key removed from them must go away, not survive a merge.
-_REPLACED_WHOLE = ("env", "live_mode")
+_REPLACED_WHOLE = ("env", "live_mode", "added_steps")
 
 ProjectData = dict[str, object]
 
@@ -24,7 +24,11 @@ def editable_values(data: ProjectData, default_link_threshold_gb: float) -> Proj
     return {
         "fps": data.get("fps"),
         "resolution": data.get("resolution"),
-        "usd": {"meters_per_unit": usd.get("meters_per_unit"), "up_axis": usd.get("up_axis")},
+        "usd": {
+            "meters_per_unit": usd.get("meters_per_unit"),
+            "up_axis": usd.get("up_axis"),
+            "added_steps": usd.get("added_steps") or {},
+        },
         "ocio_config": data.get("ocio_config", ""),
         "env": data.get("env") or {},
         "storage": {

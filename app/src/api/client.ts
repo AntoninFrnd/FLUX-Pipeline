@@ -1566,7 +1566,7 @@ export interface AdvancedProject {
   name: string; project_id: string; live_modes: string[]; warnings: string[]
   values: {
     fps: number; resolution: [number, number]; ocio_config: string; env: Record<string, string>
-    usd: { meters_per_unit: number; up_axis: string }
+    usd: { meters_per_unit: number; up_axis: string; added_steps: Record<string, string> }
     storage: { live_mode: Record<string, string>; live_link_threshold_gb: number }
   }
 }

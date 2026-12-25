@@ -101,6 +101,18 @@ class WholeShotTests(ShotTestCase):
         for file in self.folder.glob("*.usda"):
             self.assertNotIn(self.root.as_posix(), file.read_text(encoding="utf-8"))
 
+    def test_step_of_the_project_sits_right_under_its_department(self):
+        self.publish_everything()
+        self.publish_shot(moved(HERO, 99), "light", "lighting")
+        self.publish_shot(moved(HERO, 5), "matte", "paint")
+        self.publish_shot(moved(HERO, 6), "previz", "block")
+        self.publish_shot(moved(HERO, 7), "animation", "extra")
+        self.add_steps(matte="lighting", previz="layout", animation="animation")
+        self.assertEqual(self.assemble(), [])
+        steps = [path.split("/")[1] for path in self.layers()]
+        expected = ["light", "matte", "animation.usda", "animation", "layout", "layout", "previz", "casting.usda"]
+        self.assertEqual(steps, expected)
+
     def test_casting_folder_holds_one_file_per_asset(self):
         set_assembly_copies(self.project, "street", (DecorCopy("lamp01", "lamp"),))
         self.set_planning(shot_assets=[("char/hero", 3), "props/lamp", "set/street"])

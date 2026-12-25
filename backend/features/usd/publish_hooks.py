@@ -31,24 +31,6 @@ def proxy_sibling(version_path: Path) -> Path:
     return Path(version_path).with_suffix(".proxy.usda")
 
 
-def usable_proxy(version_path: Path) -> Path | None:
-    """The proxy layer of *version_path* when it is a real one (a default prim), else None.
-
-    A failed run used to leave an empty ``.proxy.usda``: referencing it composed nothing,
-    so a stub must never win over the publish itself.
-    """
-    proxy = proxy_sibling(version_path)
-    if not proxy.is_file():
-        return None
-    try:
-        from pxr import Sdf
-
-        layer = Sdf.Layer.FindOrOpen(str(proxy))
-    except Exception:  # noqa: BLE001 - unreadable = unusable
-        return None
-    return proxy if layer is not None and layer.defaultPrim else None
-
-
 def generate_proxy_layer(version_path: Path | None) -> tuple[str | None, str]:
     """Author the purpose=proxy layer of a published version when the flag is on.
 

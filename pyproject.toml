@@ -37,7 +37,6 @@ paths = [
     "backend/core/publish_store/publish_layout.py",
     "backend/core/publish_store/resolve.py",
     "backend/core/publish_store/usd_pointer.py",
-    "backend/core/publish_store/version_resolver.py",
     "backend/core/remote_repository.py",
     "backend/core/repository_factory.py",
     "backend/core/socket_manager.py",

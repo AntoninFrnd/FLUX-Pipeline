@@ -57,6 +57,7 @@ _PUBLIC: dict[str, tuple] = {
     ),
     "features.usd.reassembly": (
         "not_followed",
+        "assembly_settings",
         "refresh_project",
         "refresh_shot",
     ),

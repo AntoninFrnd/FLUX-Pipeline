@@ -135,14 +135,14 @@ async def put_project_config(
     project_name: str, payload: ProjectSettingsPayload, background: BackgroundTasks
 ) -> dict[str, Any]:
     """Merge advanced settings into project.json (identity keys are kept)."""
-    from features.usd.api import project_settings, refresh_project  # noqa: PLC0415 - loaded on use
+    from features.usd.api import assembly_settings, refresh_project  # noqa: PLC0415 - loaded on use
 
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
     _require_role(project_name, "project_settings")
     loop = asyncio.get_running_loop()
-    previous = await loop.run_in_executor(None, lambda: project_settings(project_path))
+    previous = await loop.run_in_executor(None, lambda: assembly_settings(project_path))
     try:
         config = await loop.run_in_executor(None, lambda: write_project_settings(project_path, payload.settings))
     except ValueError as exc:

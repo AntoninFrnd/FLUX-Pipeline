@@ -134,7 +134,7 @@ class MariBusy(unittest.TestCase):
         self.assertGreaterEqual(seen["timeout"], 3600)
         self.assertTrue(seen["ping"]["ok"] and seen["ping"]["busy"])
         self.assertFalse(seen["info"]["ok"])
-        self.assertIsNone(client.busy_since())
+        self.assertIsNone(client._busy_since)
 
     def test_a_stuck_export_is_given_up_with_where_it_stopped(self):
         """2026-09-26: "Mari charge a l'infini" - FLUX stops waiting when Mari makes no progress."""
@@ -163,7 +163,7 @@ class MariBusy(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertIn("BCOL", res["error"])
         self.assertLess(time.monotonic() - t0, 4)
-        self.assertIsNone(client.busy_since())
+        self.assertIsNone(client._busy_since)
 
     def test_no_mari_call_starts_inside_another(self):
         """2026-09-26: Mari crashed during exports. Mari pumps Qt events while it

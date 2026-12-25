@@ -30,7 +30,7 @@ from typing import Any, cast
 
 from flux_runtime.logs import get_logger
 
-from flux_flows.core.model import NODE_TYPE_RE
+from flux_flows.core.model import NODE_TYPE_RE, SUBNET_TYPE
 from flux_flows.core.types import catalog_types, is_valid_type
 from flux_flows.nodes.contract import Value, Values
 
@@ -481,6 +481,17 @@ def missing_brick(spec: NodeSpec, inactive: AbstractSet[str]) -> str | None:
         if brick in inactive:
             return brick
     return None
+
+
+def can_run_all(node_types: Iterable[str], inactive: AbstractSet[str]) -> bool:
+    """Whether every one of these nodes is installed and belongs to no *inactive* brick."""
+    for node_type in node_types:
+        if node_type == SUBNET_TYPE:
+            continue
+        spec = get_node(node_type)
+        if spec is None or missing_brick(spec, inactive):
+            return False
+    return True
 
 
 def load_team_nodes(folder: Path | None) -> list[dict[str, str]]:

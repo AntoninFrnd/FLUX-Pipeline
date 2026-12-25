@@ -16,12 +16,11 @@ from __future__ import annotations
 import os
 import re
 import shutil
-from collections.abc import Generator
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from flux_naming.naming import format_version, get_base_name, is_version_label, parse_version
+from flux_naming.naming import format_version, is_version_label, parse_version
 from flux_runtime.logs import get_logger
 
 from core.constants import DEFAULT_PADDING, LIVE_LABEL
@@ -331,27 +330,6 @@ def next_publish_version(dest_folder: Path, base: str, ext: str) -> int:
 def is_listed(name: str) -> bool:
     """False for LIVE sidecars and in-flight temp files."""
     return not lp.is_temp_name(name) and lp.parse_published_name(name)[2] != "meta"
-
-
-def _base_of(name: str) -> str:
-    stem, ext, _role = lp.parse_published_name(name)
-    return get_base_name(f"{stem}{ext}" if ext else stem)
-
-
-def published_files(folder: Path, base: str | None = None) -> Generator[Path, None, None]:
-    """Yield the published data files of *folder*: live/ entries, then each vNNN/ file.
-
-    With *base*, only the files of that base. Frames of a sequence are yielded too.
-    """
-    live = live_dir(folder)
-    if live.is_dir():
-        for path in sorted(live.iterdir()):
-            if path.is_file() and is_listed(path.name) and (base is None or _base_of(path.name) == base):
-                yield path
-    for _, version_folder in version_dirs(folder):
-        for path in sorted(version_folder.iterdir()):
-            if path.is_file() and is_listed(path.name) and (base is None or path.name.startswith(f"{base}_")):
-                yield path
 
 
 def live_extensions(folder: Path, base: str) -> list[str]:

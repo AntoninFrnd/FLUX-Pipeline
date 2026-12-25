@@ -20,7 +20,6 @@ from core.publish_store.publish_layout import (
     find_live_file, highest_flat_version, live_version_label,
     next_publish_version, publish_into_layout,
 )
-from core.publish_store.version_resolver import get_live_file
 
 _BASE = "proj_char_hero_geo_modeling_main"
 
@@ -206,7 +205,6 @@ class LinkLive(unittest.TestCase):
             # readers follow the link
             self.assertEqual(find_live_file(dest, _BASE, "abc").resolve(),
                              _v(dest, 2, ".abc").resolve())
-            self.assertEqual(get_live_file(dest, _BASE).read_text(), "heavy")
             self.assertEqual(next_publish_version(dest, _BASE, ".abc"), 3)
 
 

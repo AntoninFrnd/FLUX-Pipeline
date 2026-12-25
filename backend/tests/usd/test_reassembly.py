@@ -9,11 +9,10 @@ from unittest import mock
 from core.publish_store import live_lock
 from core.publish_store.modif_log import read_logs
 from features.production import api as production
-from features.usd._assembling import project_settings
 from features.usd._shot_casting import find_changed_shots
 from features.usd.asset_assembly import DecorCopy, assembly_state, set_assembly_copies
 from features.usd.publish_hooks import after_usd_publish
-from features.usd.reassembly import not_followed, refresh_project, refresh_readers, refresh_shot
+from features.usd.reassembly import assembly_settings, not_followed, refresh_project, refresh_readers, refresh_shot
 from features.usd.shot_assembly import assemble_shot, shot_state
 from flux_naming import layout
 from flux_naming.naming import build_filename, build_product_filename, get_base_name
@@ -96,7 +95,7 @@ class ReassemblyTests(ShotProjectTestCase):
     def test_new_frame_rate_reaches_the_decors_and_the_shots(self):
         set_assembly_copies(self.project, "street", (DecorCopy("hero01", "hero"),))
         assemble_shot(self.project, *SHOT)
-        previous = project_settings(self.project)
+        previous = assembly_settings(self.project)
         config = {"fps": 30, "usd": {"meters_per_unit": 1.0, "up_axis": "Y"}}
         with mock.patch("features.usd._assembling.folder_manager.read_project_config", return_value=config):
             refresh_project(self.project, previous)
@@ -104,6 +103,20 @@ class ReassemblyTests(ShotProjectTestCase):
         for file in (decor, self.entry):
             with self.subTest(file=file.name):
                 self.assertEqual(self.open(file).GetTimeCodesPerSecond(), 30)
+
+    def test_step_added_to_the_project_reaches_the_shots(self):
+        self.publish_shot(moved("/matte", 1), "matte", "paint")
+        assemble_shot(self.project, *SHOT)
+        previous = assembly_settings(self.project)
+        self.assertNotIn("matte/paint/main", shot_state(self.project, *SHOT).versions)
+
+        self.add_steps(matte="lighting")
+        refresh_project(self.project, previous)
+        self.assertEqual(shot_state(self.project, *SHOT).versions["matte/paint/main"], "v001")
+
+        self.publish_shot(moved("/matte", 2), "matte", "paint")
+        self.refresh(self.shot_line("matte", "paint"))
+        self.assertEqual(shot_state(self.project, *SHOT).versions["matte/paint/main"], "v002")
 
     def test_problem_is_said_and_never_raised(self):
         report, problem = refresh_shot(self.project, "999", "0001")

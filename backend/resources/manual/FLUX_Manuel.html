@@ -924,7 +924,7 @@ payload.usda          un fichier par département (geo, rig, groom, mtl), chemin
 <h3>Décor</h3>
 <p><code>/&lt;set&gt;</code> kind=assembly → <code>/&lt;set&gt;/&lt;type&gt;</code> kind=group → <code>&lt;instance&gt;</code> kind=component, instanceable, référence le component. La liste des copies est dans le fichier du décor ; le set dressing ne porte que leurs matrices.</p>
 <h3>Plan</h3>
-<p>Départements de la plus forte opinion à la plus faible : render &gt; lighting &gt; overrides &gt; cullLod &gt; fx &gt; simulation &gt; animation &gt; camera &gt; layout &gt; lod &gt; casting &gt; sequence (<code>SHOT_ORDER</code>, <code>bricks/flux_usd</code>). Casting : <code>/assets/&lt;type&gt;/&lt;name&gt;NN</code>, <code>/sets/&lt;set&gt;</code>. Pour chaque élément animé FLUX prend la tâche la plus avancée ; une autre version ou tâche se choisit ligne par ligne, avec qui et pourquoi.</p>
+<p>Départements de la plus forte opinion à la plus faible : render &gt; lighting &gt; overrides &gt; cullLod &gt; fx &gt; simulation &gt; animation &gt; camera &gt; layout &gt; lod &gt; casting &gt; sequence (<code>SHOT_ORDER</code>, <code>bricks/flux_usd</code>). Une étape ajoutée au projet n'est pas lue par défaut : Réglages &gt; Avancé la place sous lighting, animation ou layout. Casting : <code>/assets/&lt;type&gt;/&lt;name&gt;NN</code>, <code>/sets/&lt;set&gt;</code>. Pour chaque élément animé FLUX prend la tâche la plus avancée ; une autre version ou tâche se choisit ligne par ligne, avec qui et pourquoi.</p>
 <h3>Chemins et résolution (ADR 0025)</h3>
 <ol>
 <li>Chemins relatifs partout dans les layers FLUX (repli absolu seulement si autre lecteur, avec warning).</li>

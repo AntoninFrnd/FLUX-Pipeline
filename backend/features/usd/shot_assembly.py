@@ -22,7 +22,6 @@ from features.usd import _assembling as assembling
 from features.usd._assembling import Published, SoundBuild
 from features.usd._shot_casting import Casting, read_casting
 from features.usd._shot_lines import (
-    ELEMENT_DEPARTMENTS,
     SEQUENCE_DECOR,
     SEQUENCE_LIGHT,
     ShotLine,
@@ -266,7 +265,7 @@ def _layers(
     layers = {"render": render_settings}
     for key, published in used.items():
         line = lines[key]
-        if line.department not in ELEMENT_DEPARTMENTS:
+        if not line.is_by_element:
             layers[line.layer] = (*layers.get(line.layer, ()), published.file)
     return layers
 
@@ -279,7 +278,7 @@ def _elements(
     misplaced: list[Finding] = []
     for key, published in used.items():
         line = lines[key]
-        if line.department not in ELEMENT_DEPARTMENTS:
+        if not line.is_by_element:
             continue
         try:
             paths = element_paths(published.content, line.publishes.element)

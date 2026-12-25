@@ -24,7 +24,7 @@ from flux_naming.tokens import tasks_of
 from flux_usd import Finding, Level, UsdFileError
 from pxr import Sdf, Tf
 
-from features.usd._assembling import Published, PublishLine
+from features.usd._assembling import Published, PublishLine, added_steps
 from features.usd.component_file import shot_tokens
 
 SEQUENCE_LIGHT = "sequence/light"
@@ -43,11 +43,24 @@ STEPS = {
 # These publish one file per element.
 ELEMENT_DEPARTMENTS = frozenset({"fx", "simulation", "animation"})
 
+# Where a step of the project's own may sit, right under one of these departments, and the layers it then joins.
+_ADDED_LAYERS = {"lighting": "lighting", "animation": "camera", "layout": "layout"}
+
 # The camera has a task of its own in the layout step: fixing it does not publish the layout again.
 _CAMERA = "camera"
 
 # The render settings of a shot, written by FLUX, apart from what the render step publishes.
 PRODUCT_RENDER = "render"
+
+
+@dataclass(frozen=True)
+class ShotStep:
+    """A step whose publishes the shots read."""
+
+    name: str
+    department: str
+    added_to: str = ""
+    """The layers that a step of the project's own joins, empty for the steps of FLUX."""
 
 
 @dataclass(frozen=True)
@@ -60,11 +73,18 @@ class ShotLine:
     """False for a variant beside `main`: a test, which the shot never takes by itself."""
     is_shared: bool = False
     """True for what the sequence publishes for all its shots."""
+    added_to: str = ""
+    """The layers it joins when the project added its step."""
 
     @property
     def layer(self) -> str:
         """Where the shot stacks it: what the sequence shares is under everything that the shot has of its own."""
-        return "sequence" if self.is_shared else self.department
+        return "sequence" if self.is_shared else self.added_to or self.department
+
+    @property
+    def is_by_element(self) -> bool:
+        """True for a file about some elements of the shot, not the whole of it."""
+        return self.department in ELEMENT_DEPARTMENTS and not self.added_to
 
     @property
     def replaces_others(self) -> bool:
@@ -84,11 +104,23 @@ def find_shot_file(project: Path, sequence: str, shot: str) -> Path:
     return layout.usd_entry_file(project, shot_tokens(project, sequence, shot))
 
 
+def shot_steps(project: Path) -> list[ShotStep]:
+    """The steps that the shots of *project* read, the strongest first."""
+    added = added_steps(project)
+    steps: list[ShotStep] = []
+    for department, name in STEPS.items():
+        steps.append(ShotStep(name, department))
+        for own, above in added.items():
+            if above == department and own not in STEPS.values():
+                steps.append(ShotStep(own, own, _ADDED_LAYERS[department]))
+    return steps
+
+
 def find_lines(project: Path, shot: FileTokens) -> dict[str, ShotLine]:
     """Every line that has a live version: those of the shot, the most advanced task first, then those it shares."""
     lines: dict[str, ShotLine] = {}
-    for department, step in STEPS.items():
-        lines.update(_department_lines(project, {**shot, "is_shot": True, "step": step}, department))
+    for step in shot_steps(project):
+        lines.update(_step_lines(project, {**shot, "is_shot": True, "step": step.name}, step))
     for department in STEPS:
         lines.update(_shared_lines(project, shot, department))
     return {key: line for key, line in lines.items() if line.publishes.live() is not None}
@@ -105,13 +137,13 @@ def sequence_line(project: Path, entity: FileTokens, department: str) -> tuple[P
 def find_unread(project: Path, shot: FileTokens) -> list[Finding]:
     """The tasks of the shot that have published an alembic and no USD: the shot does not show them."""
     unread: list[Finding] = []
-    for step in STEPS.values():
-        for task in _published_tasks(project, {**shot, "is_shot": True, "step": step}):
-            slots = {**shot, "is_shot": True, "step": step, "task": task, "variant": DEFAULT_VARIANT}
+    for step in shot_steps(project):
+        for task in _published_tasks(project, {**shot, "is_shot": True, "step": step.name}):
+            slots = {**shot, "is_shot": True, "step": step.name, "task": task, "variant": DEFAULT_VARIANT}
             live = live_dir(layout.variant_dir(project, slots))
             if any(live.glob("*.abc")) and not any(live.glob("*.usd*")):
                 message = "published in alembic only, which the USD shot does not read: publish it in USD too"
-                unread.append(Finding(Level.WARNING, "alembicOnly", f"{step}/{task}/{DEFAULT_VARIANT}", message))
+                unread.append(Finding(Level.WARNING, "alembicOnly", f"{step.name}/{task}/{DEFAULT_VARIANT}", message))
     return unread
 
 
@@ -135,22 +167,24 @@ def find_render(project: Path, shot: FileTokens) -> tuple[tuple[Path, ...], list
 
 def _shared_lines(project: Path, shot: FileTokens, department: str) -> Iterator[tuple[str, ShotLine]]:
     folder, base = sequence_line(project, shot, department)
-    for element in _elements(folder, base, department):
+    for element in _elements(folder, base, department in ELEMENT_DEPARTMENTS):
         key = "/".join(filter(None, ("sequence", STEPS[department], element)))
         yield key, ShotLine(department, PublishLine(folder, base, element), is_shared=True)
 
 
-def _department_lines(project: Path, step: FileTokens, department: str) -> Iterator[tuple[str, ShotLine]]:
-    for task in _published_tasks(project, step):
-        content = _CAMERA if (department, task) == ("layout", _CAMERA) else department
+def _step_lines(project: Path, slots: FileTokens, step: ShotStep) -> Iterator[tuple[str, ShotLine]]:
+    is_by_element = step.department in ELEMENT_DEPARTMENTS and not step.added_to
+    for task in _published_tasks(project, slots):
+        department = _CAMERA if (step.department, task) == ("layout", _CAMERA) else step.department
         # `main` first: it is what the shot takes by itself.
-        task_folder = layout.variant_dir(project, {**step, "task": task, "variant": DEFAULT_VARIANT}).parent
+        task_folder = layout.variant_dir(project, {**slots, "task": task, "variant": DEFAULT_VARIANT}).parent
         for variant in sorted(_folders(task_folder), key=lambda name: (name != DEFAULT_VARIANT, name)):
-            slots = {**step, "task": task, "variant": variant}
-            folder, base = task_folder / variant, get_base_name(build_filename(slots))
-            for element in _elements(folder, base, department):
-                key = "/".join(filter(None, (step["step"], task, variant, element)))
-                yield key, ShotLine(content, PublishLine(folder, base, element), variant == DEFAULT_VARIANT)
+            folder = task_folder / variant
+            base = get_base_name(build_filename({**slots, "task": task, "variant": variant}))
+            for element in _elements(folder, base, is_by_element):
+                key = "/".join(filter(None, (step.name, task, variant, element)))
+                publishes = PublishLine(folder, base, element)
+                yield key, ShotLine(department, publishes, variant == DEFAULT_VARIANT, added_to=step.added_to)
 
 
 def _published_tasks(project: Path, step: FileTokens) -> list[str]:
@@ -171,12 +205,12 @@ def _folders(parent: Path) -> list[str]:
     return names
 
 
-def _elements(folder: Path, base: str, department: str) -> list[str]:
+def _elements(folder: Path, base: str, is_by_element: bool) -> list[str]:
     """The elements that may have a live file in *folder*, from their names: `<base>_live_hero01.usd`.
 
     The last one has no name: it is the file of everything the task has published at once.
     """
-    if department not in ELEMENT_DEPARTMENTS:
+    if not is_by_element:
         return [""]
     prefix = f"{base}_{LIVE_LABEL}_"
     named = sorted({file.stem.removeprefix(prefix) for file in live_dir(folder).glob(f"{prefix}*.usd*")})

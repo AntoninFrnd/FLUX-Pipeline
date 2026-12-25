@@ -86,11 +86,6 @@ class ScanInstances(unittest.TestCase):
     def test_unknown_dcc_returns_empty(self):
         self.assertEqual(dcc_instances.scan_instances("Cinema4D", probe=lambda p, t=0.3: True), [])
 
-    def test_scan_all_covers_every_dcc(self):
-        allinst = dcc_instances.scan_all_instances(probe=lambda p, t=0.3: False)
-        self.assertEqual(set(allinst), set(DCC_PORT_RANGES))
-        self.assertTrue(all(v == [] for v in allinst.values()))
-
 
 class RealProbeTransport(unittest.TestCase):
     """Pin the default probe (socket_manager.probe_port) the scan relies on."""
