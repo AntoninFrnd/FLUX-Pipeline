@@ -8,6 +8,7 @@ import { X } from 'lucide-react'
 import { flowsApi } from '../../api/flows'
 import type { RunRecord, RunStatus, RunSummary } from './types'
 import { useTr } from './useTr'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 const STATUS_COLOR: Record<RunStatus, string> = {
   queued: 'var(--ink-3)', running: 'var(--accent)', ok: 'var(--ok)', error: 'var(--err)',
@@ -69,7 +70,7 @@ export function RunsPanel({ flow, project, refreshKey, openRunId, onOpen, onReco
 
   return (
     <div style={{ height: 230, flexShrink: 0, display: 'flex', borderTop: '1px solid var(--rule)', background: 'var(--paper)', fontSize: 11.5 }}>
-      <div style={{ width: 430, flexShrink: 0, overflowY: 'auto', borderRight: '1px solid var(--rule)' }}>
+      <ResizableColumn id="flowRuns" side="left" start={430} min={240} style={{ overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', padding: '6px 10px', gap: 6, color: 'var(--ink-3)', position: 'sticky', top: 0, background: 'var(--paper)' }}>
           <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{tr('Runs', 'Runs')}</span>
           <span>{flow}</span>
@@ -96,7 +97,7 @@ export function RunsPanel({ flow, project, refreshKey, openRunId, onOpen, onReco
             <span style={{ color: STATUS_COLOR[r.status] ?? 'var(--ink-3)' }}>{statusLabel[r.status] ?? r.status}</span>
           </div>
         ))}
-      </div>
+      </ResizableColumn>
       <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '6px 10px' }}>
         {!record && <div style={{ color: 'var(--ink-4)' }}>{tr('Clique un run pour voir ses logs et colorer le graph.', 'Click a run to see its logs and colour the graph.')}</div>}
         {record && (

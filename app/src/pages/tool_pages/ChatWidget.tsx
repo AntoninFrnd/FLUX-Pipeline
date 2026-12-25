@@ -19,6 +19,7 @@ import { AccessPicker, cleanAccess, isEveryone } from './PageAccess'
 import { useTr } from '../flow_editor/useTr'
 import type { DataWidgetProps } from './DataWidgets'
 import { trNow } from '../../i18n'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 const GENERAL = 'general'
 const REFRESH_MS = 4000
@@ -422,7 +423,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
   return (
     <div style={{ border: '1px solid var(--rule)', borderRadius: 8, background: 'var(--paper)', display: 'flex', height, overflow: 'hidden', position: 'relative' }}>
       {/* channels */}
-      <div style={{ width: 170, flex: 'none', borderRight: '1px solid var(--rule)', display: 'flex', flexDirection: 'column', background: 'var(--paper-2)' }}>
+      <ResizableColumn id="chatChannels" side="left" start={170} min={120} style={{ display: 'flex', flexDirection: 'column', background: 'var(--paper-2)' }}>
         <div className="cap" style={{ padding: '8px 10px 4px' }}>{w.label || tr('Canaux', 'Channels')}</div>
         <div style={{ flex: 1, overflow: 'auto' }}>
           {channels.sections.map(({ group, names }) => {
@@ -513,7 +514,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
                     onClick={() => setGroupEdit({ name: '' })}><FolderPlus size={12} /> {tr('Groupe', 'Group')}</button>
           </div>
         )}
-      </div>
+      </ResizableColumn>
 
       {/* channel */}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}
@@ -704,7 +705,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
 
       {/* thread */}
       {root && (
-        <div style={{ width: 300, flex: 'none', borderLeft: '1px solid var(--rule)', display: 'flex', flexDirection: 'column' }}>
+        <ResizableColumn id="chatThread" side="right" start={300} min={220} style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid var(--rule)' }}>
             <b style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{forum ? postTitle(root) : tr('Fil', 'Thread')}</b><span style={{ flex: 1 }} />
             <button aria-label={tr('Fermer', 'Close')} type="button" className="btn ghost sm" onClick={() => setThread(null)}><X size={12} /></button>
@@ -724,7 +725,7 @@ export function ChatWidget({ page, widget: w, project, preview }: DataWidgetProp
             : <Composer users={users} project={project} placeholder={tr('Répondre dans le fil', 'Reply in the thread')}
                         commands={commands} onCommand={text => runCommand(text, root.id)}
                         onSend={(message, attachments) => send({ message, attachments, reply_to: root.id })} />}
-        </div>
+        </ResizableColumn>
       )}
     </div>
   )

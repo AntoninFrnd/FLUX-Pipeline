@@ -243,9 +243,9 @@
 @media (prefers-reduced-motion: reduce) { .production-tracking button.tracking-department-heading { transition:none; } }
 
 /* Left tree: shots by sequence, assets by type. */
-.production-tree { width:200px; padding:6px 6px 14px; overflow-y:auto; }
+.production-tree { padding:6px 6px 14px; overflow-y:auto; }
 .tree-title { padding:12px 8px 5px; color:var(--ink-4); font-size:11px; }
 .tree-children .tree-children { padding-left:12px; }
 .tree-children .tree-group { padding-left:20px; }
 .tree-group { padding-left:8px; color:var(--ink); font-weight:500; }
-@media (max-width:1000px) { .production-tree { display:none; } }
+@media (max-width:1000px) { .production-tree, .production-tree + .column-bar { display:none; } }

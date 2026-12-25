@@ -11,8 +11,8 @@ import { iconFor } from './icons'
 import { DRAG_MIME } from './NetworkPane'
 import type { CatalogEntry } from './v1_adapter'
 import { useTr } from './useTr'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
-export const PALETTE_W = 240
 
 export function NodePalette({ catalog, errors, canWriteNode, onNewNode, onPick, onClose }: {
   catalog: CatalogEntry[] | null
@@ -33,7 +33,7 @@ export function NodePalette({ catalog, errors, canWriteNode, onNewNode, onPick, 
   })).filter(g => g.items.length), [catalog, ql])
 
   return (
-    <aside style={{ width: PALETTE_W, flexShrink: 0, borderRight: '1px solid var(--rule)', background: 'var(--paper)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+    <ResizableColumn id="flowPalette" side="left" start={240} min={180} style={{ background: 'var(--paper)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px 6px' }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)', flex: 1 }}>{tr('Catalogue', 'Catalogue')}</span>
         <button type="button" className="flow-tool" onClick={onClose} title={tr('Fermer', 'Close')}><X size={12} /></button>
@@ -80,6 +80,6 @@ export function NodePalette({ catalog, errors, canWriteNode, onNewNode, onPick, 
           <FilePlus size={12} /> {tr('Nouveau node Python', 'New Python node')}
         </button>
       </div>
-    </aside>
+    </ResizableColumn>
   )
 }

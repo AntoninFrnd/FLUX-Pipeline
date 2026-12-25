@@ -21,6 +21,7 @@ import { useI18n } from '../i18n'
 import { EMPTY_SLOTS, composeLink, parseLink, taskOptions, useCalendarLinkTokens } from '../hooks/useCalendarLinkTokens'
 import type { LinkKind, LinkSlots } from '../hooks/useCalendarLinkTokens'
 import type { CalendarItem, CalendarPublish, CalendarStatus } from '../types'
+import { ResizableColumn } from '../components/shared/ResizableColumn'
 
 const POLL_MS = 30_000
 // Month view = one continuous scroll of weeks (2026-09-30), 6 months back to 12 ahead.
@@ -1157,7 +1158,7 @@ export function Calendar() {
       </div>
 
       {/* side panel */}
-      <div className="side-col right" style={{ width: 280, overflowY: 'auto', padding: 14, gap: 16 }}>
+      <ResizableColumn id="calendarSide" side="right" start={280} min={200} className="side-col" style={{ overflowY: 'auto', padding: 14, gap: 16 }}>
         {creating && (
           <CreateForm key={`${project}:${shotScope ? sequence + shot : ''}`} project={project} me={me} users={users} range={creating} initialLink={shotScope ? `${sequence} ${shot}` : ''}
                       onCancel={() => setCreating(null)}
@@ -1193,7 +1194,7 @@ export function Calendar() {
           <div style={lbl}>{tr('Légende', 'Legend')}</div>
           <Legend />
         </div>
-      </div>
+      </ResizableColumn>
     </div>
   )
 }

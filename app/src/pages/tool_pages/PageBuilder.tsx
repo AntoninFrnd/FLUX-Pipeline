@@ -25,6 +25,7 @@ import { pageIcon, PAGE_ICONS } from './icons'
 import { AccessPicker } from './PageAccess'
 import { PageRenderer } from './PageRenderer'
 import { DataProps, FolderProps, PropRow, WidgetProps, propInput } from './PageProps'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 type HttpError = Error & { status?: number; detail?: { by?: string; rev?: string } }
 
@@ -37,7 +38,7 @@ const PALETTE: PageWidgetKind[][] = [
 
 type Sel = { kind: 'widget'; id: string } | { kind: 'folder'; id: string } | { kind: 'data'; id: string } | { kind: 'page' } | null
 
-const col = (w: number | string, extra: object = {}) => ({ width: w, flexShrink: 0, borderRight: '1px solid var(--rule)', overflowY: 'auto' as const, padding: '10px 10px', ...extra })
+const columnStyle = { overflowY: 'auto', padding: 10 } as const
 
 // -- create dialog --------------------------------------------------------------------------
 
@@ -321,7 +322,7 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
       </div>
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         {/* Palette */}
-        <div style={col(200)}>
+        <ResizableColumn id="builderPalette" side="left" start={200} style={columnStyle}>
           <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
             <button type="button" className={`btn sm${tab === 'widgets' ? '' : ' ghost'}`} onClick={() => setTab('widgets')}>{tr('Widgets', 'Widgets')}</button>
             <button type="button" className={`btn sm${tab === 'templates' ? '' : ' ghost'}`} onClick={() => setTab('templates')}>{tr('Modèles', 'Templates')}</button>
@@ -341,10 +342,10 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
               <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => { void close().then(() => navigate('/tool/new/edit')) }}>{tr('Nouvelle page', 'New page')}</button>
             </div>
           )}
-        </div>
+        </ResizableColumn>
 
         {/* Tree */}
-        <div style={col(280, { display: 'flex', flexDirection: 'column' })}>
+        <ResizableColumn id="builderTree" side="left" start={280} style={{ ...columnStyle, display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', gap: 2, marginBottom: 6, flexWrap: 'wrap' }}>
             <button type="button" className="btn ghost sm" title={tr('Monter', 'Up')} onClick={() => move(-1)}><ArrowUp size={12} /></button>
             <button type="button" className="btn ghost sm" title={tr('Descendre', 'Down')} onClick={() => move(1)}><ArrowDown size={12} /></button>
@@ -373,10 +374,10 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
               </div>
             ))}
           </div>
-        </div>
+        </ResizableColumn>
 
         {/* Properties */}
-        <div style={col(300)}>
+        <ResizableColumn id="builderFields" side="left" start={300} style={columnStyle}>
           {sel?.kind === 'page' && <>
             <PropRow label="id"><span className="tag" style={{ fontFamily: 'var(--mono)' }}>{doc.id}</span></PropRow>
             <PropRow label={tr('Libellé', 'Label')}><input value={doc.label ?? ''} onChange={e => { const v = e.target.value; apply(d => ({ ...d, label: v }), 'page:label') }} style={propInput} /></PropRow>
@@ -396,7 +397,7 @@ function Editor({ pageId, scope }: { pageId: string; scope: PageScope }) {
           {folder && <FolderProps key={folder.id} f={folder} onPatch={(p, key) => apply(d => updateFolder(d, folder.id, p), key)}
                                   onRename={next => { if (takenIds(doc).has(next)) toast.error(tr('Id déjà pris', 'Id already taken')); else { apply(d => renameLocal(d, folder.id, next)); setSel({ kind: 'folder', id: next }) } }} />}
           {spec && <DataProps key={spec.id} spec={spec} scope={scope} onPatch={(p, key) => apply(d => updateData(d, spec.id, p), key)} onRemove={remove} />}
-        </div>
+        </ResizableColumn>
 
         {/* Preview */}
         <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '14px 18px', background: 'var(--paper)' }}>

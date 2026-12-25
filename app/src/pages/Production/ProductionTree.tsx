@@ -12,6 +12,7 @@ import { productionRowGroups } from './tableRows'
 import { trackingLocked, type TrackingEntity } from './tracking'
 import { assetTreeTypes, moveToGroup } from './treeGroups'
 import { entityDropTarget, useTaskDrop } from './useTaskDrop'
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 export function ProductionTree({ project, state, setState, selection, onOpen, onEditGroup }: {
   project: string
@@ -51,7 +52,7 @@ export function ProductionTree({ project, state, setState, selection, onOpen, on
   const assetTypes = assetTreeTypes(state, profile.compare('type'))
 
   return (
-    <nav className="side-col production-tree" aria-label={tr('Shots et assets', 'Shots and assets')} onKeyDown={moveTreeFocus}>
+    <ResizableColumn id="productionTree" side="left" start={200} min={140} className="side-col production-tree" role="navigation" aria-label={tr('Shots et assets', 'Shots and assets')} onKeyDown={moveTreeFocus}>
       <div className="tree-title">Shots</div>
       {shotGroups.map(({ id, sequence, entities }) => (
         <Branch key={id} {...branch(id)} label={sequence?.name ?? tr('Séquence manquante', 'Missing sequence')} count={entities.length}>
@@ -72,7 +73,7 @@ export function ProductionTree({ project, state, setState, selection, onOpen, on
           {loose.map(asset => row('asset', asset))}
         </Branch>
       ))}
-    </nav>
+    </ResizableColumn>
   )
 }
 

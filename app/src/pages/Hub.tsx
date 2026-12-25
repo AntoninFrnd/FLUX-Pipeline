@@ -6,6 +6,7 @@ import { MyTasks } from './home/MyTasks'
 import { MyRetakes } from './home/MyRetakes'
 import { MyContractTasks, NoContractRetakes } from './home/MyContractTasks'
 import { usePipe } from '../hooks/usePipe'
+import { ResizableColumn } from '../components/shared/ResizableColumn'
 
 
 // Home page: two columns "Tes tâches" | "Tes retakes" (one production load shared by both).
@@ -50,7 +51,7 @@ function HubNative({ project, username }: { project: string | null; username: st
 // Two columns: tes tâches | tes retakes, each scrolls.
 function HubColumns({ left, right }: { left: React.ReactNode; right: React.ReactNode }) {
   return <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0, borderRight: '1px solid var(--rule-2)' }}>{left}</div>
+    <ResizableColumn id="home" side="left" start="50%" min={300} keep={300} style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>{left}</ResizableColumn>
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>{right}</div>
   </div>
 }

@@ -4,8 +4,7 @@
 // bypass, every input / param of the spec with a ParamWidget by port type. A linked input
 // shows its source, read-only. Nodes without a spec (legacy v1, unknown type) stay read-only.
 // The flow part (interface, variables) is FlowSettings (FlowParams.tsx).
-// 2026-10-23: the pane is resizable (drag its left edge, width remembered per viewer in
-// localStorage); a param with choices is a menu in catalogue order (data.value type falls
+// 2026-10-23: a param with choices is a menu in catalogue order (data.value type falls
 // back to a local list until the catalogue sends choices); constant params (wirable false,
 // node.constants) are listed with the inputs in spec order; a param with tokens is a
 // TokenField (project token menu + free text). R1: params hidden by the node's mode (Port.when,
@@ -13,7 +12,7 @@
 // ADR 0068: an InputsPageReader offers the TOOL pages as its page menu and copies the
 // buttons and fields of the chosen page into its ports.
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { flowsApi } from '../../api/flows'
 import { ParamWidget, type ParamKind } from '../../components/shared/ParamWidget'
@@ -26,21 +25,7 @@ import { TokenField, tokenKeys, useProjectTokens, type ProjectTokens } from './T
 import { portVisible } from './visibility'
 import type { FlowViewNode, InterfaceInput, PageDoc, PageWidget, PageWidgetKind, PortSpec } from './types'
 import { formatValue, useTr } from './useTr'
-
-export const PARAMS_W = 320          // default width; the viewer can drag it
-const PARAMS_MIN = 260
-const PARAMS_MAX = 900
-const WIDTH_KEY = 'flux.flows.paramsWidth'
-
-const maxWidth = () => Math.max(PARAMS_MIN, Math.min(PARAMS_MAX, Math.round(window.innerWidth * 0.7)))
-const clampWidth = (w: number) => Math.min(maxWidth(), Math.max(PARAMS_MIN, Math.round(w)))
-
-function readWidth(): number {
-  try {
-    const n = Number(localStorage.getItem(WIDTH_KEY))
-    return Number.isFinite(n) && n > 0 ? clampWidth(n) : PARAMS_W
-  } catch { return PARAMS_W }
-}
+import { ResizableColumn } from '../../components/shared/ResizableColumn'
 
 // Choices sent by an older catalogue that does not have them yet (backend VALUE_TYPES).
 const FALLBACK_CHOICES: Record<string, Record<string, unknown[]>> = {
@@ -436,53 +421,11 @@ export function ParamsPane({ selected, params, editable, edits, flowPart, flowNa
   edits: NodeEdits
   flowPart: ReactNode                      // shown when no node is selected
 }) {
-  const { tr } = useTr()
-  const [width, setWidth] = useState(readWidth)
-  const [dragging, setDragging] = useState(false)
-  const drag = useRef<{ x: number; w: number; last: number } | null>(null)
-
-  // Keep the width inside the window when it shrinks.
-  useEffect(() => {
-    const onResize = () => setWidth(w => clampWidth(w))
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
-
-  const onPointerDown = useCallback((e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return
-    e.preventDefault()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { x: e.clientX, w: width, last: width }
-    setDragging(true)
-  }, [width])
-  const onPointerMove = useCallback((e: PointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return
-    drag.current.last = clampWidth(drag.current.w + drag.current.x - e.clientX)   // dragging left widens
-    setWidth(drag.current.last)
-  }, [])
-  const onPointerUp = useCallback((e: PointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return
-    const w = drag.current.last
-    drag.current = null
-    setDragging(false)
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
-    try { localStorage.setItem(WIDTH_KEY, String(w)) } catch { /* storage blocked: width kept for the session */ }
-  }, [])
-  const onDoubleClick = useCallback(() => {
-    setWidth(PARAMS_W)
-    try { localStorage.removeItem(WIDTH_KEY) } catch { /* ignore */ }
-  }, [])
-
   return (
-    <aside style={{ width, flexShrink: 0, position: 'relative', borderLeft: '1px solid var(--rule)', background: 'var(--paper)', display: 'flex', minHeight: 0 }}>
-      <div role="separator" aria-orientation="vertical" title={tr('Glisser pour redimensionner (double clic : largeur par défaut)', 'Drag to resize (double click: default width)')}
-           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-           onDoubleClick={onDoubleClick}
-           style={{ position: 'absolute', left: -3, top: 0, bottom: 0, width: 6, cursor: 'col-resize', zIndex: 5,
-                    background: dragging ? 'var(--accent)' : 'transparent', opacity: dragging ? 0.5 : 1, touchAction: 'none' }} />
+    <ResizableColumn id="flowParams" side="right" start={320} min={260} style={{ background: 'var(--paper)', display: 'flex', minHeight: 0 }}>
       <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '10px 12px' }}>
         {selected ? <NodeParams node={selected} params={params} editable={editable} edits={edits} flowName={flowName} iface={iface} /> : flowPart}
       </div>
-    </aside>
+    </ResizableColumn>
   )
 }

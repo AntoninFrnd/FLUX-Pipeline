@@ -32,6 +32,7 @@ import type {
   Clip, DragPayload, ExplorerItem, FindResult, FolderManagerShared, NavLevel, PaneLayout, PaneReport,
   SavedItem, TileSize, TransferDest, TransferSource, UndoAction, UndoOp,
 } from './folder_manager/shared'
+import { ResizableColumn } from '../components/shared/ResizableColumn'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -999,7 +1000,7 @@ export function Projects() {
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
 
         {/* Sidebar gauche */}
-        <div className="side-col" style={{ width: 230 }}>
+        <ResizableColumn id="folderTree" side="left" start={230} className="side-col">
           <div style={{ padding: '8px 0 4px' }}>
             {SIDEBAR_TABS.map(({ id, label, labelEn, icon: Icon }) => {
               const active = sidebarTab === id
@@ -1055,10 +1056,10 @@ export function Projects() {
 
           <FolderTree projects={projects} nav={nav}
             onOpen={level => { setSidebarTab('tous'); navigateActive(level) }} />
-        </div>
+        </ResizableColumn>
 
         {/* Zone centrale */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, borderRight: '1px solid var(--rule)', overflow: 'hidden' }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
 
           {/* Listes sauvegardées (Favoris / Récents / Archivés) : ouvrent dans la vue active */}
           {sidebarTab === 'favoris' && (
