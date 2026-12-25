@@ -56,6 +56,7 @@ class NativeExportTest(unittest.TestCase):
 
     def _create(self, node_type):
         node = mock.MagicMock()
+        node.type.return_value.name.return_value = node_type
         node.parm.return_value.deleteAllKeyframes = mock.MagicMock()
         parms = {}
         node.parm.side_effect = lambda name: parms.setdefault(name, mock.MagicMock())
@@ -98,6 +99,14 @@ class NativeExportTest(unittest.TestCase):
 
         self.assertEqual(self._types()[:4], ["python", "python", "python", "kinefx::sopcharacterimport"])
         self.assertEqual(self._value("usd_rop", "f2"), 10.0)
+        self.assertEqual(self._value("kinefx::sopcharacterimport", "f2"), 10.0)
+
+        # The pose is read again at each frame; the geometry and the capture pose are not.
+        reads_the_frame = []
+        for node_type, node in self.created:
+            if node_type == "python":
+                reads_the_frame.append("hou.frame()" in node.parms_set["python"].set.call_args.args[0])
+        self.assertEqual(reads_the_frame, [False, False, True])
 
     def test_a_character_named_by_path_keeps_its_parts(self):
         """The character import only splits the parts on `name`: `path` is copied into it first."""

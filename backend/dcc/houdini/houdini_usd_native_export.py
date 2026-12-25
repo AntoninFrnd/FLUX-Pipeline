@@ -30,6 +30,7 @@ _Node = Any
 _ROOT = "/asset"
 # A KineFX character: rest geometry, capture pose, animated pose.
 _CHARACTER_OUTPUTS = 3
+_CHARACTER_IMPORT = "kinefx::sopcharacterimport"
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,8 @@ def export_department(
         chosen = _find_nodes(nodes)
         with _scene_kept(), _temporary_network("lopnet") as lops, _temporary_network("geo") as sops:
             source = _bring_into_lops(department, settings, chosen, lops, sops)
+            if source.type().name() == _CHARACTER_IMPORT and frame_range:
+                _cover_frames(source, frame_range)
             stage_node = _set_stage_metrics(source, meters_per_unit)
             warnings = _selection_warnings(settings, chosen)
             if department != "camera":
@@ -209,9 +212,10 @@ def _import_character(chosen: list[_Node], is_animated: bool, lops: _Node, sops:
     # The rig never carries the motion of the scene.
     animated_pose = capture_pose
     if is_animated:
-        animated_pose = _copy_output(chosen[1], 0, sops) if len(chosen) > 1 else _copy_output(character, 2, sops)
+        pose, output = (chosen[1], 0) if len(chosen) > 1 else (character, 2)
+        animated_pose = _copy_output(pose, output, sops, is_animated=True)
 
-    imported = lops.createNode("kinefx::sopcharacterimport")
+    imported = lops.createNode(_CHARACTER_IMPORT)
     for name in ("setprimpath", "setskelprimpath", "setanimprimpath"):
         imported.parm(name).set(True)
     _set_parms(
@@ -226,7 +230,13 @@ def _import_character(chosen: list[_Node], is_animated: bool, lops: _Node, sops:
     return imported
 
 
-def _copy_output(node: _Node, output: int, sops: _Node) -> _Node:
+def _cover_frames(character: _Node, frame_range: tuple[float, float]) -> None:
+    """Import the motion over the frames that are published: by default, only those of the timeline are."""
+    start, end = frame_range
+    _set_parms(character, cliprangemode="custom", f1=start, f2=end, shiftstart=False)
+
+
+def _copy_output(node: _Node, output: int, sops: _Node, is_animated: bool = False) -> _Node:
     """A SOP holding one output of *node*.
 
     The character import takes node paths and silently ignores an output number, and a null cannot be wired to a
@@ -236,6 +246,9 @@ def _copy_output(node: _Node, output: int, sops: _Node) -> _Node:
         raise NativeUsdError(f"{node.path()} is in error: {' '.join(node.errors())}")
     copy = sops.createNode("python")
     code = f"geo = hou.pwd().geometry()\ngeo.clear()\ngeo.merge(hou.node({node.path()!r}).geometry({output}))\n"
+    if is_animated:
+        # Houdini only knows whether the first output moves: a pose alone moving would be read once, at one frame.
+        code += "hou.frame()\n"
     copy.parm("python").set(code)
     return copy
 
