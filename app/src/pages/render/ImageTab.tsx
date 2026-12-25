@@ -147,6 +147,10 @@ function ImageSettingsForm({ editor }: { editor: Editor }) {
       <ValueLine editor={editor} name="motion_blur" label={tr('Flou de mouvement', 'Motion blur')}>
         <Check label={tr('Activé', 'On')} checked={settings.motion_blur} onChange={on => editor.choose('motion_blur', on)} />
       </ValueLine>
+      <ValueLine editor={editor} name="overscan" label={tr('Marge autour de l\'image (overscan)', 'Margin around the image (overscan)')}>
+        <NumberInput value={settings.overscan} min={0} onCommit={next => editor.choose('overscan', next)} />
+        <span style={hint}>{tr('% de chaque côté, 0 pour aucune', '% on each side, 0 for none')}</span>
+      </ValueLine>
       {editor.level === 'shot' && (
         <ValueLine editor={editor} name="camera" label={tr('Caméra', 'Camera')}>
           <div style={{ width: 260 }}>
@@ -247,7 +251,7 @@ function ValueLine({ editor, name, label, children }: { editor: Editor; name: st
 }
 
 /** Gives the number once typed, on Enter or when the field is left. */
-function NumberInput({ value, onCommit }: { value: number; onCommit: (value: number) => void }) {
+function NumberInput({ value, min = 1, onCommit }: { value: number; min?: number; onCommit: (value: number) => void }) {
   const [text, setText] = useState(String(value))
   useEffect(() => setText(String(value)), [value])
 
@@ -255,7 +259,7 @@ function NumberInput({ value, onCommit }: { value: number; onCommit: (value: num
     const typed = Number(text)
     // Shown again as it is until the new value is accepted.
     setText(String(value))
-    if (Number.isInteger(typed) && typed >= 1 && typed !== value) onCommit(typed)
+    if (Number.isInteger(typed) && typed >= min && typed !== value) onCommit(typed)
   }
 
   return (

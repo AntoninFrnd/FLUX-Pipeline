@@ -16,6 +16,8 @@ from flux_usd.core.assembly_plan import check_prim_names
 
 # The Hydra delegate of each engine.
 ENGINES: Mapping[str, str] = MappingProxyType({"cpu": "BRAY_HdKarma", "xpu": "BRAY_HdKarmaXPU"})
+# On each side: the image is then twice as wide and as high.
+_MAX_OVERSCAN = 50
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,8 @@ class RenderSettings:
     motion_blur: bool = True
     camera: str = ""
     """Its path in the shot, empty for the one that the shot assembles."""
+    overscan: int = 0
+    """The margin rendered on each side for the compositing, in percent of the image, which keeps its size."""
 
     def __post_init__(self) -> None:
         """Raise ValueError for a value that Karma would refuse, or ignore without a word."""
@@ -43,6 +47,8 @@ class RenderSettings:
             raise ValueError(f"motion blur is on or off, not {self.motion_blur!r}")
         if self.camera and not str(self.camera).startswith("/"):
             raise ValueError(f"not the path of a camera in the shot: {self.camera!r}")
+        if self.overscan != 0 and not (_is_positive(self.overscan) and self.overscan <= _MAX_OVERSCAN):
+            raise ValueError(f"the margin goes from 0 to {_MAX_OVERSCAN} percent, not {self.overscan!r}")
 
 
 @dataclass(frozen=True)
