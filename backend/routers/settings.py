@@ -20,7 +20,7 @@ from core.paths import (
     set_flux_root,
 )
 from core.repository_factory import reset_repository, reset_storage
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from features.system.api import ensure_manual_in_root
 from flux_runtime.logs import get_logger
 from pydantic import BaseModel
@@ -392,18 +392,21 @@ async def get_advanced(project: str | None = None) -> dict[str, Any]:
 
 
 @router.put("/advanced/project")
-async def put_advanced_project(req: AdvancedProjectUpdate) -> dict[str, Any]:
+async def put_advanced_project(req: AdvancedProjectUpdate, background: BackgroundTasks) -> dict[str, Any]:
     """Write the project.json settings (validated; nothing written on error)."""
     from features.settings.api import write_project_settings  # noqa: PLC0415 - loaded on use
+    from features.usd.api import project_settings, refresh_project  # noqa: PLC0415 - loaded on use
 
     project_path = get_project_path(req.project)
     if not project_path.exists():
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {req.project}")
     loop = asyncio.get_running_loop()
+    previous = await loop.run_in_executor(None, lambda: project_settings(project_path))
     try:
         res = await loop.run_in_executor(None, lambda: write_project_settings(project_path, req.values))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    background.add_task(refresh_project, project_path, previous)
     res["name"] = req.project
     return res
 

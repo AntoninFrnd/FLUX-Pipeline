@@ -12,7 +12,7 @@ from typing import Any, TypeVar, cast
 from core.paths import force_remove, force_rmtree, get_flux_root, get_project_path, get_projects_dir, is_subpath
 from core.publish_store.publish_layout import holds_publish
 from core.tokens_store import load_tokens
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from features.folder_manager.api import (
     PROJECT_SCHEMA,
     TaskFolderRequest,
@@ -123,19 +123,25 @@ class ProjectSettingsPayload(BaseModel):
 
 
 @router.put("/projects/{project_name}/config")
-async def put_project_config(project_name: str, payload: ProjectSettingsPayload) -> dict[str, Any]:
+async def put_project_config(
+    project_name: str, payload: ProjectSettingsPayload, background: BackgroundTasks
+) -> dict[str, Any]:
     """Merge advanced settings into project.json (identity keys are kept)."""
+    from features.usd.api import project_settings, refresh_project  # noqa: PLC0415 - loaded on use
+
     project_path = get_project_path(project_name)
     if not is_direct_project_dir(project_path, get_projects_dir()):
         raise HTTPException(status_code=404, detail=f"Projet introuvable : {project_name}")
     _require_role(project_name, "project_settings")
     loop = asyncio.get_running_loop()
+    previous = await loop.run_in_executor(None, lambda: project_settings(project_path))
     try:
         config = await loop.run_in_executor(None, lambda: write_project_settings(project_path, payload.settings))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    background.add_task(refresh_project, project_path, previous)
     return {"config": config}
 
 
