@@ -224,9 +224,9 @@ class HoudiniPublishActionEndToEndTests(unittest.TestCase):
         try:
             with mock.patch(
                 "flux_actions.commands.houdini_export.publish_houdini_rop",
-                return_value={"ok": False, "error": "No ROP node selected in Houdini"},
+                return_value={"ok": False, "error": "Sélectionne dans Houdini le node à publier"},
             ):
-                with self.assertRaisesRegex(PublishError, "No ROP node selected"):
+                with self.assertRaisesRegex(PublishError, "le node à publier"):
                     run_houdini_publish_action(
                         base_name="testproj_char_hero_rig_rigging_main",
                         extension=".abc",

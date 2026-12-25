@@ -34,6 +34,7 @@ import { flowsApi } from '../api/flows'
 import { GeneratedPublishPanel } from './tool_pages/GeneratedPublishPanel'
 import { TextureMapTable, mapParams as buildMapParams } from './publisher/TextureMapTable'
 import { PublishDestination } from './publisher/PublishDestination'
+import { PublishSteps } from './publisher/PublishSteps'
 import { publishedMessage } from './publisher/publishedMessage'
 import { ShotElementPicker } from './publisher/ShotElementPicker'
 import { useShotElements } from './publisher/useShotElements'
@@ -2119,7 +2120,9 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
               </div>
             )}
 
-            {/* Source: only what the artist has to act on (instance, ROP node, local file). */}
+            <PublishSteps software={dcc} />
+
+            {/* Source: only what the artist has to act on (instance, Houdini node, local file). */}
             {(dcc === 'Maya' && mayaConnected) && instanceChooser}
             {dcc === 'Houdini' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -2127,8 +2130,8 @@ function PublisherPage({ onReset }: { onReset: () => void }) {
                 <input
                   value={ropNodePath}
                   onChange={e => setRopNodePath(e.target.value)}
-                  placeholder={tr('Node ROP (rempli depuis la sélection)', 'ROP node (filled from the selection)')}
-                  title={tr('Node ROP exporté, ex. /out/rop_alembic1', 'Exported ROP node, e.g. /out/rop_alembic1')}
+                  placeholder={tr('Node à publier (rempli depuis la sélection)', 'Node to publish (filled from the selection)')}
+                  title={tr('Le node publié, ex. /obj/geo1/OUT', 'The published node, e.g. /obj/geo1/OUT')}
                   style={{
                     width: '100%', height: 28,
                     background: 'var(--bg-deep)', border: '1px solid var(--rule-2)',
