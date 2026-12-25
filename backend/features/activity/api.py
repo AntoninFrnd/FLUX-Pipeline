@@ -359,7 +359,9 @@ def assignments(production: Mapping[str, Any], user: str, aliases: dict[str, str
 
 def reason_for(event: Entry, *, project: str, favorites: list[str], assigned: Assignments) -> str | None:
     """Why a journal event concerns the artist ("followed_shot", "favorite", "assigned"), or None."""
-    return reason_of(event, project=project, favorites=favorites, assigned=assigned, parse_file=parse_published_filename)
+    return reason_of(
+        event, project=project, favorites=favorites, assigned=assigned, parse_file=parse_published_filename
+    )
 
 
 def personal_feed(
