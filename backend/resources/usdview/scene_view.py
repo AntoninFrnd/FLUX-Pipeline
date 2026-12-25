@@ -21,10 +21,10 @@ from collections.abc import Callable
 if hasattr(os, "add_dll_directory"):
     os.add_dll_directory(os.environ["HB"])
 
+from look_preview import preview_looks
 from pxr import Sdf, Usd, UsdGeom, UsdImagingGL, UsdRender, Usdviewq
 from pxr.Usdviewq import appController as usdview  # noqa: N813
 from pxr.Usdviewq.qt import QtCore, QtGui, QtWidgets
-from renderman_preview import preview_renderman_looks
 
 FOLLOW_EVERY_MS = 1000
 
@@ -122,7 +122,7 @@ class SceneViewer(Usdviewq.Launcher):
             # Kept until the window has opened it too: its layers are read once.
             stage = Usd.Stage.Open(file, Usd.Stage.LoadNone)
             self._load(file, camera_of(stage))
-            preview_renderman_looks(self.controller._dataModel.stage)
+            preview_looks(self.controller._dataModel.stage)
         except Exception:  # noqa: BLE001  started without a console: a message box is the only voice left
             _show_problem(file, traceback.format_exc())
             return
@@ -137,7 +137,7 @@ class SceneViewer(Usdviewq.Launcher):
         dates = self._layer_dates()
         if dates != self.dates:
             self.controller._reloadStage()
-            preview_renderman_looks(self.controller._dataModel.stage)
+            preview_looks(self.controller._dataModel.stage)
             self.dates = self._layer_dates()
 
     def let_go(self) -> None:
