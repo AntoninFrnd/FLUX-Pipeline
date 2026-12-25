@@ -146,8 +146,11 @@ def _find_target(request: UsdPublishRequest) -> _Target:
     if slots is None:
         raise ValueError(f"Ce nom n'est pas un nom FLUX : {request.filename}")
     steps = _SHOT_STEPS if slots.get("is_shot") else _STEPS
-    if steps.get(request.department) != slots["step"]:
-        raise ValueError(f"Le step {slots['step']} ne publie pas le département {request.department}")
+    expected = steps.get(request.department)
+    if expected is None:
+        raise ValueError(f"Le département {request.department} ne se publie pas ici")
+    if expected != slots["step"]:
+        raise ValueError(f"Le département {request.department} se publie dans {expected}, pas dans {slots['step']}")
     if slots.get("is_shot"):
         return _Target(slots, _element_prim(request, slots))
     if not usd_api.is_known_asset(request.project_path, slots["name"]):

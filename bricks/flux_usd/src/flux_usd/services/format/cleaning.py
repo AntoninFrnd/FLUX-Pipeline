@@ -16,7 +16,7 @@ from flux_usd.infrastructure.usd_files import define_group, open_merged, write_l
 from flux_usd.services.format.content import remove_foreign_content
 from flux_usd.services.format.root import gather_under_root, geometry_roots, isolate_element, root_path
 from flux_usd.services.format.signing import sign_layer
-from flux_usd.services.format.textures import share_known_color_spaces
+from flux_usd.services.format.textures import deduce_color_spaces, share_known_color_spaces
 
 
 def clean_file(
@@ -47,6 +47,7 @@ def clean_file(
     if lod:
         layer.GetPrimAtPath(root).variantSelections[LOD_SET] = lod
     _finish_layer(layer, root, fps)
+    deduce_color_spaces(layer)
     share_known_color_spaces(layer)
     if department.is_signed:
         sign_layer(layer)

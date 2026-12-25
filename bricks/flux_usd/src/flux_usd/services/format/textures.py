@@ -18,6 +18,9 @@ _IMAGE_EXTENSIONS = frozenset(
 _COLOR_SPACE_INPUTS = ("inputs:sourceColorSpace", "inputs:color_space")
 # "auto" asks the engine to guess, which is the case to avoid.
 _UNKNOWN = frozenset({"", "auto"})
+_MATERIALX_IMAGES = ("ND_image_", "ND_tiledimage_")
+# Eight bits a channel: a colour is always stored for the screen there. An .exr or a .tif can hold either.
+_SCREEN_EXTENSIONS = frozenset({".bmp", ".jpeg", ".jpg", ".png", ".tga"})
 # UsdUVTexture only reads its own input, and only knows these two values.
 _PREVIEW_COLOR_SPACES = {"raw": "raw", "srgb": "sRGB", "srgb_texture": "sRGB"}
 
@@ -43,6 +46,29 @@ def find_textures(layer: Sdf.Layer) -> list[Texture]:
         if file:
             textures.append(Texture(attribute, file, _color_space(attribute, readers)))
     return textures
+
+
+def deduce_color_spaces(layer: Sdf.Layer) -> None:
+    """State the colour space of the MaterialX images whose node leaves no doubt.
+
+    Houdini leaves it out unless the artist opens the node. A number or a vector is data; a colour in an image of
+    eight bits is sRGB. The other images stay without one, and the check asks for it.
+    """
+    for texture in find_textures(layer):
+        if texture.color_space:
+            continue
+        shader_id = texture.attribute.owner.attributes.get("info:id")
+        color_space = _deduced_color_space(str(shader_id.default) if shader_id else "", texture.file)
+        if color_space:
+            _state_color_space(texture.attribute, color_space)
+
+
+def _deduced_color_space(shader_id: str, file: str) -> str:
+    if not shader_id.startswith(_MATERIALX_IMAGES):
+        return ""
+    if "_color" not in shader_id:
+        return "raw"
+    return "srgb_texture" if PurePath(file).suffix.lower() in _SCREEN_EXTENSIONS else ""
 
 
 def share_known_color_spaces(layer: Sdf.Layer) -> None:
