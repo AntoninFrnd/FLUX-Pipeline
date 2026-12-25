@@ -110,7 +110,7 @@ class ExportTab(QtWidgets.QWidget):
     def choice(self, project: str) -> exchange.ExportChoice:
         """What to publish, as it is on screen."""
         step, task = self._step_and_task()
-        is_animated = self._animated.isChecked() or self.department == "anim"
+        is_animated = self._animated.isChecked() or exchange.moves_an_element(self.department)
         return exchange.ExportChoice(
             project=project,
             entity=self._entity,
@@ -118,7 +118,7 @@ class ExportTab(QtWidgets.QWidget):
             task=task,
             format=self._format.currentText(),
             variant=self._advanced.variant,
-            element=self._element.currentText() if self.department == "anim" else "",
+            element=self._element.currentText() if exchange.moves_an_element(self.department) else "",
             frames=self._advanced.frames if is_animated else None,
             comment=self._comment.text().strip(),
             reason=self._reason.text().strip(),
@@ -131,7 +131,7 @@ class ExportTab(QtWidgets.QWidget):
 
     def _show_useful_fields(self) -> None:
         department = self.department
-        self._show_row(self._element, department == "anim")
+        self._show_row(self._element, exchange.moves_an_element(department))
         # A department knows by itself whether it moves.
         self._animated.setVisible(not department and exchange.can_be_animated(self._format.currentText()))
 

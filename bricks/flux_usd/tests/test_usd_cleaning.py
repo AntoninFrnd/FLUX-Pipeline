@@ -308,6 +308,18 @@ class FileTests(UsdSceneTestCase):
         _, layer = self.clean(text, "look")
         self.assertEqual(layer.GetAttributeAtPath("/hero/mtl/skin/color.inputs:sourceColorSpace").default, "sRGB")
 
+    def test_colour_space_is_deduced_from_the_materialx_node(self):
+        def color_space(node, file):
+            shader = f'def Shader "mtlx" {{ uniform token info:id = "{node}"\n asset inputs:file = @{file}@\n }}'
+            text = CHARACTER.replace('def Shader "preview"', f'{shader}\n def Shader "preview"', 1)
+            _, layer = self.clean(text, "look")
+            attribute = layer.GetAttributeAtPath("/hero/mtl/skin/mtlx.inputs:file")
+            return attribute.GetInfo("colorSpace") if attribute.HasInfo("colorSpace") else ""
+
+        self.assertEqual(color_space("ND_image_color3", "skin.<UDIM>.jpg"), "srgb_texture")
+        self.assertEqual(color_space("ND_image_float", "rough.<UDIM>.exr"), "raw")
+        self.assertEqual(color_space("ND_image_color3", "skin.exr"), "", "either one: the artist has to say")
+
 
 if __name__ == "__main__":
     unittest.main()

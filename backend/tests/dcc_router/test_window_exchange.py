@@ -8,7 +8,7 @@ from dcc.flux_window import exchange
 
 HERO = {"type": "char", "name": "hero"}
 SHOT = {"seq": "010", "shot": "0020"}
-STEPS = {"model": "geo", "look": "shading", "rig": "rig"}
+STEPS = {"model": "geo", "look": "shading", "rig": "rig", "groom": "groom"}
 
 
 def choice(**changes: object) -> exchange.ExportChoice:
@@ -36,7 +36,9 @@ class WindowExchangeTests(unittest.TestCase):
 
     def test_departments(self) -> None:
         self.assertEqual(exchange.department_of(HERO, "shading", STEPS), "look")
-        self.assertEqual(exchange.department_of(HERO, "groom", STEPS), "")
+        self.assertEqual(exchange.department_of(HERO, "groom", STEPS), "groom")
+        self.assertEqual(exchange.department_of(HERO, "cfx", STEPS), "")
+        self.assertEqual(exchange.department_of(SHOT, "cfx", STEPS), "cfx")
         self.assertEqual(exchange.department_of(SHOT, "anim", STEPS), "anim")
         self.assertEqual(exchange.department_of(SHOT, "layout", STEPS), "")
 
@@ -45,6 +47,7 @@ class WindowExchangeTests(unittest.TestCase):
         self.assertIn("tâche", exchange.problem_of("maya", choice(task=""), ""))
         self.assertIn("nœud", exchange.problem_of("houdini", choice(), ""))
         self.assertIn("élément", exchange.problem_of("maya", choice(entity=SHOT, step="anim"), "anim"))
+        self.assertIn("élément", exchange.problem_of("houdini", choice(entity=SHOT, step="cfx"), "cfx"))
 
     def test_maya_writes_the_scene_when_nothing_is_selected(self) -> None:
         _route, body = exchange.file_request("maya", choice(format="ma", frames=(1, 10)), "base", 7001)

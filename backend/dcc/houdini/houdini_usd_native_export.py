@@ -19,7 +19,9 @@ from typing import Any
 
 import hou
 
-DEPARTMENTS = ("model", "look", "rig", "anim", "camera")
+from dcc.houdini.houdini_usd_materials import complete_materials
+
+DEPARTMENTS = ("model", "look", "rig", "groom", "anim", "cfx", "camera")
 
 # hou ships no type stubs.
 _Node = Any
@@ -28,6 +30,7 @@ _Node = Any
 _ROOT = "/asset"
 # A KineFX character: rest geometry, capture pose, animated pose.
 _CHARACTER_OUTPUTS = 3
+_CHARACTER_IMPORT = "kinefx::sopcharacterimport"
 
 
 @dataclass(frozen=True)
@@ -43,7 +46,9 @@ _SETTINGS = {
     "model": _Department(takes_geometry=True, takes_character=True),
     "look": _Department(),
     "rig": _Department(takes_character=True),
+    "groom": _Department(takes_geometry=True),
     "anim": _Department(takes_geometry=True, takes_character=True, is_animated=True),
+    "cfx": _Department(takes_geometry=True, is_animated=True),
     "camera": _Department(is_animated=True),
 }
 
@@ -81,11 +86,15 @@ def export_department(
         chosen = _find_nodes(nodes)
         with _scene_kept(), _temporary_network("lopnet") as lops, _temporary_network("geo") as sops:
             source = _bring_into_lops(department, settings, chosen, lops, sops)
+            if source.type().name() == _CHARACTER_IMPORT and frame_range:
+                _cover_frames(source, frame_range)
             stage_node = _set_stage_metrics(source, meters_per_unit)
             warnings = _selection_warnings(settings, chosen)
             if department != "camera":
                 warnings += _root_warnings(stage_node)
             _write(stage_node, file, frame_range if settings.is_animated else None)
+            if department == "look":
+                complete_materials(file, stage_node.stage())
     except hou.Error as exc:
         raise NativeUsdError(f"Houdini could not export {department}: {exc.instanceMessage()}") from exc
 
@@ -196,14 +205,17 @@ def _import_character(chosen: list[_Node], is_animated: bool, lops: _Node, sops:
         raise NativeUsdError("export one character at a time")
     character = chosen[0]
     rest_geometry = _copy_output(character, 0, sops)
+    if rest_geometry.geometry().findPrimAttrib("path") is not None:
+        rest_geometry = _name_after_path(rest_geometry)
     capture_pose = _copy_output(character, 1, sops)
 
     # The rig never carries the motion of the scene.
     animated_pose = capture_pose
     if is_animated:
-        animated_pose = _copy_output(chosen[1], 0, sops) if len(chosen) > 1 else _copy_output(character, 2, sops)
+        pose, output = (chosen[1], 0) if len(chosen) > 1 else (character, 2)
+        animated_pose = _copy_output(pose, output, sops, is_animated=True)
 
-    imported = lops.createNode("kinefx::sopcharacterimport")
+    imported = lops.createNode(_CHARACTER_IMPORT)
     for name in ("setprimpath", "setskelprimpath", "setanimprimpath"):
         imported.parm(name).set(True)
     _set_parms(
@@ -218,7 +230,13 @@ def _import_character(chosen: list[_Node], is_animated: bool, lops: _Node, sops:
     return imported
 
 
-def _copy_output(node: _Node, output: int, sops: _Node) -> _Node:
+def _cover_frames(character: _Node, frame_range: tuple[float, float]) -> None:
+    """Import the motion over the frames that are published: by default, only those of the timeline are."""
+    start, end = frame_range
+    _set_parms(character, cliprangemode="custom", f1=start, f2=end, shiftstart=False)
+
+
+def _copy_output(node: _Node, output: int, sops: _Node, is_animated: bool = False) -> _Node:
     """A SOP holding one output of *node*.
 
     The character import takes node paths and silently ignores an output number, and a null cannot be wired to a
@@ -228,8 +246,29 @@ def _copy_output(node: _Node, output: int, sops: _Node) -> _Node:
         raise NativeUsdError(f"{node.path()} is in error: {' '.join(node.errors())}")
     copy = sops.createNode("python")
     code = f"geo = hou.pwd().geometry()\ngeo.clear()\ngeo.merge(hou.node({node.path()!r}).geometry({output}))\n"
+    if is_animated:
+        # Houdini only knows whether the first output moves: a pose alone moving would be read once, at one frame.
+        code += "hou.frame()\n"
     copy.parm("python").set(code)
     return copy
+
+
+def _name_after_path(geometry: _Node) -> _Node:
+    """A SOP where `name` holds the `path` of each part.
+
+    The geometry import reads both attributes, the character import only `name`: without it, every part of the
+    character lands in one mesh.
+    """
+    renamed = geometry.parent().createNode("python")
+    renamed.setInput(0, geometry)
+    renamed.parm("python").set(
+        "geo = hou.pwd().geometry()\n"
+        "names = [path.lstrip('/') for path in geo.primStringAttribValues('path')]\n"
+        "if geo.findPrimAttrib('name') is None:\n"
+        "    geo.addAttrib(hou.attribType.Prim, 'name', '')\n"
+        "geo.setPrimStringAttribValues('name', names)\n"
+    )
+    return renamed
 
 
 def _set_stage_metrics(source: _Node, meters_per_unit: float) -> _Node:

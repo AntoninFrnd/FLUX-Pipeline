@@ -77,6 +77,7 @@ paths = [
     "backend/dcc/houdini/work_template_build.py",
     "backend/dcc/houdini/shot_sync.py",
     "backend/dcc/houdini/houdini_layout.py",
+    "backend/dcc/houdini/houdini_usd_materials.py",
     "backend/dcc/houdini/houdini_usd_native_export.py",
     "backend/dcc/houdini/houdini_usd_native_import.py",
     "backend/dcc/houdini/houdini_usd_publish.py",

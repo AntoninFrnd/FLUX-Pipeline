@@ -9,7 +9,14 @@ import type { ExportOption } from './mayaExportOptions'
 import type { UsdDepartment } from '../api/client'
 import { trNow } from '../i18n'
 
-export type UsdPreset = 'model' | 'rig' | 'anim' | 'look' | 'camera' | 'light'
+export type UsdPreset = 'model' | 'rig' | 'groom' | 'anim' | 'cfx' | 'look' | 'camera' | 'light'
+
+// What FLUX can list in Maya before the export.
+export type MayaListedPreset = Exclude<UsdPreset, 'groom' | 'cfx'>
+
+export function isListedInMaya(preset: UsdPreset): preset is MayaListedPreset {
+  return preset !== 'groom' && preset !== 'cfx'
+}
 
 const ANIM: ExportOption[] = [
   { key: 'interpolation', label: 'Interpolation', type: 'enum', default: 'smooth', tier: 'common',
@@ -34,24 +41,24 @@ const LIGHT: ExportOption[] = [
 ]
 
 export const USD_PRESET_SCHEMAS: Record<UsdPreset, ExportOption[]> = {
-  // The native export of the software has no option for a department of an asset.
-  model: [], rig: [], look: [],
+  // The native export of the software has no option for these departments.
+  model: [], rig: [], groom: [], look: [], cfx: [],
   anim: ANIM, camera: CAMERA, light: LIGHT,
 }
 
 // Presets that read a frame range (the others are a rest state).
-export const ANIMATED_PRESETS: ReadonlySet<UsdPreset> = new Set<UsdPreset>(['anim', 'camera', 'light'])
+export const ANIMATED_PRESETS: ReadonlySet<UsdPreset> = new Set<UsdPreset>(['anim', 'cfx', 'camera', 'light'])
 
 // Asset / shot step -> preset (the department FLUX writes for that step).
 export function presetForStep(step: string, shot = false): UsdPreset | null {
-  if (shot) return step === 'anim' ? 'anim' : step === 'layout' ? 'camera' : step === 'light' ? 'light' : null
-  return ({ geo: 'model', rig: 'rig', anim: 'anim', shading: 'look' } as Record<string, UsdPreset>)[step] ?? null
+  if (shot) return step === 'anim' || step === 'cfx' ? step : step === 'layout' ? 'camera' : step === 'light' ? 'light' : null
+  return ({ geo: 'model', rig: 'rig', groom: 'groom', anim: 'anim', shading: 'look' } as Record<string, UsdPreset>)[step] ?? null
 }
 
-// What the software exports itself, checked by FLUX: the departments of an asset, the animation of a shot.
+// What the software exports itself, checked by FLUX: the departments of an asset, the motion of the elements of a shot.
 export function nativeDepartment(preset: UsdPreset | null, shot = false): UsdDepartment | null {
-  if (shot) return preset === 'anim' ? preset : null
-  return preset === 'model' || preset === 'look' || preset === 'rig' ? preset : null
+  if (shot) return preset === 'anim' || preset === 'cfx' ? preset : null
+  return preset === 'model' || preset === 'groom' || preset === 'look' || preset === 'rig' ? preset : null
 }
 
 export function defaultPresetOptions(): Record<UsdPreset, Record<string, unknown>> {

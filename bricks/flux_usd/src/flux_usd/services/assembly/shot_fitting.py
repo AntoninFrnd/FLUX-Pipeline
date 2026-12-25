@@ -9,9 +9,9 @@ Each finding says in `where` the file of the element that must be published agai
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 
-from pxr import Sdf, Usd, UsdGeom
+from pxr import Sdf, Usd, UsdGeom, UsdSkel
 
 from flux_usd.core.departments import LOD_SET
 from flux_usd.core.reports import Finding, Level
@@ -37,6 +37,31 @@ def check_cached_lods(entry: Sdf.Layer, shot: Usd.Stage, stages: Mapping[Element
         elif not made_on and _has_mesh(entry, cached):
             message = "the cache does not say the LOD it was made on: another one would take its points"
             yield Finding(Level.WARNING, "cacheLod", str(element.file), message)
+
+
+def check_still_hair(
+    entry: Sdf.Layer, animated: Iterable[Element], stages: Mapping[Element, Usd.Stage]
+) -> Iterator[Finding]:
+    """The hair that stays at rest while its character moves: no weights, and no cache in this shot."""
+    cached: set[Sdf.Path] = set()
+    for stage in stages.values():
+        cached.update(prim.GetPath() for prim in stage.TraverseAll() if prim.HasAttribute("points"))
+
+    for element in animated:
+        loaded = open_masked(entry, [Sdf.Path(element.prim)])
+        still: list[str] = []
+        for prim in loaded.Traverse():
+            if prim.IsA(UsdGeom.Curves) and prim.GetPath() not in cached and not _is_skinned(prim):
+                still.append(prim.GetName())
+
+        if still:
+            message = f"{', '.join(still)} stays still while the character moves: publish the groom of this shot (cfx)"
+            yield Finding(Level.WARNING, "stillHair", str(element.file), message)
+
+
+def _is_skinned(prim: Usd.Prim) -> bool:
+    weights = UsdGeom.PrimvarsAPI(prim).FindPrimvarWithInheritance(UsdSkel.Tokens.primvarsSkelJointWeights)
+    return weights.HasAuthoredValue()
 
 
 def _has_mesh(entry: Sdf.Layer, paths: list[Sdf.Path]) -> bool:

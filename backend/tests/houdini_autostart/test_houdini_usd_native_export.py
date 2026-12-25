@@ -56,11 +56,13 @@ class NativeExportTest(unittest.TestCase):
 
     def _create(self, node_type):
         node = mock.MagicMock()
+        node.type.return_value.name.return_value = node_type
         node.parm.return_value.deleteAllKeyframes = mock.MagicMock()
         parms = {}
         node.parm.side_effect = lambda name: parms.setdefault(name, mock.MagicMock())
         node.parms_set = parms
         node.parent.return_value.createNode.side_effect = self._create
+        node.geometry.return_value.findPrimAttrib.return_value = self.path_attribute
         node.errors.return_value = self.rop_errors if node_type == "usd_rop" else ()
         prim = mock.MagicMock()
         prim.GetName.return_value = "asset"
@@ -69,6 +71,7 @@ class NativeExportTest(unittest.TestCase):
         return node
 
     rop_errors = ()
+    path_attribute = None
 
     def _types(self):
         return [node_type for node_type, _ in self.created]
@@ -96,11 +99,31 @@ class NativeExportTest(unittest.TestCase):
 
         self.assertEqual(self._types()[:4], ["python", "python", "python", "kinefx::sopcharacterimport"])
         self.assertEqual(self._value("usd_rop", "f2"), 10.0)
+        self.assertEqual(self._value("kinefx::sopcharacterimport", "f2"), 10.0)
+
+        # The pose is read again at each frame; the geometry and the capture pose are not.
+        reads_the_frame = []
+        for node_type, node in self.created:
+            if node_type == "python":
+                reads_the_frame.append("hou.frame()" in node.parms_set["python"].set.call_args.args[0])
+        self.assertEqual(reads_the_frame, [False, False, True])
+
+    def test_a_character_named_by_path_keeps_its_parts(self):
+        """The character import only splits the parts on `name`: `path` is copied into it first."""
+        self.scene = {"/obj/c/char": _node("Sop", outputs=3)}
+        for attribute, scripts in ((mock.MagicMock(), 3), (None, 2)):
+            self.created.clear()
+            self.path_attribute = attribute
+            with self.subTest(has_path=attribute is not None):
+                self.module.export_department("rig", list(self.scene), "C:/x/rig.usd")
+                self.assertEqual(self._types().count("python"), scripts)
 
     def test_lop_nodes_are_fetched(self):
         self.scene = {"/stage/a": _node("Lop"), "/stage/b": _node("Lop")}
 
-        self.module.export_department("look", list(self.scene), "C:/x/look.usd", meters_per_unit=0.01)
+        with mock.patch.object(self.module, "complete_materials") as complete:
+            self.module.export_department("look", list(self.scene), "C:/x/look.usd", meters_per_unit=0.01)
+        complete.assert_called_once()
 
         self.assertEqual(self._value("configurelayer", "metersperunit"), 0.01)
         self.assertEqual(self._types(), ["fetch", "fetch", "merge", "configurelayer", "usd_rop"])
@@ -113,7 +136,7 @@ class NativeExportTest(unittest.TestCase):
             ("model", ["/obj/a/OUT", "/stage/a"], "only SOP nodes or only LOP nodes"),
             ("look", ["/obj/a/OUT"], "LOP nodes"),
             ("rig", ["/obj/a/OUT"], "KineFX character"),
-            ("groom", ["/obj/a/OUT"], "unknown department"),
+            ("lighting", ["/obj/a/OUT"], "unknown department"),
         ]
         for department, nodes, reason in refused:
             with self.subTest(reason=reason), self.assertRaisesRegex(self.module.NativeUsdError, reason):

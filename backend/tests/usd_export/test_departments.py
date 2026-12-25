@@ -11,19 +11,19 @@ from features.usd_export import departments as dp
 class DepartmentTable(unittest.TestCase):
     def test_publisher_table_matches_the_backend_rules(self) -> None:
         table = dp.publisher_table()
-        self.assertEqual(sorted(table), ["anim", "geo", "rig", "shading"])
+        self.assertEqual(sorted(table), ["anim", "geo", "groom", "rig", "shading"])
         for step, info in table.items():
             self.assertEqual(info["department"], dp.ASSET_DEPARTMENTS.get(step, "clip"))
             self.assertEqual(sorted(info["include"]), ["anim", "geo", "skel", "uv", "weights"])
             self.assertTrue(info["what"])
         # The software exports the departments of an asset, FLUX extracts a clip itself.
         self.assertEqual({s: i["writer"] for s, i in table.items()},
-                         {"geo": "native", "rig": "native", "anim": "light", "shading": "native"})
+                         {"geo": "native", "rig": "native", "groom": "native", "anim": "light", "shading": "native"})
         # A clip is not an asset department; every asset department has an order.
         self.assertEqual(table["anim"]["department"], "clip")
         # The Publisher shows the presets model / rig / anim / look (2026-09-26).
         self.assertEqual({s: i["label"] for s, i in table.items()},
-                         {"geo": "model", "rig": "rig", "anim": "anim", "shading": "look"})
+                         {"geo": "model", "rig": "rig", "groom": "groom", "anim": "anim", "shading": "look"})
         # ADR 0034: geo is geometry only, rig carries the skeleton and the weights.
         self.assertFalse(table["geo"]["include"]["skel"] or table["geo"]["include"]["weights"])
         self.assertTrue(table["rig"]["include"]["skel"] and table["rig"]["include"]["weights"])

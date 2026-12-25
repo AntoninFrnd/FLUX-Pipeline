@@ -85,17 +85,18 @@ class MayaUsdNativeExport(unittest.TestCase):
             self.assertEqual(self.cmds.exports[-1]["selected"], ["|hero"])
             self.assertEqual((self.cmds.selection, self.cmds.time), (["|artist_work"], 7.0))
 
-    def test_only_anim_and_camera_are_animated(self) -> None:
+    def test_only_motions_and_camera_are_animated(self) -> None:
         for department in usd_export.DEPARTMENTS:
             self.export(department, (1, 10))
         animated = ["frameRange" in settings for settings in self.cmds.exports]
-        self.assertEqual(animated, [False, False, False, True, True])
+        self.assertEqual(animated, [False, False, False, False, True, True, True])
 
-    def test_still_camera_needs_no_range_but_anim_does(self) -> None:
+    def test_still_camera_needs_no_range_but_motions_do(self) -> None:
         self.export("camera")
         self.assertNotIn("frameRange", self.cmds.exports[-1])
-        with self.assertRaisesRegex(usd_export.NativeUsdError, "frame range"):
-            self.export("anim")
+        for department in ("anim", "cfx"):
+            with self.subTest(department), self.assertRaisesRegex(usd_export.NativeUsdError, "frame range"):
+                self.export(department)
 
     def test_refuses_before_writing(self) -> None:
         cases = [

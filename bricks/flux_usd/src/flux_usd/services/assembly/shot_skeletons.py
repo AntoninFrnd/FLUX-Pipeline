@@ -41,6 +41,32 @@ def connect_to_rig(
     return connected
 
 
+def release_cached_points(
+    entry: Sdf.Layer, stages: Mapping[Element, Usd.Stage], layers: Mapping[Element, Sdf.Layer]
+) -> None:
+    """Take off the rig the meshes that a point cache moves. Each change is written in *layers*.
+
+    The points of a cache are already deformed: with its skin weights, the mesh would be deformed twice.
+    """
+    for element, stage in stages.items():
+        cached = [prim.GetPath() for prim in stage.TraverseAll() if prim.HasAttribute("points")]
+        if not cached:
+            continue
+        loaded = open_masked(entry, cached)
+        for path in cached:
+            mesh = loaded.GetPrimAtPath(path)
+            if mesh and UsdSkel.BindingAPI(mesh).GetJointWeightsAttr().HasAuthoredValue():
+                _block_weights(layers[element], path)
+
+
+def _block_weights(layer: Sdf.Layer, mesh: Sdf.Path) -> None:
+    # A prim does not keep its stage alive.
+    stage = Usd.Stage.Open(layer, Usd.Stage.LoadNone)
+    binding = UsdSkel.BindingAPI(stage.OverridePrim(mesh))
+    binding.CreateJointIndicesAttr().Block()
+    binding.CreateJointWeightsAttr().Block()
+
+
 def check_joints(
     entry: Sdf.Layer,
     shot: Usd.Stage,

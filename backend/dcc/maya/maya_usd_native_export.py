@@ -19,7 +19,7 @@ try:
 except ImportError:
     cmds = cast("Any", None)
 
-DEPARTMENTS = ("model", "look", "rig", "anim", "camera")
+DEPARTMENTS = ("model", "look", "rig", "groom", "anim", "cfx", "camera")
 USD_PLUGIN = "mayaUsdPlugin"
 # Older versions do not open the USD that FLUX assembles.
 MINIMUM_MAYA = 2026
@@ -50,11 +50,14 @@ _SETTINGS: dict[str, dict[str, Any]] = {
         "exportRelativeTextures": "relative",
     },
     "rig": {**_GEOMETRY, **_SKEL, **_NO_MATERIAL},
+    "groom": {**_GEOMETRY, **_NO_SKEL, **_NO_MATERIAL},
     "anim": {**_GEOMETRY, **_SKEL, **_NO_MATERIAL, "eulerFilter": True},
+    "cfx": {**_GEOMETRY, **_NO_SKEL, **_NO_MATERIAL},
     "camera": {**_COMMON, **_NO_MATERIAL, "eulerFilter": True},
 }
-# A camera may stand still, an anim may not. The other departments are still files.
-_TIMED_DEPARTMENTS = ("anim", "camera")
+# A camera may stand still, the motion of an element may not. The other departments are still files.
+_MOTION_DEPARTMENTS = ("anim", "cfx")
+_TIMED_DEPARTMENTS = (*_MOTION_DEPARTMENTS, "camera")
 _SKINNED_DEPARTMENTS = ("rig", "anim")
 
 # What UsdSkel carries from a mesh. A tweak only holds moved vertices.
@@ -80,13 +83,13 @@ def export_department(
 ) -> NativeExport:
     """Write *nodes* and what is under them in *file*, with the settings of *department*.
 
-    *frame_range* is required for anim, optional for a camera and ignored elsewhere. Raises NativeUsdError.
+    *frame_range* is required for anim and cfx, optional for a camera and ignored elsewhere. Raises NativeUsdError.
     """
     require_usd()
     if department not in _SETTINGS:
         raise NativeUsdError(f"unknown department {department!r}, expected one of {', '.join(DEPARTMENTS)}")
-    if department == "anim" and frame_range is None:
-        raise NativeUsdError("an animation needs a frame range")
+    if department in _MOTION_DEPARTMENTS and frame_range is None:
+        raise NativeUsdError(f"{department} needs a frame range")
     _require_nodes(nodes)
     _require_distinct_names(nodes)
 

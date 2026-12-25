@@ -44,7 +44,7 @@ class PublishButtonTests(routes.UsdPublishRouteCase):
         self.patch("core.config.get_last_project", return_value="last")
         scene = flux_client.guess_scene(str(self.root / "demo" / "work" / f"{routes.NAME}_v003.ma"))
         self.assertEqual({key: scene[key] for key in ENTITY}, ENTITY)
-        self.assertEqual(scene["steps"], {"model": "geo", "look": "shading", "rig": "rig"})
+        self.assertEqual(scene["steps"], {"model": "geo", "look": "shading", "rig": "rig", "groom": "groom"})
 
         for unknown in ("", str(self.root.parent / "untitled.hip")):
             with self.subTest(unknown):

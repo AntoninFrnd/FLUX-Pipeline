@@ -153,6 +153,27 @@ class CachedLodTests(ShotOfAHeroTestCase):
         self.assertEqual([tuple(points.Get(frame)[1]) for frame in (1, 10)], [(0, 1, 0), (0, 9, 0)])
 
 
+class StillHairTests(ShotOfAHeroTestCase):
+    def setUp(self):
+        super().setUp()
+        made_on = {"geometry": self.version("model")}
+        groom = self.publish("groom", GROOM)
+        self.plan = replace(self.plan, groom=groom, made_on={**self.plan.made_on, "groom": made_on})
+        joints = 'uniform token[] joints = ["root"]'
+        animation = ANIMATION.format(
+            joints=joints, rotations=[(1, 0, 0, 0)], scales=[(1, 1, 1)], first=[(0, 0, 0)], last=[(5, 0, 0)]
+        )
+        self.animation = self.cleaned(animation, "anim")
+
+    def test_moving_character_without_a_groom_cache(self):
+        problems, _ = self.shoot(animation=(self.animation,))
+        self.assertEqual(problems, [("stillHair", str(self.animation.file))])
+
+    def test_groom_cache_of_the_shot(self):
+        problems, _ = self.shoot(animation=(self.animation,), simulation=(self.cleaned(HAIR_CACHE, "cfx"),))
+        self.assertEqual(problems, [])
+
+
 class JointTests(ShotOfAHeroTestCase):
     def setUp(self):
         super().setUp()
@@ -202,6 +223,23 @@ class JointTests(ShotOfAHeroTestCase):
     def test_animation_that_does_not_name_its_joints(self):
         animation = self.animate("root/head", "root", names="")
         self.assertEqual(self.shoot(animation=(animation,))[0], [("joints", str(animation.file))])
+
+    def is_skinned(self, stage):
+        cache = UsdSkel.Cache()
+        cache.Populate(UsdSkel.Root(stage.GetPrimAtPath(HERO)), Usd.PrimDefaultPredicate)
+        query = cache.GetSkinningQuery(stage.GetPrimAtPath(f"{HERO}/geo/body"))
+        return bool(query) and query.HasJointInfluences()
+
+    def test_cached_points_leave_the_rig(self):
+        """The cache was made on the animated character: its rig would move the points a second time."""
+        animation = self.animate("root", "root/head")
+        points = [(0, index, 0) for index in range(6)]
+        cache = self.cleaned(CACHE.format(first=points, last=points), "cfx", "high")
+        self.assertTrue(self.is_skinned(self.shoot(animation=(animation,))[1]))
+        problems, stage = self.shoot(animation=(animation,), simulation=(cache,))
+        self.assertEqual(problems, [])
+        stage.Reload()
+        self.assertFalse(self.is_skinned(stage))
 
     def test_skeleton_at_another_path_is_found_by_its_joints(self):
         problems, stage = self.shoot(animation=(self.renamed(self.animate("root", "root/head")),))

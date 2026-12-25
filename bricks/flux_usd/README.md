@@ -141,6 +141,8 @@ A point cache only fits the LOD it was made on: `clean_file(..., lod="high")`, o
 file, above the choice of the layout. `cacheLod` warns when a cache of meshes does not say it, or when something stronger
 picks another one. A groom cache needs none: only meshes have LODs.
 
+`stillHair` warns when a character is animated and its curves have neither weights nor a cache in the shot.
+
 `joints` warns when an animation moves a joint that its rig does not have, does not name its joints, or finds no skeleton at
 its path. Another order of the joints is not a problem: USD matches them by name.
 
