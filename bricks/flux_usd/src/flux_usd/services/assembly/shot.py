@@ -41,7 +41,7 @@ from flux_usd.services.assembly.sequences import (
     sequence_warnings,
 )
 from flux_usd.services.assembly.shot_fitting import check_cached_lods
-from flux_usd.services.assembly.shot_skeletons import check_joints, connect_to_rig
+from flux_usd.services.assembly.shot_skeletons import check_joints, connect_to_rig, release_cached_points
 
 # The files of the cast assets, beside the shot.
 CASTING_FOLDER = "casting"
@@ -244,7 +244,9 @@ def _connect_and_check(plan: ShotPlan, generated: dict[str, Sdf.Layer], stages: 
     """Bind the rigs to their animations, then say what the assembled shot shows, before it is written."""
     entry = _entry_layer(plan, {department: layer.identifier for department, layer in generated.items()})
     shot = open_unloaded(entry)
-    connected = connect_to_rig(entry, shot, stages, _layer_of_each(plan, generated))
+    layers = _layer_of_each(plan, generated)
+    connected = connect_to_rig(entry, shot, stages, layers)
+    release_cached_points(entry, stages, layers)
     copies = {shot_prim_of(copy): copy for copy in plan.copies}
     return [
         *lost_variants(shot, copies),

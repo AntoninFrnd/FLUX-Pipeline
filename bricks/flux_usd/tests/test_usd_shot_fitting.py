@@ -203,6 +203,23 @@ class JointTests(ShotOfAHeroTestCase):
         animation = self.animate("root/head", "root", names="")
         self.assertEqual(self.shoot(animation=(animation,))[0], [("joints", str(animation.file))])
 
+    def is_skinned(self, stage):
+        cache = UsdSkel.Cache()
+        cache.Populate(UsdSkel.Root(stage.GetPrimAtPath(HERO)), Usd.PrimDefaultPredicate)
+        query = cache.GetSkinningQuery(stage.GetPrimAtPath(f"{HERO}/geo/body"))
+        return bool(query) and query.HasJointInfluences()
+
+    def test_cached_points_leave_the_rig(self):
+        """The cache was made on the animated character: its rig would move the points a second time."""
+        animation = self.animate("root", "root/head")
+        points = [(0, index, 0) for index in range(6)]
+        cache = self.cleaned(CACHE.format(first=points, last=points), "cfx", "high")
+        self.assertTrue(self.is_skinned(self.shoot(animation=(animation,))[1]))
+        problems, stage = self.shoot(animation=(animation,), simulation=(cache,))
+        self.assertEqual(problems, [])
+        stage.Reload()
+        self.assertFalse(self.is_skinned(stage))
+
     def test_skeleton_at_another_path_is_found_by_its_joints(self):
         problems, stage = self.shoot(animation=(self.renamed(self.animate("root", "root/head")),))
         self.assertEqual(problems, [])
