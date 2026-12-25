@@ -16,7 +16,7 @@ try:
 except ImportError:  # pragma: no cover - pxr is a backend dependency
     Usd = None
 
-from dcc.maya.import_prep import usd_source_for_maya
+from dcc.maya.import_prep import is_only_a_layer, usd_source_for_maya
 
 
 @unittest.skipIf(Usd is None, "pxr not available")
@@ -66,6 +66,19 @@ class MayaUsdImportSource(unittest.TestCase):
         bad.write_text("not usd", encoding="utf-8")
         out = usd_source_for_maya(bad, str(self.work))
         self.assertEqual(out, str(bad).replace("\\", "/"))
+
+    def test_a_look_alone_shows_nothing(self):
+        look = self.project / "look.usda"
+        stage = Usd.Stage.CreateNew(str(look))
+        stage.OverridePrim("/hero/geo")
+        stage.GetRootLayer().Save()
+        self.assertTrue(is_only_a_layer(look))
+        self.assertFalse(is_only_a_layer(self.entry))
+
+    def test_an_unreadable_file_is_left_to_maya(self):
+        bad = self.project / "bad.usda"
+        bad.write_text("not usd", encoding="utf-8")
+        self.assertFalse(is_only_a_layer(bad))
 
 
 if __name__ == "__main__":

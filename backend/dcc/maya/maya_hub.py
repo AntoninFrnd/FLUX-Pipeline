@@ -20,7 +20,7 @@ from typing import Any, cast
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
 from flux_runtime.logs import get_logger
 
-from dcc.maya.import_prep import ascii_path, call_maya_update, usd_source_for_maya
+from dcc.maya.import_prep import ascii_path, call_maya_update, is_only_a_layer, usd_source_for_maya
 
 log = get_logger(__name__)
 
@@ -70,6 +70,11 @@ def import_into_maya(
         raise MayaHubError(400, f"Mode d'import Maya inconnu : {mode}")
     if mode == "proxy" and ext not in USD_EXTS:
         raise MayaHubError(400, "Le mode proxy USD ne s'applique qu'a un fichier USD")
+    if ext in USD_EXTS and is_only_a_layer(file_path):
+        raise MayaHubError(
+            400,
+            f"{file_path.name} complète un asset ou un plan : seul, il est vide. Importe l'USD de l'asset ou du plan.",
+        )
 
     # Maya writes a JSON result envelope here so the hub knows if the import actually
     # succeeded (Maya runs in another process; a plain call always looked like success).
