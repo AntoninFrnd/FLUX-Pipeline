@@ -25,6 +25,41 @@ class JsonFilesTest(unittest.TestCase):
         self.assertEqual(json_files.read_json(broken), {})
         self.assertEqual(json_files.read_jsonl(self.dir / "missing.jsonl"), [])
 
+    def test_a_broken_file_is_not_replaced_by_who_read_it_as_empty(self):
+        broken = self.dir / "tokens.json"
+        broken.write_text('{"name": "hero"', encoding="utf-8")
+
+        data = json_files.cached_read_json(broken)
+        self.assertFalse(json_files.write_json(broken, {**data, "added": 1}))
+
+        self.assertEqual(broken.read_text(encoding="utf-8"), '{"name": "hero"')
+        with self.assertRaises(OSError):
+            json_files.read_json_for_update(broken)
+
+    def test_a_refused_read_blocks_the_write_until_the_file_is_read(self):
+        target = self.dir / "production.json"
+        json_files.write_json(target, {"shots": [1, 2]})
+        with mock.patch.object(json_files, "read_shared_text", side_effect=PermissionError):
+            self.assertEqual(json_files.read_json(target), {})
+        self.assertFalse(json_files.write_json(target, {}))
+
+        self.assertEqual(json_files.read_json(target), {"shots": [1, 2]})
+        self.assertTrue(json_files.write_json(target, {"shots": [3]}))
+
+    def test_a_refused_log_is_not_rewritten(self):
+        log = self.dir / "activity.jsonl"
+        json_files.append_jsonl(log, [{"n": 1}])
+        with mock.patch.object(json_files, "read_shared_text", side_effect=PermissionError):
+            entries = json_files.read_jsonl(log)
+        self.assertFalse(json_files.write_jsonl(log, entries))
+        self.assertEqual(json_files.read_jsonl(log), [{"n": 1}])
+
+    def test_an_empty_file_can_be_written(self):
+        target = self.dir / "prefs.json"
+        target.write_text("", encoding="utf-8")
+        self.assertEqual(json_files.read_json(target), {})
+        self.assertTrue(json_files.write_json(target, {"a": 1}))
+
     def test_write_json_leaves_no_temp_file(self):
         target = self.dir / "sub" / "production.json"
         self.assertTrue(json_files.write_json(target, {"name": "été"}))

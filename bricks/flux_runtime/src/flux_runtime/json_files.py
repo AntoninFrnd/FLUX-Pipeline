@@ -3,9 +3,9 @@
 # Every FLUX file write goes through here: a JSON document is written to a temp file then renamed
 # (never a half-written production.json on the share), and a JSONL log is appended in one write
 # under a lock held across threads AND machines. Reads never raise: a missing or broken file reads
-# as empty, so code that changes a file then writes it back reads it with read_json_for_update, which
-# raises instead: an empty answer would erase the file. A short in-process cache absorbs bursts of reads
-# of the same file.
+# as empty, and that thread's next write of the file is then refused: written back from an empty answer, it
+# would erase everything. Code that can report the problem itself reads with read_json_for_update, which
+# raises. A short in-process cache absorbs bursts of reads of the same file.
 
 from __future__ import annotations
 
@@ -21,6 +21,9 @@ from pathlib import Path
 from typing import IO, Any, cast
 
 from flux_runtime.files import read_shared_text, replace_text, retry_refused
+from flux_runtime.logs import get_logger
+
+log = get_logger(__name__)
 
 # JSON content is whatever the file holds: callers check the shape they expect.
 JsonDocument = dict[str, Any] | list[Any]
@@ -40,18 +43,27 @@ def read_json(path: Path | str) -> JsonDocument:
     try:
         return read_json_for_update(path)
     except OSError:
+        _unread_paths().add(str(path))
         return {}
 
 
 def read_json_for_update(path: Path | str) -> JsonDocument:
-    """The parsed JSON file, or {} when it is missing or not valid JSON; OSError when it exists but stays refused.
+    """The parsed JSON file, or {} when it is missing or empty; OSError when it stays refused or is broken.
 
-    For a caller that writes the document back: a refused read taken for an empty file would erase it.
+    For a caller that writes the document back: an unreadable file taken for an empty one would be erased.
     """
+    data: JsonDocument = {}
     try:
-        return json.loads(read_shared_text(path))
-    except (FileNotFoundError, ValueError):
-        return {}
+        text = read_shared_text(path)
+        if text.strip():
+            data = json.loads(text)
+    except FileNotFoundError:
+        pass
+    except ValueError as exc:
+        raise OSError(f"{Path(path).name} est abime : il n'est ni lu ni remplace") from exc
+
+    _unread_paths().discard(str(path))
+    return data
 
 
 def read_jsonl(path: Path | str) -> list[JsonEntry]:
@@ -62,8 +74,12 @@ def read_jsonl(path: Path | str) -> list[JsonEntry]:
     """
     try:
         text = read_shared_text(path)
+    except FileNotFoundError:
+        text = ""
     except OSError:
+        _unread_paths().add(str(path))
         return []
+    _unread_paths().discard(str(path))
 
     stripped = text.lstrip()
     if not stripped:
@@ -83,7 +99,7 @@ def read_jsonl(path: Path | str) -> list[JsonEntry]:
 
 
 def write_json(path: Path | str, data: JsonDocument, indent: int = 2) -> bool:
-    """Write `data` atomically (temp file, then rename). False when the write failed."""
+    """Write `data` atomically (temp file, then rename). False when it failed, or when the file could not be read."""
     try:
         text = json.dumps(data, ensure_ascii=False, indent=indent)
     except (TypeError, ValueError):
@@ -251,6 +267,13 @@ def invalidate_cache(path: Path | str | None = None) -> None:
             _CACHE.pop(str(path), None)
 
 
+class _ThreadReads(threading.local):
+    """The failed reads of one thread: each thread gets its own set."""
+
+    def __init__(self) -> None:
+        self.unread: set[str] = set()
+
+
 class _CacheEntry:
     __slots__ = ("data", "expires", "sig")
 
@@ -262,6 +285,7 @@ class _CacheEntry:
 
 _CACHE: dict[str, _CacheEntry] = {}
 _CACHE_LOCK = threading.Lock()
+_THIS_THREAD = _ThreadReads()
 _IN_PROCESS_APPEND_LOCK = threading.Lock()
 
 
@@ -275,7 +299,18 @@ def _shallow_copy(data: JsonDocument) -> JsonDocument:
 # ── File helpers ───────────────────────────────────────────────────────────────
 
 
+def _unread_paths() -> set[str]:
+    """The files whose last read by this thread failed: what it knows of them is wrong."""
+    return _THIS_THREAD.unread
+
+
 def _write_atomically(path: Path | str, text: str) -> bool:
+    if str(path) in _unread_paths():
+        # Refused once: the next read, or a second write that does not depend on a read, goes through.
+        _unread_paths().discard(str(path))
+        log.error("%s could not be read just before: not replaced, its content would be lost", path)
+        return False
+
     try:
         replace_text(path, text)
     except OSError:

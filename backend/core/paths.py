@@ -116,11 +116,14 @@ def _write_config_json(data: dict[str, Any]) -> None:
     replace_text(p, json.dumps(data, indent=2, ensure_ascii=False))
 
 
-def _update_config_json(key: str, value: str) -> None:
-    # Raises when the file is refused: written back from an empty read, it would lose the workspace.
+def _config_json_to_change() -> dict[str, Any]:
+    # Raises when the file is refused or broken: written back from an empty read, it would lose the workspace.
     data = read_json_for_update(get_config_json_path())
-    if not isinstance(data, dict):
-        data = {}
+    return data if isinstance(data, dict) else {}
+
+
+def _update_config_json(key: str, value: str) -> None:
+    data = _config_json_to_change()
     data[key] = value
     _write_config_json(data)
 
@@ -140,7 +143,7 @@ def set_flux_root(path: Path | str) -> None:
     The new root is also registered in the known FLUX directories list, so the
     one active root is always one of the listed ones.
     """
-    data = _read_config_json()
+    data = _config_json_to_change()
     data["workspace"] = str(Path(path))
     data["workspaces"] = _with_root(data.get("workspaces"), data["workspace"])
     _write_config_json(data)
@@ -174,7 +177,7 @@ def get_flux_roots() -> list[str]:
 
 def add_flux_root(path: Path | str) -> list[str]:
     """Register a FLUX directory without activating it. Return the new list."""
-    data = _read_config_json()
+    data = _config_json_to_change()
     data["workspaces"] = _with_root(get_flux_roots(), str(Path(path)))
     _write_config_json(data)
     return data["workspaces"]
@@ -185,7 +188,7 @@ def remove_flux_root(path: Path | str) -> list[str]:
     active = get_flux_root()
     if active and same_root(str(active), str(path)):
         raise ValueError("Cannot remove the active FLUX directory")
-    data = _read_config_json()
+    data = _config_json_to_change()
     kept: list[str] = []
     for root in get_flux_roots():
         if not same_root(root, str(path)):
