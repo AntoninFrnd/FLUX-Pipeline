@@ -9,19 +9,18 @@ A preset is a reusable model file the team links once and drops anywhere in the 
 task = a step token (or the sentinel default / seq / shot / env / fx) the preset is assigned to; soft = the target
 software key (maya, houdini...). Both may be null, and several presets may share the same (task, soft).
 Every function returns {"ok": True, ...} or {"ok": False, "error": "..."}: atomic JSON writes, robust to a missing
-or corrupt registry (start empty, never raise).
+or corrupt registry (reads as empty, never raises, and a registry that could not be read is never written over).
 """
 
 from __future__ import annotations
 
-import json
-import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
 from typing import cast
 
+from flux_runtime.json_files import read_json, write_json
 from flux_runtime.logs import get_logger
 
 from flux_folders.core.ports import JsonObject
@@ -183,16 +182,8 @@ def _registry_path(project_path: Path) -> Path:
 
 def _load(project_path: Path) -> list[JsonObject]:
     """The preset list; a missing or corrupt registry gives an empty list."""
-    registry = _registry_path(project_path)
-    if not registry.is_file():
-        return []
-    try:
-        data: object = json.loads(registry.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        log.warning("presets.json unreadable for %s (%s); starting empty.", project_path.name, exc)
-        return []
-
-    raw: object = cast("JsonObject", data).get("presets", []) if isinstance(data, dict) else []
+    data = read_json(_registry_path(project_path))
+    raw: object = data.get("presets", []) if isinstance(data, dict) else []
     if not isinstance(raw, list):
         return []
     presets = [cast("JsonObject", item) for item in cast("list[object]", raw) if isinstance(item, dict)]
@@ -204,18 +195,11 @@ def _load(project_path: Path) -> list[JsonObject]:
 
 
 def _save(project_path: Path, presets: list[JsonObject]) -> bool:
-    """Atomically write the registry; False on failure."""
-    registry = _registry_path(project_path)
-    try:
-        registry.parent.mkdir(parents=True, exist_ok=True)
-        temporary = registry.with_name(f".{registry.stem}.tmp{registry.suffix}")
-        text = json.dumps({"presets": presets}, indent=2, ensure_ascii=False)
-        temporary.write_text(text, encoding="utf-8")
-        os.replace(temporary, registry)
-    except OSError as exc:
-        log.warning("Could not write presets.json for %s: %s", project_path.name, exc)
-        return False
-    return True
+    """Atomically write the registry; False on failure, or when the present one could not be read."""
+    written = write_json(_registry_path(project_path), {"presets": presets})
+    if not written:
+        log.warning("Could not write presets.json for %s", project_path.name)
+    return written
 
 
 def _saved(project_path: Path, presets: list[JsonObject], preset: JsonObject) -> JsonObject:
