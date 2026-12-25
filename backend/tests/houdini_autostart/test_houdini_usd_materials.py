@@ -72,6 +72,8 @@ class CompleteMaterialsTest(unittest.TestCase):
         for look, roughness in ((TWEAK, 0.1), (ASSIGN, 0.5)):
             layer = self.complete(look)
             with self.subTest(roughness=roughness):
+                self.assertEqual(layer.GetPrimAtPath("/hero/mtl").specifier, Sdf.SpecifierDef)
+                self.assertEqual(layer.GetPrimAtPath("/hero").specifier, Sdf.SpecifierOver)
                 self.assertEqual(layer.GetPrimAtPath("/hero/mtl/skin").typeName, "Material")
                 self.assertEqual(layer.GetPrimAtPath("/hero/mtl/skin/surface").typeName, "Shader")
                 value = layer.GetAttributeAtPath("/hero/mtl/skin/surface.inputs:roughness").default

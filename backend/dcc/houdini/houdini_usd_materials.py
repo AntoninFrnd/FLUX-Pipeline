@@ -24,11 +24,18 @@ def complete_materials(file: str, stage: Usd.Stage) -> None:
     mask = Usd.StagePopulationMask(sorted(paths))
     whole = Usd.Stage.OpenMasked(stage.GetRootLayer(), stage.GetSessionLayer(), mask).Flatten()
     for path in sorted(paths):
-        parent = path.GetParentPath()
-        if not layer.GetPrimAtPath(parent):
-            Sdf.CreatePrimInLayer(layer, parent)
+        _define_folders(layer, stage, path)
         Sdf.CopySpec(whole, path, layer, path)
     layer.Save()
+
+
+def _define_folders(layer: Sdf.Layer, stage: Usd.Stage, material: Sdf.Path) -> None:
+    """The folders of the materials belong to the look too: only the root of the asset is defined elsewhere."""
+    for path in material.GetParentPath().GetPrefixes():
+        spec = Sdf.CreatePrimInLayer(layer, path)
+        if not path.IsRootPrimPath():
+            spec.specifier = Sdf.SpecifierDef
+            spec.typeName = stage.GetPrimAtPath(path).GetTypeName()
 
 
 def _incomplete_materials(layer: Sdf.Layer, stage: Usd.Stage) -> set[Sdf.Path]:
