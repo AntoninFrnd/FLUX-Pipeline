@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -35,6 +36,48 @@ class BuildReadNodeCode(unittest.TestCase):
 
 _ENTITY = {"type": "char", "name": "hero", "ep": "", "seq": "", "shot": "",
            "step": "comp", "task": "main", "variant": "main"}
+
+
+class ImportPickedFile(unittest.TestCase):
+    """What the Folder Manager sends: the file under the mouse."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.project = Path(folder.name)
+
+    def _file(self, rel: str, text: str = "x") -> str:
+        path = self.project / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return rel
+
+    def _import(self, rel: str) -> tuple[dict, str]:
+        with mock.patch("core.paths.get_project_path", return_value=self.project), \
+             mock.patch.object(nuke_import.nuke_client, "run", return_value={"ok": True, "result": "n"}) as run:
+            answer = nuke_import.import_path_into_nuke("proj", rel)
+        return answer, run.call_args[0][0] if run.called else ""
+
+    def test_one_frame_brings_its_whole_sequence(self):
+        self._file("v001/x_v001.1001.exr")
+        _answer, code = self._import(self._file("v001/x_v001.1003.exr"))
+        self.assertIn("x_v001.%04d.exr", code)
+        self.assertIn("'last'].setValue(1003)", code)
+
+    def test_a_link_brings_the_sequence_it_names(self):
+        self._file("v001/x_v001.1001.exr")
+        link = '{"target": "../v001/", "pattern": "x_v001.%04d.exr"}'
+        _answer, code = self._import(self._file("live/x_live.exr.link", link))
+        self.assertIn("v001/x_v001.%04d.exr", code)
+
+    def test_a_script_is_pasted_and_a_geometry_read(self):
+        self.assertIn("nuke.nodePaste(", self._import(self._file("comp.nk"))[1])
+        self.assertIn("nuke.nodes.ReadGeo2(", self._import(self._file("hero.abc"))[1])
+
+    def test_a_missing_file_never_reaches_nuke(self):
+        answer, code = self._import("gone.exr")
+        self.assertFalse(answer["ok"])
+        self.assertEqual(code, "")
 
 
 class ImportIntoNuke(unittest.TestCase):

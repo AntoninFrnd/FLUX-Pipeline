@@ -7,6 +7,14 @@ from pathlib import Path
 from flux_importer.infrastructure.project_files import files_in
 
 
+def sequence_of_frame(file: Path) -> dict[str, object] | None:
+    """The whole sequence *file* is a frame of, None when its name holds no frame number."""
+    stem, _, frame = file.stem.rpartition(".")
+    if not stem or not frame.isdigit():
+        return None
+    return sequence_from_folder(file.parent, stem)
+
+
 def sequence_from_folder(folder: Path, stem: str) -> dict[str, object] | None:
     """Resolve answer for the frames ``<stem>.<frame>.<ext>`` of *folder*, None when it holds none.
 

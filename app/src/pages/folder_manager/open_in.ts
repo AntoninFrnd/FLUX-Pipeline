@@ -23,8 +23,9 @@ const HOUDINI_SCENE_EXTS = new Set(['.hip', '.hiplc', '.hipnc'])
 
 const MAYA_IMPORT_EXTS = new Set(['.obj', '.fbx', '.ma', '.mb', '.abc', '.usd', '.usda', '.usdc', '.usdz'])
 
-// Nuke Read supports image/plate formats; Photoshop opens raster/PSD files.
-const NUKE_IMPORT_EXTS = new Set(['.exr', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.dpx', '.mov', '.psd', '.hdr', '.tga'])
+// Images become a Read, geometries a ReadGeo, a script is pasted (backend dcc/nuke/nuke_import.py). Photoshop opens raster files.
+const NUKE_IMPORT_EXTS = new Set(['.exr', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.dpx', '.mov', '.mp4', '.psd', '.hdr', '.tga',
+                                  '.nk', '.nknc', '.abc', '.fbx', '.obj', '.usd', '.usda', '.usdc', '.usdz'])
 const PS_OPEN_EXTS     = new Set(['.psd', '.psb', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.gif'])
 // Mirrors backend/dcc/bridge_import.py, which decides how each file comes in.
 const IMAGE_EXTS = ['.exr', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.tga', '.hdr', '.psd']
@@ -143,7 +144,7 @@ async function importInNuke(project: string, rel_path: string, name: string) {
   const id = toast.loading(trNow(`Import de ${name} dans Nuke…`, `Importing ${name} into Nuke…`))
   try {
     await api.nukeImportPath(project, rel_path)
-    toast.success(`${name} → Nuke (Read)`, { id })
+    toast.success(trNow(`${name} importé dans Nuke`, `${name} imported into Nuke`), { id })
   } catch (e) {
     toast.error(trNow(`Import Nuke échoué : ${errMsg(e)}`, `Nuke import failed: ${errMsg(e)}`), { id })
   }

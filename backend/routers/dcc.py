@@ -1837,7 +1837,7 @@ class NukeImportPathRequest(BaseModel):
 
 @router.post("/nuke/import_path")
 async def nuke_import_path(req: NukeImportPathRequest) -> JsonDict:
-    """Create a Read node in Nuke from a project-relative file (Folder Manager)."""
+    """Import into Nuke the file picked in the Folder Manager, given relative to the project."""
 
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(

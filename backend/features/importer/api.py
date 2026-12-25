@@ -25,6 +25,7 @@ from flux_importer import (
     list_files_immediate,
     list_folders,
     plan_updates,
+    sequence_of_frame,
     source_stamp,
 )
 from flux_importer import summary as import_update_summary
@@ -50,6 +51,7 @@ __all__ = [
     "list_folders",
     "load_targets",
     "path_to_tokens",
+    "picked_file",
     "plan_updates",
     "probe_usd",
     "reference_prim_path",
@@ -64,6 +66,29 @@ _CACHE = TtlCache()
 def get_project_list() -> list[str]:
     """Names of all FLUX projects found in the projects folder."""
     return _resolver().project_list()
+
+
+def picked_file(file: Path) -> dict[str, object]:
+    """What to load for a file the artist picked by hand, in the shape of `resolve_import_path`.
+
+    A .link stands for the version it names, and one frame for its whole sequence.
+    """
+    if file.name.endswith(live_pointer.LINK_SUFFIX):
+        target = live_pointer.link_target(file)
+        if target is None:
+            return {"ok": False, "error": f"La version visée par {file.name} n'existe plus"}
+        file = _first_frame(file, target) if target.is_dir() else target
+
+    if not file.exists():
+        return {"ok": False, "error": f"Fichier introuvable : {file.name}"}
+    return sequence_of_frame(file) or {"ok": True, "path": str(file), "ext": file.suffix.lower(), "exists": True}
+
+
+def _first_frame(link_file: Path, folder: Path) -> Path:
+    link = live_pointer.read_link(link_file) or {}
+    stem, _, extension = str(link.get("pattern", "")).partition(".%")
+    frames = sorted(folder.glob(f"{stem}.*{Path(extension).suffix}"))
+    return frames[0] if frames else folder / stem
 
 
 def get_import_tokens(project_path: Path) -> dict[str, object]:
