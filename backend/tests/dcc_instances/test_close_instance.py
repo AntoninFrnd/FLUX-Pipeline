@@ -7,7 +7,6 @@ import unittest
 from unittest import mock
 
 from core import dcc_process
-from dcc.maya import port_guard
 
 
 class CloseInstance(unittest.TestCase):
@@ -17,16 +16,16 @@ class CloseInstance(unittest.TestCase):
         self.calls: list[list[str]] = []
         self.dies = True
 
-        def _run_rc(args):
+        def run_command(args):
             self.calls.append(args)
             if self.dies:
                 self.listening = {}
             return 0, ""
 
-        for name, fn in (("_listener_pids", lambda port: list(self.listening.get(port, []))),
-                         ("_proc_name", lambda pid: self.names.get(pid, "")),
-                         ("_run_rc", _run_rc)):
-            p = mock.patch.object(port_guard, name, side_effect=fn)
+        for name, fn in (("listener_pids", lambda port: list(self.listening.get(port, []))),
+                         ("process_name", lambda pid: self.names.get(pid, "")),
+                         ("run_command", run_command)):
+            p = mock.patch.object(dcc_process, name, side_effect=fn)
             p.start()
             self.addCleanup(p.stop)
         p = mock.patch.object(dcc_process.time, "sleep")

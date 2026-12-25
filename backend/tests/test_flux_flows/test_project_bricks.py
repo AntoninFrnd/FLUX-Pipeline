@@ -77,7 +77,7 @@ class ProjectBricks(unittest.TestCase):
         self._without("publisher")
         gone = self._catalog(None) - self._catalog("DEMO")
         self.assertLessEqual({"dcc.may_publish", "dcc.may_publish_core", "dcc.hou_publish"}, gone)
-        self.assertTrue(all(node_type.startswith("dcc.") for node_type in gone), gone)
+        self.assertEqual({node_type for node_type in gone if not node_type.startswith("dcc.")}, {"flux.publish_file"})
         self.assertIn("`publisher`", self._refusals(_flow("dcc.may_publish"))[0])
 
     def test_without_flows_no_node_is_left(self) -> None:

@@ -34,19 +34,19 @@ class Reachable(unittest.TestCase):
 
 class FindStuckMaya(unittest.TestCase):
     def test_free_port_is_not_stuck(self):
-        with mock.patch.object(port_guard, "_listener_pids", return_value=[]):
+        with mock.patch.object(port_guard, "listener_pids", return_value=[]):
             self.assertIsNone(port_guard.find_stuck_maya(7001))
 
     def test_responsive_listener_is_not_stuck(self):
         # A live Maya accepts the connection → never flagged, netstat identity unused.
-        with mock.patch.object(port_guard, "_listener_pids", return_value=[123]), \
+        with mock.patch.object(port_guard, "listener_pids", return_value=[123]), \
              mock.patch.object(port_guard, "_reachable", return_value=True):
             self.assertIsNone(port_guard.find_stuck_maya(7001))
 
     def test_bound_but_unreachable_maya_is_stuck(self):
-        with mock.patch.object(port_guard, "_listener_pids", return_value=[123]), \
+        with mock.patch.object(port_guard, "listener_pids", return_value=[123]), \
              mock.patch.object(port_guard, "_reachable", return_value=False), \
-             mock.patch.object(port_guard, "_proc_name", return_value="maya.exe"):
+             mock.patch.object(port_guard, "process_name", return_value="maya.exe"):
             stuck = port_guard.find_stuck_maya(7001)
         self.assertIsNotNone(stuck)
         self.assertEqual(stuck["pid"], 123)
@@ -54,9 +54,9 @@ class FindStuckMaya(unittest.TestCase):
 
     def test_non_maya_holder_is_never_flagged(self):
         # An unreachable listener that isn't Maya must not be proposed for a kill.
-        with mock.patch.object(port_guard, "_listener_pids", return_value=[999]), \
+        with mock.patch.object(port_guard, "listener_pids", return_value=[999]), \
              mock.patch.object(port_guard, "_reachable", return_value=False), \
-             mock.patch.object(port_guard, "_proc_name", return_value="python.exe"):
+             mock.patch.object(port_guard, "process_name", return_value="python.exe"):
             self.assertIsNone(port_guard.find_stuck_maya(7001))
 
 
@@ -67,7 +67,7 @@ class ReapIdentityGuard(unittest.TestCase):
         with mock.patch.object(
             port_guard, "find_stuck_maya",
             return_value={"pid": 123, "name": "maya.exe", "port": 7001},
-        ), mock.patch.object(port_guard, "_proc_name", return_value="notepad.exe"):
+        ), mock.patch.object(port_guard, "process_name", return_value="notepad.exe"):
             result = port_guard.reap_stuck_maya(7001)
         self.assertFalse(result["killed"])
         self.assertEqual(result["message"], "pid_no_longer_maya")

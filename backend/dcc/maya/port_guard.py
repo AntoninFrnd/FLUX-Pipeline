@@ -19,22 +19,18 @@ only the command reply is slow — so it connects fine and is never flagged.
 from __future__ import annotations
 
 import os
-import re
 import socket
-import subprocess
 import time
 from typing import Any
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
 from core.constants import DCC_PORTS
+from core.port_process import listener_pids, process_name, run_command
 from flux_runtime.logs import get_logger
 
 log = get_logger(__name__)
 
 MAYA_PORT: int = DCC_PORTS["Maya"]
-
-# Hide the transient console window when shelling out on Windows.
-_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 
 def find_stuck_maya(port: int = MAYA_PORT) -> dict[str, Any] | None:
@@ -45,13 +41,13 @@ def find_stuck_maya(port: int = MAYA_PORT) -> dict[str, Any] | None:
     responsive (or still-initialising) Maya, or held by a non-Maya process (we never
     propose to kill something that isn't Maya).
     """
-    pids = _listener_pids(port)
+    pids = listener_pids(port)
     if not pids:
         return None
     if _reachable(port):
         return None  # a live listener accepts connections → not a zombie
     for pid in pids:
-        name = _proc_name(pid)
+        name = process_name(pid)
         if _is_maya(name):
             log.warning("Stuck Maya detected: pid=%s (%s) holding port %d", pid, name, port)
             return {"pid": pid, "name": name, "port": port}
@@ -71,11 +67,11 @@ def reap_stuck_maya(port: int = MAYA_PORT) -> dict[str, Any]:
 
     pid = stuck["pid"]
     # Guard: the PID must still be a maya.exe right now (no recycling race).
-    if not _is_maya(_proc_name(pid)):
+    if not _is_maya(process_name(pid)):
         return {"killed": False, "pid": pid, "message": "pid_no_longer_maya"}
 
     if os.name == "nt":
-        rc, out = _run_rc(["taskkill", "/F", "/PID", str(pid)])
+        rc, out = run_command(["taskkill", "/F", "/PID", str(pid)])
         # rc 128 = "process not found" (already gone) → treat as success below.
         if rc not in (0, 128):
             log.error("Reap: taskkill pid %s failed (rc=%s): %s", pid, rc, out.strip())
@@ -92,71 +88,13 @@ def reap_stuck_maya(port: int = MAYA_PORT) -> dict[str, Any]:
     # socket, so poll (up to ~4s) for the port to actually free instead of checking
     # once — a premature check sees the dying PID still listed and falsely fails.
     for _ in range(20):
-        if pid not in _listener_pids(port):
+        if pid not in listener_pids(port):
             log.info("Reaped stuck Maya pid=%s, port %d freed", pid, port)
             return {"killed": True, "pid": pid, "message": "reaped"}
         time.sleep(0.2)
 
     log.error("Reap: pid %s still holds port %d 4s after kill", pid, port)
     return {"killed": False, "pid": pid, "message": "port_still_held"}
-
-
-def _run(args: list[str]) -> str:
-    """Run a short console command, return stdout (empty string on any failure)."""
-    return _run_rc(args)[1]
-
-
-def _run_rc(args: list[str]) -> tuple[int, str]:
-    """Run a short console command, return (returncode, stdout).
-
-    Decodes as latin-1: console tools (netstat/tasklist/taskkill) emit locale/OEM-
-    codepage bytes that crash the default text decoder on non-English Windows, but
-    every field we parse (IP:port, TCP state, PID, image name) is ASCII, and latin-1
-    maps all 256 bytes without ever raising. Returncode is -1 on spawn failure.
-    """
-    try:
-        out = subprocess.run(
-            args,
-            capture_output=True,
-            timeout=8,
-            creationflags=_NO_WINDOW,
-        )
-        return out.returncode, (out.stdout or b"").decode("latin-1", "replace")
-    except (OSError, subprocess.SubprocessError):
-        return -1, ""
-
-
-def _listener_pids(port: int) -> list[int]:
-    """Return PIDs LISTENING on *port* (127.0.0.1 or 0.0.0.0). Windows: netstat -ano."""
-    pids: list[int] = []
-    if os.name == "nt":
-        # netstat columns: Proto  Local  Foreign  State  PID — states/numbers are
-        # English + numeric regardless of Windows UI locale.
-        for line in _run(["netstat", "-ano", "-p", "TCP"]).splitlines():
-            parts = line.split()
-            if len(parts) < 5:
-                continue
-            local, state, pid = parts[1], parts[3], parts[-1]
-            listening = local.endswith(f":{port}") and state.upper().startswith("LISTEN")
-            if listening and pid.isdigit():
-                pids.append(int(pid))
-    else:
-        # POSIX best-effort via lsof.
-        for line in _run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"]).splitlines()[1:]:
-            parts = line.split()
-            if len(parts) >= 2 and parts[1].isdigit():
-                pids.append(int(parts[1]))
-    return list(dict.fromkeys(pids))  # de-dup, keep order
-
-
-def _proc_name(pid: int) -> str:
-    """Return the image name for *pid* (e.g. 'maya.exe'), or '' if unknown."""
-    if os.name == "nt":
-        out = _run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"])
-        m = re.match(r'"([^"]+)"', out.strip())
-        return m.group(1) if m else ""
-    out = _run(["ps", "-p", str(pid), "-o", "comm="])
-    return out.strip()
 
 
 def _connect_ok(port: int, timeout: float = 2.0) -> bool:

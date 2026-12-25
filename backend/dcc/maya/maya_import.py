@@ -8,13 +8,14 @@ Runs inside Maya (Python 3.10). Also exposes open_importer() for shelf button.
 from __future__ import annotations
 
 import json
-import logging
 import re
 from pathlib import Path
 from typing import Any, cast
 
 import core  # noqa: F401  # pyright: ignore[reportUnusedImport] - bricks on sys.path inside Maya
 from flux_runtime.logs import get_logger
+
+from dcc.maya.log_collector import LogCollector
 
 log = get_logger(__name__)
 
@@ -113,20 +114,9 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
     the hub can tell whether the import actually succeeded and surface the reason.
     """
 
-    records: list[dict[str, str]] = []
-
-    class _Collector(logging.Handler):
-        def emit(self, record: logging.LogRecord) -> None:
-            try:
-                msg = record.getMessage()
-            except Exception:  # noqa: BLE001 - a Maya command can raise anything; reported to the hub
-                msg = str(record.msg)
-            records.append({"level": record.levelname, "msg": msg})
-
-    collector = _Collector()
-    collector.setLevel(logging.INFO)
-    flux_root = logging.getLogger("flux")
-    flux_root.addHandler(collector)
+    collector = LogCollector()
+    records = collector.records
+    collector.start()
 
     nodes: list[str] | None = None
     try:
@@ -142,7 +132,7 @@ def run_import(file_path: str | Path, result_path: str, mode: str = "import", ta
     except Exception as exc:  # noqa: BLE001 - defensive, the import already guards
         records.append({"level": "ERROR", "msg": f"import raised: {exc!r}"})
     finally:
-        flux_root.removeHandler(collector)
+        collector.stop()
 
     try:
         with open(result_path, "w", encoding="utf-8") as fh:

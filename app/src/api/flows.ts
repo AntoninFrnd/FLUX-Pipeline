@@ -34,7 +34,8 @@ function qs(params: Record<string, string | number | undefined>): string {
 
 export const flowsApi = {
   getRights:     (): Promise<FlowRights> => apiCall<FlowRights>('GET', '/flows/rights'),
-  getCatalog:    (): Promise<FlowCatalog> => apiCall<FlowCatalog>('GET', '/flows/catalog'),
+  // Without the nodes of the bricks this project does not use.
+  getCatalog:    (project?: string): Promise<FlowCatalog> => apiCall<FlowCatalog>('GET', `/flows/catalog${qs({ project })}`),
   nodeTemplate:  (): Promise<{ filename: string; text: string; folder: string | null }> => apiCall('GET', '/flows/nodes/template'),
   // Team Python node (Team TD): error = load error of this file (the file is kept).
   saveTeamNode:  (name: string, code: string): Promise<{ file: string; error: string | null }> =>

@@ -150,10 +150,10 @@ function Editor({ rights }: { rights: FlowRights }) {
 
   useEffect(() => { refreshList() }, [refreshList])
   const loadCatalog = useCallback(() => {
-    flowsApi.getCatalog()
+    flowsApi.getCatalog(project || undefined)
       .then(c => { setCatalog(adaptCatalog(c)); setNodeErrors(c.node_errors ?? []) })
-      .catch(() => setCatalog([]))
-  }, [])
+      .catch((e: Error) => { setCatalog([]); toast.error(e.message) })
+  }, [project])
   useEffect(() => { loadCatalog() }, [loadCatalog])
 
   // No deep link: reopen the last flow of this user.

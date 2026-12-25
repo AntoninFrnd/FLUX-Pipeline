@@ -10,6 +10,7 @@ from __future__ import annotations
 
 
 from core.logger import get_logger
+from dcc.maya.log_collector import LogCollector
 
 log = get_logger(__name__)
 
@@ -558,22 +559,10 @@ def run_light_export(
     """
     import dataclasses
     import json
-    import logging
 
-    records: list[dict] = []
-
-    class _Collector(logging.Handler):
-        def emit(self, record: logging.LogRecord) -> None:
-            try:
-                msg = record.getMessage()
-            except Exception:
-                msg = str(record.msg)
-            records.append({"level": record.levelname, "msg": msg})
-
-    collector = _Collector()
-    collector.setLevel(logging.INFO)
-    flux_root = logging.getLogger("flux")
-    flux_root.addHandler(collector)
+    collector = LogCollector()
+    records = collector.records
+    collector.start()
 
     options: dict = {}
     if options_b64:
@@ -612,7 +601,7 @@ def run_light_export(
     except Exception as exc:  # pragma: no cover - defensive
         records.append({"level": "ERROR", "msg": f"light export raised: {exc!r}"})
     finally:
-        flux_root.removeHandler(collector)
+        collector.stop()
 
     try:
         with open(result_path, "w", encoding="utf-8") as fh:
