@@ -12,6 +12,8 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
+from flux_runtime.files import move_whole
+
 
 def make_dir(path: Path) -> Path:
     """Create *path* and its parents; nothing happens when it exists."""
@@ -47,7 +49,7 @@ def move_path(source: Path, destination: Path) -> Path:
         raise ValueError(f"existe deja : {target}")
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(source), str(target))
+    move_whole(source, target)
     return target
 
 

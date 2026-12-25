@@ -172,7 +172,7 @@ export function MoveModal({ items, project, currentSubpath, onConfirm, onCancel 
   )
 }
 
-export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, canDelete, count, onFavorite, onArchive, onToggleLock, onRename, onMove, onDelete, onCopyPath, onCopyRelativePath, openInTargets, onClose }: {
+export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, canDelete, count, onFavorite, onArchive, onToggleLock, onRename, onMove, onDelete, onCopyPath, onCopyRelativePath, onSeeIn3d, openInTargets, onClose }: {
   x: number; y: number
   isFavorited: boolean
   isArchived: boolean
@@ -188,6 +188,7 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
   onDelete:         () => void
   onCopyPath?:      () => void
   onCopyRelativePath?: () => void
+  onSeeIn3d?:       () => void
   // Every currently-connected, import-capable DCC for this item (built from live status).
   openInTargets?:   ImportTarget[]
   onClose:          () => void
@@ -275,6 +276,7 @@ export function ContextMenu({ x, y, isFavorited, isArchived, locked, canEdit, ca
           {!locked && row(count > 1 ? tr(`Déplacer (${count})`, `Move (${count})`) : tr('Déplacer', 'Move'), false, () => { onMove(); onClose() })}
         </>
       )}
+      {onSeeIn3d && row(tr('Visualiser en 3D', 'View in 3D'), false, () => { onSeeIn3d(); onClose() })}
       {openInTargets && openInTargets.length > 0 && (
         <>
           <div style={{ height: 1, background: 'var(--rule)', margin: '4px 0' }} />

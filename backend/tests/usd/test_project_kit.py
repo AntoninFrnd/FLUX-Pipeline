@@ -19,6 +19,12 @@ from tests.usd._project import model, rig
 
 MODEL_NAME = "demo_char_hero_geo_modeling_main"
 RIG_NAME = "demo_char_hero_rig_rigging_main"
+LIGHT = """#usda 1.0
+def DomeLight "sky"
+{
+    asset inputs:texture:file = @./sky.exr@
+}
+"""
 
 
 class ProjectKit(unittest.TestCase):
@@ -116,6 +122,38 @@ class ProjectKit(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual((folder / "live" / f"{MODEL_NAME}_live.abc").read_bytes(), b"points")
         self.assertEqual(live_pointer.read_live(folder, MODEL_NAME, ".abc")["version"], "v001")
+
+    def test_a_usd_of_a_shot_keeps_all_it_holds_and_its_paths_follow(self) -> None:
+        export = self.project / "work" / "light.usda"
+        export.parent.mkdir()
+        (export.parent / "sky.exr").write_bytes(b"image")
+        export.write_text(LIGHT, encoding="utf-8")
+        folder = self.project / "shots" / "010" / "0020" / "light" / "light" / "main"
+
+        done = self.run_kit("publish.py", export, folder, "--name", "demo_light")
+
+        self.assertEqual(done.returncode, 0, done.stderr)
+        stage = Usd.Stage.Open(str(folder / "live" / "demo_light_live.usda"))
+        texture = stage.GetPrimAtPath("/sky").GetAttribute("inputs:texture:file").Get()
+        self.assertEqual(Path(texture.resolvedPath).read_bytes(), b"image")
+
+    def test_numbered_images_are_one_publish(self) -> None:
+        folder = self.project / "shots" / "010" / "0020" / "render" / "beauty" / "main"
+        rendered = self.project.parent / "rendered"
+        # The second one is rendered straight into its version folder.
+        for images in (rendered, folder / "v002"):
+            images.mkdir(parents=True)
+            for frame in (1001, 1002):
+                (images / f"plan.{frame}.exr").write_bytes(b"image")
+
+        copied = self.run_kit("publish.py", rendered, folder, "--name", "demo_beauty")
+        in_place = self.run_kit("publish.py", folder / "v002", folder)
+
+        self.assertEqual((copied.returncode, in_place.returncode), (0, 0), copied.stderr + in_place.stderr)
+        self.assertTrue((folder / "v003" / "demo_beauty.1002.exr").is_file())
+        self.assertEqual(live_pointer.read_live(folder, "demo_beauty", ".exr")["version"], "v002")
+        note = json.loads((folder / "live" / "demo_beauty_live.exr.link").read_text(encoding="utf-8"))
+        self.assertEqual((note["target"], note["pattern"]), ("../v002/", "plan.$F4.exr"))
 
     def test_only_the_nodes_that_work_without_flux_are_in_the_kit(self) -> None:
         nodes = [file.name for file in (self.kit / "houdini" / "otls").iterdir()]

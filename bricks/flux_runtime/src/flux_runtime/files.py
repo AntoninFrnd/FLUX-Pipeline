@@ -4,6 +4,7 @@ deletes that get past read-only bits."""
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import shutil
 import stat
@@ -108,6 +109,26 @@ def force_rmtree(path: Path | str) -> None:
         with contextlib.suppress(OSError):
             os.rename(doomed, target)
         raise
+
+
+def move_whole(source: Path, target: Path) -> None:
+    """Move a file or a folder to *target*, whole or not at all.
+
+    PermissionError, in words for the artist, when a program holds a file of it: shutil.move would then copy, delete
+    what it can, and leave half of the folder on each side.
+    """
+    try:
+        retry_refused(lambda: os.rename(source, target))
+    except PermissionError as refused:
+        held = held_file(source)
+        opened = f"{held.relative_to(source).as_posix()} est ouvert" if held else "un fichier est ouvert"
+        raise PermissionError(
+            f"{source.name} n'a pas bougé : {opened} dans un logiciel. Ferme-le puis recommence."
+        ) from refused
+    except OSError as other_drive:
+        if other_drive.errno != errno.EXDEV:
+            raise
+        shutil.move(str(source), str(target))
 
 
 def held_file(folder: Path) -> Path | None:

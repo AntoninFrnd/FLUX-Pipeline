@@ -76,6 +76,12 @@ function _lsWrite(list: string[]) {
   try { localStorage.setItem(LS_KEY, JSON.stringify(list)) } catch { /* storage blocked */ }
 }
 
+// This computer's copy belongs to the artist who leaves: the next one loads their own from the server.
+export function forgetLocalFavorites(): void {
+  if (_flushTimer) clearTimeout(_flushTimer)
+  try { localStorage.removeItem(LS_KEY) } catch { /* storage blocked */ }
+}
+
 function _readCache(): string[] {
   if (_cached === null) _cached = _lsRead()
   return _cached

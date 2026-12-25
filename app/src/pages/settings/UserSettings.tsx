@@ -13,6 +13,7 @@ import { useI18n, useTr } from '../../i18n'
 import { ACCENT_PRESETS, applyAccentPreset, isCustomAccent } from '../../lib/accentPresets'
 import { SOFTWARE } from '../../lib/dccs'
 import { useEnabledDccs } from '../../hooks/useEnabledDccs'
+import { forgetLocalFavorites } from '../../hooks/useFavorites'
 import { useNavRail } from '../../hooks/useNavRail'
 import { useTaskPanelPlace } from '../../hooks/useTaskPanelPlace'
 import { useWorkProfile } from '../../WorkProfileContext'
@@ -284,6 +285,7 @@ function OwnAccount({ username }: { username: string }) {
     setBusy(true)
     try {
       await api.updateSettings({ username: target })
+      forgetLocalFavorites()
       const res = await api.deleteUser(username, project || undefined)
       toast.success(res.message)
       window.location.reload()

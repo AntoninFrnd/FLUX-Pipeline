@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Copy, Lock, Plus, Search, X } from 'lucide-react'
 import { NewProjectDialog } from '../Production/CreateMenu'
 import { allowFileDrop, carriesFiles, droppedItems } from '../../lib/droppedFiles'
+import { canSeeIn3d, seeIn3d } from '../../lib/sceneView'
 import { api } from '../../api/client'
 import type { FluxEntityTokens, LoadTargets } from '../../api/client'
 import { OutsideBadge } from '../../components/shared/OutsideBadge'
@@ -404,6 +405,7 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
     const target = doubleClickTarget(importTargets({ project: nav.project, rel, dccStatus: fm.dccStatus, loadTargets: lt }))
     if (target === 'choose') handleRightClick(e, item)
     else if (target) target.run()
+    else if (canSeeIn3d(item.name)) void seeIn3d(nav.project, rel)
     else toast.info(tr(`Aucun logiciel ouvert ne peut importer ${item.name}`, `No open software can import ${item.name}`))
   }, [nav, navigateTo, fm, handleRightClick, tr])
 
@@ -925,6 +927,9 @@ export const ExplorerPane = forwardRef<PaneHandle, Props>(function ExplorerPane(
           onDelete={() => setDeleteConfirm(ctxMenu.items)}
           onCopyPath={ctxMenu.items.length === 1 ? () => handleCopyPath(ctxMenu.items[0]) : undefined}
           onCopyRelativePath={ctxMenu.items.length === 1 ? () => void handleCopyRelativePath(ctxMenu.items[0]) : undefined}
+          onSeeIn3d={nav.kind === 'inside' && ctxMenu.items.length === 1 && canSeeIn3d(ctxMenu.items[0].name)
+            ? () => void seeIn3d(nav.project, [...nav.subpath, ctxMenu.items[0].name].join('/'))
+            : undefined}
           openInTargets={nav.kind === 'inside' && ctxMenu.items.length === 1 && !ctxMenu.items[0].isDir
             ? importTargets({ project: nav.project, rel: [...nav.subpath, ctxMenu.items[0].name].join('/'), dccStatus: fm.dccStatus,
                               loadTargets: loadTargets?.name === ctxMenu.items[0].name ? loadTargets.lt : null })

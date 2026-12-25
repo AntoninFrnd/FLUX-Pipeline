@@ -84,6 +84,13 @@ npm run dev
     <td><b>Versioned publishes.</b> <code>vNNN</code> and <code>live</code>, named from your rules.</td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/task_panel.png" alt="A task opened under its shot: resume, publish, import, retakes, versions and USD"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><b>One place per task.</b> Click a status and the row opens: resume the last scene, publish, import,
+    read the retakes, compare versions, check the assembled USD and see it in 3D.</td>
+  </tr>
+  <tr>
     <td><img src="docs/images/flows_editor.png" alt="Flows: node editor for pipeline automation"></td>
     <td><img src="docs/images/file_browser.png" alt="Project browser"></td>
   </tr>
@@ -115,8 +122,16 @@ npm run dev
   </tr>
 </table>
 
-Also inside: USD assembly of assets, sets and shots, and render farm submission through Tractor. The people and
-projects in the screenshots are demo data.
+Also inside:
+
+* **USD assembly** of assets, sets and shots, by department layers. Any department can publish a light or an edit; the
+  layer order decides who wins, and an edit outside its department is flagged, not refused.
+* **3D view.** See a shot through its camera with its timeline, or turn around an asset, without opening a scene. It uses
+  the `usdview` that ships with Houdini, so Houdini must be installed.
+* **Work without FLUX.** A project can carry a small kit of scripts, so its files still open and publish without the app.
+* **Render farm** submission through Tractor.
+
+The interface is in French or English. The people and projects in the screenshots are demo data.
 
 <!-- Slot for a capture of the 3D workflow, to record with Maya or Houdini open (about 10 s, 1000 px wide):
      open a task from FLUX, publish in Maya, import the new version in Houdini.

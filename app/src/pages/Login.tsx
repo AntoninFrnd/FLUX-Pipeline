@@ -10,6 +10,7 @@ import {
   EMPTY_NEW_ARTIST, NewArtistFields, RememberCheckbox, newArtistError, newArtistPayload,
   type NewArtistValue,
 } from './FirstLaunch'
+import { forgetLocalFavorites } from '../hooks/useFavorites'
 import { useTr } from '../i18n'
 
 interface Props {
@@ -57,6 +58,7 @@ export function Login({ onDone }: Props) {
       else await api.updateSettings(needsPassword
         ? { username: selectedProfile!.id, password, remember }
         : { username: selectedProfile!.id })
+      forgetLocalFavorites()
       window.location.reload()
     } catch (e) {
       // 403 "Mot de passe incorrect." and other backend messages are shown as they come.

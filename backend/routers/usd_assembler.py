@@ -14,7 +14,9 @@ from pydantic import BaseModel
 
 from core import config
 from core.logger import get_logger
-from core.paths import get_project_path
+from core.paths import get_project_path, is_subpath
+from features.launcher.api import VersionNotInstalledError
+from features.usd import scene_view
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -73,8 +75,6 @@ async def get_usd_composition(file: str, project: str | None = None) -> dict:
     """Read-only composition of a published USD entry: prims (type, kind, variants,
     references) and the layers it uses. Feeds the USD page "Composition" view."""
     _, project_path = _resolve_project(project)
-    from core.paths import is_subpath
-
     # Security S5: only files of the project can be inspected (the UI passes absolute
     # paths coming from /usd/library, a relative one is taken under the project).
     raw = Path(file)
@@ -91,6 +91,43 @@ async def get_usd_composition(file: str, project: str | None = None) -> dict:
     except Exception as exc:
         log.exception("composition failed")
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+class SceneViewRequest(BaseModel):
+    file: str
+    project: str | None = None
+
+
+@router.post("/view/prepare")
+async def prepare_view() -> dict[str, bool]:
+    """Build the 3D window ahead of the click. Silent: a machine without Houdini learns it at the click."""
+    try:
+        await asyncio.get_running_loop().run_in_executor(None, scene_view.prepare_scene_view)
+    except (scene_view.NoViewerError, VersionNotInstalledError, OSError) as exc:
+        log.info("3D view not prepared: %s", exc)
+        return {"ready": False}
+    return {"ready": True}
+
+
+@router.post("/view")
+async def open_view(req: SceneViewRequest) -> dict[str, bool]:
+    """Show a USD file of the project in the 3D window: a shot through its camera, an asset turning freely."""
+    _, project_path = _resolve_project(req.project)
+    file = (project_path / req.file).resolve()
+    if not is_subpath(file, project_path.resolve()):
+        raise HTTPException(status_code=403, detail="Chemin non autorisé")
+    if not file.is_file() or file.suffix.lower() not in scene_view.USD_SUFFIXES:
+        raise HTTPException(status_code=404, detail=f"Fichier USD introuvable : {file.name}")
+    try:
+        await asyncio.get_running_loop().run_in_executor(None, scene_view.open_scene_view, file)
+    except VersionNotInstalledError as exc:
+        detail = f"La vue 3D utilise Houdini {exc.version}, qui n'est pas installé sur cette machine"
+        raise HTTPException(status_code=409, detail=detail) from exc
+    except scene_view.NoViewerError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"La vue 3D n'a pas pu démarrer : {exc}") from exc
+    return {"opened": True}
 
 
 def _resolver_for(project: str | None):
