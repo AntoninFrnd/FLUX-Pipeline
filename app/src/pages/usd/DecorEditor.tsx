@@ -83,7 +83,7 @@ function CopyRow({ copy, assets, busy, onEdit, onOpenAsset }: {
     field.value = name
   }
 
-  return <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', borderColor: copy.broken ? 'var(--err)' : undefined }}>
+  return <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', borderColor: copy.broken ? 'var(--warn)' : undefined }}>
     <input className="usd-field" style={{ flex: 1, minWidth: 80 }} defaultValue={name} disabled={busy} aria-label={tr('Nom', 'Name')}
       onBlur={e => rename(e.currentTarget)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
     <select className="usd-field" value={copy.component} disabled={busy} aria-label="Asset"
@@ -98,7 +98,7 @@ function CopyRow({ copy, assets, busy, onEdit, onOpenAsset }: {
         {variants.map(variant => <option key={variant} value={variant}>{variant}</option>)}
       </select>
     ))}
-    {copy.broken && <span style={{ color: 'var(--err)' }}>{tr('pas encore publié', 'not published yet')}</span>}
+    {copy.broken && <span style={{ color: 'var(--warn)' }}>{tr('pas encore publié', 'not published yet')}</span>}
     {onOpenAsset && <Btn sm ghost title={tr('Ouvrir l’asset', 'Open the asset')} onClick={() => onOpenAsset(copy.component)}><ExternalLink size={11} /></Btn>}
     <Btn sm ghost disabled={busy} title={tr('Dupliquer', 'Duplicate')} onClick={() => onEdit({ op: 'duplicate', name })}><CopyPlus size={11} /></Btn>
     <Btn sm ghost disabled={busy} title={tr('Retirer', 'Remove')} onClick={() => onEdit({ op: 'remove', name })}><Trash2 size={11} /></Btn>

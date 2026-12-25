@@ -78,6 +78,20 @@ class NativePersonsContract(PersonsContractTests, _Project):
         self.assertEqual(people["ALICE"].display_name, "Alice Doe")
         self.assertEqual(people["BOB"].display_name, "BOB")
 
+    def test_the_artist_of_a_subtask_works_on_the_task(self) -> None:
+        from features.production import api as store
+
+        data = store.load_production(PROJECT)
+        details = {
+            "model": {"assignee": "ALICE"},
+            "model|sculpt": {"assignee": "BOB, ALICE"},
+            "rig|face": {"assignee": "EVA"},
+        }
+        data["assets"][0]["step_details"] = details
+        self.assertTrue(store.save_production(PROJECT, data))
+        tasks = NativeEntities().list_project_tasks(PROJECT, assignee="bob")
+        self.assertEqual([(task.name, task.assignees) for task in tasks], [("model", ("ALICE", "BOB"))])
+
     def test_every_assignee_is_a_person_key(self) -> None:
         from features.production import api as store
 
@@ -98,8 +112,9 @@ class NativeMapping(_Project):
 
     def test_asset_tasks(self) -> None:
         tasks = NativeEntities().list_tasks(ASSET)
-        self.assertEqual([(t.name, t.steps, t.order) for t in tasks],
-                         [("model", ("step:geo",), 0), ("rig", ("step:rig",), 1)])
+        self.assertEqual(
+            [(t.name, t.steps, t.order) for t in tasks], [("model", ("step:geo",), 0), ("rig", ("step:rig",), 1)]
+        )
 
     def test_shot_detail_without_task_is_not_a_task(self) -> None:
         # Shot 0010 only has a step_details entry (no planning row): nothing is listed.
@@ -109,8 +124,7 @@ class NativeMapping(_Project):
         from features.production import api as store
 
         data = store.load_production(PROJECT)
-        data["sequences"][0]["steps"] = [
-            {"id": "t_s", "name": "anim", "order": 0, "step_tokens": ["anim"]}]
+        data["sequences"][0]["steps"] = [{"id": "t_s", "name": "anim", "order": 0, "step_tokens": ["anim"]}]
         store.save_production(PROJECT, data)
         tasks = NativeEntities().list_tasks(SHOT)
         self.assertEqual(len(tasks), 1)
@@ -124,15 +138,15 @@ class NativeMapping(_Project):
         from features.production import api as store
 
         data = store.load_production(PROJECT)
-        data["sequences"][0]["steps"] = [
-            {"id": "t_s", "name": "anim", "order": 0, "step_tokens": ["anim"]}]
+        data["sequences"][0]["steps"] = [{"id": "t_s", "name": "anim", "order": 0, "step_tokens": ["anim"]}]
         store.save_production(PROJECT, data)
         mine = NativeEntities().list_project_tasks(PROJECT, assignee="alice")
         self.assertEqual([(t.entity, t.name) for t in mine], [(SHOT, "anim")])
         everything = NativeEntities().list_project_tasks(PROJECT)
-        self.assertEqual([(t.entity.kind, t.name) for t in everything],
-                         [("entity:asset", "model"), ("entity:asset", "rig"),
-                          ("entity:sequence", "anim"), ("entity:shot", "anim")])
+        self.assertEqual(
+            [(t.entity.kind, t.name) for t in everything],
+            [("entity:asset", "model"), ("entity:asset", "rig"), ("entity:sequence", "anim"), ("entity:shot", "anim")],
+        )
 
     def test_shot_without_inheritance(self) -> None:
         from features.production import api as store
@@ -146,15 +160,16 @@ class NativeMapping(_Project):
     def test_live_reads_recorded_version(self) -> None:
         loc = NativeLocations().resolve(ASSET, GEO)
         versions = NativeLocations().list_versions(ASSET, GEO)
-        self.assertTrue(loc.path.replace("\\", "/").endswith("/live/bricks_char_utah_geo_modeling_main_live.usda"), loc.path)
+        self.assertTrue(
+            loc.path.replace("\\", "/").endswith("/live/bricks_char_utah_geo_modeling_main_live.usda"), loc.path
+        )
         self.assertTrue(loc.path.startswith(str(self.env.project)))
         self.assertEqual(loc.version, versions[-1])
 
     def test_bare_step_and_format_traits(self) -> None:
         loc = NativeLocations().resolve(ASSET, Traits({"step": "geo", "format": "usda"}))
         self.assertIsNotNone(loc)
-        self.assertIsNone(NativeLocations().resolve(ASSET, Traits({"step": "geo",
-                                                                   "format": "abc"})))
+        self.assertIsNone(NativeLocations().resolve(ASSET, Traits({"step": "geo", "format": "abc"})))
 
     def test_version_file(self) -> None:
         # ADR 0097: a version is the folder vNNN/ holding <base>_vNNN.<ext>.
@@ -164,8 +179,9 @@ class NativeMapping(_Project):
         self.assertEqual(loc.version, Version(1))
 
     def test_task_and_variant_traits(self) -> None:
-        self.assertIsNotNone(NativeLocations().resolve(
-            ASSET, Traits({"step": "geo", "task": "modeling", "variant": "main"})))
+        self.assertIsNotNone(
+            NativeLocations().resolve(ASSET, Traits({"step": "geo", "task": "modeling", "variant": "main"}))
+        )
         self.assertIsNone(NativeLocations().resolve(ASSET, Traits({"step": "geo", "task": "sculpt"})))
         self.assertIsNone(NativeLocations().resolve(ASSET, Traits({"step": "geo", "variant": "damaged"})))
 
@@ -181,8 +197,7 @@ class NativeMapping(_Project):
         profile = NativeProfile().get_profile()
         self.assertEqual(profile.label("type:char"), "Chara")
         self.assertEqual(profile.label("status:WIP"), "En cours")
-        self.assertEqual([e.key for e in profile.domain("type")][:3],
-                         ["type:char", "type:env", "type:props"])
+        self.assertEqual([e.key for e in profile.domain("type")][:3], ["type:char", "type:env", "type:props"])
         self.assertIsNotNone(profile.get("step:anim"))
         self.assertIsNotNone(profile.get("step:light"))
 

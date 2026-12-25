@@ -210,13 +210,17 @@ class NodeExportTest(unittest.TestCase):
         snippet = self.created["attribwrangle"][0].parms_by_name["snippet"].set.call_args.args[0]
         self.assertIn("d@clipinfo", snippet)
 
-    def test_a_character_whose_skin_has_no_name_is_refused(self):
+    def test_a_character_whose_skin_has_no_name_takes_the_one_of_its_object(self):
         self.on_create["object_merge"] = lambda merge: merge.geometry.return_value.configure_mock(
             **{"findPrimAttrib.return_value": None}
         )
 
-        with self.assertRaisesRegex(Exception, "node Name"):
-            self._export(self._character(), ".fbx", (1, 24, 1))
+        self._export(self._character(), ".fbx", (1, 24, 1))
+
+        snippets = [
+            node.parms_by_name["snippet"].set.call_args.args[0] for node in self.created["attribwrangle"]
+        ]
+        self.assertIn("s@name", snippets[0])
 
     def test_a_deforming_mesh_in_fbx_keeps_its_motion_in_a_vertex_cache(self):
         self.on_create["object_merge"] = lambda merge: merge.isTimeDependent.configure_mock(return_value=True)

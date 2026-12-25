@@ -23,6 +23,14 @@ class Reconcile(unittest.TestCase):
         self.assertEqual(list(by_step), [f"{asset['id']}|{row['id']}"])
         self.assertEqual(unmatched, [])
 
+    def test_publish_of_one_character_belongs_to_the_task_of_the_shot(self):
+        file = "demo_sq010_sh0100_anim_blocking_main_v001_hero01.usd"
+        production, by_step, unmatched = reconcile(default_schema(), [publish(file)])
+        row = production["shots"][0]["steps"][0]
+        self.assertEqual((row["step_tokens"], row["known_tasks"]), (["anim"], ["blocking"]))
+        self.assertEqual([event["file"] for bucket in by_step.values() for event in bucket], [file])
+        self.assertEqual(unmatched, [])
+
     def test_unparsable_event_is_unmatched(self):
         _production, _by_step, unmatched = reconcile(default_schema(), [publish("notes.txt")])
         self.assertEqual(len(unmatched), 1)

@@ -274,19 +274,24 @@ def _character_writer(
         is_pose = index == _CHARACTER_INPUTS - 1
         merged = _merge_into(network, picked, source.name(), temporary, "local" if is_pose else "none")
         if index == 0:
-            _refuse_unnamed_skin(merged)
+            merged = _named_skin(network, merged, temporary)
         if is_pose:
             merged = _with_clip_info(network, merged, frame_range, temporary)
         rop.setInput(index, merged)
     return _Writer(rop, "outputfilepath", warnings=warnings)
 
 
-def _refuse_unnamed_skin(skin: _Node) -> None:
+def _named_skin(network: _Node, skin: _Node, temporary: list[_Node]) -> _Node:
+    """The character ROP refuses a skin without name nor path: it then takes the name of its object, as one mesh."""
     geometry = skin.geometry()
-    if geometry.findPrimAttrib("name") is None and geometry.findPrimAttrib("path") is None:
-        raise _RefusedError(
-            "La peau du personnage n'a pas d'attribut name ni path : ajoute un node Name sur le mesh, puis réexporte."
-        )
+    if geometry.findPrimAttrib("name") is not None or geometry.findPrimAttrib("path") is not None:
+        return skin
+
+    named = _create(network, "attribwrangle", temporary, "flux_name")
+    named.setFirstInput(skin)
+    named.parm("class").set("primitive")
+    named.parm("snippet").set(f's@name = "{network.name()}";')
+    return named
 
 
 def _with_clip_info(

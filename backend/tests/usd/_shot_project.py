@@ -99,7 +99,7 @@ class ShotProjectTestCase(UsdProjectTestCase):
         self.assertTrue(source.Export(str(file)))
 
     def set_planning(self, sequence_assets=(), shot_assets=(), **shot):
-        """The breakdown. Assets: `type/name` or `(type/name, count, version)`."""
+        """The breakdown. Assets: `type/name` or `(type/name, count)`."""
         planning = {
             "sequences": [{"id": "seq1", "name": SHOT[0], "assets": _links(sequence_assets)}],
             "shots": [
@@ -139,8 +139,8 @@ class ShotProjectTestCase(UsdProjectTestCase):
 def _links(assets):
     links = []
     for asset in assets:
-        ref, *rest = (asset,) if isinstance(asset, str) else asset
-        links.append({"id": "", "ref": ref, **dict(zip(("count", "version"), rest, strict=False))})
+        ref, count = (asset, 1) if isinstance(asset, str) else asset
+        links.append({"id": "", "ref": ref, "count": count})
     return links
 
 

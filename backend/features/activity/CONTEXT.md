@@ -4,7 +4,7 @@
 
 Fil d'activite, chat, @mentions, notifications perso : le moteur est la brique `bricks/flux_activity` (etape 7 des
 briques, 2026-12-14 ; son README liste les couches). Ici ne reste que la porte `api.py` : elle branche le repository
-(JSON ou SQLite), `core.paths`, les alias d'accounts, `flux_naming.parse_filename` et `core.events`, et garde les noms
+(JSON ou SQLite), `core.paths`, les alias d'accounts, `flux_naming.parse_published_filename` et `core.events`, et garde les noms
 de fonctions d'avant. JSONL append-only sous lock inter-process, rotation vers `config/archive/`, etat lu dans un
 fichier compagnon `<log>_read.json`. Routes : `routers/activity.py` (ETag via `repository.version_token`).
 Un flow sauve qui nomme encore `features.activity.activity_writer:...` (ou un autre ancien module) echoue ;

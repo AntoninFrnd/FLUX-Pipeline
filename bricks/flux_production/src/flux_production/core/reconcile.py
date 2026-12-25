@@ -4,7 +4,7 @@ Idempotent and pure: the caller passes the loaded planning, the publish events a
 reconcile enriches the planning in place (auto assets / sequences / shots / step rows, mined tasks) and returns
 the publishes of each step row for the front.
 
-File names follow ADR 0097 and are read by the one parser, flux_naming.parse_filename:
+File names follow ADR 0097 and are read by the one parser, flux_naming.parse_published_filename:
     asset {project}_{type}_{name}_{step}_{task}_{variant}_{version}.ext
     shot  {project}[_ep{ep}]_sq{seq}_sh{shot}_{step}_{task}_{variant}_{version}.ext
 The step matches a row's `step_tokens`, the task feeds the row's `known_tasks`.
@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from flux_naming.naming import parse_filename
+from flux_naming.naming import parse_published_filename
 
 from flux_production.core import planning
 from flux_production.core.ports import Document
@@ -35,11 +35,11 @@ PublishesByStep = dict[str, list[Document]]
 
 
 def parse_publish_event(event: Document) -> Document | None:
-    """Tokens of an activity publish entry (flux_naming.parse_filename), or None."""
+    """Tokens of an activity publish entry (flux_naming.parse_published_filename), or None."""
     filename = event.get("file") or ""
     if not filename:
         return None
-    return parse_filename(filename)
+    return parse_published_filename(filename)
 
 
 def reconcile(

@@ -1,17 +1,23 @@
 // Publishes of a task, shared by the task panel and the entity context menu.
 import type { ProductionPublish } from '../../types'
 
-/** vNNN of a published file name ('' when none). */
+/** vNNN of a published file name ('' when none). The name of a character may follow: `..._v001_hero01.usd`. */
 export function publishVersion(file: string): string {
-  return /_(v\d{3,})(?=\.|$)/i.exec(file)?.[1] ?? ''
+  return /_(v\d{3,})(?=[._]|$)/i.exec(file)?.[1] ?? ''
 }
 
-/** What the version list shows: version, format and task ("v001 · usd · geo"), since one version may exist in several formats. */
+/** The character of the shot a publish is for ('' when it is for the whole entity). */
+function publishElement(file: string): string {
+  return /_v\d{3,}_([^.]+)/i.exec(file)?.[1] ?? ''
+}
+
+/** What the version list shows: version, character, format and task ("v001 · hero01 · usd · blocking"), since one version
+ *  may exist in several formats and each character of a shot has its own. */
 export function publishLabel(publish: ProductionPublish): string {
   const version = publishVersion(publish.file)
   if (!version) return publish.file
   const format = /\.([^.]+)$/.exec(publish.file)?.[1].toLowerCase()
-  return [version, format, publish.task].filter(Boolean).join(' · ')
+  return [version, publishElement(publish.file), format, publish.task].filter(Boolean).join(' · ')
 }
 
 /** Newest first, by date + time (ISO date + HH:MM sort lexicographically). */

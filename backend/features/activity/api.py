@@ -39,7 +39,7 @@ from flux_activity import (
 from flux_activity import assignments as assignments_of
 from flux_activity import personal_feed as personal_feed_of
 from flux_activity import reason_for as reason_of
-from flux_naming.naming import parse_filename
+from flux_naming.naming import parse_published_filename
 
 from features.accounts.api import load_aliases, resolve_user, same_user
 
@@ -359,7 +359,9 @@ def assignments(production: Mapping[str, Any], user: str, aliases: dict[str, str
 
 def reason_for(event: Entry, *, project: str, favorites: list[str], assigned: Assignments) -> str | None:
     """Why a journal event concerns the artist ("followed_shot", "favorite", "assigned"), or None."""
-    return reason_of(event, project=project, favorites=favorites, assigned=assigned, parse_file=parse_filename)
+    return reason_of(
+        event, project=project, favorites=favorites, assigned=assigned, parse_file=parse_published_filename
+    )
 
 
 def personal_feed(
@@ -373,7 +375,7 @@ def personal_feed(
         favorites=favorites,
         assigned=assigned,
         names=AccountNames(),
-        parse_file=parse_filename,
+        parse_file=parse_published_filename,
     )
 
 

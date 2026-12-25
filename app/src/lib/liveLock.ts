@@ -47,5 +47,5 @@ function publishedVersion(reply: PublishReply): string {
   if (typeof reply.version === 'number') return formatVersion(reply.version)
   if (reply.version) return reply.version
   const path = reply.dest_path || reply.path || ''
-  return /_(v\d{3,})(?=\.|$)/i.exec(path)?.[1] ?? ''
+  return /_(v\d{3,})(?=[._]|$)/i.exec(path)?.[1] ?? ''
 }
