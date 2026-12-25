@@ -442,6 +442,7 @@ function CreateSection({ setState, setSelection, activeCategory }: {
   activeCategory: string | null
 }) {
   const { t } = useI18n()
+  const { tr } = useTr()
   const profile = useProfile(useProject().project)
   const [cls, setCls] = useState<string>(activeCategory ?? 'char')
   useEffect(() => { if (activeCategory) setCls(activeCategory) }, [activeCategory])
@@ -452,6 +453,10 @@ function CreateSection({ setState, setSelection, activeCategory }: {
   const createAsset = () => {
     const n = formatToken(name)
     if (!n) return
+    if (/^\d/.test(n)) {
+      toast.error(tr('Le nom d’un asset commence par une lettre (l’USD refuse un chiffre).', 'An asset name starts with a letter (USD refuses a digit).'))
+      return
+    }
     const id = nid('asset')
     setState(prev => ({
       ...prev,

@@ -127,6 +127,8 @@ async def publish(req: PublishRequest) -> PublishResult:
     #   texture -> mipped/tiled .tx so Karma stops re-mipmapping at render time.
     #   USD asset -> decimated purpose=proxy geometry for lighter viewports.
     tx_paths = [str(dest)] if tx_only_done else await _maybe_conform_texture(Path(dest), loop)
+    if tx_paths is None and _is_tx_expected(Path(dest), req):
+        warnings.append("Conversion .tx échouée : seule l'image est publiée")
     proxy_path = await loop.run_in_executor(None, _proxy_of, Path(dest))
 
     live_lock = live_lock_of([dest])
@@ -193,6 +195,13 @@ async def _maybe_conform_texture(dest: Path, loop: asyncio.AbstractEventLoop) ->
         log.warning("Live .tx of %s not moved: %s", dest, exc)
     live_tx = dest.with_suffix(live_texture.TX_EXT)
     return [str(live_tx)] if tx_paths and live_tx.is_file() else tx_paths
+
+
+def _is_tx_expected(dest: Path, request: PublishRequest) -> bool:
+    """True for an image whose .tx was asked, by the artist or by the settings."""
+    from flux_actions.switch import conform_tx_enabled  # noqa: PLC0415 - loads pxr
+
+    return is_texture_source(dest) and (request.tx_only or conform_tx_enabled())
 
 
 def _conform_texture(source: Path) -> list[str] | None:
