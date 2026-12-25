@@ -40,6 +40,12 @@ PROJECT_SCHEMA: JsonObject = {
             "properties": {
                 "meters_per_unit": {"type": "number", "exclusiveMinimum": 0, "title": "Mètres par unité"},
                 "up_axis": {"enum": ["Y", "Z"], "title": "Axe vertical"},
+                # {shot step of the project's own: the department it sits right under}. A step left out is not read.
+                "added_steps": {
+                    "type": "object",
+                    "x-flux-hidden": True,
+                    "additionalProperties": {"enum": ["lighting", "animation", "layout"]},
+                },
             },
         },
         # {launcher key: version} FLUX launches for the whole team; a software left out = the exe of each PC.

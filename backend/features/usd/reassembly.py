@@ -21,8 +21,8 @@ from flux_naming.tokens import names_of_type
 from flux_runtime.logs import get_logger
 from flux_usd import BuildReport, Level
 
-from features.usd._assembling import ProjectSettings, project_settings
-from features.usd._shot_lines import STEPS, find_shot_file, sequence_line, shot_tokens
+from features.usd._assembling import ProjectSettings, added_steps, project_settings
+from features.usd._shot_lines import STEPS, find_shot_file, sequence_line, shot_steps, shot_tokens
 from features.usd.asset_assembly import assemble_assembly, assembly_state, dressing_line
 from features.usd.asset_component import assemble_asset
 from features.usd.component_file import asset_tokens
@@ -40,6 +40,13 @@ class _Reader:
     label: str
     """What the artist calls it: `hero`, `010/0020`."""
     assemble: Callable[[], BuildReport]
+
+
+@dataclass(frozen=True)
+class AssemblySettings:
+    every_file: ProjectSettings
+    added_steps: dict[str, str]
+    """Only the shots read them."""
 
 
 def refresh_readers(folder: Path, base: str) -> tuple[BuildReport | None, str]:
@@ -63,14 +70,22 @@ def refresh_shot(project: Path, sequence: str, shot: str) -> tuple[BuildReport |
     return _assemble_all([_shot_reader(project, sequence, shot)])
 
 
-def refresh_project(project: Path, previous: ProjectSettings) -> None:
-    """Assemble the decors, then the shots, when the frame rate or the units are not *previous* any more.
+def assembly_settings(project: Path) -> AssemblySettings:
+    """The settings of *project* that its assembled files depend on."""
+    return AssemblySettings(project_settings(project), added_steps(project))
 
-    An asset is not concerned: it has those of the files published for it.
+
+def refresh_project(project: Path, previous: AssemblySettings) -> None:
+    """Assemble the decors, then the shots, that do not follow the *previous* settings any more.
+
+    An asset is not concerned: it has the frame rate and the units of the files published for it.
     """
-    if project_settings(project) == previous:
+    current = assembly_settings(project)
+    if current == previous:
         return
-    readers = [_asset_reader(project, name) for name in _assembled_decors(project)]
+    readers: list[_Reader] = []
+    if current.every_file != previous.every_file:
+        readers += [_asset_reader(project, name) for name in _assembled_decors(project)]
     readers += [_shot_reader(project, sequence, shot) for sequence, shot in _assembled_shots(project)]
     _, problem = _assemble_all(readers)
     if problem:
@@ -109,7 +124,7 @@ def _find_readers(project: Path, folder: Path, base: str) -> Iterator[_Reader]:
     if slots is None:
         yield from _product_readers(project, folder)
     elif slots["is_shot"]:
-        if slots["step"] in STEPS.values():
+        if slots["step"] in {step.name for step in shot_steps(project)}:
             yield _shot_reader(project, slots["seq"], slots["shot"])
     elif base_in_asset(project, slots["name"], slots["step"]) == base:
         yield _asset_reader(project, slots["name"])

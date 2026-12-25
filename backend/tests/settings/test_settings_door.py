@@ -77,7 +77,7 @@ class ProjectSettings(unittest.TestCase):
     def test_read_gives_the_editable_part(self) -> None:
         res = adv.read_project_settings(self.project)
         self.assertTrue(res["project_id"])
-        self.assertEqual(res["values"]["usd"], {"meters_per_unit": 1.0, "up_axis": "Y"})
+        self.assertEqual(res["values"]["usd"], {"meters_per_unit": 1.0, "up_axis": "Y", "added_steps": {}})
         self.assertEqual(res["values"]["storage"]["live_link_threshold_gb"], 2.0)
         self.assertIn("link", res["live_modes"])
 

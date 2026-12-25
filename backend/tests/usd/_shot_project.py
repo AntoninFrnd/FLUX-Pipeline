@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from unittest import mock
 
 from core import paths
+from core.constants import JSON_PROJECT
+from core.project_setup import setup_dir
 from core.publish_store import live_pointer, publish_layout
 from core.tokens_store import save_tokens
 from features.production import api as production
@@ -56,6 +59,13 @@ class ShotProjectTestCase(UsdProjectTestCase):
         self.tokens["shot"]["010/0020"] = {}
         self.tokens["task_shot"]["anim"] = {"default": "blocking", "values": ["blocking", "polish"]}
         self.assertTrue(save_tokens(self.project, self.tokens))
+
+    def add_steps(self, **places):
+        """Make the shots read steps of the project's own, each one right under a department."""
+        file = setup_dir(self.project) / JSON_PROJECT
+        config = json.loads(file.read_text(encoding="utf-8"))
+        config["usd"]["added_steps"] = places
+        file.write_text(json.dumps(config), encoding="utf-8")
 
     def publish_asset(self, name, points=3):
         """Publish the model of *name* and assemble the asset, as the publish hook will."""

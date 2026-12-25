@@ -103,12 +103,22 @@ class SoundBuild:
 def project_settings(project: Path) -> ProjectSettings:
     """The frame rate and the units of *project*."""
     config = folder_manager.read_project_config(project) or {}
-    usd = cast("dict[str, Any]", config.get("usd") or {})
+    usd = _usd_settings(project)
     return {
         "fps": fps_of(config),
         "up_axis": usd.get("up_axis", "Y"),
         "meters_per_unit": usd.get("meters_per_unit", 1.0),
     }
+
+
+def added_steps(project: Path) -> dict[str, str]:
+    """The steps of the project's own that its shots read, and the department each one sits right under."""
+    return dict(_usd_settings(project).get("added_steps") or {})
+
+
+def _usd_settings(project: Path) -> dict[str, Any]:
+    config = folder_manager.read_project_config(project) or {}
+    return cast("dict[str, Any]", config.get("usd") or {})
 
 
 def not_assembled(copy: str, file: Path) -> Finding:

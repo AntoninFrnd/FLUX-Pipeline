@@ -41,6 +41,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(merged["env"], {"B": "2"})
         self.assertEqual(merged["storage"], {"live_mode": {".vdb": "link"}, "live_link_threshold_gb": 2.0})
 
+    def test_added_step_can_be_removed(self):
+        base = {"usd": {"up_axis": "Y", "added_steps": {"matte": "lighting", "sfx": "layout"}}}
+        merged = merge(base, {"usd": {"added_steps": {"matte": "animation"}}})
+        self.assertEqual(merged["usd"], {"up_axis": "Y", "added_steps": {"matte": "animation"}})
+
     def test_value_errors(self):
         self.assertEqual(value_errors({}, MODES), [])
         bad = (
@@ -62,7 +67,7 @@ class ProjectSettingsTests(unittest.TestCase):
     def test_read_gives_defaults_and_warnings(self):
         view = self.settings.read(Path("P"))
         self.assertEqual(view["project_id"], "p1")
-        self.assertEqual(view["values"]["usd"], {"meters_per_unit": None, "up_axis": None})
+        self.assertEqual(view["values"]["usd"], {"meters_per_unit": None, "up_axis": None, "added_steps": {}})
         self.assertEqual(view["values"]["storage"], {"live_mode": {}, "live_link_threshold_gb": 2.0})
         self.assertEqual((view["live_modes"], view["warnings"]), (list(MODES), ["healed"]))
 
